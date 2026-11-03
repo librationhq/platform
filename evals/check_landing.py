@@ -358,6 +358,11 @@ def git(*args: str) -> str:
     Validation, not the switch, is what
     makes this raise classifiable — and `run()` keeps a refusal already in
     `results`, so this classification is not the only guard.
+
+    ARGUMENTS ARE NOT ALL GIT READS. It also reads files of the working tree,
+    the pull request's own, and `.gitmodules` was one that could fail a
+    `git diff`; `run()` says why every `git diff` here carries the flag that
+    stops that read.
     """
     p = subprocess.run(["git", "-C", REPO, *args], capture_output=True, text=True)
     if p.returncode != 0:
@@ -658,7 +663,7 @@ def check_append_only(base: str, head: str, declared: list[str],
             out.append("  ✗ %s" % exc)
     want = sorted((set(ALWAYS_APPEND_ONLY) | set(declared)) - set(bad))
     for path in want:
-        stat = git("diff", "--no-renames", "--numstat", base, head, "--", path).strip()
+        stat = git("diff", "--no-renames", "--ignore-submodules=none", "--numstat", base, head, "--", path).strip()
         if not stat:
             out.append("  · %s untouched" % path)
             continue
@@ -840,7 +845,7 @@ def added_lines(base: str, head: str, path: str) -> list[str]:
     # answers correctly and a parser can misread the answer. Here the PULL
     # REQUEST TELLS GIT WHAT TO ANSWER, which is why no amount of care in this
     # parser could close it.
-    out = git("diff", "--no-renames", "--text", base, head, "--", path)
+    out = git("diff", "--no-renames", "--ignore-submodules=none", "--text", base, head, "--", path)
     _, sep, body = out.partition("\n@@")
     if not sep:
         # A diff this program cannot read is not an empty diff, and reporting a
@@ -1256,6 +1261,13 @@ def run(base: str, head: str) -> int:
     # rename+digest-claim and a pure rename of a file already holding
     # person-data all still exit 1.
     #
+    # `--ignore-submodules=none` IS ON EVERY `git diff` HERE TOO, AND THE PULL
+    # REQUEST TELLS GIT WHAT TO READ. Without it, on a range holding a gitlink, a
+    # plain `git diff` reads the working tree's `.gitmodules`, the pull request's
+    # own file: bytes that are not valid config make the diff fail, and
+    # `ignore = all` in a valid file leaves a gitlink out of `paths`. With the
+    # flag git does not consult that file.
+    #
     # NO COUNT HERE, DELIBERATELY — the sentence above is directional, not
     # numeric.
     # The counterexamples, derived with `--numstat` per the rule below: an empty
@@ -1273,14 +1285,14 @@ def run(base: str, head: str) -> int:
     # is the thing this program must not measure with. The instruments are
     # `--numstat`,
     # `--name-status` and `ls-tree`: git's own answers, needing no parsing.
-    paths = [p for p in git("diff", "--no-renames", "--name-only", "-z",
+    paths = [p for p in git("diff", "--no-renames", "--ignore-submodules=none", "--name-only", "-z",
                             base, head).split("\0") if p]
     commits = read_commits(base, head)
     # `--text` for the same reason as `added_lines`: `DIGEST_CLAIM` matches `+`
     # lines of THIS text.
     # NOT added to `check_append_only`'s `--numstat`: that check's `-\t-` branch
     # is a deliberate safe refusal for a binary path declared append-only.
-    diff = git("diff", "--no-renames", "--text", base, head)
+    diff = git("diff", "--no-renames", "--ignore-submodules=none", "--text", base, head)
 
     # THE TREE AT BOTH ENDS, SO A PATH THIS LANDING ADDS AND A PATH IT DELETES
     # BOTH RESOLVE. `pr_path()` below is membership in this set; everything the
