@@ -3157,5 +3157,6 @@ The apply harness printed:
   3. One digest per changed bound file: one, above.
   4. The refusal recorded first: above.
   5. A register entry with a revert path: this entry, and the revert below.
+- **The witness added:** W-RW-END, one new method on `TextedEmergencyEndsByANamedHumansOwnAttempt` in `packages/spine/tests/test_overlay_release.py`, walks a text of one reserved word alone through the real webhook to the end ruling 126 (`exchange/RULINGS_2026-09-30.md:37`) lays down, and through the published verifier. Every test method that stood on `main` keeps its bytes.
 - **Revert:** `git revert` of this unit's landing commit. That takes back everything the unit carries, not the re-binding alone: GS-1's two stem lists, the hold and the page for a texted reserved word, the witnesses, journey 1's words, this digest, the map's lines and this entry. Because this register's line 3 says nothing in it is deleted, such a reversal is also recorded by a later dated entry pointing back here.
 - **Ceiling:** the old one, that this unit and the J6 re-cut each moved journey 1, is discharged: EM-1 with J6 is on `main`, and this digest is taken over the merge. Any later unit that changes journey 1 moves this digest again and owes its own re-binding.
