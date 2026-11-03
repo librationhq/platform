@@ -108,9 +108,9 @@ supply it.
 
 **AND SINCE D-078 THERE ARE ~~EIGHT~~ ~~NINE~~ ~~TEN~~ ~~ELEVEN~~ ~~TWELVE~~
 ~~THIRTEEN~~ ~~FOURTEEN~~ ~~EIGHTEEN~~ ~~TWENTY~~ ~~TWENTY-FOUR~~
-~~TWENTY-FIVE~~ ~~TWENTY-NINE~~ THIRTY (the measured count below), BECAUSE
-THE SEAT HAD
-ONLY ONE EXIT, then no hands on a CARD, then no way to answer a CLOCK, then
+~~TWENTY-FIVE~~ ~~TWENTY-NINE~~ ~~THIRTY~~ THIRTY-ONE (the measured count
+below), BECAUSE THE SEAT HAD ONLY ONE EXIT, then no hands on a CARD, then no
+way to answer a CLOCK, then
 no way to answer a PAGE or hand out the WORK — and then no lawful way to
 REDIRECT it or close an absent colleague's ack.**
 `POST /notices/{id}/reject` was the sixth council's ruling (2026-08-14):
@@ -118,8 +118,11 @@ REDIRECT it or close an absent colleague's ack.**
 ~~TWENTY-TWO, RE-MEASURED 2026-08-30~~ ~~TWENTY-THREE, RE-MEASURED
 2026-09-02~~ ~~TWENTY-FOUR, RE-MEASURED 2026-09-24~~ ~~TWENTY-FIVE,
 RE-MEASURED 2026-09-24 (U11g)~~ ~~TWENTY-NINE, RE-MEASURED 2026-09-30
-(U-CU, maker 4721)~~ THIRTY, RE-MEASURED 2026-10-11 (ruling 252, maker
-4976)** (by counting `^@router.post(` lines,
+(U-CU, maker 4721)~~ ~~THIRTY, RE-MEASURED 2026-10-01 (EM-1, maker 4788)~~
+~~THIRTY, RE-MEASURED 2026-10-11 (ruling 252, maker 4976)~~ THIRTY-ONE,
+RE-MEASURED 2026-10-25 (EM-1 re-cut onto main, maker 6340: each of those
+two THIRTYs was true of its own tree, and the re-cut carries both routes)**
+(by counting `^@router.post(` lines,
 anchored — an unanchored grep also catches this docstring's own prose
 mentions of the decorator and misleads; a number is measured or it is
 remembered) off the
@@ -148,7 +151,9 @@ emergency-handoff claim** (the governed emergency handoff, 2026-09-29 —
 2026-09-30 — a named operator approves one ride-back ask, ruling 136) ·
 **appeal-answer** (ruling 252, 2026-10-11 — a witnessed seat answers an
 appeal the report door opened; its gated read, `GET /appeals`, came with
-it) — every
+it) · **contact-attempted** (EM-1, 2026-10-01 — a named human logs their
+own try at reaching someone who had texted a danger word, ruling 126) —
+every
 `@router.post` on this router, every one behind
 `Depends(require_operator)`, and nothing else.
 
@@ -242,7 +247,8 @@ from packages.spine.escalation import (
 from packages.spine.paging import acknowledge_page
 from packages.spine.notify.templates import PersonDataInNotice, render_body
 from packages.spine.route.apply import override
-from packages.spine.triage.release import confirm_handoff
+from packages.spine.triage.release import (
+    ATTEMPT_WITHOUT_REASON, confirm_handoff, record_contact_attempt)
 from packages.spine.triage.ratify import (
     dispose_not_campus, ratify)
 from packages.spine.pii import non_fictional_pii
@@ -1018,11 +1024,17 @@ _OVERLAY_REFUSAL = (
     # route below, and the M5a door caught this sentence still denying it
     # to the exact person who needs it. The refusing overlay can also be
     # contact_attempted since the same movement.
+    # ~~"the member surface's confirmed deflection advances it to
+    # contact_attempted"~~ — corrected 2026-10-01 (EM-1, the founder's ruling
+    # 126): a texted report has no deflection to render, so an attempt a named
+    # person logs in their own name moves it instead.
     "this card's emergency overlay is still live (engaged or "
     "contact_attempted), and a live overlay blocks every terminal state "
     "(the store's own `overlay_blocks_terminals` check). The release is "
-    "§5.8's order: the member surface's confirmed deflection advances it "
-    "to contact_attempted, and a named human's "
+    "§5.8's order: the member surface's confirmed deflection — or, for a "
+    "texted report, a named human's recorded attempt "
+    "(POST /cards/{id}/contact-attempted) — advances it to "
+    "contact_attempted, and a named human's "
     "POST /cards/{id}/handoff-confirmed — recording who confirmed the "
     "person reached the emergency channel, and why — releases the hold. "
     "Only then can the card close.")
@@ -1056,7 +1068,11 @@ class HandoffIn(BaseModel):
     the person was handed off'. Bounded like every sibling act's reason
     (the M5a door: a bare `str` let a blank reason past the model to
     come back as a mislabeled 409, and an unbounded one would seal
-    unlimited operator text into the chain)."""
+    unlimited operator text into the chain).
+
+    (2026-10-01, EM-1, ruling 126: the same body carries a texted report's
+    recorded contact attempt, whose reason is what was tried, in the
+    human's words.)"""
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(min_length=1, max_length=512)
     _text = field_validator("reason")(storable_text)
@@ -1111,7 +1127,13 @@ def console_handoff_confirmed(
     at the guard; 422 for a blank or oversize reason at the model's edge;
     409 for everything `confirm_handoff` refuses — the CAS's sentence
     naming the actual overlay state, the visible-character belt beneath
-    the model, and a tenancy-context misconfiguration alike."""
+    the model, and a tenancy-context misconfiguration alike.
+
+    (2026-10-01, EM-1, the founder's ruling 126: for a texted report the
+    first half is not the member surface's — no surface can render a
+    text a deflection — but a named human's own recorded attempt,
+    `POST /cards/{id}/contact-attempted`, below; this door then applies to
+    it unchanged.)"""
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
         try:
@@ -1121,6 +1143,78 @@ def console_handoff_confirmed(
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from exc
     return {"card_id": str(card_id), "overlay": "handoff_confirmed",
+            "by": operator.handle}
+
+
+@router.post("/cards/{card_id}/contact-attempted")
+def console_contact_attempted(
+    card_id: uuid.UUID, body: HandoffIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**A TEXTED EMERGENCY'S HUMAN ATTEMPT — the founder's ruling 126
+    (2026-09-30; EM-1).** A person who texted a danger word has no surface
+    that can render her a deflection, so the machine's half above never
+    moves her card past `engaged`. Through this door a NAMED human logs
+    a try of their own at reaching her — what was tried, in their words — which
+    moves `engaged → contact_attempted` (the first time) and seals
+    `redirect.contact_attempted{variant: human_recorded, by, reason}` in
+    their name (every time); the confirmation above follows as before.
+    It never claims a reach, a send or a machine act.
+
+    Refusals: 401 at the guard; 422 for a blank or oversize reason at the
+    model's edge, for a reason with nothing visible in it, and for a reason
+    holding non-fictional person-data — the guard's KINDS named, never the
+    value; 404, the flat miss, for a card this seat cannot see (a real card
+    of another campus included); 409 for everything `record_contact_attempt`
+    refuses — a card that is not wholly texted, a hold that is not live (the
+    state named), and a tenancy-context misconfiguration alike.
+
+    **CEILING, stated plainly (EM-1 plan v2 Errata 1 E1, with door 4741's
+    A3):** the person-data belt is `pii.non_fictional_pii` and its reach is
+    that guard's own. On a base without PII-1 it does not see `+1` followed
+    by ten digits written together — the form the SMS intake stores a
+    texter's number in, and the form the Ledger and the card's export show
+    — so such a reason would pass this belt and be sealed for good; EM-1
+    lands only after PII-1. Even with PII-1 it does not see an eleven-digit
+    run starting 1 with no `+`, or a number written together after the `00`
+    international prefix (each measured `[]` against PII-1's pattern on
+    2026-10-01); PII-1's own `pii.py` lists the shapes it does not check.
+    And the guard knows two kinds only, `email` and `phone`: a NAME typed
+    into the reason passes this belt and is sealed into the chain and the
+    export for good (2026-10-12, door 5078's A6; a name guard touches
+    person-data and is the founder's under ruling 236, so none is added).
+
+    (2026-10-11, J6 — the founder's ruling 246: the same door for a web
+    report with no render confirmation from its page, once its card is past
+    the provisional clock, `triage/release.py::UNRENDERED_MINUTES`; ~~"a
+    card that is not wholly texted"~~ in the 409 list now reads a card that
+    is neither wholly texted nor such a web card, and a younger such card is
+    refused 409 with the moment it opens.)"""
+    # THE BELTS, before any connection opens (the instruction line's shape):
+    # an invisible reason, then person-data, named by KIND and never echoed.
+    if not has_visible_character(body.reason):
+        raise HTTPException(status_code=422, detail=ATTEMPT_WITHOUT_REASON)
+    dirty = non_fictional_pii(body.reason)
+    if dirty:
+        raise HTTPException(
+            status_code=422,
+            detail=("the attempt's reason was refused: it holds "
+                    f"non-fictional person-data ({', '.join(dirty)}); this "
+                    "is a fictional-only system (@example.edu / 555-01xx "
+                    "only), and a person's contact details must never be "
+                    "sealed into the record"))
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        try:
+            record_contact_attempt(conn, tenant_id=tenant_id,
+                                   card_id=str(card_id),
+                                   actor_ref=operator.handle,
+                                   reason=body.reason)
+        except LookupError:
+            raise HTTPException(status_code=404, detail=_FLAT_MISS) from None
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+    return {"card_id": str(card_id), "overlay": "contact_attempted",
             "by": operator.handle}
 
 
