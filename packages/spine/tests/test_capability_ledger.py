@@ -260,8 +260,8 @@ SUPERSEDED_ONTO_RED = {
     "G-J1-b": ("G-J1-b2", "ruling 116 of 2026-09-25 answered the question this "
                           "row waited on; G-J1-b2 carries the owed work "
                           "(docket 2026-09-25)")}
-#: Rule 25 (ruling 283 of 2026-10-14: Phase 1's bar is "Every row GREEN or
-#: deferred by your word"): the only rows that may read `DEFERRED→<phase>`,
+#: Rule 25 (ruling 283 of 2026-10-14: Phase 1 is met only if each row is GREEN
+#: or the founder deferred it): the only rows that may read `DEFERRED→<phase>`,
 #: each mapped to (the named later phase, the tracked record of his word,
 #: `exchange/RULINGS_*.md`, and the ruling's number). The pin, not the class,
 #: is the guard: ruling 283 covers any row. EMPTY: no landing has deferred a
