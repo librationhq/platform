@@ -145,8 +145,9 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # `packages/spine/tests/test_fictional_register.py` through `exemptions()`,
 # which this program's own person-data line names in its output, and, when
 # check 6 is reached and the range's head carries `exchange/T3_TRAIL.md`,
-# `evals/t3_trail.py` (a governed path with no trail at head, and a deleted
-# trail, are refused before that load).
+# `evals/t3_trail.py` (a governed path with no trail at head, a deleted
+# trail, and a `SEALED` that `sealed_at` refuses, are refused before that
+# load).
 # The first three are the subject of the rest of this comment. Not every run:
 # `run()` breaks the loop on a raised `CannotRun` or `Refused`, so a range that
 # raises before check 5 never loads the third module; a check that RETURNS
@@ -943,7 +944,10 @@ TRAIL_VERIFIER = "evals/t3_trail.py"
 #: THE GOVERNED PATHS: a range touching one must add a trail row. The sealed
 #: part is not listed here. It is SEALED as tools/session.py defines it, read
 #: at both ends of the range and joined, so a range cannot ungovern a sealed
-#: path by deleting it from that list in the same range.
+#: path by deleting it from that list in the same range. And a range whose
+#: tools/session.py lists different SEALED paths at its two ends touches the
+#: governed set by that change alone, so the landing that seals or un-seals
+#: a path carries a row too.
 GOVERNED_FILES = frozenset({"exchange/STANDING_AUTHORITY.md",
                             "exchange/PRESUMED_RULINGS.md",
                             "1_Vision.md", "3_Engineering.md"})
@@ -1023,10 +1027,20 @@ def check_trail(base: str, head: str, paths: list[str], session,
     edit of the last row (which breaks no chain link) both fail it. So the
     trail is not in `ALWAYS_APPEND_ONLY`; one refusal per defect is enough.
 
+    WHICH PATHS ARE SEALED IS ITSELF GOVERNED. When the range touches
+    tools/session.py, `SEALED` is read at both ends by `sealed_at`, never by
+    executing the file. If the two readings list different paths, the range
+    touches the governed set, listed as tools/session.py with the count of
+    paths removed and added, so sealing a path and un-sealing one each need
+    a row. A range that does not touch tools/session.py reads no extra blob.
+
     WHO CAN CAUSE EACH REFUSAL. Every one below is the pull request's: it
     deletes or rewrites the trail, breaks the chain, writes bytes the verifier
     rejects, deletes `evals/t3_trail.py` or makes its loading raise an
-    `Exception` (`load()` refuses), or touches a governed path with no row.
+    `Exception` (`load()` refuses), edits tools/session.py so that its
+    `SEALED` is not a literal list, tuple or set of strings (`sealed_at`
+    refuses), or touches a governed path, or changes which paths `SEALED`
+    lists, with no row.
     None is a could-not-judge, so each exits 1; the ceiling below names how a
     pull request can end this program with exit 0 instead. Under a UTF-8
     locale, bytes that are not UTF-8 never reach this check: `run()` reads
@@ -1047,10 +1061,19 @@ def check_trail(base: str, head: str, paths: list[str], session,
     raises `SystemExit(0)` or calls `os._exit(0)` ends this program inside
     `load()`, with exit 0 and no check line printed, because `load()` catches
     `Exception` only. `load()` runs tools/session.py and packages/spine/pii.py
-    the same way, before any check."""
+    the same way, before any check. A second route lies in verifier code
+    that runs later: `raise SystemExit(0)` as the first statement of
+    `verify()` ends this program when check 6 calls `verify()`, because
+    `SystemExit` passes this function's `except Exception`, `run()` and
+    `main()`, again with exit 0 and no check line printed."""
     sealed = frozenset(session.SEALED) | sealed_at(base, trees[base])
     touched = sorted(p for p in paths if p in sealed or p in GOVERNED_FILES
                      or RULINGS_FILE.fullmatch(p))
+    if "tools/session.py" in paths:
+        was, now = sealed_at(base, trees[base]), sealed_at(head, trees[head])
+        if was != now:
+            touched.append("tools/session.py (SEALED: %d removed, %d added)"
+                           % (len(was - now), len(now - was)))
     at_base, at_head = TRAIL in trees[base], TRAIL in trees[head]
     if not (touched or at_base or at_head):
         return True, ["• T3 trail: ✓ no governed path touched, and %s exists at "
