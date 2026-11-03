@@ -598,8 +598,9 @@ else
   if [ -n "$A26_USED" ]; then
     [ "$(a26_sha 2>/dev/null < "$LAND_SELECTION")" = "$LAND_SELECTION_SHA256" ] || die \
 "land: ✗ RED — THE A26 SELECTION FILE MOVED WHILE THE WEB LEGS RAN THE UNIT'S CODE.
-     The seam read it before them and holds the gate's copy; a file that changed
-     since is code tampering with its own gate. Nothing committed."
+     The seam read it before them and holds the gate's copy, but whatever
+     changed the file since, this run is not the one the gate handed over.
+     Nothing committed."
     say "-- 4a · A26 SEAM: the local step runs the engine's saved selection (sha256 $LAND_SELECTION_SHA256, $(printf '%s\n' "$A26_SEL" | sed -n '4,$p' | grep -c .) entries), NOT the full oracle."
     say "   CI's full run on the pull request is the gate of record (the founder's ruling A26)."
     printf '%s\n' "$A26_SEL" | python3 -m tools.landing.selection run - || die "land: ✗ RED — the A26 selection failed. Nothing committed."
