@@ -652,14 +652,18 @@ main.console {
    Three layout properties and no face of their own: the drawn `.quiet` as a
    link (the `.signin a.fill` precedent) and the 44px target the Ledger's new
    controls took. A source fact; jsdom cannot measure it. */
-.console .handoffs a.quiet {
+.console .handoffs a.quiet,
+.console .storm .escact a.quiet {
   display: inline-flex;
   align-items: center;
   text-decoration: none;
 }
 .console .handoffs .quiet,
 .console .handoffs .reasonin,
-.console .handoffs .signhold {
+.console .handoffs .signhold,
+.console .storm .escact .quiet,
+.console .storm .escact .reasonin,
+.console .storm .escact .signhold {
   box-sizing: border-box;
   min-height: 44px;
 }

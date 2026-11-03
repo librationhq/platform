@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+import { TriageActs, type Session } from './Triage'
 
 /** Screen 2 · STORM — the operator queue, drawn whole.
  *
@@ -120,7 +122,16 @@ function words(r: QueueRow): string | null {
   return r.content_text
 }
 
-function Row({ r }: { r: QueueRow }) {
+function Row(
+  { r, session, onCommit, announce, onActed }:
+  { r: QueueRow; session: Session; onCommit: () => void
+    announce: (said: string) => void; onActed: () => void },
+) {
+  const who = `row-who-${r.card_id}`
+  const why = `row-why-${r.card_id}`
+  // The seat's identity triple (`SessionRead`'s): a changed seat drops a draft.
+  const seat = JSON.stringify(session.at === 'in'
+    ? [session.who.tenant_id, session.who.operator_id, session.who.handle] : null)
   return (
     // `.card.esccard` is the PROVEN GROUND (the R-4 re-door's B1): the
     // esc atoms' contrast pairs are ledgered on `--raised`, and a bare
@@ -144,8 +155,8 @@ function Row({ r }: { r: QueueRow }) {
           where the card stands and what the mind actually did for it
           (a card it never read and one it classified are different
           facts). */}
-      <div className="escwho">{r.base} · {r.assist_state}</div>
-      <div className="escwhy">{words(r)}</div>
+      <div className="escwho" id={who}>{r.base} · {r.assist_state}</div>
+      <div className="escwhy" id={why}>{words(r)}</div>
       <div className="escmeta">
         <span className="mono">{r.source_channel}</span>
         {r.report_count > 1 && (
@@ -158,6 +169,16 @@ function Row({ r }: { r: QueueRow }) {
         {' · '}
         <span className="mono">{age(r.received_at)}</span>
       </div>
+      <TriageActs
+        key={seat}
+        cardId={r.card_id}
+        base={r.base}
+        session={session}
+        describedBy={`${who} ${why}`}
+        onCommit={onCommit}
+        announce={announce}
+        onActed={onActed}
+      />
       </div>
     </div>
   )
@@ -199,9 +220,24 @@ function Brief({ d }: { d: QueuePage }) {
   )
 }
 
-export function Storm() {
+export function Storm({ session = { at: 'loading' } }: { session?: Session } = {}) {
   const [data, setData] = useState<QueuePage | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
+  // A RE-READ AFTER EVERY ACT, never a local patch. The previous page stays
+  // until the new one lands; `session` is no dependency of the read (PR-34).
+  const [acted, setActed] = useState(0)
+  const onActed = useCallback(() => setActed((n) => n + 1), [])
+  // THE RESULT REGION: mounted from the first commit on, empty, in every branch
+  // below, so its text is a change inside an existing live region. Focus moves
+  // to it, and the re-read cannot take it away.
+  const [committed, setCommitted] = useState(false)
+  const [said, setSaid] = useState<string | null>(null)
+  const saidRef = useRef<HTMLParagraphElement>(null)
+  useEffect(() => { if (said) saidRef.current?.focus() }, [said])
+  const onCommit = useCallback(() => {
+    setCommitted(true)
+    setSaid(null)
+  }, [])
 
   useEffect(() => {
     let live = true
@@ -221,6 +257,7 @@ export function Storm() {
         const p = d as QueuePage
         if (p && Array.isArray(p.rows) && typeof p.total === 'number'
             && p.backlog && typeof p.backlog.waiting === 'number') {
+          setRefused(null)
           setData(p)
         } else {
           setRefused('the read answered with no record')
@@ -232,7 +269,13 @@ export function Storm() {
     return () => {
       live = false
     }
-  }, [])
+  }, [acted])
+
+  const result = committed && (
+    <p className="esccalm" role="status" aria-live="polite" tabIndex={-1} ref={saidRef}>
+      {said}
+    </p>
+  )
 
   if (refused)
     return (
@@ -241,6 +284,7 @@ export function Storm() {
       // cards waiting" would be the best possible news about a surface
       // that broke.
       <section className="storm" aria-label="The queue — Screen 2, storm">
+        {result}
         <p className="escrefused" role="status">
           <b>the queue could not be read</b> — {refused}
         </p>
@@ -253,11 +297,13 @@ export function Storm() {
       // the TRUE calm — only a successful read of an empty queue AND an
       // empty intake backlog may say it.
       <section className="storm" aria-label="The queue — Screen 2, storm">
+        {result}
         <p className="esccalm">no cards waiting</p>
       </section>
     )
   return (
     <section className="storm" aria-label="The queue — Screen 2, storm">
+      {result}
       {data.assist_banner && (
         // §5.8's named banner, the server's CONSTANT verbatim — "so the
         // surface and the record say the same words." The attention
@@ -266,7 +312,14 @@ export function Storm() {
       )}
       <Brief d={data} />
       {data.rows.map((r) => (
-        <Row key={r.card_id} r={r} />
+        <Row
+          key={r.card_id}
+          r={r}
+          session={session}
+          onCommit={onCommit}
+          announce={setSaid}
+          onActed={onActed}
+        />
       ))}
     </section>
   )

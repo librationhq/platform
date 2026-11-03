@@ -881,7 +881,7 @@ export function ConsoleShell() {
               a READ and stands whether or not anyone is signed in; its
               rows offer no acts (the act ceremonies are their own arc,
               in the escalations grammar, with the seat's name). */}
-          <Storm />
+          <Storm session={seat} />
           {/* THE DISPATCHER LANE stands FOURTH (founder ruling 2026-08-29,
               "one lane, both organs"): the pages the lane sent and the
               assignments §5.4 named, each awaiting a named answer. It sits
