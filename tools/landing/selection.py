@@ -1,6 +1,6 @@
 """A26's narrowed local step (the founder's ruling A26; root's reading in its record): before the landing pull request,
-the gate verifies only the test modules a unit's changed paths reach through the import graph, the changed test modules
-themselves, and a fixed guard set; CI's full run on the pull request stays the gate of record, and the merge reading is
+the gate verifies only the test modules a unit's changed paths reach through the import graph (a changed test module
+seeds that reach as any changed module does), the changed test modules themselves, and a fixed guard set; CI's full run on the pull request stays the gate of record, and the merge reading is
 unchanged. The selection is a pure function of two trees (git's own diff and blobs; nothing from the manifest, the
 environment or the network), and it fails closed: whatever it cannot place exactly widens the run to the full oracle,
 naming the path and the class.
@@ -261,11 +261,14 @@ def compute(repo, base, tree, exempt=frozenset()) -> dict:
                 changed_py.add(p)
     g = Graph(repo, base, tree, third)
     picked, reached = {}, set()
+    #: every changed Python module seeds the reach, a changed test module included: a test importing it, directly or
+    #: through any helper, is selected (door 7104's B1)
+    seeds = changed_py | changed_tests
     for t in population:
         ch = g.chains(t)
         reached.update(ch)
         mod = f"{PKG}.{t[len(TESTS):-3]}"
-        hit = sorted(changed_py & set(ch), key=lambda x: (len(ch[x]), x))
+        hit = sorted(seeds & set(ch), key=lambda x: (len(ch[x]), x))
         if t in changed_tests:
             picked[mod] = "changed test module"
         elif hit:
@@ -276,7 +279,7 @@ def compute(repo, base, tree, exempt=frozenset()) -> dict:
                 picked[mod] = "always: " + ", ".join(cls)
         bad = sorted((f, n) for f in ch for n in g.unresolved.get(f, ()))
         widen += [("unresolved-import", f"{f}: {n}") for f, n in bad]
-    for p in sorted(changed_py - reached):
+    for p in sorted(seeds - reached):
         widen.append(("outside-graph", p))
     for t in sorted(changed_tests - set(population)):
         widen.append(("outside-population", t))
