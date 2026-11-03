@@ -5,7 +5,7 @@
 # server confirms it. The plan and the queue call it the web cure, so its id, its tag and its glob are `WEB-CURE`.
 # The glob opens and closes on a hyphen, fnmatch reads it with case, and it reads only REC's top level, so it picks up
 # only the saves written for this unit: the older files of the earlier record (the last comment of this header) sit
-# in a folder below that level, and none of this unit's names matches another manifest's glob.
+# in a folder below that level.
 #
 # It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
 # the head of [unit].branch on origin, which the engine checks by ls-remote.
@@ -14,14 +14,16 @@
 # DOOR-WEB-CURE-banner[-rN]-NNNN.md ([records].door_tag) and naming the final maker's report by its file name.
 # `signing_door` is absent at dry and named before `run`.
 #
-# The final maker: the report of landing-prep maker 7085, whose one commit adds this manifest and nothing else. It is
-# saved by the hand after that commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with
+# The final maker: the report of the landing-prep maker whose commit heads the branch and last touches this manifest.
+# Two prep commits sit on the unit's own: the first adds this manifest and the second changes this manifest alone, so
+# no prep changes any other path. The report is saved by the hand after that commit, so its sha256 is pinned at the
+# dry run ("at-dry", admitted only with
 # `tip = "self"`). Every save opens with the line "*Saved verbatim from the report of <role> <N> on WEB-CURE; nothing
 # below this line is added or removed.*", then one empty line, then the report's bytes unchanged.
 #
 # The save names: the tag, then the layer the report built or judged (`seal` for the unit's build onto its present
 # base, in two rounds: the second made the first's two commits again over identical trees and added the seal's bound;
-# `cure` for the cure rounds over that build under ruling 241; `prep` for the landing prep's commit on this manifest;
+# `cure` for the cure rounds over that build under ruling 241; `prep` for the landing prep's commits on this manifest;
 # and `banner` for a banner door's reading of a dry run's package, in the signing door's name form above), then the
 # vantage, then `-rN-` for a later round of that layer, then the worker. So a round number is a layer's own. In the
 # cure layer, the maker of round three ran out of time and made no commit, and the maker of round four finished that
@@ -29,15 +31,15 @@
 #
 # The lane names the reports whose text the ruling-241 screen finds clean in file mode, with no private reference
 # and a passing person-data guard; the reports named under not_carried stay out, each with its own reason.
+# The first prep's report stands last in the lane, since the report of the prep that heads the branch is the final maker.
 #
 # The basis: the founder's ruling that set this cure's place among the protections is a lettered ruling kept in his
 # own campaign record, and the engine admits a founder basis only from a numbered ruling's heading in a rulings file,
 # so the basis is unattended and its gloss says where his ruling is kept.
 #
-# The settings row: the unit registers its seal's wait as PS-107. The settings file runs to PS-105 before this unit,
-# and the plan keeps PS-106 for a unit that is not yet merged, so the engine's contiguity sentence ("the unit's next
-# number is free") would not be true of this row, whichever of the other units that append to that file merges first:
-# [deps] types no settings_contiguous, and the merge note says what the file holds after this merge.
+# The settings row: the unit registers its seal's wait as PS-107, the number its own row bears. [deps] types no
+# settings_contiguous, since that key states which rows the settings file holds at a landing's base, and this manifest
+# states nothing about that file's other rows. The engine's merge line says, at each dry, how the row resolved.
 #
 # Not this unit's records: the earlier record of this cure, written before it was built onto its present base, read
 # or built an older candidate, a patch reviewed on its own. Nothing typed below counts it. This comment describes it
@@ -56,7 +58,7 @@
 [unit]
 id = "WEB-CURE"
 title = "the report page says its guidance was recorded only when the server confirms the render, and a confirmation that fails or outlasts its bound ends in failure words and a retry"
-branch = "claude/webcure-prep-7085"
+branch = "claude/webcure-prep-7126"
 tip = "self"
 base = "7d9185acef112b0da5b3123350f9de6e9428066c"
 rulings = "64 89 72 235 286 147 201 259 209 189 241"
@@ -73,9 +75,9 @@ path = "exchange/CHECKER_CHANGES.md"
 strategy = "register-append"
 hunks = 1
 
-# The settings file: only this unit changes it over the tree it merges into today, and the row has the engine assert
-# that file append-only at the merge (without it the file would merge at the tip's blob with no such assertion); where
-# another unit that appends to it merges first, the file changes on both sides and the same row resolves it.
+# The settings file: the row has the engine assert that file append-only at the merge (with no row, a conflict there
+# refuses and a clean merge has no such assertion). `clean_ok` admits both shapes, a clean merge and one conflict hunk,
+# so the row reads the same whichever other units that append to that file merge before this one.
 [[merge.file]]
 path = "exchange/PROVISIONAL_SETTINGS.md"
 strategy = "register-append"
@@ -156,18 +158,18 @@ what = "the reason lines of the unit's prose and messages were re-worded"
 [records]
 door_tag = "WEB-CURE"
 globs = ["exchange/session-2026-10-11-claude/*-WEB-CURE-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-WEB-CURE-prep-7085-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-WEB-CURE-prep-r2-7126-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-WEB-CURE-seal-r2-6471-report.md", sha256 = "8c56d4cf5073faf8c1acb4d91f556a4a1a6261c9babf25fbd79dab270a04c1d3"},
   {path = "exchange/session-2026-10-11-claude/DOOR-WEB-CURE-cure-bypass-6548.md", sha256 = "99772f1187a59dfded7ab0fe60273702cc5cf59f25ae6d6caee707c4772d2895", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-WEB-CURE-cure-ordinary-6567.md", sha256 = "1b6a49f65297e69dafb504135813678428539b6a93914de6c5861b88cebd31f1", last = "REFUSED"},
   {path = "exchange/session-2026-10-11-claude/M-WEB-CURE-cure-r2-6570-report.md", sha256 = "71f6c09b60dc193c7289335a927de87df4ca78ada21d8ccaf582476c299b058f"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-WEB-CURE-cure-ordinary-r2-6576.md", sha256 = "dd372e51f86154aeb063ca081292bb74f1c6878cbf1c67ba874090f308ed5321", last = "REFUSED"},
   {path = "exchange/session-2026-10-11-claude/DOOR-WEB-CURE-cure-bypass-r2-6577.md", sha256 = "8661f4d8e3b33fd77e80c788f4377258101ae3fbb08d8d3b6a2edb4b2c7c7d76", last = "REFUSED"},
   {path = "exchange/session-2026-10-11-claude/M-WEB-CURE-cure-r3-6579-report.md", sha256 = "d215985c4cbb027f3b23a610761b6e86e92712329916ce3469903f461aa8961b"},
   {path = "exchange/session-2026-10-11-claude/M-WEB-CURE-cure-r4-6592-report.md", sha256 = "75d967538c741edf0faf6ff1ce20600a0f54d1b35c04816b7df9f14e4c5e07d7"},
   {path = "exchange/session-2026-10-11-claude/DOOR-WEB-CURE-cure-ordinary-r4-6597.md", sha256 = "966fbb53aae5ad73c644129a2e6b125e19ffbd6b5173270c5dcaadc21c2d090b", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-WEB-CURE-cure-bypass-r4-6598.md", sha256 = "6028b0d3d7723573382b5b25fb2be011fd2e6360b8f5169af654130e917f92b7", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-WEB-CURE-prep-7085-report.md", sha256 = "efc0a9049b2c9fdc890c1e3c7c9e216be7a89096bf0560b0be5446f90b4e80ad"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/M-WEB-CURE-seal-6447-report.md", why = "it writes a path in the session's scratch folder, a private working folder, so the hand keeps it back for now"},
@@ -175,15 +177,16 @@ not_carried = [
   {path = "exchange/session-2026-10-11-claude/DOOR-WEB-CURE-seal-precheck-r2-6475.md", why = "the screen finds runs of its text in a rulings file and in the founder's own record, and it writes a path in the session's scratch folder, so the hand holds it"},
   {path = "exchange/session-2026-10-11-claude/DOOR-WEB-CURE-seal-ordinary-r2-6478.md", why = "runs of its prose also stand in the presumed rulings under the screen, so it waits for his word"},
   {path = "exchange/session-2026-10-11-claude/DOOR-WEB-CURE-seal-bypass-r2-6479.md", why = "runs of its prose stand in the presumed rulings and in the founder's own record under the screen, so the hand holds it"},
-  {path = "exchange/session-2026-10-11-claude/M-WEB-CURE-cure-6526-report.md", why = "it writes locations in the campaign's private working folders with a leading tilde, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/M-WEB-CURE-cure-6526-report.md", why = "it writes locations in the campaign's private working folders with a leading tilde, and one run of its prose stands in a rulings file newer than the report under the screen, so the hand keeps it back for now"},
   {path = "exchange/session-2026-10-11-claude/DOOR-WEB-CURE-cure-precheck-6540.md", why = "it writes locations in the campaign's private working folders with a leading tilde, so the hand holds it for now"},
   {path = "exchange/session-2026-10-11-claude/DOOR-WEB-CURE-cure-precheck-r2-6573.md", why = "it writes locations in the campaign's private working folders with a leading tilde, so it is held for now"},
   {path = "exchange/session-2026-10-11-claude/DOOR-WEB-CURE-cure-precheck-r4-6594.md", why = "it writes locations in the campaign's private working folders with a leading tilde, so the hand keeps it out for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-WEB-CURE-cure-ordinary-r2-6576.md", why = "one run of its prose stands in a rulings file newer than the report under the screen, so the hand holds it for now"},
 ]
 
 [substance]
 what_it_is = '''
-When a member's report shows the emergency guidance, the report page now confirms that render with the server and handles every way the confirmation can fail. Before this unit the page sent the confirmation and never looked at the answer, so a failed request escaped as an unhandled rejection, and one such escape turned a full web test run red, and the page said the redirect was a recorded step whatever had happened.
+When a member's report shows the emergency guidance, the report page now confirms that render with the server and handles every way the confirmation can fail. At this unit's base the page sent the confirmation and never looked at the answer, so a failed request escaped as an unhandled rejection, and one such escape turned a full web test run red, and the page said the redirect was a recorded step whatever had happened.
 The page now treats a rejected request, an answer that is not a success, a body it cannot read and an acknowledgment that does not confirm the seal as one failed state, and nothing escapes. The sentence that calls the redirect a recorded step shows only once a seal is confirmed. Where the admission returned a receipt, as on the fictional campus, a status region says that the guidance was recorded, or, on failure, that it could not be confirmed, with a retry button, each under a mark that the words are a draft. Each attempt, the first or a retry, waits at most a provisional bound, `SEAL_WAIT_MS = 10000` registered as `PS-107` in `exchange/PROVISIONAL_SETTINGS.md`, for its headers and its body; when the bound elapses the attempt is aborted and ends in the same failed state.
 The page's witness file gains end-to-end witnesses of the contained failure, of repeated failed retries, of an acknowledgment that does not confirm, and of the bound, and two of its counts of the seal's post now wait for the post they count; the accessibility census's teardown and its admitted case follow the change, and the checker-change register gains the unit's entry.
 '''
@@ -199,7 +202,7 @@ checker_moves = '''
 - the checker-change register gains this unit's entry, whose number the engine writes when the unit is merged.
 '''
 merge_note = '''
-Since this unit's base, other units have been merged, among them the landing engine, the living loop's clock cure, the native-refusal checker change and the engine's follow-up with its records. The checker-change register moved on that side as well; its append strategy keeps that side's register whole and puts this unit's entry after it, resolving the one conflict hunk git leaves. The settings file's row has the engine prove at the merge that the file was only appended to, whether this unit alone changed it since that base or a unit that also appends a settings row was merged first, when the same row resolves the conflict. Once merged, the settings file holds `PS-107`, and the number below it stays unused until the unit the plan keeps it for is merged.
+The register merges by its append strategy: the other side's register whole, then this unit's entry after it, with no line dropped, and a generated landing note numbers the entry. The settings file's row has the engine prove at the merge that the file was only appended to, the other side's file whole and then this unit's section after it, whether git merges that file clean or leaves the one conflict hunk the row resolves. This unit adds one row there, `PS-107`, and this note says nothing of the other rows that file holds. The engine's own lines, generated at each dry, state what the merge met at its base: the files at the tip's blob, the files resolved and the entry's number.
 '''
 revert = "the squash commit whole; the branch's own commit ids that the register entry and the settings row name are not in the history after a squash"
 
@@ -207,19 +210,19 @@ revert = "the squash commit whole; the branch's own commit ids that the register
 door = 6457
 round = 1
 id = "A1, A2, A3, A4 and A5"
-disposition = "noted: the precheck's own measurements and disclosures, which ask nothing of the unit's bytes"
+disposition = "noted: the precheck's own measurements, disclosures and points left to the doors or the hand, none asking a change of the unit's bytes"
 
 [[decisions]]
 door = 6475
 round = 2
 id = "A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11 and A12"
-disposition = "noted: the precheck's own measurements and disclosures, which ask nothing of the unit's bytes"
+disposition = "noted: the precheck's own measurements, disclosures and points left to the doors or the hand, none asking a change of the unit's bytes"
 
 [[decisions]]
 door = 6475
 round = 2
 id = "A13"
-disposition = "answered by this manifest: it types no contiguity key for the settings file, and its merge note says which numbers that file holds after the merge"
+disposition = "answered by this manifest: it types no contiguity key for the settings file, and its merge note names the one row this unit adds there and no other number of that file"
 
 [[decisions]]
 door = 6478
@@ -255,7 +258,7 @@ disposition = "left as the doors read it: the entry stands as doored, with no da
 door = 6478
 round = 2
 id = "A6"
-disposition = "answered by this manifest: it types no contiguity key for the settings file, and its merge note says which numbers that file holds after the merge"
+disposition = "answered by this manifest: it types no contiguity key for the settings file, and its merge note names the one row this unit adds there and no other number of that file"
 
 [[decisions]]
 door = 6478
@@ -273,7 +276,7 @@ disposition = "left with the hand: a scan of the failed state would close it, an
 door = 6479
 round = 2
 id = "A1"
-disposition = "noted: by the doors' reading the two guards cannot be reached on this tree, so no row can fail on them"
+disposition = "noted: by the doors' reading no reachable behaviour at the heads they read depends on the two guards, so no row can fail on them"
 
 [[decisions]]
 door = 6479
@@ -285,7 +288,7 @@ disposition = "noted: the bound rests on the platform failing an aborted request
 door = 6479
 round = 2
 id = "A3"
-disposition = "answered by this manifest: it types no contiguity key for the settings file, and its merge note says which numbers that file holds after the merge"
+disposition = "answered by this manifest: it types no contiguity key for the settings file, and its merge note names the one row this unit adds there and no other number of that file"
 
 [[decisions]]
 door = 6479
@@ -315,7 +318,7 @@ disposition = "left as the doors read it: no gate depends on that measurement"
 door = 6540
 round = 1
 id = "A1, A2, A4, A5, A6 and A7"
-disposition = "noted: the precheck's own measurements and disclosures, which ask nothing of the unit's bytes"
+disposition = "noted: the precheck's own measurements, disclosures and points left to the doors or the hand, none asking a change of the unit's bytes"
 
 [[decisions]]
 door = 6540
@@ -339,7 +342,7 @@ disposition = "answered by a later commit on the branch: the entry's opening not
 door = 6548
 round = 1
 id = "A3"
-disposition = "noted: by the doors' reading the two guards cannot be reached on this tree, so no row can fail on them"
+disposition = "noted: by the doors' reading no reachable behaviour at the heads they read depends on the two guards, so no row can fail on them"
 
 [[decisions]]
 door = 6548
@@ -393,7 +396,7 @@ disposition = "left as the doors read it: the heading is verbatim in the source 
 door = 6567
 round = 1
 id = "A6"
-disposition = "noted: the door's list of earlier advisories it left, each of which has its own row here"
+disposition = "noted: the door's list of earlier advisories it left, each of which a row here decides"
 
 [[decisions]]
 door = 6573
@@ -405,7 +408,7 @@ disposition = "noted: this check did not establish the cause; the doors that the
 door = 6573
 round = 2
 id = "A2, A3, A5, A6, A7, A8, A9, A10 and A11"
-disposition = "noted: the precheck's own measurements and disclosures, which ask nothing of the unit's bytes"
+disposition = "noted: the precheck's own measurements, disclosures and points left to the doors or the hand, none asking a change of the unit's bytes"
 
 [[decisions]]
 door = 6573
@@ -471,7 +474,7 @@ disposition = "answered by a later commit on the branch: the comment on vitest's
 door = 6576
 round = 2
 id = "A10"
-disposition = "noted: the door's list of earlier advisories it left, each of which has its own row here"
+disposition = "noted: the door's list of earlier advisories it left, each of which a row here decides"
 
 [[decisions]]
 door = 6577
@@ -483,7 +486,7 @@ disposition = "answered by a later commit on the branch: the row's check on what
 door = 6577
 round = 2
 id = "A2"
-disposition = "noted: by the doors' reading the two guards cannot be reached on this tree, so no row can fail on them"
+disposition = "noted: by the doors' reading no reachable behaviour at the heads they read depends on the two guards, so no row can fail on them"
 
 [[decisions]]
 door = 6577
@@ -507,7 +510,7 @@ disposition = "noted: the bound rests on the platform failing an aborted request
 door = 6577
 round = 2
 id = "A6"
-disposition = "noted: the door's list of earlier advisories it left, each of which has its own row here"
+disposition = "noted: the door's list of earlier advisories it left, each of which a row here decides"
 
 [[decisions]]
 door = 6577
@@ -519,7 +522,7 @@ disposition = "left with the hand: the landing runs the engine as it stands at i
 door = 6594
 round = 4
 id = "A1, A2, A3, A4, A6, A7, A8, A9, A10 and A11"
-disposition = "noted: the precheck's own measurements and disclosures, which ask nothing of the unit's bytes"
+disposition = "noted: the precheck's own measurements, disclosures and points left to the doors or the hand, none asking a change of the unit's bytes"
 
 [[decisions]]
 door = 6594
@@ -555,7 +558,7 @@ disposition = "left as the doors read it: the heading is verbatim in the source 
 door = 6597
 round = 4
 id = "A5"
-disposition = "noted: by the doors' reading the two guards cannot be reached on this tree, so no row can fail on them"
+disposition = "noted: by the doors' reading no reachable behaviour at the heads they read depends on the two guards, so no row can fail on them"
 
 [[decisions]]
 door = 6597
@@ -579,7 +582,7 @@ disposition = "left as the doors read it: no settings renumbering commit is made
 door = 6598
 round = 4
 id = "A1"
-disposition = "noted: by the doors' reading the two guards cannot be reached on this tree, so no row can fail on them"
+disposition = "noted: by the doors' reading no reachable behaviour at the heads they read depends on the two guards, so no row can fail on them"
 
 [[decisions]]
 door = 6598
