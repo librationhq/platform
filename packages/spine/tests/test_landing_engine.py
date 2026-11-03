@@ -33,6 +33,7 @@ import sys  # noqa: E402
 sys.path.insert(0, str(REPO))
 from tools import landing  # noqa: E402
 from tools.landing import __main__ as cli, carry, checks, gate, manifest, merge, merged, texts, write  # noqa: E402
+from tools.landing import selection  # noqa: E402
 
 GH = "https://github.com/librationhq/platform.git"
 HOME = "/Users/fixture-account"           # a fictional home: the redaction's subject in these tests
@@ -76,6 +77,44 @@ PINS = 'import pathlib, sys\nr = pathlib.Path(__file__).resolve().parents[1]\nok
        'sys.exit(0 if ok else 1)\n'
 STRANGER = ('def check_source(root):\n    if (root / "BREAK_STRANGER").exists():\n'
             '        raise Exception("source differs from reviewed contract: x")\n    return {"files": {}}\n')
+
+
+#: A26's guard modules in the fixture: one passing test each (a module with none exits 5 under `unittest`).
+GUARD_STUB = "\nimport unittest\n\n\nclass Guard(unittest.TestCase):\n    def test_guard(self):\n        pass\n"
+#: The fixture's oracle: the row lists the selection reads by AST, the functions its runner calls, and a `main` that says
+#: so when the full oracle is reached (the narrowed route must never reach it).
+RUN_EVALS = '''import shlex, subprocess, sys
+GATES = [("canon-pins", "python3 evals/check_pins.py"), ("spine-statespec", "python3 evals/statespec_shards.py"),
+         ("db-apply", "python3 db/apply_harness.py")]
+GATE_CHECKS = [("pii-lint", "python3 -m unittest packages.spine.tests.test_fictional_register packages.spine.tests.test_pii"),
+               ("exit-drill", "<the fixture's waived row>")]
+GATE_CHECK_WAIVERS = {"exit-drill": "WAIVED in the fixture"}
+
+
+def run_drift_guard():
+    print("• drift: the fixture's guard ran")
+    return True
+
+
+def run_card_guard():
+    print("• card: the fixture's guard ran")
+    return True
+
+
+def run_command_list(items, kind):
+    ok, n = True, 0
+    for label, cmd in items:
+        r = subprocess.run(shlex.split(cmd), capture_output=True, text=True)
+        n += 1
+        ok = ok and r.returncode == 0
+        print(f"• {kind}: {label} " + ("pass" if r.returncode == 0 else f"FAIL (exit {r.returncode})"))
+    return ok, n
+
+
+if __name__ == "__main__":
+    print("THE FIXTURE'S FULL ORACLE WAS REACHED")
+    print("== RESULT: GREEN ==")
+'''
 
 
 def migrations_test_file(always):
@@ -153,7 +192,16 @@ class Fixture:
             put(w, rel, (REPO / rel).read_text(encoding="utf-8"))
         put(w, "packages/spine/tests/__init__.py", "")
         put(w, "packages/spine/tests/test_fictional_register.py",
-            '_COMMIT_TRAILER = {("evidence/", b"landing-bot@example.org")}\n')
+            '_COMMIT_TRAILER = {("evidence/", b"landing-bot@example.org")}\n' + GUARD_STUB)
+        # A26: the guard set's modules and the oracle's row lists, which the selection reads from the merged tree; and a
+        # module a test reaches through a two-hop `import ... as ...` chain, which the narrow unit below changes
+        for name in selection.GUARD_MODULES[1:] + selection.READS_ENGINE_PATHS:
+            put(w, f"packages/spine/tests/{name}.py", GUARD_STUB)
+        put(w, "evals/run_evals.py", RUN_EVALS)
+        put(w, "packages/spine/narrow.py", "N = 1\n")
+        put(w, "packages/spine/narrow_mid.py", "from packages.spine import narrow as n\n\nM = n.N\n")
+        put(w, "packages/spine/tests/test_narrow.py", "import unittest\n\nimport packages.spine.narrow_mid as mid\n\n\n"
+            "class T(unittest.TestCase):\n    def test_reaches(self):\n        self.assertGreater(mid.M, 0)\n")
         put(w, "tools/session.py", 'SEALED = [\n    "AGENTS.md",\n    "evals/check_pins.py",\n]\n')
         put(w, "tools/door.py", 'MAX_DIFF_BYTES = 800_000\nMANIFEST_PREFIXES = ("evidence/captures/",)\n')
         put(w, "tools/archmap.py", ARCHMAP)
@@ -242,6 +290,11 @@ class Fixture:
         git(w, "checkout", self.base, "--", "exchange/CHECKER_CHANGES.md")
         git(w, "commit", "-q", "-m", "FX-1: functional unit without a register addition")
         self.noentry_tip = git(w, "rev-parse", "HEAD")
+        # A26: a unit that changes one Python module and nothing else, so its selection narrows
+        git(w, "checkout", "-q", "-b", "claude/fx1-narrow", self.base)
+        put(w, "packages/spine/narrow.py", '"""FIXTURE-1 — EVERY FIXTURE IS KEPT, BY THE SCHEMA."""\n\nN = 2\n')
+        git(w, "commit", "-q", "-am", "FX-1: the narrow unit\n\nCo-Authored-By: Claude Opus 5.5 <landing-bot@example.org>")
+        self.narrow_tip = git(w, "rev-parse", "HEAD")
         # then main advances: a second unit is merged, adding its own register entry and a module (so the map conflicts)
         git(w, "checkout", "-q", "main")
         put(w, "packages/spine/other.py", "OTHER = 1\n")
@@ -3014,6 +3067,333 @@ class LandingEngine(unittest.TestCase):
             self.put_save(good_inv)
             self.put_save(good_mk, name=mk)
             self.passes("dry")
+
+    # ---- A26: the narrowed local step --------------------------------------------------------------------------------
+    def a26_repo(self, files: dict) -> Path:
+        """A throwaway repository: base commit from `files`, returned with its HEAD as the base."""
+        d = Path(tempfile.mkdtemp(dir=self.tmp)) / "sel"
+        d.mkdir()
+        git(d, "init", "-q", "-b", "main")
+        base = {f"packages/spine/tests/{n}.py": GUARD_STUB for n in selection.GUARD_MODULES + selection.READS_ENGINE_PATHS}
+        base.update({"packages/spine/tests/__init__.py": "", "evals/run_evals.py": RUN_EVALS})
+        for rel, text in {**base, **files}.items():
+            put(d, rel, text)
+        git(d, "add", "-A")
+        git(d, "commit", "-q", "-m", "base")
+        return d
+
+    def a26_select(self, d, change, exempt=frozenset()):
+        """Apply `change` ({path: text, or None to delete, or ("mv", new)}) as a commit and select it against its parent."""
+        for rel, text in change.items():
+            if text is None:
+                git(d, "rm", "-q", rel)
+            elif isinstance(text, tuple):
+                git(d, "mv", rel, text[1])
+            else:
+                put(d, rel, text)
+        git(d, "add", "-A")
+        git(d, "commit", "-q", "-m", "change")
+        return selection.compute(d, git(d, "rev-parse", "HEAD~1"), git(d, "rev-parse", "HEAD"), exempt)
+
+    def test_a26_the_selection_reaches_every_importer_and_widens_on_what_it_cannot_place(self):
+        """S.1-S.6 and the guard set: an importer two hops away through `import ... as ...` (e2's subject), a deleted or
+        renamed module's former importers, each widening class with the path that caused it, the engine's own written
+        paths exempt, the guard set in every selection (e1's subject), an absent guard refused, and the same two trees
+        giving byte-identical output."""
+        mods = {"packages/spine/leaf.py": "X = 1\n",
+                "packages/spine/mid.py": "import packages.spine.leaf as lf\n\nY = lf.X\n",
+                "packages/spine/tests/test_far.py": "import unittest\nfrom packages.spine import mid as m\n",
+                "packages/spine/tests/test_none.py": "import unittest\n",
+                "packages/spine/lone.py": "Z = 1\n"}
+
+        def mods_of(rec):
+            return dict(rec["modules"])
+        with self.subTest(case="two hops through import-as: the importer is selected, with its chain"):
+            rec = self.a26_select(self.a26_repo(mods), {"packages/spine/leaf.py": "X = 2\n"})
+            self.assertEqual(rec["route"], "narrowed", rec["widen"])
+            self.assertEqual(mods_of(rec).get("packages.spine.tests.test_far"),
+                             "imports: packages/spine/tests/test_far.py -> packages/spine/mid.py -> packages/spine/leaf.py")
+            self.assertNotIn("packages.spine.tests.test_none", mods_of(rec))
+            for name in selection.GUARD_MODULES + selection.READS_ENGINE_PATHS:       # e1: every guard, every time
+                self.assertTrue(mods_of(rec).get(f"packages.spine.tests.{name}", "").startswith("guard: "), name)
+            self.assertEqual([n for n, _ in rec["checks"]], ["pii-lint", *selection.QUICK])     # the waived row held back
+        with self.subTest(case="the same trees give byte-identical output"):
+            d = self.a26_repo(mods)
+            r1 = self.a26_select(d, {"packages/spine/leaf.py": "X = 3\n"})
+            r2 = selection.compute(d, git(d, "rev-parse", "HEAD~1"), git(d, "rev-parse", "HEAD"))
+            self.assertEqual(selection.dumps(r1), selection.dumps(r2))
+        with self.subTest(case="a deleted module's former importer is selected"):
+            rec = self.a26_select(self.a26_repo(mods), {"packages/spine/leaf.py": None,
+                                                        "packages/spine/mid.py": "Y = 1\n"})
+            self.assertIn("packages.spine.tests.test_far", mods_of(rec))
+        with self.subTest(case="a renamed module: both names' importers are selected"):
+            two = {**mods, "packages/spine/tests/test_new.py": "import unittest\nimport packages.spine.leaf2\n"}
+            rec = self.a26_select(self.a26_repo(two), {"packages/spine/leaf.py": ("mv", "packages/spine/leaf2.py")})
+            self.assertIn("packages.spine.tests.test_far", mods_of(rec))
+            self.assertIn("packages.spine.tests.test_new", mods_of(rec))
+        for case, change, cls in (
+                ("a non-Python path", {"docs/x.md": "x\n"}, "non-python"),
+                ("a migration", {"db/migrations/0001_a.sql": "SELECT 1;\n"}, "migration"),
+                ("the migration harness", {"db/apply_harness.py": "H = 1\n"}, "migration-harness"),
+                ("a package __init__", {"packages/spine/__init__.py": "\n"}, "package-init"),
+                ("a module no test reaches", {"packages/spine/lone.py": "Z = 2\n"}, "outside-graph"),
+                ("an import resolving nowhere", {"packages/spine/leaf.py": "import no_such_thing\nX = 1\n"},
+                 "unresolved-import"),
+                ("a test module in a subpackage", {"packages/spine/tests/sub/__init__.py": "",
+                                                   "packages/spine/tests/sub/test_x.py": "\n"}, "tests-subpackage")):
+            with self.subTest(case=f"{case} widens, naming the path"):
+                rec = self.a26_select(self.a26_repo(mods), change)
+                self.assertEqual(rec["route"], "widened")
+                self.assertIn(cls, [c for c, _ in rec["widen"]], rec["widen"])
+        with self.subTest(case="a symlink widens"):
+            d = self.a26_repo(mods)
+            os.symlink("leaf.py", d / "packages/spine/link.py")
+            rec = self.a26_select(d, {})
+            self.assertIn(("symlink-or-submodule", "packages/spine/link.py"), [tuple(x) for x in rec["widen"]])
+        for case, src, cls in (("a dynamic import", "import importlib\nimportlib.import_module('x')\n", "dynamic-import"),
+                               ("exec of code", "exec('1')\n", "exec-eval"),
+                               ("runpy", "import runpy\n", "runpy"),
+                               ("a Python path read or run", "P = 'tools/thing.py'\n", "names-python-source"),
+                               ("python -c", "import sys\nA = [sys.executable, '-c', 'pass']\n", "names-python-source")):
+            with self.subTest(case=f"{case} is always selected"):
+                rec = self.a26_select(self.a26_repo({**mods, "packages/spine/tests/test_dyn.py": src}),
+                                      {"packages/spine/leaf.py": "X = 5\n"})
+                self.assertEqual(mods_of(rec).get("packages.spine.tests.test_dyn"), f"always: {cls}")
+        with self.subTest(case="the engine's own writes neither select nor widen; the same path from the unit widens"):
+            d = self.a26_repo({**mods, "fix_plan.md": "# plan\n"})
+            rec = self.a26_select(d, {"fix_plan.md": "# plan\n> banner\n", "packages/spine/leaf.py": "X = 6\n"},
+                                  exempt={"fix_plan.md"})
+            self.assertEqual((rec["route"], rec["_skipped"]), ("narrowed", ["fix_plan.md"]))
+            rec = selection.compute(d, git(d, "rev-parse", "HEAD~1"), git(d, "rev-parse", "HEAD"))
+            self.assertIn(("non-python", "fix_plan.md"), [tuple(x) for x in rec["widen"]])
+        with self.subTest(case="an absent guard refuses; it is never dropped"):
+            d = self.a26_repo(mods)
+            with self.assertRaisesRegex(landing.Refused, "the guard test_pii is not a test module"):
+                self.a26_select(d, {"packages/spine/tests/test_pii.py": None})
+
+    def test_a26_the_seam_patterns_are_held_equal_and_the_capture_reading_refuses_its_own_negation(self):
+        land_sh = (REPO / "scripts/land.sh").read_text(encoding="utf-8")
+        self.assertIn("grep -Evc '" + selection.ENTRY.pattern + "'", land_sh)
+        self.assertIn(gate.SEAM_RAN, land_sh)
+        ok = f"{gate.SEAM_RAN} (3 entries)\nA26-SELECTION: GREEN\nBINDING HOLDS\nBINDING HOLDS\npull/7\n"
+        self.assertEqual(gate.capture_state(ok, "narrowed"), ("GREEN", 2, "7"))
+        for case, text in (("NOT GREEN", ok.replace("A26-SELECTION: GREEN", "A26-SELECTION: NOT GREEN")),
+                           ("RED then GREEN", ok.replace("A26-SELECTION: GREEN", "A26-SELECTION: RED\nA26-SELECTION: GREEN")),
+                           ("no seam line", ok.replace(gate.SEAM_RAN, "-- 4 · verifying")),
+                           ("the full oracle ran instead", ok + "== RESULT: GREEN ✅ ==\n"),
+                           ("no verdict", ok.replace("A26-SELECTION: GREEN\n", ""))):
+            with self.subTest(case=case):
+                self.assertNotEqual(gate.capture_state(text, "narrowed")[0], "GREEN")
+        self.assertEqual(gate.capture_state("== RESULT: GREEN ✅ ==\n")[0], "GREEN")            # widened: as before
+        self.assertEqual(gate.capture_state("A26-SELECTION: GREEN\n")[0], None)                # never the narrowed form
+
+    def a26_bench(self):
+        """A throwaway repository with land.sh as this tree holds it, a local bare origin, and `gh`/`npm` stubs on PATH:
+        the recording `gh` (as test_landing_control.py's GH_RECORDER) answers `pr create` with a pull request URL."""
+        root = Path(tempfile.mkdtemp(dir=self.tmp))
+        d = root / "repo"
+        files = {"scripts/land.sh": land_sh_text(), "evals/check_landing.py": (REPO / "evals/check_landing.py").read_text(),
+                 "evals/run_evals.py": RUN_EVALS, "packages/spine/tests/__init__.py": "", "packages/__init__.py": "",
+                 "packages/spine/__init__.py": "",
+                 "packages/spine/tests/test_ok.py": GUARD_STUB}
+        files.update({f"tools/landing/{p.name}": p.read_text() for p in (REPO / "tools/landing").glob("*.py")})
+        d.mkdir()
+        git(d, "init", "-q", "-b", "main")
+        for rel, text in files.items():
+            put(d, rel, text)
+        os.chmod(d / "scripts/land.sh", 0o755)
+        git(d, "add", "-A")
+        git(d, "commit", "-q", "-m", "base")
+        git(root, "clone", "-q", "--bare", str(d), "origin.git")
+        git(d, "remote", "add", "origin", f"file://{root / 'origin.git'}")
+        git(d, "fetch", "-q", "origin")
+        bindir = root / "bin"
+        put(bindir, "gh", A26_GH)
+        put(bindir, "npm", "#!/bin/sh\necho \"npm $*: the bench's stub\"\nexit 0\n")
+        os.chmod(bindir / "gh", 0o755)
+        os.chmod(bindir / "npm", 0o755)
+        return root, d, {**ENV, "PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}", "A26_GH_CALLS": str(root / "gh-calls"),
+                         "FOUNDER_HELD": "", "LAND_VERIFY": ""}
+
+    def test_a26_the_seam_runs_the_selection_and_refuses_into_the_full_oracle(self):
+        """land.sh's seam, driven for real (LAND_VERIFY unset, so the fetch, the push and the pull request are land.sh's
+        own against a bare origin): a valid selection runs in place of the full oracle; each refusal (an entry outside the
+        patterns, a shell metacharacter, a missing file, an empty selection, a selection naming another tree, as from a
+        checkout of main it was not computed for, a CI run) says why and runs the full oracle, unchanged."""
+        root, d, env = self.a26_bench()
+        seam_path = Path(git(d, "rev-parse", "--absolute-git-dir")) / "landing-selection.txt"
+        n = iter(range(100))
+
+        def land(body, path=seam_path, extra=None, header=True):
+            git(d, "checkout", "-q", "main")
+            put(d, "packages/spine/change.py", f"C = {next(n)}\n")
+            git(d, "add", "-A")
+            tree = git(d, "write-tree")
+            head = git(d, "rev-parse", "HEAD")
+            if body is not None:
+                seam_path.write_text((f"a26-selection 1\nbase {head}\ntree {tree}\n" if header else "") + body)
+            elif seam_path.exists():
+                seam_path.unlink()
+            msg = root / "msg.txt"
+            msg.write_text(f"a26 bench case {next(n)}\n\nThe bench.\n\nLanding-Basis: unattended · ruling 19 of 2026-09-13"
+                           "\nClaude-Session: https://claude.ai/code/session_fixture\nCo-Authored-By: Fixture "
+                           "<fixture@example.edu>\n")
+            p = subprocess.run(["bash", str(d / "scripts/land.sh"), str(msg)], cwd=d, capture_output=True, text=True,
+                               env={**env, "LAND_SELECTION": str(path), **(extra or {})})
+            return p.returncode, p.stdout + p.stderr
+        rc, out = land("module packages.spine.tests.test_ok\ncheck drift-guard\ncheck pii-lint\n")
+        with self.subTest(case="an entry that cannot run is RED, never skipped: land.sh stops before its commit"):
+            self.assertEqual(rc, 1, out)          # pii-lint names modules this bench lacks: the runner's RED stops land.sh
+            self.assertIn("A26-SELECTION: RED", out)
+            self.assertIn("the A26 selection failed. Nothing committed.", out)
+        rc, out = land("module packages.spine.tests.test_ok\ncheck drift-guard\n")
+        with self.subTest(case="a green selection commits, pushes and opens the pull request"):
+            self.assertEqual(rc, 0, out)
+            self.assertIn(gate.SEAM_RAN, out)
+            self.assertIn("CI's full run on the pull request is the gate of record", out)
+            self.assertIn("A26-SELECTION: GREEN", out)
+            self.assertNotIn("THE FIXTURE'S FULL ORACLE WAS REACHED", out)
+            self.assertIn("pr create", (root / "gh-calls").read_text())
+            self.assertIn("pull/7", out)
+            self.assertIn("A26: the local step above ran the engine's selection, not the full oracle;", out)
+        pwned = root / "PWNED"
+        for case, kw, why in (
+                ("an entry outside the patterns", {"body": "module os\n"}, "outside the two entry patterns"),
+                ("a shell metacharacter", {"body": f"module packages.spine.tests.test_ok; touch {pwned}\n"},
+                 "outside the two entry patterns"),
+                ("a missing file", {"body": None}, "no selection file"),
+                ("an empty selection", {"body": ""}, "the selection is empty"),
+                ("a selection binding another tree (a main checkout it was not computed for)",
+                 {"body": "module packages.spine.tests.test_ok\n", "header": False}, "does not bind this HEAD"),
+                ("a file elsewhere", {"body": "module packages.spine.tests.test_ok\n", "path": root / "elsewhere.txt"},
+                 "LAND_SELECTION is not"),
+                ("a CI run", {"body": "module packages.spine.tests.test_ok\n", "extra": {"GITHUB_ACTIONS": "true"}},
+                 "a CI run never takes the seam")):
+            with self.subTest(case=case):
+                if kw.get("header") is False:
+                    kw["body"] = f"a26-selection 1\nbase {'0' * 40}\ntree {'0' * 40}\n" + kw["body"]
+                rc, out = land(**kw)
+                self.assertIn("A26 seam REFUSED — ", out)
+                self.assertIn(why, out)
+                self.assertIn("THE FIXTURE'S FULL ORACLE WAS REACHED", out)       # the full oracle, unchanged
+                self.assertNotIn("A26-SELECTION:", out)
+                self.assertEqual(rc, 0, out)
+                self.assertFalse(pwned.exists(), "a seam entry ran as shell")
+        with self.subTest(case="LAND_VERIFY set: the seam is never read"):
+            rc, out = land("module packages.spine.tests.test_ok\n", extra={"LAND_VERIFY": "true"})
+            self.assertIn("LAND_VERIFY OVERRIDE", out)
+            self.assertNotIn("A26", out)
+
+    def test_a26_a_real_engine_landing_takes_the_narrowed_route_pushes_and_opens_the_pull_request(self):
+        """The bridge's witness: `dry`, `run` and `gate` over a unit that changes one Python module, on a main whose
+        scripts/land.sh and tools/landing are this tree's, take the narrowed route; land.sh itself binds, commits, pushes to
+        the local bare origin and opens the pull request (the `gh` stub records it); the merge reading then needs every
+        derived check run green (e3: one `completed|failure` refuses). A changed selection between `run` and `gate`
+        refuses. checks.origin is stubbed in the gate leg (its refusals have their own witnesses above) so that the url
+        rewrite to the bare origin can stand for land.sh's real fetch and push."""
+        files = {"scripts/land.sh": land_sh_text(), "packages/__init__.py": "", "packages/spine/__init__.py": "",
+                 **{f"tools/landing/{p.name}": p.read_text() for p in (REPO / "tools/landing").glob("*.py")}}
+        for rel, text in files.items():
+            put(self.clone, rel, text)
+        os.chmod(self.clone / "scripts/land.sh", 0o755)
+        self.fx.regen(self.clone)
+        git(self.clone, "add", "-A")
+        git(self.clone, "commit", "-q", "-m", "main holds this tree's land.sh and engine")
+        git(self.clone, "push", "-q", str(self.root / "remote.git"), "main")
+        self.m["unit"].update(branch="claude/fx1-narrow", tip=self.fx.narrow_tip)
+        self.m["merge"]["file"] = []
+        self.m["substance"]["what_it_is"] = "Its module opens: \"FIXTURE-1 — EVERY FIXTURE IS KEPT, BY THE SCHEMA.\""
+        rc, out = self.engine("dry")
+        self.assertEqual(rc, 0, out[-1500:])
+        self.assertIn("A26 selection", out)
+        self.assertIn(": narrowed,", out)
+        self.assertIn("module packages.spine.tests.test_narrow  <- imports: packages/spine/tests/test_narrow.py -> "
+                      "packages/spine/narrow_mid.py -> packages/spine/narrow.py", out)
+        o = self.root / "out"
+        self.assertIn("Under the founder's ruling A26 the gate's local step runs a narrowed selection",
+                      (o / "land-msg.txt").read_text())
+        pkg = next(ln.split()[1] for ln in out.split("\n") if ln.startswith("PACKAGE "))
+        hand_door = self.root / "hand/exchange/session/DOOR-FX1-banner-5003.md"
+        hand_door.write_text(hand_door.read_text().replace("Read the package.", f"Read the package.\n\nPACKAGE {pkg}"))
+        rewrite = (self.clone / ".git/config").read_text()
+        with self.real_origin()[0], self.real_origin_prs():
+            out = self.passes("run")
+        (self.clone / ".git/config").write_text(rewrite)      # land.sh's fetch and push reach the bare origin
+        self.assertEqual(json.loads((o / "run/selection.json").read_text())["route"], "narrowed")
+        snap = Path(tempfile.mkdtemp(dir=self.tmp)) / "snap"
+        shutil.copytree(self.root, snap, symlinks=True)
+        bindir = self.root / "bin"
+        put(bindir, "gh", A26_GH)
+        put(bindir, "npm", "#!/bin/sh\necho \"npm $*: the fixture's stub\"\nexit 0\n")
+        os.chmod(bindir / "gh", 0o755)
+        os.chmod(bindir / "npm", 0o755)
+        env = {"PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}", "A26_GH_CALLS": str(self.root / "gh-calls"),
+               **{k: v for k, v in ENV.items() if k.startswith("GIT_")}}
+
+        def gating(check="success"):
+            with mock.patch.dict(os.environ, {**env, "A26_CHECK": check}), self.host("/bin/zsh\n"), \
+                    mock.patch.object(checks, "origin", lambda c: None):
+                return self.engine("gate")
+        st_path = o / "run/RUN-STAMP.json"
+        st = st_path.read_text()
+        st_path.write_text(st.replace(json.loads(st)["selection"], "0" * 64))
+        with self.subTest(case="a selection that changed since the run refuses before land.sh"):
+            rc, out = gating()
+            self.assertIn("REFUSE: the selection changed since the run", out)
+            self.assertFalse((self.root / "gh-calls").exists())
+        st_path.write_text(st)
+        rc, out = gating()
+        cap = (o / "run/land-capture-fx-1.txt").read_text()
+        if os.environ.get("A26_WITNESS_OUT"):
+            Path(os.environ["A26_WITNESS_OUT"]).write_text(out + "\n==== capture ====\n" + cap, encoding="utf-8")
+        with self.subTest(case="the narrowed route: land.sh's seam ran the selection, then pushed and opened the PR"):
+            self.assertEqual(rc, 0, out[-2000:] + cap[-2000:])
+            self.assertIn("route: narrowed", out)
+            self.assertIn(gate.SEAM_RAN, cap)
+            self.assertIn("A26-SELECTION: GREEN", cap)
+            self.assertIn("• a26-module: packages.spine.tests.test_narrow", cap)
+            self.assertNotIn("THE FIXTURE'S FULL ORACLE WAS REACHED", cap)
+            self.assertNotIn("RESULT:", cap)
+            self.assertNotIn("LAND_VERIFY", cap)
+            self.assertIn("-- 6 · pushed", cap)
+            self.assertIn("pr create", (self.root / "gh-calls").read_text())
+            branch = next(ln.split()[-1] for ln in cap.split("\n") if ln.startswith("-- 3b · branch derived"))
+            self.assertEqual(git(self.root / "remote.git", "rev-parse", branch), git(self.clone, "rev-parse", "HEAD"))
+            self.assertIn("RULING 13 — suite: GREEN", out)
+        # e3, on the snapshot taken before the gate: the same landing with one derived check run failed
+        self.root, self.clone = snap, snap / "clone"
+        cfg = self.clone / ".git/config"
+        cfg.write_text(cfg.read_text().replace(str(Path(o).parent / "remote.git"), str(snap / "remote.git")))
+        o = snap / "out"
+        bindir = snap / "bin"
+        put(bindir, "gh", A26_GH)
+        put(bindir, "npm", "#!/bin/sh\nexit 0\n")
+        os.chmod(bindir / "gh", 0o755)
+        os.chmod(bindir / "npm", 0o755)
+        env.update(PATH=f"{bindir}{os.pathsep}{os.environ['PATH']}", A26_GH_CALLS=str(snap / "gh-calls"))
+        rc, out = gating(check="failure")
+        with self.subTest(case="e3: one derived check run completed|failure refuses the merge reading"):
+            self.assertIn("check run: shard 1 of 2 — completed|failure", out)
+            self.assertIn("RULING 13 — suite: NOT GREEN", out)
+            self.assertIn("REFUSE: ruling 13's three conditions do not all read as held", out)
+
+
+def land_sh_text() -> str:
+    return (REPO / "scripts/land.sh").read_text(encoding="utf-8")
+
+
+#: The recording `gh` (test_landing_control.py's GH_RECORDER, with answers): `pr create` reads its body and prints a pull
+#: request URL; `pr view` a head sha; `api` the fixture workflow's three check runs, the first one's conclusion from
+#: A26_CHECK.
+A26_GH = '''#!/bin/sh
+printf '%s\\n' "$*" >> "$A26_GH_CALLS"
+case "$1 $2" in
+  "pr create") cat > /dev/null; echo "https://github.com/librationhq/platform/pull/7" ;;
+  "pr view") echo 0123456789abcdef0123456789abcdef01234567 ;;
+  "api "*) printf 'shard 1 of 2|completed|%s\\nshard 2 of 2|completed|success\\nthe deterministic checker|completed|success\\n' "${A26_CHECK:-success}" ;;
+esac
+exit 0
+'''
 
 
 if __name__ == "__main__":

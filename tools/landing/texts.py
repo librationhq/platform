@@ -96,6 +96,22 @@ def numbers_sentence(c, f) -> str:
     return s[0].upper() + s[1:]
 
 
+def sel_digest(sel) -> str:
+    """A26's selection named with its counts, each saying what it counts (operator words, A6)."""
+    from .selection import digest
+    return (f"selection {digest(sel)}: {plural(len(sel['modules']), 'test module')} of the suite's {fmt(sel['population'])}, "
+            f"{plural(len(sel['checks']), 'oracle row')}")
+
+
+def local_step(c) -> str:
+    """What the gate's local step runs, true of the route the selection takes (A26)."""
+    sel = c.facts.get("selection") or {}
+    if sel.get("route") != "narrowed":
+        return "The full oracle's verdict is the gate capture's, not this message's."
+    return (f"Under the founder's ruling A26 the gate's local step runs a narrowed {sel_digest(sel)}, not the full oracle; "
+            "its verdict is the gate capture's, and the full oracle's is CI's run on this pull request, the gate of record.")
+
+
 def merge_sentence(c, f) -> list:
     k = f["kinds"]
     out = [(f"The merge is `git merge-tree --merge-base={c.pred[:9]} HEAD {c.tip[:9]}`, read into the index: the "
@@ -331,7 +347,11 @@ def basis_value(c, f, records=False) -> str:
     b = c.m["basis"]
     sd = c.lanes_all[0]                   # the code lane's first report: the signing door's (a placeholder at dry)
     f13, l13 = ruling_line(c, 13)
-    cond = (f"meeting ruling 13 ({f13}:{l13}) three ways: the oracle's verdict in the gate's capture and in CI; "
+    sel = c.facts.get("selection") or {}
+    verdict = (f"the full oracle's verdict in CI's run on the pull request, the gate's capture holding A26's narrowed "
+               f"local selection ({sel_digest(sel)})" if sel.get("route") == "narrowed" else
+               "the oracle's verdict in the gate's capture and in CI")
+    cond = (f"meeting ruling 13 ({f13}:{l13}) three ways: {verdict}; "
             f"a checker that wrote none of it signed, door {sd['agent']}'s report, `{sd['name']}`, SAFE, in this commit; "
             "and the basis declared here")
     if b["kind"] == "unattended":
@@ -541,7 +561,7 @@ def message(c, f, lane, law=None) -> str:
         out += [head, *adv, ""]
     rev = " ".join(bullets(s["revert"]))
     out += [" ".join(x for x in ("What does not change.", " ".join(bullets(s["what_does_not_change"])), invariants(f)) if x), "",
-            "The full oracle's verdict is the gate capture's, not this message's.", "",
+            local_step(c), "",
             f"Reversal: Open a reviewed reversal PR for {u['id']}, reversing the coupled {listing(change_classes(c, f))} changes together."
             + (f" Scope, in the hand's words: {rev.rstrip('.')}." if rev else "")
             + (" Keep necessary migration effects in the same PR; migration files are immutable, so correct applied effects "

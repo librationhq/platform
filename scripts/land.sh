@@ -502,6 +502,47 @@ if [ -z "${LAND_VERIFY:-}" ]; then
   fi
 fi
 
+# ── 4a · A26's SEAM — LAND_SELECTION, one disclosed input, added 2026-11-03 ─────
+# The founder's ruling A26: CI's full run on the pull request is the gate of
+# record, and the local step may run the landing engine's saved selection (the
+# changed and importing test modules plus the guard set) in place of the full
+# oracle. This seam replaces ONE line below — `python3 evals/run_evals.py` —
+# and nothing else: the binding, the order, the web legs, the fetch, the push
+# and the pull request are this file's own, as without it. LAND_VERIFY, its
+# words and its guard are untouched; with LAND_VERIFY set this seam is never
+# read.
+#
+# Its input is DATA, never shell: the path of a file the engine wrote at a
+# fixed place under this repository's own `.git/` (which git never stages).
+# The file binds itself to HEAD and to the index tree verified here, and every
+# entry must match one of two patterns (a test module of the suite, or an
+# oracle row by name; tools/landing/selection.py holds the same patterns, and
+# a witness holds the two equal). It FAILS CLOSED: a missing or misplaced file,
+# a header that does not bind this HEAD and this tree, any entry outside the
+# patterns, an empty selection, or a run under CI each print why and run the
+# full oracle, unchanged.
+A26_USED=""
+a26_seam() {
+  local f="$LAND_SELECTION" want tree="$1" bad
+  want="$(git rev-parse --absolute-git-dir)/landing-selection.txt"
+  if [ -n "${CI:-}${GITHUB_ACTIONS:-}" ]; then
+    say "   A26 seam REFUSED — a CI run never takes the seam; the full oracle runs"; return 1; fi
+  if [ "$f" != "$want" ]; then
+    say "   A26 seam REFUSED — LAND_SELECTION is not $want; the full oracle runs"; return 1; fi
+  if [ ! -f "$f" ] || [ -L "$f" ]; then
+    say "   A26 seam REFUSED — no selection file at $f; the full oracle runs"; return 1; fi
+  if [ "$(sed -n 1p "$f")" != "a26-selection 1" ] \
+     || [ "$(sed -n 2p "$f")" != "base $(git rev-parse HEAD)" ] \
+     || [ "$(sed -n 3p "$f")" != "tree $tree" ]; then
+    say "   A26 seam REFUSED — the selection does not bind this HEAD and this index tree; the full oracle runs"; return 1; fi
+  if [ "$(sed -n '4,$p' "$f" | grep -c .)" = 0 ]; then
+    say "   A26 seam REFUSED — the selection is empty; the full oracle runs"; return 1; fi
+  bad="$(sed -n '4,$p' "$f" | LC_ALL=C grep -Evc '^(module packages\.spine\.tests\.test[a-z0-9_]*|check [a-z0-9-]+)$' || true)"
+  if [ "$bad" != 0 ]; then
+    say "   A26 seam REFUSED — $bad selection line(s) outside the two entry patterns; the full oracle runs"; return 1; fi
+  return 0
+}
+
 # ── 4 · verify, with the index locked ────────────────────────────────────────
 TREE_BEFORE="$(git write-tree)"
 say "-- 4 · verifying · index tree $TREE_BEFORE"
@@ -534,7 +575,16 @@ else
      Nothing committed."
   npm --prefix web test  || die "land: ✗ RED — web tests failed. Nothing committed."
   npm --prefix web run build || die "land: ✗ RED — web build failed. Nothing committed."
+  # 4a's seam: the one line it replaces is the next `python3 evals/run_evals.py`,
+  # kept byte-identical (and so at the `else` indent below).
+  if [ -n "${LAND_SELECTION:-}" ] && a26_seam "$TREE_BEFORE"; then
+    A26_USED=1
+    say "-- 4a · A26 SEAM: the local step runs the engine's saved selection ($(sed -n '4,$p' "$LAND_SELECTION" | grep -c .) entries), NOT the full oracle."
+    say "   CI's full run on the pull request is the gate of record (the founder's ruling A26)."
+    python3 -m tools.landing.selection run "$LAND_SELECTION" || die "land: ✗ RED — the A26 selection failed. Nothing committed."
+  else
   python3 evals/run_evals.py  || die "land: ✗ RED — the oracle failed. Nothing committed."
+  fi
 fi
 
 TREE_AFTER="$(git write-tree)"
@@ -601,6 +651,11 @@ say "   between them — \`unicodedata\`'s table did, on 2026-08-30 — reds the
 say "   and is silent here. A green gate is a NECESSARY witness, not a"
 say "   sufficient one. Neither is a person. This control does not merge, by"
 say "   decision — see this file's header."
+if [ -n "$A26_USED" ]; then
+  say ""
+  say "   A26: the local step above ran the engine's selection, not the full oracle;"
+  say "   CI's full run on this pull request is the gate of record."
+fi
 if [ -n "$NOT_CURRENT" ]; then
   say ""
   say "   ⚠ THIS BRANCH WAS NOT CURRENT WITH origin/$BASE when the gate began."

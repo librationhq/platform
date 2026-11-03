@@ -4,6 +4,16 @@ check-run names derived from the workflow files, never typed — and the ruling-
 state printed: the suite, the signer, the basis. It runs no `git merge`. The `scripts/land.sh` it runs is the merged
 tree's own; as main holds it, land.sh commits on a branch, pushes that branch and opens the pull request, and merges
 nothing. The hand merges the pull request.
+
+A26 (the founder's ruling; root's reading in its record): before land.sh runs, the gate recomputes the unit's selection
+(`selection.compute`) over the clone's HEAD and the run's stamped tree, and refuses unless it is byte for byte the one
+`run` stamped (and so the one the signing door read in the package). A narrowed selection is written to
+`.git/landing-selection.txt` and handed to land.sh through its one A26 seam (`LAND_SELECTION`), which replaces the full
+oracle's line alone; land.sh still binds, commits, pushes and opens the pull request itself. A widened selection runs
+land.sh exactly as before, with `LAND_SELECTION` removed from its environment. The capture reading accepts, for each
+route, only that route's own success form; the merge reading after the pull request opens (CI on its head, every check
+run derived from the workflows `completed|success`, the signing door SAFE, the basis read) is unchanged, and a narrowed
+run's local GREEN never counts toward it.
 """
 import json
 import os
@@ -14,7 +24,7 @@ import time
 from pathlib import Path
 
 from . import SLUG, landing_tree, last_line, refuse, run, sha256
-from . import checks
+from . import checks, selection
 
 
 def interpreter(ln: str) -> bool:
@@ -94,9 +104,20 @@ def check_run_names(repo) -> list:
     return sorted(out)
 
 
-def capture_state(text: str):
+#: land.sh's line when its A26 seam ran the selection (scripts/land.sh, step 4a).
+SEAM_RAN = "-- 4a · A26 SEAM: the local step runs the engine's saved selection"
+
+
+def capture_state(text: str, route: str = "widened"):
+    """(result, BINDING HOLDS count, pull request). Widened: the oracle's last `RESULT:` word, as before. Narrowed: GREEN
+    only when land.sh's seam line is there, the runner's verdict lines are exactly one `A26-SELECTION: GREEN`, and no
+    `RESULT:` line shows the full oracle ran instead (a refused seam falls back to it, and the texts would be false)."""
     result = (re.findall(r"RESULT: ([A-Z]+)", text) or [None])[-1]
     pr = (re.findall(r"pull/(\d+)", text) or [None])[-1]
+    if route == "narrowed":
+        verdicts = [ln.strip() for ln in text.split("\n") if ln.lstrip().startswith("A26-SELECTION:")]
+        ok = SEAM_RAN in text and verdicts == ["A26-SELECTION: GREEN"] and result is None
+        result = "GREEN" if ok else f"NOT-A26-GREEN (seam line {SEAM_RAN in text}, verdicts {verdicts}, oracle {result})"
     return result, text.count("BINDING HOLDS"), pr
 
 
@@ -156,12 +177,28 @@ def gate(c, message: Path, capture: Path, digest: str, today: str, poll=60, time
     b = base_check_landing(c, message)
     if b.returncode:
         refuse("main's own check_landing.py reads no basis in the message")
+    rec = selection.compute(c.clone, c.head, st["tree"], selection.exempt_paths(c, c.clone))
+    if sha256(selection.dumps(rec)) != st.get("selection"):
+        refuse("the selection changed since the run: the tree or the code that selects no longer gives the selection the "
+               "run stamped and the signing door read")
+    print("\n".join("  " + ln for ln in selection.lines(rec)))
+    env = {k: v for k, v in os.environ.items() if k != "LAND_SELECTION"}
+    if rec["route"] == "narrowed":
+        gd = run(["git", "-C", c.clone, "rev-parse", "--absolute-git-dir"])
+        if gd.returncode:
+            refuse(f"git rev-parse --absolute-git-dir exited {gd.returncode}")
+        seam = Path(gd.stdout.strip()) / "landing-selection.txt"
+        seam.write_text(selection.seam(rec, c.head, st["tree"]), encoding="utf-8")
+        env["LAND_SELECTION"] = str(seam)
+    print(f"  route: {rec['route']} — " + ("land.sh's A26 seam runs the selection in place of the full oracle; CI's full "
+                                           "run on the pull request is the gate of record" if rec["route"] == "narrowed"
+                                           else "land.sh runs the full oracle, unchanged"))
     land_sh = c.clone / "scripts/land.sh"
     print(f"  land.sh: the merged tree's own scripts/land.sh (sha256 {sha256(land_sh.read_bytes())[:16]}), as the windows "
           f"ran it; the basis read by main's own check_landing.py: {b.stdout.strip()[:120]}")
     with open(capture, "w", encoding="utf-8") as fh:
-        subprocess.run([str(land_sh), str(message)], cwd=c.clone, stdout=fh, stderr=subprocess.STDOUT)
-    result, binding, pr = capture_state(capture.read_text(encoding="utf-8", errors="replace"))
+        subprocess.run([str(land_sh), str(message)], cwd=c.clone, stdout=fh, stderr=subprocess.STDOUT, env=env)
+    result, binding, pr = capture_state(capture.read_text(encoding="utf-8", errors="replace"), rec["route"])
     print(f"  capture {capture.name}: RESULT: {result}, BINDING HOLDS ×{binding}, pull request {pr}")
     if result != "GREEN" or binding != 2 or not pr:
         refuse(f"the gate's capture is not one healthy run (RESULT: {result}, BINDING HOLDS {binding} times, PR {pr})")

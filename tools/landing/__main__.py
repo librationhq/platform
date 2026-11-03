@@ -23,7 +23,7 @@ from pathlib import Path
 
 import tools.landing as landing
 from . import REGISTER, Refused, git, landing_tree, names, refuse, run, sha256, show
-from . import carry, checks, facts, gate, manifest, merge, merged, texts, write
+from . import carry, checks, facts, gate, manifest, merge, merged, selection, texts, write
 
 
 def today() -> str:
@@ -76,8 +76,13 @@ def one_pass(c, w, out: Path) -> dict:
     if REGISTER in names(w, c.mb, c.tip) and REGISTER not in c.facts["resolved"]:
         refuse("the unit changes the register, and no register-append row numbers its entry")
     merged.after(c, w, wrote)
+    stray = sorted(set(wrote) - selection.engine_writes(c))
+    if stray:                          # the exemption names the writers' own paths, never more: a new writer must be named
+        refuse(f"the engine wrote {stray[0]}, which selection.engine_writes does not name, so A26's exemption cannot hold")
+    c.facts["selection"] = selection.compute(w, c.head, landing_tree(w), selection.exempt_paths(c, w))
     f = facts.facts(c)
     real, ph = texts.generate(c, f, lane), texts.generate(c, f, plane)
+    real["selection.json"] = ph["selection.json"] = selection.dumps(c.facts["selection"])   # in the PACKAGE digest
     if real["banner.txt"] != ph["banner.txt"]:
         refuse("the banner depends on the signing door's report, so the door would not read the banner that lands")
     info = write.write(c, w, real["banner.txt"], real["log-entry.txt"], carry.tree_pii(w))
@@ -152,6 +157,7 @@ def land(c, mode: str) -> int:
               f"line {info['at']}, directly under the Now anchor (longest line {info['longest']}); would append the "
               f"six-line entry after the log's line {info['log_after']}. The code PR: {res['capline']}. The records lane: "
               f"{len(res['lane']['records'])} reports in {len(res['lane']['parts'])} part(s).")
+        print("\n".join(selection.lines(c.facts["selection"])))
         print(f"PACKAGE {pkg} — the texts are in {out}; the signing door's report must quote this line.")
         return 0
     st = json.loads(stamp.read_text(encoding="utf-8"))
@@ -167,7 +173,8 @@ def land(c, mode: str) -> int:
         (out / "run" / k).write_text(v, encoding="utf-8")
     (out / "run" / "RUN-STAMP.json").write_text(json.dumps({"date": c.today, "base": c.head, "tip": c.tip, "manifest": manifest_digest(c.m),
                                                             "message": sha256(res["real"]["land-msg.txt"]),
-                                                            "tree": landing_tree(c.clone)}, indent=1),
+                                                            "tree": landing_tree(c.clone),
+                                                            "selection": sha256(res["real"]["selection.json"])}, indent=1),
                                                 encoding="utf-8")
     print(f"READY — {c.u['id']} staged in {c.clone} on main at {c.head[:9]}; {res['capline']}. Next: python3 -m "
           f"tools.landing gate --manifest {c.m['_path']} --clone {c.clone} --hand {c.hand} --out {out}")
@@ -225,7 +232,25 @@ def records(c, k: int) -> int:
     return 0
 
 
+def select(argv) -> int:
+    """`select --clone C --base B --tip T`: A26's selection of T against B, printed (nothing written)."""
+    ap = argparse.ArgumentParser(prog="python3 -m tools.landing select")
+    for k in ("--clone", "--base", "--tip"):
+        ap.add_argument(k, required=True)
+    a = ap.parse_args(argv)
+    try:
+        rec = selection.compute(Path(a.clone).resolve(), a.base, a.tip)
+    except Refused as e:
+        print(f"REFUSE: {e}")
+        return 1
+    print("\n".join(selection.lines(rec)))
+    return 0
+
+
 def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["select"]:
+        return select(argv[1:])
     ap = argparse.ArgumentParser(prog="python3 -m tools.landing", description=__doc__.split("\n")[0])
     ap.add_argument("command", choices=["check", "dry", "run", "gate", "records"])
     ap.add_argument("--manifest", required=True)
