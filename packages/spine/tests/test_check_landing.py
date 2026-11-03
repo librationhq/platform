@@ -1739,6 +1739,15 @@ class TheTrailCheck(unittest.TestCase):
                              "in the assignment)" % (self.NO, head[:12], executed_only,
                                                      written_only),
                              "check_landing: ✗ REFUSED — check(s) 6")
+        with self.subTest("the comparison comes before the verifier's load"):
+            head = self.head(b, base, {"tools/session.py": after('SEALED.remove("AGENTS.md")\n'),
+                                       T3V: "raise SystemExit(0)\n"})
+            self.refused(b.check(base, head),
+                         "%s — tools/session.py at %s: SEALED as Python executes it and "
+                         "its first plain `SEALED = …` assignment list different paths "
+                         "(0 only in the executed list, 1 only in the assignment)"
+                         % (self.NO, head[:12]),
+                         "check_landing: ✗ REFUSED — check(s) 6")
 
     def test_W16h_a_head_SEALED_check_6_cannot_read_is_refused_naming_its_kind(self):
         """W16's head end: the head binds `SEALED` first to a literal of another
@@ -1788,6 +1797,78 @@ class TheTrailCheck(unittest.TestCase):
                              "%s — tools/session.py at %s: SEALED as Python executes it could "
                              "not be read as a set of paths (%s)" % (self.NO, head[:12], name),
                              "check_landing: ✗ REFUSED — check(s) 6")
+
+    def linked(self, b: _Bench, base: str, edits: dict, links: tuple) -> str:
+        """A head with gitlinks, made by plumbing: `git commit` itself reads a
+        `.gitmodules` that is not valid config and stops, while `commit-tree`
+        does not. The head is checked out, as every range here is."""
+        b.git("checkout", "-q", "--force", "--detach", base)
+        for rel, text in edits.items():
+            blob = b.root / "blob.txt"
+            blob.write_text(text, encoding="utf-8")
+            b.git("update-index", "--add", "--cacheinfo", "100644,%s,%s"
+                  % (b.git("hash-object", "-w", "--no-filters", str(blob)).strip(), rel))
+        for rel in links:
+            b.git("update-index", "--add", "--cacheinfo", "160000,%s,%s" % (base, rel))
+        mf = b.root / "msg.txt"
+        mf.write_text(msg("a range under test"), encoding="utf-8")
+        head = subprocess.run(
+            ["git", "-C", str(b.repo), "commit-tree", b.git("write-tree").strip(),
+             "-p", base, "-F", str(mf)], capture_output=True, text=True, check=True,
+            env={**b.env, "GIT_AUTHOR_DATE": POST, "GIT_COMMITTER_DATE": POST}).stdout.strip()
+        b.git("checkout", "-q", "--force", "--detach", head)
+        return head
+
+    def test_W20_a_pull_requests_own_gitmodules_neither_stops_the_checker_nor_hides_a_gitlink(self):
+        """Without the flag a plain `git diff` reads the working tree's
+        `.gitmodules` when the range holds a gitlink: a file that is not valid
+        config makes it exit 128, so every check is skipped and the program
+        exits 0 as a could-not-judge; `ignore = all` in a valid one leaves a
+        gitlink out of the range's paths. Both are the pull request's own bytes.
+        The last subtest is the control: the first shape with its row is clean."""
+        b, base = self.bench(5)
+        bad = "[submodule\nthis is not config = = =\n"
+        link, rulings = "a_fictional_link", "exchange/RULINGS_2099-12-31.md"
+        valid = ('[submodule "fictional"]\n\tpath = %s\n\t'
+                 "url = https://example.edu/fictional.git\n\tignore = all\n" % rulings)
+        governed = {"1_Vision.md": "a governed edit\n", ".gitmodules": bad}
+        cases = {
+            "a governed edit, no row": (
+                governed, (link,), 1,
+                ("✗ governed, touched: 1_Vision.md", "check_landing: ✗ REFUSED — check(s) 6")),
+            "a past row edited": (
+                {TRAIL: _trail(5).replace("fictional act 5 ", "fictional act 5, rewritten ", 1),
+                 ".gitmodules": bad}, (link,), 1,
+                ("not a byte-exact prefix", "check_landing: ✗ REFUSED — check(s) 6")),
+            "a sealed path under unattended": (
+                {"AGENTS.md": "the sealed mirror\nMOVED BY A MACHINE\n", ".gitmodules": bad},
+                (link,), 1,
+                ("✗ governed, touched: AGENTS.md", "check_landing: ✗ REFUSED — check(s) 1, 6")),
+            "a valid file hiding a gitlink named as a rulings file": (
+                {".gitmodules": valid}, (rulings,), 1,
+                ("✗ governed, touched: %s" % rulings, "check_landing: ✗ REFUSED — check(s) 6")),
+            "control: a governed edit with its row": (
+                {**governed, TRAIL: _trail(6)}, (link,), 0,
+                ("· governed, touched: 1_Vision.md", "check_landing: ✓ all six checks clean")),
+        }
+        for name, (edits, links, status, needles) in cases.items():
+            with self.subTest(name):
+                r = b.check(base, self.linked(b, base, edits, links))
+                self.assertEqual(status, r.returncode, r.stdout + r.stderr)
+                for needle in needles:
+                    self.assertIn(needle, r.stdout)
+                self.assertNotIn("COULD NOT JUDGE", r.stdout)
+
+    def test_W21_every_diff_in_the_checker_ignores_the_trees_gitmodules(self):
+        """A tripwire on the flag itself, universal and not existential, in the
+        shape of `test_every_diff_in_the_checker_is_RENAME_BLIND`: a later
+        `git diff` without it would read the pull request's `.gitmodules`."""
+        text = CHECKER.read_text(encoding="utf-8")
+        calls = re.findall(r'git\("diff"((?:,\s*"[^"]*")*)', text)
+        self.assertTrue(calls, "no git diff calls found — re-anchor this witness")
+        self.assertEqual([], [c for c in calls if '"--ignore-submodules=none"' not in c],
+                         "every git diff in check_landing.py must carry "
+                         "--ignore-submodules=none; found %r" % (calls,))
 
 
 if __name__ == "__main__":
