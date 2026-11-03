@@ -35,7 +35,7 @@
 // commands. `npm test` is a command a human must remember. Wiring it is
 // anchor-branch and belongs to the founder (Q-15); saying so here is the
 // alternative to letting a green run be quoted as a floor.
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { RouterProvider, createMemoryHistory, createRootRoute, createRoute,
          createRouter } from '@tanstack/react-router'
 import axe from 'axe-core'
@@ -129,6 +129,9 @@ async function expectsARealSurface(container: HTMLElement) {
 }
 
 afterEach(() => {
+  // Unmount (including flushing render effects) while this test's fetch
+  // still answers. Restoring it first can expose effects to native fetch.
+  cleanup()
   vi.restoreAllMocks()
 })
 
@@ -593,15 +596,17 @@ describe("MB-1 — the web receipt opens her report's status", () => {
     (document.body.textContent ?? '').split('DRAFT, not locked').length - 1
 
   async function send(result: Record<string, unknown>) {
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
+    const read = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
       new Response(JSON.stringify(input === '/api/intake/safety-posture'
-        ? { elevate_safety_line: false } : result),
+        ? { elevate_safety_line: false }
+        : String(input).endsWith('/deflection-rendered')
+          ? { sealed: true, already_sealed: false } : result),
       { status: 200, headers: { 'Content-Type': 'application/json' } }))
     const view = await at('/')
     fireEvent.change(screen.getByRole('textbox'),
       { target: { value: 'The fictional north ramp light is out.' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
-    return view
+    return { ...view, read }
   }
 
   function showsNoId() {
@@ -636,7 +641,7 @@ describe("MB-1 — the web receipt opens her report's status", () => {
   })
 
   it('W1b: the deflection carries the same link at its foot', async () => {
-    await send({ disposition: 'admitted', card_id: CARD, report_id: REPORT,
+    const { read } = await send({ disposition: 'admitted', card_id: CARD, report_id: REPORT,
       emergency_redirect: true, receipt: 'RCPT' })
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 })
       .textContent).toContain('call 911'))
@@ -645,14 +650,20 @@ describe("MB-1 — the web receipt opens her report's status", () => {
     expect(link!.getAttribute('href')).toBe('/r/RCPT')
     expect(marks()).toBe(1)
     showsNoId()
+    // The heading alone does not witness the passive render effect.
+    await waitFor(() => expect(read.mock.calls.filter(([input]) =>
+      input === `/api/reports/${REPORT}/deflection-rendered`)).toHaveLength(1))
   })
 
   it('W1b: a queued deflection has no receipt, so no link and no mark', async () => {
-    await send({ disposition: 'queued', card_id: null, report_id: null,
+    const { read } = await send({ disposition: 'queued', card_id: null, report_id: null,
       emergency_redirect: true, receipt: null })
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 })
       .textContent).toContain('call 911'))
     expect(screen.queryByRole('link', { name: STATUS })).toBeNull()
     expect(marks()).toBe(0)
+    await act(async () => { await Promise.resolve() })
+    expect(read.mock.calls.filter(([input]) =>
+      String(input).endsWith('/deflection-rendered'))).toHaveLength(0)
   })
 })

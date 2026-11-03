@@ -16,6 +16,122 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-11-04 · THE REPORT PAGE SAYS ITS GUIDANCE WAS RECORDED ONLY WHEN
+> THE SERVER CONFIRMS THE RENDER, AND A CONFIRMATION THAT FAILS OR OUTLASTS
+> ITS BOUND ENDS IN FAILURE WORDS AND A RETRY (WEB-CURE).** WHAT IT IS, IN THE
+> HAND'S WORDS. When a member's report shows the emergency guidance, the
+> report page now confirms that render with the server and handles every way
+> the confirmation can fail. At this unit's base the page sent the
+> confirmation and never looked at the answer, so a failed request escaped as
+> an unhandled rejection, and one such escape turned a full web test run red,
+> and the page said the redirect was a recorded step whatever had happened.
+> The page now treats a rejected request, an answer that is not a success, a
+> body it cannot read and an acknowledgment that does not confirm the seal as
+> one failed state, and nothing escapes. The sentence that calls the redirect
+> a recorded step shows only once a seal is confirmed. Where the admission
+> returned a receipt, which it does for the fictional campus, a status region
+> says that the guidance was recorded, or, on failure, that it could not be
+> confirmed, with a retry button, each under a mark that the words are a
+> draft. Each attempt, the first or a retry, waits at most a provisional
+> bound, `SEAL_WAIT_MS = 10000` registered as `PS-107` under
+> `exchange/PROVISIONAL_SETTINGS.md`, for its headers and its body; when the
+> bound elapses the attempt is aborted and ends in the same failed state. The
+> page's witness file gains end-to-end witnesses of the contained failure, of
+> repeated failed retries, of an acknowledgment that does not confirm, and of
+> the bound, and two of its counts of the seal's post now wait for the post
+> they count; the accessibility census's teardown and its admitted case follow
+> the change, and the register of checker changes gains the unit's entry. WHAT
+> IT DOES NOT DO, IN THE HAND'S WORDS. The server is untouched: the seal's
+> route, its single transaction and the answer it gives are the same as
+> before; it adds no automatic retry, so only the member's press of the retry
+> button sends the confirmation again, and it does not abort an attempt when
+> the page goes away, so leaving the page cannot guarantee the seal; it gives
+> an admission without a receipt no new words, and it adds no migration and no
+> setting other than the seal's wait. THE CHECKER MOVES, IN THE HAND'S WORDS.
+> `web/src/ReportPage.test.tsx` gains a witness that a failing seal reaches no
+> unhandled rejection and claims no record, witnesses of repeated failed
+> retries and of an acknowledgment that does not confirm, and the bound's
+> witnesses (a seal that never answers, headers without a body, a retry's own
+> bound, no live bound after a settled attempt, no abort at unmount); its
+> helper hands each request's options to the seal's stub, one expectation now
+> expects the request to carry an abort signal, and two of its counts of the
+> seal's post wait for the post they count; `web/src/a11y.test.tsx` cleans up
+> before it restores its stubs; its stub answers the seal with a confirming
+> acknowledgment, its admitted case waits for its one seal call, and its
+> queued case checks that no seal is posted; the register of checker changes
+> gains this unit's entry, whose number the engine writes when the unit is
+> merged. THE NUMBERS. The branch `claude/webcure-prep-7138` at `5b7ede38b` is
+> eight commits over `7d9185ace`: 6 files, +1,168 −16. The register entry the
+> branch heads "34 (provisional, web-cure) · 2026-10-25" lands as entry 42,
+> the next number in main's register at this base (ruling 286), after the
+> provisional entries main reads in landing order as 32 (HARDENER-1 #327), 33
+> (AC-10 #332), 34 (STAGING-1 #334), 35 (MB-1 #336), 36 (#339), 37
+> (LANDING-ENGINE #345), 38 (LIVING-LOOP-CLOCK #346), 39
+> (K1-NATIVE-REFUSAL #347), 40 (LANDING-FOLLOWUP-1 #348) and 41
+> (EM-1-J6 #354); it adds no migration, so 0133 (K1-NATIVE-REFUSAL #347) stays
+> main's last; the comment-stripped ENABLE ALWAYS anchor is 112 (main's,
+> unmoved) and the ENABLE ROW LEVEL SECURITY anchor 64, each measured over the
+> merged corpus by the tree's own stripper; of the 14 files
+> `tools/stranger_sources.json` binds, it touches none (ruling 123);
+> `exchange/CHECKER_CHANGES.md` and `exchange/PROVISIONAL_SETTINGS.md` keep
+> every earlier line as written: the unit only appends; the witnesses it adds:
+> eight `it(` or `test(` calls and 4 `.each` tables in module
+> `web/src/ReportPage.test.tsx` (of the module's 10 calls and 4 `.each`
+> tables); it leaves the stranger-source contract and the capability ledger as
+> main has them; it moves no sealed path. A MERGED STATE. This landing is main
+> at its base merged with `claude/webcure-prep-7138` at `5b7ede38b`: 4 files
+> at the tip's blob, 0 clean merges carrying both sides' patches, and 2
+> resolved files: `exchange/CHECKER_CHANGES.md`, main's file whole, then the
+> unit's 48 lines over `7d9185ace` whole, no line dropped; a generated landing
+> note numbers the entry; `exchange/PROVISIONAL_SETTINGS.md`, main's file
+> whole, then the unit's 8 lines over `7d9185ace` whole, no line dropped. THE
+> MERGE, IN THE HAND'S WORDS. The register merges by its append strategy: the
+> other side's register whole, then this unit's entry after it, with no line
+> dropped, and a generated landing note numbers the entry. The settings file's
+> row has the engine prove at the merge that the file was only appended to,
+> the other side's file whole and then this unit's section after it, whether
+> git merges that file clean or leaves the one conflict hunk the row resolves.
+> This unit adds one row there, `PS-107`, and this note says nothing of the
+> other rows that file holds. The engine's own lines, generated at each dry,
+> state what the merge met at its base: the files at the tip's blob, the files
+> resolved and the entry's number. THE DOORS. 7 carried door reports read it,
+> of the 15 door reports the hand saved and this manifest names as of this
+> commit (a report written after this commit, such as the CI door's review of
+> this pull request, is not counted); of the carried, 3 ending REFUSED and 4
+> ending SAFE; `DOOR-WEB-CURE-cure-ordinary-r2-6576.md`, not carried, ends
+> REFUSED and is not quoted; a held door report's ending is given only where
+> it is REFUSED, the one test made of its last line. Door 6567, its first
+> read, `DOOR-WEB-CURE-cure-ordinary-6567.md`, REFUSED: "**B1.
+> `exchange/CHECKER_CHANGES.md:2204`: the clause "On its branch the unit is
+> five commits on main `7d9185acef112b0da5b3123350f9de6e9428066c`" is made
+> false by the plan's own landing step, and lands false on main.**".
+> Door 6577, round 2, `DOOR-WEB-CURE-cure-bypass-r2-6577.md`, REFUSED: "**B1.
+> `web/src/ReportPage.test.tsx:214` counts the old card's seal immediately
+> after `send()` returns, before anything waits for the render effect that
+> posts it, so the unit's own witness fails on a correct product at
+> random.**". Door 7134, its first read, `DOOR-WEB-CURE-banner-7134.md`,
+> REFUSED: "**B1. Three decision rows say the register entry's clause on later
+> commits "stays true of the branch"; the branch's last commit is of a kind
+> that clause does not name.**". The signing door's report, the basis's
+> checker, and the final maker's are carried in this commit under
+> `evidence/doors/web-cure-2026-11-04/` and
+> `evidence/makers/web-cure-2026-11-04/`; the records lane carries 12 reports
+> of the 22 other reports the hand saved and this manifest names as of this
+> commit in 2 pull requests after this one (ruling 279), and
+> `M-WEB-CURE-seal-6447-report.md`, `DOOR-WEB-CURE-seal-precheck-6457.md`,
+> `DOOR-WEB-CURE-seal-precheck-r2-6475.md`,
+> `DOOR-WEB-CURE-seal-ordinary-r2-6478.md`,
+> `DOOR-WEB-CURE-seal-bypass-r2-6479.md`, `M-WEB-CURE-cure-6526-report.md`,
+> `DOOR-WEB-CURE-cure-precheck-6540.md`,
+> `DOOR-WEB-CURE-cure-precheck-r2-6573.md`,
+> `DOOR-WEB-CURE-cure-precheck-r4-6594.md` and
+> `DOOR-WEB-CURE-cure-ordinary-r2-6576.md` are not carried. WHAT DOES NOT
+> CHANGE, IN THE HAND'S WORDS, THEN AS MEASURED. The emergency guidance on the
+> report page shows whatever the confirmation does, as before, and the
+> server's seal route and the database schema are unchanged. It moves no
+> sealed path, no migration, no stranger-source binding and no
+> capability-ledger row.
+
 > **⟢ 2026-11-03 · A TEXTED DISTRESS CARD ENDS ONLY UNDER A NAMED OPERATOR'S
 > RECORD OF THE ATTEMPT TO REACH ITS SENDER, AND A WEB REPORT WHOSE PAGE NEVER
 > SHOWED THAT IT RENDERED KEEPS AN OWNER UNTIL THE CARD ENDS (EM-1-J6).** WHAT
