@@ -37,6 +37,11 @@ backdate it; each names the failure mode it exists for:
   A3  an overdue appeal is not counted, not re-paged once per period, or
       paged every sweep; the machine answers it; an answer does not stop it;
   A4  two workers step one appeal twice, or step an answered one;
+  W1  step 2 routes to a backup a later roster revision replaced;
+  W2  a campus with no window waits the business-hours clock;
+  W3  a drained appeal's answer clock runs from the drain;
+  W4  an answer committed inside the sweep is stepped anyway, or stops it;
+  W5  an inactive backup is paged for an overdue period;
   L1  another campus's seat is paged, or the tenant guard is skipped;
   L2  an appeal opens an escalation task or touches `stale_pending`
       (checked once each test is done, for every appeal it opened);
@@ -1304,6 +1309,159 @@ class AppealClock(unittest.TestCase):
                              outcome="covered", reason="The log shows it.")
         self._sweep(t, self._origin(t, b) + timedelta(hours=24, minutes=1))
         self.assertEqual(self._routed(t, b), [])
+
+    # ── W · four guards the doors found unbitten, and one they advised ──
+    def test_w1_the_CURRENT_roster_revision_names_the_step_2_backup(self):
+        """Failure mode: step 2 hands the contest to a backup a later roster
+        revision replaced. Construction: revision 2 of a fresh campus's roster
+        names a third, active seat (each PUT appends a revision; written here
+        with the fixture's own insert), then the organ at origin + 24h01m.
+        Surfaces: `routed_to`, the step's seal, the page's contact. Red under
+        `max` to `min` in `_backup`."""
+        t, primary, old = self._campus()
+        third = old + "-new"
+        self._on(t)
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.operators (tenant_id, handle, "
+                        "display_name, password_hash) VALUES (%s, %s, "
+                        "'Clock Third', crypt(%s, gen_salt('bf')))",
+                        (t, third, PW))
+            cur.execute("INSERT INTO spine.oncall_roster (tenant_id, "
+                        "revision, slot, seat_ref, endpoint, set_by) VALUES "
+                        "(%s, 2, 'primary', %s, '+15550177', 'fixture'), "
+                        "(%s, 2, 'backup', %s, '+15550178', 'fixture')",
+                        (t, primary, t, third))
+        a = self._open(t)["appeal_id"]
+        out = self._sweep(t, self._origin(t, a) + timedelta(hours=24,
+                                                            minutes=1))
+        self.assertEqual(out["rerouted"], 1, out)
+        self.assertEqual(self._q(
+            "SELECT routed_to FROM spine.appeals WHERE tenant_id = %s AND "
+            "appeal_id = %s", t, a, tenant=t), [(third,)],
+            "step 2 routed to a superseded revision's backup")
+        [seal] = self._routed(t, a)
+        self.assertEqual(seal["to"], third)
+        [page] = self._sent(t, a, "appeal_answer")
+        self.assertEqual(page["contact"], third)
+
+    def test_w2_a_campus_with_NO_WINDOW_is_after_hours(self):
+        """Failure mode: a campus whose window does not assemble waits the
+        business-hours clock, the unprotective direction. Construction: two
+        fresh campuses with an ordinary appeal: the organ with `window_at`
+        None at 30 s, and one real beat with `window_at=None` (the standing
+        worker's call when `window.assemble_window` gives none). Surfaces:
+        the organ's count, the beat's errors and count, the page. Red under
+        `or "after_hours"` to `or "business_hours"`."""
+        from packages.spine import worker
+        t, _, _ = self._campus()
+        a = self._open(t)["appeal_id"]
+        out = self._sweep(t, self._origin(t, a) + timedelta(seconds=30),
+                          window=None)
+        self.assertEqual(out["pickup_pages"], 1, out)
+        self.assertEqual(len(self._sent(t, a, "appeal_pickup")), 1)
+        t, _, _ = self._campus()
+        a = self._open(t)["appeal_id"]
+        self._on(t)
+        out = worker.beat(self.conn, tenant_id=t, adapter=FakeWire(),
+                          window_at=None)
+        self.assertEqual(out["errors"], {}, out["errors"])
+        self.assertEqual(out["appeal_clock"]["pickup_pages"], 1,
+                         out["appeal_clock"])
+        self.assertEqual(len(self._sent(t, a, "appeal_pickup")), 1)
+
+    def test_w3_a_DRAINED_appeals_ANSWER_clock_runs_from_RECEIPT(self):
+        """Failure mode: a queued appeal's 24 hours start at the drain, late
+        by the whole queue. Construction: the web door's own queue
+        (`submit_appeal` with the cap at zero), its provenance stamped twenty
+        minutes back, then `damper.drain_overflow`; the organ at receipt +
+        24h01m, which is 23h41m after the drain. Surfaces: the step's count
+        and seal, its deadline against receipt + 24h exactly. Red under the
+        origin read as `created_at` alone."""
+        from packages.spine.intake import damper
+        t, _, second = self._campus()
+        received = datetime.now(timezone.utc) - timedelta(minutes=20)
+        self._on(t)
+        with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 0}):
+            queued = appeal.submit_appeal(
+                self.conn, tenant_id=t, by="queued@example.edu",
+                words="Nobody told me the Clock Court gate was shut.",
+                where="Clock Court", when="Friday",
+                provenance=_prov(received))
+        self.assertEqual(queued, {"disposition": "queued"})
+        self._on(t)
+        damper.drain_overflow(self.conn, tenant_id=t,
+                              source_channel="member_web")
+        [(a, created)] = self._q(
+            "SELECT appeal_id::text, created_at FROM spine.appeals WHERE "
+            "tenant_id = %s", t, tenant=t)
+        self._law(t, a)
+        self.assertGreater(created - received, timedelta(minutes=19))
+        out = self._sweep(t, received + timedelta(hours=24, minutes=1))
+        self.assertEqual(out["rerouted"], 1, (
+            "the drained appeal's answer clock ran from the drain", out))
+        [seal] = self._routed(t, a)
+        self.assertEqual(seal["to"], second)
+        self.assertEqual(datetime.fromisoformat(seal["deadline"]),
+                         received + timedelta(hours=24))
+
+    def test_w4_an_ANSWER_inside_the_sweep_is_never_STEPPED(self):
+        """Failure mode: an answer commits after the sweep read the appeal and
+        before step 2's row lock; the step seals and pages an answered appeal,
+        or (with a backup) 0112's guard raises and stops the campus's sweep.
+        Construction: a real second connection commits `answer_appeal` as the
+        organ calls `_step_two` for that appeal, on two campuses (no backup; a
+        backup), each with a later appeal behind it. Surfaces: the answered
+        appeal's seals, pages and holder, and the later appeal's step (the
+        sweep raised nothing and went on). Red under the `answered` term
+        dropped from step 2's re-check."""
+        from packages.spine import appeal_clock
+        real = appeal_clock._step_two
+        other = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(other.close)
+        for backup in (False, True):
+            t, primary, second = self._campus(backup=backup)
+            a = self._open(t)["appeal_id"]
+            later = self._open(t, words="Nobody told me the Clock Court gate "
+                               "was shut.", by="lee@example.edu")["appeal_id"]
+
+            def answered_first(conn, tenant_id, appeal_id, *rest):
+                if appeal_id == a:
+                    self._on(tenant_id, other)
+                    appeal.answer_appeal(
+                        other, tenant_id=tenant_id, appeal_id=a, by=primary,
+                        outcome="covered", reason="The log shows it.")
+                return real(conn, tenant_id, appeal_id, *rest)
+            with mock.patch.object(appeal_clock, "_step_two", answered_first):
+                out = self._sweep(t, self._origin(t, later)
+                                  + timedelta(hours=24, minutes=1))
+            self.assertEqual(self._routed(t, a), [],
+                             ("an answered appeal was stepped", backup))
+            self.assertEqual(self._sent(t, a, "appeal_answer"), [])
+            self.assertEqual(self._q(
+                "SELECT state, routed_to FROM spine.appeals WHERE tenant_id "
+                "= %s AND appeal_id = %s", t, a, tenant=t),
+                [("answered", primary)])
+            self.assertEqual(
+                (out["rerouted"], out["no_backup"]),
+                (1, 0) if backup else (0, 1), out)
+            [seal] = self._routed(t, later)
+            self.assertEqual(seal["to"], second if backup else primary)
+
+    def test_w5_an_INACTIVE_backup_is_never_paged_for_an_OVERDUE_period(self):
+        """Failure mode: the overdue page goes to a seat no longer active.
+        Construction: a roster whose backup seat is inactive, the organ at
+        origin + 48h01m. Surfaces: the overdue count, each overdue page's
+        contact. Red under the active-seat join removed from `_backup`, and
+        under an overdue leg that reads the roster without it."""
+        t, primary, _ = self._campus(backup_active=False)
+        a = self._open(t)["appeal_id"]
+        out = self._sweep(t, self._origin(t, a) + timedelta(hours=48,
+                                                            minutes=1))
+        self.assertEqual(out["overdue"], 1, out)
+        self.assertEqual(
+            sorted(p["contact"] for p in self._sent(t, a, "appeal_answer")
+                   if "period" in p), [primary],
+            "an overdue page went to an inactive seat")
 
     # ── L1 · two campuses ───────────────────────────────────────────────
     def test_l1_ANOTHER_CAMPUS_is_never_paged_and_the_GUARD_runs_first(self):
