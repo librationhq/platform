@@ -30,6 +30,7 @@ from packages.spine.api.session import WitnessedOperator
 from packages.spine.paging import _ack_minutes, _page
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
+from packages.spine.triage.release import UNRENDERED_MINUTES
 
 log = logging.getLogger(__name__)
 
@@ -838,6 +839,11 @@ _EARLIER = "(spine.eh_predecessor(h.tenant_id,h.card_id)->>'origin_at')::timesta
 #: does, it would be absorbed as `no_compatible_predecessor` for good. Pass 1b
 #: takes the SMS-only `engaged` ones as manual obligations (Contract §3:
 #: "a manual discovery record with nullable predecessor", never a send identity).
+#: (2026-10-01, EM-1, ruling 126: a texted card a named human has already
+#: recorded an attempt on is `contact_attempted` too, so if no beat found it
+#: at `engaged` this pass takes it; the guard derives no web predecessor for
+#: it and records it manual / `no_compatible_predecessor` / `discovery_only`,
+#: as pass 1b would — measured once by EM-1's builder, held by no witness.)
 _UNDISCOVERED = (
     "SELECT c.card_id FROM spine.cards c WHERE c.tenant_id=%s AND c.overlay='contact_attempted'"
     " AND NOT EXISTS(SELECT 1 FROM spine.emergency_handoffs h"
@@ -848,11 +854,26 @@ _UNDISCOVERED = (
 #: non-web report, so such a card can never gain a compatible predecessor:
 #: the guard records it manual_required / no_compatible_predecessor /
 #: discovery_only, and pass 5 pages the on-call human. Nothing is sent.
+#: (2026-10-01, EM-1, ruling 126: "can never gain a compatible predecessor"
+#: stands, and the card is no longer unclosable — a named human's recorded
+#: attempt, `triage/release.py::record_contact_attempt`, moves it to
+#: `contact_attempted`, and the incumbent confirmation then releases it.
+#: And, door 4695's A2, ~~"pass 5 pages the on-call human"~~: pass 5 pages
+#: the on-call human where a contact is configured; otherwise the episode
+#: reads `unconfigured_contact` and no page is fabricated.)
 # ponytail: `_discover` does not re-read this predicate under the card lock.
 # Safe because no product path changes a card's reports or moves an SMS-only
 # card's overlay, and the guard derives every recorded value under the card
 # lock, so even a mis-nomination is recorded truthfully. Revisit when a merge
 # performer lands (ledger row G-A15-a): it could join a web report to the card.
+# (2026-10-01, EM-1: ~~"no product path … moves an SMS-only card's
+# overlay"~~ — one does now, a named human's recorded attempt, which moves
+# it to `contact_attempted` under the card lock. The ceiling still holds: a
+# card nominated here and attempted before `_discover` runs is recorded from
+# what the guard reads under that lock, so truthfully. And, door 4695's A2,
+# ~~"no product path changes a card's reports"~~: no product path changes a
+# report's channel or card — the content shredder, `store/envelope.py`,
+# changes a report's text only.)
 # ponytail: a tenant scan by overlay, as pass 1; an index on (tenant_id,
 # overlay) if a campus ever carries many.
 _SMS_ONLY_ENGAGED = (
@@ -864,14 +885,46 @@ _SMS_ONLY_ENGAGED = (
     " AND NOT EXISTS(SELECT 1 FROM spine.emergency_handoffs h"
     " WHERE h.tenant_id=c.tenant_id AND h.card_id=c.card_id)"
     " ORDER BY c.created_at,c.card_id LIMIT %s")
+#: Pass 1c (J6, 2026-10-11; the founder's ruling 246): an `engaged` card
+#: holding a `member_web` report with no render confirmation from its page —
+#: no `redirect.contact_attempted` staged — once its card is
+#: `UNRENDERED_MINUTES` old (PROVISIONAL, PS-108), and no episode yet. Pass
+#: 1's reason for leaving a web `engaged` card out holds only while its page
+#: may still render; past the clock (tab closed, browser crashed, report queued,
+#: an old bundle) the guard records it manual_required /
+#: no_compatible_predecessor / discovery_only, as pass 1b's, and pass 5 pages
+#: whoever is on call, where a contact is configured. A render that arrives
+#: later moves the overlay and the human's confirmation still closes the
+#: episode (0127's `eh_existing_fact_mirror`); the card has lost the
+#: automatic ladder, said plainly. Mixed cards (a text and a web report)
+#: are taken here too: pass 1b refuses them. Nothing is sent.
+# (2026-10-11, J6 round 2, the hand's decision on doors 4992 A1 and 4993
+# A4: a staged `redirect.deflection_sealed{surface: member_web}` also counts
+# as a render, so a card sealed before M5a — seal staged, still `engaged`,
+# `api/app.py`'s "no backfill" — is not taken here as never rendered.)
+# ponytail: `_discover` does not re-read this predicate under the card lock,
+# pass 1b's ceiling: a render that lands between the nomination and the
+# insert is read by the guard under that lock and recorded truthfully (an
+# eligible or awaiting predecessor, not this manual reason).
+_UNRENDERED_ENGAGED = (
+    "SELECT c.card_id FROM spine.cards c WHERE c.tenant_id=%s AND c.overlay='engaged'"
+    " AND c.created_at<=clock_timestamp()-make_interval(mins=>%s)"
+    " AND EXISTS(SELECT 1 FROM spine.reports r WHERE r.tenant_id=c.tenant_id"
+    " AND r.card_id=c.card_id AND r.source_channel='member_web')"
+    " AND NOT EXISTS(SELECT 1 FROM spine.event_staging s WHERE s.tenant_id=c.tenant_id"
+    " AND s.card_id=c.card_id AND (s.literal='redirect.contact_attempted'"
+    " OR (s.literal='redirect.deflection_sealed' AND s.payload->>'surface'='member_web')))"
+    " AND NOT EXISTS(SELECT 1 FROM spine.emergency_handoffs h"
+    " WHERE h.tenant_id=c.tenant_id AND h.card_id=c.card_id)"
+    " ORDER BY c.created_at,c.card_id LIMIT %s")
 #: Pass 1d (the appeal, ruling 252; door 5049's A3; maker 4976): the bare
 #: `engaged` card an un-anchored appeal births on a tripwire hit (`appeal.py`)
 #: — no report at all, so no render can ever give it a compatible
 #: predecessor: pass 1b's situation exactly. The guard records it
 #: manual_required / no_compatible_predecessor / discovery_only and pass 5
 #: pages the on-call human. Nothing is sent. Disjoint from 1b (which needs a
-#: report). (J6's pass 1c, unlanded on `claude/j6-held-card-4956`, sits beside
-#: this one; whichever lands second keeps both.)
+#: report). (J6's pass 1c sits beside this one; the two are disjoint: 1c
+#: needs a `member_web` report and 1d needs none, so no card meets both.)
 # ponytail: `_discover` does not re-read this predicate under the card lock,
 # pass 1b's ceiling: no product path gives a bare appeal card a report.
 _APPEAL_ENGAGED = (
@@ -1462,7 +1515,9 @@ def sweep(conn, *, tenant_id, fake, claimant, out=None) -> dict:
     ROWS(ep), isolated per row (`_isolated`):
 
       1. discovery (A), then 1b. SMS-only `engaged` cards as manual
-      obligations (PR-126 (4)), then 1d. the bare `engaged` card an
+      obligations (PR-126 (4)), then 1c. web `engaged` cards with no render
+      confirmation from their page, past the provisional clock, as manual
+      obligations (J6, ruling 246), then 1d. the bare `engaged` card an
       un-anchored appeal births (ruling 252); 2a. state the guard can move now — bind or
       manualize; 2b. records owed once — the missed deadline, S1; 3.
       recovery and restoration — expired claims, reconcile rows, seam
@@ -1482,8 +1537,8 @@ def sweep(conn, *, tenant_id, fake, claimant, out=None) -> dict:
     ran, before its transaction's COMMIT, so a COMMIT refused afterwards
     leaves it counted — except `claimed`, `accepted`, `refused` and
     `unknown`, taken after the COMMIT returned.
-      discovered — pass-1, pass-1b and pass-1d episodes this sweep's INSERT created
-        (a concurrent same-card discovery creates none).
+      discovered — pass-1, pass-1b, pass-1c and pass-1d episodes this sweep's
+        INSERT created (a concurrent same-card discovery creates none).
       bound — waiting_proof→queued bindings `_state` wrote, in pass 2a or
         in a drift re-read of any pass.
       claimed — B intents whose COMMIT was acknowledged (pending→claimed,
@@ -1520,7 +1575,7 @@ def sweep(conn, *, tenant_id, fake, claimant, out=None) -> dict:
       over_budget — accept calls that took over one second (monotonic).
       failures — [{card_id | episode_id | page_id: the id, error: the
         exception's type name}], one per row move that raised any other
-        refusal (card_id in passes 1 and 1b, page_id for a stale seal), and one per
+        refusal (card_id in passes 1, 1b, 1c and 1d, page_id for a stale seal), and one per
         `callback_error`.
       pages — pass 5, present once its configuration reads succeeded:
         {sent: page rows `_page` inserted, unconfigured: episodes marked
@@ -1543,6 +1598,8 @@ def sweep(conn, *, tenant_id, fake, claimant, out=None) -> dict:
     for (card,) in _nominate(conn, t, _UNDISCOVERED, (t, n)):
         _isolated(conn, t, card, out, lambda: _discover(conn, t, card, out), label="card_id", classify=False)
     for (card,) in _nominate(conn, t, _SMS_ONLY_ENGAGED, (t, n)):
+        _isolated(conn, t, card, out, lambda: _discover(conn, t, card, out), label="card_id", classify=False)
+    for (card,) in _nominate(conn, t, _UNRENDERED_ENGAGED, (t, UNRENDERED_MINUTES, n)):
         _isolated(conn, t, card, out, lambda: _discover(conn, t, card, out), label="card_id", classify=False)
     for (card,) in _nominate(conn, t, _APPEAL_ENGAGED, (t, n)):
         _isolated(conn, t, card, out, lambda: _discover(conn, t, card, out), label="card_id", classify=False)

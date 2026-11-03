@@ -16,6 +16,143 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-11-03 · A TEXTED DISTRESS CARD ENDS ONLY UNDER A NAMED OPERATOR'S
+> RECORD OF THE ATTEMPT TO REACH ITS SENDER, AND A WEB REPORT WHOSE PAGE NEVER
+> SHOWED THAT IT RENDERED KEEPS AN OWNER UNTIL THE CARD ENDS (EM-1-J6).** WHAT
+> IT IS, IN THE HAND'S WORDS. A card raised by a text holding a danger word
+> can now reach its end. When every report on an `engaged` card arrived by
+> text, an operator logs under their own name, through a new console route,
+> the steps they took to try to reach the sender, described in their words.
+> The act seals each such entry, and the first one changes the card's overlay
+> state from `engaged` to `contact_attempted`; the confirm step already in
+> place then closes the card as before. The act records a person's statement
+> of their own attempt, and never a send, a reach or a render by the machine.
+> A web card raised in distress, when the browser never reported back that it
+> showed the card's guidance, now has an owner and an end. After a provisional
+> two minutes, registered as `PS-108` in `exchange/PROVISIONAL_SETTINGS.md`, a
+> new pass of the governed handoff's sweep picks such a card up, a bounded
+> number per beat, as a manual obligation and alerts the campus's on-call
+> contact where one is set; the operator's logged attempt then works on that
+> card exactly as on a texted one, while a card under two minutes old is
+> turned away with the time it becomes eligible. When a named human has
+> claimed such an obligation and lets the cadence pass with no further
+> attempt, an escalation task opens. The console's holds page lets the seated
+> operator record the attempt and shows the clock's value, which the holds
+> read serves. The human-act census, the console panel sentences' witness,
+> journey one's witness of member reports and its digest in the
+> stranger-source contract, the published export format's notes and the
+> checker-change register follow the change, and the overlay release witness
+> module gains end-to-end witnesses of both acts. Eight of those witnesses,
+> each following a claimed owner's clock, wait on the database clock while the
+> cadence passes. Run one after another, they kept the CI run's shard that
+> holds the module past its time limit, so a test-only change on the branch's
+> prep stage has the eight wait together, each in its own thread on its own
+> isolated campus, and every assertion, wait condition, bound and message
+> stays as it was. WHAT IT DOES NOT DO, IN THE HAND'S WORDS. It lets no
+> machine claim a contact: the attempt is always a named human's own recorded
+> statement; it adds no migration and no setting other than the web card's
+> clock; it leaves the act as wide as its doors measured on a card mixing
+> texted and web reports, adds no witness for the tenant predicates of its two
+> new reads, and changes neither the ledger row saying an SMS card cannot end
+> nor the export format's section title for a logged attempt, each left as its
+> doors raised it. THE CHECKER MOVES, IN THE HAND'S WORDS. The human-act
+> census in `packages/spine/tests/test_human_act_actor.py` admits the one new
+> sealed human act, the recorded contact attempt, beside the confirmation;
+> journey one's witness of member reports gains the distress bullet, and the
+> stranger-source contract re-binds that file to its new digest; the SMS
+> distress witness's leg that asserted no send now asserts a positive control
+> on the same campus; the console holds witness re-pins its sentence for an
+> `engaged` card, which the operator's own attempt can now move; the console
+> panel sentences' witness keeps the holds page exempt, with a longer reason
+> naming the sentences the founder seated; the checker-change register gains
+> the unit's four entries under one provisional number, with dated notes that
+> record the stack's rebuild and its cures; the engine numbers the entry at
+> the merge. THE NUMBERS. The branch `claude/em1-j6-prep-7023` at `a5e8894db`
+> is 18 commits over `7d9185ace`: 18 files, +5,048 −60. The register entry the
+> branch heads "32a (provisional) · 2026-10-12" lands as entry 41, the next
+> number in main's register at this base (ruling 286), after the provisional
+> entries main reads in landing order as 32 (HARDENER-1 #327), 33
+> (AC-10 #332), 34 (STAGING-1 #334), 35 (MB-1 #336), 36 (#339), 37
+> (LANDING-ENGINE #345), 38 (LIVING-LOOP-CLOCK #346), 39
+> (K1-NATIVE-REFUSAL #347) and 40 (LANDING-FOLLOWUP-1 #348); it adds no
+> migration, so 0133 (K1-NATIVE-REFUSAL #347) stays main's last; the
+> comment-stripped ENABLE ALWAYS anchor is 112 (main's, unmoved) and the
+> ENABLE ROW LEVEL SECURITY anchor 64, each measured over the merged corpus by
+> the tree's own stripper; of the 14 files `tools/stranger_sources.json`
+> binds, it touches `packages/spine/tests/test_journey_1_member_reports.py`
+> (ruling 123); `exchange/CHECKER_CHANGES.md` and
+> `exchange/PROVISIONAL_SETTINGS.md` keep every earlier line as written: the
+> unit only appends; the witnesses it adds: 22 `def test_` in module
+> `packages/spine/tests/test_overlay_release.py` (22 of the module's 33) and
+> eighteen `it(` or `test(` calls in module `web/src/console/Holds.test.tsx`
+> (of the module's 43 calls and 2 `.each` tables); it changes the
+> stranger-source contract; it does not change the capability ledger; it moves
+> no sealed path. A MERGED STATE. This landing is main at its base merged with
+> `claude/em1-j6-prep-7023` at `a5e8894db`: 14 files at the tip's blob, 1
+> clean merge carrying both sides' patches, and 3 resolved files:
+> `exchange/CHECKER_CHANGES.md`, main's file whole, then the unit's 862 lines
+> over `7d9185ace` whole, no line dropped; a generated landing note numbers
+> the entry; `exchange/PROVISIONAL_SETTINGS.md`, main's file whole, then the
+> unit's 16 lines over `7d9185ace` whole, no line dropped;
+> `tools/stranger_sources.json`, merged clean, key by key from the side that
+> moved it. THE MERGE, IN THE HAND'S WORDS. Over the landing engine's own
+> landing, the living loop's clock cure and the native-refusal checker change,
+> and over the engine's follow-up where it is merged first, three files change
+> on both sides: the checker-change register, where the unit's entries follow
+> the other side's whole register by its append strategy, with one conflict
+> hunk; the architecture map, which git merges clean with both sides' changes
+> line for line, equal to what the merged tree's own map tool regenerates; and
+> the stranger-source contract, which merges clean key by key, since the other
+> side moved only the living loop's digest and this unit only journey one's.
+> The settings file changes on this side alone, and its append row has the
+> engine assert that file append-only at the merge. After this merge the
+> settings file holds `PS-108` while the two numbers before it stay free, held
+> by the plan for two units that come after this one, until those units are
+> merged. THE DOORS. 8 carried door reports read it, of the 24 door reports
+> the hand saved and this manifest names as of this commit (a report written
+> after this commit, such as the CI door's review of this pull request, is not
+> counted); of the carried, 2 ending REFUSED and 6 ending SAFE;
+> `DOOR-EM-1-J6-em1-precheck-r2-6408.md`, `DOOR-EM-1-J6-j6-precheck-6467.md`,
+> `DOOR-EM-1-J6-j6-ordinary-r2-6487.md`,
+> `DOOR-EM-1-J6-cure-ordinary-r2-6580.md` and
+> `DOOR-EM-1-J6-cure-bypass-r2-6581.md`, not carried, end REFUSED and are not
+> quoted; a held door report's ending is given only where it is REFUSED, the
+> one test made of its last line. Door 6568, its first read,
+> `DOOR-EM-1-J6-cure-precheck-6568.md`, REFUSED: "**B1. Check 9(i) does not
+> hold: two hex tokens in this round's new text name no object and are not the
+> leading part of a whole 64-hex digest on their own line.**". Door 7059, its
+> first read, `DOOR-EM-1-J6-banner-7059.md`, REFUSED: "**B1. The manifest's
+> final-maker comment says the prep maker's commit holds the manifest as it
+> now stands, and since root's cure it does not.**", "**B2. The texts say
+> ruling 144 is named in each EM-1 commit's own trailer, and the commits
+> measured do not bear that out.**", "**B3. Two clauses of the split_bytes
+> comment hold only of the manifest and REC as they stood at the prep
+> commit.**", "**B4. The population counts hold only if this manifest names
+> means its records rows, and the texts do not say so beside a header that
+> names 131 more saved reports.**". The signing door's report, the basis's
+> checker, and the final maker's are carried in this commit under
+> `evidence/doors/em-1-j6-2026-11-03/` and
+> `evidence/makers/em-1-j6-2026-11-03/`; the records lane carries 14 reports
+> of the 35 other reports the hand saved and this manifest names as of this
+> commit in 2 pull requests after this one (ruling 279), and
+> `DOOR-EM-1-J6-em1-ordinary-6344.md`, `DOOR-EM-1-J6-em1-bypass-6345.md`,
+> `M-EM-1-J6-em1-r2-6400-report.md`, `DOOR-EM-1-J6-em1-precheck-r2-6408.md`,
+> `DOOR-EM-1-J6-em1-precheck-r2-6437.md`,
+> `DOOR-EM-1-J6-em1-ordinary-r2-6441.md`, `M-EM-1-J6-j6-6452-report.md`,
+> `DOOR-EM-1-J6-j6-precheck-6467.md`, `M-EM-1-J6-j6-r2-6474-report.md`,
+> `DOOR-EM-1-J6-j6-ordinary-r2-6487.md`, `DOOR-EM-1-J6-j6-bypass-r2-6488.md`,
+> `M-EM-1-J6-j6-r3-6491-report.md`, `DOOR-EM-1-J6-j6-precheck-r3-6494.md`,
+> `DOOR-EM-1-J6-j6-ordinary-r3-6498.md`, `DOOR-EM-1-J6-j6-bypass-r3-6499.md`,
+> `DOOR-EM-1-J6-cure-precheck-r2-6575.md`,
+> `DOOR-EM-1-J6-cure-ordinary-r2-6580.md`,
+> `DOOR-EM-1-J6-cure-bypass-r2-6581.md`, `INV-EM-1-J6-wait-7072-report.md`,
+> `DOOR-EM-1-J6-wait-ordinary-7081.md` and `DOOR-EM-1-J6-wait-bypass-7082.md`
+> are not carried. WHAT DOES NOT CHANGE, IN THE HAND'S WORDS, THEN AS
+> MEASURED. The order of the hold is unchanged, from engaged through a
+> recorded contact attempt to a confirmed handoff, and so is the confirmation
+> step itself; the database schema is unchanged. It moves no sealed path, no
+> migration and no capability-ledger row.
+
 > **⟢ 2026-11-03 · TEN DECISIONS THE FOUNDER TOOK IN ONE SITTING, WRITTEN DOWN
 > AS NUMBERED RULINGS IN A NEW FILE OF THEIR OWN (RULINGS-RECORD-A42).** WHAT
 > IT IS, IN THE HAND'S WORDS. One new file (exchange/RULINGS_2026-10-29.md:1)
