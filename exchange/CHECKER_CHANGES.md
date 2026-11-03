@@ -3143,3 +3143,20 @@ The apply harness printed:
 - This note moves no checker, gate, workflow or instrument, and no setting's value.
 
 *Landing note, generated at landing (ruling 286): the unit's entry, from the heading "32a (provisional) · 2026-10-12" to this note, lands as entry 41.*
+
+## 42 (provisional) · 2026-11-03 — the ALWAYS anchor reads 113, and a new witness holds that a report keeps who reported it (reporter-ref-guard; stream C)
+
+*Entered by maker 6788 on this unit's own branch. The heading's number is provisional: the landing generates it (ruling 286). Migration 0134's key is provisional too and is re-keyed at integration. Commit ids below are this branch's; a squash landing leaves them outside `main`'s history.*
+
+- **What changed:** two things that this register tracks. `packages/spine/tests/test_migrations.py`: the assertion's `ENABLE ALWAYS TRIGGER` count moves from 112 to 113, and one dated re-measure is added in each of the three places its message names (the docstring, the comment above the assertion, `_WEAKENING`'s note). Earlier dated lines stay, no other assertion moves, and `ALLOWED_WEAKENINGS` has no new key. `packages/spine/tests/test_reporter_ref_guard.py` is new: 14 tests in one class against a real database, seeded through the real `intake_report`.
+- **Why:** migration 0134 adds one `ENABLE ALWAYS TRIGGER` statement, a row-level BEFORE UPDATE guard on `spine.reports`, so the anchor moves by one. The witness exists because the runtime role held UPDATE on `reporter_ref` with nothing refusing a rewrite, while `spine.member_contacts` (0070) and `spine.memberships` (0051) refuse theirs.
+- **The refusal, recorded first:**
+  - With the anchor left at 112 over this tree: `AssertionError: 113 != 112`, `Ran 10 tests in 0.527s`, `FAILED (failures=1)`. At the commit beneath this entry, with 113: `Ran 10 tests in 0.554s`, `OK`.
+  - The witness before the migration existed, at `637bb3c65`: `Ran 14 tests in 24.094s`, `FAILED (failures=13, errors=1)`, with every W7 control passing. With the migration, at `5cad3c709`: `Ran 14 tests in 40.578s`, `OK`.
+- **What the witness can and cannot see:** a refusal counts only with SQLSTATE 23514, the trigger as constraint name and the function in the context; a control counts only with a rowcount of 1. It reads the refusal the client receives. It does not read the server log: there, a value typed literally into the refused statement appears in the statement line, and a bound parameter does not (measured on one run, at the defaults of the test image).
+- **Collision:** if another unit's migration takes 0134 first, a maker re-keys this one: the file name, its header's first line, the version in its `INSERT`, the file name in this witness's header comment, the three dated re-measures in `test_migrations.py`, this entry, and the regenerated `ARCHITECTURE_MAP.md` row. If that unit also adds an `ENABLE ALWAYS TRIGGER`, the anchor is measured again over the merged tree, not added by hand.
+- **No data moves:** 0134 adds one function and one trigger; no row is written, moved or deleted. The self-record line is the corpus's own.
+- **Revert:** this unit is unlanded; at landing, the landed squash commit whole. Never the `test_migrations.py` hunk alone while 0134 stands, because that re-reddens the anchor (the refusal above). Under this register's own rule, a reversal keeps these lines and is recorded as a later dated entry pointing back.
+- **Doors:** two fresh doors read the landing head, each kept apart from the making of it: one ordinary door, and one bypass door under ruling 64(b) that asks whether the anchor's move admits anything beyond 0134's one statement. Their verdicts travel with the landing.
+- **Digest:** the next digest after the landing.
+- This entry moves no gate, workflow or instrument, and no setting's value.
