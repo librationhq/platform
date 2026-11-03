@@ -3135,6 +3135,8 @@ class LandingEngine(unittest.TestCase):
                 ("a non-Python path", {"docs/x.md": "x\n"}, "non-python"),
                 ("a migration", {"db/migrations/0001_a.sql": "SELECT 1;\n"}, "migration"),
                 ("the migration harness", {"db/apply_harness.py": "H = 1\n"}, "migration-harness"),
+                ("the runner that judges a narrowed run", {"tools/landing/selection.py": "R = 1\n"}, "gate-machinery"),
+                ("the oracle's row lists", {"evals/run_evals.py": RUN_EVALS + "\n"}, "gate-machinery"),
                 ("a package __init__", {"packages/spine/__init__.py": "\n"}, "package-init"),
                 ("a module no test reaches", {"packages/spine/lone.py": "Z = 2\n"}, "outside-graph"),
                 ("an import resolving nowhere", {"packages/spine/leaf.py": "import no_such_thing\nX = 1\n"},

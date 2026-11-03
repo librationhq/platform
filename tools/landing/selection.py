@@ -46,6 +46,9 @@ ARCHMAP_CHECK = "python3 tools/archmap.py --check"
 #: One seam entry. land.sh holds the same two patterns (scripts/land.sh, the A26 seam); a witness holds them equal.
 ENTRY = re.compile(r"^(module packages\.spine\.tests\.test[a-z0-9_]*|check [a-z0-9-]+)$")
 HEADER = "a26-selection 1"
+#: The code that judges a narrowed run: the runner and the engine (tools/landing/), the oracle's row lists and functions it
+#: reads (evals/), and land.sh's directory. A unit that changes any of it widens, so its own copy never judges it locally.
+MACHINERY = ("tools/landing/", "evals/", "scripts/")
 #: Reach no import names. A test module, or a helper of the tests' own directory in its closure, that carries one is
 #: always selected: a dynamic import, exec/eval/compile, runpy, or a string that names Python source or runs it (a
 #: `.py` path or pattern, `-m`, a Python `-c`, git's `ls-files`). Reading a file is not a class by itself: a changed path that is
@@ -240,6 +243,8 @@ def compute(repo, base, tree, exempt=frozenset()) -> dict:
                 widen.append(("package-init", p))
             elif p == "db/apply_harness.py":
                 widen.append(("migration-harness", p))
+            elif p.startswith(MACHINERY):
+                widen.append(("gate-machinery", p))
             elif p in population or (p.startswith(TESTS) and fnmatch(p.rsplit("/", 1)[1], "test*.py")):
                 changed_tests.add(p)
             else:
