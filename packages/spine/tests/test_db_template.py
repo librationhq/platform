@@ -30,8 +30,8 @@ written:
   start, is reused.
 - (h) A WRONG STOP. `stop_db()` leaves a connection or the database behind, or
   removes the container the process's next class would reuse.
-- (i) A CONTAINER OUTLIVES ITS PROCESS, on a normal end: one container and one
-  volume left per worker id, which is the failure `db_util.py`'s comment on
+- (i) A CONTAINER OUTLIVES ITS PROCESS, on a normal end: every worker id keeps
+  a container and its volume, which is the failure `db_util.py`'s comment on
   `_RM` measured.
 - (ii) The same, when the process ends on an unhandled exception.
 - (iii) A CHILD THAT NEVER STARTED ANYTHING removes its parent's container on
@@ -39,7 +39,7 @@ written:
   `test_migration_release`).
 - (iv) A FORKED CHILD inherits the hook and the record, and removes its
   parent's container when it ends.
-- (v) THE HOOK REMOVES BY NAME, so a fixture's own container under the name
+- (v) THE HOOK REMOVES BY NAME, so a container some fixture runs for itself
   goes with it.
 - (vi) A LEFTOVER IS REUSED. What a SIGKILLed process left is handed to the
   next process, or stays beside it.

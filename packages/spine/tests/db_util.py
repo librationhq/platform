@@ -234,9 +234,9 @@ def _clone(conn, template: str, comment: str | None) -> None:
 
 
 def _remove_started() -> None:
-    """The exit hook: remove what this process started, by id, because under
-    the name there may be a fixture's own container it did not start. A failed
-    removal is a leak, so it is said; it never moves the exit status."""
+    """The exit hook: remove what this process started, by id, because the
+    name may by then belong to a container some fixture runs for itself. A
+    failed removal is a leak, so it is said; it never moves the exit status."""
     if _started_pid != os.getpid():
         return
     try:
@@ -245,8 +245,8 @@ def _remove_started() -> None:
     except Exception as e:  # a timeout; docker gone from PATH
         failed = repr(e)
     if failed is not None:
-        print(f"db_util: worker {WORKER}: container {_started_id} not removed "
-              f"at exit: {failed}", file=sys.stderr, flush=True)
+        who = f"db_util: worker {WORKER}: container {_started_id}"
+        print(f"{who} not removed at exit: {failed}", file=sys.stderr, flush=True)
 
 
 def _fresh_container() -> None:
@@ -362,8 +362,8 @@ def start_db() -> None:
     why = _reuse(digest)
     if why is not None:
         if _last_caller is not None:
-            print(f"db_util: worker {WORKER}: {why}, after {_last_caller}; "
-                  f"rebuilding {CONTAINER} for {name}",
+            why = f"db_util: worker {WORKER}: {why}, after {_last_caller}"
+            print(f"{why}; rebuilding {CONTAINER} for {name}",
                   file=sys.stderr, flush=True)
         _build(digest)
     _last_caller = name
