@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**100 modules · 520 public symbols**
+**102 modules · 525 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -146,6 +146,14 @@ THE CAMPUS IdP — the identity half of the T1 crossing, and ONLY that half.
 - `def provider` — The configured IdP, or None when this deployment has none.
 - `def required` — Has the founder DECLARED this deployment SSO-only? `SPINE_OIDC_REQUIRED`,
 - `def validate_id_token` — The provider's claim → a subject we can look a seat up by, or None.
+
+### `packages/spine/api/oncall_roster.py`
+
+THE ON-CALL ROSTER ROUTE (PG-1) — a fictional campus names its pager seat.
+
+- `class RosterIn` — —
+- `def get_roster` — —
+- `def put_roster` — —
 
 ### `packages/spine/api/receipt_door.py`
 
@@ -590,6 +598,13 @@ Independent, explicitly configured observation of recorded beat completion.
 - `def timestamp` — —
 - `def utc_now` — —
 
+### `packages/spine/page_delivery.py`
+
+PAGE DELIVERY (PG-1) — a page row reaches the named on-call seat.
+
+- `def beat` — The organ: the gates, in order, then one delivery pass. Returns
+- `def deliver_due` — One delivery pass (steps 5, 6, then 2 to 4 for first tries).
+
 ### `packages/spine/paging.py`
 
 THE PAGE LANE — the law runs and records; no page reaches anyone yet.
@@ -1021,7 +1036,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**173 files** (`*.py` directly under the directory; 164 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**175 files** (`*.py` directly under the directory; 166 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `beat_watch_receiver.py`
@@ -1128,6 +1143,8 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_oidc_expiry.py`
 - `test_openai_adapter.py`
 - `test_overlay_release.py`
+- `test_page_delivery.py`
+- `test_page_delivery_journeys.py`
 - `test_paging.py`
 - `test_pii.py`
 - `test_pipeline.py`
@@ -1201,7 +1218,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Each count is `len(re.findall(REGEX, code, re.IGNORECASE))` over the file's code: the file with every `--` comment and every single-quoted literal removed by `'(?:[^']|'')*'|--[^\n]*`, left to right. The regexes: `CREATE POLICY` = `\bCREATE\s+POLICY\b`; `CREATE TRIGGER` = `\bCREATE\s+TRIGGER\b`; `CHECK (` = `\bCHECK\s*\(`; `FORCE ROW LEVEL SECURITY` = `\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b`; `GRANT` = `\bGRANT\b`.*
 
-**133 migrations**
+**134 migrations**
 
 | Migration | CREATE POLICY | CREATE TRIGGER | CHECK ( | FORCE ROW LEVEL SECURITY | GRANT |
 |---|---:|---:|---:|---:|---:|
@@ -1338,7 +1355,8 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0131_a_staged_event_is_kept.sql` | 0 | 2 | 0 | 0 | 0 |
 | `0132_the_appeal_count_has_an_index.sql` | 0 | 0 | 0 | 0 | 0 |
 | `0133_native_refusal_reaches_triage.sql` | 0 | 0 | 0 | 0 | 0 |
-| **Total** | **65** | **97** | **234** | **64** | **52** |
+| `0134_a_page_reaches_the_named_seat.sql` | 2 | 1 | 15 | 2 | 0 |
+| **Total** | **67** | **98** | **249** | **66** | **52** |
 
 ## 3 · The state model — `packages/spine/statespec/`
 
@@ -1355,7 +1373,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `Protect`: `none` · `impact_assessing` · `impact_estimated` · `guiding` · `protect_complete`
 - `Resolve`: `none` · `owner_assigned` · `acknowledged` · `in_progress` · `work_done` · `verified_resolved` · `closed_unverified`
 
-### The closed literals — 93
+### The closed literals — 94
 
 - `access.` `audience_viewed` · `door_answered` · `export_generated` · `export_superseded` · `holder_registered` · `member_view`
 - `anchor.` `superseded`
@@ -1369,7 +1387,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `emergency_handoff.` `artifact_ratified` · `artifact_revoked`
 - `impact.` `assessed` · `danger_flagged` · `expanded` · `reassessed`
 - `notice.` `addition_dispatched` · `approved` · `clarify_sent` · `corrected` · `dispatched` · `drafted` · `expired` · `rejected` · `resolved` · `stale_escalated` · `updated` · `withdrawn`
-- `page.` `acknowledged` · `sent` · `stale_escalated`
+- `page.` `acknowledged` · `delivery_attempted` · `sent` · `stale_escalated`
 - `protect.` `obligation_discharged`
 - `quarantine.` `readmitted`
 - `redirect.` `contact_attempted` · `deflection_sealed` · `handoff_confirmed` · `handoff_progress`
@@ -1388,7 +1406,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Read by `ast` over the route decorators — `@<receiver>.<verb>("<path>")` on any function in `packages/spine/` — never by importing the app: `api/app.py` imports psycopg and FastAPI and registers its SPA catch-all only when a console build exists on disk, so an import would make this list depend on the machine. A receiver bound once at module level to `APIRouter(prefix=…)` has its literal prefix prepended; a parameter annotated `FastAPI` is an app, with none; `include_router` is read as prefix-free. The shapes the header names as listed go under *Could not read*; a shape this reader does not recognise is not seen at all (the header says which are which). Sorted by path, then method.*
 
-**67 routes** — `api/app.py::app` 14 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 47 · `api/session.py::router` 5
+**69 routes** — `api/app.py::app` 14 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 47 · `api/oncall_roster.py::router` 2 · `api/session.py::router` 5
 
 | Method | Path | Router | Handler |
 |---|---|---|---|
@@ -1431,6 +1449,8 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | POST | `/api/console/notices/{notice_id}/reject` | `api/console_api.py::router` | `console_reject_notice` |
 | POST | `/api/console/notices/{notice_id}/resolve` | `api/console_api.py::router` | `console_resolve_notice` |
 | POST | `/api/console/notices/{notice_id}/withdraw` | `api/console_api.py::router` | `console_withdraw_notice` |
+| GET | `/api/console/oncall/roster` | `api/oncall_roster.py::router` | `get_roster` |
+| PUT | `/api/console/oncall/roster` | `api/oncall_roster.py::router` | `put_roster` |
 | POST | `/api/console/pages/{page_id}/acknowledge` | `api/console_api.py::router` | `console_acknowledge_page` |
 | GET | `/api/console/quarantine` | `api/console_api.py::router` | `console_quarantine` |
 | POST | `/api/console/quarantine/{quarantine_id}/readmit` | `api/console_api.py::router` | `console_readmit_quarantined` |
@@ -1468,7 +1488,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *The `organ(name, fn, seam, seam_name)` calls in `beat()`, in the order the beat runs them (the order is the law, so it is kept, not sorted). An organ whose seam argument is `None` reports `unconfigured` and drives nothing; the last column is the seam in `beat`'s own words.*
 
-**11 organs**
+**12 organs**
 
 | # | Organ | Runs | Seam | The seam, as `beat` names it |
 |---|---|---|---|---|
@@ -1483,6 +1503,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | 9 | `workorder` | `_draft_work_orders` | — | — |
 | 10 | `stale` | `sweep_stale` | — | — |
 | 11 | `page` | `sweep_pages` | `window_at` | calendar_window (the page fires after hours) |
+| 12 | `page_delivery` | `page_delivery.beat` | — | — |
 
 ## 6 · The wires and seams — in their own words
 

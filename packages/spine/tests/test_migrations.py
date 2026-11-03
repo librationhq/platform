@@ -1458,6 +1458,21 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # negatives, report presence, the column list and the grant set) and
     # in the suite by test_native_refusal_reaches_triage.
     "0133": ["CREATE OR REPLACE VIEW"],
+    # PG-1's ONE drop is 0120's own DROP+re-ADD discipline on card_scope,
+    # restated whole from its newest statement (0127): every arm
+    # byte-identical (the maker's mechanical diff of the two blocks, with
+    # the one added token removed, prints nothing), and exactly one token
+    # added to the card-free ENUMERATED list, 'page.delivery_attempted' — so a
+    # fold-quarantine page's delivery seal (cardless by nature) seals
+    # system-scoped while a card-free NON-page literal still refuses.
+    # Provenance: the substitute founder settled this under A41, provisionally;
+    # the founder may overrule it at any time. Re-witnessed live in
+    # db/apply_harness.py (`probe_page_delivery_word`): a card-free delivery
+    # seal WITHOUT its scope key refuses at card_scope, a card-free literal
+    # outside the list still refuses WITH one, and a card-free seal WITH its
+    # scope is admitted. The number is provisional: the hand re-keys this
+    # entry, with this block, at landing.
+    "0134": ["DROP CONSTRAINT"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
@@ -1936,6 +1951,14 @@ class TestMigrationCorpus(unittest.TestCase):
         (based on `a2eed0dfb`) 0129 and 0130 are absent, so the count is
         108 and this assertion, like L3, is red by construction; it is green
         merged after both.
+
+        **Re-measured 2026-10-25 (maker 6622, PG-1, provisional number):**
+        main at `7d9185ac` carries 132 migrations, 112 comment-stripped
+        ALWAYS occurrences and 64 ENABLE RLS; with this unit, 133
+        migrations carry 113 and 66. PG-1's migration alone gives
+        1 and 2: one ALWAYS statement naming
+        the roster's insert-only trigger (`oncall_roster_insert_only`), and
+        two RLS tables (`spine.oncall_roster`, `spine.page_delivery_attempts`).
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -1964,15 +1987,17 @@ class TestMigrationCorpus(unittest.TestCase):
         # Re-measured 2026-10-13 (maker 5100, round 5, re-keyed 0131): 112 =
         # main's 107 (with HARDENER-1) + AC-10's 3 + this unit's 2, over the
         # merged corpus; ENABLE RLS stays 64.
+        # Re-measured 2026-10-25 (maker 6622, PG-1): 113 = 112 plus the
+        # roster's insert-only trigger; ENABLE RLS 66 = 64 plus PG-1's two.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 112,
+                for s in stripped), 113,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ROW\s+LEVEL\s+SECURITY", s,
-                               re.IGNORECASE)) for s in stripped), 64,
+                               re.IGNORECASE)) for s in stripped), 66,
             "the ENABLE ROW LEVEL SECURITY anchor moved — same rule, same "
             "two places")
 
