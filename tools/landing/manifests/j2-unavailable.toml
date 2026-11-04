@@ -514,7 +514,7 @@ disposition = "left with the hand: both reports stay held under reasons read aga
 door = 7162
 round = 1
 id = "A11"
-disposition = "left with the hand: product observations whose owners that door could not establish; this unit changes no product code"
+disposition = "left with the hand: that door's notes on the product name no owner it could find, and the unit's diff touches only a test module, the map and its manifest"
 
 [[decisions]]
 door = 7162
