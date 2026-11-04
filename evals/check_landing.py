@@ -1117,8 +1117,10 @@ def check_trail(base: str, head: str, paths: list[str], session,
     cannot read is a could-not-judge with exit 0 as well: a tree deeper than
     `core.maxTreeDepth`, a corrupt tree, a tree naming a missing blob and a
     corrupt commit at the head each did that on the local git, run from the
-    base's tree, because `git checkout` of each such head failed first. Whether
-    GitHub's receive and actions/checkout let one reach this program is not
+    base's tree, because `git checkout` of each such head failed first. The
+    last of them reaches `run()`'s first test, whose message says no pull
+    request can cause that, which stands only as far as no such head can
+    arrive. Whether GitHub's receive and actions/checkout let one reach this program is not
     measured."""
     try:
         executed = frozenset(session.SEALED)

@@ -1803,9 +1803,9 @@ class TheTrailCheck(unittest.TestCase):
                              "check_landing: ✗ REFUSED — check(s) 6")
 
     def linked(self, b: _Bench, base: str, edits: dict, links: tuple) -> str:
-        """A head with gitlinks, made by plumbing: `git commit` itself reads a
-        `.gitmodules` that is not valid config and stops, while `commit-tree`
-        does not. The head is checked out, as every range here is."""
+        """A head with gitlinks, made by plumbing, so no `git add -A` stages the
+        deletion of a gitlink the worktree does not hold (`_Bench.commit` says
+        the same). The head is checked out, as every range here is."""
         b.git("checkout", "-q", "--force", "--detach", base)
         for rel, text in edits.items():
             blob = b.root / "blob.txt"
