@@ -1007,6 +1007,11 @@ class TextedEmergencyEndsByANamedHumansOwnAttempt(unittest.TestCase):
         its 422 bites. I4b-live, beside I4, puts the same probe to the
         act while the hold is LIVE — the path where a missed number
         would be sealed. The after-I7 probe is kept.)
+        (2026-11-04, bare-appeal-end, the hand's decision on door 7147's B1:
+        (c) is refused now because no appeal stands behind it; the card an
+        un-anchored appeal births takes the act, and
+        `BareAppealCardEndsByANamedHumansOwnAttempt` witnesses it. No assertion
+        here moved. σ: widening `bare_appeal` to "no report" alone → (c) 200.)
 
         σ (the builder's, once green): σ1 drop `NOT EXISTS(… <> 'member_sms')`
         → (b) 200; σ2 drop `EXISTS` → (c) 200; σ3 drop the state check → (e)
@@ -2051,6 +2056,13 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
 
         σ: drop pass 1c's `member_web` EXISTS → C1; drop `web_unrendered`'s
         → C2 (200).
+
+        (2026-11-04, bare-appeal-end, the hand's decision on door 7147's B1:
+        the report-less card is refused now because no appeal stands behind
+        it; the refusal's "holds no report" stays true of it, and no assertion
+        here moved. `BareAppealCardEndsByANamedHumansOwnAttempt` witnesses the
+        card with an appeal. σ: widening `bare_appeal` to "no report" alone →
+        C2 (200).)
         """
         gh.handoff_isolated_store_fixture(self)
         engaged = SmsDistressCardIsSeenByTheHumanOnCall._engaged_card

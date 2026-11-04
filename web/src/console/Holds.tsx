@@ -401,6 +401,11 @@ function ReleaseAct(
 // sentence below was false from then on; it gives way to the shortest true
 // one; at `contact_attempted` such a card was moved by a human's record, not
 // a render, so it reads W-2. Both are drafts the design round locks.)
+// (2026-11-04, bare-appeal-end, the hand's decision on door 7147's B1: the
+// same attempt, on the card an un-anchored appeal births: no report, so no
+// render can ever fire for it. `attemptOpen` with `smsOnly` and `unrendered`
+// false reads that card alone; at `engaged` it says BARE_REACH, and at
+// `contact_attempted` W-2. The confirmation is unchanged at both.)
 // DRAFT — not seated (SR-5; ruling 126): W-2 (hoisted 2026-10-11 by J6,
 // which reuses it).
 const ATTEMPT_RECORDED = 'A named human recorded an attempt to reach this '

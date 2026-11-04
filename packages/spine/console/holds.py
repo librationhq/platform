@@ -243,6 +243,9 @@ class CardHolds(BaseModel):
     #: (2026-10-01, EM-1, the founder's ruling 126: for a TEXTED card —
     #: `sms_only` below — `engaged` has a human act too, a named human's own
     #: recorded attempt, which the surface offers in both live states.)
+    #: (2026-11-04, bare-appeal-end, the hand's decision on door 7147's B1: so
+    #: has every card this read opens `attempt_open` on, an appeal's bare card
+    #: among them.)
     overlay: str
     #: **THE ONE CLAUSE THAT ARRIVES UNFILTERED, so its set travels with
     #: it.** The three lists below are already narrowed to the rows that
