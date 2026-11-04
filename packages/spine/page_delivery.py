@@ -9,6 +9,8 @@ seat over the SMS seam (`notify/sms.py`'s shape: a `wire` attribute and
 `send(*, endpoint, body, client_ref)`), and every attempt is sealed as
 `page.delivery_attempted`. A campus that is not fictional, or has no
 roster, or has no SMS seam, gets nothing and is told why in the beat.
+While a send freeze stands nothing is delivered either, and the beat
+names the hold (THE SEND FREEZE, below).
 
 THE HONESTY CEILING (ruling 302): an `accepted` outcome means the wire
 took the message, not that anyone was told. Every wire in this
@@ -20,7 +22,8 @@ THE CRASH CONTRACT (intent, act, fenced result, unknown):
      a caller's transaction, a commit before the send would be a
      savepoint, not durable.
   2. INTENT: one INSERT writes the attempt as `submitting` with a fresh
-     lease, in its own transaction, before any send. Its WHERE carries
+     lease, in its own transaction, before any send, once that transaction
+     has read both freeze switches open. Its WHERE carries
      `acked_at IS NULL`, and ON CONFLICT on the one-try unique means only
      the inserter sends: two workers beating at once send once.
   3. ACT: after that commit, `wire.send(...)`, with the attempt's
@@ -40,7 +43,8 @@ THE CRASH CONTRACT (intent, act, fenced result, unknown):
   6. ONE RE-SEND: a page whose try 1 is `unknown` gets try 2, with try
      1's attempt id as its `client_ref`, the same roster revision and
      slot. A try 2 outcome of `unknown` is final; `refused` is never
-     re-sent. The bound is the schema's (`try_no IN (1, 2)`).
+     re-sent. The bound is the schema's (`try_no IN (1, 2)`). A freeze
+     holds a try 2 as it holds a first try.
   7. At most one send per page per pass: a page whose try 1 went
      `unknown` in this pass gets its try 2 on a later pass.
 This is at-least-once on purpose: a duplicate page costs a second buzz, a
@@ -48,9 +52,29 @@ missed page costs a person. The duplicate is disclosed by `try_no: 2`.
 
 WHAT IS DELIVERED: every page row of the campus with `acked_at IS NULL`
 and no try 1, any `subject_kind`, any age, once the campus has a current
-roster (the highest revision with a primary row). WINDOW-BLIND: the hour
-was decided when the page row was written (paging.py's arms, 0127's
-handoff pass), so delivery never re-asks it.
+roster (the highest revision with a primary row) and no send freeze holds
+it. WINDOW-BLIND: the hour was decided when the page row was written
+(paging.py's arms, 0127's handoff pass), so delivery never re-asks it.
+
+THE SEND FREEZE: a page is a send, so either switch stops it. `_attempt`,
+the one function that calls the wire, reads `notify/freeze.py`'s
+`send_frozen` before it writes the intent, in the intent's transaction: no
+platform row reads frozen, no campus row reads open. Under a freeze it
+writes no attempt row, calls no wire and counts the page. The pass reads
+the switches once more at its head, so a hold is named even with nothing
+due: the pass's result gains `frozen` (`platform`, or `campus`; `platform`
+when both) and `held`, a count. A freeze leaves the page row, its
+`page.sent` seal, its ack clock and its stale seal as they were, and it
+stops no record: a result still settles and a lapsed lease is still
+declared (steps 4 and 5). The read is per page: a switch thrown once a page
+has passed its read does not recall that one send, and the next page holds
+(`notify/send.py`'s `_move` states the same boundary for the current
+person). A lift sends nothing itself; the next pass sends what was held,
+a first try for each page still unanswered and any owed try 2 with try 1's
+`client_ref`. Two questions are not decided here: whether a page should
+ride a freeze once a real wire exists, and who is woken while sends are
+stopped, and over what channel. ARCHITECTURE.md §8.1's kill-switch-state
+alarm is the designed way and it is unbuilt, so today a freeze wakes no one.
 
 WHERE PG-3 JOINS: `page_now` (a page by subject, any hour) and the reply
 clock's sweep join this module beside `deliver_due`, and the sweep runs
@@ -60,10 +84,14 @@ inside `beat` after the gates; delivery stays subject-agnostic, so a page
 WHAT THIS DOES NOT DO: escalate to the backup seat or record the manual
 path (PG-2); page by subject (PG-3); show delivery on the dispatch list
 (the dispatch read is another owner's); acknowledge by text or by link
-(deferred); page an assignee directly (deferred).
+(deferred); page an assignee directly (deferred); wake anyone while a freeze
+stands (not decided here, above).
 
-ponytail: the first beat after a roster is set delivers every older
-unanswered page at once (a burst); cap per pass if a campus ever needs it.
+ponytail: the first beat after a roster is set, no freeze standing, delivers
+every older unanswered page at once (a burst); cap per pass if a campus ever
+needs it.
+ponytail: the first pass after a lift is the same burst, everything the
+freeze held; the same cap, or a human re-arm, if either is ever ruled.
 ponytail: a page answered between the intent and the send is still sent;
 the seal stays true (an attempt was made). Re-read `acked_at` before the
 send if the second buzz ever matters.
@@ -78,6 +106,7 @@ from datetime import timedelta
 
 import psycopg
 
+from packages.spine.notify.freeze import send_frozen
 from packages.spine.notify.provider import SendAmbiguous, SendRefused
 from packages.spine.tenancy import assert_session_tenant
 
@@ -120,7 +149,7 @@ def _roster(conn, tenant_id: str):
 
 def beat(conn, *, tenant_id: str, wire, now=None) -> dict:
     """The organ: the gates, in order, then one delivery pass. Returns
-    counts only, never a ref.
+    counts and names only, never a ref or an endpoint.
 
     ponytail: `now` is accepted for PG-3's reply clock; PG-1 reads only
     the database clock."""
@@ -140,11 +169,27 @@ def beat(conn, *, tenant_id: str, wire, now=None) -> dict:
     return deliver_due(conn, tenant_id=tenant_id, wire=wire)
 
 
+def _frozen(cur, tenant_id: str, out: dict) -> bool:
+    """Is a send freeze standing? If so, name it in the pass's result."""
+    platform, campus = send_frozen(cur, tenant_id)
+    if not (platform or campus):
+        return False
+    out["frozen"] = "platform" if platform else "campus"
+    out.setdefault("held", 0)
+    return True
+
+
 def deliver_due(conn, *, tenant_id: str, wire) -> dict:
-    """One delivery pass (steps 5, 6, then 2 to 4 for first tries)."""
+    """One delivery pass (steps 5, 6, then 2 to 4 for first tries).
+
+    A freeze ends no step: the declarations run and each send holds at
+    `_attempt`. Returns the four counts, plus `frozen` and `held` once a
+    freeze is read."""
     out = {"sent": 0, "accepted": 0, "refused": 0, "unknown": 0}
     wire_name = wire.wire
     touched: set = set()
+    with conn.cursor() as cur:
+        _frozen(cur, tenant_id, out)
 
     # step 5: a lease that ran out is declared unknown, sealed.
     with conn.cursor() as cur:
@@ -189,7 +234,8 @@ def deliver_due(conn, *, tenant_id: str, wire) -> dict:
                  try_no=TRIES, revision=revision, client_ref=first_attempt,
                  endpoint=endpoint)
 
-    # steps 2-4: a first try for every unanswered page with none.
+    # steps 2-4: a first try for every unanswered page with none, unless
+    # `_attempt` holds it.
     roster = _roster(conn, tenant_id)
     if roster is None:
         return out
@@ -217,11 +263,14 @@ def deliver_due(conn, *, tenant_id: str, wire) -> dict:
 
 def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
              try_no, revision, client_ref, endpoint, attempt_id=None):
-    """Intent (committed), act, fenced result."""
+    """The freeze read, intent (committed), act, fenced result."""
     attempt_id = attempt_id or uuid.uuid4()
     lease_token = uuid.uuid4()
     with conn.transaction():
         with conn.cursor() as cur:
+            if _frozen(cur, tenant_id, out):
+                out["held"] += 1
+                return  # no row, no wire
             cur.execute(
                 "INSERT INTO spine.page_delivery_attempts (tenant_id, "
                 "attempt_id, page_id, slot, try_no, roster_revision, "
