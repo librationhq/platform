@@ -283,8 +283,10 @@ class CannotRun(Exception):
 
 class Refused(Exception):
     """RAISED FOR WHAT THIS PROGRAM CHARGES TO THE PULL REQUEST — definitions it
-    reads out of the tree that are missing or will not load, or a range, a path
-    or an object it cannot read at head. That is a judgement and not an
+    reads out of the tree that are missing or will not load, or a range, a path,
+    a commit or an object at head that it cannot read or will not take — AND FOR
+    WHAT IT REFUSES IN THE TREE AT THE BASE, WHICH IT DOES NOT CHARGE TO THE PULL
+    REQUEST (`main()`'s closing words). That is a judgement and not an
     inability, and a checker that judges and refuses always blocks (ruling 28).
     Exit 1."""
 
@@ -1338,9 +1340,7 @@ def run(base: str, head: str) -> int:
                 raise Refused(
                     "the tree at %s %s lists %r more than once, so `<sha>:<path>` "
                     "and a checkout can read different entries of that one name. "
-                    "This program does not judge a range with such a tree at either "
-                    "end: a human looks, and a tree at the base is not the branch's "
-                    "to cure." % (label, end[:12], p[:80]))
+                    "No check ran." % (label, end[:12], p[:80]))
             seen.add(p)
 
     # THE TREE AT BOTH ENDS, SO A PATH THIS LANDING ADDS AND A PATH IT DELETES
@@ -1504,7 +1504,9 @@ def main(argv=None) -> int:
         print("  This is a JUDGEMENT, not an inability.")
         print("  Ruling 28 of 2026-09-13 — a")
         print("  checker that judges and refuses always blocks, with no override")
-        print("  below the founder. Cure it in the pull request.")
+        print("  below the founder. What this refusal names in the tree at the base is "
+              "not the branch's to cure, and a human looks. Otherwise, cure it in the "
+              "pull request.")
         return 1
     except CannotRun as exc:
         # RECORDED WHERE A GREEN CHECK IS READ, not only where a red one is.
