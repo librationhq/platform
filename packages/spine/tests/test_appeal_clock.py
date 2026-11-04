@@ -46,6 +46,8 @@ backdate it; each names the failure mode it exists for:
   W3  a drained appeal's answer clock runs from the drain;
   W4  an answer committed inside the sweep is stepped anyway, or stops it;
   W5  an inactive backup is paged for an overdue period;
+  W6  a campus with no window under `next_opening` raises on a scan it has no
+      window for, and neither clock runs;
   L1  another campus's seat is paged, or the tenant guard is skipped;
   L2  an appeal opens an escalation task or touches `stale_pending`
       (checked once each test is done, for every appeal it opened);
@@ -1607,6 +1609,23 @@ class AppealClock(unittest.TestCase):
             sorted(p["contact"] for p in self._sent(t, a, "appeal_answer")
                    if "period" in p), [primary],
             "an overdue page went to an inactive seat")
+
+    def test_w6_NO_WINDOW_under_NEXT_OPENING_runs_both_clocks(self):
+        """Failure mode: under `next_opening`, a campus with no window has no
+        window to walk back for its opening, the sweep raises, and no appeal
+        on the campus runs either clock. Construction: an ordinary appeal,
+        that row set, the organ with no window, at 30 minutes and at 24h01m.
+        Surfaces: the organ's return, her pages. Expected to fail with the
+        regime guard on the scan dropped, on a TypeError at the first sweep."""
+        self._policy("appeal_after_hours_pickup", {"rule": "next_opening"})
+        t, _, _ = self._campus()
+        a = self._open(t)["appeal_id"]
+        o = self._origin(t, a)
+        out = self._sweep(t, o + timedelta(minutes=30), window=None)
+        self.assertEqual(out["pickup_pages"], 0, out)
+        self.assertEqual(self._sent(t, a, "appeal_pickup"), [])
+        out = self._sweep(t, o + timedelta(hours=24, minutes=1), window=None)
+        self.assertEqual(out["rerouted"], 1, out)
 
     # ── L1 · two campuses ───────────────────────────────────────────────
     def test_l1_ANOTHER_CAMPUS_is_never_paged_and_the_GUARD_runs_first(self):
