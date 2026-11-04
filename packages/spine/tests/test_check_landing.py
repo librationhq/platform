@@ -1874,6 +1874,116 @@ class TheTrailCheck(unittest.TestCase):
                          "every git diff in check_landing.py must carry "
                          "--ignore-submodules=none; found %r" % (calls,))
 
+    def holding(self, b: _Bench, parent: str, entries: list) -> str:
+        """A commit over `parent` whose `exchange` tree holds the trail's name
+        once per entry in `entries`, each `(mode, oid)`, in that order, written
+        as a loose object by hand. That form assumes the least of a git nobody
+        here has measured: `git mktree` sorts its input and git's fsck refuses
+        the bytes. `_Bench.git`'s text mode is safe on `ls-tree`'s lines."""
+        import zlib
+
+        def put(kind: bytes, body: bytes) -> str:
+            # ponytail: a sha1 repository's loose object, by hand; hash by the
+            # repository's format if a bench ever starts sha256.
+            raw = b"%s %d\0" % (kind, len(body)) + body
+            oid = hashlib.sha1(raw).hexdigest()
+            where = b.repo / ".git" / "objects" / oid[:2]
+            where.mkdir(exist_ok=True)
+            (where / oid[2:]).write_bytes(zlib.compress(raw))
+            return oid
+
+        def tree(rows: list) -> str:
+            return put(b"tree", b"".join(
+                b"%s %s\0" % (mode.encode(), name.encode()) + bytes.fromhex(oid)
+                for mode, name, oid in rows))
+
+        def rows_of(treeish: str) -> list:
+            return [(line.split()[0].lstrip("0"), line.split("\t")[1], line.split()[2])
+                    for line in b.git("ls-tree", treeish).splitlines()]
+
+        name = TRAIL.split("/")[1]
+        inner = sorted([r for r in rows_of(parent + ":exchange") if r[1] != name]
+                       + [(m, name, o) for m, o in entries], key=lambda r: r[1])
+        top = [(mode, entry, tree(inner) if entry == "exchange" else oid)
+               for mode, entry, oid in rows_of(parent)]
+        mf = b.root / "msg.txt"
+        mf.write_text(msg("a range under test"), encoding="utf-8")
+        head = subprocess.run(
+            ["git", "-C", str(b.repo), "commit-tree", tree(top), "-p", parent, "-F", str(mf)],
+            capture_output=True, text=True, check=True,
+            env={**b.env, "GIT_AUTHOR_DATE": POST, "GIT_COMMITTER_DATE": POST}).stdout.strip()
+        b.git("checkout", "-q", "--force", "--detach", head)
+        return head
+
+    def test_W22_a_tree_that_lists_one_name_twice_is_refused_at_either_end(self):
+        """`<sha>:<path>` reads the first entry of a name a tree holds twice and
+        a checkout writes the second, so a past row could change with every
+        check clean. Each shape first proves it is that shape, so a fixture that
+        stopped being one cannot stay green."""
+        b, base = self.bench(5)
+
+        def fed(text: str, *args: str) -> str:
+            return subprocess.run(["git", "-C", str(b.repo), *args], input=text,
+                                  capture_output=True, text=True, check=True,
+                                  env=b.env).stdout.strip()
+
+        def blob(text: str) -> str:
+            return fed(text, "hash-object", "-w", "--stdin")
+
+        def rewritten(n: int) -> str:
+            """`_trail(n)` with row 2's act changed and every later row chained
+            again, so it verifies on its own and is no prefix of the base's."""
+            lines, prev = [], T3.GENESIS_PREV
+            for i in range(1, n + 1):
+                act = "fictional act %d%s" % (i, ", rewritten" if i == 2 else "")
+                lines.append(T3.row((str(i), "2026-10-31", "2026-10-31", "the founder", "6",
+                                     act, "W/none", "null", prev)))
+                prev = T3.row_hash(lines[-1])
+            return "# fixture trail\n\n" + T3.SEPARATOR + "\n" + "".join(x + "\n" for x in lines)
+
+        def listed(sha: str) -> int:
+            return b.git("ls-tree", "-r", "-t", "--name-only", "-z", sha).split("\0").count(TRAIL)
+
+        def is_the_shape(head: str, first: str, second: str) -> None:
+            self.assertEqual(2, listed(head))
+            self.assertEqual(first, b.git("cat-file", "blob", "%s:%s" % (head, TRAIL)))
+            self.assertEqual(second, (b.repo / TRAIL).read_text(encoding="utf-8"))
+            T3.verify(second.encode())
+
+        def refused_twice(r, end: str, sha: str) -> None:
+            self.refused(r, "check_landing: ✗ REFUSED — the tree at %s %s lists %r more than once"
+                         % (end, sha[:12], TRAIL))
+            self.assertNotIn("COULD NOT JUDGE", r.stdout)
+
+        mode = "100644"
+        for name, first, second in (
+                ("the first entry a valid row, the second a past row rewritten",
+                 _trail(6), rewritten(6)),
+                ("the first entry the base's own bytes, the second a rewrite, no row",
+                 _trail(5), rewritten(5))):
+            with self.subTest(name):
+                head = self.holding(b, base, [(mode, blob(first)), (mode, blob(second))])
+                is_the_shape(head, first, second)
+                refused_twice(b.check(base, head), "head", head)
+        with self.subTest("a blob and a tree under one name"):
+            sub = fed("100644 blob %s\tx\n" % blob("fictional\n"), "mktree")
+            head = self.holding(b, base, [(mode, blob(_trail(6))), ("40000", sub)])
+            self.assertEqual(2, listed(head))
+            self.assertEqual(_trail(6), b.git("cat-file", "blob", "%s:%s" % (head, TRAIL)))
+            self.assertTrue((b.repo / TRAIL).is_dir())
+            refused_twice(b.check(base, head), "head", head)
+        with self.subTest("the same at the base, the head's tree well formed"):
+            bad = self.holding(b, base, [(mode, blob(_trail(5))), (mode, blob(rewritten(5)))])
+            head = self.holding(b, bad, [(mode, blob(_trail(6)))])
+            self.assertEqual((2, 1), (listed(bad), listed(head)))
+            refused_twice(b.check(bad, head), "base", bad)
+        with self.subTest("control: a valid row in a well-formed tree"):
+            head = self.holding(b, base, [(mode, blob(_trail(6)))])
+            self.assertEqual(1, listed(head))
+            r = b.check(base, head)
+            self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+            self.assertIn("check_landing: ✓ all six checks clean", r.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
