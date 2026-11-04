@@ -1878,8 +1878,8 @@ class TheTrailCheck(unittest.TestCase):
         """A commit over `parent` whose `exchange` tree holds the trail's name
         once per entry in `entries`, each `(mode, oid)`, in that order, written
         as a loose object by hand. That form assumes the least of a git nobody
-        here has measured: `git mktree` sorts its input and git's fsck refuses
-        the bytes. `_Bench.git`'s text mode is safe on `ls-tree`'s lines."""
+        here has measured: `git mktree` sorts its input and `git hash-object`
+        refuses these bytes without a flag."""
         import zlib
 
         def put(kind: bytes, body: bytes) -> str:
