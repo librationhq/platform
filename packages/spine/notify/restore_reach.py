@@ -457,8 +457,8 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
     RECIPIENT has *"no projection at gateway-accepted-or-better"* — so
     someone whose SMS failed but whose mail server accepted the message
     HAS the notice, and a row-grained answer would send a human chasing
-    them. This is `run_send`'s own belt one aggregate over (send.py:550-
-    556), where the same mistake once drove a count negative.
+    them. This is `run_send`'s own belt one aggregate over (its `suppressed`
+    count), where the same mistake once drove a count negative.
 
     **AND SINCE R5 IT READS THE NEED TOO, because the clock depends on
     it.** The split is `bool_or` for a high-need person and `bool_and`
