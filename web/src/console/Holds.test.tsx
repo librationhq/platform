@@ -975,3 +975,60 @@ describe('a rendered card at contact_attempted with no recorded attempt', () => 
     expect(queryAllByText('DRAFT, not locked')).toHaveLength(0)
   })
 })
+
+// ── bare-appeal-end · the card an un-anchored appeal births (the hand's
+// decision on door 7147's B1; maker 7158, 2026-11-04) ───────────────────────
+// The read serves `attempt_open` true with `sms_only` and `unrendered_web`
+// false for this card and no other, as W-BA-END's holds leg reads it. The act
+// accepts the attempt at both overlays and refuses the confirmation at
+// `engaged`; the row must offer exactly those. The sabotage the builder names:
+// the row's branch removed, so `engaged` falls to "No attempt can be recorded".
+const BARE = (overlay: string) =>
+  ({ ...holds({ ...CLEAR, overlay }), attempt_open: true, sms_only: false,
+     unrendered_web: false, unrendered_minutes: 2 }) as CardHolds
+
+describe('an appeal\'s bare card — a named human records their own attempt',
+  () => {
+    it('BA-H1 at ENGAGED: the attempt is the one act, the mark once, and each '
+       + 'word true of this panel', async () => {
+      const { container, calls } = await withActs(SEAT, [{}, 200],
+        BARE('engaged'))
+      const btn = holdFor(container, 'record your attempt')
+      const acts = [...container.querySelectorAll('.signhold')]
+        .map((el) => el.textContent!)
+      expect(acts.some((t) => t.includes('confirm the handoff'))).toBe(false)
+      expect(container.textContent)
+        .toContain('This person appealed on the web, and this case holds no '
+          + 'report. This panel shows no way to reach them. Nothing on this '
+          + 'console can call, text or write to them.')
+      expect(container.textContent)
+        .toContain('If you try to reach them by your campus\'s own means, '
+          + 'record here what you tried and what happened.')
+      for (const never of ['No attempt can be recorded', 'reported by text',
+        'reported on the web', 'better door']) {
+        expect(container.textContent).not.toContain(never)
+      }
+      expect(container.textContent!.split('DRAFT, not locked').length - 1)
+        .toBe(1)
+      typeReason(btn, 'rang the campus desk line back; no answer')
+      fireEvent.pointerDown(btn)
+      const post = await waitFor(() => {
+        const c = posts(calls)[0]
+        expect(c).toBeTruthy()
+        return c!
+      }, { timeout: HOLD_MS * 3 })
+      expect(post.url).toBe(`/api/console/cards/${CARD}/contact-attempted`)
+    })
+
+    it('BA-H2 at CONTACT_ATTEMPTED: both acts, the recorded attempt named, '
+       + 'the mark once', async () => {
+      const { container, queryAllByText } = await withActs(SEAT, [{}, 200],
+        BARE('contact_attempted'))
+      holdFor(container, 'record your attempt')
+      holdFor(container, 'confirm the handoff')
+      expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)
+      expect(container.textContent)
+        .toContain('A named human recorded an attempt to reach this person')
+      expect(container.textContent).not.toContain('the deflection was rendered')
+    })
+  })
