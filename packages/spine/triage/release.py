@@ -98,7 +98,8 @@ def confirm_handoff(conn, *, tenant_id: str, card_id: str,
                 # recorded attempt"~~ — false of a never-rendered web card
                 # since J6 and of an appeal's bare card now; the act's own
                 # refusal names the kinds. The one sentence is split, none
-                # over 20 words.)
+                # over 20 words. DRAFT — not seated (SR-5; the design round
+                # locks it, ruling 147).)
                 raise ValueError(
                     f"the overlay is {state!r}, not 'contact_attempted'. "
                     "A handoff can be confirmed only after a contact "
