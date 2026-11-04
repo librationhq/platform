@@ -21,7 +21,8 @@ clock the first beat opened. Each answers under a session older than the
 latest sign-in, and each answer's record names the session that gave it.
 Journey 2's campus (its `setUpClass`, borrowed whole), ONE class, ONE
 method: every beat is campus-wide, so a leg split into its own test would
-be walked by another test's beat.
+be walked by another test's beat. What the docstring and comments say of
+the product, the register or another file is said of the base, `7d9185ac`.
 
 **WHICH SIDE OF THE LINE EACH ACT IS ON** (journey 2's rule, kept): each
 seat acts through an HTTP route that presents a session cookie, except
@@ -55,13 +56,12 @@ process.
 
 **LEGS NOT WALKED — left out, each with its reason; none is stubbed:**
   * **The page's own ack clock** (`page.stale_escalated`): ①'s and ③'s
-    page rows carry it at 30 minutes, and no page here is left that long,
-    since the module's wall is held under three minutes.
+    page rows carry it at 30 minutes, and the walk never waits for it: its
+    one wait is the assignment's minute, bounded by `BOUND` from the assign.
   * **Page delivery:** the page is recorded on `channel = 'seam'` (the
     on-call contact's channel, which 0120's CHECK on
     `spine.oncall_contacts.channel` holds to `seam`; the page copies it),
-    never delivered; there is no pager wire.
-    This module answers no page; journey 2 walks the answer.
+    never delivered and never answered here; journey 2 walks the answer.
   * **Seat binding:** any witnessed seat may answer a page addressed to the
     on-call contact; nothing here binds a seat to the page.
   * **The backup seat:** nothing assigns or pages a backup, and the shield
@@ -87,17 +87,16 @@ deadline sealed already past would need, fails at the bound. What can
 still reach that reading is the clock case just named, or a write that
 moved the row between ②'s read and that reading: nothing in this module
 acts in between, and no beat organ writes the assignment row's
-`ack_deadline` at main.)
-The late control refuses, in every run, every ack arm that fires more
-than `MARGIN` early on the walked one-minute clock. An arm early by less
-than about `MARGIN`, less one
-poll step (about 1 s) and the late beat's wall, passes in every run;
-between the two, the verdict depends on where the poll reading falls. If
-the late beat and its clock read end past the deadline, or no poll
-reading falls within the margin, the module fails with a TIMING FAULT,
-never a pass; a product write that moved `ack_deadline` earlier would
-land there too (no beat organ writes the assignment row's `ack_deadline`
-at main), so the label names the likely cause, not a proven one.
+`ack_deadline` at this unit's base.)
+The late control refuses, in every run, every ack arm that fires more than
+`MARGIN` early on the walked one-minute clock. An arm early by less than
+about `MARGIN`, less one poll step (about 1 s) and the late beat's wall,
+passes in every run; between the two, the verdict depends on where the poll
+reading falls. If the late beat and its clock read end past the deadline, or
+no poll reading falls within the margin, the module fails with a TIMING
+FAULT, never a pass; a product write that moved `ack_deadline` earlier would
+land there too (no beat organ writes the assignment row's `ack_deadline` at
+the base), so the label names the likely cause, not a proven one.
 That residual is set by the walked one-minute clock: an arm whose
 earliness is a share of the clock passes, for example one that fires at
 88 % of it, 7.2 s early here and 3.6 minutes early on a 30-minute clock.
@@ -137,26 +136,27 @@ writes: each staged `ack_deadline` is, character for character, the
 product's own rendering of its instant; each page row's `sent_at` and
 `ack_deadline` is the database's rendering at full width, with at most
 six fraction digits, before it is parsed; and each id is a canonical
-random uuid where this module first holds it. Then one scan reads every
-key and every value of each record, skipping no field, for each resident
-identifier the campus seeds (each resident's ref, SMS number and
-address, the reporter's address, and every ref and endpoint
-`spine.member_contacts` holds): each as written, in any letter case, and
-each number as its digits alone and as its last seven digits, matched
-with every separator `pii.py`'s telephone patterns admit removed, which
-covers every form `pii.py` recognises. Outside the claim, in plain words:
-an identifier hidden inside a value that already passes those checks, in
-an encoding the scan does not read (a resident's number turned into an
-id's hex digits by another base, written reversed, or spread across
-fields); and every other read this module makes: the console's ledger
-of the card at ③, which lawfully returns the report's own actor, the
-reporter's address; ④'s SQL reads for the night desk, where only a
-word's literal or a table's name leaves the database; the console's list
-of open clocks and the routes' own responses, read by key (each id taken
-from them is checked as above); and the staged rows' and sealed words'
-other columns, which are not read.
+random uuid where this module first holds it. Then one scan reads every key and
+every value of each record, skipping no field, for each resident identifier the
+campus's fixtures name (each resident's ref, SMS number and address, the
+reporter's address, and every ref and endpoint `spine.member_contacts` holds):
+each as written, in any letter case, and each number as its digits alone and as
+its last seven digits, with the separators `pii.py`'s two telephone patterns
+admit removed, so a number is found in each notation those patterns admit, bare
+or after a URI's scheme. The scan decodes nothing, so not every form `pii.py`
+recognises is read: a dialling URI grouped by `/` or `%2D`, or an address with
+a percent-encoded character, is not. Outside the claim, in plain words: those
+forms; an identifier hidden inside a value that already passes those checks, in
+an encoding the scan does not read (a resident's number turned into an id's hex
+digits by another base, written reversed, or spread across fields); and every
+other read this module makes, among them: the console's ledger of the card at
+③, which lawfully returns the report's own actor, the reporter's address; ④'s
+SQL reads for the night desk, where only a word's literal or a table's name
+leaves the database; the console's list of open clocks and the routes' own
+responses, read by key (each id taken from them is checked as above); and the
+staged rows' and sealed words' other columns, which are not read.
 
-**RED-FIRST — MEASURED on this module at this branch's head, over main
+**RED-FIRST — MEASURED on this module's code at its doored head, over main
 `7d9185ac`'s product bytes: thirty-five sabotages and one fixture
 change, each applied to the tree for one run, the module run, and the
 files restored; all thirty-six RED, each at the assertion it targets:**
@@ -283,7 +283,7 @@ from datetime import datetime, timedelta, timezone
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 from packages.spine.api.session import SESSION_COOKIE  # noqa: E402
-# The register's own telephone patterns, so the scan and it cannot drift.
+# The register's own telephone patterns; `SEPARATORS` is matched by hand.
 from packages.spine.pii import FICTIONAL_LOCAL_PHONE, PHONE  # noqa: E402
 # Modules, not classes: a TestCase imported here would be run here too.
 from packages.spine.tests import test_journey_2_operator_accepts as j2  # noqa: E402,E501
@@ -300,8 +300,8 @@ ACK = "assignment_ack"
 #: of the card's staged words and none of its assignment, task or page rows
 #: names it before its own answer, whose record then names it.
 NIGHT = j2.LEFT
-#: `spine.pages`' twelve columns at main (0120; no later migration adds
-#: one), so a page row read whole refuses a column it does not name.
+#: `spine.pages`' twelve columns at this unit's base (0120, and no later
+#: migration there), so a page row read whole refuses a column not named.
 PAGE_COLUMNS = {"page_id", "tenant_id", "subject_kind", "subject_id",
                 "card_id", "contact_ref", "channel", "sent_at",
                 "ack_deadline", "acked_at", "acked_by", "stale_sealed_at"}
@@ -315,8 +315,8 @@ BOUND = 90
 #: of the deadline, so an ack arm early by more than MARGIN is refused.
 #: The beat and the clock read after it must both land before the deadline.
 #: On the macOS host this was written on, the six beats of one run took
-#: 0.047-0.328 s each and the poll reads about once a second, so 10 s
-#: leaves wide room for a loaded host or emulated Linux. ponytail: a fixed
+#: 0.047-0.328 s each and the poll reads about once a second; on a heavily
+#: loaded host the late control's TIMING FAULT has fired. ponytail: a fixed
 #: margin; the residual (an arm early by up to about MARGIN) closes only
 #: with a database-clock seam in the assign route.
 MARGIN = 10
@@ -336,9 +336,9 @@ UUID4 = re.compile(
 STAMP = re.compile(
     r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?[+-]\d{2}:\d{2}")
 #: Every separator `pii.PHONE` and `pii.FICTIONAL_LOCAL_PHONE` admit
-#: (whitespace, `+`, `.`, `-`, parentheses): with them removed, one
-#: substring test finds a number's digits in E.164, any `+CC` grouping, the
-#: NANP prose forms, the local forms and the dialling URIs.
+#: (whitespace, `+`, `.`, `-`, parentheses), matched to them by hand: with
+#: them removed, a number's digits are found in each notation they admit,
+#: bare or after a URI's scheme; a URI grouped by `/` or `%2D` is not read.
 SEPARATORS = re.compile(r"[\s+.\-()]")
 
 
