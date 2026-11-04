@@ -33,8 +33,8 @@ where every later mention of them in this file can be retrieved.
 
   exit 0  every check clean — OR the checker COULD NOT JUDGE, recorded loudly
           and never written as an approval (ruling 28 of 2026-09-13)
-  exit 1  REFUSED — a check found a defect, the pull request broke this checker
-          itself, or the tree at either end lists one path twice
+  exit 1  REFUSED — for example, a check found a defect, the pull request broke
+          this checker itself, or the tree at either end lists one path twice
 
 `.github/workflows/door.yml` runs this program with a bare `run:` and reads only
 its status; `scripts/land.sh` calls the `--message` entry point and classifies 0,
@@ -282,13 +282,13 @@ class CannotRun(Exception):
 
 
 class Refused(Exception):
-    """RAISED FOR WHAT THIS PROGRAM CHARGES TO THE PULL REQUEST — definitions it
+    """RAISED FOR WHAT THIS PROGRAM CANNOT READ OR WILL NOT TAKE: definitions it
     reads out of the tree that are missing or will not load, or a range, a path,
-    a commit or an object at head that it cannot read or will not take — AND FOR
-    WHAT IT REFUSES IN THE TREE AT THE BASE, WHICH IT DOES NOT CHARGE TO THE PULL
-    REQUEST (`main()`'s closing words). That is a judgement and not an
-    inability, and a checker that judges and refuses always blocks (ruling 28).
-    Exit 1."""
+    a commit, or a tree or an object at either end. That is a judgement and not
+    an inability, and a checker that judges and refuses always blocks (ruling
+    28). Exit 1. The class does not say which end holds what it names or who
+    wrote it, and not every message does: `pr_path`'s lines read the same for a
+    name at either end."""
 
 
 def pr_path(value: str, source: str, tracked: frozenset) -> str:
@@ -1504,9 +1504,10 @@ def main(argv=None) -> int:
         print("  This is a JUDGEMENT, not an inability.")
         print("  Ruling 28 of 2026-09-13 — a")
         print("  checker that judges and refuses always blocks, with no override")
-        print("  below the founder. What this refusal names in the tree at the base is "
-              "not the branch's to cure, and a human looks. Otherwise, cure it in the "
-              "pull request.")
+        print("  below the founder. Not every refusal says which end holds what it "
+              "names. What only the tree at the base holds is not the branch's to "
+              "cure, and a human looks. What the pull request can change, cure it in "
+              "the pull request.")
         return 1
     except CannotRun as exc:
         # RECORDED WHERE A GREEN CHECK IS READ, not only where a red one is.
