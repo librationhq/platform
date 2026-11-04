@@ -33,8 +33,8 @@ where every later mention of them in this file can be retrieved.
 
   exit 0  every check clean — OR the checker COULD NOT JUDGE, recorded loudly
           and never written as an approval (ruling 28 of 2026-09-13)
-  exit 1  REFUSED — a check found a defect, or the pull request broke this
-          checker itself
+  exit 1  REFUSED — a check found a defect, the pull request broke this checker
+          itself, or the tree at either end lists one path twice
 
 `.github/workflows/door.yml` runs this program with a bare `run:` and reads only
 its status; `scripts/land.sh` calls the `--message` entry point and classifies 0,
@@ -1290,13 +1290,6 @@ def run(base: str, head: str) -> int:
     # rename+digest-claim and a pure rename of a file already holding
     # person-data all still exit 1.
     #
-    # `--ignore-submodules=none` IS ON EVERY `git diff` HERE TOO, AND THE PULL
-    # REQUEST TELLS GIT WHAT TO READ. Without it, on a range holding a gitlink, a
-    # plain `git diff` reads the working tree's `.gitmodules`, the pull request's
-    # own file: bytes that are not valid config make the diff fail, and
-    # `ignore = all` in a valid file leaves a gitlink out of `paths`. With the
-    # flag git does not consult that file.
-    #
     # NO COUNT HERE, DELIBERATELY — the sentence above is directional, not
     # numeric.
     # The counterexamples, derived with `--numstat` per the rule below: an empty
@@ -1305,6 +1298,13 @@ def run(base: str, head: str) -> int:
     # the cleaner demonstration: a pathspec on the new name is not a
     # line-counting instrument, and git says so itself rather than answering
     # zero.
+    #
+    # `--ignore-submodules=none` IS ON EVERY `git diff` HERE TOO, AND THE PULL
+    # REQUEST TELLS GIT WHAT TO READ. Without it, on a range holding a gitlink, a
+    # plain `git diff` reads the working tree's `.gitmodules`, the pull request's
+    # own file: bytes that are not valid config make the diff fail, and
+    # `ignore = all` in a valid file leaves a gitlink out of `paths`. With the
+    # flag git does not consult that file.
     #
     # NO NUMBER IN THIS PROGRAM'S OWN DOCUMENTATION MAY BE DERIVED BY GREPPING
     # DIFF TEXT. `… | grep -c '^+'` over that `Dockerfile`'s diff returns 124
