@@ -294,27 +294,67 @@ _IMMEDIATE_ROW = ("restore_reach_opens_at_timeout",
 #: ponytail: two correlated EXISTS per ambiguous row, narrowed by the
 #: notice's card; an index on the seal's `delivery_id` lands if a campus's
 #: ambiguous rows ever make the sweep slow.
+_RESEND_SEALED = ("(EXISTS (SELECT 1 FROM spine.event_staging s "
+                  "  JOIN spine.notices n ON n.tenant_id = s.tenant_id "
+                  "  AND n.card_id = s.card_id "
+                  "  WHERE s.tenant_id = d.tenant_id "
+                  "  AND n.notice_id = d.notice_id "
+                  "  AND s.literal = 'delivery.resent_on_ambiguity' "
+                  "  AND s.payload->>'delivery_id' = d.delivery_id::text) "
+                  "OR EXISTS (SELECT 1 FROM spine.events e "
+                  "  JOIN spine.notices n ON n.tenant_id = e.tenant_id "
+                  "  AND n.card_id = e.card_id "
+                  "  WHERE e.tenant_id = d.tenant_id "
+                  "  AND n.notice_id = d.notice_id "
+                  "  AND e.literal = 'delivery.resent_on_ambiguity' "
+                  "  AND e.payload->>'delivery_id' = d.delivery_id::text))")
 _EXHAUSTED = ("(d.state = 'outcome_ambiguous' "
-              "AND (d.attempt_count > %(resends)s "
-              "OR EXISTS (SELECT 1 FROM spine.event_staging s "
-              "  JOIN spine.notices n ON n.tenant_id = s.tenant_id "
-              "  AND n.card_id = s.card_id "
-              "  WHERE s.tenant_id = d.tenant_id "
-              "  AND n.notice_id = d.notice_id "
-              "  AND s.literal = 'delivery.resent_on_ambiguity' "
-              "  AND s.payload->>'delivery_id' = d.delivery_id::text) "
-              "OR EXISTS (SELECT 1 FROM spine.events e "
-              "  JOIN spine.notices n ON n.tenant_id = e.tenant_id "
-              "  AND n.card_id = e.card_id "
-              "  WHERE e.tenant_id = d.tenant_id "
-              "  AND n.notice_id = d.notice_id "
-              "  AND e.literal = 'delivery.resent_on_ambiguity' "
-              "  AND e.payload->>'delivery_id' = d.delivery_id::text)))")
+              "AND (d.attempt_count > %(resends)s OR " + _RESEND_SEALED + "))")
 _CLOSED = ("(d.state = 'failed' OR " + _EXHAUSTED + " "
            "OR (d.accepted_at IS NOT NULL "
            "AND d.accepted_at + make_interval(mins => CASE d.channel "
            "  WHEN 'sms' THEN %(sms)s "
            "  WHEN 'email' THEN %(email)s END) <= now()))")
+
+#: **AND A FOURTH WAY, FOR A CONFESSION THAT HAS ENDED (2026-11-04, HR-2;
+#: doors 6792 and 6793).** The sentence above is a live notice's. Once a
+#: `harm_correction` notice has left `dispatching` and `notice_active`, the
+#: states `send.py::_resend_on_ambiguity` and 0130's trigger read as "still in
+#: effect", the machine has stopped working that person: the reconcile counts
+#: an ambiguous row `ended` for good and a resend queued before the end is
+#: withdrawn by the end (`lifecycle.py`). `correction_holds` reads exactly
+#: these confessions, so with no task here the person was held with nobody
+#: asked to go, and nothing lifted it. Two kinds of leg stop being live there:
+#:
+#:   * `_ENDED_UNKNOWN`, closed and carrying ruling 131's word: an ambiguous
+#:     row at any attempt, or a row withdrawn at the end whose resend seal
+#:     exists. That person had a send whose outcome nobody knows. Keyed on the
+#:     seal, as `_EXHAUSTED` is since round 3, never on `attempt_count` or on
+#:     `detail` beyond the ending mark.
+#:   * `_ENDED_STOPPED`, not live: the above, or a row withdrawn with no seal.
+#:     It earns no word and opens no task of its own, so a person with nothing
+#:     else true stays held under `never_sent`, and it stops holding an
+#:     ordinary person's clock open beside a leg that did close.
+#:
+#: **THE SOURCE IS `spine.notices.harm_correction`, the column
+#: `confession.py::confession_reach` reads to decide what a confession is: one
+#: law.** An ordinary notice and a live confession answer as they always did.
+#: A doctored row: the flag set on an ordinary notice tasks its ended
+#: ambiguous people (a human asked, the safe side), and cleared on a confession
+#: drops this arm, but `confession_reach` then refuses the same notice, so the
+#: card holds as `reach_unreadable`; neither releases anyone.
+#: `sending` is neither: the wire may yet answer, and `mark_ambiguous` moves it.
+#: Over alias `cn`, the notice each row belongs to (0006's foreign key).
+_CONFESSION_ENDED = ("(cn.harm_correction "
+                     "AND cn.state NOT IN ('dispatching', 'notice_active'))")
+#: `coalesce`: these sit under `bool_and`, which skips a NULL, and a NULL
+#: `detail` must not read as a closed leg.
+_WITHDRAWN_AT_END = ("(d.state = 'endpoint_suppressed' "
+                     "AND coalesce(d.detail, '') LIKE ANY(%(ending)s))")
+_ENDED_UNKNOWN = ("(" + _CONFESSION_ENDED + " AND (d.state = 'outcome_ambiguous'"
+                  " OR (" + _WITHDRAWN_AT_END + " AND " + _RESEND_SEALED + ")))")
+_ENDED_STOPPED = ("(" + _CONFESSION_ENDED + " AND (d.state = 'outcome_ambiguous'"
+                  " OR " + _WITHDRAWN_AT_END + "))")
 
 #: `endpoint_suppressed` IS OVERLOADED and this module is the reader the
 #: repo's own docket warned would have to tell the meanings apart
@@ -495,19 +535,21 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
             # R5's two clocks, both computed, one chosen per person once
             # the need is known: ANY channel closed (the high-need leg)
             # and EVERY channel closed (the ordinary leg).
-            f"  bool_or({_CLOSED}), "
-            f"  bool_and({_CLOSED}), "
+            f"  bool_or({_CLOSED} OR {_ENDED_UNKNOWN}), "
+            f"  bool_and({_CLOSED} OR {_ENDED_STOPPED}), "
             # …and whether any of it was a DEAD channel rather than a
             # clock, which is the difference between two honest reasons.
             "  bool_or(d.state = 'failed'), "
             # …and whether any of it is an outcome nobody can know
             # (ruling 131's own word, not a dead channel's).
-            f"  bool_or({_EXHAUSTED}), "
+            f"  bool_or({_EXHAUSTED} OR {_ENDED_UNKNOWN}), "
             "  array_agg(DISTINCT coalesce(d.detail,'')) FILTER "
             "    (WHERE d.state = 'endpoint_suppressed'), "
             "  array_agg(DISTINCT d.channel) FILTER "
             "    (WHERE NOT d.channel = ANY(%(known)s)) "
             "FROM spine.delivery_projections d "
+            "JOIN spine.notices cn ON cn.tenant_id = d.tenant_id "
+            "  AND cn.notice_id = d.notice_id "
             "WHERE d.tenant_id = %(t)s "
             "  AND (%(n)s::uuid IS NULL OR d.notice_id = %(n)s::uuid) "
             "GROUP BY d.notice_id, d.recipient_ref "
@@ -515,6 +557,7 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
             {"reached": list(_REACHED), "known": list(_TIMEOUT_ROW),
              "sms": timeouts["sms"], "email": timeouts["email"],
              "resends": RESENDS_ON_AMBIGUITY,
+             "ending": [f"%{mark}%" for mark in _ENDING_MARKS],
              "t": tenant_id, "n": notice_id})
         rows = cur.fetchall()
         candidates = []
@@ -616,7 +659,10 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
         mark = member_ref in high[nid]
         # **R5, THE WHOLE RULING, IN ONE LINE.** High-need: the earliest
         # channel's lapse. Ordinary: only when the last one has closed.
-        if any_closed if mark else all_closed:
+        # (`any_closed` on both legs since 2026-11-04: `all_closed` alone also
+        # answers true of a person whose every leg was withdrawn with no seal,
+        # who has no closed channel and no word.)
+        if any_closed and (mark or all_closed):
             # a dead channel is not a clock that ran out, and the human
             # working the last inch is owed the difference (R6, 0094) — nor
             # is an outcome nobody can know (ruling 131, 0130): a person
