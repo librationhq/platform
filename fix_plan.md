@@ -16,6 +16,112 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-11-04 · A NEW END-TO-END TEST TAKES THE OPENER ON AN ACCESSIBLE
+> ENTRANCE FROM A WEB REPORT TO THE RESOLVED STATE THROUGH ROUTES AND WORKER
+> BEATS, WITH A CONSOLE CLOSE AND A SEAT'S RECORDED WEAKENING, AND THE
+> PUBLISHED VERIFIER JUDGES ITS EXPORT (AC-1-ENTRANCE).** WHAT IT IS, IN THE
+> HAND'S WORDS. A new test module,
+> `packages/spine/tests/test_ac1_entrance_opener.py`, walks one story in a
+> fresh tenant of the seeded campus, after a fixture seeds one audience member
+> and two login roles, through the product's own routes and the real worker
+> beat, on a stub model and a fake wire. A member reports the Aspen west door
+> opener by web. A beat routes the card on the entrance leaf to its seeded
+> seat and drafts one notice. The signed-in seat approves the notice, a beat
+> sends it, and the seat ends it, which is what moves the protect axis. The
+> seat assigns, acknowledges and closes the work order with the cause done by
+> the console's close route, answers the card's open clocks, and attests
+> verification, which the product accepts only as the recorded weakening of
+> the leaf's class. One beat with the local test authority ends the card at
+> `resolved`, `verified_resolved` and `protect_complete`. The published
+> verifier, in its own process with the certificate authority and the head
+> pinned, judges the route's export, and the test reads the story's acts in
+> order from that verified chain, each act but the route with its actor. Three
+> instruments hold the walk to its road. The story reads on a login role that
+> holds only reads on two schemas, and the test shows the database refusing it
+> a write, before and after a switch to read-write and a bid for the
+> superuser's role, and again when the story ends. Each beat's chain report is
+> compared whole, and the tenant's checkpoint rows are read before the ending
+> beat and after it. An `ast` check over the file holds its imports and
+> attributes to closed lists, refuses dynamic lookup and the names of the
+> relayed close and of anchoring, and fixes the places where the machine
+> connection and any new connection may stand. The unit also gives
+> `ARCHITECTURE_MAP.md` the module's row and moves its counted line, as
+> `tools/archmap.py` writes them, and adds this manifest. WHAT IT DOES NOT DO,
+> IN THE HAND'S WORDS. It changes no product code, migration, setting,
+> contract digest or register entry, and edits no existing test; it edits no
+> line of the ledger of capabilities: at the commit this unit was built on,
+> that ledger's row for this story reads red with no witness and its row for
+> the floor says the story with the ride-back is unwalked, and correcting
+> either is a separate change; it does not walk the reporter's ride-back: a
+> web reporter cannot be asked at these bytes, so the verification is a named
+> seat's attestation under a typed override reason, and the floor's scenarios
+> and repeated runs are not this file; it measures no real model or wire: the
+> mind is a stub, the pipeline skips one step of understanding before any
+> dispatch, nothing reaches a person, the authority is the local test one, the
+> beats and the routes run on different clocks, and the story holds one
+> audience member; the role belt reaches only the story's reader and the
+> health factory's connection: the reader holds no write on the tables of the
+> four schemas the catalog check reads, yet can still make a temporary table
+> or a large object, and the health factory can still write
+> `spine.provider_health`; the routes and the machine connection write as the
+> superuser, so a write through an object the story holds, such as the test
+> client, the stub mind, a value a route or a beat returns, a connection
+> reached through a cursor or a pattern match, or an allowed name bound to a
+> local, is refused by nothing unless it changes an asserted outcome; a
+> re-anchor or a write after the last checkpoint read, or in the class
+> cleanup, changes no asserted outcome. THE NUMBERS. The branch
+> `claude/ac1-prep-7133` at `143fc1e0d` is 8 commits over `7d9185ace`: 3
+> files, +1,214 −1. It adds no migration, so 0133 (K1-NATIVE-REFUSAL #347)
+> stays main's last; the comment-stripped ENABLE ALWAYS anchor is 112 (main's,
+> unmoved) and the ENABLE ROW LEVEL SECURITY anchor 64, each measured over the
+> merged corpus by the tree's own stripper; of the 14 files
+> `tools/stranger_sources.json` binds, it touches none (ruling 123); the
+> witnesses it adds: 2 `def test_` in module
+> `packages/spine/tests/test_ac1_entrance_opener.py` (2 of the module's 2); it
+> leaves the stranger-source contract and the capability ledger as main has
+> them; it moves no sealed path. A MERGED STATE. This landing is main at its
+> base merged with `claude/ac1-prep-7133` at `143fc1e0d`: 2 files at the tip's
+> blob, 0 clean merges carrying both sides' patches, and 1 resolved file:
+> `ARCHITECTURE_MAP.md`, main's side, then regenerated by the tree's own
+> `tools/archmap.py`; 1 row(s) the unit added kept. THE MERGE, IN THE HAND'S
+> WORDS. The architecture map has its own row, a map regeneration. The row
+> requires a conflict in that file and admits one in no other, so a merge of
+> any other shape refuses. Its result is what the merged tree's own
+> `tools/archmap.py` writes, and the engine refuses that result if a row the
+> unit added to the map is missing from it, or if it has lost a line of the
+> conflict, a count or a row's re-counted number apart. This paragraph says
+> nothing of what the other side has changed. The engine's own lines,
+> generated at each dry, say how many files stand at the tip's blob and which
+> file the row resolves. The gate's shards deal the test modules on disk, so
+> this module joins one of them and other modules may move between them. THE
+> DOORS. 2 carried door reports read it, of the 11 door reports the hand saved
+> and this manifest names as of this commit (a report written after this
+> commit, such as the CI door's review of this pull request, is not counted);
+> of the carried, 2 ending SAFE; `DOOR-AC-1-ENTRANCE-ordinary-6851.md`,
+> `DOOR-AC-1-ENTRANCE-bypass-6852.md`,
+> `DOOR-AC-1-ENTRANCE-ordinary-r3-6897.md` and
+> `DOOR-AC-1-ENTRANCE-bypass-r3-6898.md`, not carried, end REFUSED and are not
+> quoted; a held door report's ending is given only where it is REFUSED, the
+> one test made of its last line. The signing door's report, the basis's
+> checker, and the final maker's are carried in this commit under
+> `evidence/doors/ac-1-entrance-2026-11-04/` and
+> `evidence/makers/ac-1-entrance-2026-11-04/`; the records lane carries 3
+> reports of the 15 other reports the hand saved and this manifest names as of
+> this commit in 1 pull request after this one (ruling 279), and
+> `M-AC-1-ENTRANCE-6839-report.md`, `DOOR-AC-1-ENTRANCE-precheck-6844.md`,
+> `DOOR-AC-1-ENTRANCE-ordinary-6851.md`, `DOOR-AC-1-ENTRANCE-bypass-6852.md`,
+> `M-AC-1-ENTRANCE-r2-6862-report.md`,
+> `DOOR-AC-1-ENTRANCE-precheck-r2-6876.md`,
+> `DOOR-AC-1-ENTRANCE-precheck-r3-6892.md`,
+> `DOOR-AC-1-ENTRANCE-ordinary-r3-6897.md`,
+> `DOOR-AC-1-ENTRANCE-bypass-r3-6898.md`, `M-AC-1-ENTRANCE-r4-6905-report.md`,
+> `DOOR-AC-1-ENTRANCE-precheck-r4-6908.md` and
+> `DOOR-AC-1-ENTRANCE-bypass-r4-6916.md` are not carried. WHAT DOES NOT
+> CHANGE, IN THE HAND'S WORDS, THEN AS MEASURED. No route, organ, table,
+> setting or existing test changes: the product behaves as it did before this
+> landing. It moves no sealed path, no migration, no stranger-source binding
+> and no capability-ledger row.
+
 > **⟢ 2026-11-04 · THE LANDING ENGINE READS A SAVE THAT MARKS WITHHELD SPANS
 > BY ITS HEADER AND CHECKS THAT HEADER AGAINST ITS ROW, GUARDS THE RECORDS LOG
 > ENTRY BEFORE WRITING IT, AND REFUSES A HELD REPORT THAT SHARES A COPIED
