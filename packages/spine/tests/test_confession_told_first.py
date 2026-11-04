@@ -1521,7 +1521,7 @@ class ConfessionToldFirst(unittest.TestCase):
     # ── W16 · a release is scoped to THIS confession (F15) ──────────────
     def _closed(self, notice, refs):
         """A named human closes the tasks on `notice` of `refs`, and only
-        theirs (the guidance reached the whole hall)."""
+        theirs (the hall's whole audience had the guidance)."""
         open_restore_reach_tasks(self.conn, tenant_id=T, notice_id=notice)
         with self.conn.cursor() as cur:
             cur.execute("SELECT task_id::text FROM spine.restore_reach_tasks "

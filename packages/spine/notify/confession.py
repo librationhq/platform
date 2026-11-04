@@ -55,7 +55,7 @@ counted per reason, no person ever listed. `correction.py::correction_holds` rea
 own copy, so the terminal organ, the console's holds read and HR-2 read
 one law. ~~At this base no outward explanation surface exists for it to
 gate~~ *(corrected 2026-11-04: true only under the census's classes, and only
-while `GET /api/console/cards/{card_id}/notices` is classed by its intended
+while `console_api.py::console_card_notices` is classed by its intended
 audience. That route needs no session at this base and serves this notice's
 signed words and its approval's reason, so anyone holding a card id reads them
 before anyone is told, until ruling 213's QG-1 gates it; root's)*; D-031's

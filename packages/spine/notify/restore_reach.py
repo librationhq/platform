@@ -538,9 +538,9 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
     **AND SINCE 2026-11-04 IT READS THE NOTICE, for one purpose:** a
     `harm_correction` notice that has ended closes the legs nothing will ever
     work again (`_ENDED_UNKNOWN`, `_ENDED_STOPPED`). Nothing here releases
-    anyone: a task opens, and the person is reached or a named human resolves
-    it. No backfill either: this derives on read, so a person already stuck is
-    tasked by the next beat.
+    anyone: it opens a task, and only their being reached, or a name on its
+    resolve, ends the hold. No backfill either: this derives on read, so a
+    person already stuck is tasked by the next beat.
     """
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)

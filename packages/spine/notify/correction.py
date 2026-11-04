@@ -27,7 +27,7 @@ is built: `confession.py::confession_told_first`, which `correction_holds`
 below reads as its reach guard, one function for both. The unit's census
 measured no outward explanation surface at this base for it to gate
 *(corrected 2026-11-04: under the census's classes only;
-`GET /api/console/cards/{card_id}/notices` is classed by its intended audience
+`console_api.py::console_card_notices` is classed by its intended audience
 and needs no session until ruling 213's QG-1 gates it, root's)*, and
 D-031's floored early release is still not built (its event word awaits
 ratification).
@@ -209,12 +209,13 @@ def reopen_for_correction(conn, *, tenant_id: str, card_id: str,
 #:        `never_sent`: no act in this tree clears it — only ~~his ruling on
 #:        what they are owed~~ the unit that ruling 183 names (corrected
 #:        2026-11-04), or a later act that puts them back on the ladder;
-#:   `unreached`          harmed people unreached with ~~a channel still live
-#:        and~~ nothing withdrawn and no task yet — the clock or the machine IS
-#:        still running, and the last-inch sweep opens their task when it runs
-#:        out (corrected 2026-11-04: or a channel already closed, which the
-#:        next sweep tasks; an ambiguous row on an ended confession closes at
-#:        the end, `restore_reach.py::_ENDED_UNKNOWN`);
+#:   `unreached`          harmed people unreached ~~with a channel still live~~
+#:        and no task yet — the clock or the machine IS still running, and
+#:        the last-inch sweep opens their task when it runs out;
+#:        (corrected 2026-11-04: nothing withdrawn, and either that, or a
+#:        channel already closed that the following beat tasks: an ambiguous
+#:        row on an ended confession closes at the end,
+#:        `restore_reach.py::_ENDED_UNKNOWN`);
 #:   `reach_unreadable`   the confession's sealed harmed set cannot be read;
 #:   `returns_to_triage`  (J-1.outsider, ruling 117; door 4611 A10) the card
 #:        was reopened from `closed_not_campus` and no notice on it was ever
@@ -290,8 +291,8 @@ def correction_holds(conn, *, tenant_id: str,
         human (0095's CHECK: `resolved_at` implies a non-blank
         `resolved_by`) — the guard's terminal, ARCHITECTURE.md:1125-1130:
         *"the human accepting IS the terminal"*. ANY resolved task closes
-        it, not EVERY task: ~~measured while driving this, the last-inch
-        sweep re-opens a task for the same person on the next beat after a
+        it, not EVERY task: measured while driving this, the last-inch
+        ~~sweep re-opens a task for the same person on the next beat after a
         human resolves one (`restore_reach.py`'s `ON CONFLICT` guards only
         OPEN tasks, and an ended confession's failed row still derives as
         unreached), so "every task resolved" would hold such a card forever.~~
@@ -307,7 +308,7 @@ def correction_holds(conn, *, tenant_id: str,
     the founder's question (ruling 100 of 2026-09-25): the return HOLDS on
     them, `never_sent`, and decides nothing more.~~ *(Corrected 2026-11-04.
     A person withdrawn at the end whose resend seal stands, or whose other
-    leg closed, is tasked by the next sweep (`restore_reach.py`,
+    leg closed, gets a task at the following beat (`restore_reach.py`,
     `_ENDED_UNKNOWN` and `_ENDED_STOPPED`) and read `last_inch_open`. One with
     no send attempt on any leg and no suppression that survives has no task:
     ruling 183 and the settlement's row say a unit owes them one, it is not
