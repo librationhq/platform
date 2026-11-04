@@ -1,0 +1,313 @@
+# The manifest of FD1-RECUT, for the landing engine (tools/landing, ruling 278).
+#
+# The unit is the queue's FD-1 re-cut, the web line of the front door: the standing safety header and the help are in
+# the page's first bytes, and every emergency number on the member pages the web app serves is a tap-to-call link. The
+# engine's id admits capitals, digits and hyphens, so the id spells the queue's item. The id says `FD1-RECUT` rather
+# than `FD1` because REC holds an earlier record under names that hold `-FD1-` (the last comment of this header
+# describes it). The tag and the glob use the same form. The glob opens and closes on a hyphen, fnmatch reads it with
+# case, and it reads only REC's top level, so it picks up only saves written for this unit.
+#
+# It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
+# the head of [unit].branch on origin, which the engine checks by ls-remote.
+#
+# The branch. The unit was built on the web cure's own head, which then merged as a single squashed commit, so the
+# unit's six original commits did not descend from that landing. Landing-prep maker 7197 made each of the six again, in
+# order and one for one, on this manifest's base: each keeps its original's author and message, byte for byte, and its
+# original's blob at each path it changed. The one exception is the register of checker changes: there the new file is
+# the base's file, whole, then the original's addition, byte for byte. Every other path is its parent's. That maker's
+# next commit changes words alone: five lines of the unit's own register entry (its heading, its opening note, its two
+# revert lines and the second opening note) and three lines of one comment in `web/src/a11y.test.tsx`. No executable byte
+# moves, as the compiler's print of that file with comments removed shows. Its last commit adds this manifest, and it
+# changes no other path. So the fresh doors' reports read the original head, and of the unit's own paths, all but the
+# register and that comment's file hold the blob those doors read.
+#
+# The signing door: a banner door that reads the dry run's PACKAGE line, its report named
+# DOOR-FD1-RECUT-banner[-rN]-NNNN.md ([records].door_tag) whose text names the final maker's save by that save's file name.
+# `signing_door` is absent at dry and named before `run`.
+#
+# The final maker: the report of landing-prep maker 7197, whose commit is this branch's head. It is saved by the hand
+# after that commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`). Every save
+# opens with the line "*Saved verbatim from the report of <role> <N> on FD1-RECUT; nothing below this line is added or
+# removed.*", then one empty line, then the report's bytes unchanged.
+#
+# The save names: the tag, then for a door its vantage, `-rN-` for the unit's second round of work and its checks, then the
+# worker; `establish` for the investigator that established the unit, and `prep` for this landing's prep. A door's save
+# opens with DOOR-, an investigator's with INV- and a maker's with M-. A precheck is saved as a door.
+#
+# The lane names the reports whose carried bytes the ruling-241 screen, read at this unit's base, finds clean in file
+# mode, with no private reference and a passing person-data guard. The reports named under not_carried stay out, each
+# with its own reason. A report is kept back for what its bytes hold, never for its verdict.
+#
+# The basis is `unattended`: the hand acted alone, so the oracle must read green, a checker with no hand in the build must
+# sign, and the declaration stands. See [basis].gloss for why no founder basis is typed.
+#
+# Registered, with no report to place: the unit's first maker, whom the hand stopped at a drain before it finished, and
+# whose one commit is the first of the six above; an investigator that the hand stopped mid-run and retired, which
+# carries no finding, and whose folder's report is saved nowhere, while a fresh investigator of the same charge
+# finished and stands in the records table below; and an earlier landing-prep maker that a session limit stopped
+# before it wrote a report, whose commits this branch does not hold.
+#
+# Not this unit's records: the earlier record of the front door's web line, written before this unit was built on the
+# web cure, read older heads of that line. Nothing typed below counts it. This comment describes it in the hand's form
+# for an earlier record, by its counts, its kinds, its location and the name pattern by which each file can be found,
+# never by a file's name. It is saved in REC's `fd1` folder, below the top level this manifest's glob reads: 34 files,
+# each found by a name that holds `-FD1-` and not `-FD1-RECUT-`, 23 door files (DOOR-) and 11 maker files (M-). The door
+# files are the reports of workers 4851, 4852, 4856, 4857, 4858, 4877, 4878, 4879, 4891, 4892, 4893, 4904, 4905, 4906,
+# 4917, 4918, 4919, 4987 and 4988, and the maker files those of workers 4848, 4864, 4912 and 4967. The unit's register
+# entry and code comments name doors and makers of that record by worker. The reports the landing texts count, as saved by
+# the hand and named by this manifest, are those in its records table below: the lane, the not_carried rows, the final
+# maker and the signing door.
+
+[unit]
+id = "FD1-RECUT"
+title = "the member pages the web app serves show every emergency number as a tap-to-call link, and the standing safety header stands in the page's first bytes"
+branch = "claude/fd1-prep-7197"
+tip = "self"
+base = "8d58c293aef9b1041783ec15ff0bfb449e4902cf"
+rulings = "64 89 123 235 286 147 69 201 186 241"
+
+[deps]
+# ruling 282: the unit adds no migration and no settings row, and moves no sealed path, so it has no dependency to type.
+
+[merge]
+mechanics = "merge"
+
+# The register has its own row. `clean_ok` admits both shapes, a clean merge and one conflict hunk, so the row reads the
+# same whichever units land before this one, and the engine proves the append either way.
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+clean_ok = true
+
+[basis]
+kind = "unattended"
+gloss = "the founder's rulings that keep this unit among the protections and in the first track are lettered rulings kept in his own campaign record, while the engine admits a founder basis only from a numbered ruling's heading in a rulings file"
+session = "https://claude.ai/code/session_01RY4PqMGdXLPUnMFHHEmPek"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "instrument changes, the member-surface floor checker among them"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 989
+opening = "## 89 · "
+what = "instrument changes, with their bypass door"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 15
+opening = "## 123 · "
+what = "a checker's re-binding to changed bytes, which the unit's two page pins are, named by the register entry"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 5
+opening = "**Ruling 235 — "
+what = "the maker writes the register entry on the unit's branch"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 31
+opening = "**286 — "
+what = "the entry's number in the register, generated when the unit is merged"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 174
+opening = "## 147 · "
+what = "the page's draft mark, which the standing header now holds"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 305
+opening = "## 69 · "
+what = "the sentence's draft mark, named beside the contest's words and the receipt link's sentence"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 470
+opening = "**Ruling 201 — "
+what = "a ruling on member words, named in the report page beside its unseated words"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 420
+opening = "**Ruling 186 — "
+what = "the front door the founder ruled on, of which this unit is the web line"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 29
+opening = "**Ruling 241 — "
+what = "the screen the unit's makers and doors ran over its prose and messages"
+
+[records]
+door_tag = "FD1-RECUT"
+globs = ["exchange/session-2026-10-11-claude/*-FD1-RECUT-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-FD1-RECUT-prep-7197-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/M-FD1-RECUT-7051-report.md", sha256 = "3a0f7562174b1d2f226c8915062e8c47256d68198457a556da994c893e9d2109"},
+  {path = "exchange/session-2026-10-11-claude/M-FD1-RECUT-r2-7056-report.md", sha256 = "770708aabb9122203aafb53bb8b92f684e5758471ed5590ed2d5f1ade548d587"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-FD1-RECUT-ordinary-r2-7073.md", sha256 = "5a128dfdb653c9718e69d6458ebdd36599b6c57f57890ecf175fa5e6079b631d", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-FD1-RECUT-bypass-r2-7074.md", sha256 = "618fb1dfc4823e00a35b0f61b0641a767e6dfd02929c8dcb6bc9c6fa53f090e3", last = "SAFE"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/DOOR-FD1-RECUT-precheck-r2-7067.md", why = "it writes working folders as leading-tilde paths, outside the one home-path substitution the engine makes, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/INV-FD1-RECUT-establish-7623.md", why = "read at this unit's base, the ruling-text screen classes eight runs in its bytes as new, so the hand keeps it back"},
+]
+
+[substance]
+what_it_is = '''
+The served page `web/index.html` now holds the standing safety header before any script runs: `<header id="standing-safety">` comes first in the body, with its `tel:911` and `tel:555-0199` links and a link to the help page, and the root block holds a served help that the app's first render replaces. So a member with scripts off, or whose bundle never loads, still reads both numbers and the help, and can tap them.
+In the app, the standing line, the help page, the report page's sending, failed and queued banners and its deflection show each emergency number as a tap-to-call link. The app's line becomes a frame that draws the line only where no standing header is on the page. A help link that has not opened says so in a status in the header. On the report page a reply that raises the guidance keeps it raised, each completion moves focus to the status, a send while one is in flight is ignored, and leaving the page aborts the request without reading that as a failure. The failed banner stops saying the report was not received, since the server may have committed it. The receipt link stops drawing the page's draft mark, so a page shows that mark once, in the header.
+The floor checker reads the source page and a fresh build, the web witnesses walk the served page and the app's member states, and the register of checker changes gains the unit's entry.
+'''
+what_it_does_not_do = '''
+- the pages the server renders itself are not part of this unit, and they still show their numbers as plain text;
+- nothing in the gate drives a browser: the floor reads bytes and the web witnesses run in jsdom, so hiding by layout or cascade reaches no gate, as the module's comments say;
+- it changes no stylesheet, adds no Spanish words, adds no migration and no setting, and leaves the console's bundle alone;
+- it does not seat a word: the sentences a member reads that are new here stay under a draft mark until the founder seats them.
+'''
+what_does_not_change = "The server, the database schema and the settings file are unchanged, and the standing line's words are the words the app's line already had."
+checker_moves = '''
+- `packages/spine/tests/test_member_surface_floor.py` pins `web/index.html` and `web/src/main.tsx` by their bytes, requires the root route and the failure page to render the frame and the served header to hold both numbers, refuses a source that branches on the build mode, and gains a test that builds the page into a fresh temporary directory and reads the header and the root block from the build;
+- `web/src/a11y.test.tsx` gains W-TEL (an emergency number outside a matching tel: link, on the served page, the routes and the listed report-page states) and W-MARK (one page mark on each of those surfaces, inside a header); MB-1's four page-mark tests now count the header's mark, and one failure-path test becomes the replacement its comment names;
+- `web/src/ReportPage.test.tsx`'s contest test looks for the page mark in the banner, with its count of one unchanged;
+- six `web/src/FrontDoor.*` files are added: five witness files and one fixture they share;
+- `web/vitest.config.ts` stops reading environment files and the project's style configuration and moves its cache, and `web/.gitignore` ignores that cache;
+- the register of checker changes gains this unit's entry, whose number the engine writes when the unit is merged.
+'''
+merge_note = '''
+Each of the unit's original commits was made again, one for one, on the merge base, as the manifest's header comment says, and the commits after them change words and add this file. The register of checker changes has its own row, a register append, which holds whichever way the file merges, clean or through a conflict: the result is the other side's register, whole, with the unit's added lines after it, unchanged, no line dropped, and the landing note the merge generates numbers the entry; any other shape refuses. This paragraph says nothing of what the other side has changed. The engine's own lines, generated at each dry, say how many files stand at the tip's blob and which file the row resolves.
+'''
+revert = "a reviewed reversal that restores the floor checker and every web path of the unit together, as the register entry's revert line names them, and keeps the entry with its landing note; the branch's own commit ids that the entry names are not in the history after a squash"
+
+[[decisions]]
+door = 7067
+round = 2
+id = "A1, A2, A3, A5, A6, A7, A8, A9, A10 and A11"
+disposition = "noted: that precheck wrote each of these for the doors and judged none of them; this prep cures nothing here, since the doored bytes stay"
+
+[[decisions]]
+door = 7067
+round = 2
+id = "A4"
+disposition = "noted: that precheck wrote this for the doors and did not judge it, and the door that judged it has its own row on the same comment; this prep cures nothing here, since the doored bytes stay"
+
+[[decisions]]
+door = 7073
+round = 2
+id = "A1"
+disposition = "left with the hand: the product behaves as named, and the test that does not bite is the hand's to route; this prep cures nothing here, since the doored bytes stay"
+
+[[decisions]]
+door = 7073
+round = 2
+id = "A2"
+disposition = "left with the hand: the door read the bar as met and left the literal reading to the hand; this prep cures nothing here, since the doored bytes stay"
+
+[[decisions]]
+door = 7073
+round = 2
+id = "A3"
+disposition = "left with the hand: that comment, packages/spine/api/app.py:430-433, is outside this unit's paths and is a sentence, not behaviour; this prep cures nothing here, since the doored bytes stay"
+
+[[decisions]]
+door = 7073
+round = 2
+id = "A4"
+disposition = "noted: a commit message stays as written, and the landing's message is the engine's own; this prep cures nothing here, since the doored bytes stay"
+
+[[decisions]]
+door = 7073
+round = 2
+id = "A5"
+disposition = "left as the door read it: a ceiling the maker states in the module's comments and in the register entry; this prep cures nothing here, since the doored bytes stay"
+
+[[decisions]]
+door = 7073
+round = 2
+id = "A6"
+disposition = "left as the door read it: the guard is kept, redundant while the latch holds, as the register entry reads it; this prep cures nothing here, since the doored bytes stay"
+
+[[decisions]]
+door = 7073
+round = 2
+id = "A7"
+disposition = "left as the door read it: those register words stand, and the entry's number comes from the landing note the merge generates; this prep cures nothing here, since the doored bytes stay"
+
+[[decisions]]
+door = 7073
+round = 2
+id = "A8"
+disposition = "noted: a method point for a later driver, and the door named those anchors' criteria itself; this prep cures nothing here, since the doored bytes stay"
+
+[[decisions]]
+door = 7073
+round = 2
+id = "A9"
+disposition = "left as the door read it: the red first run is established, and that comment's order of writing is not; this prep cures nothing here, since the doored bytes stay"
+
+[[decisions]]
+door = 7073
+round = 2
+id = "A10"
+disposition = "left with the hand: the door found it outside this unit's scope and not caused by it; this prep cures nothing here, since the doored bytes stay"
+
+[[decisions]]
+door = 7073
+round = 2
+id = "A11"
+disposition = "noted: such rows never block, and a message stays as written; this prep cures nothing here, since the doored bytes stay"
+
+[[decisions]]
+door = 7074
+round = 2
+id = "A1"
+disposition = "left with the hand: the same kind of rule passed the checks before this unit, and the cure the door names is outside the spec's scope; this prep cures nothing here, since the doored bytes stay"
+
+[[decisions]]
+door = 7074
+round = 2
+id = "A2"
+disposition = "left with the hand: a gap in a new witness, since no page this unit ships has such a configuration; this prep cures nothing here, since the doored bytes stay"
+
+[[decisions]]
+door = 7074
+round = 2
+id = "A3"
+disposition = "left with the hand: equal to what the checks before this unit admitted, by the door's reading; this prep cures nothing here, since the doored bytes stay"
+
+[[decisions]]
+door = 7074
+round = 2
+id = "A4"
+disposition = "left with the hand: the reach of a new witness, and none of those probes is a page this unit ships; this prep cures nothing here, since the doored bytes stay"
+
+[[decisions]]
+door = 7074
+round = 2
+id = "A5"
+disposition = "left with the hand: the reach of a new witness, and the door names the cure; this prep cures nothing here, since the doored bytes stay"
+
+[[decisions]]
+door = 7074
+round = 2
+id = "A6"
+disposition = "left with the hand: the test exercises nothing it names, while the latch's elevation has another witness that bites; this prep cures nothing here, since the doored bytes stay"
+
+[[decisions]]
+door = 7074
+round = 2
+id = "A7"
+disposition = "left with the hand: the census stays narrower than its comment by the door's reading, and the web suite refuses that probe; this prep cures nothing here, since the doored bytes stay"
+
+[[decisions]]
+door = 7074
+round = 2
+id = "A8"
+disposition = "left with the hand: equal to what the checks before this unit admitted, with no member-visible page; this prep cures nothing here, since the doored bytes stay"
