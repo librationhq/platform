@@ -503,9 +503,13 @@ def probe_stopped_beat_pages():
     `observer_silent`) beside the four incumbents and still refuses a kind
     outside the list; and the observer's mark columns exist on
     spine.tenants, NULL until an observer looks. Positives run as the app
-    role in a transaction rolled back. The complete-row positives (a real
-    observer writing and delivering the page; a worker beat paging a silent
-    observer) are `test_stopped_beat_alarm`, run in the suite.
+    role in a transaction rolled back. An `emergency_handoff` row is not one
+    of them: its trigger refuses a row with no episode before this CHECK is
+    reached, so the constraint's own definition is read for the whole list
+    and `probe_0127_governed_handoff` drives that kind's real row. The
+    complete-row positives (a real observer writing and delivering the page;
+    a worker beat paging a silent observer) are `test_stopped_beat_alarm`,
+    run in the suite.
     """
     def page(kind, subject):
         return ("INSERT INTO spine.pages (tenant_id, subject_kind, subject_id, "
@@ -515,8 +519,7 @@ def probe_stopped_beat_pages():
     psql(page("stopped_beats", "00000000-0000-4000-8000-00000000b135"),
          expect_fail=True, named="pages_subject_kind_check", user="postgres")
     for kind in ("stopped_beat", "observer_silent", "escalation_task",
-                 "fold_quarantine", "restore_reach_high_need",
-                 "emergency_handoff"):
+                 "fold_quarantine", "restore_reach_high_need"):
         got = psql("BEGIN; SET LOCAL ROLE spine_app; "
                    + page(kind, "00000000-0000-4000-8000-00000000b136")
                    + " SELECT count(*) FROM spine.pages WHERE tenant_id = "
@@ -524,6 +527,12 @@ def probe_stopped_beat_pages():
                    "'00000000-0000-4000-8000-00000000b136'; ROLLBACK;",
                    tenant=TENANT)
         assert got == "1", f"0135: subject kind {kind!r} not admitted ({got!r})"
+    check = psql("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE "
+                 "conname = 'pages_subject_kind_check';")
+    kinds = ("emergency_handoff", "escalation_task", "fold_quarantine",
+             "observer_silent", "restore_reach_high_need", "stopped_beat")
+    assert (check.count("::text") == len(kinds) and
+            all(f"'{k}'::text" in check for k in kinds)), f"0135: the list moved ({check!r})"
     cols = psql("SELECT string_agg(column_name || ':' || data_type, ',' "
                 "ORDER BY column_name) FROM information_schema.columns "
                 "WHERE table_schema = 'spine' AND table_name = 'tenants' "
