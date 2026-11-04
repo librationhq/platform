@@ -1954,6 +1954,12 @@ class TheTrailCheck(unittest.TestCase):
             self.refused(r, "check_landing: ✗ REFUSED — the tree at %s %s lists %r more than once"
                          % (end, sha[:12], TRAIL))
             self.assertNotIn("COULD NOT JUDGE", r.stdout)
+            # The whole printed output, which one reader reads as one thing.
+            self.assertNotIn("below the founder. Cure it in the pull request.", r.stdout)
+            self.assertNotIn("does not judge", r.stdout)
+            self.assertIn({"base": "What this refusal names in the tree at the base is "
+                                   "not the branch's to cure, and a human looks.",
+                           "head": "Otherwise, cure it in the pull request."}[end], r.stdout)
 
         mode = "100644"
         for name, first, second in (
