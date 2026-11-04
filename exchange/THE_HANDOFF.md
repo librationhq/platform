@@ -1250,27 +1250,53 @@ nobody may treat a could-not-judge as an approval, in writing or in reading.
 
 Two readings above change, and only for the door's own run and review, and
 only where the reason printed in that section, re-read at merge time, is one
-of those listed here. This list is how the orchestrator reads ruling 330 until
-the founder confirms or replaces that reading at a sitting; it puts to each
-reason the one question put by `evals/check_landing.py:38-57` to ruling 28,
-whether the change under review could itself have caused it:
+of those listed here. Whatever words that section prints, a could-not-judge
+that the change under review brought about, or had any route to bring about,
+stays a refusal, save that of the reasons within a change's own reach at most
+the two that the founder's grants name can be admitted, and every row below is
+read under this sentence and never against it. This list and that sentence are
+how the orchestrator reads ruling 330 until the founder confirms or replaces
+that reading at a sitting; together they put to each reason the one question
+put by `evals/check_landing.py:38-57` to ruling 28, whether the change under
+review could itself have caused it.
 
-- a sha not in the checkout (`tools/door.py:302`), which only the environment
-  can cause;
-- a credential or vendor failure: the token absent (`tools/door.py:512`), a
-  usage cap (`tools/door.py:542`), a harness exit (`tools/door.py:554`), a
-  harness answer of the wrong shape (`tools/door.py:558`,
-  `tools/door.py:561`, `tools/door.py:563`, `tools/door.py:570`), or another
-  model family served (`tools/door.py:610`);
+The printed words decide which row a reason falls in: each line number cited
+in this amendment from the door's program (`tools/door.py`), its workflow
+(`.github/workflows/door.yml`) or the `evals/check_landing.py` question is
+that of the blob on the main this amendment lands on, and when one moves the
+words govern. Changing a path, in the rows below and in the refusals after
+them, takes in removing it, renaming it and changing its type or mode. The
+rows:
+
+- a sha not in the checkout (`tools/door.py:302`), only where the marked run
+  was on this pull request's present head and base: the reason prints only the
+  name and sha it could not find, so a hand reads the other from that run's
+  own record (`.github/workflows/door.yml:291-292`) and compares both with the
+  pull request as it reads at merge time;
+- a credential or vendor failure: the token absent (`tools/door.py:512`); a
+  usage cap (`tools/door.py:542`), only where this pull request's own door
+  runs are not what spent the allowance, read from the door's run history at
+  merge time, and a history that cannot show that stays a refusal; a harness
+  answer of the wrong shape (`tools/door.py:558`, `tools/door.py:561`,
+  `tools/door.py:570`); another model family served (`tools/door.py:610`); and
+  a harness exit (`tools/door.py:554`) or a harness error result
+  (`tools/door.py:563`), each only where the printed text names a credential,
+  a vendor or a harness fault unrelated to the input, so that one whose
+  printed text speaks of the prompt's size, length or content, or that is
+  empty, cut short before it names one, or unclear, stays a refusal;
 - the founder's own grants: a diff over the cap (`tools/door.py:380`), under
   ruling 155 (`exchange/RULINGS_2026-09-30.md:252`) and ruling 290
   (`exchange/RULINGS_2026-10-14.md:43`), where ruling 155's limit that the
   signers read every landed byte holds; and the hard timeout
   (`tools/door.py:539`), under ruling 195
-  (`exchange/RULINGS_2026-09-30.md:448`);
+  (`exchange/RULINGS_2026-09-30.md:448`); neither is admitted where the clause
+  below on the door's own files applies;
 - the handoff or its §4.7 unreadable (`tools/door.py:279`,
   `tools/door.py:282`), only where the diff of that pull request does not
-  touch `exchange/THE_HANDOFF.md`.
+  touch `exchange/THE_HANDOFF.md`; it must also add or change neither any
+  parent directory of it (a rename, a type change or a symlink of that
+  directory, which `git diff --name-status` prints as a path) nor any
+  `.gitattributes` at any depth.
 
 Every other marked `COMMENT` stays a refusal until a later run of the door
 judges and approves, or the founder rules. That covers a reason naming the
@@ -1283,21 +1309,35 @@ prints. It covers a failed git call (`tools/door.py:196`,
 (`tools/door.py:718`); a run that printed no reason
 (`.github/workflows/door.yml:338-340`); and any reason at all where the pull
 request changes `tools/door.py` or `.github/workflows/door.yml`
-(`.github/workflows/door.yml:71-86`).
+(`.github/workflows/door.yml:71-86`), the self-source hole's own two files, or
+adds or changes any file under `tools/` or `.github/`, any `.gitattributes` at
+any depth, or anything else the door's job reads or runs from the checkout. A
+hand resolves that last limb from the door's workflow and program at the pull
+request's base; as those two files read when this was written, that means
+`pr-body.txt`, `install.sh`, `door-report.md`, `door-transcript.md`,
+`review-body.md` and the handoff itself, and the diff the door judges is its
+subject, not such a thing.
 
-Where the reason is on that list, in condition 2 the door's own run may read
-otherwise when it carries those marks; every other run must still read as that
-condition says. In condition 3, such a marked could-not-judge `COMMENT` as the
-door's most recent review does not block, and neither does a merge state other
-than `CLEAN` whose only cause is that run. A refusal the door has posted on
-the pull request stands until a later run of the door judges and approves; a
-later could-not-judge lifts nothing, on any head. The rest of this section is
-unchanged: condition 1, whose records door is the separate agent that follows
-CI (§4.1, §4.7), never the CI door itself; every review present by the App; a
-review by a human account, a `REQUEST_CHANGES`, or a `COMMENT` without the
-marks, read as a refusal; the order; the re-read at merge time; and the bar on
-`--admin` and on `--auto`. The door is run again once it can judge, and once
-the door judges and refuses, that refusal blocks every time.
+Where the reason is on that list, its row's condition is met and the sentence
+governing the rows leaves it standing, in condition 2 the door's own run may
+read otherwise when it carries those marks; every other run must still read as
+that condition says. In condition 3, such a marked could-not-judge `COMMENT`
+as the door's most recent review does not block, and neither does a merge
+state other than `CLEAN` whose only cause is that run. These two readings hold
+whichever way condition 3's sentence on whether that approval is also required
+reads on the branch's protection, while that protection's required approvals
+stay at zero; a change to that count is the founder's and is not made here. A
+refusal the door has posted on the pull request stands until a later run of
+the door judges and approves; a later could-not-judge lifts nothing, on any
+head. That holds of the refused change in any pull request, not this one
+alone: re-opened or re-cut, it stays refused until a run of the door judges
+and approves it. The rest of this section is unchanged: condition 1, whose
+records door is the separate agent that follows CI (§4.1, §4.7), never the CI
+door itself; every review present by the App; a review by a human account, a
+`REQUEST_CHANGES`, or a `COMMENT` without the marks, read as a refusal; the
+order; the re-read at merge time; and the bar on `--admin` and on `--auto`.
+The door is run again once it can judge, and once the door judges and refuses,
+that refusal blocks every time.
 
 ### 4.7 What a records door checks
 

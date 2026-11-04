@@ -428,7 +428,10 @@ clause of the never-ask line.
 **330 · THE CI DOOR UNDER 28 — RULED 2026-10-31; narrows 89, 12, 16 and 26 for the CI
 door.** Ruling 28 governs the CI door. Where that door could not judge, the merge is not
 held up while 28's conditions are met, on the reading that the amendment to the handoff's
-§4.6 sets out; once it has judged, a refusal from it blocks. The entry for 89 above, which
+§4.6 sets out, which is the orchestrator's until the founder confirms or replaces it at a
+sitting, and under which a printed reason counts only where it passes the cause question,
+whether the change under review caused it or could have, with at most the founder's two
+grants excepted; once it has judged, a refusal from it blocks. The entry for 89 above, which
 made the CI door advisory, no longer reaches that door's verdicts. Neither do rulings 16
 (`exchange/RULINGS_2026-09-12.md:300`) and 26 (`exchange/RULINGS_2026-09-13.md:96`), which
 kept the AI read advisory, nor ruling 12 (`exchange/RULINGS_2026-09-12.md:235`), confirmed
