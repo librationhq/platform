@@ -333,14 +333,14 @@ def pr_path(value: str, source: str, tracked: frozenset) -> str:
 
 def git(*args: str) -> str:
     """A GIT THAT DOES NOT ANSWER IS THE ENVIRONMENT, AND THAT HOLDS ONLY BECAUSE
-    EVERY ARGUMENT REACHING HERE WAS ALREADY DECIDED. Fourteen call sites,
-    enumerated with `grep -n`, in two populations. NINE pass a sha that came
+    EVERY ARGUMENT REACHING HERE WAS ALREADY DECIDED. Fifteen call sites,
+    enumerated with `grep -n`, in two populations. TEN pass a sha that came
     from the command line, from git's own `rev-list`, or the pinned
-    `BASIS_EPOCH_COMMIT`, which no diff can author. The tenth is `trailers()`'s
+    `BASIS_EPOCH_COMMIT`, which no diff can author. The eleventh is `trailers()`'s
     `git interpret-trailers --parse`, which passes NO sha at all: its input is
     the pull request's own commit message, on stdin. It is a direct
     `subprocess.run` that checks its own exit status and raises `Refused`, which
-    is precisely why it is not routed through this function. Fourteen is the set
+    is precisely why it is not routed through this function. Fifteen is the set
     reachable from `run()`, which is what this docstring reasons about;
     `read_message`'s own call carries its classification at its own site.
     Three pass a PATH back to git as a PATHSPEC or a rev-spec: `check_append_only`
@@ -349,9 +349,9 @@ def git(*args: str) -> str:
     (filtered through `ls-tree` at head). The first two are run through
     `pr_path()` before they are used, apart from `ALWAYS_APPEND_ONLY`'s two
     paths; the third is a member of `tracked` by construction and its own
-    failure already raises `Refused`. The fourteenth is `blob_at()`'s
+    failure already raises `Refused`. The fifteenth is `blob_at()`'s
     `git cat-file blob <sha>:<path>`, a direct `subprocess.run` like the
-    tenth: its sha is the command line's and its path is one of two constants
+    eleventh: its sha is the command line's and its path is one of two constants
     this file names (`TRAIL`, `tools/session.py`), asked only when `ls-tree`
     at that sha lists it, and its failure raises `Refused`.
 
@@ -1309,6 +1309,26 @@ def run(base: str, head: str) -> int:
     # NOT added to `check_append_only`'s `--numstat`: that check's `-\t-` branch
     # is a deliberate safe refusal for a binary path declared append-only.
     diff = git("diff", "--no-renames", "--ignore-submodules=none", "--text", base, head)
+
+    # ONE TREE LISTING ONE PATH TWICE IS REFUSED HERE, AT EITHER END, BEFORE ANY
+    # CHECK RUNS. On the local git `<sha>:<path>` read the first entry of such a
+    # name and a checkout wrote the second, so a check that reads the first
+    # judges bytes a reader of the second never sees. `-t` lists trees too, so a
+    # file and a directory under one name meet the same test. This listing is
+    # for this test alone: `trees` below keeps its own, so no check's membership
+    # test moves. Of a base it says only what the tree lists, not who wrote it,
+    # and a cause this program cannot name it cannot certify as environmental.
+    for label, end in (("base", base), ("head", head)):
+        seen = set()
+        for p in git("ls-tree", "-r", "-t", "--name-only", "-z", end).split("\0")[:-1]:
+            if p in seen:
+                raise Refused(
+                    "the tree at %s %s lists %r more than once, so `<sha>:<path>` "
+                    "and a checkout can read different entries of that one name. "
+                    "This program does not judge a range with such a tree at either "
+                    "end: a human looks, and a tree at the base is not the branch's "
+                    "to cure." % (label, end[:12], p[:80]))
+            seen.add(p)
 
     # THE TREE AT BOTH ENDS, SO A PATH THIS LANDING ADDS AND A PATH IT DELETES
     # BOTH RESOLVE. `pr_path()` below is membership in this set; everything the
