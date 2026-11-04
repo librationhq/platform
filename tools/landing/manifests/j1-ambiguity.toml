@@ -422,7 +422,7 @@ disposition = "answered: the row it names now says the later cure follows that r
 door = 7156
 round = 1
 id = "A2"
-disposition = "left with the hand: the founder form stands as the hand accepted it, and the door reads it as lawful and reversible"
+disposition = "left with the hand: the founder form stands as the hand accepted it; the door reads it the same way and calls it reversible"
 
 [[decisions]]
 door = 7156
@@ -440,7 +440,7 @@ disposition = "answered by the text cure: the rows and the header comment it nam
 door = 7156
 round = 1
 id = "A5"
-disposition = "answered by the text cure: one sentence now says what those files held when the module was written, and the other names only the cause this stub gives"
+disposition = "answered by the text cure: one sentence now says what those files held when the module was written, and the other says which cause this stub gives and no longer how many a model may return"
 
 [[decisions]]
 door = 7156
