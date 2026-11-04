@@ -927,9 +927,9 @@ _UNRENDERED_ENGAGED = (
 #: needs a `member_web` report and 1d needs none, so no card meets both.)
 #: (2026-11-04, bare-appeal-end, the hand's decision on door 7147's B1: the
 #: card "can never gain a compatible predecessor" stands, and it is no longer
-#: unclosable: a named human's recorded attempt,
-#: `triage/release.py::record_contact_attempt`, moves it to
-#: `contact_attempted`, and the incumbent confirmation then releases it. Its
+#: unclosable: `triage/release.py::record_contact_attempt` moves it to
+#: `contact_attempted` on a seat's own record, and the incumbent confirmation
+#: then releases it. Its
 #: one-card twin is `release.py::bare_appeal`; if these clauses change, change
 #: that one. A card attempted before any beat is pass 1's, as a texted one is.)
 # ponytail: `_discover` does not re-read this predicate under the card lock,
