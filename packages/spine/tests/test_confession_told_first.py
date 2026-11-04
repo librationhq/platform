@@ -42,19 +42,23 @@ from unittest import mock
 
 import psycopg
 
+from packages.spine import worker
 from packages.spine.api import receipt_door
 from packages.spine.notify import confession as confession_mod
+from packages.spine.notify import send as send_mod
 from packages.spine.notify.compose import record_approval
 from packages.spine.notify.confession import (
     authorize_confession_send, confession_reach, confession_told_first)
 from packages.spine.notify.correction import correction_holds, issue_correction
 from packages.spine.notify.draft import assess_and_draft
+from packages.spine.notify.freeze import set_freeze
 from packages.spine.notify.lifecycle import resolve_notice
 from packages.spine.notify.restore_reach import (
-    open_restore_reach_tasks, resolve_restore_reach_task)
+    derive_unreached, open_restore_reach_tasks, resolve_restore_reach_task)
 from packages.spine.notify.send import (
-    RECONCILIATION_WINDOW, email_stop_token, reconcile_ambiguous,
-    release_deferred, run_send, signed_words)
+    RECONCILIATION_WINDOW, email_stop_token, mark_ambiguous,
+    reconcile_ambiguous, release_deferred, resume_send, run_send,
+    signed_words)
 from packages.spine.notify.sms import SendAmbiguous, SendRefused
 from packages.spine.notify.token import issue_token
 from packages.spine.store.anchor import checkpoint_card, local_tsa_signer
@@ -779,9 +783,27 @@ class ConfessionToldFirst(unittest.TestCase):
         terminal, the reopen, the correction, the confession, its end. A
         witnessed operator is signed in. Returns (card, the corrected
         notice, the confession notice, the correction's reason marker)."""
-        marker = f"hr2-record-{uuid.uuid4().hex}"
         (harmed,) = self._people("record")
-        self._member(harmed)
+        card, notice, cnotice, marker = self._reopened_confession(
+            {harmed: (None, None)})
+        self._fly(cnotice, Wire())
+        resolve_notice(self.conn, tenant_id=T, notice_id=cnotice,
+                       actor_ref=NAMED, reason="the confession's window ended")
+        fold_staging(self.conn, tenant_id=T)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT actor_type, actor_ref FROM spine.events "
+                        "WHERE tenant_id=%s AND card_id=%s AND "
+                        "literal='card.reopened'", (T, card))
+            self.assertEqual(cur.fetchall(), [("human", NAMED)])
+        return card, notice, cnotice, marker
+
+    def _reopened_confession(self, people, expiry=EXPIRY, ordinary=None):
+        """W7's road up to the confession's authorization: `people` maps
+        each harmed ref to (sms, email), `ordinary` is the seam the guidance
+        flew on. Armed, not flown; a witnessed operator is signed in."""
+        marker = f"hr2-record-{uuid.uuid4().hex}"
+        for ref, (sms, email) in people.items():
+            self._member(ref, sms=sms, email=email)
         with self.conn.cursor() as cur:
             # SEATED, the first of two written rows: the card's first row,
             # INSERTed as every card in this module is (`_signed_notice`),
@@ -795,7 +817,7 @@ class ConfessionToldFirst(unittest.TestCase):
         card, notice = self._signed_notice(card=card)
         # the protect track, driven: the guidance flies and a named human
         # ends it, so `lifecycle.py::complete_protect` completes the track
-        self._fly_ordinary(notice, Wire(), Mail())
+        self._fly_ordinary(notice, ordinary or Wire(), Mail())
         resolve_notice(self.conn, tenant_id=T, notice_id=notice,
                        actor_ref=NAMED, reason="the outage is over")
         self.assertEqual(self._tuple(card)[2], "protect_complete",
@@ -824,18 +846,11 @@ class ConfessionToldFirst(unittest.TestCase):
         self.assertEqual((r.json()["base"], r.json()["prior_terminal"],
                           r.json()["reopened_by"]),
                          ("reopened_for_correction", "resolved", NAMED))
-        event = self._corrected(card, notice, [harmed],
+        event = self._corrected(card, notice, sorted(people),
                                 f"the floor range was wrong ({marker})")
-        cnotice = self._confess(card, event)
-        self._fly(cnotice, Wire())
-        resolve_notice(self.conn, tenant_id=T, notice_id=cnotice,
-                       actor_ref=NAMED, reason="the confession's window ended")
-        fold_staging(self.conn, tenant_id=T)
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT actor_type, actor_ref FROM spine.events "
-                        "WHERE tenant_id=%s AND card_id=%s AND "
-                        "literal='card.reopened'", (T, card))
-            self.assertEqual(cur.fetchall(), [("human", NAMED)])
+        cnotice = str(authorize_confession_send(
+            self.conn, tenant_id=T, card_id=card, correction_event_id=event,
+            expiry=expiry))
         return card, notice, cnotice, marker
 
     def _words(self, notice):
@@ -963,6 +978,584 @@ class ConfessionToldFirst(unittest.TestCase):
         self.assertEqual(told, {"told_first": True, "holding": {}})
         self._names_nobody(told, [u])
 
+    # ── W11-W16 · the person the machine has STOPPED working (F12-F15) ──
+    def _beat(self, **seams):
+        """A real `worker.beat`, the terminal organ's two seams in place.
+        The authority is the class's one: W7(c), which anchors under its
+        own, sorts after every witness that beats."""
+        cls = type(self)
+        if "beat_ca" not in cls.__dict__:
+            tsa = tempfile.mkdtemp(prefix="hr2-told-first-beat-")
+            cls.addClassCleanup(shutil.rmtree, tsa, True)
+            _generate_local_tsa(tsa)
+            cls.beat_sign = staticmethod(local_tsa_signer(tsa))
+            with open(os.path.join(tsa, "ca.crt"), "rb") as f:
+                cls.beat_ca = f.read()
+        out = worker.beat(self.conn, tenant_id=T, sign=cls.beat_sign,
+                          trusted_ca_pem=cls.beat_ca, **seams)
+        self.assertEqual(out["errors"], {})
+        return out
+
+    def _since(self, notice):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT max(updated_at) FROM "
+                        "spine.delivery_projections WHERE tenant_id=%s AND "
+                        "notice_id=%s", (T, notice))
+            return cur.fetchone()[0]
+
+    def _served_end(self, cnotice):
+        """A named human ends the confession through the served route."""
+        r = self.client.post(f"/api/console/notices/{cnotice}/resolve",
+                             json={"reason": "the confession's window ended"})
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def _shape(self, cnotice):
+        return [(c, s, a) for _d, c, s, a in self._legs(cnotice)]
+
+    def _end_state(self, card, cnotice):
+        """One person's end, read through the sweep's return, the record and
+        the card's one law, in that order."""
+        fold_staging(self.conn, tenant_id=T)
+        swept = [(t["reason"], t["opened"]) for t in open_restore_reach_tasks(
+            self.conn, tenant_id=T, notice_id=cnotice)]
+        return {"swept": swept, "record": self._told(cnotice), "holds": [
+            (h["reason"], h["people"]) for h in correction_holds(
+                self.conn, tenant_id=T, card_id=card)[1]
+            if h["notice_id"] == cnotice]}
+
+    def _walked_only_by_a_name(self, card, cnotice, **seams):
+        """F12's end, the one road W11 and W12 share. A real beat tasks the
+        person under `outcome_unknown` and seals it; the card holds; the
+        operators' read names the notice; a second sweep adds nothing; an
+        anonymous resolve is refused; the served resolve releases them; a
+        real beat returns the card, and no fresh task follows."""
+        self._beat(**seams)
+        tasks = self._open_tasks(cnotice)
+        self.assertEqual(len(tasks), 1, "the machine stopped and no human was "
+                         "asked (F12)")
+        task = tasks[0]
+        self.assertEqual([p["reason"] for p in self._staged(
+            "restore_reach.opened", "task_id", task)], ["outcome_unknown"])
+        tasked = {"told_first": False, "holding": {"last_inch_open": 1}}
+        self.assertEqual(self._end_state(card, cnotice), {
+            "swept": [("outcome_unknown", False)], "record": tasked,
+            "holds": [("last_inch_open", 1)]})
+        self.assertEqual(self._open_tasks(cnotice), [task])
+        self.assertEqual(len(self._staged(
+            "restore_reach.opened", "task_id", task)), 1,
+            "a second sweep sealed a second opening")
+        self.assertNotIn(card, worker._corrected(self.conn, tenant_id=T))
+        r = self.client.get("/api/console/escalations")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn(cnotice, r.text, "the operators' read lost the notice")
+        # an anonymous resolve, both ways, moves nothing
+        with self.assertRaises(ValueError):
+            resolve_restore_reach_task(
+                self.conn, tenant_id=T, task_id=task, resolver_ref="  ",
+                reason="walked")
+        self.client.cookies.clear()
+        path = f"/api/console/escalations/{task}/resolve"
+        self.assertEqual(self.client.post(path, json={
+            "reason": "walked"}).status_code, 401)
+        self.assertEqual(self._told(cnotice), tasked)
+        self.assertEqual(self.client.post(
+            "/api/console/session/login", json=self.SEAT).status_code, 200)
+        r = self.client.post(path, json={
+            "reason": "walked to the resident and read them the correction"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["resolved_by"], NAMED)
+        self.assertEqual(self._end_state(card, cnotice), {
+            "swept": [], "record": {"told_first": True, "holding": {}},
+            "holds": []})
+        self.assertEqual(self._open_tasks(cnotice), [])
+        self._beat(**seams)
+        self.assertEqual(self._tuple(card)[0], "resolved",
+                         "the card did not return after the named walk")
+        self.assertEqual(open_restore_reach_tasks(
+            self.conn, tenant_id=T, notice_id=cnotice), [])
+
+    def test_w11_a_send_LOST_then_ENDED_inside_the_window_reaches_a_NAME(self):
+        """F12, the ambiguous road: nothing is seated past W7's two rows."""
+        (u,) = self._people("lost-ended")
+        lost = _phone(6)
+        wire = Wire(lose={lost})
+        card, _notice, cnotice, _m = self._reopened_confession(
+            {u: (lost, None)})
+        self._fly(cnotice, wire)
+        self.assertEqual(self._shape(cnotice),
+                         [("sms", "outcome_ambiguous", 1)])
+        self._served_end(cnotice)
+        since = self._since(cnotice)
+        for later in (RECONCILIATION_WINDOW, 2 * RECONCILIATION_WINDOW):
+            counts = reconcile_ambiguous(self.conn, tenant_id=T, adapter=wire,
+                                         now=since + later)
+            self.assertGreaterEqual(counts["ended"], 1, counts)
+            self.assertEqual(counts["resent"], 0, counts)
+        self.assertEqual(self._shape(cnotice),
+                         [("sms", "outcome_ambiguous", 1)])
+        self._walked_only_by_a_name(card, cnotice)
+
+    def test_w11b_the_same_by_the_EXPIRY_sweepers_clock_through_a_real_beat(
+            self):
+        """The clock a human set runs out on the worker's own lifecycle
+        organ, whose wall clock is the one thing injected here."""
+        (u,) = self._people("lost-expired")
+        lost = _phone(6)
+        expiry = datetime.now(timezone.utc) + timedelta(hours=1)
+        card, _notice, cnotice, _m = self._reopened_confession(
+            {u: (lost, None)}, expiry=expiry)
+        self._fly(cnotice, Wire(lose={lost}))
+
+        class AfterTheExpiry(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return expiry + timedelta(minutes=1)
+
+        with mock.patch.object(worker, "datetime", AfterTheExpiry):
+            out = self._beat(now=datetime.now(timezone.utc))
+        self.assertEqual(out["lifecycle"], {"expired": 1})
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.notices WHERE tenant_id=%s "
+                        "AND notice_id=%s", (T, cnotice))
+            self.assertEqual(cur.fetchone()[0], "expired")
+        self.assertEqual(self._shape(cnotice),
+                         [("sms", "outcome_ambiguous", 1)])
+        self._walked_only_by_a_name(card, cnotice)
+
+    def test_w11b_a_row_SENDING_at_the_end_stays_in_motion_until_it_is_swept(
+            self):
+        """The worker dies at the wire, a restart activates the notice, a
+        named human ends it. `sending` may still answer, so no task; swept
+        to ambiguous after the end, the machine has stopped, so the task."""
+        (u,) = self._people("sending-ended")
+        phone = _phone(7)
+        card, _notice, cnotice, _m = self._reopened_confession(
+            {u: (phone, None)})
+
+        class DiesAtTheWire(Wire):
+            def send(self, *, endpoint, body, client_ref):
+                raise RuntimeError("fixture: the worker died at the wire")
+
+        with self.assertRaises(RuntimeError):
+            self._fly(cnotice, DiesAtTheWire())
+        self.assertEqual(self._shape(cnotice), [("sms", "sending", 1)])
+        resume_send(self.conn, tenant_id=T, notice_id=cnotice, adapter=Wire())
+        self._served_end(cnotice)
+        self.assertEqual(self._shape(cnotice), [("sms", "sending", 1)])
+        self.assertEqual(self._end_state(card, cnotice), {
+            "swept": [],
+            "record": {"told_first": False, "holding": {"unreached": 1}},
+            "holds": [("unreached", 1)]})
+        self.assertGreaterEqual(
+            mark_ambiguous(self.conn, tenant_id=T, older_than_seconds=0), 1)
+        self.assertEqual(self._shape(cnotice),
+                         [("sms", "outcome_ambiguous", 1)])
+        self._walked_only_by_a_name(card, cnotice)
+
+    def test_w12_a_RESEND_requeued_then_ENDED_before_the_next_drive(self):
+        """F12, the withdrawn road: past the window the reconcile re-queues
+        the row and seals why, and a named human ends the confession before
+        the next drive. The person had a send whose outcome nobody knows."""
+        (u,) = self._people("requeued")
+        lost = _phone(5)
+        wire = Wire(lose={lost})
+        card, _notice, cnotice, _m = self._reopened_confession(
+            {u: (lost, None)})
+        self._fly(cnotice, wire)
+        counts = reconcile_ambiguous(
+            self.conn, tenant_id=T, adapter=wire,
+            now=self._since(cnotice) + RECONCILIATION_WINDOW)
+        self.assertGreaterEqual(counts["resent"], 1, counts)
+        self.assertEqual(self._shape(cnotice), [("sms", "queued", 1)])
+        self._served_end(cnotice)
+        self.assertEqual(self._shape(cnotice),
+                         [("sms", "endpoint_suppressed", 1)])
+        ((delivery, *_),) = self._legs(cnotice)
+        self.assertEqual(len(self._staged(
+            "delivery.resent_on_ambiguity", "delivery_id", delivery)), 1)
+        good = Wire()
+        self._walked_only_by_a_name(card, cnotice, adapter=good)
+        self.assertEqual(self._shape(cnotice),
+                         [("sms", "endpoint_suppressed", 1)],
+                         "something was resent after the end")
+        self.assertNotIn(lost, good.sent)
+
+    def test_w12_a_thrown_FREEZE_holds_the_gap_across_beats(self):
+        """The same road with the gap held open: under a freeze the resend
+        stays queued beat after beat, and the end lands under it."""
+        (u,) = self._people("frozen")
+        lost = _phone(4)
+        wire = Wire(lose={lost})
+        card, _notice, cnotice, _m = self._reopened_confession(
+            {u: (lost, None)})
+        self._fly(cnotice, wire)
+        since = self._since(cnotice)
+        good = Wire()
+        set_freeze(self.conn, actor_ref=NAMED, reason="held", frozen=True)
+        try:
+            counts = reconcile_ambiguous(self.conn, tenant_id=T, adapter=wire,
+                                         now=since + RECONCILIATION_WINDOW)
+            self.assertGreaterEqual(counts["resent"], 1, counts)
+            self._beat(adapter=good)
+            self.assertEqual(self._shape(cnotice), [("sms", "queued", 1)])
+            self._served_end(cnotice)
+            self._beat(adapter=good)
+        finally:
+            set_freeze(self.conn, actor_ref=NAMED, reason="lifted",
+                       frozen=False)
+        self.assertEqual(self._shape(cnotice),
+                         [("sms", "endpoint_suppressed", 1)])
+        self._walked_only_by_a_name(card, cnotice, adapter=good)
+        self.assertEqual(self._shape(cnotice),
+                         [("sms", "endpoint_suppressed", 1)],
+                         "something was resent after the end")
+        self.assertNotIn(lost, good.sent)
+
+    def test_w12_the_word_is_keyed_on_the_SEAL_never_on_the_COUNT(self):
+        """F13. `attempt_count` is bookkeeping a writer may reset (0130's
+        named ceiling; `test_ac10_crash_replay` resets it the same way), so
+        BOTH counts here are SEATED, one UPDATE each, on rows the real
+        writers made: a sealed resend counted 0 keeps the word, and an
+        unsealed withdrawal counted 2 earns none."""
+        (u, v) = self._people("reset", "counted")
+        lost = _phone(3)
+        wire = Wire(lose={lost})
+        card, _notice, sealed, _m = self._reopened_confession(
+            {u: (lost, None)})
+        self._fly(sealed, wire)
+        reconcile_ambiguous(self.conn, tenant_id=T, adapter=wire,
+                            now=self._since(sealed) + RECONCILIATION_WINDOW)
+        self._served_end(sealed)
+        _card, _n, _e, unsealed = self._a_confession({v: (_phone(3), None)})
+        self._fly(unsealed, None)  # not a worker road: W15 says so
+        resolve_notice(self.conn, tenant_id=T, notice_id=unsealed,
+                       actor_ref=NAMED, reason="the confession's window ended")
+        with self.conn.cursor() as cur:
+            for notice, count in ((sealed, 0), (unsealed, 2)):
+                cur.execute("UPDATE spine.delivery_projections SET "
+                            "attempt_count = %s WHERE tenant_id=%s AND "
+                            "notice_id=%s", (count, T, notice))
+        self.assertEqual(self._end_state(card, sealed)["swept"],
+                         [("outcome_unknown", True)])
+        self.assertEqual(derive_unreached(self.conn, tenant_id=T,
+                                          notice_id=unsealed), [])
+        self.assertEqual(self._told(unsealed),
+                         {"told_first": False, "holding": {"never_sent": 1}})
+
+    def _an_email_leg_left_queued(self, cnotice, wire):
+        """Crash schedule (i): the worker dies between the mint and the
+        drive, and a restart with no email seam (`resume_send`, the worker's
+        own gate) drives SMS through `wire` and leaves the email leg queued,
+        attempt 0. The crash is the one thing injected."""
+        class Died(Exception):
+            pass
+
+        with mock.patch.object(send_mod, "_drive_queued", side_effect=Died):
+            with self.assertRaises(Died):
+                self._fly(cnotice, Wire(), Mail())
+        resume_send(self.conn, tenant_id=T, notice_id=cnotice, adapter=wire)
+
+    def test_w13_a_WITHDRAWN_leg_beside_a_closed_one_is_not_live(self):
+        """F12, I3 on an ordinary person: a leg withdrawn at attempt 0 has no
+        word of its own and does not hold them; the other leg's word does."""
+        for word, wire_of, state in (
+                ("channel_failed", lambda p: Wire(refuse={p}), "failed"),
+                ("outcome_unknown", lambda p: Wire(lose={p}),
+                 "outcome_ambiguous")):
+            with self.subTest(word=word):
+                (u,) = self._people("mixed")
+                phone = _phone(1)
+                card, _notice, cnotice, _m = self._reopened_confession(
+                    {u: (phone, "mixed-told-first@example.edu")})
+                self._an_email_leg_left_queued(cnotice, wire_of(phone))
+                self.assertEqual(self._shape(cnotice),
+                                 [("email", "queued", 0), ("sms", state, 1)])
+                self._served_end(cnotice)
+                self.assertEqual(self._shape(cnotice),
+                                 [("email", "endpoint_suppressed", 0),
+                                  ("sms", state, 1)])
+                self.assertEqual(self._end_state(card, cnotice), {
+                    "swept": [(word, True)],
+                    "record": {"told_first": False,
+                               "holding": {"last_inch_open": 1}},
+                    "holds": [("last_inch_open", 1)]})
+
+    def test_w14_an_ORDINARY_person_waits_for_a_live_email_window(self):
+        """F12, I3, R5's ordinary clock. The live half is real (our ESP's
+        accept, stamped now); `accepted_at` fills once (0089), so the windows
+        either side of the 60 minutes are SEATED, `test_restore_reach`'s
+        means, on rows beside a real lost send."""
+        (live,) = self._people("live-mail")
+        phone = _phone(8)
+        card, _notice, cnotice, _m = self._reopened_confession(
+            {live: (phone, "live-told-first@example.edu")})
+        self._fly(cnotice, Wire(lose={phone}), Mail())
+        self.assertEqual(self._shape(cnotice), [("email", "dispatched", 1),
+                                                ("sms", "outcome_ambiguous", 1)])
+        self._served_end(cnotice)
+        waiting = {"swept": [],
+                   "record": {"told_first": False, "holding": {"unreached": 1}},
+                   "holds": [("unreached", 1)]}
+        self.assertEqual(self._end_state(card, cnotice), waiting)
+        early, late = self._people("window-59", "window-61")
+        card, _notice, two, _m = self._reopened_confession(
+            {early: (_phone(8), None), late: (_phone(8), None)})
+        self._fly(two, Wire(lose={_phone(8)}))
+        with self.conn.cursor() as cur:
+            for ref, ago in ((early, 59), (late, 61)):
+                cur.execute(
+                    "INSERT INTO spine.delivery_projections (tenant_id, "
+                    "notice_id, recipient_ref, channel, state, accepted_at) "
+                    "VALUES (%s,%s,%s,'email','dispatched',"
+                    "now() - make_interval(mins => %s))", (T, two, ref, ago))
+        self._served_end(two)
+        open_restore_reach_tasks(self.conn, tenant_id=T, notice_id=two)
+        self.assertEqual(self._task_reasons(two, {early: "59", late: "61"}),
+                         {"61": "outcome_unknown"})
+
+    def test_w14_a_HIGH_NEED_person_does_not_wait(self):
+        """F12, I3, R5's high-need clock. SEATED whole, confession and legs:
+        no road marks a confession's person high-need
+        (`mint_correction_audience` leaves it False;
+        `test_confession.py` pins that), so this is the rule's branch alone.
+        Only the end, the sweep and the reads are the real writers'."""
+        (h,) = self._people("high-need")
+        self._member(h, sms=_phone(8))
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'active') RETURNING card_id::text", (T,))
+            card = cur.fetchone()[0]
+            cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
+                        "audience_idx, status) VALUES (%s,%s,0,'served')",
+                        (T, card))
+            cur.execute("SELECT membership_id::text FROM spine.memberships "
+                        "WHERE tenant_id=%s AND member_ref=%s", (T, h))
+            traces = [{"reason_refs": [cur.fetchone()[0]], "high_need": True}]
+            cur.execute(
+                "INSERT INTO spine.impact_snapshots (tenant_id, card_id, "
+                "criteria_version, graph_release_ref, memberships_digest, "
+                "threshold_versions, recipient_count, inclusion_traces, "
+                "harm_correction) VALUES (%s,%s,'criteria/v1',%s,%s,'{}',1,"
+                "%s,true) RETURNING snapshot_id::text",
+                (T, card, RELEASE, b"\x00" * 32, json.dumps(traces)))
+            artifact = json.dumps({"snapshot_id": cur.fetchone()[0]})
+            cur.execute(
+                "INSERT INTO spine.approvals (tenant_id, card_id, "
+                "approver_ref, reason, rendering_hash, artifact) VALUES "
+                "(%s,%s,%s,'sorry','\\x00'::bytea,%s::jsonb) "
+                "RETURNING approval_id", (T, card, NAMED, artifact))
+            cur.execute(
+                "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, "
+                "state, owner_ref, approval_id, expiry, harm_correction) "
+                "VALUES (%s,%s,0,'notice_active','facilities-day',%s,"
+                "now() + interval '2 days',true) RETURNING notice_id::text",
+                (T, card, cur.fetchone()[0]))
+            cnotice = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.delivery_projections (tenant_id, notice_id,"
+                " recipient_ref, channel, state, accepted_at) VALUES "
+                "(%s,%s,%s,'sms','outcome_ambiguous',NULL),"
+                "(%s,%s,%s,'email','dispatched',now())",
+                (T, cnotice, h, T, cnotice, h))
+        # still live: the ambiguous row is the reconcile's, for anyone
+        self.assertEqual(derive_unreached(self.conn, tenant_id=T,
+                                          notice_id=cnotice), [])
+        resolve_notice(self.conn, tenant_id=T, notice_id=cnotice,
+                       actor_ref=NAMED, reason="the confession's window ended")
+        self.assertEqual(
+            [(row["reason"], row["high_need"]) for row in derive_unreached(
+                self.conn, tenant_id=T, notice_id=cnotice)],
+            [("outcome_unknown", True)])
+        open_restore_reach_tasks(self.conn, tenant_id=T, notice_id=cnotice)
+        self.assertEqual(self._told(cnotice),
+                         {"told_first": False,
+                          "holding": {"last_inch_open": 1}})
+
+    # ── W15 · the controls: equal at the unit's base and at its head ────
+    def test_w15_an_ORDINARY_notices_lost_row_at_its_end_opens_nothing(self):
+        """F14: the confinement. The same road, on guidance, not a confession."""
+        (p,) = self._people("ordinary-lost")
+        phone = _phone(1)
+        self._member(p, sms=phone)
+        _card, notice = self._signed_notice()
+        self._fly_ordinary(notice, Wire(lose={phone}))
+        resolve_notice(self.conn, tenant_id=T, notice_id=notice,
+                       actor_ref=NAMED, reason="the outage is over")
+        reconcile_ambiguous(self.conn, tenant_id=T, adapter=Wire(lose={phone}),
+                            now=self._since(notice) + RECONCILIATION_WINDOW)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.delivery_projections WHERE "
+                        "tenant_id=%s AND notice_id=%s AND recipient_ref=%s",
+                        (T, notice, p))
+            self.assertEqual(cur.fetchall(), [("outcome_ambiguous",)])
+        mine = [u for u in open_restore_reach_tasks(
+            self.conn, tenant_id=T, notice_id=notice)
+            if u["member_ref"] == p]
+        self.assertEqual(mine, [], "an ordinary notice's person was tasked")
+
+    def test_w15_a_LIVE_confessions_ambiguous_row_opens_nothing(self):
+        """F14: inside its window, on a confession not ended, the reconcile
+        still owns the row (W9's first half, on the sweep's read)."""
+        (u,) = self._people("live-lost")
+        phone = _phone(1)
+        _card, _notice, _event, cnotice = self._a_confession({u: (phone, None)})
+        self._fly(cnotice, Wire(lose={phone}))
+        self.assertEqual(derive_unreached(self.conn, tenant_id=T,
+                                          notice_id=cnotice), [])
+        self.assertEqual(open_restore_reach_tasks(
+            self.conn, tenant_id=T, notice_id=cnotice), [])
+        self.assertEqual(self._told(cnotice),
+                         {"told_first": False, "holding": {"unreached": 1}})
+        # the row may not stay live: a later witness's reconcile counts it
+        resolve_notice(self.conn, tenant_id=T, notice_id=cnotice,
+                       actor_ref=NAMED, reason="the confession's window ended")
+
+    def test_w15_one_task_one_seal_and_none_after_the_walk(self):
+        """F14: a channel dead before the end, the old road. Second sweep:
+        nothing new. After the resolve: no fresh task."""
+        (u,) = self._people("one-task")
+        phone = _phone(1)
+        _card, _notice, _event, cnotice = self._a_confession({u: (phone, None)})
+        self._fly(cnotice, Wire(refuse={phone}))
+        resolve_notice(self.conn, tenant_id=T, notice_id=cnotice,
+                       actor_ref=NAMED, reason="the confession's window ended")
+        first = open_restore_reach_tasks(self.conn, tenant_id=T,
+                                         notice_id=cnotice)
+        self.assertEqual([(t["reason"], t["opened"]) for t in first],
+                         [("channel_failed", True)])
+        (task,) = self._open_tasks(cnotice)
+        second = open_restore_reach_tasks(self.conn, tenant_id=T,
+                                          notice_id=cnotice)
+        self.assertEqual([t["opened"] for t in second], [False])
+        self.assertEqual(self._open_tasks(cnotice), [task])
+        self.assertEqual(len(self._staged("restore_reach.opened", "notice_id",
+                                          cnotice)), 1)
+        self._resolve(task)
+        self.assertEqual(open_restore_reach_tasks(
+            self.conn, tenant_id=T, notice_id=cnotice), [])
+        self.assertEqual(self._open_tasks(cnotice), [])
+        self.assertEqual(len(self._staged("restore_reach.opened", "notice_id",
+                                          cnotice)), 1)
+
+    def test_w15_a_person_with_NO_ATTEMPT_has_no_worker_road_to_an_end(self):
+        """The measurement of who stays held. With the SMS seam present the
+        worker's road stops here: the crash leaves every leg queued and the
+        notice `dispatching`, an end refuses that state, and the next real
+        beat drives the leg. Only `run_send` called with no SMS seam reaches
+        the shape, and the worker's dispatch organ is gated on that seam, so
+        it is no worker road: there, and on W1's seated leg, the shape stays
+        what it was."""
+        class Died(Exception):
+            pass
+
+        (p,) = self._people("no-attempt")
+        phone = _phone(7)
+        _card, _notice, _event, cnotice = self._a_confession({p: (phone, None)})
+        with mock.patch.object(send_mod, "_drive_queued", side_effect=Died):
+            with self.assertRaises(Died):
+                self._fly(cnotice, Wire())
+        self.assertEqual(self._shape(cnotice), [("sms", "queued", 0)])
+        with self.assertRaises(ValueError):
+            resolve_notice(self.conn, tenant_id=T, notice_id=cnotice,
+                           actor_ref=NAMED, reason="ended")
+        good = Wire()
+        self._beat(adapter=good)
+        self.assertEqual(self._shape(cnotice), [("sms", "gateway_accepted", 1)])
+        self.assertEqual(self._told(cnotice),
+                         {"told_first": True, "holding": {}})
+        # not a worker road: no SMS seam at all
+        (q,) = self._people("no-seam")
+        card, _notice, direct, _m = self._reopened_confession(
+            {q: (_phone(7), None)})
+        self._beat()
+        self.assertEqual(self._shape(direct), [],
+                         "a beat with no SMS seam dispatched")
+        self._fly(direct, None)
+        self.assertEqual(self._shape(direct), [("sms", "queued", 0)])
+        self._served_end(direct)
+        self.assertEqual(self._shape(direct),
+                         [("sms", "endpoint_suppressed", 0)])
+        held = {"swept": [],
+                "record": {"told_first": False, "holding": {"never_sent": 1}},
+                "holds": [("never_sent", 1)]}
+        self.assertEqual(self._end_state(card, direct), held)
+        # W1's seat: no SMS endpoint, a seated queued email leg
+        (s,) = self._people("seated")
+        _card, _notice, _event, seated = self._a_confession({s: (None, None)})
+        self._fly(seated, Wire())
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.delivery_projections (tenant_id, "
+                "notice_id, recipient_ref, channel, state) "
+                "VALUES (%s,%s,%s,'email','queued')", (T, seated, s))
+        resolve_notice(self.conn, tenant_id=T, notice_id=seated,
+                       actor_ref=NAMED, reason="the confession's window ended")
+        self.assertEqual(self._told(seated),
+                         {"told_first": False, "holding": {"never_sent": 1}})
+        self.assertEqual(
+            [t["reason"] for t in open_restore_reach_tasks(
+                self.conn, tenant_id=T, notice_id=seated)],
+            ["endpoint_suppressed"],
+            "their SMS leg's no_endpoint is the suppression that survives")
+
+    # ── W16 · a release is scoped to THIS confession (F15) ──────────────
+    def _closed(self, notice, refs):
+        """A named human closes the tasks on `notice` of `refs`, and only
+        theirs (the guidance reached the whole hall)."""
+        open_restore_reach_tasks(self.conn, tenant_id=T, notice_id=notice)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT task_id::text FROM spine.restore_reach_tasks "
+                        "WHERE tenant_id=%s AND notice_id=%s AND "
+                        "member_ref = ANY(%s) AND resolved_at IS NULL",
+                        (T, notice, refs))
+            tasks = [t for (t,) in cur.fetchall()]
+        self.assertEqual(len(tasks), len(refs))
+        for task in tasks:
+            self._resolve(task)
+
+    def test_w16_a_walk_on_ANOTHER_notice_never_tells_them_first(self):
+        """The guidance fails at the wire, the sweep tasks the person, a
+        named human closes THAT task; the confession to them fails too."""
+        (p,) = self._people("other-walk")
+        phone = _phone(1)
+        card, notice, cnotice, _m = self._reopened_confession(
+            {p: (phone, None)}, ordinary=Wire(refuse={phone}))
+        self._closed(notice, [p])
+        self._fly(cnotice, Wire(refuse={phone}))
+        self.assertEqual(self._told(cnotice),
+                         {"told_first": False, "holding": {"unreached": 1}},
+                         "another notice's walk released this confession")
+        self._served_end(cnotice)
+        self.assertEqual(self._end_state(card, cnotice), {
+            "swept": [("channel_failed", True)],
+            "record": {"told_first": False, "holding": {"last_inch_open": 1}},
+            "holds": [("last_inch_open", 1)]})
+
+    def test_w16_reached_and_walked_on_the_CORRECTED_notice_count_for_nothing(
+            self):
+        """One person reached on the guidance, one walked on it; the
+        confession reaches neither."""
+        p, q = self._people("reached-there", "walked-there")
+        phone = _phone(1)
+        card, notice, cnotice, _m = self._reopened_confession(
+            {p: (phone, None), q: (None, None)})
+        self._closed(notice, [q])
+        self._fly(cnotice, Wire(refuse={phone}))
+        self.assertEqual(self._told(cnotice),
+                         {"told_first": False, "holding": {"unreached": 2}},
+                         "another notice's reach or task released this "
+                         "confession")
+        self._served_end(cnotice)
+        fold_staging(self.conn, tenant_id=T)
+        self.assertEqual(
+            [(h["reason"], h["people"]) for h in correction_holds(
+                self.conn, tenant_id=T, card_id=card)[1]
+             if h["notice_id"] == cnotice], [("unreached", 2)])
+        self.assertEqual(sorted(
+            t["reason"] for t in open_restore_reach_tasks(
+                self.conn, tenant_id=T, notice_id=cnotice)),
+            ["channel_failed", "endpoint_suppressed"])
+
 
 class TheFenceRuleAlone(unittest.TestCase):
     """W10 (no database): F6's unknown-route rule on its own. A public
@@ -998,6 +1591,46 @@ class TheFenceRuleAlone(unittest.TestCase):
         served = [k for k, gated in _route_table(served_app) if not gated]
         self.assertTrue(served)
         self.assertEqual(_unclassified(served, known), [])
+
+    def test_w17_only_REQUIRE_OPERATOR_gates_however_deep_it_sits(self):
+        """F6's other half. A route behind any other dependency is PUBLIC
+        and named unclassified; a nested `require_operator` and a
+        router-level guard read gated, by the same walk."""
+        from fastapi import APIRouter, Depends, FastAPI
+
+        from packages.spine.api.session import require_operator
+
+        def some_other_guard():
+            return None
+
+        def a_guard_over_the_operator(operator=Depends(require_operator)):
+            return operator
+
+        app = FastAPI()
+
+        @app.get("/hr2-other-guard")
+        def other_guard(guard=Depends(some_other_guard)):
+            return {}
+
+        @app.get("/hr2-nested-guard")
+        def nested_guard(guard=Depends(a_guard_over_the_operator)):
+            return {}
+
+        router = APIRouter(dependencies=[Depends(require_operator)])
+
+        @router.get("/hr2-router-guard")
+        def router_guard():
+            return {}
+
+        app.include_router(router)
+        table = _route_table(app)
+        self.assertIn(("GET /hr2-other-guard", False), table)
+        self.assertIn(("GET /hr2-nested-guard", True), table)
+        self.assertIn(("GET /hr2-router-guard", True), table)
+        public = [k for k, gated in table if not gated]
+        self.assertIn("GET /hr2-other-guard", _unclassified(
+            public, ConfessionToldFirst.PUBLIC),
+            "a route behind another guard escaped the unknown-route rule (F6)")
 
 
 if __name__ == "__main__":
