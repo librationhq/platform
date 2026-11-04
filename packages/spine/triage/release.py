@@ -301,8 +301,8 @@ def record_contact_attempt(conn, *, tenant_id: str, card_id: str,
                     "with no report behind it. This card is none of them. "
                     "It holds no report and no appeal, or its report came "
                     "from another channel. Or its page showed a better door. "
-                    "Once a page has shown a better door, no further attempt "
-                    "is recorded here.")
+                    "Once a page has shown a better door, no further "
+                    "attempt is recorded here.")
             state = row[0]
             if state not in ("engaged", "contact_attempted"):
                 raise ValueError(

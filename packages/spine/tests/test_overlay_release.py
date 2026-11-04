@@ -2817,7 +2817,7 @@ class BareAppealCardEndsByANamedHumansOwnAttempt(unittest.TestCase):
     def test_W_BA_1_NO_SEAT_no_contact_fabricates_no_page_and_no_session_moves_nothing(self):
         """W-BA-1 — no seat. Failure mode: a campus with no on-call contact
         gets a fabricated page or loses the card; an unsigned caller moves
-        it. Legs: the episode reads `unconfigured_contact` (door 4695's A2),
+        it. Legs: the episode reads `unconfigured_contact` (pass 1b's comment),
         no page; attempt, confirmation and not-campus each 401, nothing
         staged; the card heads the appeals list. Then a named seat's attempt
         still moves it: no contact is no reason to shut the act."""
@@ -2961,7 +2961,7 @@ class BareAppealCardEndsByANamedHumansOwnAttempt(unittest.TestCase):
         self.assertEqual(self._pages(card), ["fictional-bae-oncall"])
 
     def test_W_BA_6_two_people_the_same_words_share_ONE_card_and_each_appeal_is_ANSWERED_alone(self):
-        """W-BA-6 — door 5050 A6's interim, kept. Failure mode: a second person
+        """W-BA-6 — the hand's interim on the same words, kept. Failure mode: a second person
         with the same words gets a second card or page while the hold is
         live, or one answer answers both. Legs: the second joins the one
         card, one episode, one page; one attempt and confirmation moves it;
