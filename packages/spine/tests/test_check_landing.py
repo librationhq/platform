@@ -1957,9 +1957,10 @@ class TheTrailCheck(unittest.TestCase):
             # The whole printed output, which one reader reads as one thing.
             self.assertNotIn("below the founder. Cure it in the pull request.", r.stdout)
             self.assertNotIn("does not judge", r.stdout)
-            self.assertIn({"base": "What this refusal names in the tree at the base is "
+            self.assertIn({"base": "What only the tree at the base holds is "
                                    "not the branch's to cure, and a human looks.",
-                           "head": "Otherwise, cure it in the pull request."}[end], r.stdout)
+                           "head": "What the pull request can change, cure it in the "
+                                   "pull request."}[end], r.stdout)
 
         mode = "100644"
         for name, first, second in (
