@@ -37,7 +37,7 @@ writes nothing.
 | ⑥ the stranger | **BEAT 3** folds and anchors · `GET …/export` · `verifier/verify_libration_export.py` | worker · named human · ANOTHER PROCESS |
 
 **THE SEAM, NAMED.** `worker.beat(conn, *, …)` takes the mind as its
-`understanding` argument, a `worker.Understanding` namedtuple, and the
+understanding argument, a `worker.Understanding` namedtuple, and the
 worker hands `understanding.call` to the real pipeline
 (`walk.understand_and_route` → `run_pipeline`). This module's `_beat` builds
 that bundle in the form it took from journey 1's `_beat`. Its answers are the
