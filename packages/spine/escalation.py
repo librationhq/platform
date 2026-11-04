@@ -209,6 +209,12 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
     # Excluded by its appeal, not by the missing report: this module's
     # witnesses build their waiting cards bare. The appeal's own aging is
     # `appeal.py`'s owed clock.
+    # (2026-11-04, bare-appeal-end, the hand's decision on door 7147's B1:
+    # ~~"and no named human can"~~ — false of a calm appeal's card when it was
+    # written, since a seat's not-campus closes one, and false of a danger
+    # appeal's card now, after a named human's attempt and confirmation. The
+    # exclusion stands: no organ moves either off `received`, so this clock
+    # would still re-open its task after every answer.)
     with conn.cursor() as cur:
         cur.execute(
             "SELECT c.card_id, c.base, c.created_at FROM spine.cards c "
