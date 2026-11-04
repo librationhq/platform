@@ -16,6 +16,127 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-11-04 · A NEW END-TO-END TEST REFUSES JOURNEY THREE'S FORGED
+> APPROVALS: EACH OF TWO LIVE SESSIONS SEALS ITS OWN SEAT, AND A CONFESSION
+> WITH NO SESSION IS REFUSED AND LEAVES THE ORDINARY TABLES AS THEY WERE
+> (J3-STALE).** WHAT IT IS, IN THE HAND'S WORDS. A new test module,
+> `packages/spine/tests/test_journey_3_failure_stale_approvals.py`, is the
+> witness that row G-J3-f of the capability ledger owed at this unit's base:
+> measured there, it goes red under both sabotages an earlier door made of
+> journey three, D1, where the approve route seals a fixed name as approver,
+> and D2, where the confession route loses its session guard. It borrows the
+> living loop's campus, sign-in, stub model and local authority, and calls no
+> organ after that fixture: people act through routes alone, and the machine
+> through beats alone. Leg A signs two seeded seats in and holds both
+> sessions. It approves one card's draft with the earlier session after the
+> other seat has signed in, and a second card's draft with the later session.
+> Around the first approval a snapshot must see `spine.notices` change at an
+> equal row count, so a snapshot that kept row counts alone would fail. Leg B
+> sends a cookieless confession with a body the route accepts. The route must
+> refuse it as unauthorized, and no table may differ between a snapshot just
+> before and just after the call, each snapshot reading a row count and an md5
+> of the rows of every ordinary table of every non-system schema. The same
+> body from the other seat must succeed, name the correction's human as
+> approver and the posting seat as authorizer in its response, and change
+> notices, approvals, staging and the outbox under the same snapshot. Leg C
+> has one beat fold and anchor, checks that a cookieless export is refused as
+> unauthorized, and has the published verifier, in its own process with the
+> certificate authority and the head pinned, verify both cards. From the
+> verified events it compares each card's sealed approvers against the seat
+> that acted, as sorted lists, so a duplicated event fails. The unit also
+> gives `ARCHITECTURE_MAP.md` the module's row, as `tools/archmap.py` writes
+> it, and adds this manifest. A later text cure changed the last line of the
+> module's docstring and the words of one comment, and no executable line:
+> with every docstring stripped, the module parses to the tree its last
+> review's doors read. WHAT IT DOES NOT DO, IN THE HAND'S WORDS. It changes no
+> product code, migration, setting, contract digest or register entry, and
+> edits no existing test; it does not edit the capability ledger, so this
+> landing moves no word of its row G-J3-f, which at the unit's base says this
+> witness is owed: moving that row is a separate change; it cannot tell two
+> shapes from the session's own handle, as its docstring says: a handle the
+> request's own guard stores in process state and the same request reads back
+> while requests are served one at a time, and a handle that follows this one
+> sequence by its order, the n-th approval sealing the n-th sign-in; its
+> snapshots do not see sequence values, materialized views, large objects,
+> advisory locks, server settings, the system catalogs, a write that arrives
+> after the route's response, or anything outside the class's database; it
+> reads the confession's authorizing seat from the route's response alone, and
+> asserts nothing about a durable record of that seat; it tests the cookieless
+> call and not a forged cookie, and it measures no real model and no wire or
+> mail adapter; its citations of other files give line numbers read at the
+> unit's base, as the last line of its docstring says, and they keep those
+> numbers when a later change moves the lines they name, so a reader following
+> one opens that commit; it leaves out, by name in its docstring, an approval
+> bound to an authenticated reviewed artifact, the revocation matrix, the
+> expiry fence, the sealed-expiry question and the ride-back approval route.
+> THE CHECKER MOVES, IN THE HAND'S WORDS. None: no existing test, gate,
+> checker or contract digest moves. The unit adds one witness, and the map
+> gains that witness's row. Its bypass doors were charged to say in writing
+> whether a check weakens; the one that read the doored head said none does,
+> and found no bypass its brief classes as blocking. THE NUMBERS. The branch
+> `claude/j3s-cure-7163` at `60b4fba78` is 8 commits over `7d9185ace`: 3
+> files, +782 −1. It adds no migration, so 0133 (K1-NATIVE-REFUSAL #347) stays
+> main's last; the comment-stripped ENABLE ALWAYS anchor is 112 (main's,
+> unmoved) and the ENABLE ROW LEVEL SECURITY anchor 64, each measured over the
+> merged corpus by the tree's own stripper; of the 14 files
+> `tools/stranger_sources.json` binds, it touches none (ruling 123); the
+> witnesses it adds: 1 `def test_` in module
+> `packages/spine/tests/test_journey_3_failure_stale_approvals.py` (1 of the
+> module's 1); it leaves the stranger-source contract and the capability
+> ledger as main has them; it moves no sealed path. A MERGED STATE. This
+> landing is main at its base merged with `claude/j3s-cure-7163` at
+> `60b4fba78`: 2 files at the tip's blob, 0 clean merges carrying both sides'
+> patches, and 1 resolved file: `ARCHITECTURE_MAP.md`, main's side, then
+> regenerated by the tree's own `tools/archmap.py`; 1 row(s) the unit added
+> kept. THE MERGE, IN THE HAND'S WORDS. The map is resolved by one rule, which
+> holds whichever units land ahead of this one and whichever way the file
+> merges, clean or through a conflict: the engine takes the other side's map
+> and regenerates it by the merged tree's own tool, which keeps the module's
+> row with the other side's rows, and it refuses a regenerated map that has
+> lost a row the tip added. This paragraph says nothing of what the other side
+> has changed. The engine's own lines, generated at each dry, say how many
+> files stand at the tip's blob and which file the row resolves. The gate's
+> shards are dealt from the test modules on disk, so this module joins a shard
+> and other modules may move between shards. THE DOORS. 3 carried door reports
+> read it, of the 14 door reports the hand saved and this manifest names as of
+> this commit (a report written after this commit, such as the CI door's
+> review of this pull request, is not counted); of the carried, 1 ending
+> REFUSED and 2 ending SAFE; `DOOR-J3-STALE-witness-bypass-r2-6843.md`,
+> `DOOR-J3-STALE-review-bypass-r2-6869.md` and
+> `DOOR-J3-STALE-review-precheck-r3-6887.md`, not carried, end REFUSED and are
+> not quoted; a held door report's ending is given only where it is REFUSED,
+> the one test made of its last line; `DOOR-J3-STALE-witness-bypass-6813.md`
+> ends REFUSED with no `**B<n>.` or `**B<n> — <words>.` heading, retold by
+> heading and last line. Door 6813, its first read,
+> `DOOR-J3-STALE-witness-bypass-6813.md`, which opens "6813 — DOOR (bypass
+> vantage), w-j3-stale-approvals at 7be346692: INCOMPLETE — no test could run
+> under the load rule before the mandatory stop": REFUSED, and it holds no
+> `**B<n>.` or `**B<n> — <words>.` heading for the engine to quote. The
+> signing door's report, the basis's checker, and the final maker's are
+> carried in this commit under `evidence/doors/j3-stale-2026-11-04/` and
+> `evidence/makers/j3-stale-2026-11-04/`; the records lane carries 5 reports
+> of the 20 other reports the hand saved and this manifest names as of this
+> commit in 1 pull request after this one (ruling 279), and
+> `M-J3-STALE-witness-6803-report.md`,
+> `DOOR-J3-STALE-witness-precheck-6811.md`,
+> `DOOR-J3-STALE-witness-ordinary-6812.md`,
+> `DOOR-J3-STALE-witness-precheck-r2-6835.md`,
+> `DOOR-J3-STALE-witness-ordinary-r2-6842.md`,
+> `DOOR-J3-STALE-witness-bypass-r2-6843.md`,
+> `M-J3-STALE-review-r2-6850-report.md`,
+> `DOOR-J3-STALE-review-precheck-r2-6861.md`,
+> `DOOR-J3-STALE-review-ordinary-r2-6868.md`,
+> `DOOR-J3-STALE-review-bypass-r2-6869.md`,
+> `M-J3-STALE-review-r3-6877-report.md`,
+> `DOOR-J3-STALE-review-precheck-r3-6887.md`,
+> `M-J3-STALE-review-r4-6891-report.md`,
+> `DOOR-J3-STALE-review-precheck-r4-6896.md` and
+> `DOOR-J3-STALE-review-bypass-r4-6904.md` are not carried. WHAT DOES NOT
+> CHANGE, IN THE HAND'S WORDS, THEN AS MEASURED. No route, organ, table or
+> existing test changes: the product behaves as it did before this landing. It
+> moves no sealed path, no migration, no stranger-source binding and no
+> capability-ledger row.
+
 > **⟢ 2026-11-04 · A REHEARSAL WALKS A HAND-OFF NOBODY ACKNOWLEDGES PAST ITS
 > OWN ACK CLOCK IN REAL TIME, THROUGH THE PAGE, THE REDIRECT AND THE NAMED
 > ANSWERS (J2-UNAVAILABLE).** WHAT IT IS, IN THE HAND'S WORDS. One new test
