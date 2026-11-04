@@ -88,7 +88,7 @@ and stand-ins this file hands the product:
 - the stub mind, `worker.beat`'s `understanding` argument on the first beat
   only, with a fake prompt builder, the model name `stub-model` and the
   taxonomy release `issue-taxonomy/v0` (the worker's own assembly reads the
-  release in force instead, `packages/spine/worker.py:2129`);
+  release in force instead, `packages/spine/worker.py`'s `_ingredients`);
 - the mind's fixed `"business_hours"` window;
 - a `DbProviderHealth` the test builds over its own connection factory,
   which logs in as `ac1_story_health`;
