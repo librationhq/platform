@@ -3,6 +3,61 @@
 Operational SQLite history, not a spine proof or health verdict. Only a typed
 fictional local receiver exists. Deployment, supervision, durable host storage
 and any real recipient remain unconfigured. See infra/BEAT_WATCH.md.
+
+THE STOPPED-BEAT ALARM (0135). In `fictional_local` mode, enabled, the observer
+also raises the stop to the campus's on-call seat through the page lane, from
+its own process and never inside the worker's `beat`:
+  * the page: while its open episode's current reason is one of
+    STOPPED_REASONS, each observation calls `paging.page_stopped_beat` on its
+    own write connection; one page per episode (the schema's unique), so a
+    restart or a repeat never pages one stop twice. Any hour.
+  * the road out: page delivery runs as an organ inside `beat`, so a page
+    written while beats are stopped would wait for a beat that never comes.
+    So, while that episode's reason stands, each observation also runs one
+    `page_delivery.beat` pass itself, over `FictionalSmsSeam`. That pass is
+    the worker's own delivery, unchanged: its gates, its crash contract, its
+    one-try unique and its one call to the wire inside `_attempt`. This
+    module adds no second road to the wire. A worker that resumes mid-pass
+    sends each page once. While beats are stopped this pass delivers EVERY
+    page of the campus that is due, not only the alarm's. It stops running
+    when the episode recovers; recovery writes no page and acknowledges
+    nothing: a named human acknowledges, by the console's route.
+  * the observer's own mark: each observation it can write stamps
+    `spine.tenants.observer_looked_at` and a look-again deadline from its own
+    policy; past that deadline the worker's page organ pages `observer_silent`.
+    A run that ends on its own clears its deadline. SIGTERM and SIGKILL end
+    the process with no such clearing, so the deadline lapses.
+WHAT ENDS THE RUN AND WHAT DOES NOT: every failure of the page lane (the import,
+the connection, the mark, the writer, the pass) is journaled by its type in an
+`alarm` event, claims nothing and is tried again on the next observation; the
+observations and the fictional receiver messages carry on. A journal failure
+still exits 3 and an invalid port outcome still exits 5. A refused mark also
+stops that observation's page: one session, in order.
+KNOWN LIMITS, stated so a reader does not infer more:
+  * under either send-freeze switch the alarm's page is a page: it is written
+    and held by name at `_attempt`, nothing reaches the wire, and so a stopped
+    worker wakes no one while a switch stands. Whether an alarm should ride a
+    channel the send freeze does not govern is the founder's question, not
+    this module's (ARCHITECTURE.md §8.1's kill-switch-state alarm is unbuilt).
+  * the alarm's `page.sent` and `page.delivery_attempted` seals are card-free
+    (`scope: system`). Measured: once folded, a card export of that campus verifies
+    RED at the verifier's coverage layer, as a campus with a delivered
+    fold-quarantine page already does at the base; a campus with nothing card-free
+    verifies GREEN. So the alarm adds that RED to any campus whose beats stop. The
+    seals stay; the cure is the proof-tenant-checkpoint unit's.
+  * observer and worker dead together wake no one. So does an observer that has
+    never run, and one whose run ended on its own and was not restarted.
+  * the database unreachable: no mark, no page and no pass can be written;
+    the journal and the fictional receiver message are the only record.
+  * a beat that completes with failed organs still stamps completion, so no
+    episode opens; completion is never health, and an organ that fails every
+    beat reaches no one from here.
+  * the page's other clock waits too: the stale arm (`page.stale_escalated`) is
+    an organ of `beat`, so a passed ack deadline seals nothing while beats stop.
+  * `fictional_local`, enabled, now needs a role that can write; a read-only
+    role keeps observing and journals each refused write. `observation_only`
+    stays read-only.
+  * every wire here is a fake; an accepted send means the fake took it.
 """
 from __future__ import annotations
 
@@ -24,9 +79,15 @@ from uuid import UUID, uuid4
 
 import psycopg
 from packages.spine.tenancy import assert_session_tenant
-from .alert_port import FictionalLocalPort, canonical, payload_digest
+from .alert_port import FictionalLocalPort, FictionalSmsSeam, canonical, payload_digest
 
 SCHEMA = 1
+#: The episode reasons that mean beats have stopped, and so page the seat.
+#: `source_observation_unavailable` is excluded: the page lane lives in the
+#: database the observer cannot reach. No other reason is added.
+STOPPED_REASONS = frozenset({'no_completed_beat_recorded',
+                             'unchanged_completion_with_clock_uncertainty',
+                             'no_first_completion_observed'})
 
 
 class Refusal(Exception):
@@ -233,7 +294,7 @@ def initialize(config):
 
 
 def materialize(identity, events):
-    runs, observations, episodes, messages, attempts = [], [], [], [], []
+    runs, observations, episodes, messages, attempts, alarms = [], [], [], [], [], []
     by_episode, by_message, by_attempt = {}, {}, {}
     last_good = None
     last_recorded = None
@@ -272,6 +333,9 @@ def materialize(identity, events):
             by_attempt[data['attempt_id']] = data
         elif kind == 'attempt_result':
             by_attempt[data['attempt_id']].update(data)
+        elif kind == 'alarm':
+            data['sequence'] = event['sequence']
+            alarms.append(data)
     for message in messages:
         relevant = [a for a in attempts if a['message_id'] == message['message_id']]
         accepted = next((a for a in relevant if a['outcome'] == 'accepted'), None)
@@ -295,13 +359,14 @@ def materialize(identity, events):
                 message['status'] = 'blocked_on_receiver_identity_change'
     return dict(schema_version=SCHEMA, artifact_kind='operational_observer_history', identity=identity,
                 runs=runs, observations=observations, episodes=episodes, messages=messages,
-                attempts=attempts, last_good_sample=last_good, last_recorded_sample=last_recorded, events=events,
+                attempts=attempts, alarms=alarms, last_good_sample=last_good, last_recorded_sample=last_recorded, events=events,
                 source_condition=observations[-1]['decision']['condition'] if observations else 'not_observed',
                 alerting_state=('unconfigured' if not runs or runs[-1]['config']['mode'] == 'observation_only'
                                 else 'disabled' if not runs[-1]['config']['enabled'] else 'fictional_boundary_only'),
                 limits=['historical_records_do_not_prove_observer_present', 'configured_generation_not_measured_worker_identity',
                         'no_real_adapter_or_human_reach', 'no_health_verdict_or_spine_proof',
-                        'host_storage_and_supervision_unverified', 'no_exactly_once_external_claim'])
+                        'host_storage_and_supervision_unverified', 'no_exactly_once_external_claim',
+                        'alarm_page_held_while_a_send_freeze_stands', 'observer_and_worker_dead_together_wake_no_one'])
 
 
 class ReadDeadlineConnection(psycopg.Connection):
@@ -452,6 +517,84 @@ def evaluate(config, sample, timing, episode=None):
     return decision, state
 
 
+def write_connection(config, dsn):
+    """The observer's own idle autocommit connection for its writes: the
+    mark, the alarm's page and the delivery pass. The role the DSN names
+    (the worker's own); no new grant. The probe above stays read-only."""
+    options = (f'-c statement_timeout={math.ceil(config.policy.statement_timeout_seconds * 1000)} '
+               f'-c app.tenant_id={config.tenant_id}')
+    conn = ReadDeadlineConnection.connect(dsn, autocommit=True, hostaddr=source_connection(dsn),
+                                          connect_timeout=config.policy.connect_timeout_seconds,
+                                          options=options)
+    conn.io_seconds = config.policy.statement_timeout_seconds + config.policy.io_timeout_seconds
+    return conn
+
+
+def look_again_seconds(policy):
+    """The deadline the observer sets itself: the stale bound it holds the
+    worker to, plus one poll and one observation's own bounded waits."""
+    return (policy.stale_seconds + policy.poll_seconds + policy.connect_timeout_seconds
+            + policy.statement_timeout_seconds + policy.io_timeout_seconds)
+
+
+def alarm(journal, config, run_id, dsn, wire):
+    """After an observation: stamp the mark; while the open episode's current
+    reason is a stopped beat, write its page and run one delivery pass.
+    Journals what it did (counts and names only) whenever an episode is
+    stopped or a write failed. Everything the lane can raise stays inside the
+    record: the watching outlives the lane it reports through."""
+    if config.mode != 'fictional_local' or not config.enabled:
+        return
+    view = journal.export()
+    if view['observations'][-1]['sample']['outcome'] != 'read':
+        return  # nothing to write to: the page lane lives in that database
+    episode = next((e for e in view['episodes'] if e['state'] == 'open'), None)
+    stopped = episode is not None and episode['reason_history'][-1] in STOPPED_REASONS
+    record = dict(run_id=run_id, episode_id=episode['episode_id'] if stopped else None,
+                  reason=episode['reason_history'][-1] if stopped else None,
+                  mark='failed', page=None, delivery=None, failure=None)
+    try:
+        # ponytail: a function-level import, as worker.py does for this same
+        # lane: an observer that dies with the lane it reports through is not
+        # independent, so even a lane that cannot import is only a journal row.
+        from packages.spine import page_delivery, paging
+        with write_connection(config, dsn) as conn:
+            with conn.cursor() as cur:
+                assert_session_tenant(cur, config.tenant_id)
+                cur.execute('UPDATE spine.tenants SET observer_run_id = %s, observer_looked_at = now(), '
+                            'observer_look_again_by = now() + make_interval(secs => %s) '
+                            'WHERE tenant_id = %s',
+                            (run_id, look_again_seconds(config.policy), config.tenant_id))
+            record['mark'] = 'stamped'
+            if stopped:
+                page = paging.page_stopped_beat(conn, tenant_id=config.tenant_id,
+                                                episode_id=episode['episode_id'],
+                                                reason=record['reason'], opened_at=episode['opened_at'])
+                record['page'] = ('written' if page.get('stopped_beat_pages') == 1 else
+                                  'exists' if 'stopped_beat_pages' in page else
+                                  'unconfigured: ' + page['unconfigured'])
+                record['delivery'] = page_delivery.beat(conn, tenant_id=config.tenant_id, wire=wire)
+    except Exception as exc:  # noqa: BLE001 — by type only, never its text; tried again next look
+        record['failure'] = type(exc).__name__
+    if record['failure'] and stopped and record['page'] is None:
+        record['page'] = 'failed'
+    if stopped or record['failure']:
+        journal.append([('alarm', record)])
+
+
+def end_mark(config, run_id, dsn):
+    """A run that ends on its own clears its deadline: a declared stop, not
+    a silence. Best effort; a failure leaves the deadline to lapse."""
+    if config.mode != 'fictional_local' or not config.enabled:
+        return
+    try:
+        with write_connection(config, dsn) as conn:
+            conn.execute('UPDATE spine.tenants SET observer_look_again_by = NULL '
+                         'WHERE tenant_id = %s AND observer_run_id = %s', (config.tenant_id, run_id))
+    except psycopg.Error:
+        pass
+
+
 def message_event(config, episode, kind, sample, reason):
     message_id = str(uuid4())
     payload = dict(message_id=message_id, episode_id=episode['episode_id'], kind=kind,
@@ -543,6 +686,7 @@ def run(config, *, samples=None, budget=None, dsn=None):
                           ever_recorded=ever_recorded)
             port = (FictionalLocalPort(config.socket_path, config.receiver_id, config.policy.io_timeout_seconds)
                     if config.mode == 'fictional_local' else None)
+            wire = FictionalSmsSeam(port) if port is not None else None
             # Restart never mints extra attempts or retries immediately in a loop.
             next_due = {m['message_id']: time.monotonic() + m['retry_seconds'] for m in prior['messages']}
             start, count = time.monotonic(), 0
@@ -550,12 +694,14 @@ def run(config, *, samples=None, budget=None, dsn=None):
                 sample = probe(config, dsn)
                 timing = record_observation(journal, config, run_id, sample, timing)
                 dispatch_pending(journal, config, run_id, port, next_due)
+                alarm(journal, config, run_id, dsn, wire)
                 count += 1
                 if samples is not None and count >= samples:
                     break
                 remaining = math.inf if budget is None else budget - (time.monotonic() - start)
                 if remaining > 0:
                     time.sleep(min(config.policy.poll_seconds, remaining))
+            end_mark(config, run_id, dsn)
             journal.append([('run_end', dict(run_id=run_id, ended_at=utc_now()))])
         finally:
             journal.close()

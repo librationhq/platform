@@ -522,3 +522,27 @@ describe('W-1 — a LIST detail is no sentence, never "[object Object]"', () => 
       expect(said).not.toContain('[object Object]')
     })
 })
+
+describe('the stopped-beat alarm\'s two page subjects (0135) — DRAFT labels', () => {
+  it('renders stopped_beat and observer_silent by their DRAFT labels, and '
+     + 'every older subject raw', async () => {
+    const { container } = await withDispatch(lane({
+      pages: [
+        page({ page_id: 'cccccccc-0000-4000-8000-000000000011',
+               subject_kind: 'stopped_beat', card_id: null }),
+        page({ page_id: 'cccccccc-0000-4000-8000-000000000012',
+               subject_kind: 'observer_silent', card_id: null }),
+        page(),
+      ],
+    }))
+    await waitFor(() => expect(container.querySelectorAll('.escwho').length)
+      .toBeGreaterThanOrEqual(3))
+    const said = Array.from(container.querySelectorAll('.escwho'))
+      .map((el) => el.textContent)
+    expect(said).toContain('stopped beat: no worker beat recorded')
+    expect(said).toContain('observer silent: the beat observer stopped looking')
+    expect(said).toContain('escalation_task')
+    expect(said).not.toContain('stopped_beat')
+    expect(said).not.toContain('observer_silent')
+  })
+})

@@ -632,6 +632,13 @@ function AssignAct(
   )
 }
 
+// DRAFT (A6): operator labels for the two page subjects 0135 adds, unseated
+// and listed for seating; every other subject still renders raw.
+const KIND_DRAFT: Record<string, string> = {
+  stopped_beat: 'stopped beat: no worker beat recorded',
+  observer_silent: 'observer silent: the beat observer stopped looking',
+}
+
 /** One unanswered page. Ordinary is quiet ink; STALE — the sweep's own
  *  `stale_sealed_at` mark, a page whose ack clock ran out unanswered —
  *  earns the amber attention register (§2.3/§7.3: attention, never alarm;
@@ -650,7 +657,7 @@ function PageRow(
       </div>
       {/* the breach class — the machine's own word, raw in the mono voice
           (no lexicon registry sweeps it; the header carries the check). */}
-      <div className="escwho">{p.subject_kind}</div>
+      <div className="escwho">{KIND_DRAFT[p.subject_kind] ?? p.subject_kind}</div>
       <div className="escmeta">
         <span className="mono">{p.subject_id}</span>
         {p.card_id && (

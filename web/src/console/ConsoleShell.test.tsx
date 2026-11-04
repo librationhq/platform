@@ -1156,3 +1156,143 @@ describe('PR-34 gated read context lifetime', () => {
     window.history.replaceState({}, '', '/')
   })
 })
+
+describe('the stopped-beat alarm (0135) — a DRAFT sentence from the page row, '
+         + 'never from an age', () => {
+  const posture = {
+    sends_open: true, thrown_by: null, reason: null,
+    last_beat_at: new Date(Date.now() - 3 * 86400000).toISOString(),
+  }
+  async function withAlarm(alarm: unknown) {
+    mockConsole({ posture })
+    const spy = vi.mocked(globalThis.fetch)
+    const base = spy.getMockImplementation()!
+    spy.mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input
+        : input instanceof URL ? input.href : input.url
+      return url.includes('/beat-alarm')
+        ? Promise.resolve(jsonResponse(alarm))
+        : base(input, init)
+    })
+    return at('/console')
+  }
+  const alarm = (over: Record<string, unknown> = {}) => ({
+    page_id: 'cccccccc-0000-4000-8000-000000000021',
+    raised_at: new Date(Date.now() - 4 * 60000).toISOString(),
+    delivery: 'handed_to_wire', seat_ref: 'alarm-oncall',
+    acknowledged_by: null, acknowledged_at: null,
+    observer_looked_at: new Date(Date.now() - 60000).toISOString(),
+    ...over,
+  })
+  async function said(key: string) {
+    return waitFor(() => {
+      const el = screen.getByText(key).closest('.kv')
+      expect(el).toBeTruthy()
+      return el!.querySelector('.v')!
+    })
+  }
+
+  it('says raised, handed to the wire for the seat, not yet acknowledged, '
+     + 'and the observer\'s last look', async () => {
+    await withAlarm(alarm())
+    const v = await said('Beat alarm')
+    expect(v.textContent).toBe('Stopped-beat page raised 4m ago; handed to '
+      + 'the wire for seat alarm-oncall; not yet acknowledged.')
+    expect(v.className).not.toContain('seal')
+    expect((await said('Observer looked')).textContent).toBe('1m ago')
+  })
+
+  it('says HELD BY THE SEND FREEZE, and who acknowledged', async () => {
+    await withAlarm(alarm({ delivery: 'held_by_send_freeze', seat_ref: null,
+                            acknowledged_by: 'dean-rivera' }))
+    expect((await said('Beat alarm')).textContent).toBe('Stopped-beat page '
+      + 'raised 4m ago; held by the send freeze; acknowledged by dean-rivera.')
+  })
+
+  it('says NO SEAT IS SET when the roster is empty', async () => {
+    await withAlarm(alarm({ delivery: 'no_seat_set', seat_ref: null }))
+    expect((await said('Beat alarm')).textContent).toContain(
+      'not sent: no on-call seat is set')
+  })
+
+  it('names the standing page\'s no-seam reason in its own words', async () => {
+    await withAlarm(alarm({ delivery: 'not_yet_delivered', seat_ref: null }))
+    expect((await said('Beat alarm')).textContent).toContain(
+      'not sent yet: no delivery pass has reached it, or no seam is set')
+  })
+
+  // D17: "no alarm row" must only ever mean the read answered. The sibling
+  // `Sends` row's form, in the same two cases its own tests name.
+  async function withFailedAlarm(answer: () => Response) {
+    mockConsole({ posture })
+    const spy = vi.mocked(globalThis.fetch)
+    const base = spy.getMockImplementation()!
+    spy.mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input
+        : input instanceof URL ? input.href : input.url
+      return url.includes('/beat-alarm')
+        ? Promise.resolve(answer())
+        : base(input, init)
+    })
+    return at('/console')
+  }
+  async function admits() {
+    const v = await said('Beat alarm')
+    expect(v.textContent).toBe('could not read')
+    expect(v.className).toContain('warn')
+  }
+
+  it('ADMITS a failed alarm read in the warn voice, beside the fact row',
+     async () => {
+    await withFailedAlarm(() => new Response('nope', { status: 500 }))
+    await admits()
+    expect(screen.getByText('Last beat')).toBeTruthy()
+  })
+
+  it('ADMITS a 200 that parses to a falsy body', async () => {
+    await withFailedAlarm(() => jsonResponse(null))
+    await admits()
+  })
+
+  it('ADMITS it beside the Sends admission when both reads fail (the '
+     + 'database down)', async () => {
+    mockConsole({ posture })
+    const spy = vi.mocked(globalThis.fetch)
+    const base = spy.getMockImplementation()!
+    spy.mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input
+        : input instanceof URL ? input.href : input.url
+      // Measured over the real routes (test_stopped_beat_alarm's W-db-down):
+      // the seat, the posture and the alarm all answer 500.
+      return url.includes('/beat-alarm') || url.includes('/send-posture')
+        || url.includes('/session/whoami')
+        ? Promise.resolve(new Response('nope', { status: 500 }))
+        : base(input, init)
+    })
+    await at('/console')
+    await admits()
+    expect(sendsValue()!.textContent).toBe('could not read')
+    expect(screen.queryByText('Last beat')).toBeNull()
+  })
+
+  it('never asks, and says nothing, for a signed-out rail: the read is gated',
+     async () => {
+    mockConsole({ posture, session: null })
+    await at('/console')
+    await waitFor(() => expect(screen.getByText('Last beat')).toBeTruthy())
+    const asked = vi.mocked(globalThis.fetch).mock.calls.map(([input]) =>
+      typeof input === 'string' ? input
+        : input instanceof URL ? input.href : input.url)
+    expect(asked.filter((u) => u.includes('/beat-alarm'))).toEqual([])
+    expect(screen.queryByText('Beat alarm')).toBeNull()
+  })
+
+  it('raises NOTHING from an old beat alone: no page row, no alarm row',
+     async () => {
+    await withAlarm(alarm({ page_id: null, raised_at: null, delivery: null,
+                            seat_ref: null }))
+    await waitFor(() => expect(screen.getByText('Observer looked')).toBeTruthy())
+    expect(screen.queryByText('Beat alarm')).toBeNull()
+    expect(screen.getByText('Last beat')).toBeTruthy()
+  })
+})
