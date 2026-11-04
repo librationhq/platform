@@ -688,7 +688,7 @@ describe("MB-1 — the web receipt opens her report's status", () => {
   })
 })
 
-// W-TEL · every emergency number a member can read on a web surface is a
+// W-TEL · every emergency number a member can read on a surface web/ serves is a
 // tap-to-call link (FD-1 re-cut, its spec's item (a)). Written before the
 // anchors and run red on the web cure's base first. Failure modes: a 911 or
 // 555-01xx number shown as plain text (the doored front-door head, 92198a659,
@@ -698,8 +698,8 @@ describe("MB-1 — the web receipt opens her report's status", () => {
 // source grep: the served index.html parsed as a document, the routes
 // /emergency-help and an unknown path, the router's error component, and the
 // fourteen report-page states listed in SURFACES, each driven at /.
-// /console and web/src/console/** are the operator's,
-// not a member surface, and are not walked. The replies below are the shapes
+// The server's own pages are not web/'s, and /console and web/src/console/** are the operator's,
+// not a member surface; neither is walked. The replies below are the shapes
 // the base server produces: ReportOut (packages/spine/api/app.py, the
 // admitted return near :816, the queued return near :794, the appeal's near
 // :885), DeflectionSealOut (near :563) and SafetyPostureOut (near :1726). A
