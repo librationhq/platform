@@ -33,6 +33,10 @@ THE FAILURE MODES, ENUMERATED BEFORE THE CODE (the testing doctrine):
       (W-cli-silent).
   F16 the page's other clock, and the clean end of a run, are assumed rather
       than measured (W-stale-waits, W-run-ends).
+  F17 the words say the observer's pass delivers every due page of the campus,
+      and only the alarm's own page is ever driven through it: a second kind
+      of page goes unsent, goes twice, or is still sent after recovery
+      (W-other-due).
 
 Every observer leg runs the real CLI in its own process, against a real
 worker process or a real beat, a real database and the fictional receiver.
@@ -269,6 +273,76 @@ class StoppedBeatAlarm(AlarmFixture, unittest.TestCase):
         self.close_children()
         self.assertEqual(receiver.returncode, 0)
         self.save_evidence("alarm-road", observer=artifact, receiver=self.receiver_read())
+
+    def test_W_other_due_the_observers_pass_sends_every_due_page_once_until_recovery(self):
+        """F17. Beside the alarm's page stands a fold-quarantine page, written
+        by its own writer after the real worker process is gone. The observer's
+        passes send each page once, try 1, by attempts and the receiver's own
+        record, and a later pass sends neither again. After recovery a page that
+        falls due is the worker's to deliver: the observer sends it nothing."""
+        from packages.spine import paging
+        other, later = "00000000-0000-4000-8000-0000a1a00f30", "00000000-0000-4000-8000-0000a1a00f31"
+        self.campus(tenant_id(0x30))
+        self.config["policy"]["stale_seconds"] = 15.0  # one stop here: a slow host's gap must not open a second
+        self.save_config()
+        self.observer("init")
+        worker = self.spawn(WORKER, "--interval", 1)
+        self.assertTrue(self.wait(lambda: self.last_beat() is not None, 40), "the worker never beat")
+        worker.send_signal(signal.SIGTERM)
+        worker.wait(timeout=30)
+        self.assertIsNotNone(worker.poll(), "the worker is still alive")
+        stamp = self.last_beat()
+        conn = self.session()
+
+        def seed(subject):
+            self.assertEqual(paging._page(conn, tenant_id=self.tenant, subject_kind="fold_quarantine",
+                                          subject_id=subject, card_id=None, contact_ref=ONCALL, channel="seam",
+                                          ack_minutes=15, extra={"quarantine_reason": "fixture"}), 1)
+            return next(p[0] for p in self.pages("fold_quarantine") if p[1] == subject)
+
+        other_page = seed(other)
+        receiver = self.receiver(seconds=60)
+        watcher = self.watch(45)
+        self.wait(lambda: len([a for a in self.attempts() if a[2] == "accepted"]) >= 2, 40)
+        self.assertEqual([a[1:3] for a in self.attempts() if a[0] == other_page], [(1, "accepted")],
+                         "the observer's pass did not send the other due page once")
+        [(alarm_page, _s, _acked, _by)] = self.pages()
+        self.assertEqual({(a[0], a[1], a[2], a[3]) for a in self.attempts()},
+                         {(other_page, 1, "accepted", WIRE), (alarm_page, 1, "accepted", WIRE)})
+        self.assertTrue(self.wait(lambda: len([a for a in self.alarms() if a["delivery"]]) >= 2, 20),
+                        "the observer never ran a second pass")
+        self.assertEqual(self.last_beat(), stamp, "a beat moved while the pages left")
+        self.assertIsNotNone(worker.poll(), "a worker process was alive when the pages left")
+        self.worker_once()
+        recovered, later_page = False, None
+        while watcher.poll() is None:  # keep beating, so no second stop opens
+            self.beat_in_process(conn)
+            if not recovered and any(e["state"] != "open" for e in self.exported()["episodes"]):
+                recovered, later_page = True, seed(later)
+            time.sleep(0.3)
+        self.finish(watcher)
+        artifact = self.exported()
+        passes = [a["delivery"] for a in artifact["alarms"] if a["delivery"]]
+        self.assertGreaterEqual(len(passes), 2)
+        self.assertEqual((sum(d["accepted"] for d in passes), passes[-1]["accepted"], passes[-1]["sent"]), (2, 0, 0),
+                         "a later pass sent a page again")
+        self.assertTrue(recovered, "the observer never recorded the recovery")
+        recovery = next(e["sequence"] for e in artifact["events"] if e["kind"] == "episode_recovered")
+        self.assertEqual([a for a in artifact["alarms"] if a["sequence"] > recovery], [],
+                         "the observer kept running its pass after recovery")
+        self.assertEqual([a for a in self.attempts() if a[0] == later_page], [],
+                         "the observer sent a page that fell due after recovery")
+        frames = self.frames()
+        refs = {a[0]: a[4] for a in self.attempts()}
+        self.assertEqual(sorted(f["message_id"] for f in frames), sorted(refs.values()))
+        self.assertEqual({f["payload"]["endpoint"] for f in frames}, {EP})
+        for page_id, ref in refs.items():
+            [frame] = [f for f in frames if f["message_id"] == ref]
+            self.assertIn(page_id, frame["payload"]["body"])
+        self.assertEqual(sorted(s["page_id"] for s in self.staged("page.delivery_attempted")), sorted(refs))
+        self.close_children()
+        self.assertEqual(receiver.returncode, 0)
+        self.save_evidence("alarm-other-due", observer=artifact, receiver=self.receiver_read())
 
     def _frozen_leg(self, n, scope):
         from packages.spine.notify.freeze import set_freeze
