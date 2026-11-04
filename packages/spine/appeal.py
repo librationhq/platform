@@ -271,7 +271,7 @@ def _named_human(cur, tenant_id, card_id) -> str | None:
     return row[0] if row else None
 
 
-def _same_words(cur, tenant_id, key, report_id=None):
+def _same_words(cur, tenant_id, key, report_id=None, hit=False):
     """THE CONTENT LEG, on 0011's short clock (door 5049's A5), and on ONE
     ANCHOR: the digest lives in `intake_meta.content_keys` under the
     namespace `appeal` (un-anchored) or `appeal:<report id>` (anchored) and
@@ -285,20 +285,30 @@ def _same_words(cur, tenant_id, key, report_id=None):
     None. The caller holds the campus's appeal lock (`record_content_key`
     requires the arrival path's lock). ponytail: a scan of the anchor's
     window of open appeals, stopped at the first match and reached only on
-    a repeat; a keyed index if a campus ever carries thousands."""
+    a repeat; a keyed index if a campus ever carries thousands.
+    (2026-11-04, the hand's decision on door 7147's B1, bare-appeal-end: an
+    un-anchored `hit` skips a card that holds no live overlay. A bare card can
+    end now, and joining one would give a frightened person the 911 reply
+    with no hold and no page; she falls through to her own engaged card, or
+    joins a later card whose hold is live. Calm words join as they did.)"""
     namespace = "appeal" if report_id is None else f"appeal:{report_id}"
     if damper.record_content_key(cur.connection, tenant_id=tenant_id,
                                  source_channel=namespace, key=key) < 2:
         return None
     cur.execute(
-        "SELECT appeal_id, card_id, routed_to, concerns FROM spine.appeals "
-        "WHERE tenant_id = %s AND state <> 'answered' "
-        "AND concerns->>'report_id' IS NOT DISTINCT FROM %s "
-        "AND created_at > now() - make_interval(secs => %s) "
-        "ORDER BY created_at, appeal_id",
+        "SELECT a.appeal_id, a.card_id, a.routed_to, a.concerns, c.overlay "
+        "FROM spine.appeals a JOIN spine.cards c "
+        "ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id "
+        "WHERE a.tenant_id = %s AND a.state <> 'answered' "
+        "AND a.concerns->>'report_id' IS NOT DISTINCT FROM %s "
+        "AND a.created_at > now() - make_interval(secs => %s) "
+        "ORDER BY a.created_at, a.appeal_id",
         (tenant_id, str(report_id) if report_id else None,
          APPEAL_BURST["window_seconds"]))
-    for appeal_id, card, held_by, concerns in cur.fetchall():
+    for appeal_id, card, held_by, concerns, overlay in cur.fetchall():
+        if (hit and report_id is None
+                and overlay not in ("engaged", "contact_attempted")):
+            continue
         said = concerns.get("uncovered_claim", concerns)
         parts = (said.get("description"), said.get("where"), said.get("when"))
         if content_key(" ".join(p for p in parts if p)) == key:
@@ -358,7 +368,7 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                 return {"appeal_id": str(held[0]), "card_id": str(held[1]),
                         "report_id": held[3], "held_by": held[2],
                         "collapsed": True}
-        same = _same_words(cur, tenant_id, key, report_id)
+        same = _same_words(cur, tenant_id, key, report_id, hit)
         if same is not None and report_id is not None:
             # THE SAME RECEIPT, the same words, inside the burst (doors 5063
             # and 5064, B1): a hit steps the identity leg aside, never this
