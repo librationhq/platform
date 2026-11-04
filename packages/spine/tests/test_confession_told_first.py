@@ -1,5 +1,6 @@
 """HR-2 — the confession's TOLD-FIRST record, and the fence that keeps our
-own explanation of a confessed harm behind it (rulings 194 and 216;
+own explanation of a confessed harm behind it (~~rulings 194 and 216~~ the
+settlement's row `PR-194` and ruling 216, corrected 2026-11-04;
 ARCHITECTURE.md:1157-1172, the ordering guard's first two bounds).
 
 The ways this can go wrong, listed ahead of the build:
@@ -26,6 +27,17 @@ The ways this can go wrong, listed ahead of the build:
       bound forbids;
   F11 an ambiguous harmed person is never carried to a named human: the
       reconcile window, the one resend and the sweep leave them untasked.
+      (Corrected 2026-11-04: W9 walks this on a live confession only, and
+      `correction_holds` reads only ended ones. F12 is the half it missed.)
+  F12 the machine has stopped working a person on an ENDED confession (their
+      send lost, or their resend withdrawn by the end) and no human is asked:
+      the card can never return and nothing lifts it;
+  F13 such a person is tasked under a word that is not true of them: a
+      withdrawal with no resend seal called `outcome_unknown`, or anyone
+      called `unreached_timeout` with no clock that ran out;
+  F14 the cure moves anything else: an ordinary notice, a live confession, a
+      second task or seal, a person a human has already walked;
+  F15 a walk or a reach on ANOTHER notice counts as told first on this one.
 
 Every person, endpoint and word here is fictional (example.edu,
 212-555-01xx). Markers are built at run time.
@@ -112,8 +124,10 @@ class Mail:
 def _route_table(app):
     """`(VERB path, gated)` for every route `app` SERVES: an included
     router answers through its resolved candidates (prefix and include
-    dependencies applied), a mount through its own routes. W3 and W10
-    walk the table through this one function."""
+    dependencies applied), a mount through its own routes (corrected
+    2026-11-04: a mount with child routes; a raw ASGI app or static mount shows
+    none, and what middleware answers is no route, so neither is here). W3,
+    W10 and W17 walk the table through this one function."""
     from packages.spine.api.session import require_operator
     rows = []
 
@@ -482,8 +496,10 @@ class ConfessionToldFirst(unittest.TestCase):
 
     def test_w1_the_two_shapes_no_sweep_tasks_HOLD_and_name_their_reason(self):
         """Withdrawn unsent at the confession's end (`never_sent`) and a
-        revoked declaration (`no_last_inch`): ruling 100's open question,
-        held, nothing decided."""
+        revoked declaration (`no_last_inch`): ~~ruling 100's open question,
+        held, nothing decided~~ (corrected 2026-11-04: ruling 100 is the
+        delegation boundary; the authority is ruling 183 and the settlement's
+        row, whose first half is not built: held)."""
         p, q = self._people("reached", "queued")
         _card, _notice, _event, cnotice = self._a_confession(
             {p: (_phone(5), None), q: (None, None)})
@@ -491,8 +507,12 @@ class ConfessionToldFirst(unittest.TestCase):
         with self.conn.cursor() as cur:
             # a leg still WAITING at the end: `send.py:736`'s queued row
             # on q's email channel (no harm_correction leg is ever deferred
-            # at this base, so the row is seated; its ENDING is the real
-            # writer's below)
+            # at this base, ~~so the row is seated~~; its ENDING is the real
+            # writer's below). Corrected 2026-11-04: the resend does make a
+            # real `queued` leg, W12 walks it, and that person is tasked. The
+            # seat stays for what it reads, a leg with no send attempt, which
+            # W15 measures has no worker road while the SMS seam is there;
+            # this q's `no_endpoint` SMS leg is why the sweep tasks them
             cur.execute(
                 "INSERT INTO spine.delivery_projections (tenant_id, "
                 "notice_id, recipient_ref, channel, state) "

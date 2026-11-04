@@ -45,14 +45,21 @@ the event so a confession can only ever name the people a named human
 named. `confession_reach` is C1c's tally — the read that makes *"we told
 that person"* checkable per name instead of asserted.
 
-**2026-10-31, HR-2 (rulings 194, 216; ARCHITECTURE.md:1157-1172).**
+**2026-10-31, HR-2 (~~rulings 194, 216~~ the settlement's row `PR-194` and
+ruling 216, corrected 2026-11-04: the register's own 194 is another subject;
+ARCHITECTURE.md:1157-1172).**
 `confession_told_first` is the ordering guard's record: per harmed person
 of the sealed set, told first (reached at gateway-accepted or better, or
 one of their last-inch tasks closed with a resolver on the row) or not,
 counted per reason, no person ever listed. `correction.py::correction_holds` reads it in place of its
 own copy, so the terminal organ, the console's holds read and HR-2 read
-one law. At this base no outward explanation surface exists for it to
-gate; D-031's floored early release is not built.
+one law. ~~At this base no outward explanation surface exists for it to
+gate~~ *(corrected 2026-11-04: true only under the census's classes, and only
+while `GET /api/console/cards/{card_id}/notices` is classed by its intended
+audience. That route needs no session at this base and serves this notice's
+signed words and its approval's reason, so anyone holding a card id reads them
+before anyone is told, until ruling 213's QG-1 gates it; root's)*; D-031's
+floored early release is not built.
 """
 from __future__ import annotations
 
@@ -1521,10 +1528,12 @@ def confession_reach(conn, *, tenant_id: str, notice_id: str) -> dict:
 
     **WHICH OUTCOMES ARE WITNESSED, SAID PLAINLY.** `reached`, `pending`,
     `suppressed` and `no_delivery_record` are driven by `test_confession`.
-    `failed` and the `outcome_ambiguous` half of `unknown` are ratified
+    ~~`failed` and the `outcome_ambiguous` half of `unknown` are ratified
     delivery states carried through this mapping unchanged and exercised
     by no witness yet — a reader should take them as a translation of the
-    schema's vocabulary, not as behaviour anything has proven here. The
+    schema's vocabulary, not as behaviour anything has proven here.~~
+    *(Corrected 2026-11-04: `test_confession_told_first`'s W1 drives both,
+    on the real send path.)* The
     OTHER half of `unknown` — a state this mapping does not know — is
     unreachable today by construction (0070's CHECK admits nine states and
     all nine are mapped) and exists for the day a migration adds a tenth.
@@ -1593,7 +1602,8 @@ def confession_reach(conn, *, tenant_id: str, notice_id: str) -> dict:
 
 def confession_told_first(conn, *, tenant_id: str, notice_id: str) -> dict:
     """HR-2's record — is every person this confession's sealed harmed set
-    names TOLD FIRST? Rulings 194 and 216; ARCHITECTURE.md:1157-1172.
+    names TOLD FIRST? ~~Rulings 194 and 216~~ The settlement's row `PR-194`
+    and ruling 216 (corrected 2026-11-04); ARCHITECTURE.md:1157-1172.
 
     Returns `{"told_first": bool, "holding": {reason: people}}`, the
     reasons sorted, `told_first` true exactly when `holding` is empty. A
@@ -1601,24 +1611,41 @@ def confession_told_first(conn, *, tenant_id: str, notice_id: str) -> dict:
     wire's word: gateway-accepted or better; email's `dispatched` at our
     own ESP is NOT reached), or when one of their last-inch tasks on
     this notice carries `resolved_at`, which 0095 ties to a resolver that
-    is never blank. One closed task suffices (after a close the sweep
+    is never blank. One closed task suffices (~~after a close the sweep
     opens a fresh task for that person, so demanding all of them would
-    hold forever). A recorded attempt alone never releases.
+    hold forever~~ *corrected 2026-11-04: since 2026-09-28 the sweep opens
+    none after a close, `open_restore_reach_tasks`, so a person has one task
+    beside the historical duplicates that function names, and the bar stands
+    for those*). A recorded attempt alone never releases.
 
     Everyone else is counted under exactly one reason:
       * `last_inch_open`   a task is open for them and none is resolved;
       * `no_last_inch`     no delivery row at all, or every row withdrawn
-                           by their own revoked declaration (ruling 100's
-                           open question: held, nothing decided);
-      * `never_sent`       withdrawn unsent at the confession's end;
-      * `unreached`        a channel still live and no task yet;
+                           by their own revoked declaration (~~ruling 100's
+                           open question: held, nothing decided~~ corrected
+                           2026-11-04: ruling 100 is the delegation boundary;
+                           the authority is ruling 183 and the settlement's
+                           row at `exchange/SETTLEMENT-2026-10-01.md:141`,
+                           whose first half is not built: held, no task);
+      * `never_sent`       a leg withdrawn unsent at the confession's end and
+                           no task yet. Since 2026-11-04 the next sweep tasks
+                           a person whose resend that withdrew, or whose other
+                           leg closed; a person with no send attempt on any
+                           leg and no suppression that survives stays held
+                           here, no task, the same ruling's remainder;
+      * `unreached`        ~~a channel still live and no task yet~~ corrected
+                           2026-11-04: not reached, nothing withdrawn, no task
+                           yet. A leg in motion, a window still running, or a
+                           closed channel the next sweep tasks;
       * `reach_unreadable` (people 0) FAIL CLOSED: no such notice, not a
                            confession, no approval, no snapshot, or an
                            empty harmed set — an empty confession is never
                            a complete one.
 
-    Derived on read from the INSERT-only stores (`confession_reach`'s
-    discipline), never remembered by a process. Counts only: no member
+    Derived on read ~~from the INSERT-only stores~~ *(corrected 2026-11-04:
+    only the snapshot is INSERT-only; `confession_reach` says what the
+    delivery rows may do, and a named resolve updates the task)* (`confession_
+    reach`'s discipline), never remembered by a process. Counts only: no member
     ref, name or endpoint leaves this function. One law: the card's return
     (`correction.py::correction_holds`) is its production caller, and
     through it the terminal organ and the console's holds read."""
@@ -1644,7 +1671,9 @@ def confession_told_first(conn, *, tenant_id: str, notice_id: str) -> dict:
         walked = dict(cur.fetchall())
         # per person: withdrawn unsent at the end (`never_sent`), or every
         # row withdrawn by their own revoked declaration (`no_last_inch`) —
-        # the two shapes `derive_unreached` never tasks
+        # ~~the two shapes `derive_unreached` never tasks~~ (corrected
+        # 2026-11-04: it tasks the first when a resend seal or another closed
+        # leg stands beside the withdrawal, and then `walked` answers above)
         cur.execute(
             "SELECT recipient_ref, "
             "  bool_or(state = 'endpoint_suppressed' AND detail LIKE ANY(%s)), "
@@ -1668,7 +1697,10 @@ def confession_told_first(conn, *, tenant_id: str, notice_id: str) -> dict:
         elif rows[member][1]:
             reason = "no_last_inch"  # their own revoked declaration
         else:
-            reason = "unreached"  # a channel still live: the clock is running
+            # ~~a channel still live: the clock is running~~ corrected
+            # 2026-11-04: a leg in motion, a window running, or a closed
+            # channel the next sweep tasks
+            reason = "unreached"
         counts[reason] = counts.get(reason, 0) + 1
     return {"told_first": not counts, "holding": dict(sorted(counts.items()))}
 

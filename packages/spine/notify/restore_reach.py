@@ -106,6 +106,9 @@ leave — reconciled onto its channel's accept rung, or resent once after the
 CLOSED channel here (`_EXHAUSTED`), opening the person's task under
 `outcome_unknown` (ruling 131). Inside the window an ambiguous leg is still
 open, like `queued`: pending, not dropped.)*
+*(CORRECTION 2026-11-04, HR-2: that last sentence is of a notice in effect. On
+a `harm_correction` notice that has ended no window remains, because nothing
+will resend, and the leg is closed at once: `_ENDED_UNKNOWN`.)*
 
 **WHAT THE STATES MEAN HERE, measured against the ladder as built.** The
 bar is `gateway-accepted-or-better` and the built rungs above it are
@@ -275,7 +278,8 @@ _IMMEDIATE_ROW = ("restore_reach_opens_at_timeout",
 #: guidance reached the person, and nothing will try again — so it is
 #: CLOSED, and the reason it carries is its own word, `outcome_unknown`.
 #: A row ambiguous and not yet resent is NOT closed: the reconcile is still
-#: working it, inside its window.
+#: working it, inside its window. *(Corrected 2026-11-04: of a notice still in
+#: effect. A confession that has ended is the fourth way, below.)*
 #:
 #: **KEYED ON THE SEAL AS WELL AS ON THE COUNT (round 3; door 5075's round-2
 #: A2).** `attempt_count` is mutable bookkeeping any writer may reset (a
@@ -317,7 +321,7 @@ _CLOSED = ("(d.state = 'failed' OR " + _EXHAUSTED + " "
            "  WHEN 'email' THEN %(email)s END) <= now()))")
 
 #: **AND A FOURTH WAY, FOR A CONFESSION THAT HAS ENDED (2026-11-04, HR-2;
-#: doors 6792 and 6793).** The sentence above is a live notice's. Once a
+#: doors 6792 and 6793).** Once a
 #: `harm_correction` notice has left `dispatching` and `notice_active`, the
 #: states `send.py::_resend_on_ambiguity` and 0130's trigger read as "still in
 #: effect", the machine has stopped working that person: the reconcile counts
@@ -339,10 +343,12 @@ _CLOSED = ("(d.state = 'failed' OR " + _EXHAUSTED + " "
 #: **THE SOURCE IS `spine.notices.harm_correction`, the column
 #: `confession.py::confession_reach` reads to decide what a confession is: one
 #: law.** An ordinary notice and a live confession answer as they always did.
-#: A doctored row: the flag set on an ordinary notice tasks its ended
-#: ambiguous people (a human asked, the safe side), and cleared on a confession
-#: drops this arm, but `confession_reach` then refuses the same notice, so the
-#: card holds as `reach_unreadable`; neither releases anyone.
+#: A doctored row (no trigger guards the column): the flag set on an ordinary
+#: notice tasks its ended ambiguous people, a human asked, the safe side.
+#: Cleared on a confession it drops this arm, the record reads
+#: `reach_unreadable`, and `correction_holds` no longer counts the notice as a
+#: confession that ended (a tied one holds `awaiting_confession`), as it would
+#: with no arm here. This arm releases nobody either way.
 #: `sending` is neither: the wire may yet answer, and `mark_ambiguous` moves it.
 #: Over alias `cn`, the notice each row belongs to (0006's foreign key).
 _CONFESSION_ENDED = ("(cn.harm_correction "
@@ -394,6 +400,10 @@ _OBLIGATION_ENDED = ("declaration_revoked",)
 #: The two APPENDED shapes, by the fragment each path always writes:
 #: D6's notice ending (`lifecycle.py:144` — a named human closed it) and
 #: the cascade's sibling cancel (`send.py:1174` — they already have it).
+#: *(Added 2026-11-04: on a confession that has ended the first mark no longer
+#: settles it. `_obligation_survives` still reads the mark as no suppression
+#: that survives, and `_WITHDRAWN_AT_END` reads the same marks to say the leg
+#: is not live, and closed under `outcome_unknown` where a resend seal stands.)*
 #:
 #: **THE SECOND MARK IS DEFENSIVE AND UNREACHABLE TODAY — said plainly,
 #: because a reader would otherwise take it for a live discriminator.**
@@ -524,6 +534,13 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
     are in the list because the alternative is dropping them, and this
     module's whole subject is that nobody gets dropped. A single-notice call
     RAISES instead, as it always has — see the scoping note below.
+
+    **AND SINCE 2026-11-04 IT READS THE NOTICE, for one purpose:** a
+    `harm_correction` notice that has ended closes the legs nothing will ever
+    work again (`_ENDED_UNKNOWN`, `_ENDED_STOPPED`). Nothing here releases
+    anyone: a task opens, and the person is reached or a named human resolves
+    it. No backfill either: this derives on read, so a person already stuck is
+    tasked by the next beat.
     """
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)

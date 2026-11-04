@@ -21,10 +21,14 @@ explanation until the harmed are reached, D-031's floored release) — ~~is
 the next piece~~; this one makes the correction a real, sealed, pointing
 event.
 
-**2026-10-31, HR-2 (rulings 194, 216).** The ordering's per-person record
+**2026-10-31, HR-2 (~~rulings 194, 216~~ the settlement's row `PR-194` and
+ruling 216, corrected 2026-11-04).** The ordering's per-person record
 is built: `confession.py::confession_told_first`, which `correction_holds`
 below reads as its reach guard, one function for both. The unit's census
-measured no outward explanation surface at this base for it to gate, and
+measured no outward explanation surface at this base for it to gate
+*(corrected 2026-11-04: under the census's classes only;
+`GET /api/console/cards/{card_id}/notices` is classed by its intended audience
+and needs no session until ruling 213's QG-1 gates it, root's)*, and
 D-031's floored early release is still not built (its event word awaits
 ratification).
 """
@@ -191,17 +195,26 @@ def reopen_for_correction(conn, *, tenant_id: str, card_id: str,
 #:        latest reopen at all;
 #:   `last_inch_open`     harmed people unreached, a last-inch task open;
 #:   `never_sent`         harmed people whose confession row was withdrawn
-#:        unsent at its end, and no last-inch task — what they are owed is
-#:        the founder's question (ruling 100), so the return only HOLDS;
+#:        unsent at its end, and no last-inch task — ~~what they are owed is
+#:        the founder's question (ruling 100), so the return only HOLDS~~
+#:        (corrected 2026-11-04: ruling 100 is the delegation boundary; the
+#:        authority is ruling 183 and the settlement's row. The next sweep
+#:        tasks a person whose resend the end withdrew, or whose other leg
+#:        closed; the return HOLDS on a person with no send attempt on any
+#:        leg and no suppression that survives, that row's first half, which
+#:        is not built);
 #:   `no_last_inch`       harmed people unreached whom NOTHING in the machine
 #:        will ever task: every row withdrawn by their own
 #:        `declaration_revoked`, or no delivery row at all (A10). Beside
-#:        `never_sent`: no act in this tree clears it — only his ruling on
-#:        what they are owed, or a later act that puts them back on the
-#:        ladder;
-#:   `unreached`          harmed people unreached with a channel still live
-#:        and no task yet — the clock or the machine IS still running, and
-#:        the last-inch sweep opens their task when it runs out;
+#:        `never_sent`: no act in this tree clears it — only ~~his ruling on
+#:        what they are owed~~ the unit that ruling 183 names (corrected
+#:        2026-11-04), or a later act that puts them back on the ladder;
+#:   `unreached`          harmed people unreached with ~~a channel still live
+#:        and~~ nothing withdrawn and no task yet — the clock or the machine IS
+#:        still running, and the last-inch sweep opens their task when it runs
+#:        out (corrected 2026-11-04: or a channel already closed, which the
+#:        next sweep tasks; an ambiguous row on an ended confession closes at
+#:        the end, `restore_reach.py::_ENDED_UNKNOWN`);
 #:   `reach_unreadable`   the confession's sealed harmed set cannot be read;
 #:   `returns_to_triage`  (J-1.outsider, ruling 117; door 4611 A10) the card
 #:        was reopened from `closed_not_campus` and no notice on it was ever
@@ -277,19 +290,28 @@ def correction_holds(conn, *, tenant_id: str,
         human (0095's CHECK: `resolved_at` implies a non-blank
         `resolved_by`) — the guard's terminal, ARCHITECTURE.md:1125-1130:
         *"the human accepting IS the terminal"*. ANY resolved task closes
-        it, not EVERY task: measured while driving this, the last-inch
+        it, not EVERY task: ~~measured while driving this, the last-inch
         sweep re-opens a task for the same person on the next beat after a
         human resolves one (`restore_reach.py`'s `ON CONFLICT` guards only
         OPEN tasks, and an ended confession's failed row still derives as
-        unreached), so "every task resolved" would hold such a card forever.
+        unreached), so "every task resolved" would hold such a card forever.~~
+        *(Corrected 2026-11-04: since 2026-09-28 the sweep opens none after a
+        resolve, `open_restore_reach_tasks`; the bar stands for the historical
+        duplicates that function names.)*
         **The bar is RESOLVED by a name, stronger than canon's "accepts"
         the last-inch task**: this tree records no acceptance, only the
         resolve. An engineering reading, recorded for the hand as a
         presumed ruling, never a claim that canon says it.
-    A person withdrawn unsent at the confession's end has no task
+    ~~A person withdrawn unsent at the confession's end has no task
     (`restore_reach.py`'s `_ENDING_MARKS`), and what they are promised is
     the founder's question (ruling 100 of 2026-09-25): the return HOLDS on
-    them, `never_sent`, and decides nothing more. A harmed set the record
+    them, `never_sent`, and decides nothing more.~~ *(Corrected 2026-11-04.
+    A person withdrawn at the end whose resend seal stands, or whose other
+    leg closed, is tasked by the next sweep (`restore_reach.py`,
+    `_ENDED_UNKNOWN` and `_ENDED_STOPPED`) and read `last_inch_open`. One with
+    no send attempt on any leg and no suppression that survives has no task:
+    ruling 183 and the settlement's row say a unit owes them one, it is not
+    built, and the return HOLDS on them, `never_sent`.)* A harmed set the record
     cannot read holds too: an empty confession is never a complete one.
 
     **EVERY STRETCH-BOUND READ, NAMED (door 4525's second re-check; the
@@ -416,7 +438,8 @@ def correction_holds(conn, *, tenant_id: str,
     if not since and not holds:
         holds.append(_hold(None, None, "awaiting_confession", 0))
     for notice, correction, _seq in ended:
-        # HR-2's one law (rulings 194, 216): the guard's per-person
+        # HR-2's one law (the settlement's row `PR-194` and ruling 216;
+        # the bare "194" here corrected 2026-11-04): the guard's per-person
         # terminal, read from the shared predicate, never a second copy
         holding = confession_told_first(conn, tenant_id=tenant_id,
                                         notice_id=notice)["holding"]
