@@ -1,14 +1,16 @@
 """ESSENTIAL JOURNEY 1, A FAILURE PATH — A U3 STEP THAT ABSTAINS, walked as
 one story.
 
-**WHAT THIS WALKS.** `test_journey_1_member_reports.py` names, under its legs
-not walked, "a U3 step that ABSTAINS (J-1.ambiguity's other half; ⑤ walks
-only the ambiguity gap)", and the ledger row J-1.ambiguity
-(`exchange/CAPABILITY_LEDGER.md`) says "U3 abstention is not walked". This
-module walks it: a member reports by web; the worker's beat understands the
-report, and the mind declines U3 in the contract's own shape (`contracts.py`
-law 2: abstention is a member of every step's output, not an error; the one
-cause a model may return is `low_confidence`, `MODEL_DECLINABLE_CAUSES`);
+**WHAT THIS WALKS.** When this module was written,
+`test_journey_1_member_reports.py` listed a U3 step that abstains among its
+legs not walked, and the ledger row J-1.ambiguity
+(`exchange/CAPABILITY_LEDGER.md`) called it unwalked; this file reads neither,
+and either may say otherwise since. This module walks that leg: a member
+reports by web; the worker's beat understands the
+report, and the mind declines U3 in the contract's own shape (`contracts.py`'s
+ABSTENTION IS A MEMBER: abstention is a member of a step's output, not an
+error; the cause this stub gives is `low_confidence`, which
+`runs.parse_response` reads against `MODEL_DECLINABLE_CAUSES`);
 the pipeline parks the card in `triage_review` and routes nothing on a guess
 (§5.1's U3 gate, "never a guessed entity"); a signed-in seat sees it on the
 queue; an unwitnessed caller is refused and writes nothing, and a body that
@@ -19,8 +21,8 @@ head pinned, where the stranger reads, in order, the member's report, the
 machine's declination at U3, the seat's `claim.ratified`, the route and the
 draft.
 
-**WHICH SIDE OF THE LINE EACH ACT IS ON** (the living loop's rule, as
-journey 1 states it): after the fixture this file calls no organ. Every
+**WHICH SIDE OF THE LINE EACH ACT IS ON** (the rule this walk takes from the
+living loop and journey 1): after the fixture this file calls no organ. Every
 member act and every human act is an HTTP route; every machine act is
 `worker.beat`; everything else is a read (a row) or a refusal probe that
 writes nothing.
@@ -34,15 +36,13 @@ writes nothing.
 | ⑤ carried on | **BEAT 2**, the `ratified` organ routes and drafts | the WORKER |
 | ⑥ the stranger | **BEAT 3** folds and anchors · `GET …/export` · `verifier/verify_libration_export.py` | worker · named human · ANOTHER PROCESS |
 
-**THE SEAM, NAMED.** `worker.beat(conn, *, tenant_id, adapter,
-understanding, sign, window_at, now, trusted_ca_pem)` takes the mind as its
-`understanding` argument, a `worker.Understanding` namedtuple (`call
-prompts_for model_for taxonomy_release window_at health provider`); the
+**THE SEAM, NAMED.** `worker.beat(conn, *, …)` takes the mind as its
+`understanding` argument, a `worker.Understanding` namedtuple, and the
 worker hands `understanding.call` to the real pipeline
-(`walk.understand_and_route` → `run_pipeline`). This module builds that
-bundle exactly as journey 1's `_beat` does. Its answers are the living
-loop's `_confident` for every step but U3; for U3 the stub returns the
-contract's declination as a provider's parsed JSON would arrive —
+(`walk.understand_and_route` → `run_pipeline`). This module's `_beat` builds
+that bundle in the form it took from journey 1's `_beat`. Its answers are the
+living loop's `_confident` for every step but U3; for U3 the stub returns the
+contract's declination as parsed JSON —
 `{"abstained": True, "cause": "low_confidence", "detail": …}` — which
 `runs.parse_response` reads. The abstention enters through
 `Understanding.call` and nowhere else: no `Abstained` object is built here
@@ -52,11 +52,10 @@ and no abstention row is written.
 `_confident`, and one declination at U3 — so every `ai_run` sealed here is a
 seal of a stub. The campus window is a stub too (`WINDOW`). No provider's
 real declination rate is measured: whether a real model ever returns this
-shape, and how often, is outside this file. `refusal` is unproducible on
-main (`contracts.py`: nothing produces it until a client reads a
-`stop_reason`), so the only declination walked is `low_confidence`. There is
-no ratify screen (the ledger's "there is no screen"), so the human's act is
-walked by API only. The member's status-page words are not asserted here.
+shape, and how often, is outside this file. The only declination this module
+walks is `low_confidence`; it does not walk the cause `refusal`. The human's
+act is walked by API only, never through a screen. The member's status-page
+words are not asserted here.
 Nothing is approved or sent: the story ends at a draft no human has signed.
 For the two refused ratifies, writing nothing is measured as no change
 to a row of any base table and to the last value of any sequence; a
@@ -85,7 +84,7 @@ T1 = db_util.TENANT
 #: The living loop's campus, clock and seat (`test_living_loop.py`).
 HALL, ANNEX, DESK, NOW, SEAT = (living.HALL, living.ANNEX, living.DESK,
                                 living.NOW, living.SEAT)
-#: The reporter journey 1's ⑤ uses. Fictional.
+#: The reporter, taken from journey 1's ⑤. Fictional.
 WREN = "wren@example.edu"
 WINDOW = lambda now: "business_hours"  # noqa: E731 — the seam, as a stub
 #: The stub's own words for why it declines: a prose field, so the seal
@@ -95,7 +94,7 @@ DECLINED = "The note names two buildings and I cannot tell which one."
 
 def _declines_u3(step):
     """Every step but U3 gets the confident answer. U3 declines instead, in
-    the contract's own shape, giving the one cause a model may return."""
+    the contract's own shape, giving the cause `low_confidence`."""
     if step == "u3":
         return {"abstained": True, "cause": "low_confidence",
                 "detail": DECLINED}
@@ -126,9 +125,8 @@ class JourneyOneAbstention(unittest.TestCase):
         # `living._confident` names places that exist and a routed card
         # has an audience to draft for.
         # ponytail: copied from journey 1's setUpClass, not imported —
-        # that module is queued to be rewritten, and importing its class
-        # would run its whole evening here; a shared campus helper if a
-        # third journey needs the same fixture.
+        # a TestCase class imported here would run its tests here; a shared
+        # campus helper if a third journey needs the same fixture.
         with cls.conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
             cur.execute("SELECT release_id FROM spine.ontology_types "
@@ -209,7 +207,7 @@ class JourneyOneAbstention(unittest.TestCase):
 
     def _staged(self, card_id, literal):
         """The payloads staged for `card_id` under `literal`, oldest
-        first (rows staged in one transaction share `created_at`)."""
+        first (rows that share a `created_at` come in no set order)."""
         with self.conn.cursor() as cur:
             cur.execute("SELECT payload FROM spine.event_staging WHERE "
                         "tenant_id = %s AND card_id = %s AND literal = %s "
@@ -462,7 +460,7 @@ class JourneyOneAbstention(unittest.TestCase):
         # the chain's canonical bytes are outside it; the verifier
         # recomputes those bytes from each exported event's columns and
         # payload and refuses a mismatch
-        # (verifier/verify_libration_export.py:437-456), so in the
+        # (`verify_export`, verifier/verify_libration_export.py), so in the
         # verified export they carry nothing that the event's columns and
         # payload do not. The erasable home of the sentence,
         # spine.ai_prose, is the one table the store scan expects to find
@@ -504,9 +502,9 @@ class JourneyOneAbstention(unittest.TestCase):
 
         # The honest ratification, pinned whole: what the seat sent is
         # what was staged and what the verified chain holds, as the
-        # product writes it (packages/spine/triage/ratify.py:185-202);
-        # a first ratification carries no supersedes_seq (that key is
-        # written only on a later act, ratify.py:298-334).
+        # product writes it (`ratify`, packages/spine/triage/ratify.py);
+        # a first ratification carries no supersedes_seq (`ratify` writes
+        # that key only on a later act).
         sent = {"issue_class": claims["issue_class"],
                 "entities": [claims["entity_ref"]],
                 "urgency": claims["urgency"],
@@ -523,13 +521,13 @@ class JourneyOneAbstention(unittest.TestCase):
 
         # The prose-claim payloads, pinned whole: every key and value of
         # the staged twin, and of the verified event, whose actor is in
-        # its columns. The abstentions are what record_step writes
-        # (packages/spine/understand/runs.py:691-713): ai_run_id is the
+        # its columns. The abstentions are what `record_step` writes
+        # (packages/spine/understand/runs.py): ai_run_id is the
         # text of the step's run_id, read from spine.ai_runs and compared
         # as text; the model pair is the stub's own; model_served is None,
         # because the stub returns a bare output and only a provider's
-        # call result carries a served id
-        # (packages/spine/understand/pipeline.py:334-342).
+        # call result carries a served id (`CallResult`, as `_run_step`
+        # reads it in packages/spine/understand/pipeline.py).
         with self.conn.cursor() as cur:
             cur.execute("SELECT step, run_id::text FROM spine.ai_runs "
                         "WHERE tenant_id = %s AND card_id = %s AND "
@@ -552,11 +550,12 @@ class JourneyOneAbstention(unittest.TestCase):
              [("ai_run", run_of.get(s), twin[s]) for s in ("u3", "u5")]),
             "the abstentions were sealed with other keys or values than "
             "the product writes for this stub")
-        # The conclusion, as _seal_pipeline writes it
-        # (packages/spine/understand/pipeline.py:1990-2005): U3 alone
-        # degraded, U1 did not gate (the stub's U1 is campus relevant,
-        # pipeline.py:1157-1160), a person must decide, and the one
-        # cause. The keys it writes only when true (2017, 2032, 2039)
+        # The conclusion, as `_seal_pipeline` writes it
+        # (packages/spine/understand/pipeline.py): U3 alone
+        # degraded, U1 did not gate (the stub's U1 is campus relevant, by
+        # `_gated` in that file), a person must decide, and the one
+        # cause. The keys it writes only when true (clarify_responder_only,
+        # model_served_mismatch, build_failed)
         # are absent: no question was drafted under danger, no served id
         # disagreed, and the pass was built.
         verdict_of = {"steps_degraded": ["u3"], "gated_at_u1": False,
@@ -571,18 +570,18 @@ class JourneyOneAbstention(unittest.TestCase):
             "the conclusion was sealed with other keys or values than "
             "the product writes for this pass")
 
-        # U3's sealed output, pinned whole: the output record_step writes
+        # U3's sealed output, pinned whole: the output `record_step` writes
         # to spine.ai_runs for this abstention
-        # (packages/spine/understand/runs.py:609-681). The re-made
-        # declination is dumped with failure_kind None (runs.py:460-462;
-        # packages/spine/understand/contracts.py:124-148), its prose is
-        # withheld and named (runs.py:611-614), and that prose, a dict
-        # holding the stub's detail whole (it is under the 200 characters
-        # runs.py:461 keeps), is committed under the card's envelope
-        # (runs.py:642-666): dek_ref is the envelope's id, and hex the
-        # salted digest of the prose dumped with sorted keys
-        # (packages/spine/store/envelope.py:18-46; this version keeps the
-        # salt in wrapped_dek). The test reads the card's one live
+        # (packages/spine/understand/runs.py). The re-made
+        # declination is dumped with failure_kind None (`parse_response`;
+        # `Abstained`, packages/spine/understand/contracts.py), its prose is
+        # withheld and named (`_withhold_and_keep_prose`), and that prose, a
+        # dict holding the stub's detail whole (it is under the bound
+        # `parse_response` keeps), is committed under the card's envelope
+        # (`record_step`'s `_prose_commitment`): dek_ref is the envelope's id,
+        # and hex the salted digest of the prose dumped with sorted keys
+        # (`ensure_envelope`, packages/spine/store/envelope.py; this version
+        # keeps the salt in wrapped_dek). The test reads the card's one live
         # ai_prose envelope in spine.dek_registry and recomputes that
         # digest from its salt in the query, as content_commitment does;
         # the id is compared as text. The comparison's message names
