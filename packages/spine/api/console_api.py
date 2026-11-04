@@ -1033,7 +1033,8 @@ _OVERLAY_REFUSAL = (
     # of a never-rendered web card since J6 and of an appeal's bare card now;
     # the act's own refusal names the kinds. The one sentence is split, none
     # of the new ones over 20 words, and ~~"who confirmed the person reached
-    # the emergency channel"~~ is now "who confirmed the handoff". Words only.)
+    # the emergency channel"~~ is now "who confirmed the handoff". Words only.
+    # DRAFT — not seated (SR-5; the design round locks it, ruling 147).)
     "this card's emergency overlay is still live (engaged or "
     "contact_attempted), and a live overlay blocks every terminal state "
     "(the store's own `overlay_blocks_terminals` check). The release is "
