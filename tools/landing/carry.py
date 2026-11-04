@@ -7,10 +7,12 @@ door's, and a generated README in each of their directories. The unit's other
 reports follow in the records lane, in pull requests after the code PR, each part with
 its own generated `README-records-<k>.md`. A README row is measured on the carried
 file itself: its bytes, its digests, and a verdict word only where the report's last
-line is exactly SAFE or REFUSED. No README copies a report's words; none is typed.
+line is exactly SAFE or REFUSED; for a save marking withheld spans (ruling 320) it also gives the count of withheld
+spans and the writer's original report's sha256, read from the save's header. No README copies a report's words; none is typed.
 """
 import importlib.util
 import re
+import unicodedata
 from pathlib import Path
 
 from . import WALLED, fmt, git, last_line, listing, plural, refuse, sha256, tree_attr
@@ -67,6 +69,55 @@ def door_of(name: str, heading: str) -> tuple:
     return (a.group(1) if a else None), (r.group(1) if r else None)
 
 
+#: A disclosed-substitution save (ruling 320): a writer's report, each withheld span replaced by one marker, under the
+#: two header lines the save tool writes and an empty line. Read strictly: a line 1 or line 2 that opens either form
+#: matches it whole or refuses, and the marker admits its fixed words and a number in ASCII digits only, so no text rides
+#: inside one.
+SAVE_OPEN = ("*Saved from the report of ", "*Under ruling ")
+SAVE_HEAD = re.compile(r"\*Saved from the report of (door|maker|investigator) (\d{4}) on ([A-Za-z0-9][A-Za-z0-9 -]{0,79}); "
+                       r"below the next line nothing is added or removed except by the markers it counts\.\*")
+SAVE_COUNT = re.compile(r"\*Under ruling 320, (0|[1-9]\d*) span\(s\) withheld, each replaced by one marker naming how many "
+                        r"characters it replaced; the original report's sha256 is ([0-9a-f]{64})\.\*")
+MARKER = re.compile(r"\[withheld under ruling 320: ([1-9][0-9]*) characters?\]")
+#: Marker-shaped: the marker's opening words with a ruling's number and a count, in any case or spacing. The form written
+#: with a letter for the count (a report about the marker) is not one, so a report that describes the form is carried.
+MARKER_SHAPE = re.compile(r"\[\s*withheld\s+under\s+ruling\s+\d+\s*:\s*\d", re.I)
+
+
+def marker_shapes(text: str) -> int:
+    """How many marker-shaped strings `text` holds, read after its format characters (Unicode category Cf) are removed
+    and NFKC is applied (L10), so a look-alike written with a format character (a zero-width space, say) inside its words
+    or with compatibility forms (full-width brackets or digits) is shaped; `MARKER` still reads the raw text, so such a look-alike is never the
+    marker's form. The save tool calls this function from the tree, so both find shapes alike."""
+    # ponytail: Cf removal and NFKC only; other confusables (letters of other scripts, invisible characters outside Cf)
+    # stay ordinary text. Unicode's confusable skeletons (UTS #39) are the upgrade path if one is ever carried.
+    return len(MARKER_SHAPE.findall(unicodedata.normalize("NFKC", "".join(ch for ch in text if unicodedata.category(ch) != "Cf"))))
+
+
+def saved_form(rel: str, lines: list) -> dict:
+    """The save's header fields and its marker count, or {} for a file that opens neither form; refuses, naming the file
+    only, a header not matched whole, a count of 0 or not the markers' number, and a marker-shaped string
+    (`marker_shapes`) under no header or not in the marker's form (its number 0, zero-led or not in ASCII digits, its
+    noun not agreeing, or a look-alike)."""
+    head = lines[0].startswith(SAVE_OPEN) or len(lines) > 1 and lines[1].startswith(SAVE_OPEN)
+    m1, m2 = SAVE_HEAD.fullmatch(lines[0]), len(lines) > 2 and SAVE_COUNT.fullmatch(lines[1])
+    if head and not (m1 and m2 and lines[2] == ""):
+        refuse(f"{rel} opens a disclosed-substitution save's header but does not match its two lines whole")
+    after = "\n".join(lines[3:] if head else lines)
+    shapes = marker_shapes(after)
+    marks = [m for m in MARKER.finditer(after) if (m.group(1) == "1") == m.group(0).endswith("character]")]
+    if shapes and not head:
+        refuse(f"{rel} holds a withheld-span marker under no disclosed-substitution header (an undisclosed substitution)")
+    if shapes != len(marks):
+        refuse(f"{rel} holds a withheld-span marker that is not the marker's form")
+    if not head:
+        return {}
+    k = int(m2.group(1))
+    if not k or k != len(marks):
+        refuse(f"{rel}'s save header counts {k} withheld span(s) and its bytes hold {len(marks)} marker(s)")
+    return {"withheld": k, "orig": m2.group(2), "saved_as": m1.groups()}
+
+
 def report(hand: Path, rel: str) -> dict:
     if not (hand / rel).is_file():
         refuse(f"no such report in the hand's checkout: {rel}")
@@ -74,13 +125,18 @@ def report(hand: Path, rel: str) -> dict:
     text = raw.decode("utf-8")
     lines = text.split("\n")
     name = Path(rel).name
-    heading = next((ln.lstrip("#").strip() for ln in lines[1:] if ln.strip()), "")
+    saved = saved_form(rel, lines)
+    heading = next((ln.lstrip("#").strip() for ln in lines[3 if saved else 1:] if ln.strip()), "")
     kind = ("door" if name.startswith("DOOR-") else "reviewer" if name.startswith("REVIEW-")
             else "investigator" if name.startswith("INV-") else "maker")
     # 6332 B1: a review is classed by its name AND its own words, never the name alone
     if kind == "reviewer" and not (re.search(r"\bindependent\b", heading, re.I) and re.search(r"\bbuilt none\b", heading, re.I)):
         refuse(f"{rel} is named REVIEW- but its heading does not say it is an independent review that built none of the candidate")
     agent, rnd = door_of(name, heading)
+    # E1 (L6): a save's header names the writer the engine files it by: its role the kind its name gives (REC's saves
+    # name door, maker and investigator for those kinds), its number the agent; the CI door's row names no agent
+    if saved and (saved["saved_as"][0] != kind or saved["saved_as"][1] != agent):
+        refuse(f"{rel}'s save header names a writer other than the one its file name and heading give")
     body, n = redact(text)
     # a B heading is bold from `**B<n>.`, or from `**B<n> — <words>.` (the CI door's form), to its closing `**`, across
     # a wrapped line but never across a blank one (the CI form's words before their full stop across one line break at
@@ -90,11 +146,13 @@ def report(hand: Path, rel: str) -> dict:
     return {"rel": rel, "name": name, "kind": kind, "agent": agent if agent != "the CI door" else None,
             "round": rnd, "heading": redact(heading)[0], "last": redact(last_line(text))[0],
             "b": [redact(b)[0] for b in bs], "recut": bool(RECUT.search(lines[0])),
-            "sha": sha256(raw), "subs": n, "body": body}
+            "sha": sha256(raw), "subs": n, "body": body, "withheld": saved.get("withheld", 0), "orig": saved.get("orig"),
+            "saved_as": saved.get("saved_as")}
 
 
 def carried_bytes(rp: dict) -> str:
-    """What lands: the redacted text, under a header line saying so when a substitution was made."""
+    """What lands: the hand's file with its home path redacted, under a header line saying so when the redaction made a
+    substitution. A save's header and markers are the hand's bytes, carried as they are (ruling 320)."""
     if not rp["subs"]:
         return rp["body"]
     return (f"*Carried by the landing engine, the account's home directory written as `<HOME>` (ruling 287), "
@@ -124,7 +182,8 @@ def dest(c, rp) -> str:
 #: generate the texts once with it, so the two runs' texts can be compared byte for byte (catalogue T7/T8).
 PLACEHOLDER = {"rel": "__SIGNING_DOOR__", "name": "__SIGNING_NAME__", "kind": "door", "agent": "__SIGNING_AGENT__",
                "round": "__SIGNING_ROUND__", "heading": "__SIGNING_HEADING__", "last": "SAFE", "b": [],
-               "sha": "__SIGNING_SHA16__", "bytes": "__SIGNING_BYTES__", "subs": 0, "recut": False, "placeholder": True,
+               "sha": "__SIGNING_SHA16__", "bytes": "__SIGNING_BYTES__", "subs": 0, "withheld": 0, "orig": None,
+               "recut": False, "placeholder": True,
                "body": "*The signing door's report is carried here at run time.*\n\nSAFE\n"}
 
 
@@ -139,6 +198,9 @@ def lanes(c, placeholder=False) -> dict:
     for rp in code + rec:
         if WALLED.search(rp["rel"]):
             refuse(f"a walled path is never carried: {rp['rel']}")
+    if any(rp["withheld"] for rp in code + rec):
+        from .texts import ruling_line
+        ruling_line(c, 320)       # rule 36: a carried save's header cites ruling 320, so main must head it
     cap = tree_attr(c.clone, CAP_FILE, CAP_NAME)
     limit = r.get("split_bytes", SPLIT_DEFAULT)
     if not isinstance(limit, int) or not 0 < limit <= cap:
@@ -190,16 +252,34 @@ def verdict(rp) -> str:
     return rp["last"] if rp["last"] in VERDICT_WORDS else IN_REPORT
 
 
+#: A save's markers, said where a sentence says what a carried file holds and its population holds a save.
+SAVES = ("; in a save marking withheld spans, each span its header counts was, as the header states, replaced by a "
+         "marker naming how many characters it replaced before the hand saved the file, and the engine never compares a "
+         "save with its original")
+
+
+#: G1: the README head's clause where its rows hold a save: a save row's last two cells are read from its header, the
+#: count checked against the markers in the file (`saved_form`), the writer's report's sha256 taken as the header gives it.
+SAVES_HEAD = ("but a save's last two cells are read from its header: its count of spans withheld, which the engine checks "
+              "equals the number of markers in the file, and the writer's report's sha256, as the header states it; ")
+
+
+def saves_clause(rps) -> str:
+    return SAVES if any(rp["withheld"] for rp in rps) else ""
+
+
 def table(c, rps, doors: bool) -> list:
     who_col = "| file here | door | its round |" if doors else "| file here | who wrote it | round |"
-    out = [who_col + " verdict | its line 1 says | bytes | sha256 (16 hex) | original sha256, if redacted |", "|---" * 8 + "|"]
+    out = [who_col + " verdict | its line 1 says | bytes | sha256 (16 hex) | the hand's file's sha256, if `<HOME>` was "
+           "written | spans withheld, if a save | the writer's report's sha256, if a save |", "|---" * 10 + "|"]
     for rp in rps:
         who = (f"{rp['kind']} {rp['agent']}" if rp["agent"] else rp["kind"])
         size = rp["bytes"] if rp.get("placeholder") else fmt(len(carried_bytes(rp).encode("utf-8")))
         out.append(f"| `{rp['name']}` | {who} | {rp['round'] or 'first'} | {verdict(rp)} | "
                    f"{'its save header was re-cut' if rp.get('recut') else '—'} | {size} | "
                    f"`{rp['sha'] if rp.get('placeholder') else sha256(carried_bytes(rp))[:16]}` | "
-                   f"{'`' + rp['sha'][:16] + '`' if rp['subs'] else '—'} |")
+                   f"{'`' + rp['sha'][:16] + '`' if rp['subs'] else '—'} | {fmt(rp['withheld']) if rp['withheld'] else '—'} | "
+                   f"{'`' + rp['orig'][:16] + '`' if rp['withheld'] else '—'} |")
     return out
 
 
@@ -210,11 +290,11 @@ def readme(c, rps, g: str, part=None, lane=None) -> str:
              + (f", records lane part {part} of {len(lane['parts'])}" if part else ", the code lane") + "\n\n")
     head = (f"*Generated by the landing engine (`tools/landing`, ruling 278) at landing, {c.today}, from the files "
             "themselves: each row's bytes, digests and verdict cell are measured on the carried file, never typed, "
-            "and no row copies a report's words.*\n\n")
+            + (SAVES_HEAD if saves_clause(rps) else "") + "and no row copies a report's words.*\n\n")
     if part:
         body = (f"**What these files are.** {plural(len(rps), 'report')} on {c.u['id']} ({c.u['title']}) that the "
                 f"orchestrating hand saved at its session checkout, in the records lane (ruling 279) after the code "
-                f"landing, byte for byte but for the redaction a header line discloses. The door that reads this pull "
+                f"landing, byte for byte but for the redaction a header line discloses{saves_clause(rps)}. The door that reads this pull "
                 f"request is recorded at the merge, in the hand's state file; none is named here in advance.\n\n")
     else:
         role = ("the signing door's report, the Landing-Basis's checker, so the commit holds the report its basis "
@@ -240,7 +320,7 @@ def readme(c, rps, g: str, part=None, lane=None) -> str:
             body += f"**The unit's checker moves, in the hand's words.** {inline(c.m['substance']['checker_moves'])}\n\n"
     src = listing(sorted({f"`{Path(r['rel']).parent}/`" for r in rps if not r.get("placeholder")}))
     body += (f"Each file is the hand's saved bytes but for the redaction its header line discloses, read from the file of "
-             f"the same name at {src} in its checkout.\n\n"
+             f"the same name at {src} in its checkout{saves_clause(rps)}.\n\n"
              if src else "")
     rule = ("**What a reader may conclude, and what not.** A door's report is a check by an agent that wrote none "
             "of what it read; its verdict covers what its heading says it read and is never a verdict on the "
@@ -248,9 +328,18 @@ def readme(c, rps, g: str, part=None, lane=None) -> str:
             "check. Every file is the hand's saved bytes, except that where its header line says so the engine wrote the "
             "account's home directory as `<HOME>`, as many times as that line gives (ruling 287, its one substitution); "
             "every other `<HOME>`, in a file with no such header or beyond that number, is the report's own text. The "
-            "original's digest stands in the last column. A verdict cell gives SAFE or REFUSED only where the "
-            f"report's last line is exactly that word; otherwise it reads \"{IN_REPORT}\", and the file holds the report's "
-            "own words.\n")
+            "digest of the hand's file before that redaction stands in its own column. A verdict cell gives SAFE or REFUSED "
+            f"only where the report's last line is exactly that word; otherwise it reads \"{IN_REPORT}\", and the file holds "
+            "the report's own words" + (", but for a save's markers" if saves_clause(rps) else "") + ".\n")
+    if saves_clause(rps):
+        from .texts import ruling_line
+        f320, l320 = ruling_line(c, 320)
+        rule += (f"A file whose first two lines, or whose two lines after ruling 287's header line and an empty line, are "
+                 f"a save's header (ruling 320, {f320}:{l320}) is the hand's save of a writer's report, each span its header "
+                 "counts replaced, as the header states, by a marker naming how many characters it replaced; its row gives "
+                 "that count and the writer's original report's sha256 as the header states them, and the header's first "
+                 "line states that below its second line nothing is added or removed except by the markers that line "
+                 "counts. The engine never compares a save with its original.\n")
     if g == "reviewer":
         rule += ("This directory holds an independent reviewer's report because its heading calls it an independent review "
                  "whose author wrote none of the candidate; such a review checks from outside the doors, and no landing's "

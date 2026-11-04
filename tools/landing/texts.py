@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 from . import fmt, last_line, listing, plural, refuse, sha256, show, tree_attr
-from .carry import dest, group, guard_name, readme
+from .carry import MARKER, dest, group, guard_name, readme, saves_clause
 from .manifest import heading_number
 
 #: The ceremony's own cites, made by every landing (rule 36 checks each on main at the base).
@@ -266,7 +266,7 @@ def lane_counts(c, lane, names_=False) -> str:
             f"threshold under ruling 290 unless it is one file over it alone (the CI door's cap is {fmt(lane['cap'])}): "
             + "; ".join(part(i, p) for i, p in enumerate(lane["parts"], 1))
             + f". Each carried file is the hand's saved bytes but for the redaction its header line discloses, read from the "
-              f"file of the same name at {src} in its checkout.")
+              f"file of the same name at {src} in its checkout" + saves_clause(code + rec) + ".")
 
 
 def redaction_sentence(lane) -> str:
@@ -276,6 +276,22 @@ def redaction_sentence(lane) -> str:
     return (f"{plural(len(hit), 'carried record')} had the account's home directory written as `<HOME>` at carry "
             f"({plural(sum(r['subs'] for r in hit), 'substitution')} in all; ruling 287, its one substitution), each "
             "saying so in a header line, its README pinning the original's sha256.")
+
+
+def substitution_sentence(c, lane) -> str:
+    """Beside `redaction_sentence`, over the same population at each of its sites: how many carried reports are saves
+    marking withheld spans and how many spans they withhold in all, read from each save's header (`carry.report`).
+    Ruling 320 is named, with its line on main, only when there is one; with none the sentence names no ruling."""
+    hit = [r for r in lane["code"] + lane["records"] if r["withheld"]]
+    if not hit:
+        return "No carried report is a save with withheld spans."
+    f320, l320 = ruling_line(c, 320)
+    return (f"{plural(len(hit), 'carried report')} {'is a save' if len(hit) == 1 else 'are saves'} marking withheld "
+            f"spans under ruling 320 ({f320}:{l320}), withholding {plural(sum(r['withheld'] for r in hit), 'span')} "
+            "in all: as each save's header states, each span was replaced, before the hand saved the file, by a marker "
+            "naming how many characters it replaced, the header giving the count and the writer's original report's "
+            "sha256, which its README row repeats; the engine never compares a save with its original, and a marker in a "
+            "quoted heading or last line stands where a span was withheld.")
 
 
 def not_carried(c) -> str:
@@ -288,7 +304,8 @@ def not_carried(c) -> str:
 #: Each named by reference, never his words reworded (ruling 241): ruling 13 by its conditions, not its sentence.
 ENGINE_GLOSS = {13: "its three conditions for a landing", 278: "the landing engine", 279: "two evidence lanes",
                 286: "the register's number generated at landing", 287: "the account's home directory masked at carry",
-                290: "records pull requests split by size for the CI door"}
+                290: "records pull requests split by size for the CI door",
+                320: "a held report carried with each withheld span replaced by a marker"}
 
 
 #: The records lane's basis, in the engine's own words (ruling 241 (exchange/RULINGS_2026-10-11.md:29): a ruling is cited, never quoted).
@@ -505,7 +522,8 @@ def message(c, f, lane, law=None) -> str:
                f"(cut at 240 characters) and its last line, with any {B_HEAD} heading it holds, a home path in any of "
                "them written `<HOME>`:",
                *[f"- {door_line(c, r, where(c, lane, r))};" for r in fx["others"]], ""] if fx["others"] else []),
-            f"The records. {lane_counts(c, lane, names_=True)} {redaction_sentence(lane)} {not_carried(c)} The commit carries the "
+            f"The records. {lane_counts(c, lane, names_=True)} {redaction_sentence(lane)} {substitution_sentence(c, lane)} "
+            f"{not_carried(c)} The commit carries the "
             f"{plural(f['files'], 'branch-side path')}, these {plural(len(lane['code']) + carried_readmes(lane), 'record')}, fix_plan.md and "
             f"session/HANDOFF_LOG.md. A maker's or an investigator's report is a claim, not a check.", ""]
     if c.m["decisions"]:
@@ -586,6 +604,7 @@ def banner_text(c, f, lane) -> str:
     if s["merge_note"].strip():
         t += ["THE MERGE, IN THE HAND'S WORDS.", inline(s["merge_note"])]
     t += ["THE DOORS.", f"{door_count(fx, banner=True)}."]
+    quoted = []
     for r in refused:
         if r is next(iter(fx["others"]), None):
             t.append("THE OTHER CARRIED REPORTS THAT END REFUSED.")
@@ -594,9 +613,13 @@ def banner_text(c, f, lane) -> str:
                f"{('round ' + r['round']) if r['round'] else 'its first read'}, `{r['name']}`")
         if r["b"]:
             t.append(f"{who}, REFUSED: " + ", ".join(f'"{b}"' for b in r["b"]) + ".")
+            quoted += r["b"]
         else:                                     # 6459 R6: its heading and its last line, as door_line quotes them
             h = r["heading"] if len(r["heading"]) <= 240 else r["heading"][:240].rsplit(" ", 1)[0] + " …"
             t.append(f"{who}, which opens \"{h}\": REFUSED{NO_B}.")
+            quoted.append(r["heading"])           # G3: decided over the uncut heading, so a cut inside a marker keeps the clause
+    if any(MARKER.search(q) for q in quoted):     # E4c: the message's closing clause, once, where a quotation holds one
+        t.append("A marker in a quoted heading stands where a span was withheld.")
     t += [f"The signing door's report, the basis's checker, and the final maker's are carried in "
           f"this commit under `{c.ed}/` and `{c.em}/`; the records lane carries "
           + (f"{plural(len(lane['records']), 'report')} of the {fmt(len(lane['records']) + len(held))} other reports {SAVED}"
@@ -621,7 +644,8 @@ def entry(c, f, lane) -> str:
     held = record_facts(c, lane)["held"]
     nc = (f"Not carried: {listing(f'`{x}`' for x in held)}, {'each ' if len(held) > 1 else ''}named in the landing message with "
           "the hand's reason. " if held else "")
-    basis = f"Its basis: {basis_value(c, f)}. {lane_counts(c, lane)} {redaction_sentence(lane)} {nc}{refusal_sentence(c, lane)}"
+    basis = (f"Its basis: {basis_value(c, f)}. {lane_counts(c, lane)} {redaction_sentence(lane)} "
+             f"{substitution_sentence(c, lane)} {nc}{refusal_sentence(c, lane)}")
     return f"\n{head}\n\n{summary}\n\n{basis}\n"
 
 
@@ -672,7 +696,8 @@ def records_entry(c, lane, k: int) -> str:
     head = f"## {c.today} — records landing: {u['title']}, the records lane, part {k} of {n} ({u['id']}, ruling 279)"
     ent = (f"\n{head}\n\n{plural(len(part), 'report')} on {u['id']}, after its code landing, in "
            f"{listing(d + '/' for d in dirs)}, and a generated README-records-{k}.md in each of them; "
-           f"{redaction_sentence({'code': [], 'records': part})}\n\nIts basis: {basis_value(c, {}, records=True)}.\n")
+           f"{redaction_sentence({'code': [], 'records': part})} {substitution_sentence(c, {'code': [], 'records': part})}"
+           f"\n\nIts basis: {basis_value(c, {}, records=True)}.\n")
     guard_name(ent, "the records entry")
     return tidy(ent)
 
@@ -691,7 +716,8 @@ def records_message(c, lane, k: int, capline: str) -> str:
                      f"the hand saved for this unit, carried under rule 38 (exchange/STANDING_AUTHORITY.md:158) once the code "
                      f"landing had brought the reports its basis rests on. Each directory written here gets its own "
                      f"README-records-{k}.md, generated: {listing(d + '/' for d in dirs)}. The files:", *names_, "",
-                     f"{redaction_sentence({'code': [], 'records': part})} Under ruling 290 ({f290}:{l290}), {capline}. "
+                     f"{redaction_sentence({'code': [], 'records': part})} {substitution_sentence(c, {'code': [], 'records': part})} "
+                     f"Under ruling 290 ({f290}:{l290}), {capline}. "
                      "The door that reads this pull request is recorded at the merge, in the hand's state file.", "",
                      f"Correction: to correct part {k}, append a dated correction or a superseding record that points back to this "
                      "records landing, names the reports it touches, and records its scope, its reason, its authority and the "

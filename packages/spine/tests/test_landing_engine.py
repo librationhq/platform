@@ -103,6 +103,22 @@ def report(title, body, last, header="*Saved verbatim by the orchestrating hand 
     return f"{header}\n\n{title}\n\n{body}\n\n{last}\n"
 
 
+def disclosed(original: str, spans: list, role="investigator", number="5000", unit="FX-1", k=None, sha=None) -> str:
+    """A disclosed-substitution save in the save tool's form (ruling 320): each of `spans`, invented words standing in
+    for a withheld span, replaced by its marker, under the two header lines; `k` and `sha` default to the true ones."""
+    body = original
+    for sp in spans:
+        body = body.replace(sp, f"[withheld under ruling 320: {len(sp)} character{'' if len(sp) == 1 else 's'}]", 1)
+    return (f"*Saved from the report of {role} {number} on {unit}; below the next line nothing is added or removed except "
+            f"by the markers it counts.*\n*Under ruling 320, {len(spans) if k is None else k} span(s) withheld, each replaced "
+            f"by one marker naming how many characters it replaced; the original report's sha256 is "
+            f"{sha or landing.sha256(original.encode())}.*\n\n" + body)
+
+
+#: A writer's fictional report, as the save tool takes one: its heading on line 1; QZALPHA and QZBETA stand for spans.
+WRITERS = "# INVESTIGATOR 5000: the fixture's question, saved by disclosure\n\nMeasured QZALPHA once and QZBETA twice.\n\nREPORT-ONLY\n"
+
+
 def guard_spy(flag):
     """`carry.tree_pii_module` delegating to the tree's real module, whose `non_fictional_pii` also returns a fictional
     kind, "marker", for any text `flag` picks: a stand-in for a person-data shape that only a generated text holds."""
@@ -163,7 +179,8 @@ class Fixture:
             + "**300 — the fixture's own ruling.** Selected: **\"Land the fixture\"**.\n"
             + "\n**64 — instrument changes, by the fixture.** Selected: **\"Yes\"**.\n"
             + "\n**89 — instrument changes, again.** Selected: **\"Yes\"**.\n"
-            + "\n**265. The fixture's delegation, headed by its number and a period.** Selected: **\"Yes\"**.\n")
+            + "\n**265. The fixture's delegation, headed by its number and a period.** Selected: **\"Yes\"**.\n"
+            + "\n**320 — ruling 320 of the fixture.** Selected: **\"Yes\"**.\n")
         put(w, "db/migrations/0001_a.sql", "CREATE TRIGGER a; ALTER TABLE t ENABLE ALWAYS TRIGGER a;\n"
             "ALTER TABLE t ENABLE ROW LEVEL SECURITY;\n")
         put(w, "db/migrations/0002_b.sql", "-- ENABLE ALWAYS TRIGGER in a comment does not count\n"
@@ -352,6 +369,46 @@ def toml(m) -> str:
     return "\n".join(out) + "\n"
 
 
+def saves_lane(lane, code=(), records=(), part2=()):
+    """The dry run's lane with saves under ruling 320 (engine follow-up 2, S2): the code lane's reports given `code`'s
+    withheld counts in order, the first records part's given `records`', and, for each of `part2`'s, a copy of that
+    part's last report as a save in a second part. A count of 0 leaves a report as it is."""
+    sv = lambda r, k: {**r, "withheld": k, "orig": "ab" * 31 + f"{k:02x}"} if k else r
+    cd = [sv(r, k) for r, k in zip(lane["code"], [*code, *[0] * len(lane["code"])])]
+    p1 = [sv(r, k) for r, k in zip(lane["parts"][0], [*records, *[0] * len(lane["parts"][0])])]
+    p2 = [{**sv(lane["parts"][0][-1], k), "rel": f"exchange/session/INV-FX1-50{20 + i}.md", "name": f"INV-FX1-50{20 + i}.md",
+           "agent": f"50{20 + i}"} for i, k in enumerate(part2)]
+    parts = [p1, *lane["parts"][1:], *([p2] if p2 else [])]
+    return {**lane, "code": cd, "records": [r for p in parts for r in p], "parts": parts}
+
+
+def refused_maker_lane(lane, heading, b):
+    """The dry run's lane with maker 5015's report carried in records part 1, ending REFUSED with `heading` and B headings
+    `b` (engine follow-up 2, round 2, E4c: the banner quotes either)."""
+    mk = {**lane["records"][-1], "rel": "exchange/session/M-FX1-5015-report.md", "name": "M-FX1-5015-report.md",
+          "kind": "maker", "agent": "5015", "round": None, "heading": heading, "last": "REFUSED", "b": b}
+    return {**lane, "records": lane["records"] + [mk], "parts": [lane["parts"][0] + [mk], *lane["parts"][1:]]}
+
+
+#: Round 2's words (E4a, E4b), asserted literally where a population holds a save.
+SAVES_WORDS = ("; in a save marking withheld spans, each span its header counts was, as the header states, replaced by a "
+               "marker naming how many characters it replaced before the hand saved the file, and the engine never compares "
+               "a save with its original")
+README_320 = ("A file whose first two lines, or whose two lines after ruling 287's header line and an empty line, are a save's "
+              "header (ruling 320, ")
+MARKER_CLAUSE = "A marker in a quoted heading stands where a span was withheld."
+#: Round 3's words (G1, G2): the README head where its rows hold a save, the head with none (byte-equal to round 2's),
+#: and the ruling-320 sentence's clause on the header's first line.
+README_HEAD_SAVE = ("never typed, but a save's last two cells are read from its header: its count of spans withheld, which the "
+                    "engine checks equals the number of markers in the file, and the writer's report's sha256, as the header "
+                    "states it; and no row copies a report's words.*")
+README_HEAD_PLAIN = "measured on the carried file, never typed, and no row copies a report's words.*"
+README_320_FIRST_LINE = ("and the header's first line states that below its second line nothing is added or removed except by the "
+                         "markers that line counts. The engine never compares a save with its original.")
+#: G3: a REFUSED report's heading whose 240-character cut falls inside a marker (door 7041's probe's shape).
+CUT_MARK_HEADING = ("MAKER 5015: FX-1, " + "a quiet fold " * 17)[:220] + "[withheld under ruling 320: 7 characters] and the rest"
+
+
 # ---- ruling 241 over the engine's own words (engine follow-up, item a) ----------------------------------
 def every_text(c, f, lane) -> dict:
     """Every text the engine generates, rendered from a dry run's measured inputs (`c` is copied, never mutated): the
@@ -443,6 +500,38 @@ def every_text(c, f, lane) -> dict:
                 out[f"records-{k}/README-{g}s"] = carry.readme(c, rows, g, part=k, lane=lane)
     for n, subs in (("none", []), ("one", [1]), ("two", [1, 2])):
         out[f"redaction-{n}"] = texts.redaction_sentence({"code": [], "records": [{"subs": s} for s in subs]})
+    # engine follow-up 2 (S2): the substitution sentence with 0, 1 and 2 saves in the code lane, the records lane and a
+    # second part, at each of its sites; a README with a save's row; a save's header as carried, with and without
+    # ruling 287's line
+    with mock.patch.object(carry, "home", lambda: HOME):
+        for tag, kw in (("saves-code-one", {"code": [0, 2]}), ("saves-code-two", {"code": [1, 3]}),
+                        ("saves-records-one", {"records": [2]}), ("saves-records-two", {"records": [1, 3]}),
+                        ("saves-part2-one", {"part2": [1]}), ("saves-part2-two", {"records": [1], "part2": [2, 2]})):
+            ln = saves_lane(lane, **kw)
+            for name, text in texts.generate(c, f, ln).items():
+                out[f"{tag}/{name}"] = text
+            for k in range(1, len(ln["parts"]) + 1):
+                out[f"{tag}/records-{k}/entry"] = texts.records_entry(c, ln, k)
+                out[f"{tag}/records-{k}/message"] = texts.records_message(c, ln, k, carry.size_line(1000, ln, 1))
+                for g in ("door", "maker"):
+                    rows = [r for r in ln["parts"][k - 1] if carry.group(r) == g]
+                    if rows:
+                        out[f"{tag}/records-{k}/README-{g}s"] = carry.readme(c, rows, g, part=k, lane=ln)
+        base = lane["records"][-1]
+        save = disclosed(WRITERS, ["QZALPHA", "QZBETA"])
+        out["save-header"] = "\n".join(carry.carried_bytes({**base, "body": save, "subs": 0}).split("\n")[:2])
+        out["save-header-287"] = "\n".join(carry.carried_bytes({**base, "body": save, "subs": 1}).split("\n")[:4])
+        # round 2: the README of a part whose save is also `<HOME>`-redacted (E4b); the banner quoting a marker in a
+        # REFUSED report's heading and in a B heading (E4c)
+        ln = saves_lane(lane, records=[2])
+        sv = next(r for r in ln["parts"][0] if r["withheld"])
+        out["saves-home/README"] = carry.readme(c, [{**r, "subs": 1} if r is sv else r for r in ln["parts"][0]
+                                                    if carry.group(r) == carry.group(sv)], carry.group(sv), part=1, lane=ln)
+        mark = "[withheld under ruling 320: 7 characters]"
+        for tag, h, b in (("banner-marker-heading", f"MAKER 5015: FX-1, a cut {mark}", []),
+                          ("banner-marker-b", "MAKER 5015: FX-1, a cut", [f"**B1. The fold's {mark} flag.**"]),
+                          ("banner-marker-cut", CUT_MARK_HEADING, [])):      # round 3, G3: the cut falls inside the marker
+            out[f"{tag}/banner"] = texts.banner_text(c, f, refused_maker_lane(lane, h, b))
     # The basis forms the standard fixture does not take: a founder basis citing ruling 64 by number and its line on
     # main, as a rulings file in the tree also cites it (so the citation's run exists), landed under a delegation with
     # its own cites; and the unattended basis, with checker moves. Every other citation form is in the texts above.
@@ -924,8 +1013,23 @@ class LandingEngine(unittest.TestCase):
                     line = self.refuses("records", "the person-data guard returns ['marker'] for land-msg.txt",
                                         mpath=run_m, extra=["--part", "1"])
                 self.assertFalse((o / "records-1" / "land-msg.txt").exists(), "nothing written before the guard")
+            with self.subTest(case="the tree's guard reads the records log entry before it is written"):
+                # door 7013's A7: the spy flags the entry's own head words, which the passing case below measures in
+                # neither the records message nor any carried file or README, so only a guard over the entry refuses
+                log_before = (self.clone / "session/HANDOFF_LOG.md").read_bytes()
+                with mock.patch.object(carry, "tree_pii_module", guard_spy(lambda t: "— records landing: " in t)):
+                    line = self.refuses("records", "the person-data guard returns ['marker'] for session/HANDOFF_LOG.md",
+                                        mpath=run_m, extra=["--part", "1"])
+                self.assertNotIn("records landing", line, "the refusal prints no value of the entry")
+                self.assertEqual((self.clone / "session/HANDOFF_LOG.md").read_bytes(), log_before, "the log is unchanged")
+                self.assertFalse((o / "records-1" / "log-entry.txt").exists(), "nothing written before the guard")
             with self.subTest(case="the run's manifest, naming its signing door, with no copy on main (a typed tip)"):
                 out = self.passes("records", mpath=run_m, extra=["--part", "1"])
+                ent = (o / "records-1" / "log-entry.txt").read_text()
+                self.assertIn("— records landing: ", ent, "the entry holds the words the guard witness flags")
+                self.assertNotIn("— records landing: ", (o / "records-1" / "land-msg.txt").read_text())
+                for p in git(self.clone, "diff", "--cached", "--name-only").split("\n"):
+                    self.assertNotIn("— records landing: ", (self.clone / p).read_text(), p)
                 self.assertIn("READY — records part 1 of 1", out)
                 por = git(self.clone, "status", "--porcelain").split("\n")
                 self.assertIn("A  evidence/doors/fx-1-2026-10-14/README-records-1.md", por)
@@ -2357,6 +2461,13 @@ class LandingEngine(unittest.TestCase):
         for n in ("REVIEW-FX1-5014.md", "M-FX1-5015-report.md"):
             self.assertIn(n, said(ent, "retold by heading and last line"))
         self.assertIn("INV-FX1-5016.md", said(ent, "own words"))
+        # door 7013's A1 (N5): each report that is not a door's is named by its writer's kind, in the message's line and
+        # in the banner after its label for the other carried reports that end REFUSED
+        others = banner.split("THE OTHER CARRIED REPORTS THAT END REFUSED.", 1)[1]
+        for n, kind, agent in (("REVIEW-FX1-5014.md", "independent review", "5014"), ("M-FX1-5015-report.md", "maker", "5015"),
+                               ("INV-FX1-5016.md", "investigator", "5016")):
+            self.assertIn(f"`{n}` ({kind} {agent}, its first read)", msg)
+            self.assertIn(f"{kind.capitalize()} {agent}, its first read, `{n}`", others)
 
     def test_a_CI_form_B_heading_whose_words_wrap_before_its_full_stop_is_quoted_joined(self):
         """Door 7004's A3 (its case iv): a CI-form B heading whose words wrap once before its full stop is a B heading,
@@ -2366,7 +2477,10 @@ class LandingEngine(unittest.TestCase):
         kept = p.read_text()
         old = "**B1. The fixture's first finding\nwraps onto a second line.**"
         for case, body, quoted in (("wrapped once", "**B1 — a wrapped\n   ground QZWRAPQZ.**", "**B1 — a wrapped ground QZWRAPQZ.**"),
-                                   ("across a blank line", "**B1 — a split\n\nground QZBLANKQZ.**", None)):
+                                   ("across a blank line", "**B1 — a split\n\nground QZBLANKQZ.**", None),
+                                   # door 7013's A2 (N6): words that wrap twice before the full stop are no B heading
+                                   # the engine quotes today; the report is retold with `NO_B`
+                                   ("wrapped twice", "**B1 — a wrapped\n   ground, wrapped\n   again QZTWICEQZ.**", None)):
             with self.subTest(case=case):
                 p.write_text(kept.replace(old, body))
                 self.pin_hand()
@@ -2381,6 +2495,7 @@ class LandingEngine(unittest.TestCase):
                 else:
                     self.assertIn(f"REFUSED{texts.NO_B}", line)
                     self.assertNotIn("QZBLANKQZ", msg + banner)
+                    self.assertNotIn("QZTWICEQZ", msg + banner)
 
     def test_the_code_message_passes_the_trees_person_data_guard_before_it_is_written(self):
         """Door 7004's A2: the code message is guarded like every other generated text. A carried door report that ends
@@ -2518,6 +2633,16 @@ class LandingEngine(unittest.TestCase):
         self.assertNotIn("every ruling it cites with its line", ent)
         self.assertIn("The landing message lists, each with its line, every ruling its own words cite (one named only "
                       "inside a quotation or a pasted heading is not listed)", ent)
+        # door 7013's A9 (N10): a carried report that is not a door's, ends REFUSED, and opens with a heading naming a
+        # ruling no engine word cites; its heading is quoted in the message's line for such reports, and not listed
+        x, name = "exchange/session/", "M-FX1-5017-report.md"
+        put(self.root / "hand" / x, name, report("MAKER 5017: FX-1, a cut it set aside under ruling 89", "Stopped.", "REFUSED"))
+        h = self.root / "hand" / x / name
+        self.m["records"]["lane"].append({"path": x + name, "sha256": landing.sha256(h.read_bytes()), "last": "REFUSED"})
+        self.passes("dry")
+        msg = (self.root / "out" / "land-msg.txt").read_text(encoding="utf-8")
+        self.assertIn(f"`{name}` (maker 5017, its first read), which opens \"MAKER 5017: FX-1, a cut it set aside under ruling 89\"", msg)
+        self.assertNotIn("- ruling 89,", msg)
 
     def test_with_no_carried_refusal_the_entry_says_so_plainly(self):
         """Door 6588's A7 (engine follow-up, item c): when no carried report ends REFUSED, the log entry says so, and
@@ -2587,6 +2712,308 @@ class LandingEngine(unittest.TestCase):
         for tok in (at, "c0ffee2015550000c0ffee", "https://claude.ai/code/session_fixture", "record_facts"):
             self.assertTrue(_excused(tok, tok), tok)
         self.assertFalse(_excused("the-fixture-folds-its-quiet-flag", "the-fixture-folds-its-quiet-flag"))
+
+    # ---- S2 (engine follow-up 2): the README row and the texts count the saves -----------------------------------
+    def test_the_saves_and_their_withheld_spans_are_counted_true_at_every_site_over_every_population(self):
+        """S2: over populations of 0, 1 and 2 saves across the code lane, the records lane and two parts, the message's
+        records paragraph, the code entry, each records entry and records message count the saves and the spans withheld
+        over their own population, naming ruling 320 with its line only where there is a save; each save's README row
+        gives its count and the writer's original report's sha256 (16 hex); the law list carries ruling 320 exactly when
+        a text names it. A README whose rows hold a save says in its head that a save's last two cells are read from its
+        header (G1), and its ruling-320 sentence gives the header's first line as that line states it (G2), a save that is
+        also `<HOME>`-redacted included; a README with none keeps round 2's head."""
+        rc, out = self.dried()
+        self.assertEqual(rc, 0, "the class's shared dry run refused: " + out[-600:])
+        c, f, lane = self._message_inputs
+        f320, l320 = texts.ruling_line(c, 320)
+        said = lambda n, k: ("No carried report is a save with withheld spans." if not n else
+                             f"{n} carried report{' is a save' if n == 1 else 's are saves'} marking withheld spans under "
+                             f"ruling 320 ({f320}:{l320}), withholding {k} span{'' if k == 1 else 's'} in all: as each save's "
+                             "header states, each span was replaced, before the hand saved the file, by a marker naming how "
+                             "many characters it replaced, the header giving the count and the writer's original report's "
+                             "sha256, which its README row repeats; the engine never compares a save with its original, and "
+                             "a marker in a quoted heading or last line stands where a span was withheld.")
+        # (code saves, records saves in part 1, saves in part 2): (whole lane), per records part
+        for kw, whole, parts in (({}, (0, 0), [(0, 0)]), ({"code": [0, 2]}, (1, 2), [(0, 0)]), ({"code": [1, 3]}, (2, 4), [(0, 0)]),
+                                 ({"records": [2]}, (1, 2), [(1, 2)]), ({"records": [1, 3]}, (2, 4), [(2, 4)]),
+                                 ({"part2": [1]}, (1, 1), [(0, 0), (1, 1)]), ({"records": [1], "part2": [2, 2]}, (3, 5), [(1, 1), (2, 4)])):
+            with self.subTest(population=kw):
+                ln = saves_lane(lane, **kw)
+                with mock.patch.object(carry, "home", lambda: HOME):
+                    t = texts.generate(c, f, ln)
+                    recs = [(texts.records_entry(c, ln, k), texts.records_message(c, ln, k, carry.size_line(1000, ln, 1)))
+                            for k in range(1, len(ln["parts"]) + 1)]
+                for name in ("land-msg.txt", "log-entry.txt"):
+                    self.assertIn(said(*whole), t[name], name)
+                    self.assertEqual(SAVES_WORDS in t[name], bool(whole[0]), f"{name}: the saves clause, attributed (E4a)")
+                self.assertEqual(len(recs), len(parts))
+                for k, ((ent, msg), want) in enumerate(zip(recs, parts), 1):
+                    self.assertIn(said(*want), ent, f"records entry {k}")
+                    self.assertIn(said(*want), msg, f"records message {k}")
+                    self.assertEqual("ruling 320" in ent + msg, bool(want[0]), f"part {k} names ruling 320 only with a save")
+                rows = re.findall(r"^- ruling 320, .*$", t["land-msg.txt"], re.M)
+                self.assertEqual(rows, [f"- ruling 320, {texts.ENGINE_GLOSS[320]} ({f320}:{l320});"] if whole[0] else [])
+                if not whole[0]:
+                    self.assertFalse(any("ruling 320" in x for x in t.values()), "no save, no ruling 320")
+                for r in ln["code"] + ln["records"]:
+                    g = carry.group(r)
+                    part = next((k for k, p in enumerate(ln["parts"], 1) if any(r is x for x in p)), None)
+                    rd = carry.readme(c, [x for x in (ln["parts"][part - 1] if part else ln["code"]) if carry.group(x) == g
+                                          and not x.get("placeholder")] or [r], g, part=part, lane=ln)
+                    row = next(x for x in rd.split("\n") if x.startswith(f"| `{r['name']}` |"))
+                    cells = [x.strip() for x in row.strip("|").split("|")]
+                    self.assertEqual(cells[-2:], [str(r["withheld"]), f"`{r['orig'][:16]}`"] if r["withheld"] else ["—", "—"], row)
+                    has = any(x["withheld"] for x in (ln["parts"][part - 1] if part else ln["code"]) if carry.group(x) == g)
+                    self.assertEqual("ruling 320" in rd, has, "a README names ruling 320 only with a save")
+                    self.assertEqual(SAVES_WORDS in rd, has, "the README's saves clauses, attributed (E4a)")
+                    self.assertEqual(README_320 in rd, has, "the README's ruling-320 sentence (E4b)")
+                    self.assertEqual((README_HEAD_SAVE in rd, README_HEAD_PLAIN in rd), (has, not has),
+                                     "the README head names a save's last two cells as its header's, only with a save (G1)")
+                    self.assertEqual(README_320_FIRST_LINE in rd, has, "the header's first line, as it states it (G2)")
+        with self.subTest(population="a records save also `<HOME>`-redacted (E4b)"):
+            ln = saves_lane(lane, records=[2])
+            sv = next(r for r in ln["parts"][0] if r["withheld"])
+            rows = [{**r, "subs": 1} if r is sv else r for r in ln["parts"][0] if carry.group(r) == carry.group(sv)]
+            with mock.patch.object(carry, "home", lambda: HOME):
+                rd = carry.readme(c, rows, carry.group(sv), part=1, lane=ln)
+            self.assertIn(README_320 + f"{f320}:{l320})", rd)
+            self.assertIn(README_HEAD_SAVE, rd, "G1")
+            self.assertIn(README_320_FIRST_LINE, rd, "G2")
+            self.assertTrue(carry.carried_bytes({**next(r for r in rows if r["withheld"]), "body": "x"}).startswith(
+                "*Carried by the landing engine"), "the save's carried file opens with ruling 287's line")
+
+    def test_the_banner_says_what_a_marker_is_exactly_when_a_quotation_it_carries_holds_one(self):
+        """E4c: the banner quotes a REFUSED report's heading or its B headings; when a quotation holds a marker it carries
+        the message's closing clause once, that a marker stands where a span was withheld, and with none it carries none.
+        G3: the clause is decided over the heading before its 240-character cut, so a cut inside a marker, which leaves
+        only the marker's opening words in the banner, keeps the clause."""
+        rc, out = self.dried()
+        self.assertEqual(rc, 0, "the class's shared dry run refused: " + out[-600:])
+        c, f, lane = self._message_inputs
+        mark = "[withheld under ruling 320: 7 characters]"
+        for case, h, b, want in (("a REFUSED report's heading holding a marker", f"MAKER 5015: FX-1, a cut {mark}", [], 1),
+                                 ("a B heading holding a marker", "MAKER 5015: FX-1, a cut", [f"**B1. The fold's {mark} flag.**"], 1),
+                                 ("a heading and a B heading holding none", "MAKER 5015: FX-1, a cut", ["**B1. The fold's flag.**"], 0),
+                                 ("a heading holding none, no B heading", "MAKER 5015: FX-1, a cut", [], 0),
+                                 ("a REFUSED report's heading whose 240-character cut falls inside a marker", CUT_MARK_HEADING, [], 1)):
+            with self.subTest(case=case):
+                with mock.patch.object(carry, "home", lambda: HOME):
+                    banner = texts.banner_text(c, f, refused_maker_lane(lane, h, b))
+                self.assertIn("MAKER 5015" if not b else "The fold's", banner, "the quotation is in the banner")
+                if h is CUT_MARK_HEADING:
+                    self.assertTrue("[withheld under" in banner and mark not in banner, "the cut falls inside the marker")
+                self.assertEqual(banner.count(MARKER_CLAUSE), want, case)
+
+    # ---- S3 (engine follow-up 2): a held report never passes as carried -------------------------------------------
+    def test_a_report_named_not_carried_and_carried_at_once_refuses_before_any_text(self):
+        """S3, the bypass door's question: a report named under [records].not_carried that is also a lane row or the
+        final maker, by path or by its file name from another directory, and a lane row named twice, each refuse before
+        any text is generated, naming the file only, where the base carried the file while its texts called it not
+        carried; the signing door's overlap already refused (A13) and still does."""
+        x, inv = "exchange/session/", "INV-FX1-5000.md"
+        other = self.root / "hand" / "exchange/other"
+        other.mkdir(parents=True)
+        (other / inv).write_text((self.root / "hand" / x / inv).read_text())
+        held = lambda path: (lambda m: m["records"]["not_carried"].append({"path": path, "why": "held for the fixture"}))
+        for case, edit, fragment in (
+                ("a lane row, by path", held(x + inv), f"{x}{inv} is named not carried and is a carried row by its file name"),
+                ("the final maker, by path", held(self.m["records"]["final_maker"]["path"]),
+                 f"{self.m['records']['final_maker']['path']} is named not carried and is a carried row by its file name"),
+                ("a lane row, by file name from a second directory", held("exchange/other/" + inv),
+                 f"exchange/other/{inv} is named not carried and is a carried row by its file name"),
+                ("a lane row named twice", lambda m: m["records"]["lane"].append(dict(m["records"]["lane"][-1])),
+                 f"{inv} is named twice among the carried rows"),
+                ("the signing door, by path", held(self.m["records"]["signing_door"]["path"]),
+                 "DOOR-FX1-banner-5003.md is a fixed carried row, never the signing door's report")):
+            with self.subTest(case=case):
+                m = json.loads(json.dumps(self.m))
+                edit(m)
+                with mock.patch.object(texts, "generate", wraps=texts.generate) as generated:
+                    self.refuses("dry", fragment, m=m)
+                self.assertFalse(generated.called, "refused before any text is generated")
+
+    # ---- S1 (engine follow-up 2): a disclosed-substitution save is read strictly, carried and guarded ----------------
+    def put_save(self, text, x="exchange/session/", name="INV-FX1-5000.md"):
+        """The records lane's investigator report (or the report `name` gives, the final maker's included) rewritten as
+        `text`, its manifest row re-pinned to those bytes."""
+        put(self.root / "hand" / x, name, text)
+        row = next(r for r in self.m["records"]["lane"] + [self.m["records"]["final_maker"]] if r["path"] == x + name)
+        row.update(sha256=landing.sha256(text.encode()), last=landing.last_line(text))
+
+    def land_code(self):
+        """dry, the banner door quoting the PACKAGE, run, and main receiving what run staged: the code landing, so that
+        `records` may follow; returns the run's manifest path in the hand."""
+        out = self.passes("dry")
+        pkg = next(ln.split()[1] for ln in out.split("\n") if ln.startswith("PACKAGE "))
+        door = self.root / "hand/exchange/session/DOOR-FX1-banner-5003.md"
+        door.write_text(door.read_text().replace("Read the package.", f"Read the package.\n\nPACKAGE {pkg}"))
+        with self.real_origin()[0], self.real_origin_prs():
+            self.assertIn("READY", self.passes("run"))
+        git(self.clone, "add", "-A")
+        git(self.clone, "commit", "-q", "-F", str(self.root / "out" / "run" / "land-msg.txt"))
+        git(self.clone, "push", "-q", str(self.root / "remote.git"), "main")
+        return self.root / "hand" / "run-manifest.toml"
+
+    def test_a_disclosed_substitution_save_is_read_by_its_header_and_carried_through_dry_and_records(self):
+        """S1 (i): a save with two markers in the records lane is recognized by its two header lines, its count and the
+        original's sha256 read, its heading taken after the header, and carried through dry and records byte for byte,
+        the markers passing the tree's guard."""
+        text = disclosed(WRITERS, ["QZALPHA", "QZBETA"])
+        self.put_save(text)
+        with mock.patch.object(texts, "generate", wraps=texts.generate) as generated:
+            run_m = self.land_code()
+        rp = next(r for r in generated.call_args_list[0].args[2]["records"] if r["name"] == "INV-FX1-5000.md")
+        self.assertEqual((rp["withheld"], rp["orig"]), (2, landing.sha256(WRITERS.encode())))
+        self.assertEqual(rp["heading"], "INVESTIGATOR 5000: the fixture's question, saved by disclosure")
+        self.assertEqual(rp["last"], "REPORT-ONLY")
+        with mock.patch.object(checks, "remote_main", lambda d: git(d, "rev-parse", "HEAD")), self.real_origin_prs():
+            self.assertIn("READY — records part 1 of 1", self.passes("records", mpath=run_m, extra=["--part", "1"]))
+        carried = (self.clone / "evidence/makers/fx-1-2026-10-14/INV-FX1-5000.md").read_text()
+        self.assertEqual(carried, text, "the save is carried as the hand saved it")
+        self.assertNotIn("QZALPHA", carried)
+
+    def test_a_save_whose_header_its_markers_or_its_bytes_disagree_refuses_naming_the_file_only(self):
+        """S1 (ii)-(v): a span NOT replaced under a header still counting it, a malformed header, a count of 0, a marker
+        in an ordinary save or outside the marker's form, and a look-alike (a zero-width space inside its words or
+        full-width brackets: G5, shaped after format characters are removed and NFKC applied) in a save or an ordinary
+        report each refuse in one line naming the file, never its words; and each refusal the guard makes today still
+        refuses inside a save."""
+        name, good = "INV-FX1-5000.md", disclosed(WRITERS, ["QZALPHA", "QZBETA"])
+        self.put_save(good)
+        with mock.patch.object(texts, "generate", wraps=texts.generate) as generated:
+            self.passes("dry")
+        rp = next(r for r in generated.call_args_list[0].args[2]["records"] if r["name"] == name)
+        self.assertEqual(rp["withheld"], 2, "the save is recognized before its tampers are tried")
+        mark7 = "[withheld under ruling 320: 7 characters]"
+        h1, h2 = good.split("\n")[:2]
+        cases = {
+            "(ii) one span not replaced, the header still saying 2": (good.replace(mark7, "QZALPHA"), "counts 2 withheld span(s) and its bytes hold 1 marker(s)"),
+            "(ii) a third marker the header does not count": (good.replace("REPORT-ONLY", mark7 + "\n\nREPORT-ONLY"), "counts 2 withheld span(s) and its bytes hold 3 marker(s)"),
+            "(iii) line 1 naming a role no save has": (good.replace(h1, h1.replace("investigator 5000", "writer 5000")), "does not match its two lines whole"),
+            "(iii) line 2 with a short digest": (good.replace(h2, h2.replace(landing.sha256(WRITERS.encode()), "ab" * 31)), "does not match its two lines whole"),
+            "(iii) line 2 without line 1": ("\n".join(["*Saved verbatim by the hand.*"] + good.split("\n")[1:]), "does not match its two lines whole"),
+            "(iii) line 1 without line 2": (good.replace(h2 + "\n", "", 1), "does not match its two lines whole"),
+            "(iii) a count of 0": (good.replace("320, 2 span(s)", "320, 0 span(s)"), "counts 0 withheld span(s)"),
+            "(iii) no empty line 3": (good.replace(h2 + "\n\n", h2 + "\n", 1), "does not match its two lines whole"),
+            "(iv) the singular noun with a count above 1": (good.replace(mark7, "[withheld under ruling 320: 7 character]"), "not the marker's form"),
+            "(iv) the plural noun with a count of 1": (good.replace(mark7, "[withheld under ruling 320: 1 characters]"), "not the marker's form"),
+            "(iv) a marker in an ordinary save": (report("# INVESTIGATOR 5000: the fixture's question", "Measured " + mark7 + ".", "REPORT-ONLY"),
+                                                 "a withheld-span marker under no disclosed-substitution header"),
+            "(iv) a marker whose number is 0": (good.replace(mark7, "[withheld under ruling 320: 0 characters]"), "not the marker's form"),
+            "(iv) a marker whose number is zero-led": (good.replace(mark7, "[withheld under ruling 320: 07 characters]"), "not the marker's form"),
+            "(iv) a marker carrying words": (good.replace(mark7, "[withheld under ruling 320: 7 characters, QZALPHA]"), "not the marker's form"),
+            "(iv) a marker naming another ruling": (good.replace(mark7, "[withheld under ruling 241: 7 characters]"), "not the marker's form"),
+            "(iv) a marker in another case and spacing": (good.replace(mark7, "[Withheld  under ruling 320 : 7 characters]"), "not the marker's form"),
+            # E2 (L7): the count is ASCII digits only; a non-ASCII decimal digit is marker-shaped and not the form
+            "(iv) a marker whose count is an ASCII digit then a non-ASCII decimal digit": (
+                good.replace(mark7, "[withheld under ruling 320: 7\u0667 characters]"), "not the marker's form"),
+            "(iv) a marker whose count is a non-ASCII decimal digit alone": (
+                good.replace(mark7, "[withheld under ruling 320: \u0667 characters]"), "not the marker's form"),
+            # G5 (L10): a look-alike, shaped once format characters are removed and NFKC applied, beside the true markers
+            "(iv) a look-alike with a zero-width space inside its first word, beside the true markers": (
+                good.replace("REPORT-ONLY", "[with\u200bheld under ruling 320: 7 characters]\n\nREPORT-ONLY"), "not the marker's form"),
+            "(iv) a look-alike in full-width brackets, beside the true markers": (
+                good.replace("REPORT-ONLY", "\uff3bwithheld under ruling 320: 7 characters\uff3d\n\nREPORT-ONLY"), "not the marker's form"),
+            "(iv) a look-alike with a zero-width space, in an ordinary report": (
+                report("# INVESTIGATOR 5000: the fixture's question", "Measured [with\u200bheld under ruling 320: 7 characters].",
+                       "REPORT-ONLY"), "a withheld-span marker under no disclosed-substitution header"),
+        }
+        for case, (text, fragment) in cases.items():
+            with self.subTest(case=case):
+                self.put_save(text)
+                line = self.refuses("dry", fragment)
+                self.assertIn(name, line)
+                self.assertNotIn("QZ", line, "the refusal names the file, never its words")
+        with self.subTest(case="the marker's form described with a letter for its count, in an ordinary save, is carried"):
+            self.put_save(report("# INVESTIGATOR 5000: the fixture's question", "The form is [withheld under ruling 320: n characters].",
+                                 "REPORT-ONLY"))
+            self.passes("dry")
+        account = Path(HOME).name                     # the fixture's account, as the engine's patched home names it
+        for case, (text, fragment, spy) in {
+                "(v) person data, through the spy": (good.replace("twice", "twice QZPERSON"), "the person-data guard returns ['marker']", lambda t: "QZPERSON" in t),
+                "(v) a receipt-shaped run": (good.replace("twice", "twice " + "Qz9" * 14 + "Q"), "receipt-shaped string(s)", None),
+                "(v) a digest-claim line": (good.replace("REPORT-ONLY", "ab" * 32 + "  x.md\n\nREPORT-ONLY"), "a line check_landing would read as a digest claim", None),
+                "(v) the account name": (good.replace("twice", f"twice {account}"), "carries the account name", None)}.items():
+            with self.subTest(case=case):
+                self.put_save(text)
+                with mock.patch.object(carry, "tree_pii_module", guard_spy(spy) if spy else carry.tree_pii_module):
+                    self.refuses("dry", fragment)
+
+    def test_a_save_carried_on_a_main_that_heads_no_ruling_320_refuses(self):
+        """S1 (vi), L1's dependency: a save's header cites ruling 320, so a main whose rulings files head none refuses
+        with the ruling-line refusal (rule 36) inside `carry.lanes`, before any text is generated or the code lane carried.
+        In a records lane of two reports or more, as the fixture's five, a save is refused there twice over: by
+        `carry.lanes`' own call and, were it gone, by the README of the part `carry.lanes` sizes with it (a lane's first
+        report is sized only with the next). Two cases this test holds sit in no part `carry.lanes` sizes with a second report, so only
+        `carry.lanes`' own call refuses them before `carry.code_lane`: a save as the code lane's final maker (a state the
+        engine admits today; whether ruling 320 reaches it is root's question), and a records lane whose only report is a
+        save, the lane's other rows named not carried, each with its reason. Those two cases are the call's witnesses
+        (7018's Q5; door 7041's case (c)). A save as the signing door's report, read only at `run`, sits in no records part
+        either; this test does not hold it."""
+        rel = "exchange/RULINGS_2026-10-14.md"
+        kept = (self.clone / rel).read_text()
+        self.main_moves(rel, kept.replace("\n**320 — ruling 320 of the fixture.** Selected: **\"Yes\"**.\n", ""))
+        self.assertNotIn("**320 — ", (self.clone / rel).read_text())
+        x, fm = "exchange/session/", "M-FX1-5002-round2-report.md"
+        inv, final = ((self.root / "hand" / x / n).read_text() for n in ("INV-FX1-5000.md", fm))
+        maker = "# MAKER 5002, FX-1, round 2: the final cut\n\nMeasured QZALPHA once.\n\nTip, not pushed: def\n"
+        for case, (inv_text, final_text, alone) in {
+                "a save in the records lane": (disclosed(WRITERS, ["QZALPHA", "QZBETA"]), final, False),
+                "a save as the code lane's final maker, its header naming maker 5002":
+                    (inv, disclosed(maker, ["QZALPHA"], role="maker", number="5002"), False),
+                "a records lane whose only report is a save, the other rows named not carried":
+                    (disclosed(WRITERS, ["QZALPHA", "QZBETA"]), final, True)}.items():
+            with self.subTest(case=case):
+                self.put_save(inv_text)
+                self.put_save(final_text, name=fm)
+                m = None
+                if alone:           # door 7041's case (c): the lane cut to the save, so `checks.inputs` still passes
+                    m = json.loads(json.dumps(self.m))
+                    row = next(r for r in m["records"]["lane"] if r["path"] == x + "INV-FX1-5000.md")
+                    m["records"]["not_carried"] += [{"path": r["path"], "why": "held for the fixture"}
+                                                    for r in m["records"]["lane"] if r is not row]
+                    m["records"]["lane"] = [row]
+                with mock.patch.object(texts, "generate", wraps=texts.generate) as generated, \
+                        mock.patch.object(carry, "code_lane", wraps=carry.code_lane) as carried:
+                    self.refuses("dry", "the generated texts name ruling 320, which no rulings file on main heads (rule 36)", m=m)
+                self.assertFalse(generated.called or carried.called,
+                                 "carry.lanes refuses before any text is generated or the code lane carried (7018's Q5)")
+
+    def test_a_records_entry_the_guard_refuses_is_never_written_to_the_log(self):
+        """E3 (7018's Q13): `write.append_entry` runs the tree's guard over the entry before its write, so an entry the
+        guard refuses leaves session/HANDOFF_LOG.md byte for byte as it was."""
+        log = self.clone / "session/HANDOFF_LOG.md"
+        before = log.read_bytes()
+        ent = "\n## QZENTRY a fictional records entry\n\nline two\nline three\nline four\nline five"
+        with mock.patch.object(carry, "tree_pii_module", guard_spy(lambda t: "QZENTRY" in t)):
+            with self.assertRaises(landing.Refused) as r:
+                write.append_entry(None, self.clone, ent)
+        self.assertIn("the person-data guard returns ['marker']", str(r.exception))
+        self.assertEqual(log.read_bytes(), before, "nothing appended when the guard refuses")
+
+    # ---- E1 (engine follow-up 2, round 2): a save's header names the writer its row is filed by --------------------
+    def test_a_save_whose_header_names_another_writer_than_its_row_refuses_naming_the_file_only(self):
+        """E1 (L6): a save's header must name the writer the engine files it by, its role the kind the file name gives and
+        its number the agent its heading or name gives (7018's case: door 5014 over the maker 5015 row; a role-only and a
+        number-only mismatch), refusing in one line naming the file only; the header naming the row's own writer carries."""
+        x, mk = "exchange/session/", "M-FX1-5015-report.md"
+        m5015 = "# MAKER 5015: FX-1, a cut it would not stand behind\n\nMeasured QZALPHA once.\n\nREPORT-ONLY\n"
+        put(self.root / "hand" / x, mk, m5015)
+        self.m["records"]["lane"].append({"path": x + mk, "sha256": "", "last": ""})
+        good_inv, good_mk = disclosed(WRITERS, ["QZALPHA"]), disclosed(m5015, ["QZALPHA"], role="maker", number="5015")
+        for case, (inv, mtext, bad) in {
+                "7018's case: door 5014 over the maker 5015 row": (good_inv, disclosed(m5015, ["QZALPHA"], role="door", number="5014"), mk),
+                "the role only: door 5000 over the investigator 5000 row": (disclosed(WRITERS, ["QZALPHA"], role="door"), good_mk, "INV-FX1-5000.md"),
+                "the number only: investigator 5001 over the investigator 5000 row": (disclosed(WRITERS, ["QZALPHA"], number="5001"), good_mk, "INV-FX1-5000.md")}.items():
+            with self.subTest(case=case):
+                self.put_save(inv)
+                self.put_save(mtext, name=mk)
+                line = self.refuses("dry", f"{x}{bad}'s save header names a writer other than the one its file name and heading give")
+                self.assertNotIn("QZ", line, "the refusal names the file, never its words")
+        with self.subTest(case="each header naming its row's own writer is carried"):
+            self.put_save(good_inv)
+            self.put_save(good_mk, name=mk)
+            self.passes("dry")
 
 
 if __name__ == "__main__":
