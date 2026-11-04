@@ -168,8 +168,10 @@ un-anchored.
     wrong for such a matter. An unreachable person's card stays live: attempts
     repeat and seal, the hold stays `contact_attempted`, not-campus refuses,
     no beat moves it, and only a named human's confirmation releases it. No
-    screen lists such a card beyond the appeals list and the holds row. None
-    of those acts answers her appeal.)
+    screen lists such a card: the queue reads reports, and `GET
+    /api/console/appeals` has no panel. Its page's row prints the card id, and
+    the holds row opens at `?card=` for that id. None of those acts answers
+    her appeal.)
   * ANCHORED APPEALS NEED A RECEIPT ~~TOKEN~~ — since round 5b, MB-1's,
     which only an admitted web report on a fictional campus is handed — so
     a report that was given none — texted, queued past the cap, drained, or
