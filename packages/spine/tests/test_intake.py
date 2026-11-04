@@ -1102,3 +1102,10 @@ class GS1SelectedPhraseDeltaTest(unittest.TestCase):
         for group, text, expected in _GS1_DELTA_CONTROLS:
             with self.subTest(group=group, text=text):
                 self.assertIs(tripwire_hit(text), expected)
+        from packages.spine.intake.tripwire import _EXACT, _STEMS, _fold
+        terms = [t for t in (*_EXACT, *_STEMS) if " " in _fold(t)]
+        self.assertTrue(terms)
+        for i, term in enumerate(terms):
+            for tag, sep in (("newline", "\n"), ("tab", "\t"), ("double space", "  ")):
+                with self.subTest(group="incumbent_whitespace", index=i, sep=tag, length=len(term)):
+                    self.assertIs(tripwire_hit(term.replace(" ", sep)), True)
