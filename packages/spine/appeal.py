@@ -83,6 +83,10 @@ un-anchored.
         doors 5050 A6 and 5049 A2, pending his batch item 39: a second
         person's identical contest is never dropped and never answered by
         the first person's answer. One reviewable item is one card.
+        (2026-11-04, bare-appeal-end, the hand's decision on door 7147's B1:
+        ~~"on the card the first one birthed"~~ holds for calm words and a
+        live hold; a hit whose same-words card holds no live overlay opens
+        on her own engaged card, with its own episode and page.)
     Anchored, the identity is the report's receipt. ~~so only the identity
     leg applies there~~ — doors 5063 and 5064, B1: a hit steps the identity
     leg aside, and `3c0e5dcb1` had confined the content leg to un-anchored
@@ -149,6 +153,23 @@ un-anchored.
     handoff's pass 1d (`triage/handoff.py`, `_APPEAL_ENGAGED`) as a manual
     obligation and pass 5 PAGES the on-call; what stays owed is its
     release by a named human's own confirmation, J-1.distress's lane.
+    (2026-11-04, bare-appeal-end, the hand's decision on door 7147's B1:
+    ~~"and no handoff can release it"~~ and ~~"what stays owed is its release
+    by a named human's own confirmation, J-1.distress's lane"~~: on any
+    danger word this appeal's reading holds, a named human's own attempt
+    (`triage/release.py::bare_appeal`) moves the card to `contact_attempted`
+    and the incumbent confirmation releases it. No render seals its
+    deflection, still. An anchored hit on a card whose hold ended stays as
+    this bullet says; an un-anchored one takes her own card (`_same_words`).
+    What stays owed, plainly. A card that stays the campus's has no terminal:
+    released, it stays at `received`, with no organ to move it, until a report
+    exists or his word gives it another end. The seat's `POST
+    /cards/{id}/not-campus` is the one exit, never automatic, and its name is
+    wrong for such a matter. An unreachable person's card stays live: attempts
+    repeat and seal, the hold stays `contact_attempted`, not-campus refuses,
+    no beat moves it, and only a named human's confirmation releases it. No
+    screen lists such a card beyond the appeals list and the holds row. None
+    of those acts answers her appeal.)
   * ANCHORED APPEALS NEED A RECEIPT ~~TOKEN~~ — since round 5b, MB-1's,
     which only an admitted web report on a fictional campus is handed — so
     a report that was given none — texted, queued past the cap, drained, or
@@ -380,7 +401,8 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             # ANOTHER person, the same words (the hand's interim on doors
             # 5050 A6 and 5049 A2; his batch item 39 pending): her own
             # appeal, joined to the card the first one birthed — never
-            # dropped, and no second card
+            # dropped, and no second card (2026-11-04, bare-appeal-end: a
+            # hit never lands here on a card whose hold ended; `_same_words`)
             card_id = same[1]
             concerns = {"uncovered_claim": {"description": words,
                                             "where": where, "when": when}}
