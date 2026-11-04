@@ -8,9 +8,9 @@ unreached HIGH-NEED pages the named human immediately at timeout."*
 The subject is a READ and an idempotent WRITE, so the witnesses seat
 delivery rows DIRECTLY at the states and accept-moments they mean to
 measure rather than driving the wire. That is not a shortcut, it is the
-only way to witness the boundary at all: `accepted_at` FILLS ONCE (0089's
+way to witness the boundary after the fact: `accepted_at` FILLS ONCE (0089's
 schema guard refuses both a re-stamp and an erase), so a row driven
-through `run_send` carries `now()` forever and a 31-minute-old dispatch
+through `run_send` keeps its first stamp forever and a 31-minute-old dispatch
 cannot be arranged after the fact. INSERT-at-any-state is deliberately
 ungated (`notify/send.py`'s own note on the 0006 harness witness).
 
@@ -346,7 +346,7 @@ class RestoreReach(unittest.TestCase):
         and it is asked of the PERSON, not the row: someone whose SMS
         failed but whose email the recipient's MX accepted HAS the notice.
         The grain is `run_send`'s own (`bool_and` over a person's rows,
-        send.py:550-556), and getting it wrong opens a last-inch task for
+        its `suppressed` count), and getting it wrong opens a last-inch task for
         someone already reached — the operator's time spent on a person
         who is fine.
 

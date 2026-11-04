@@ -368,8 +368,8 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
         BULLET WAS FALSE.** It said `0006`'s `expiry_in_flight` CHECK
         means this notice *"CANNOT reach a live state until something
         sets it — the database enforces the gap"*. It does not: the
-        dispatch move in `send.py` writes
-        `expiry = COALESCE(expiry, now() + interval '7 days')`, so the
+        dispatch move in `send.py` seeds a NULL
+        `expiry` at the dispatch's clock + 7 days, so the
         notice reaches `notice_active` carrying a default NOBODY CHOSE,
         and the CHECK is satisfied by exactly the value the sentence
         promised could not exist. That 7-day seed is already the
