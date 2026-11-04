@@ -26,6 +26,8 @@ import psycopg  # noqa: E402
 from packages.spine import page_delivery  # noqa: E402
 from packages.spine import worker  # noqa: E402
 from packages.spine.escalation import sweep_stale  # noqa: E402
+from packages.spine.notify.freeze import (  # noqa: E402
+    send_frozen, set_freeze)
 from packages.spine.notify.provider import (  # noqa: E402
     SendAmbiguous, SendRefused)
 from packages.spine.paging import sweep_pages  # noqa: E402
@@ -83,6 +85,22 @@ class CarrierWire(FakeWire):
         if self.raises is not None:
             raise self.raises(f"carrier rejected {endpoint}")
         return f"SM-{client_ref[:8]}"
+
+
+class ThrowingWire(FakeWire):
+    """A wire whose first send throws a switch elsewhere, as a seat at the
+    console would while a pass runs, then returns."""
+
+    def __init__(self, throw):
+        super().__init__()
+        self.throw = throw
+
+    def send(self, *, endpoint, body, client_ref):
+        ref = super().send(endpoint=endpoint, body=body, client_ref=client_ref)
+        throw, self.throw = self.throw, None
+        if throw is not None:
+            throw()
+        return ref
 
 
 # L-R2-2: what counts as carrying a full endpoint. `endpoint_tail` (the
@@ -632,6 +650,271 @@ class Delivery(unittest.TestCase):
         self.assertEqual(got, want)
         self.assertEqual(after, before, "a refused seat ref wrote a row")
         self.assertEqual(restore.status_code, 200, restore.text)
+
+    # ── the send freeze: a page is a send, so either switch holds it ───
+    def _throw(self, tenant=A):
+        """Throw a switch (`tenant=None` is the platform's) and owe its lift,
+        or the next test's drain holds."""
+        self.addCleanup(self._lift, tenant)
+        set_freeze(self.conn, actor_ref=SEAT, reason="pg1 witness",
+                   frozen=True, tenant_id=tenant)
+
+    def _lift(self, tenant=A):
+        # `set_freeze` is an act and refuses a no-move: read, then lift.
+        with self.conn.cursor() as cur:
+            platform, campus = send_frozen(cur, tenant or A)
+        if platform if tenant is None else campus:
+            set_freeze(self.conn, actor_ref=SEAT, reason="pg1 witness lifts",
+                       frozen=False, tenant_id=tenant)
+
+    def _delivery_seals(self, page):
+        """`page.delivery_attempted` for this page, staged or folded."""
+        fold_staging(self.conn, tenant_id=A)
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT (SELECT count(*) FROM spine.event_staging s "
+                "  WHERE s.tenant_id = %s "
+                "    AND s.literal = 'page.delivery_attempted' "
+                "    AND s.payload->>'page_id' = %s) + "
+                "(SELECT count(*) FROM spine.events e "
+                "  WHERE e.tenant_id = %s "
+                "    AND e.literal = 'page.delivery_attempted' "
+                "    AND e.payload->>'page_id' = %s)", (A, page, A, page))
+            return cur.fetchone()[0]
+
+    def _page_record(self, page):
+        """The page row whole (its ack clock with it) and its `page.sent`
+        seal, folded: what a freeze must leave as it was."""
+        fold_staging(self.conn, tenant_id=A)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT to_jsonb(p) FROM spine.pages p "
+                        "WHERE p.tenant_id = %s AND p.page_id = %s", (A, page))
+            row = cur.fetchone()[0]
+            cur.execute("SELECT count(*) FROM spine.events "
+                        "WHERE tenant_id = %s AND literal = 'page.sent' "
+                        "AND payload->>'page_id' = %s", (A, page))
+            return row, cur.fetchone()[0]
+
+    def _two_pages_held(self, named, *switches):
+        pages = [_breach_page(self.conn, A)[0] for _ in range(2)]
+        before = [self._page_record(page) for page in pages]
+        self.assertEqual([seals for _, seals in before], [1, 1])
+        for tenant in switches:
+            self._throw(tenant)
+        wire = FakeWire()
+        out = self._pass(wire)
+        self.assertEqual(wire.sent, [], "a page went out under the switch")
+        self.assertEqual(out, {"sent": 0, "accepted": 0, "refused": 0,
+                               "unknown": 0, "frozen": named, "held": 2})
+        for page, was in zip(pages, before):
+            self.assertEqual(self._attempts(page), [], "a hold wrote a row")
+            self.assertEqual(self._delivery_seals(page), 0)
+            self.assertEqual(self._page_record(page), was)
+
+    # ── W16 ────────────────────────────────────────────────────────────
+    def test_w16_the_CAMPUS_switch_holds_a_page_before_any_row(self):
+        self._two_pages_held("campus", A)
+
+    # ── W17 ────────────────────────────────────────────────────────────
+    def test_w17_the_PLATFORM_switch_holds_a_page_before_any_row(self):
+        self._two_pages_held("platform", None)
+
+    # ── W18 ────────────────────────────────────────────────────────────
+    def test_w18_BOTH_switches_hold_and_the_PLATFORM_is_named(self):
+        self._two_pages_held("platform", A, None)
+
+    # ── W19 ────────────────────────────────────────────────────────────
+    def test_w19_ANOTHER_CAMPUS_with_NO_SWITCH_ROW_reads_open(self):
+        page, _, _ = _breach_page(self.conn, A)
+        self._throw(A)
+        wire = FakeWire()
+        self._pass(wire)
+        self.assertEqual(wire.sent, [], "A's page went out under A's switch")
+        self.assertEqual(self._attempts(page), [])
+        other = _session(B)
+        self.addCleanup(other.close)
+        with other.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.tenant_send_freeze "
+                        "WHERE tenant_id = %s", (B,))
+            self.assertEqual(cur.fetchone()[0], 0, "B must have no switch row")
+            cur.execute("INSERT INTO spine.oncall_contacts (tenant_id, "
+                        "contact_ref) VALUES (%s, 'pg1-b-oncall') "
+                        "ON CONFLICT DO NOTHING", (B,))
+        theirs, _, _ = _breach_page(other, B)
+        wire = FakeWire()
+        self.assertEqual(self._pass(wire, conn=other, tenant=B),
+                         {"sent": 1, "accepted": 1, "refused": 0,
+                          "unknown": 0})
+        self.assertEqual([(e, b) for e, b, _ in wire.sent],
+                         [(EP_B, self._body(theirs))])
+
+    # ── W20 ────────────────────────────────────────────────────────────
+    def _platform_row_absent(self):
+        """0083 refuses this delete, so the owner stages it (the form at
+        `test_rls_probe.py`), and every switch trigger goes back ALWAYS:
+        `ENABLE TRIGGER USER` alone would leave them ORIGIN."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT to_jsonb(p) FROM spine.send_policy p "
+                        "WHERE p.policy_key = 'global_send_freeze'")
+            row = cur.fetchone()[0]
+            triggers = ("SELECT tgname, tgenabled FROM pg_trigger WHERE "
+                        "tgrelid = 'spine.send_policy'::regclass "
+                        "AND NOT tgisinternal ORDER BY tgname")
+            cur.execute(triggers)
+            before = cur.fetchall()
+            self.assertTrue(before)
+
+            def restore():
+                with self.conn.cursor() as back:
+                    back.execute(
+                        "INSERT INTO spine.send_policy SELECT * FROM "
+                        "jsonb_populate_record(NULL::spine.send_policy, %s)",
+                        (json.dumps(row),))
+                    back.execute("ALTER TABLE spine.send_policy "
+                                 "ENABLE TRIGGER USER")
+                    for name, mode in before:
+                        if mode == "A":
+                            back.execute("ALTER TABLE spine.send_policy "
+                                         f'ENABLE ALWAYS TRIGGER "{name}"')
+                    back.execute(triggers)
+                    self.assertEqual(back.fetchall(), before)
+                    back.execute("SELECT to_jsonb(p) FROM spine.send_policy p"
+                                 " WHERE p.policy_key = 'global_send_freeze'")
+                    self.assertEqual(back.fetchone()[0], row)
+
+            cur.execute("ALTER TABLE spine.send_policy DISABLE TRIGGER USER")
+            self.addCleanup(restore)
+            cur.execute("DELETE FROM spine.send_policy "
+                        "WHERE policy_key = 'global_send_freeze'")
+            self.assertEqual(cur.rowcount, 1)
+
+    def test_w20_a_MISSING_PLATFORM_ROW_reads_frozen(self):
+        page, _, _ = _breach_page(self.conn, A)
+        self._platform_row_absent()
+        wire = FakeWire()
+        out = self._pass(wire)
+        self.assertEqual(wire.sent, [], "a missing platform row let it go")
+        self.assertEqual(out, {"sent": 0, "accepted": 0, "refused": 0,
+                               "unknown": 0, "frozen": "platform", "held": 1})
+        self.assertEqual(self._attempts(page), [])
+
+    # ── W21 ────────────────────────────────────────────────────────────
+    def test_w21_a_switch_with_NOTHING_DUE_is_still_named(self):
+        quiet = {"sent": 0, "accepted": 0, "refused": 0, "unknown": 0}
+        self._throw(A)
+        wire = FakeWire()
+        self.assertEqual(self._pass(wire),
+                         {**quiet, "frozen": "campus", "held": 0})
+        self._throw(None)
+        self.assertEqual(self._pass(wire),
+                         {**quiet, "frozen": "platform", "held": 0})
+        self.assertEqual(wire.sent, [])
+
+    # ── W22, with a late return settling under the switch ─────────────
+    def _thrown_mid_pass(self, tenant, named):
+        pages = dict(_breach_page(self.conn, A)[:2] for _ in range(2))
+        second = _session(A)
+        self.addCleanup(second.close)
+        self.addCleanup(self._lift, tenant)
+        wire = ThrowingWire(lambda: set_freeze(
+            second, actor_ref=SEAT, reason="pg1 witness, mid-pass",
+            frozen=True, tenant_id=tenant))
+        out = self._pass(wire)
+        self.assertEqual(len(wire.sent), 1, "the next page was not stopped")
+        self.assertEqual(out, {"sent": 1, "accepted": 1, "refused": 0,
+                               "unknown": 0, "frozen": named, "held": 1})
+        [went] = [p for p in pages if wire.sent[0][1] == self._body(p)]
+        [held] = [p for p in pages if p != went]
+        # The send returned with the switch already thrown: it settles.
+        [(attempt, try_no, state, client_ref, _, ref, cleared)] = \
+            self._attempts(went)
+        self.assertEqual((try_no, state, client_ref, ref, cleared),
+                         (1, "accepted", attempt, f"SM-{attempt[:8]}", True))
+        self._assert_sealed(attempt, went, "accepted", 1, pages[went])
+        self.assertEqual(self._attempts(held), [], "a hold wrote a row")
+        self.assertEqual(self._delivery_seals(held), 0)
+
+    def test_w22_a_CAMPUS_throw_MID_PASS_stops_the_next_page(self):
+        self._thrown_mid_pass(A, "campus")
+
+    def test_w22b_a_PLATFORM_throw_MID_PASS_stops_the_next_page(self):
+        self._thrown_mid_pass(None, "platform")
+
+    # ── W23 ────────────────────────────────────────────────────────────
+    def test_w23_a_LAPSED_LEASE_is_declared_under_the_switch_and_not_re_sent(
+            self):
+        page, card, _ = _breach_page(self.conn, A)
+        with self.assertRaises(Crash):
+            self._pass(FakeWire(crash=True))
+        self._throw(A)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.page_delivery_attempts SET "
+                        "lease_until = now() - interval '1 second' "
+                        "WHERE tenant_id = %s AND page_id = %s", (A, page))
+        first, later = FakeWire(), FakeWire()
+        declared = self._pass(first)
+        then = self._pass(later)
+        self.assertEqual((first.sent, later.sent), ([], []),
+                         "a try 2 went out under the switch")
+        [(attempt, try_no, state, *_)] = self._attempts(page)
+        self.assertEqual((try_no, state), (1, "unknown"))
+        self._assert_sealed(attempt, page, "unknown", 1, card)
+        self.assertEqual(declared, {"sent": 0, "accepted": 0, "refused": 0,
+                                    "unknown": 1, "frozen": "campus",
+                                    "held": 0})
+        self.assertEqual(then, {"sent": 0, "accepted": 0, "refused": 0,
+                                "unknown": 0, "frozen": "campus", "held": 1})
+
+    # ── W24 ────────────────────────────────────────────────────────────
+    def test_w24_the_LIFT_sends_what_was_held_ONCE_and_no_answered_page(self):
+        one, two, answered = (_breach_page(self.conn, A)[0] for _ in range(3))
+        self._throw(A)
+        under = FakeWire()
+        out = self._pass(under)
+        self.assertEqual(under.sent, [], "a page went out under the switch")
+        self.assertEqual(out["held"], 3)
+        r = self.client.post(f"/api/console/pages/{answered}/acknowledge",
+                             json={})
+        self.assertEqual(r.status_code, 200, r.text)
+        self._lift(A)
+        wire = FakeWire()
+        self.assertEqual(self._pass(wire), {"sent": 2, "accepted": 2,
+                                            "refused": 0, "unknown": 0})
+        want = []
+        for page in (one, two):
+            [(attempt, try_no, state, client_ref, *_)] = self._attempts(page)
+            self.assertEqual((try_no, state, client_ref),
+                             (1, "accepted", attempt))
+            want.append((EP, self._body(page), attempt))
+        self.assertCountEqual(wire.sent, want)
+        self.assertEqual(self._attempts(answered), [], "an answered page went")
+        again = FakeWire()
+        self._pass(again)
+        self.assertEqual(again.sent, [], "a held page went twice")
+
+    # ── W25 ────────────────────────────────────────────────────────────
+    def test_w25_an_OWED_TRY_2_waits_for_the_LIFT_then_goes_once(self):
+        page, _, _ = _breach_page(self.conn, A)
+        self._pass(FakeWire(ambiguous=True))
+        [(first, _, state, *_)] = self._attempts(page)
+        self.assertEqual(state, "unknown")
+        self._throw(A)
+        under = FakeWire()
+        out = self._pass(under)
+        self.assertEqual(under.sent, [], "a try 2 went out under the switch")
+        self.assertEqual(out, {"sent": 0, "accepted": 0, "refused": 0,
+                               "unknown": 0, "frozen": "campus", "held": 1})
+        self.assertEqual(len(self._attempts(page)), 1, "a hold wrote a row")
+        self._lift(A)
+        wire = FakeWire()
+        self.assertEqual(self._pass(wire), {"sent": 1, "accepted": 1,
+                                            "refused": 0, "unknown": 0})
+        self.assertEqual(wire.sent, [(EP, self._body(page), first)])
+        [_, (_, try_no, state, client_ref, *_)] = self._attempts(page)
+        self.assertEqual((try_no, state, client_ref), (2, "accepted", first))
+        third = FakeWire()
+        self._pass(third)
+        self.assertEqual(third.sent, [], "a third try was sent")
 
 
 class Enclosure(unittest.TestCase):
