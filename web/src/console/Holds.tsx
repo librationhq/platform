@@ -173,6 +173,9 @@ export type CardHolds = {
   // false): the attempt act is open to the seated operator on this card — texted,
   // or a web report with no render confirmation from its page, past the
   // provisional clock. Optional for the same reason.
+  // (2026-11-04, bare-appeal-end, the hand's decision on door 7147's B1: or
+  // the card an un-anchored appeal births, which reads this true with
+  // `sms_only` and `unrendered_web` false; no other card does.)
   attempt_open?: boolean
   // J6 round 2, always served (`holds.py`'s default is false): the page
   // showed its guidance only after a named person logged an attempt.
@@ -415,6 +418,16 @@ const WEB_REACH = 'This person reported on the web. This panel shows no way '
   + 'to reach them, and nothing on this console can call, text or write to '
   + 'them. If you try to reach them by your campus\'s own means, record here '
   + 'what you tried and what happened.'
+// DRAFT — not seated (SR-5; the hand's decision on door 7147's B1; the design
+// round locks it, ruling 147): WEB_REACH's counterpart for the card an
+// un-anchored appeal births. Each sentence is true in its exact scope, "this
+// case", "this panel" and "this console": the appeals list shows what she said
+// and never who asked. It asks for the operator's own attempt and claims no
+// reach.
+const BARE_REACH = 'This person appealed on the web, and this case holds no '
+  + 'report. This panel shows no way to reach them. Nothing on this console '
+  + 'can call, text or write to them. If you try to reach them by your '
+  + 'campus\'s own means, record here what you tried and what happened.'
 
 function OverlayRow(
   { cardId, overlay, smsOnly, attemptOpen, renderedLate, unrendered, minutes,
@@ -435,6 +448,9 @@ function OverlayRow(
   // row at `contact_attempted` with the attempt open — and on no state of a
   // wholly texted card. `attempt_open` is true for every texted card, hence
   // the `!smsOnly` outside.)
+  // (2026-11-04, bare-appeal-end, the hand's decision on door 7147's B1: the
+  // same term marks an appeal's bare card at `engaged`, with BARE_REACH, and
+  // at `contact_attempted`, with W-2. Its words are as unlocked as J6's.)
   const showsUnlockedJ6Words =
     !smsOnly && (attemptOpen || renderedLate || !releasable)
   return (
@@ -518,9 +534,16 @@ function OverlayRow(
                 + 'human may record their own attempt here. '
               : '')
             + WEB_REACH
+          // (2026-11-04, bare-appeal-end: with `smsOnly` and `unrendered`
+          // false, the open attempt means an appeal's bare card alone.)
+          : attemptOpen
+          ? BARE_REACH
           // DRAFT — not seated (SR-5; J6 round 2, doors 4992 A3 and 4993
           // A7; the design round locks it, ruling 147): a card with no
           // report, or from another channel, takes no recorded attempt.
+          // (2026-11-04, bare-appeal-end, the hand's decision on door 7147's
+          // B1: ~~"a card with no report"~~ — a card with no report and no
+          // appeal; an appeal's bare card takes the branch above.)
           : 'No attempt can be recorded here for this channel.'}
       </div>
       )}
