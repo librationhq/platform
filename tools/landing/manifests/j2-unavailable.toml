@@ -4,7 +4,8 @@
 # engine's id admits capitals, digits and hyphens, so the id spells the row out. The tag and the glob use the same form.
 # The glob opens and closes on a hyphen and fnmatch reads it with case, so it picks up only names that hold the tag between
 # hyphens. When the landing prep measured it, no save named for another unit matched it, and none of this unit's names
-# matched another manifest's glob.
+# matched another manifest's glob. The cure measured its two new names against every manifest's glob on the tree it
+# dried on, and neither matched.
 #
 # It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
 # the head of [unit].branch on origin, which the engine checks by ls-remote.
@@ -13,24 +14,29 @@
 # DOOR-J2-UNAVAILABLE-banner[-rN]-NNNN.md ([records].door_tag) and naming the final maker's report by its file name.
 # `signing_door` is absent at dry and named before `run`.
 #
-# The final maker: the report of the second landing-prep maker, whose last commit re-words this manifest. It is saved by
-# the hand after that commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`). The
-# first prep's one commit added this file. The second prep's two commits change one comment line of the module, the
-# fold's citation, and this file. The unit's own commits, and the map they regenerated, are as the fresh doors read them,
-# and the module's syntax tree at this tip is the one they read. In the rows below "this prep" is the landing prep,
-# both its makers.
+# The final maker: the report of the cure's maker, whose last commit re-words this manifest. It is saved by the hand
+# after that commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`). The first
+# landing prep's one commit added this file. The second prep's two commits change one comment line of the module, the
+# fold's citation, and this file. The cure's commits re-word the module's docstring and comments, and this file. The
+# unit's own commits, and the map they regenerated, are as the fresh doors read them; with every docstring stripped,
+# the module's syntax tree at this tip, positions included, is the one they read. In the rows below "this prep" is the
+# landing prep, both its makers, and "the cure" is the commits after it.
 #
 # Every save opens with the line "*Saved verbatim from the report of <role> <N> on J2-UNAVAILABLE; nothing below this line is
 # added or removed.*", then one empty line, then the report's bytes unchanged.
 #
 # The save names: the tag, then for a door its vantage, then `-rN-`, then the worker. A door's save opens with DOOR-
 # and a maker's with M-. N counts the heads of this one module in the order they were built, the first head having no
-# `-rN-`, so two reports that read one head carry one N. The words "round" inside the reports' own headings follow the
-# names of the work items and do not always agree with N. The final maker's save is the one exception: its name holds
-# J2 and not the tag, and its N counts the landing preps. Its row names it, so the glob need not match it, and does not.
+# `-rN-`, so two reports that read one head carry one N; a banner door's N counts the banner doors instead, the first
+# having none. The words "round" inside the reports' own headings follow the names of the work items and do not always
+# agree with N. The saves of the landing prep's second maker and of the cure's maker are the exception: each name holds
+# J2 and not the tag, then its work, the landing prep with an N that counts the preps, or the cure. Each has its row,
+# so the glob need not match it, and does not.
 #
 # The lane names the reports whose text the ruling-241 screen, read against this unit's base, finds clean in file mode,
-# with no private reference, and the guard passed at the landing prep. A screen read against a later tree can class
+# with no private reference, and the guard passed at the landing prep or, for the two the cure adds, at the cure. The
+# lane holds the unit's own reports, then the landing preps' makers in their order, then the banner door that read the
+# second prep's package and refused it. A screen read against a later tree can class
 # fewer runs as new, since text can land in between, so the counts in the rows below are of the base's reading. The
 # reports named under not_carried stay out, each with its own reason, under the hand's screen rule. A report kept back
 # is kept back for what its bytes hold, never for its verdict.
@@ -53,7 +59,7 @@
 [unit]
 id = "J2-UNAVAILABLE"
 title = "a rehearsal walks a hand-off nobody acknowledges past its own ack clock in real time, through the page, the redirect and the named answers"
-branch = "claude/j2-prep-7130"
+branch = "claude/j2-cure-7169"
 tip = "self"
 base = "7d9185acef112b0da5b3123350f9de6e9428066c"
 rulings = "64 241"
@@ -91,13 +97,15 @@ what = "the screen the unit's later makers and prechecks ran over the module and
 [records]
 door_tag = "J2-UNAVAILABLE"
 globs = ["exchange/session-2026-10-11-claude/*-J2-UNAVAILABLE-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-J2-prep-r2-7130-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-J2-cure-7169-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-ordinary-r2-6857.md", sha256 = "2a26daed90df34e94665fb2c641fa36dff08b1f8da844ac14445d58a3f601cd8", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/M-J2-UNAVAILABLE-r4-6888-report.md", sha256 = "9ff0375f3459d4364bda4efe81373e3ac7ab7ba3df24cd1479512a000e3b3c61"},
   {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-precheck-r6-6971.md", sha256 = "4336feaea4da911dc3b2f2e4082b206dd4716198d99827e77fcd106cba8aa9ba", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-bypass-r6-6981.md", sha256 = "1ee48901daa71eae18c741bf928bd3da5cfdcdaefb0f10f41644ba8b4f623b51", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/M-J2-UNAVAILABLE-prep-7117-report.md", sha256 = "518f923a6328eb3ea213ce8c2831df00911171cf7dec4f110e35973bcbecbc3b"},
+  {path = "exchange/session-2026-10-11-claude/M-J2-prep-r2-7130-report.md", sha256 = "729c29f6f0e1c217dc05d1539fc780a17629789e3411b2480bc7a04714c6a59e"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-banner-7162.md", sha256 = "7c9c2666150b00cf23317fcc99d7c55798cdb23bab96b3361f059c9457a7dfab", last = "REFUSED"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/M-J2-UNAVAILABLE-6807-report.md", why = "read against this unit's base, the ruling-text screen classes two runs in its bytes as new, so the hand keeps it back"},
@@ -125,12 +133,12 @@ not_carried = [
 what_it_is = '''
 One new test module rehearses, through the real routes and the worker's beat, the arm that journey two's own rehearsal leaves out: a hand-off nobody acknowledges. A report is routed to a desk, a named dispatcher hands it to a seat on the smallest clock the assign route takes, and nobody answers. The module waits on the database's own clock until the assignment's deadline has passed; the next beat opens one ack task, the page lane's count shows one page, and that task's own page row is read whole. The dispatcher then redirects the hand-off with a reason, the named human who takes it acknowledges, a night desk answers the ack clock and the dispatcher answers the routed clock, each under a session older than the latest sign-in, and each answer's record names the session that gave it.
 The module also holds eight records of that walk, the two escalation page rows and six staged or folded payloads, by exact values, by raw-text forms and by one scan for the resident identifiers its fixtures and the member-contacts table name; its docstring says what stays outside that claim. The architecture map gains the module's row and its count, and this manifest comes with them.
-The fresh doors read the module at the head they signed; a landing prep then changed one comment line in it, the fold's citation, from line numbers to the file and its function, and the module's syntax tree is equal to the one they read.
-The module's red-first list was measured over the base's product bytes and stays true as that. The landing prep ran the whole list again, its thirty-five sabotages and its one fixture change, each for one run, over this unit merged into a tree later than the base, which this prep's report names: all thirty-six went red, each at the same line of the module as when it was first measured. That measure holds of that tree, and it says nothing of a later one.
+The fresh doors read the module at the head they signed; a landing prep then changed one comment line in it, the fold's citation, from line numbers to the file and its function, and a cure then re-worded its docstring and comments, so that its privacy paragraph says only what its scan reads and its other sentences hold in any landing order. With every docstring stripped, the module's syntax tree, positions included, is equal to the one they read.
+The module's red-first list was measured over the base's product bytes and stays true as that. The landing prep ran the whole list again, its thirty-five sabotages and its one fixture change, each for one run, over this unit merged into a tree later than the base, which this prep's report names: all thirty-six went red, each at the same line of the module as when it was first measured. That measure holds of that tree, and it says nothing of a later one. The cure changed no executable line and ran no sabotage again.
 '''
 what_it_does_not_do = '''
 - it changes no product code, no migration, no setting, no existing test and no gate: it adds a witness of what the product already does;
-- it delivers no page: the page is recorded on the seam channel and there is no pager wire, and it answers no page, binds no seat to a page and pages no backup;
+- it delivers no page: the page is recorded on the seam channel and never delivered, and it answers no page, binds no seat to a page and pages no backup;
 - it runs no export, so nothing a stranger could verify comes out of it;
 - it does not refuse every early arm: an ack arm early by less than about its margin on the walked clock passes, and so does an arm keyed on a borrowed constant equal to the walked length, as the docstring says; only a database-clock seam in the assign route, or a second hand-off on a longer clock, would close them;
 - its answers are given one at a time, so a route that took the answering handle from state shared across the process is not refused either.
@@ -302,7 +310,7 @@ disposition = "read at an earlier head of the module, which later makers changed
 door = 6942
 round = 5
 id = "A4"
-disposition = "left with the hand: a later database-clock seam in the assign route must move the module's bound in the same change, as that door says; this prep's one change to the module is the fold citation's comment, which does not reach this"
+disposition = "left with the hand: a later database-clock seam in the assign route must move the module's bound in the same change, as that door says; the later changes to the module are to its comments and docstring alone, and none of them reaches this"
 
 [[decisions]]
 door = 6971
@@ -386,13 +394,19 @@ disposition = "noted: that list stands as the maker wrote it, and this prep clos
 door = 6980
 round = 6
 id = "A1"
-disposition = "left with the hand: a red on correct bytes only where the session's zone is one Python cannot name, which that door says neither the hosted test run nor a default host reaches; this prep's one change to the module is the fold citation's comment, which does not reach this"
+disposition = "left with the hand: a red on correct bytes only where the session's zone is one Python cannot name, which that door says neither the hosted test run nor a default host reaches; the later changes to the module are to its comments and docstring alone, and none of them reaches this"
 
 [[decisions]]
 door = 6980
 round = 6
-id = "A2, A3, A6 and A7"
-disposition = "left with the hand: sentences a later change may tighten; that door finds no new product defect behind them, and this prep's one change to the module is the fold citation's comment, which does not reach this"
+id = "A2"
+disposition = "left with the hand: a sentence a later change may tighten; that door finds no new product defect behind it, and the later changes to the module are to its comments and docstring alone, and none of them reaches this"
+
+[[decisions]]
+door = 6980
+round = 6
+id = "A3, A6 and A7"
+disposition = "answered by the cure: the privacy paragraph now marks its list of the other reads as examples and names the campus's fixtures, and the comment on the patterns says the separator list is matched to them by hand"
 
 [[decisions]]
 door = 6980
@@ -404,34 +418,106 @@ disposition = "noted: that door calls the first context only and the second not 
 door = 6981
 round = 6
 id = "A1"
-disposition = "left with the hand: the module's general clause already puts an encoding the scan does not read outside its claim, and this prep's one change to the module is the fold citation's comment, which does not reach this"
+disposition = "left with the hand: the module's general clause already puts an encoding the scan does not read outside its claim, and the cure keeps that clause; the later changes to the module are to its comments and docstring alone, and none of them narrows it"
 
 [[decisions]]
 door = 6981
 round = 6
 id = "A2"
-disposition = "left with the hand: that sentence states more than the scan reads, while that door measures that no field of the eight records can hold those forms past the pins; this prep's one change to the module is the fold citation's comment, which does not reach this"
+disposition = "answered by the cure: the privacy paragraph and the separators' comment now say the scan finds a number in each notation the two telephone patterns admit, bare or after a URI's scheme, and decodes nothing, so a dialling URI grouped another way and an address with a percent-encoded character stay outside the claim; that door's measure that no field of the eight records can hold those forms past the pins is unchanged"
 
 [[decisions]]
 door = 6981
 round = 6
 id = "A3"
-disposition = "left with the hand: that door says this takes two changes, one of them to the register, so it is no bypass today; this prep's one change to the module is the fold citation's comment, which does not reach this"
+disposition = "left with the hand: that door says this takes two changes, one of them to the register, so it is no bypass today; the cure re-words the comment on the patterns to say the separator list is matched to them by hand, and the digit needles still follow the register's pattern"
 
 [[decisions]]
 door = 6981
 round = 6
 id = "A4"
-disposition = "left with the hand: the module's words bound that arm, and the second hand-off that would refuse it is not in this unit; this prep's one change to the module is the fold citation's comment, which does not reach this"
+disposition = "left with the hand: the module's words bound that arm, and the second hand-off that would refuse it is not in this unit; the later changes to the module are to its comments and docstring alone, and none of them reaches this"
 
 [[decisions]]
 door = 6981
 round = 6
 id = "A5"
-disposition = "left with the hand, with the other reading that door names for the hand: this prep reads the claim as that door does, eight records exactly, and this prep's one change to the module is the fold citation's comment, which does not reach this"
+disposition = "left with the hand, with the other reading that door names for the hand: this prep reads the claim as that door does, eight records exactly, and the later changes to the module are to its comments and docstring alone, and none of them reaches this"
 
 [[decisions]]
 door = 6981
 round = 6
 id = "A6"
 disposition = "noted: that door restates advisories of earlier doors, each of which has its own row here"
+
+[[decisions]]
+door = 7162
+round = 1
+id = "A1"
+disposition = "noted: a field of that door's own brief, and that door's own dry gives the hand's files byte for byte"
+
+[[decisions]]
+door = 7162
+round = 1
+id = "A2"
+disposition = "answered by the cure: the wall sentence now says the walk's one wait is the assignment's minute, bounded, and the margin's comment says the late control's timing fault has fired on a heavily loaded host"
+
+[[decisions]]
+door = 7162
+round = 1
+id = "A3"
+disposition = "answered by the cure: the campus's fixtures are named, the list of the other reads is marked as examples, the comment on the patterns says the separator list is matched by hand, the red-first heading names the doored head, and each sentence that said what the product holds now says it of the unit's base"
+
+[[decisions]]
+door = 7162
+round = 1
+id = "A4"
+disposition = "answered by the cure: this manifest's account of the module now says a cure re-worded its docstring and comments and that, with every docstring stripped, its syntax tree equals the one the doors read, and each row that named the fold citation's comment as the one change to the module is re-worded"
+
+[[decisions]]
+door = 7162
+round = 1
+id = "A5"
+disposition = "answered by the cure: the module and this manifest now say the page is never delivered, and neither says what wire the product has"
+
+[[decisions]]
+door = 7162
+round = 1
+id = "A6"
+disposition = "noted: the quoted headings say which head each door read, and the texts imply nothing more"
+
+[[decisions]]
+door = 7162
+round = 1
+id = "A7"
+disposition = "noted: a maker's report is a claim kept as written, and those sentences were true when written"
+
+[[decisions]]
+door = 7162
+round = 1
+id = "A8"
+disposition = "noted: that report names the tree and how it was built, and the sentence claims no more"
+
+[[decisions]]
+door = 7162
+round = 1
+id = "A9"
+disposition = "left with the hand: whether a report on several units belongs among one unit's records is the hand's"
+
+[[decisions]]
+door = 7162
+round = 1
+id = "A10"
+disposition = "left with the hand: both reports stay held under reasons read against this unit's base, which are true as worded"
+
+[[decisions]]
+door = 7162
+round = 1
+id = "A11"
+disposition = "left with the hand: product observations whose owners that door could not establish; this unit changes no product code"
+
+[[decisions]]
+door = 7162
+round = 1
+id = "A12"
+disposition = "noted: the session the basis types is the hand's, and that door holds no finding on it"
