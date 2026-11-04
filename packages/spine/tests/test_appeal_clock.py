@@ -26,6 +26,10 @@ backdate it; each names the failure mode it exists for:
       act, or a shape the handoff cannot take is left to it; each runs the
       real doors and real beats (a card's birth is the one thing moved), and
       its docstring says which door, or that no door reaches the shape;
+  O13 a governed seam is in the beat and the attempt is accepted or refused,
+      and her danger appeal is paged by neither lane or by both, or before
+      the episode's first deadline; a named seat's act after the attempt
+      leaves it unpaged;
   P6  an appeal shape escapes the clocks (anchored, un-anchored, joined,
       drained), a drained appeal's clock runs from the drain, or a collapse
       resets the origin;
@@ -82,6 +86,8 @@ import psycopg  # noqa: E402
 from packages.spine import appeal  # noqa: E402
 from packages.spine.paging import sweep_pages  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.test_governed_handoff import (  # noqa: E402
+    CUTC_DESK, cutc_fake, cutc_on, cutc_ratify, cutc_until)
 from packages.spine.tests.test_page_delivery import FakeWire  # noqa: E402
 
 T1 = db_util.TENANT
@@ -706,7 +712,7 @@ class AppealClock(unittest.TestCase):
         self.assertTrue(young, "the card aged past pass 1c's clock mid-test")
 
     def _beat_law(self, tenant, card, appeal_id, *, window=AFTER_HOURS,
-                  episode_is_hers=True):
+                  episode_is_hers=True, adapter=None):
         """One full beat, then the law: no organ erred, and this danger
         appeal has at most one page. `episode_is_hers` says the card's
         `emergency_handoff` page is this appeal's (its own engagement put
@@ -714,7 +720,8 @@ class AppealClock(unittest.TestCase):
         `appeal_pickup` counts. Returns (the beat, pages by kind)."""
         from packages.spine import worker
         self._on(tenant)
-        out = worker.beat(self.conn, tenant_id=tenant, adapter=FakeWire(),
+        out = worker.beat(self.conn, tenant_id=tenant,
+                          adapter=FakeWire() if adapter is None else adapter,
                           window_at=window)
         self.assertEqual(out["errors"], {}, out["errors"])
         kinds, own = self._pages_on(tenant, card, appeal_id)
@@ -1056,6 +1063,117 @@ class AppealClock(unittest.TestCase):
             self._beat_law(t, card, a)
         self.assertEqual(self._pages_on(t, card, a),
                          ({"emergency_handoff": 1}, 0))
+
+    def _govern(self, tenant, *, refused=()):
+        """This campus under a governed seam, as `test_governed_handoff`'s
+        section C builds one: the seed's graph release and owner copied in,
+        a `fake_auto` artifact ratified through the real route and folded,
+        and the fake that goes in the beat's seam. Returns the fake."""
+        from psycopg import sql
+        for table in ("graph_releases", "graph_nodes", "graph_edges"):
+            columns = [c for (c,) in self._q(
+                "SELECT a.attname FROM pg_attribute a JOIN pg_class c ON "
+                "c.oid = a.attrelid WHERE c.relnamespace = "
+                "'spine'::regnamespace AND c.relname = %s AND a.attnum > 0 "
+                "AND NOT a.attisdropped AND a.attgenerated = '' ORDER BY "
+                "a.attnum", table)]
+            quoted = {c: sql.Identifier(c).as_string(self.conn)
+                      for c in columns}
+            names = ",".join(quoted.values())
+            picked = {c: "g." + quoted[c] for c in columns}
+            picked["tenant_id"] = "%s::uuid"
+            self.conn.execute(
+                "INSERT INTO spine.{0} ({1}) SELECT {2} FROM spine.{0} g "
+                "WHERE tenant_id = %s".format(
+                    table, names, ",".join(picked.values())), (tenant, T1))
+        self.conn.execute(
+            "INSERT INTO spine.operators (tenant_id, handle, display_name, "
+            "password_hash, active) SELECT %s, handle, display_name, "
+            "password_hash, true FROM spine.operators WHERE tenant_id = %s "
+            "AND handle = %s", (tenant, T1, SEAT))
+        with cutc_on(self, tenant):
+            cutc_ratify(self)
+        self.client.cookies.clear()
+        return cutc_fake(self, refused=refused)[1]
+
+    def _attempts(self, tenant, card):
+        """The card's handoff attempts, counted by outcome."""
+        return dict(self._q(
+            "SELECT a.outcome, count(*) FROM spine.emergency_handoff_attempts "
+            "a JOIN spine.emergency_handoffs h ON h.tenant_id = a.tenant_id "
+            "AND h.episode_id = a.episode_id WHERE h.tenant_id = %s AND "
+            "h.card_id = %s GROUP BY a.outcome", tenant, card, tenant=tenant))
+
+    def _assert_before_first_due(self, tenant, card):
+        """A slow host fails here loudly; it never greens by timing."""
+        [(early,)] = self._q(
+            "SELECT clock_timestamp() < first_due_at FROM "
+            "spine.emergency_handoffs WHERE tenant_id = %s AND card_id = %s",
+            tenant, card, tenant=tenant)
+        self.assertTrue(early, "the episode's first deadline passed mid-test")
+
+    def test_o13_a_GOVERNED_seam_attempt_then_ONE_page(self):
+        """Failure mode: a seam accepts the attempt, and the handoff then
+        never pages what this lane left to it, so her danger appeal has no
+        page; or both lanes page it; or a named seat's act after the attempt
+        leaves it unpaged. Construction: three fictional campuses, each with
+        a ratified artifact, a quiet web report, the contest and the render
+        through the JSON door, and the fake in every beat's seam. The fake
+        accepts on two and refuses on the third, and a named seat confirms
+        on the second, before the episode's first deadline. Each waits on
+        the database clock under a bound for that deadline (her render + 60
+        seconds; no card's birth is moved), then beats. Surfaces: every
+        beat's errors, attempts by outcome, the episode's page, pages by
+        kind. Expected to fail with the deferral dropped on a pickup page at
+        the first beat, and with no seam on the attempts' count."""
+        from packages.spine.triage.release import confirm_handoff
+        legs = []
+        for leg, refused, outcome in (
+                ("accepted", (), "accepted"),
+                ("confirmed", (), "accepted"),
+                ("refused", (CUTC_DESK["contact_ref"],), "refused")):
+            t, primary, _ = self._campus()
+            rid, card, receipt = self._door_report(t)
+            fake = self._govern(t, refused=refused)
+            a = self._door_appeal(t, receipt)
+            self._render(rid)
+            self.assertEqual(self._overlay(t, card), "contact_attempted")
+            out, _ = self._beat_law(t, card, a, adapter=fake)
+            self.assertEqual(out["emergency_handoff"]["discovered"], 1)
+            out, kinds = self._beat_law(t, card, a, adapter=fake)
+            self.assertEqual(out["emergency_handoff"]["entered"], 1)
+            self._assert_before_first_due(t, card)
+            self.assertEqual(kinds, {}, (leg, "paged before the deadline"))
+            self.assertEqual(self._attempts(t, card), {outcome: 1}, leg)
+            if leg == "confirmed":
+                self._on(t)
+                confirm_handoff(self.conn, tenant_id=t, card_id=card,
+                                actor_ref=primary, reason="Handed to the "
+                                "campus police line by phone.")
+                self._assert_before_first_due(t, card)
+            legs.append((leg, t, card, a, fake, outcome))
+        for leg, t, card, a, fake, outcome in legs:
+            self._on(t)
+            cutc_until(self, "SELECT clock_timestamp() > first_due_at FROM "
+                       "spine.emergency_handoffs WHERE tenant_id = %s AND "
+                       "card_id = %s", (t, card), 120,
+                       f"the first deadline of leg {leg}")
+            for _ in range(3):
+                self._beat_law(t, card, a, adapter=fake)
+            self.assertEqual(self._attempts(t, card), {outcome: 1}, leg)
+            [(paged,)] = self._q(
+                "SELECT page_id IS NOT NULL FROM spine.emergency_handoffs "
+                "WHERE tenant_id = %s AND card_id = %s", t, card, tenant=t)
+            if leg == "confirmed":
+                self.assertFalse(paged, leg)
+                self.assertEqual(self._pages_on(t, card, a),
+                                 ({"appeal_pickup": 1}, 1), leg)
+                [page] = self._sent(t, a, "appeal_pickup")
+                self.assertEqual(page["class"], "danger")
+            else:
+                self.assertTrue(paged, leg)
+                self.assertEqual(self._pages_on(t, card, a),
+                                 ({"emergency_handoff": 1}, 0), leg)
 
     # ── P6 · every shape, from receipt ──────────────────────────────────
     def test_p6_EVERY_SHAPE_gets_the_pickup_clock(self):

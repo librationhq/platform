@@ -39,12 +39,23 @@ per appeal ever, `page_one_per_subject`), written to the on-call contact:
     and one whose hold a named seat ended before the handoff paged, since that
     act names the card and not the appeal, so it is not pickup. All of this is
     read from records at each sweep, in the one read, with no write.
-    The wait this costs a deferred danger page, measured through both doors:
-    her render, then pass 1 and pass 5, is two beats; a never-rendered card
-    older than `UNRENDERED_MINUTES` (`triage/release.py`, 2 minutes,
-    provisional) is paged on the next beat, and a younger one waits for that
-    age, which is the age of the card her report was born with, not of her
-    appeal. The answer clock below does not wait.
+    The wait this costs a deferred danger page, measured through both doors,
+    a beat being `worker.BEAT_SECONDS` (30 seconds, a knob): with no artifact
+    or no governed seam, her render, then pass 1 and pass 5, is two beats, so
+    up to about a minute after it. With a governed seam, whether the
+    attempt is accepted or refused, the handoff still pages once, on the
+    first beat past the episode's first deadline (her render + 60 seconds),
+    so up to about 90 seconds after it; a named seat's act before then ends
+    the hold and this lane pages instead. A never-rendered card older than
+    `UNRENDERED_MINUTES` (`triage/release.py`, 2 minutes, provisional) is
+    paged on the next beat, and a younger one waits for that age, which is
+    the age of the card her report was born with, not of her appeal. The
+    answer clock below does not wait.
+    ponytail: the deferral rests on the handoff organ. In a beat it raises, a
+    deferred appeal gets no page from either lane and the beat's `errors` say
+    so, as an un-anchored first appeal always has; the handoff takes it up on
+    its next good beat. A read of that organ's health here, if that ever
+    matters.
     ponytail: the read restates the report mixes passes 1b and 1c nominate;
     `test_o10*` go red if a pass moves. A shared predicate if
     `triage/handoff.py` is ever opened to this unit. It leaves out pass 1c's
