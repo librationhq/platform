@@ -1077,10 +1077,14 @@ def check_trail(base: str, head: str, paths: list[str], session,
     a run where they agree), leaves in `SEALED` an object whose iteration
     raises an `Exception` here, or touches a governed path,
     or changes which paths `SEALED`'s first plain assignment lists, with no
-    row.
+    row. Or its head's tree lists one path twice, which `run()` refuses where
+    it builds `trees`, before this check runs.
     None is a could-not-judge, so each exits 1; the ceiling below names the
     routes measured by which a pull request can end this program with exit 0
-    instead, and that is not a closed list. Under a UTF-8
+    instead, and that is not a closed list. A base whose tree lists a path
+    twice meets the same refusal, by a line naming the base. That line does
+    not say who wrote that tree: this program does not judge a range against
+    it, and a human looks. Under a UTF-8
     locale, bytes that are not UTF-8 never reach this check: `run()` reads
     the range's diff through `git()`, whose decode raises before any check
     runs, and `main()`'s catch-all refuses with exit 1 and no check line
@@ -1121,7 +1125,16 @@ def check_trail(base: str, head: str, paths: list[str], session,
     last of them reaches `run()`'s first test, whose message says no pull
     request can cause that, which stands only as far as no such head can
     arrive. Whether GitHub's receive and actions/checkout let one reach this program is not
-    measured."""
+    measured. A tree git's own fsck refuses either fails a local checkout,
+    which on CI would stop the job at its checkout step (by reading door.yml;
+    no run measured it), or checks out. Of those that check out, what this
+    program enforces is that the tree at neither end of a range lists a path
+    twice, so `<sha>:<path>` and a checkout cannot be handed different entries
+    of one listed name. It enforces no more of readers than that: on the local
+    git a name listed once still read differently where a second name differed
+    only by case, on a case-insensitive checkout, and where an attributes file
+    below the root changed what a fresh checkout wrote. Whether GitHub's
+    receive takes a tree fsck refuses is not measured."""
     try:
         executed = frozenset(session.SEALED)
         sealed = frozenset(session.SEALED) | sealed_at(base, trees[base])
