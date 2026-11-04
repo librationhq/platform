@@ -2391,7 +2391,7 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
 
 
 # ═════════════════════════════════════════════════════════════════════════
-# The bare appeal card's end (the hand's decision on door 7147's B1): an
+# The bare appeal card's end (door 7147's B1, the hand's decision): an
 # un-anchored appeal carrying a danger word births an `engaged` card with no
 # report; pass 1d discovers it and pass 5 pages. This class holds what comes
 # next: ruling 126's act on a third kind of card, the incumbent confirmation
