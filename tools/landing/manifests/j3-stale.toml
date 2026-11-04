@@ -4,7 +4,7 @@
 # three's forged approvals. The id says `J3-STALE` rather than `J3` because REC's journeys folder already holds an older
 # record under names that hold `J3` (the last comment of this header describes it). The tag and the glob use the same
 # form. The glob opens and closes on a hyphen and fnmatch reads it with case, so it picks up only the saves written for
-# this unit.
+# this unit. The final maker's save takes a short name outside it, and its row names it by its path (see below).
 #
 # It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
 # the head of [unit].branch on origin, which the engine checks by ls-remote.
@@ -15,24 +15,34 @@
 #
 # The landing preps: the first prep's one commit adds this manifest and regenerates the architecture map by
 # tools/archmap.py, and changes nothing else in the tree. The second prep's one commit changes this manifest alone, so
-# that no sentence the hand typed here depends on which units land first; the first prep's report stands in the lane.
-# The final maker: the second prep's report. It is saved by the hand after that commit, so its sha256 is pinned at the
-# dry run ("at-dry", admitted only with `tip = "self"`).
+# that no sentence the hand typed here depends on which units land first. The text cure's commits change the last line
+# of the module's docstring, the words of one comment and this manifest; no executable line moves, as a parse of the
+# module with its docstrings stripped shows. The reports of both preps stand in the lane.
+# The final maker: the text cure's report. It is saved by the hand after those commits, so its sha256 is pinned at the
+# dry run ("at-dry", admitted only with `tip = "self"`). Its save takes the short name the hand gave it,
+# `M-J3-cure-7163-report.md`: it stands in REC's top folder and not in the journeys folder this header describes below,
+# is none of the older record's files, falls outside the glob, and the row below names it by its path.
 # Every save opens with the line "*Saved verbatim from the report of <role> <N> on J3-STALE; nothing below this line is
 # added or removed.*", then one empty line, then the report's bytes unchanged.
 #
-# The save names: the tag, then the layer the report built or judged (`witness` for the module's build at its first head
-# and the two reviews of that head, `review` for the cures that followed, `prep` for this landing's prep, and `banner`
-# for a banner door's reading of a dry run's package, in the signing door's name form above), then the vantage, then
-# `-rN-` for a later review or prep of that layer, then the worker. N is the number the report's own heading gives. A
-# door's save opens with DOOR- and a maker's with M-. A precheck is saved as a door.
+# The save names, the final maker's apart: the tag, then the layer the report built or judged (`witness` for the module's
+# build at its first head and the two reviews of that head, `review` for the cures that followed, `prep` for this
+# landing's prep, `sweep` for the investigator's reading of the module's citations, and `banner` for a banner door's
+# reading of a dry run's package, in the signing door's name form above), then the vantage, then `-rN-` for a later review
+# or prep of that layer, then the worker. N is the number the report's own heading gives. A door's save opens with DOOR-,
+# an investigator's with INV- and a maker's with M-. A precheck is saved as a door.
 #
 # The lane names the reports whose carried bytes the ruling-241 screen, read at the unit's base, finds clean in file
 # mode, with no private reference and a passing person-data guard. The reports named under not_carried stay out, each
 # with its own reason; a
-# report is kept back for what its bytes hold, never for its verdict. One lane report, an ordinary door's, names a system
-# folder in a sentence about how it searched its own captures. That sentence holds no path into it, and the hand's rule
-# on private references leaves such a generic mention alone.
+# report is kept back for what its bytes hold, never for its verdict. One lane report, an ordinary door's, spells a system
+# folder's name in a sentence about how it searched its own captures. That sentence holds no path into it, and the hand's
+# rule on private references leaves such a generic mention alone. The investigator's report in the lane speaks of a
+# temporary folder in plain words only.
+#
+# The investigator's report: it read the module's line citations against a tree later than the unit's base, as its own
+# words give it, and so it is why the docstring's last line now names the commit those citations read against. This
+# header says nothing of what any later tree holds; the report's bytes are the record of what it read.
 #
 # The basis is `unattended`: the hand acting alone, a green oracle, a checker that built none of it signed, and the
 # declaration. See [basis].gloss for why no founder basis is typed. The bypass doors of this unit were charged by their
@@ -57,7 +67,7 @@
 [unit]
 id = "J3-STALE"
 title = "a new end-to-end test refuses journey three's forged approvals: each of two live sessions seals its own seat, and a confession with no session is refused and leaves the ordinary tables as they were"
-branch = "claude/j3s-prep-7131"
+branch = "claude/j3s-cure-7163"
 tip = "self"
 base = "7d9185acef112b0da5b3123350f9de6e9428066c"
 rulings = "64 241"
@@ -97,11 +107,13 @@ what = "the reason two sentences of the module's docstring were re-worded"
 [records]
 door_tag = "J3-STALE"
 globs = ["exchange/session-2026-10-11-claude/*-J3-STALE-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-J3-STALE-prep-r2-7131-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-J3-cure-7163-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-witness-bypass-6813.md", sha256 = "e60ffae8a749bf03b750ebfe4dd5ab3f24adb9f7f93ea01a8b2d39bdc2f4f83a", last = "REFUSED"},
   {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-review-ordinary-r4-6903.md", sha256 = "afe6470845a47f9da2b6fa7e64f21fa8d36acb6820a40e0fb97341ecdf7ce8cf", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/M-J3-STALE-prep-7118-report.md", sha256 = "5e78a7164447239f98b221442a9638c75f6a9c83870c9e5fd9eeeddc3d31e27b"},
+  {path = "exchange/session-2026-10-11-claude/M-J3-STALE-prep-r2-7131-report.md", sha256 = "2c733d301747326dbbd07a45cc228a450bbd92794dad189c9520d4abfc5c5e2a"},
+  {path = "exchange/session-2026-10-11-claude/INV-J3-STALE-sweep-7160.md", sha256 = "3a03255989430727818def20cb84545d16e7c7888b325b6462f2cc0d13000cbe"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/M-J3-STALE-witness-6803-report.md", why = "two runs of its prose also stand in his rulings under the screen, read at the unit's base, so the hand keeps it back for now"},
@@ -128,6 +140,7 @@ Leg A signs two seeded seats in and holds both sessions. It approves one card's 
 Leg B sends a cookieless confession with a body the route accepts. The route must refuse it as unauthorized, and no table may differ between a snapshot just before and just after the call, each snapshot reading a row count and an md5 of the rows of every ordinary table of every non-system schema. The same body from the other seat must succeed, name the correction's human as approver and the posting seat as authorizer in its response, and change notices, approvals, staging and the outbox under the same snapshot.
 Leg C has one beat fold and anchor, checks that a cookieless export is refused as unauthorized, and has the published verifier, in its own process with the certificate authority and the head pinned, verify both cards. From the verified events it compares each card's sealed approvers against the seat that acted, as sorted lists, so a duplicated event fails.
 The unit also gives `ARCHITECTURE_MAP.md` the module's row, as `tools/archmap.py` writes it, and adds this manifest.
+A later text cure changed the last line of the module's docstring and the words of one comment, and no executable line: with every docstring stripped, the module parses to the tree its last review's doors read.
 '''
 what_it_does_not_do = '''
 - it changes no product code, migration, setting, contract digest or register entry, and edits no existing test;
@@ -136,7 +149,7 @@ what_it_does_not_do = '''
 - its snapshots do not see sequence values, materialized views, large objects, advisory locks, server settings, the system catalogs, a write that arrives after the route's response, or anything outside the class's database;
 - it reads the confession's authorizing seat from the route's response alone, and asserts nothing about a durable record of that seat;
 - it tests the cookieless call and not a forged cookie, and it measures no real model and no wire or mail adapter;
-- its citations of other files give line numbers read at the unit's base, and they keep those numbers when a later change moves the lines they name;
+- its citations of other files give line numbers read at the unit's base, as the last line of its docstring says, and they keep those numbers when a later change moves the lines they name, so a reader following one opens that commit;
 - it leaves out, by name in its docstring, an approval bound to an authenticated reviewed artifact, the revocation matrix, the expiry fence, the sealed-expiry question and the ride-back approval route.
 '''
 what_does_not_change = "No route, organ, table or existing test changes: the product behaves as it did before this landing."
@@ -428,7 +441,7 @@ disposition = "left as worded: the limit stands in the docstring and in this lan
 door = 6903
 round = 4
 id = "A2, A3 and A4"
-disposition = "left as worded for the next change to the module, which neither prep touches: that door finds no false claim in them"
+disposition = "left as worded: neither prep touches the module, the later text cure does not reach those sentences, and that door finds no false claim in them"
 
 [[decisions]]
 door = 6903
