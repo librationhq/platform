@@ -7,7 +7,7 @@ import textwrap
 from pathlib import Path
 
 from . import FIX_PLAN, LOG, NOW_ANCHOR, git, refuse
-from .carry import guard_name
+from .carry import guard, guard_name
 from .manifest import QUOTED
 
 BAD_OPENER = re.compile(r'^> ?([0-9]|[-*+]\s|#|>|\||```|~~~|"|=+\s*$|-+\s*$)')
@@ -130,5 +130,10 @@ def entry_fits(d, ent: str) -> str:
 
 
 def append_entry(c, d, ent: str) -> None:
+    """The records entry, appended once the tree's carry.guard has read it (its person-data guard, the attribution
+    address set aside, its receipt and digest-claim shapes and the account name; door 7013's A7), as the carried files
+    are read; the code entry and the banner are read by the person-data guard and the account-name test before their
+    write. Every records entry passes here, before its write."""
     L = entry_fits(d, ent)
+    guard(c, d, [], {LOG: ent})
     (Path(d) / LOG).write_text(L + ent, encoding="utf-8")
