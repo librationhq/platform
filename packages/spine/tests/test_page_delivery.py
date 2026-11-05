@@ -189,9 +189,27 @@ class Delivery(unittest.TestCase):
         db_util.stop_db()
 
     def setUp(self):
-        # Every earlier leg's leftovers delivered, so each witness counts
-        # only its own page.
-        page_delivery.beat(self.conn, tenant_id=A, wire=FakeWire())
+        # A `submitting` row's lease runs on the wall clock, so a row another
+        # test left would lapse into whichever pass came next and count there.
+        # Declared here, it cannot. A declared try 1 owes a try 2, so this
+        # passes until quiet, this campus's leftovers delivered, and each
+        # witness counts only its own page. A switch left thrown would hold
+        # the drain, so it is told, never waited out.
+        self._lapse_submitting()
+        for _ in range(4):  # declared, its owed try 2, then a quiet pass
+            wire = FakeWire()
+            out = self._pass(wire)
+            self.assertNotIn("frozen", out, "a switch was left thrown")
+            if not wire.sent and not out["unknown"]:
+                return
+        self.fail("the drain did not settle")
+
+    def _lapse_submitting(self):
+        """The owner's lapse, over every `submitting` row of the campus."""
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.page_delivery_attempts SET "
+                        "lease_until = now() - interval '1 second' "
+                        "WHERE tenant_id = %s AND state = 'submitting'", (A,))
 
     # ── reads ──────────────────────────────────────────────────────────
     def _pass(self, wire, conn=None, tenant=A):
@@ -915,6 +933,39 @@ class Delivery(unittest.TestCase):
         third = FakeWire()
         self._pass(third)
         self.assertEqual(third.sent, [], "a third try was sent")
+
+    # ── W26 ────────────────────────────────────────────────────────────
+    def _tries(self, page):
+        return [(try_no, state) for _, try_no, state, *_ in self._attempts(page)]
+
+    def test_w26_a_TRY_2_LEFT_by_another_test_never_lapses_into_a_later_pass(
+            self):
+        page, _, _ = _breach_page(self.conn, A)
+        self._pass(FakeWire(ambiguous=True))
+        with self.assertRaises(RuntimeError):
+            self._pass(CarrierWire(RuntimeError))
+        self.assertEqual(self._tries(page), [(1, "unknown"), (2, "submitting")])
+        self.setUp()  # the next test's start
+        self._lapse_submitting()
+        self._thrown_mid_pass(None, "platform")
+        self.assertEqual(self._tries(page), [(1, "unknown"), (2, "unknown")])
+
+    # ── W27 ────────────────────────────────────────────────────────────
+    def test_w27_a_TRY_1_ALREADY_LAPSED_owes_the_next_test_nothing(self):
+        page, _, _ = _breach_page(self.conn, A)
+        with self.assertRaises(Crash):
+            self._pass(FakeWire(crash=True))
+        self.assertEqual(self._tries(page), [(1, "submitting")])
+        self._lapse_submitting()
+        self.setUp()  # the next test's start
+        self._two_pages_held("campus", A)
+        self.assertEqual(self._tries(page), [(1, "unknown"), (2, "accepted")])
+
+    # ── W28 ────────────────────────────────────────────────────────────
+    def test_w28_a_SWITCH_LEFT_THROWN_is_told_at_the_next_start(self):
+        self._throw(A)
+        with self.assertRaises(self.failureException):
+            self.setUp()  # the next test's start
 
 
 class Enclosure(unittest.TestCase):
