@@ -16,6 +16,83 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-11-05 · THE FOUNDER'S SEATING OF THE TWENTY-FIVE SENTENCES FOR
+> MEMBERS THAT HIS REVIEW PAGE LISTED, AND BY THIS RULING OF NO OTHER, WRITTEN
+> DOWN AS ONE MORE NUMBERED RULING AT THE END OF THE RECORD OF HIS CHOICES OF
+> THE TWENTY-NINTH OF OCTOBER (RULINGS-RECORD-SEATING).** WHAT IT IS, IN THE
+> HAND'S WORDS. One section is added at the end of the rulings record of the
+> founder's choices of the twenty-ninth of October, as one more numbered
+> ruling after the ten already there. It records that he seated, on the
+> private review page one of those ten set up, each sentence meant for members
+> that the page listed, and its table gives each sentence byte for byte with
+> the place in the code it is meant for and how he seated it: as drafted, with
+> the orchestrator's revision, or in his own words. The section limits his
+> seating to the wording at those places, keeps any decision on real use for
+> him, and confines what the file's earlier sections say of the record and of
+> its ten decisions to those ten. Its one reviewed commit was made again by
+> cherry-pick on the unit's base, the commit its branch stands over, with its
+> message and the record's bytes as the doors read them; a landing prep then
+> added this manifest, and a later prep changed this manifest and nothing
+> else. A precheck read the commit before this manifest's last change and
+> ended REFUSED by its red rule on one row, in a test module that reads
+> neither of this unit's paths, and that module's blobs are equal on the base
+> and on that commit. On runs beyond its rule, that row alone read red at high
+> load on the base in three runs of eight and on that commit in five of eight;
+> at low load it read red on the base in none of eight and on that commit in
+> one of eight, and the module read green whole on that commit. The cause is
+> not established: this is consistent with a child that cannot start and print
+> inside its budget on a loaded host and does not prove it. The hand read no
+> defect shown. A signing door also read that commit's package and ended
+> REFUSED, and the title and the statement were re-worded after it; the engine
+> quotes that report where it stands. WHAT IT DOES NOT DO, IN THE HAND'S
+> WORDS. It changes no code, no test, no checker, no register entry, no
+> settings row and no migration, and it edits no line already in the record,
+> adding its section after the record's last line; the section seats no
+> sentence outside its table: a sentence for members that the table does not
+> hold stays unseated by this ruling and is his to seat; the section gives its
+> own landing no authority, and its seating authorizes wording only: no real
+> campus, no real member reading the sentences and no real people's data come
+> from it; the section says that a unit resting on it cites it only once it is
+> in the repository's history, and its preparation neither implements nor
+> accepts any unit that would put the sentences in place. THE NUMBERS. The
+> branch `claude/seating-prep-7229` at `7c582b89e` is 3 commits over
+> `8d58c293a`: 2 files, +386 −0. It adds no migration, so 0133
+> (K1-NATIVE-REFUSAL #347) stays main's last; the comment-stripped ENABLE
+> ALWAYS anchor is 112 (main's, unmoved) and the ENABLE ROW LEVEL SECURITY
+> anchor 64, each measured over the merged corpus by the tree's own stripper;
+> of the 14 files `tools/stranger_sources.json` binds, it touches none
+> (ruling 123); it adds no test definition; it leaves the stranger-source
+> contract and the capability ledger as main has them; it moves no sealed
+> path. A MERGED STATE. This landing is main at its base merged with
+> `claude/seating-prep-7229` at `7c582b89e`: 2 files at the tip's blob, 0
+> clean merges carrying both sides' patches, and 0 resolved files. THE
+> DOORS. 3 carried door reports read it, of the 6 door reports the hand saved
+> and this manifest names as of this commit (a report written after this
+> commit, such as the CI door's review of this pull request, is not counted);
+> of the carried, 2 ending REFUSED and 1 ending SAFE; a held door report's
+> ending is given only where it is REFUSED, the one test made of its last
+> line. Door 7205, round 2, `DOOR-RULINGS-RECORD-SEATING-precheck-r2-7205.md`,
+> REFUSED: "**B1. Check 7, row 2, FAIL by the red rule; no defect is shown in
+> X's bytes.**". Door 7220, its first read,
+> `DOOR-RULINGS-RECORD-SEATING-banner-7220.md`, REFUSED: "**B1. The unit's
+> title says the founder seated each sentence members read; he seated the 25
+> his page listed, and that is what its own record says.**". The signing
+> door's report, the basis's checker, and the final maker's are carried in
+> this commit under `evidence/doors/rulings-record-seating-2026-11-05/` and
+> `evidence/makers/rulings-record-seating-2026-11-05/`; the records lane
+> carries 2 reports of the 7 other reports the hand saved and this manifest
+> names as of this commit in 1 pull request after this one (ruling 279), and
+> `M-RULINGS-RECORD-SEATING-7071-report.md`,
+> `DOOR-RULINGS-RECORD-SEATING-precheck-7080.md`,
+> `DOOR-RULINGS-RECORD-SEATING-ordinary-7093.md`,
+> `DOOR-RULINGS-RECORD-SEATING-bypass-7094.md` and
+> `M-RULINGS-RECORD-SEATING-prep-7196-report.md` are not carried. WHAT DOES
+> NOT CHANGE, IN THE HAND'S WORDS, THEN AS MEASURED. Of the paths the
+> repository already holds, the unit's branch changes only the record; every
+> earlier ruling of the record keeps its words and its force, and the section
+> names none as overruled. It moves no sealed path, no migration, no
+> stranger-source binding and no capability-ledger row.
+
 > **⟢ 2026-11-04 · A REHEARSAL WALKS A HAND-OFF NOBODY ACKNOWLEDGES PAST ITS
 > OWN ACK CLOCK IN REAL TIME, THROUGH THE PAGE, THE REDIRECT AND THE NAMED
 > ANSWERS (J2-UNAVAILABLE).** WHAT IT IS, IN THE HAND'S WORDS. One new test
