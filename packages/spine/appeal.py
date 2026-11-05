@@ -172,6 +172,24 @@ un-anchored.
     /api/console/appeals` has no panel. Its page's row prints the card id, and
     the holds row opens at `?card=` for that id. None of those acts answers
     her appeal.)
+    (2026-11-05, bare-appeal-end, door 7218's B1 and door 7219's advisories:
+    the note above stands but for these. ~~"until a report exists or his word
+    gives it another end"~~: no route adds a report to such a card, so it stays
+    at `received` until his word gives it another end. ~~"an un-anchored one
+    takes her own card"~~: an un-anchored one takes her own card when the hold
+    had ended as `_same_words` read it; one that read the card before a
+    confirmation committed can still join it, as one that joined a moment
+    earlier does, and the same confirmation ends both. ~~"No screen lists such
+    a card"~~: on this note's date no screen lists such a card, and `GET
+    /api/console/emergency-handoffs` has no panel either. ~~"Its page's row
+    prints the card id"~~: its page's row prints the card id as text until the
+    page is acknowledged, and with no on-call contact there is no page and no
+    row. No screen offers the exit: `test_journey_2_operator_accepts.py`'s
+    `NO_SCREEN` holds not-campus, so a signed-in seat reaches it by the route
+    alone. On screen the card rests at `received`, released, and the holds
+    panel's calm line says nothing holds it open. An open `handoff_unconfirmed`
+    task makes not-campus refuse after the confirmation until the stale route
+    answers it.)
   * ANCHORED APPEALS NEED A RECEIPT ~~TOKEN~~ — since round 5b, MB-1's,
     which only an admitted web report on a fictional campus is handed — so
     a report that was given none — texted, queued past the cap, drained, or
@@ -405,6 +423,9 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             # appeal, joined to the card the first one birthed — never
             # dropped, and no second card (2026-11-04, bare-appeal-end: a
             # hit never lands here on a card whose hold ended; `_same_words`)
+            # (2026-11-05, door 7219's advisory: ~~"a hit never lands here on a
+            # card whose hold ended"~~: one that read the card before a
+            # confirmation committed can.)
             card_id = same[1]
             concerns = {"uncovered_claim": {"description": words,
                                             "where": where, "when": when}}
