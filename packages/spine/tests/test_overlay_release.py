@@ -2415,7 +2415,9 @@ def _appeal_bodies():
     """Run-time danger bodies, as (a name that may be printed, the words,
     which never are): always a fire-word body held on main, then one from
     each grave list `intake/tripwire.py` holds when this tree holds it, so
-    the witness asserts over those lists the day they land with no edit."""
+    the witness asserts over those lists the day they land with no edit; and
+    on a wire that reads this form, a multi-word term of `_STEMS` with its
+    first space a newline. W-BA-END asserts the names, so none leaves quietly."""
     from packages.spine.intake import tripwire
     bodies = [("fire words", "There is smoke in the fictional annex " + _label())]
     for name in ("_SELF_HARM_STEMS", "_SEXUAL_VIOLENCE_STEMS"):
@@ -2423,6 +2425,10 @@ def _appeal_bodies():
         if stems:
             stem = next(s for s in stems if s.isascii() and len(s) >= 8 and " " in s)
             bodies.append((name, stem + " fictional " + _label()))
+    term = next(t for t in tripwire._STEMS if t.isascii() and " " in t)
+    newline = term.replace(" ", "\n", 1) + " fictional " + _label()
+    if tripwire.tripwire_hit(newline):
+        bodies.append(("_STEMS with a newline", newline))
     return bodies
 
 
@@ -2442,13 +2448,15 @@ class BareAppealCardEndsByANamedHumansOwnAttempt(unittest.TestCase):
     trigger disablement, no skip. Every human act is a console route as the
     signed-in seat, every machine act the worker's own beat. Each card comes
     through the real door, `POST /api/reports` with an `appeal` body; no
-    fixture row stands in for one.
+    fixture row stands in for one; W-BA-9's goes on through the real overflow
+    queue and the real `damper.drain_overflow`.
 
     Methods: W-BA-END the walk; W-BA-1 no seat (no on-call contact, no
     session); W-BA-2 refused attempts; W-BA-3 an unreachable person; W-BA-4
     a non-danger appeal stays as it is; W-BA-5 an attempt before any beat;
     W-BA-6 two people, the same words; W-BA-7 the anchored control; W-BA-8 a
-    hit joining a card whose hold has ended.
+    hit joining a card whose hold has ended; W-BA-9 the second door, every
+    body queued and drained.
 
     First assertion expected to fail before the build: W-BA-END's leg 4, the
     attempt, `409 != 200`. A red before it is a fixture failure.
@@ -2548,7 +2556,11 @@ class BareAppealCardEndsByANamedHumansOwnAttempt(unittest.TestCase):
     def test_W_BA_END_a_BARE_APPEAL_CARD_reaches_an_END_by_a_HUMANS_OWN_ATTEMPT_and_a_STRANGER_VERIFIES_IT(self):
         """W-BA-END — end to end, one subTest per danger body.
 
-        Failure mode: the class's. Construction: the seed campus, the local
+        Failure mode: the class's; and a body list that fails open, so its
+        first assertions name the bodies got: on `v1.6`, whose wire reads no
+        whitespace form and holds no grave list, the first alone; on any other
+        version the first, both lists and the whitespace form. A rename, an
+        emptied loop or a dropped form is red there. Construction: the seed campus, the local
         test TSA, one on-call row and a calm appeal older than every card
         (so "live first" can bite); campus O (`_second_tenant`, inside
         `gh.cutc_on`) with a ratified `fake_auto` artifact, the concrete fake
@@ -2577,6 +2589,10 @@ class BareAppealCardEndsByANamedHumansOwnAttempt(unittest.TestCase):
         from packages.spine.intake.tripwire import TRIPWIRE_VERSION, tripwire_hit
         self.assertEqual((bodies[0][0], tripwire_hit(bodies[0][1])), ("fire words", True),
                          "the fire body did not run")
+        names = [name for name, _ in bodies]
+        self.assertEqual(names, names[:1] if TRIPWIRE_VERSION == "v1.6" else names[:1] + [
+            "_SELF_HARM_STEMS", "_SEXUAL_VIOLENCE_STEMS", "_STEMS with a newline"],
+            "the body list changed: a rename, an emptied loop or a dropped form")
         from packages.spine import appeal
         gh.handoff_fixture(self)
         self.sign, _ca, ca_path = self._authority()
@@ -2889,7 +2905,10 @@ class BareAppealCardEndsByANamedHumansOwnAttempt(unittest.TestCase):
         a card J6 and ruling 126 already set. Legs: the young web card
         refuses the attempt with its moment, as J6 sets; the holds read opens
         no act; render, confirmation and not-campus end it, as door 7147's
-        walk e2 read; `bare_appeal` false.
+        walk e2 read; `bare_appeal` false. Past the confirmation an anchored
+        repeat answers with the first appeal's id, no new card, the overlay
+        unmoved (σ9: `report_id is None` dropped from `_same_words`' clause →
+        its `assertEqual`).
         (Red before the build at the import alone: its legs are main's.)"""
         gh.handoff_isolated_store_fixture(self)
         filed = self.client.post("/api/reports", json={
@@ -2898,8 +2917,9 @@ class BareAppealCardEndsByANamedHumansOwnAttempt(unittest.TestCase):
         mine = filed.json()
         card = mine["card_id"]
         self.assertEqual(self._overlay_of(card), "none", "FIXTURE: the report tripped the wire")
+        words = "There is smoke in the fictional annex " + _label()
         contest = self.client.post("/api/reports", json={
-            "content_text": "There is smoke in the fictional annex " + _label(),
+            "content_text": words,
             "appeal": {"receipt": mine["receipt"]}})
         self.assertEqual(contest.status_code, 200, "the door refused the contest")
         self.assertEqual(self._overlay_of(card), "engaged", "FIXTURE: the wire did not trip")
@@ -2913,6 +2933,13 @@ class BareAppealCardEndsByANamedHumansOwnAttempt(unittest.TestCase):
         rendered = self.client.post(f"/api/reports/{mine['report_id']}/deflection-rendered")
         self.assertEqual(rendered.status_code, 200, rendered.text)
         self.assertEqual(self._confirm(card).status_code, 200)
+        repeat = self.client.post("/api/reports", json={
+            "content_text": words, "appeal": {"receipt": mine["receipt"]}})
+        self.assertEqual(repeat.status_code, 200, "the anchored repeat was refused")
+        self.assertEqual((repeat.json()["appeal_id"], repeat.json()["card_id"]),
+                         (contest.json()["appeal_id"], card),
+                         "an anchored repeat past its ended hold opened a new appeal")
+        self.assertEqual(self._overlay_of(card), "handoff_confirmed")
         self.assertEqual(self._not_campus(card).status_code, 200)
         # last, so the legs above show the control's behaviour before the build
         from packages.spine.triage.release import bare_appeal
@@ -2925,10 +2952,14 @@ class BareAppealCardEndsByANamedHumansOwnAttempt(unittest.TestCase):
         joins it and gets the 911 reply, no hold and no page. Legs, at
         `handoff_confirmed` and at a terminal: the hit births its own engaged
         card, its own episode and its own page; the earlier card is
-        untouched; a third person with the same words joins the live one.
+        untouched; a third person with the same words joins the live one. A hit
+        at `contact_attempted` joins that card, its hold being live, with no
+        second page.
         Control: calm words join an ended card as they do today.
 
-        σ6: the clause removed → the join, red at `assertNotEqual`."""
+        σ6: the clause removed → the join, red at `assertNotEqual`. σa:
+        `"contact_attempted"` dropped from the clause → that join, red at its
+        `assertEqual`."""
         gh.handoff_isolated_store_fixture(self)
         oncall = "fictional-bae-oncall"
         self._oncall(oncall)
@@ -2965,12 +2996,79 @@ class BareAppealCardEndsByANamedHumansOwnAttempt(unittest.TestCase):
                 self.assertEqual(third["card_id"], own, "the hit passed over a live hold")
                 self._beat()
                 self.assertEqual(self._pages(own), [oncall], "a live hold was paged twice")
+        # a hit at `contact_attempted` joins that card: its hold is live
+        words = _appeal_bodies()[0][1]
+        _, live = self._danger(words, f"attempted-first-{_label()}@example.edu")
+        self._beat()
+        attempted = self._attempt(live)
+        self.assertEqual(attempted.status_code, 200, attempted.text)
+        joined = self._appeal(words, f"attempted-second-{_label()}@example.edu")
+        self.assertEqual(joined["card_id"], live, "a hit at contact_attempted took another card")
+        self.assertEqual(self._overlay_of(live), "contact_attempted")
+        self._beat()
+        self.assertEqual(self._pages(live), [oncall], "the join took a second page")
         # the control: calm words join an ended card, as on main
         words = "I should have been told about the fictional annex " + _label()
         first = self._appeal(words, "bae-calm-one@example.edu")
         self.assertEqual(self._not_campus(first["card_id"]).status_code, 200)
         second = self._appeal(words, "bae-calm-two@example.edu")
         self.assertEqual(second["card_id"], first["card_id"], "calm words stopped joining")
+
+    def _drained(self, words):
+        from packages.spine.intake import damper
+        for _ in range(80):
+            filled = self.client.post("/api/reports", json={
+                "reporter_ref": f"cap-{_label()}@example.edu",
+                "content_text": f"Room {_label()} in Fictional Hall is cold."})
+            self.assertEqual(filled.status_code, 200, "FIXTURE: the fill refused")
+            if filled.json()["disposition"] == "queued":
+                break
+        else:
+            self.fail("FIXTURE: the cap never filled")
+        out = self._appeal(words, f"queued-{_label()}@example.edu")
+        self.assertEqual((out["disposition"], out["emergency_redirect"]), ("queued", True),
+                         "FIXTURE: the door did not queue it")
+        [first] = damper.drain_overflow(self.conn, tenant_id=db_util.TENANT,
+                                        source_channel="member_web", limit=1)
+        self.assertIn("appeal_id", first, "FIXTURE: the drain took a report first")
+        [(card,)] = self.conn.execute(
+            "SELECT card_id::text FROM spine.appeals WHERE tenant_id = %s AND appeal_id = %s",
+            (db_util.TENANT, first["appeal_id"])).fetchall()
+        return card
+
+    def test_W_BA_9_a_DRAINED_danger_appeal_reaches_the_SAME_END_by_the_same_ACTS(self):
+        """W-BA-9 — the second door, one subTest per danger body. Failure
+        mode: a danger appeal queued past the cap and drained holds a card that
+        ends otherwise than W-BA-END's, or not at all. Construction: real
+        reports fill the cap, the real door queues the appeal and the real
+        `damper.drain_overflow` opens it; no row written by hand. Legs: the
+        door's state, the beat's page, the early confirmation refused, the
+        attempt, the confirmation, not-campus. W-BA-END carries the other
+        campus and the stranger, so they are not repeated here.
+
+        σd: the words `damper._open_queued_appeal` passes on replaced → the
+        first body's door state, red here and in no other method of the class."""
+        gh.handoff_isolated_store_fixture(self)
+        oncall = "fictional-bae-oncall"
+        self._oncall(oncall)
+        gh.handoff_login(self)
+        for name, words in _appeal_bodies():
+            with self.subTest(body=name):
+                card = self._drained(words)
+                self.assertEqual((self._overlay_of(card), self._base_of(card), self._reports_on(card)),
+                                 ("engaged", "received", 0))
+                self._beat()
+                self.assertEqual(self._manual(card)[0], "manual_required")
+                self.assertEqual(self._pages(card), [oncall], "one page")
+                self.assertEqual(self._confirm(card).status_code, 409)
+                attempted = self._attempt(card)
+                self.assertEqual(attempted.status_code, 200, attempted.text)
+                self.assertEqual(self._overlay_of(card), "contact_attempted")
+                confirmed = self._confirm(card)
+                self.assertEqual(confirmed.status_code, 200, confirmed.text)
+                closed = self._not_campus(card)
+                self.assertEqual(closed.status_code, 200, closed.text)
+                self.assertEqual(self._base_of(card), "closed_not_campus")
 
 
 if __name__ == "__main__":
