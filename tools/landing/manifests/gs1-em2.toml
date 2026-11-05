@@ -18,33 +18,36 @@
 # original's parent as base, so the replayed map's blob is not the original's. Every other path is its parent's. That maker's
 # own commit after those adds this manifest, and it changes no other path. Precheck 7234 read the manifest's texts at that
 # commit, and its report ends REFUSED; a later landing-prep maker, 7239, then made one more commit, which changes the
-# manifest sentences that report reads as false or as reading two ways, and changes no path but this file. So doors 7212's
-# and 7213's reports read the original head, and ten of the unit's twelve paths hold the blobs those doors read; the unit's
-# register entry holds the bytes they read.
+# manifest sentences that report reads as false or as reading two ways, and changes no path but this file. Signing door
+# 7243 read that maker's head, and its report ends REFUSED; a later landing-prep maker, 7245, then made one more commit,
+# which changes the manifest alone. So doors 7212's and 7213's reports read the original head, and ten of the unit's twelve
+# paths hold the blobs those doors read; the unit's register entry holds the bytes they read.
 #
 # The signing door: a banner door that reads the dry run's PACKAGE line, its report named
-# DOOR-GS1-EM2-banner[-rN]-NNNN.md ([records].door_tag) whose text names the final maker's save by that save's file name.
+# DOOR-GS1-EM2-banner[-rN]-NNNN.md ([records].door_tag) whose text names the final maker's save by that save's file name;
+# the door that reads this head's package follows one refused one, so its name holds `-r2-`.
 # `signing_door` is absent at dry and named before `run`.
 #
-# The final maker: the report of landing-prep maker 7239, whose commit is this branch's head. It is saved by the hand
+# The final maker: the report of landing-prep maker 7245, whose commit is this branch's head. It is saved by the hand
 # after that commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`). Every save
 # opens with the line "*Saved verbatim from the report of <role> <N> on GS1-EM2; nothing below this line is added or
 # removed.*", then one empty line, then the report's bytes unchanged.
 #
 # The save names: the tag, then for a door its vantage, then `-rN-` for the unit's second and third rounds of work and
-# their checks, and `-r3-` also for the texts-only precheck of the first prep's head, then the worker; `prep` for this
-# landing's first prep and `prep-r2` for the next prep to make a commit, whose `-r2-` counts the preps with a commit on
-# this branch and no round of the unit's work. A door's save opens with DOOR- and a maker's with M-. A precheck is saved
-# as a door.
+# their checks, `-r3-` also for the texts-only precheck of the first prep's head, and for a signing door `-r2-` after a
+# refused one, then the worker; `prep` for this landing's first prep, then `prep-r2` and `prep-r3` for the next two preps
+# to make a commit, whose `-r2-` and `-r3-` count the preps with a commit on this branch and no round of the unit's work.
+# A door's save opens with DOOR- and a maker's with M-. A precheck is saved as a door.
 #
 # The lane names the reports in whose carried bytes the ruling-241 screen finds no new run in file mode, with no private
 # reference and a passing person-data guard. The reports named under not_carried stay out, each with its own reason.
 # A report is kept back for what its bytes hold, never for its verdict. The first prep's report stands after the unit's
-# own.
+# own, then the report of the next prep to make a commit, then that of the signing door that read its head.
 #
 # Items a door's report lists for the hand under "For root" have no heading the engine reads as an advisory, so they have
-# no [[decisions]] row. Those of doors 7212 and 7213, which read the original head, stand here, and for each the doored
-# bytes stay. Doors 7147, 7148, 7178 and 7179 read earlier heads, and their lists are not restated here.
+# no [[decisions]] row. Those of doors 7212 and 7213, which read the original head, and those of door 7243, which read maker
+# 7239's head, stand here, and for each the doored bytes stay. Doors 7147, 7148, 7178 and 7179 read earlier heads, and
+# their lists are not restated here.
 # - Door 7212's list: its first item is that door's A1, with its row below. Its second says two rows an earlier door read
 #   by code are now walked, which asks nothing. Its third says that door's composition over a later tree read green. Its
 #   fourth names landings that may come first, and the engine's dry measures the merge. Its fifth says it drafted no word
@@ -52,12 +55,16 @@
 # - Door 7213's list: its first states its round's question. Its second is that door's A2, its third that door's A1, its
 #   fourth that door's A3 and A4, each with its row below. Its fifth says no member or operator word changes and no route
 #   moves; the first prep measured the same.
+# - Door 7243's list: its first says its refusal concerns the hand's text and shows no product defect, and leaves the
+#   count to the hand. Its second asks that the report be saved and named here, and the records table names it. Its third
+#   says a fresh signing reads a new package, and that a later founder file repeating a manifest's phrasing would meet the
+#   same screen. Its fourth says the date in the texts moves at the host's midnight and any move of main owes a fresh dry.
 # - Precheck 7204's report has no such list. Its advisories have the rows below, and its list for the doors was read by
 #   the doors.
 # - Precheck 7234's report has no such list either. Its advisories have the rows below.
 #
 # The basis is the founder's ruling on the texted reserved word, ruling 127. As [basis].statement says, it names neither
-# a text of two or more of the longer reserved words with no other word nor the whitespace match, and the unit has both.
+# a text of more than one longer reserved word with no other word nor the whitespace match, and the unit has both.
 # The two grave stem lists are the subject of ruling 181 (exchange/RULINGS_2026-09-30.md:410; a dated correction at :436
 # in that file names GS-1 as its unit), which [unit].rulings names, with its own row among the cites.
 #
@@ -100,7 +107,7 @@ kind = "founder"
 date = "2026-09-30"
 ruling = 127
 cite = "exchange/RULINGS_2026-09-30.md:43"
-statement = "on a text, a message that is one reserved word, or one where either short reserved word stands as its own word, takes the hold and the page; that ruling names neither a text of two or more of the longer reserved words with no other word, which this unit also holds and pages, nor the whitespace match this unit also seats; the two grave stem lists this unit seats have a ruling of their own, which the law list names"
+statement = "on a text, a message that is one reserved word, or one where either short reserved word stands as its own word, takes the hold and the page; that ruling names neither a text of more than one longer reserved word with no other word, which this unit also holds and pages, nor the whitespace match this unit also seats; the two grave stem lists this unit seats have a ruling of their own, which the law list names"
 session = "https://claude.ai/code/session_01RY4PqMGdXLPUnMFHHEmPek"
 co_author = "Claude Opus 5.5"
 
@@ -161,7 +168,7 @@ what = "the screen the unit's makers and doors ran over its prose and messages"
 [records]
 door_tag = "GS1-EM2"
 globs = ["exchange/session-2026-10-11-claude/*-GS1-EM2-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-GS1-EM2-prep-r2-7239-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-GS1-EM2-prep-r3-7245-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-GS1-EM2-precheck-7139.md", sha256 = "fe6137b8909ebfb72f55d35ff8b1756558d5c77dad2fc03a6e1c6e7fcd26e85b", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-GS1-EM2-bypass-7148.md", sha256 = "8a521f8960f2a3d0579f0f53c4e3dfb139664a035cf48adf290c1f16ffb1172a", last = "REFUSED"},
@@ -173,9 +180,11 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-GS1-EM2-ordinary-r3-7212.md", sha256 = "8dbc7f730c00f9ff7114dbefe3948c42cfd0379e0fa449d93a50f15a51988add", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-GS1-EM2-bypass-r3-7213.md", sha256 = "98d27bcf3a54e8fb4c5f9a2d74649f9fbbb97b5438559394c22c93c87ee152fc", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/M-GS1-EM2-prep-7225-report.md", sha256 = "d66d4093436aa1eb0b64094b535a9e1bfde1509be1c1ada2d74e6e266c9e7389"},
+  {path = "exchange/session-2026-10-11-claude/M-GS1-EM2-prep-r2-7239-report.md", sha256 = "396ab09e98d2611d309f436646065b2d2c7c1b1e33206b2d80faa73941425327"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GS1-EM2-banner-7243.md", sha256 = "20ad3faa7f063bd63dd954a870b2ab368abdee3d6d73b41ddb0331766084b3d4", last = "REFUSED"},
 ]
 not_carried = [
-  {path = "exchange/session-2026-10-11-claude/DOOR-GS1-EM2-texts-r3-7234.md", why = "which ends REFUSED, and read at this unit's base the ruling-text screen classes one run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GS1-EM2-texts-r3-7234.md", why = "which ends REFUSED, and read at this unit's base the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
   {path = "exchange/session-2026-10-11-claude/M-GS1-EM2-7113-report.md", why = "the person-data guard refuses a line of its own as a digest claim, so the hand keeps it back"},
   {path = "exchange/session-2026-10-11-claude/DOOR-GS1-EM2-ordinary-7147.md", why = "read against the screen's older reference tree, the ruling-text screen classes one run in its bytes as new, and read at this unit's base it classes none; the hand keeps it back for now"},
   {path = "exchange/session-2026-10-11-claude/DOOR-GS1-EM2-ordinary-r2-7178.md", why = "read at this unit's base, the ruling-text screen classes one run in its bytes as new, so the hand keeps it back"},
@@ -191,7 +200,7 @@ what_it_does_not_do = '''
 - the reserved-word rule places no hold on a web report: it is read for a text only, and an appeal's verdict reads the tripwire alone;
 - no emoji and no form split by dots, dashes or spaces is a reserved word, and the two longer reserved words beside a word that is no reserved word stay the tripwire's alone;
 - the whitespace match reads whitespace after the fold, so that match does not cross a zero-width character inside a term; another entry of the lexicon may still hit the same text;
-- it adds no end for a held card with no report: for as long as such a card has no end by a named human's own confirmation, an un-anchored appeal in these words is born as that card, as the register entry's Ceiling line says;
+- it adds no end for a held card with no report: for as long as such a card has no end by a named human's own confirmation, an un-anchored appeal in words that hit the two stem lists, or that hit an earlier multi-word term only through the whitespace match, is born as that card, as the register entry's Ceiling line says;
 - it adds and changes no string a member reads, though a text, a web report or an appeal whose words newly read as a hit now draws the emergency reply, flag or render a hit draws; it adds no route, no migration and no setting, and moves no sealed path.
 '''
 what_does_not_change = "`packages/spine/appeal.py` and `packages/spine/triage/release.py` are not among the unit's paths, and the contract's other digests and its required ids are unchanged."
@@ -203,7 +212,7 @@ checker_moves = '''
 - the register of checker changes gains this unit's entry, whose number the engine writes when the unit is merged.
 '''
 merge_note = '''
-Each of the unit's original commits was made again, one for one, on the merge base, as the manifest's header comment says; a further commit adds the manifest, and the last commit changes the manifest alone. The register of checker changes has its own row, a register append, which holds whichever way the file merges, clean or through a conflict: the result is the other side's register, whole, with the unit's added lines after it, unchanged, no line dropped, and the landing note the merge generates numbers the entry; any other shape refuses. The architecture map has its own row, which holds whichever way the file merges: the map is regenerated by the merged tree's own tool, and the row refuses a regenerated map that drops a row the unit added. A conflict in any other file refuses. This paragraph says nothing of what the other side has changed. The engine's own lines, generated at each dry, say how many files stand at the tip's blob and which file each row resolves.
+Each of the unit's original commits was made again, one for one, on the merge base, as the manifest's header comment says; a further commit adds the manifest, and each commit after that one changes the manifest alone. The register of checker changes has its own row, a register append, which holds whichever way the file merges, clean or through a conflict: the result is the other side's register, whole, with the unit's added lines after it, unchanged, no line dropped, and the landing note the merge generates numbers the entry; any other shape refuses. The architecture map has its own row, which holds whichever way the file merges: the map is regenerated by the merged tree's own tool, and the row refuses a regenerated map that drops a row the unit added. A conflict in any other file refuses. This paragraph says nothing of what the other side has changed. The engine's own lines, generated at each dry, say how many files stand at the tip's blob and which file each row resolves.
 '''
 revert = "a reviewed reversal of the paths the register entry's revert line names, in the form the engine's generated reversal paragraph states; this field promises nothing about what a later merge has done in those paths"
 
@@ -367,7 +376,7 @@ disposition = "noted: that door reads the same act on an aged card at the earlie
 door = 7234
 round = 3
 id = "A1, A2, A3 and A10"
-disposition = "taken as words: the basis now says what its ruling decides and what the unit has beside it, and the does-not-do list says how far the emergency reply reaches and what two of its bullets mean; the tree stays as doored, for the founder's sitting to read"
+disposition = "taken as words: the basis now says what its ruling decides and what the unit has beside it, and the does-not-do list says how far the emergency reply reaches and what two of its bullets mean; the tree stays as doored"
 
 [[decisions]]
 door = 7234
@@ -392,3 +401,57 @@ door = 7234
 round = 3
 id = "A13"
 disposition = "left with the hand for a dated entry after this unit merges: that door reads the generated sentence on the capability ledger as true of bytes, and points at one row of that ledger an earlier door measured; no sentence of the manifest changes for it, and the doored bytes stay"
+
+[[decisions]]
+door = 7243
+round = 1
+id = "A1"
+disposition = "left with the hand: that door reads the comment on why a report is kept back as true, and says the hand weighed more than that comment says when it held one report; a dated line may say so, and the doored bytes stay"
+
+[[decisions]]
+door = 7243
+round = 1
+id = "A2"
+disposition = "taken as words: the row that says how the basis was re-worded now ends on the tree staying as doored; that door reads the basis's word on its ruling as standing, and the doored bytes stay"
+
+[[decisions]]
+door = 7243
+round = 1
+id = "A3"
+disposition = "noted: that door reads the law list as not false on an earlier ruling the unit's test lines name, and says the engine's heading form does not read that ruling's line, so no row is added; the doored bytes stay"
+
+[[decisions]]
+door = 7243
+round = 1
+id = "A4"
+disposition = "noted: the basis's kind stays; that door reads the statement as true of the line it cites, and the statement says itself what that ruling does not name; the doored bytes stay"
+
+[[decisions]]
+door = 7243
+round = 1
+id = "A5"
+disposition = "noted: that door reads the does-not-do line on emoji as true by named forms, and names letter forms that fold to a reserved word and hit, in the protective direction; no sentence changes, and the doored bytes stay"
+
+[[decisions]]
+door = 7243
+round = 1
+id = "A6"
+disposition = "noted: that door reads the comment's words on private references as holding under the form rule, and names folder words and file names a wider pattern finds, none a path into a private place and none person data; the doored bytes stay"
+
+[[decisions]]
+door = 7243
+round = 1
+id = "A7"
+disposition = "taken as words: the reason on the held row that door names no longer gives a count of runs; the doored bytes stay"
+
+[[decisions]]
+door = 7243
+round = 1
+id = "A8"
+disposition = "left with the hand: the texts name commits whose only homes are the unit's two branches, so both must outlive the squash; the doored bytes stay"
+
+[[decisions]]
+door = 7243
+round = 1
+id = "A9"
+disposition = "taken as words in part: the does-not-do line now says which words it means; the rest names a maker's saved bytes and a clause the engine writes, which no field of the manifest holds, and they stay; the doored bytes stay"
