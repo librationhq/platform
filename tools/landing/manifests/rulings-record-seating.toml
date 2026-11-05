@@ -1,0 +1,340 @@
+# The manifest of RULINGS-RECORD-SEATING, one more numbered ruling appended to the rulings record of 2026-10-29: the
+# founder's seating of the twenty-five sentences for members that his review page listed, and by this ruling of no
+# other, for the landing engine (tools/landing, ruling 278).
+#
+# It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
+# the head of [unit].branch on origin, which the engine checks by ls-remote.
+#
+# The name. The id, the door tag and the glob take the unit's own name in capitals. The glob is bounded by dashes, is
+# read with case, and reads the session folder's top level. When the latest landing prep measured it, it matched no
+# saved name of any earlier unit whose tag begins with RULINGS, at that top level or in a folder below it, nor any name
+# another manifest's glob reads, and none of this unit's save names matched another manifest's glob.
+#
+# The commits. The unit's one reviewed commit was cut over the earlier record's own branch, not over the base named
+# below, so the first landing prep made it again on that base by cherry-pick, with its message and author kept and the
+# record's blob the one the doors read. That commit's message is kept as the doors read it, and it speaks as of its
+# own date. That prep's own commit then added this file. A second prep, after a signing door refused the package of the
+# prep before it, made one more commit, whose only path is this file. Outside the replayed commit and this file, no prep
+# wrote a byte of the tree.
+#
+# The signing door: a banner door that reads the dry run's PACKAGE line, its report named
+# DOOR-RULINGS-RECORD-SEATING-banner[-rN]-NNNN.md ([records].door_tag) and naming the final maker's report by its file
+# name. `signing_door` is absent at dry and named before `run`.
+#
+# The final maker: the report of the landing-prep maker whose commit is the unit's tip, the latest to change this
+# manifest, saved by the hand after that commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with
+# `tip = "self"`). Every save opens with the line "*Saved verbatim from the report of <role> <N> on
+# RULINGS-RECORD-SEATING; nothing below this line is added or removed.*", then one empty line, then the report's bytes
+# unchanged. A save's name gives a door's vantage (precheck, ordinary, bypass or banner), then -rN on a later read from
+# that vantage, then the worker; the first prep maker's name says prep, and a later prep maker's says prep-rN.
+#
+# The records. A report may stand in the records table's lane only if the ruling-241 screen, read against this unit's
+# base, finds it clean in file mode, with no private reference and a passing person-data guard. The lane holds two such
+# reports, in this order: the precheck's and the signing door's on the first prep's head, each pinned by its digest and
+# by its last line, REFUSED. Those two are the hand's choice, and being clean does not put a report in the lane. The
+# reports named under not_carried stay out, each with its own reason: four for what the screen or a private-path test
+# finds in their bytes, and the first prep maker's, which reads clean, for the figures its row names. A screen read
+# against a later tree or a larger corpus can give other counts, so the counts in those rows are of the base's reading
+# as the latest landing prep ran it. A report kept back is kept back for what its bytes hold, never for its verdict. The
+# final maker's report and the report of the door that signs this head's package are named where the engine names them.
+# One landing-prep maker, stopped by the weekly limit on one account, wrote no report and has no row below; its partial
+# commits stand on a branch of its own, and this branch does not descend from them.
+#
+# The basis. The appended section says its landing as a record rests on the road ruling 275 set (a rulings file
+# reaches the repository alone, before any landing cites it) and on the standing records process for later rulings
+# files at exchange/RULINGS_2026-10-16.md:21, with the founder's seating of the twenty-ninth of October as the act
+# recorded. The engine reads no heading on that second line (its form is not one of the engine's heading forms), so it
+# can be neither a cite nor the basis's ruling, and the law list cannot hold it; the statement therefore names it by its date alone,
+# with neither its number nor its file and line. His seating was his own act on a private review page; its record is
+# the appended section itself, and the one ruling cited beside it is the one that set up that page.
+#
+# The rulings. The ruling the unit appends is not in [unit].rulings and has no cite: no rulings file on the base heads
+# it, and the engine refuses a ruling number that no line on the base heads (rule 36). The section says its number
+# follows the record's last ruling and that a landing checks it again on its own base; no code does that, so it is a
+# step the hand takes when the landing runs. [unit].rulings lists the earlier rulings the section cites by file and line
+# whose lines the engine reads as their heading, and the ruling that set up the review page the section records; the
+# standing records process is named above. Of the ten rulings the section names together, to confine what the file's
+# earlier sections say, only that page's has a row.
+#
+# The doors. The first precheck and the two doors after it read the record at the branch the unit's first maker
+# cut, which their reports name. The later precheck and the signing door in the lane read it at the first prep's head.
+# Every one of them read the same blob of the record, and this branch keeps that blob, so their readings of its bytes
+# are readings of the bytes this landing brings. Those last two read this manifest as it stood at that head, before this
+# branch changed it.
+
+[unit]
+id = "RULINGS-RECORD-SEATING"
+title = "the founder's seating of the twenty-five sentences for members that his review page listed, and by this ruling of no other, written down as one more numbered ruling at the end of the record of his choices of the twenty-ninth of October"
+branch = "claude/seating-prep-7229"
+tip = "self"
+base = "8d58c293aef9b1041783ec15ff0bfb449e4902cf"
+rulings = "275 241 323"
+
+[deps]
+# ruling 282: nothing beyond what the engine reads at the run; the unit adds no migration, no settings row and no
+# register entry, and moves no sealed path.
+
+[merge]
+mechanics = "merge"
+
+[basis]
+kind = "founder"
+date = "2026-10-13"
+ruling = 275
+cite = "exchange/RULINGS_2026-10-13.md:49"
+statement = "a file of rulings goes to the repository by itself, in a separate landing resting on what he decided and when, and only after that may another unit cite what it holds; a later choice of his, of the sixteenth of October, makes that path a standing one for every later file of rulings, and this landing follows it for the section that records his seating of the twenty-five sentences for members that his review page listed, a section that seats no sentence outside its table, added at the end of the file of his choices of the twenty-ninth of October"
+session = "https://claude.ai/code/session_01RY4PqMGdXLPUnMFHHEmPek"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-13.md"
+line = 49
+opening = "**275 — "
+what = "the road a rulings file takes to the repository, alone and before any landing cites it, which the appended section names as its landing's basis"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 29
+opening = "**Ruling 241 — "
+what = "the form the appended section keeps, where his seated sentences appear solely as the clauses that operate and the rest is the record's own wording"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-29.md"
+line = 82
+opening = "## 323 · "
+what = "the review page on which he seated the twenty-five sentences it listed, the act the appended section records"
+
+[records]
+door_tag = "RULINGS-RECORD-SEATING"
+globs = ["exchange/session-2026-10-11-claude/*-RULINGS-RECORD-SEATING-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-SEATING-prep-r2-7229-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-SEATING-precheck-r2-7205.md", sha256 = "1e0e5bfee7c0cfc5a1bc78a77ee914c7f8cb4e8e974bcc17a973858d74a677c6", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-SEATING-banner-7220.md", sha256 = "8a4910cd2e47c48e4f7857d9ebdeae844da2573e18a740d5cd054a69deb2ce86", last = "REFUSED"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-SEATING-7071-report.md", why = "read against this unit's base, the ruling-text screen classes five runs in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-SEATING-precheck-7080.md", why = "read against this unit's base, the ruling-text screen classes one run in its bytes as new, and it writes working folders as leading-tilde paths, so the hand keeps it back on both counts"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-SEATING-ordinary-7093.md", why = "read against this unit's base, the ruling-text screen classes eight runs in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-SEATING-bypass-7094.md", why = "read against this unit's base, the ruling-text screen classes three runs in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-SEATING-prep-7196-report.md", why = "read against this unit's base, the ruling-text screen reads it clean, and the hand keeps it back by its own choice: its package figures are of a stand-in, a later dry run replaced them, and its statement of what the remote held is of its own date"},
+]
+
+[substance]
+what_it_is = '''
+One section is added at the end of the rulings record of the founder's choices of the twenty-ninth of October, as one more numbered ruling after the ten already there. It records that he seated, on the private review page one of those ten set up, each sentence meant for members that the page listed, and its table gives each sentence byte for byte with the place in the code it is meant for and how he seated it: as drafted, with the orchestrator's revision, or in his own words.
+The section limits his seating to the wording at those places, keeps any decision on real use for him, and confines what the file's earlier sections say of the record and of its ten decisions to those ten. Its one reviewed commit was made again by cherry-pick on the unit's base, the commit its branch stands over, with its message and the record's bytes as the doors read them; a landing prep then added this manifest, and a later prep changed this manifest and nothing else.
+A precheck read the commit before this manifest's last change and ended REFUSED by its red rule on one row, in a test module that reads neither of this unit's paths, and that module's blobs are equal on the base and on that commit. On runs beyond its rule, that row alone read red at high load on the base in three runs of eight and on that commit in five of eight; at low load it read red on the base in none of eight and on that commit in one of eight, and the module read green whole on that commit. The cause is not established: this is consistent with a child that cannot start and print inside its budget on a loaded host and does not prove it. The hand read no defect shown. A signing door also read that commit's package and ended REFUSED, and the title and the statement were re-worded after it; the engine quotes that report where it stands.
+'''
+what_it_does_not_do = '''
+- it changes no code, no test, no checker, no register entry, no settings row and no migration, and it edits no line already in the record, adding its section after the record's last line;
+- the section seats no sentence outside its table: a sentence for members that the table does not hold stays unseated by this ruling and is his to seat;
+- the section gives its own landing no authority, and its seating authorizes wording only: no real campus, no real member reading the sentences and no real people's data come from it;
+- the section says that a unit resting on it cites it only once it is in the repository's history, and its preparation neither implements nor accepts any unit that would put the sentences in place.
+'''
+what_does_not_change = "Of the paths the repository already holds, the unit's branch changes only the record; every earlier ruling of the record keeps its words and its force, and the section names none as overruled."
+revert = "a reviewed reversal that removes this manifest and keeps every line of the record as it stands, adding to the record, on the founder's word, a later dated section that points back to the appended ruling and says what it withdraws"
+
+[[decisions]]
+door = 7080
+round = 1
+id = "A1"
+disposition = "noted: a figure of the screen's corpus, which grew after the earlier reads; every row stayed equal, and it asks nothing of the unit"
+
+[[decisions]]
+door = 7080
+round = 1
+id = "A2"
+disposition = "noted: the index keeps its own entry under a key of its own, as the precheck wrote; it asks nothing of the unit"
+
+[[decisions]]
+door = 7080
+round = 1
+id = "A3"
+disposition = "put to the ordinary and bypass doors that read the same head; the ordinary door established the one item the precheck left open, that each named constant exists in its file"
+
+[[decisions]]
+door = 7080
+round = 1
+id = "A4"
+disposition = "noted: the engine reads no heading in that form, so this manifest types no cite for the standing records process and its statement names it by its date alone, as the header comment says"
+
+[[decisions]]
+door = 7080
+round = 1
+id = "A5"
+disposition = "noted: a measure of the maker's report, which the hand keeps back from the record for what the screen finds in its bytes, read against this unit's base"
+
+[[decisions]]
+door = 7080
+round = 1
+id = "A6"
+disposition = "left with the hand, whose step re-checks the numbering when the landing runs; the landing preps each found no rulings file on the unit's base, or on a stand-in with one more register entry after it, that heads that number or a higher one"
+
+[[decisions]]
+door = 7080
+round = 1
+id = "A7"
+disposition = "noted: the order in which a copied script's output reached its capture, which changes no content, as the precheck wrote"
+
+[[decisions]]
+door = 7093
+round = 1
+id = "A1"
+disposition = "left with the hand, whose step re-checks the numbering when the landing runs; no code performs it, as the door wrote, and the landing preps each measured it on the unit's base and on a stand-in with one more register entry after it"
+
+[[decisions]]
+door = 7093
+round = 1
+id = "A2"
+disposition = "noted: true in the house's manner, as the door wrote; the record's bytes stay as the doors read them, the past form waits for any later change of the record, and the door's note on the gate's route is left with the hand"
+
+[[decisions]]
+door = 7093
+round = 1
+id = "A3"
+disposition = "left with the hand, whose list of kept branches is to hold that commit, as the door wrote"
+
+[[decisions]]
+door = 7093
+round = 1
+id = "A4"
+disposition = "taken: the basis cites the road's own ruling and names the standing records process by its date alone, with neither its number nor its file and line, as the header comment says; the door's note on that ruling's word for a file names no defect, and the statement says this landing follows it for a section added to a file"
+
+[[decisions]]
+door = 7093
+round = 1
+id = "A5"
+disposition = "noted: the door's own measure of the maker's two tables, which asks nothing of the unit"
+
+[[decisions]]
+door = 7093
+round = 1
+id = "A6"
+disposition = "noted: wording only, with no cure required, as the door wrote"
+
+[[decisions]]
+door = 7094
+round = 1
+id = "A1"
+disposition = "noted: a preference of wording and not a defect, as the door wrote; the record's bytes stay as the doors read them"
+
+[[decisions]]
+door = 7094
+round = 1
+id = "A2"
+disposition = "noted: its error runs toward saying less, as the door wrote, and the section's limit to wording bars the third item; the record's bytes stay as the doors read them"
+
+[[decisions]]
+door = 7094
+round = 1
+id = "A3"
+disposition = "noted: kept for him across the whole file by its reserved section, as the door wrote; a protection beyond what he chose is his to add"
+
+[[decisions]]
+door = 7094
+round = 1
+id = "A4"
+disposition = "left with the doors of any later unit that reuses those constants, as the door wrote"
+
+[[decisions]]
+door = 7094
+round = 1
+id = "A5"
+disposition = "left with the doors of the units that put the sentences in place, the one check that each gloss citing the appended ruling keeps within its limits, as the door wrote"
+
+[[decisions]]
+door = 7205
+round = 2
+id = "A1"
+disposition = "taken: the header comment now names the weekly limit on one account as what stopped that maker; the comment reaches no generated text"
+
+[[decisions]]
+door = 7205
+round = 2
+id = "A2"
+disposition = "taken: the statement now gives that file's day as the twenty-ninth of October"
+
+[[decisions]]
+door = 7205
+round = 2
+id = "A3"
+disposition = "noted: a looseness in the message of the commit that door read, which stays as written; the body of a branch commit's message does not reach the landing message, as the door wrote"
+
+[[decisions]]
+door = 7205
+round = 2
+id = "A4"
+disposition = "noted: a sentence in a report the hand keeps back; the row for the report that sentence speaks of is true as written, as the door wrote"
+
+[[decisions]]
+door = 7205
+round = 2
+id = "A5"
+disposition = "left with the hand, which owns the question of that witness's steadiness under load; this commit changes no byte that witness reads"
+
+[[decisions]]
+door = 7220
+round = 1
+id = "A1"
+disposition = "taken: the statement now names the twenty-ninth of October as that file's day, and the header comment names the seating's day the same way"
+
+[[decisions]]
+door = 7220
+round = 1
+id = "A2"
+disposition = "taken: the header comment now names the weekly limit on one account as what stopped that maker"
+
+[[decisions]]
+door = 7220
+round = 1
+id = "A3"
+disposition = "taken in part: the two rows in the records table give the records sentence a list, and the engine counts the pull request that follows; the record's sentence on a records review keeps its tense, the record's bytes staying as the doors read them; whether to use any route for the reports still kept back is left with the hand"
+
+[[decisions]]
+door = 7220
+round = 1
+id = "A4"
+disposition = "taken: that precheck's report and this door's now stand on rows of the records table, the engine counts and quotes each refusal, and the hand's paragraph says what each read"
+
+[[decisions]]
+door = 7220
+round = 1
+id = "A5"
+disposition = "left with the hand, which owns the question of that witness's steadiness under load; this commit changes no byte that witness reads"
+
+[[decisions]]
+door = 7220
+round = 1
+id = "A6"
+disposition = "left as it stands by the hand's order: that message stays byte for byte as the doors read it, and the header comment says it speaks as of its own date"
+
+[[decisions]]
+door = 7220
+round = 1
+id = "A7"
+disposition = "left as worded: the door read neither phrase as false, and no text change follows from it"
+
+[[decisions]]
+door = 7220
+round = 1
+id = "A8"
+disposition = "taken: the hand now keeps that report back, its row naming those figures, and this prep's own report states which of its figures are of a stand-in"
+
+[[decisions]]
+door = 7220
+round = 1
+id = "A9"
+disposition = "noted: the engine generates that date and its own step refuses a moved one, as the door wrote; the re-dry is the hand's"
+
+[[decisions]]
+door = 7220
+round = 1
+id = "A10"
+disposition = "left with the hand: the numbering's re-check when the landing runs, the reading of the gate's route, and its list of kept branches, which no manifest can keep"
+
+[[decisions]]
+door = 7220
+round = 1
+id = "A11"
+disposition = "left with the hand"
