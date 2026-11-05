@@ -3123,6 +3123,9 @@ class BareAppealCardEndsByANamedHumansOwnAttempt(unittest.TestCase):
 
     def _drained(self, words):
         from packages.spine.intake import damper
+        # ponytail: the real cap on the real clock, so the fill must beat its
+        # window; a runner that slow reads a FIXTURE red here, and a clock seam
+        # at the door is the upgrade.
         for _ in range(80):
             filled = self.client.post("/api/reports", json={
                 "reporter_ref": f"cap-{_label()}@example.edu",
