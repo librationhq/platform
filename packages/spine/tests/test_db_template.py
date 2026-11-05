@@ -87,8 +87,8 @@ def _exists(*what: str) -> bool:
 
 
 #: A child's first act: a real start, then its container's id and volumes.
-#: One migration: nothing about how a container ends depends on the schema, and
-#: a full build is about a minute each.
+#: One migration suffices: nothing about how a container ends depends on the
+#: schema.
 #: ponytail: a hung child hangs the read; every docker call in `db_util` is
 #: bounded by its own timeout, so a read timer is left for the day that changes.
 _REPORT = """

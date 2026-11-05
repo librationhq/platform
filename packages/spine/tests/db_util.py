@@ -6,16 +6,17 @@
 # **ONE CONTAINER PER PROCESS, ONE TEMPLATE PER MIGRATION SET, ONE CLONE PER
 # CLASS (suite-speed, makers 7108 and 7140, 2026-11-03).** `start_db()` used to
 # remove and re-create the container and apply every migration, one `docker
-# exec` at a time — about a minute per class, and fixture time dominated the
-# suite. It now builds that exact database once per process (the old
-# protocol: `_fresh_container()`), freezes it as a template named by a digest
-# of the migration files' bytes, and gives every later class of that process
-# `postgres` re-created FROM that template after every client connection
-# is terminated. What the class sees is what the old protocol left; what
-# lives outside a database (roles, settings, tablespaces, other databases)
-# is fingerprinted when the template is built and compared before every
-# clone, and ANY difference rebuilds the container from nothing, exactly as
-# before. Witnesses: `test_db_template.py`.
+# exec` at a time, for every class. It now builds that exact database once per
+# process (the old protocol: `_fresh_container()`), freezes it as a template
+# named by a digest of the migration files' bytes, and gives every later class
+# of that process `postgres` re-created FROM that template after every client
+# backend is told to terminate (`_end_connections` names that limit). What the
+# class sees is what the old protocol left, within the limits named in the
+# block above `_CLUSTER`. Part of what lives outside a database is
+# fingerprinted, by the terms `_CLUSTER` lists, when the template is built, and
+# compared before every clone. A difference among those terms rebuilds the
+# container from nothing, exactly as before; a change those terms do not read
+# does not. Witnesses: `test_db_template.py`.
 #
 # **THE CONTAINER DOES NOT OUTLIVE THE PROCESS THAT STARTED IT.** An exit hook,
 # registered at the process's first start, removes the container it started,
@@ -77,7 +78,7 @@ def _run(*args: str, stdin: bytes | None = None, timeout: int = 120):
 #: **`-v` — AND ITS ABSENCE WAS A REAL LEAK, MEASURED.** `docker rm -f`
 #: without it removes the container and ORPHANS its anonymous volume, and
 #: every one of these containers has one: the postgres image declares
-#: `/var/lib/postgresql/data` as a VOLUME, so each `docker run` mints an
+#: `/var/lib/postgresql` as a VOLUME, so each `docker run` mints an
 #: anonymous volume holding the whole PGDATA. Two call sites, ~64
 #: `start_db()` sites across the suite, six shards, every gate run — on
 #: 2026-08-15 this machine carried **3,649 orphaned volumes, 164.7 GB**,
@@ -107,27 +108,42 @@ def _template(digest: str) -> str:
     return "spine_tmpl_" + digest[:40]
 
 
-#: **EVERYTHING A CLONE DOES NOT RESET.** A database copy carries its own
-#: schema, data, sequences and per-database grants; it cannot carry or reset
-#: what PostgreSQL keeps cluster-wide. This is that list, rendered to one
-#: digest: roles and their attributes and passwords, memberships, role and
-#: global settings, every setting not from a client or session (ALTER
-#: SYSTEM shows in `pg_file_settings` before a reload and in `pg_settings`
-#: after), tablespaces, every database but the class's own `postgres` (which
-#: the clone replaces), replication slots and origins (a subscription shows
-#: as its origin, measured), prepared transactions, shared comments and
-#: security labels, the user
-#: objects of `template1` (the admin session's own database, and the default
-#: template of any CREATE DATABASE a test runs), and the file names at the
-#: top of the data directory and in /tmp.
+#: **WHAT THE FINGERPRINT COMPARES.** A database copy carries its own schema,
+#: data, sequences and the grants made inside it; it cannot carry or reset what
+#: PostgreSQL keeps cluster-wide. A database's own ACL, role settings,
+#: connection limit, owner and comment do not come with a clone (`_clone`
+#: carries the comment back); no migration sets any of them, by a grep over
+#: `db/migrations`, and door 7227 drove the first four through `_clone`. These
+#: terms are rendered to one digest: roles and their attributes and passwords,
+#: memberships, role and global settings, every setting not from a client or
+#: session (ALTER SYSTEM shows in `pg_file_settings` before a reload and in
+#: `pg_settings` after), tablespaces, every database but the class's own
+#: `postgres` (which the clone replaces), replication slots and origins (a
+#: subscription shows as its origin, measured), prepared transactions, shared
+#: comments and security labels, seven counts of `template1`'s user objects
+#: (relations, functions, schemas and extensions by OID, large objects, default
+#: ACLs and event triggers; `template1` is the admin session's own database,
+#: and the default template of any CREATE DATABASE a test runs), and the file
+#: names at the top of the data directory and in /tmp. The `template1` term
+#: counts objects and compares none.
 #:
 #: **WHAT IT DOES NOT SEE, AND THE OLD FIXTURE DESTROYED** (the per-class
 #: `docker rm -f -v` reset all of it; a clone keeps it): the container's
 #: filesystem beyond those two listings; the built-in objects of `template1`
-#: and anything in `template0`; the cluster's statistics counters, and its
-#: transaction-id and OID counters, which only advance; anything a class's
-#: own leaked thread or child process does after the clone (the old fixture
-#: shared that one: a leaked client reconnected to the next container too).
+#: and anything in `template0`; any other kind of object in `template1` (forced
+#: by door 7227: a domain, an enum, a collation, a text-search configuration, a
+#: cast, an operator; by door 7228: a type); a change inside a count (one user
+#: table replaced by another); `pg_parameter_acl`, which no term reads (a
+#: `GRANT SET ON PARAMETER`); the template's own contents when it is opened,
+#: written and closed again; the cluster's statistics counters, and its
+#: transaction-id and OID counters, which only advance; anything a class's own
+#: leaked thread or child process does after the clone (the old fixture shared
+#: that one: a leaked client reconnected to the next container too). Forced,
+#: the changes just named in `template1` and in `pg_parameter_acl` moved no
+#: fingerprint and rebuilt nothing. The next class's `postgres` is cloned from
+#: the template and not from `template1`, so of those `template1` objects only
+#: a default `CREATE DATABASE` inherits one, while `pg_parameter_acl` reaches
+#: the next class's cluster directly.
 #: Measured on 2026-11-03 at fe53f429b: no test module writes or reads the
 #: server's filesystem (`pg_read_file`, `pg_ls_dir`, `lo_import`/`lo_export`,
 #: `COPY` to or from a server path or program, psql's `\!`) except
@@ -215,9 +231,13 @@ def _admin():
 
 
 def _end_connections(conn) -> None:
-    """No connection, lock, listener or session survives into the next
-    class: every other client backend in the cluster is terminated and
-    waited for (5 s each), then the class database is dropped by force."""
+    """Every other client backend in the cluster is told to terminate and
+    waited for (5 s each), then the class database is dropped by force, so the
+    connections, locks, listeners and sessions of backends that exit do not
+    reach the next class. A backend that does not exit in the 5 s is not
+    reported, and the drop may then wait on it or raise: forced by doors 7227
+    and 7228 with a stopped backend, a wait with no bound of its own while it
+    sits on `template1`, and `ObjectInUse` while it sits on `postgres`."""
     conn.execute(
         "SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity "
         "WHERE pid <> pg_backend_pid() AND backend_type = 'client backend'")
@@ -325,8 +345,9 @@ def _end_connections_on_postgres(conn) -> None:
 def _reuse(digest: str) -> str | None:
     """Clone if the name's running container is the one this process started,
     its template is for these migrations, and the cluster is unchanged (the
-    fingerprint's `database` term sees a template dropped or altered). Returns
-    None on success, else the reason the container must be rebuilt."""
+    fingerprint's `database` term sees a template dropped or its attributes
+    altered, and not its contents). Returns None on success, else the reason
+    the container must be rebuilt."""
     import psycopg
     if _started_pid != os.getpid():
         return "this process has started no container"
@@ -370,8 +391,10 @@ def start_db() -> None:
 
 
 def stop_db() -> None:
-    """End the class's database: every client connection terminated and
-    `postgres` dropped, so nothing the class made can be read again. The
+    """End the class's database: every client backend told to terminate and
+    `postgres` dropped. When no server answers past `connect_timeout`, or the
+    drop fails, the error is swallowed and the class's database stands until
+    the next `start_db()` replaces it (forced by doors 7227 and 7228). The
     container and its template stay for this process's next `start_db()`; the
     exit hook removes them with `-v` when the process ends."""
     import psycopg
@@ -379,7 +402,7 @@ def stop_db() -> None:
         with _admin() as conn:
             _end_connections(conn)
     except psycopg.Error:
-        pass  # no server answering: nothing of the class survives anyway
+        pass  # no server answered, or the drop failed: see the docstring
 
 
 def remove_container() -> None:
