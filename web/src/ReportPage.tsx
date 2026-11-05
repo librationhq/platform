@@ -28,13 +28,14 @@ type Result = {
   // state, never in storage or a cookie; it rides only her status link and
   // the contest's body.
   receipt: string | null
+  safety_line_elevated?: unknown
 }
 
 // The contest's reply: the server's own words ~~and DRAFT mark~~, shown as
 // sent, and its §5.8 verdict (doors 5063 and 5064, B2: it was dropped).
-// Round 5b: MB-1's receipt link carries the page's one "DRAFT, not locked"
-// (ruling 147; MB-1's W1 refuses it doubled), so the contest's words carry
-// ruling 69's "DRAFT — not seated" instead, as the link's sentence does.
+// The page carries ruling 147's page mark once, in its standing header
+// (MB-1's W1 refuses it doubled), so the contest's words carry ruling 69's
+// sentence mark instead, as the receipt link's sentence does.
 type Contest = {
   words: string | null
   mark: string | null
@@ -52,6 +53,21 @@ export function ReportPage() {
     null,
   )
   const statusRef = useRef<HTMLDivElement>(null)
+  const [completion, setCompletion] = useState(0)
+  const responseLatch = useRef(false)
+  const [responseElevated, setResponseElevated] = useState(false)
+  const live = useRef(false)
+  const submissionGeneration = useRef(0)
+  const submissionController = useRef<AbortController | null>(null)
+  useEffect(() => {
+    live.current = true
+    return () => {
+      live.current = false
+      ++submissionGeneration.current
+      submissionController.current?.abort()
+      submissionController.current = null
+    }
+  }, [])
   // §5.1a(iv): uncertainty keeps help prominent. Only a successful,
   // explicit false can reduce it to the permanent root safety strip.
   const [elevateSafetyLine, setElevateSafetyLine] = useState(true)
@@ -68,7 +84,7 @@ export function ReportPage() {
         const posture: unknown = await response.json()
         if (active && typeof posture === 'object' && posture !== null
             && !Array.isArray(posture) && 'elevate_safety_line' in posture
-            && posture.elevate_safety_line === false) {
+            && posture.elevate_safety_line === false && !responseLatch.current) {
           setElevateSafetyLine(false)
         }
       } catch {
@@ -84,10 +100,17 @@ export function ReportPage() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
+    if (!live.current || submissionController.current) return
+    const controller = new AbortController()
+    submissionController.current = controller
+    const generation = ++submissionGeneration.current
+    const current = () => live.current
+      && submissionGeneration.current === generation && !controller.signal.aborted
     setState('sending')
     try {
       const r = await fetch('/api/reports', {
         method: 'POST',
+        signal: controller.signal,
         headers: { 'Content-Type': 'application/json' },
         // The channel, the tier, AND the provenance are the SERVER's
         // facts — the edge refuses a body that claims any of them.
@@ -97,10 +120,27 @@ export function ReportPage() {
         }),
       })
       if (!r.ok) throw new Error(r.statusText)
-      setResult(await r.json())
+      const body: unknown = await r.json()
+      if (!current()) return
+      if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+        throw new Error('Invalid report response')
+      }
+      const received = body as Result
+      if (received.safety_line_elevated === true) {
+        responseLatch.current = true
+        setResponseElevated(true)
+      }
+      setResult(received)
       setState('done')
+      setCompletion((value) => value + 1)
     } catch {
-      setState('failed')
+      // Client abort/departure is not evidence of server cancellation/nonreceipt.
+      if (current()) {
+        setState('failed')
+        setCompletion((value) => value + 1)
+      }
+    } finally {
+      if (submissionController.current === controller) submissionController.current = null
     }
   }
 
@@ -130,8 +170,10 @@ export function ReportPage() {
   }
 
   useEffect(() => {
-    if (state === 'done' || state === 'failed') statusRef.current?.focus()
-  }, [state])
+    if (completion > 0 && (state === 'done' || state === 'failed')) {
+      statusRef.current?.focus()
+    }
+  }, [completion, state])
 
   // ruling 252 (doors 5063 and 5064, B2): a contest that names an emergency
   // gets the §5.8 deflection exactly as a report does, and its render seals
@@ -167,28 +209,32 @@ export function ReportPage() {
     )
   }
 
+  const showGuidance = elevateSafetyLine || responseElevated || guidanceFocused
+  const completedGuidance = state === 'done' && result !== null
+  const guidance = (
+    <section
+      className="intake-emergency-guidance"
+      aria-labelledby="intake-emergency-heading"
+      onFocus={() => setGuidanceFocused(true)}
+      onBlur={(event) => {
+        // A safe reply must not remove the link someone is using.
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          setGuidanceFocused(false)
+        }
+      }}
+    >
+      <h2 id="intake-emergency-heading">If someone may be in danger</h2>
+      <SafetyLine />
+    </section>
+  )
+
   return (
     <main>
       <h1>Report a campus issue</h1>
       <p className="dim">
         Reporting as {DEV_MEMBER} (local dev session — fictional).
       </p>
-      {(elevateSafetyLine || guidanceFocused) && (
-        <section
-          className="intake-emergency-guidance"
-          aria-labelledby="intake-emergency-heading"
-          onFocus={() => setGuidanceFocused(true)}
-          onBlur={(event) => {
-            // A safe reply must not remove the link someone is using.
-            if (!event.currentTarget.contains(event.relatedTarget)) {
-              setGuidanceFocused(false)
-            }
-          }}
-        >
-          <h2 id="intake-emergency-heading">If someone may be in danger</h2>
-          <SafetyLine />
-        </section>
-      )}
+      {showGuidance && !completedGuidance && guidance}
       <form onSubmit={submit} aria-describedby="report-status">
         <label htmlFor="content">What is happening, and where?</label>
         <textarea
@@ -211,40 +257,51 @@ export function ReportPage() {
         role="status"
         aria-live="polite"
       >
-        {state === 'sending' && (
-          <div className="banner banner--pending">
-            <strong>Not yet received.</strong> If this page closes before
-            confirmation, your report is NOT saved. Call Campus Facilities{' '}
-            <strong>555-0100 (demo)</strong>, or use the manual path.
-          </div>
-        )}
-        {state === 'failed' && (
-          <div className="banner banner--pending">
-            <strong>Not received.</strong> The send failed and this page
-            cannot retry for you durably. Please try again, or call Campus
-            Facilities <strong>555-0100 (demo)</strong>.
-          </div>
-        )}
-        {state === 'done' && result && !result.emergency_redirect &&
-          result.disposition === 'admitted' && result.card_id && (
-          <div className="banner banner--ok">
-            <strong>Received.</strong> Your report is on the record.
-            {result.receipt && <ReceiptLink receipt={result.receipt} />}
-          </div>
-        )}
-        {state === 'done' && result && !result.emergency_redirect &&
-          result.disposition === 'queued' && (
-          <div className="banner">
-            <strong>Received, and waiting in line.</strong> Campus is
-            getting an unusual number of reports right now, so yours is
-            queued rather than opened yet — it is saved, it is not lost,
-            and it will be picked up. It does not have a reference
-            number until then.{' '}
-            <strong>If this is urgent, do not wait for us.</strong> Call
-            Campus Facilities <strong>555-0100 (demo)</strong>, or 911 if
-            anyone is in danger.
-          </div>
-        )}
+        {/* Identity changes on every completion; the live status node stays. */}
+        <div key={completion}>
+          {showGuidance && completedGuidance && guidance}
+          {state === 'sending' && (
+            <div className="banner banner--pending">
+              <strong>Not yet received.</strong> If this page closes before
+              confirmation, your report is NOT saved. Call Campus Facilities{' '}
+              <strong><a href="tel:555-0100">555-0100 (demo)</a></strong>, or use the manual path.
+            </div>
+          )}
+          {/* Ruling 201: unseated words render under the DRAFT mark.
+              ponytail: a static mark; WS-1's instrument refuses them on a
+              real campus, and until it lands this page is fictional only. */}
+          {state === 'failed' && (
+            <div className="banner banner--pending">
+              {/* A failed reply is not proof the server did not commit. */}
+              <strong>We could not confirm that your report was
+              received.</strong> Your words are still in the form. You can
+              send them again. To reach someone by phone, call Campus
+              Facilities at <a href="tel:555-0100">555-0100 (demo)</a>. If
+              anyone is in danger, call <a href="tel:911">911</a> now.{' '}
+              <small>DRAFT — not seated</small>
+            </div>
+          )}
+          {state === 'done' && result && !result.emergency_redirect &&
+            result.disposition === 'admitted' && result.card_id && (
+            <div className="banner banner--ok">
+              <strong>Received.</strong> Your report is on the record.
+              {result.receipt && <ReceiptLink receipt={result.receipt} />}
+            </div>
+          )}
+          {state === 'done' && result && !result.emergency_redirect &&
+            result.disposition === 'queued' && (
+            <div className="banner">
+              <strong>Received, and waiting in line.</strong> Campus is
+              getting an unusual number of reports right now, so yours is
+              queued rather than opened yet — it is saved, it is not lost,
+              and it will be picked up. It does not have a reference
+              number until then.{' '}
+              <strong>If this is urgent, do not wait for us.</strong> Call
+              Campus Facilities <strong><a href="tel:555-0100">555-0100 (demo)</a></strong>, or <a href="tel:911">911</a> if
+              anyone is in danger.
+            </div>
+          )}
+        </div>
         {contest === 'failed' && (
           <div className="banner banner--pending">
             <strong>Not received.</strong> Please try again.
@@ -281,15 +338,14 @@ export function ReportPage() {
 }
 
 // MB-1 (ruling 144): her receipt's link to that one report's status. The
-// sentence is the hand's draft (ruling 69); the page mark is ruling 147's,
-// until the founder's member design round.
+// sentence is the hand's draft (ruling 69) and carries its mark; the page's
+// ruling-147 mark is the standing header's, so the link draws none.
 function ReceiptLink({ receipt }: { receipt: string }) {
   return (
     <p>
       Keep this link to see what happens to your report. We cannot give it
       to you again. <small>DRAFT — not seated</small>{' '}
-      <a href={`/r/${receipt}`}>Your report&apos;s status</a>{' '}
-      <small>DRAFT, not locked</small>
+      <a href={`/r/${receipt}`}>Your report&apos;s status</a>
     </p>
   )
 }
@@ -322,6 +378,14 @@ function Deflection({
     reportId: string | null
     state: 'pending' | 'retrying' | 'failed' | 'confirmed'
   }>({ reportId, state: 'pending' })
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const focused = useRef(false)
+  useEffect(() => {
+    if (!focused.current && headingRef.current) {
+      focused.current = true
+      headingRef.current.focus()
+    }
+  }, [])
 
   async function confirmRender(retry = false) {
     if (reportId === null) return
@@ -374,10 +438,10 @@ function Deflection({
 
   return (
     <main className="deflection">
-      <h1>If someone may be in danger, call 911 now</h1>
+      <h1 ref={headingRef} tabIndex={-1}>If someone may be in danger, call <a href="tel:911">911</a> now</h1>
       <p>
-        Your words suggest this could be an emergency. <strong>Call 911</strong>,
-        or Campus Safety at <strong>555-0199 (demo)</strong> — a person
+        Your words suggest this could be an emergency. <strong>Call <a href="tel:911">911</a></strong>,
+        or Campus Safety at <strong><a href="tel:555-0199">555-0199 (demo)</a></strong> — a person
         answers, immediately.
       </p>
       {queued ? (
