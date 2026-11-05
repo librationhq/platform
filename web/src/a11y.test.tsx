@@ -35,12 +35,14 @@
 // commands. `npm test` is a command a human must remember. Wiring it is
 // anchor-branch and belongs to the founder (Q-15); saying so here is the
 // alternative to letting a green run be quoted as a floor.
+/// <reference types="vite/client" />
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { RouterProvider, createMemoryHistory, createRootRoute, createRoute,
-         createRouter } from '@tanstack/react-router'
+import { RouterContextProvider, RouterProvider, createMemoryHistory,
+         createRootRoute, createRoute, createRouter } from '@tanstack/react-router'
 import axe from 'axe-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import served from '../index.html?raw'
 import { router } from './router'
 
 const CAMPUS_SAFETY = '555-0199'
@@ -49,6 +51,11 @@ const CAMPUS_SAFETY = '555-0199'
 async function at(path: string) {
   const r = router
   r.update({ history: createMemoryHistory({ initialEntries: [path] }) })
+  // The router is a module singleton: update() moves its location but keeps
+  // the last test's matches, and a new provider's first render shows them
+  // (measured: FD-I mounted the previous test's /console, which fired three
+  // console reads). Load the new location first, so no render is stale.
+  await r.load()
   const view = render(<RouterProvider router={r} />)
   await waitFor(() => expect(document.querySelector('main')).toBeTruthy())
   return view
@@ -352,24 +359,24 @@ describe('axe — the necessary layer, never the sufficient one', () => {
 })
 
 describe('the FAILURE paths — never rendered by any test until now', () => {
-  it('the stranded page carries the line IN ITS OWN SUBTREE', async () => {
-    // **THE RENDER HARNESS NEVER MOUNTED A FAILURE PATH**, and my first
-    // attempt at this test did not discriminate either: it asserted the
-    // PAGE contains 911. The 404 renders inside the root's `<Outlet/>`,
-    // so the root's own header satisfied that — I deleted `Stranded`'s
-    // line and the test stayed green, 0/2. A proxy, not the property.
-    //
-    // The property is that `Stranded` carries the number **in its own
-    // subtree**, because the root's `errorComponent` REPLACES the root
-    // component: on a root-level crash `Stranded` renders ALONE and its
-    // own line is the only number left. jsdom cannot make the real root
-    // throw, so this asserts the same structural fact on the path it CAN
-    // reach — scoped to the `<main>` that the failure page owns.
-    const view = await at('/no-such-page-at-all')
-    const stranded = view.getByRole('heading', {level: 1}).closest('main')
-    expect(stranded).not.toBeNull()
-    expect(stranded!.textContent).toContain('911')
-    expect(stranded!.textContent).toContain(CAMPUS_SAFETY)
+  it('FD-I: not-found and standalone root-error each retain one standing banner', async () => {
+    // Instrument replacement: distinguish nested not-found from the actual
+    // standalone default error component, whose root frame is unavailable.
+    // Actual production root-render failure is separately witnessed in FD-PE.
+    const { banners, closedFetch, dispose, lineContract } = await import('./FrontDoor.fixture')
+    const fixture = closedFetch()
+    try {
+      const view = await at('/no-such-page-at-all')
+      expect(view.getByRole('heading', { level: 1 }).textContent).toBe('That page does not exist')
+      expect.soft(banners()).toHaveLength(1)
+      lineContract(banners()[0]?.querySelector('.safety-line') ?? null, true)
+      view.unmount()
+      const ErrorPage = router.options.defaultErrorComponent!
+      expect(() => render(<ErrorPage error={new Error('FD1 standalone error witness')} reset={() => {}} />)).not.toThrow()
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Something went wrong here')
+      expect(banners()).toHaveLength(1)
+      lineContract(banners()[0].querySelector('.safety-line'))
+    } finally { await dispose(fixture) }
   })
 })
 
@@ -588,12 +595,23 @@ describe('§5.1a leg (iv) — intake guidance on load', () => {
 // opens nothing. W1b: the deflection, which takes only `reportId` and
 // `queued`, gains the prop `receipt` (door 4740's A7) and carries the same
 // link at its foot.
+// FD-1 re-cut, round 2: the standing header now carries the page's one mark,
+// so the receipt link draws none. Each of the four tests counts exactly one
+// mark on the page, in its banner (the header), and none inside <main>,
+// which holds #report-status and the deflection.
 describe("MB-1 — the web receipt opens her report's status", () => {
   const CARD = 'card-5e1f-fictional'
   const REPORT = 'report-7a2b-fictional'
   const STATUS = "Your report's status"
-  const marks = () =>
-    (document.body.textContent ?? '').split('DRAFT, not locked').length - 1
+  const count = (el: Element | null) =>
+    (el?.textContent ?? '').split('DRAFT, not locked').length - 1
+  const marks = () => count(document.body)
+  // One page mark, the header's: in the banner, never inside <main>.
+  function markIsTheHeaders() {
+    expect(marks()).toBe(1)
+    expect(count(screen.getByRole('banner'))).toBe(1)
+    expect(count(screen.getByRole('main'))).toBe(0)
+  }
 
   async function send(result: Record<string, unknown>) {
     const read = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
@@ -624,19 +642,21 @@ describe("MB-1 — the web receipt opens her report's status", () => {
     expect(link!.getAttribute('href')).toBe('/r/RCPT')
     expect(status.contains(link)).toBe(true)
     expect(status.textContent).toContain('DRAFT — not seated')
-    expect(marks()).toBe(1)
+    markIsTheHeaders()
+    expect(count(status)).toBe(0)
     expect(status.textContent).not.toContain('you can ask about this report')
     showsNoId()
   })
 
-  it('W1: a report with no receipt gets no link and no mark', async () => {
+  it('W1: a report with no receipt gets no link, and the page keeps its one mark', async () => {
     const { container } = await send({ disposition: 'admitted', card_id: CARD,
       report_id: REPORT, emergency_redirect: false, receipt: null })
     const status = container.querySelector('#report-status')!
     await waitFor(() => expect(status.textContent).toContain('Received'))
     expect(status.textContent).not.toContain('you can ask about this report')
     expect(screen.queryByRole('link', { name: STATUS })).toBeNull()
-    expect(marks()).toBe(0)
+    markIsTheHeaders()
+    expect(count(status)).toBe(0)
     showsNoId()
   })
 
@@ -648,22 +668,257 @@ describe("MB-1 — the web receipt opens her report's status", () => {
     const link = screen.queryByRole('link', { name: STATUS })
     expect(link).not.toBeNull()
     expect(link!.getAttribute('href')).toBe('/r/RCPT')
-    expect(marks()).toBe(1)
+    markIsTheHeaders()
     showsNoId()
     // The heading alone does not witness the passive render effect.
     await waitFor(() => expect(read.mock.calls.filter(([input]) =>
       input === `/api/reports/${REPORT}/deflection-rendered`)).toHaveLength(1))
   })
 
-  it('W1b: a queued deflection has no receipt, so no link and no mark', async () => {
+  it('W1b: a queued deflection has no receipt, so no link, and the page keeps its one mark', async () => {
     const { read } = await send({ disposition: 'queued', card_id: null, report_id: null,
       emergency_redirect: true, receipt: null })
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 })
       .textContent).toContain('call 911'))
     expect(screen.queryByRole('link', { name: STATUS })).toBeNull()
-    expect(marks()).toBe(0)
+    markIsTheHeaders()
     await act(async () => { await Promise.resolve() })
     expect(read.mock.calls.filter(([input]) =>
       String(input).endsWith('/deflection-rendered'))).toHaveLength(0)
   })
+})
+
+// W-TEL · every emergency number a member can read on a surface web/ serves is a
+// tap-to-call link (FD-1 re-cut, its spec's item (a)). Written before the
+// anchors and run red on the web cure's base first. Failure modes: a 911 or
+// 555-01xx number shown as plain text (the doored front-door head, 92198a659,
+// left eight such rows bare: EmergencyHelp, and the report page's sending,
+// queued and deflection words); an anchor whose tel: number is not the number
+// it shows; a number deleted instead of linked. It walks the DOM, never a
+// source grep: the served index.html parsed as a document, the routes
+// /emergency-help and an unknown path, the router's error component, and the
+// fourteen report-page states listed in SURFACES, each driven at /.
+// The server's own pages are not web/'s, and /console and web/src/console/** are the operator's,
+// not a member surface; neither is walked. The replies below are the shapes
+// the base server produces: ReportOut (packages/spine/api/app.py, the
+// admitted return near :816, the queued return near :794, the appeal's near
+// :885), DeflectionSealOut (near :563) and SafetyPostureOut (near :1726). A
+// failed send is a network failure, which needs no server shape.
+// ponytail: jsdom has no layout, so a number hidden or covered on screen is
+// not seen here; the browser run of the served page is the upgrade.
+const TEL = /911|555-01\d\d/g
+const RCPT = 'fictional-receipt-wtel'
+const W_CARD = '20000000-0000-4000-8000-000000000041'
+const W_REPORT = '20000000-0000-4000-8000-000000000042'
+const reportOut = (extra: Record<string, unknown> = {}) => ({
+  disposition: 'admitted', card_id: W_CARD, report_id: W_REPORT, appeal_id: null,
+  words: null, mark: null, emergency_redirect: false, safety_line_elevated: false,
+  receipt: RCPT, ...extra })
+const QUEUED = { disposition: 'queued', card_id: null, report_id: null, receipt: null }
+const APPEALED = { disposition: 'appealed', appeal_id: '20000000-0000-4000-8000-000000000043',
+  words: 'You said this was wrong.', mark: 'DRAFT, not locked', receipt: null }
+type Step = 'ok' | 'held' | 'down' | Record<string, unknown>
+const reply = (step: Step) => step === 'held' ? new Promise<Response>(() => {})
+  : step === 'down' ? Promise.reject(new TypeError('Failed to fetch'))
+  : Promise.resolve(new Response(JSON.stringify(step === 'ok'
+    ? { sealed: true, already_sealed: false } : step),
+  { status: 200, headers: { 'Content-Type': 'application/json' } }))
+function wtelFetch(posture: boolean, reports: Step[] = [], seals: Step[] = []) {
+  return vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+    const url = String(input)
+    if (url === '/api/intake/safety-posture') return reply({ elevate_safety_line: posture })
+    if (url === '/api/reports') return reply(reports.shift() ?? 'held')
+    if (url === `/api/reports/${W_REPORT}/deflection-rendered`) return reply(seals.shift() ?? 'held')
+    return Promise.reject(new Error(`W-TEL: no reply is scripted for ${url}`))
+  })
+}
+async function wtelSend() {
+  fireEvent.change(await screen.findByRole('textbox'),
+    { target: { value: 'The fictional north ramp light is out.' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
+}
+async function wtelContest() {
+  await waitFor(() => expect(screen.getByLabelText(/what is wrong/i)).toBeTruthy())
+  fireEvent.change(screen.getByLabelText(/what is wrong/i),
+    { target: { value: 'Nobody came to clear the ramp.' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Say this is wrong' }))
+}
+const statusSays = (words: string) => waitFor(() =>
+  expect(document.querySelector('#report-status')?.textContent).toContain(words))
+const deflected = () => waitFor(() =>
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('call 911 now'))
+const retry = () => screen.findByRole('button', { name: 'Try recording this guidance again' })
+
+// Each surface, driven to its state; it returns the root to walk.
+const SURFACES: Record<string, () => Promise<ParentNode>> = {
+  'served index.html': async () => new DOMParser().parseFromString(served, 'text/html'),
+  'route /emergency-help': async () => { wtelFetch(false); await at('/emergency-help'); return document.body },
+  'route unknown path': async () => { wtelFetch(false); await at('/no-such-wtel-page'); return document.body },
+  'route error component': async () => {
+    const ErrorPage = router.options.defaultErrorComponent!
+    render(<RouterContextProvider router={router}>
+      <ErrorPage error={new Error('W-TEL fictional crash')} reset={() => {}} />
+    </RouterContextProvider>)
+    return document.body
+  },
+  'report idle, guidance shown': async () => {
+    wtelFetch(true); await at('/')
+    await waitFor(() => expect(screen.getByRole('region', { name: 'If someone may be in danger' })).toBeTruthy())
+    return document.body
+  },
+  'report sending': async () => {
+    wtelFetch(false, ['held']); await at('/'); await wtelSend()
+    await screen.findByRole('button', { name: 'Sending…' }); return document.body
+  },
+  'report failed': async () => {
+    wtelFetch(false, ['down']); await at('/'); await wtelSend()
+    await waitFor(() => expect(document.querySelector('#report-status .banner')).toBeTruthy())
+    await screen.findByRole('button', { name: 'Send report' }); return document.body
+  },
+  'report admitted with receipt': async () => {
+    wtelFetch(false, [reportOut()]); await at('/'); await wtelSend()
+    await statusSays('Received.'); return document.body
+  },
+  'report queued': async () => {
+    wtelFetch(false, [reportOut(QUEUED)]); await at('/'); await wtelSend()
+    await statusSays('waiting in line'); return document.body
+  },
+  'contest sending': async () => {
+    wtelFetch(false, [reportOut(), 'held']); await at('/'); await wtelSend(); await wtelContest()
+    await waitFor(() => expect(screen.queryByLabelText(/what is wrong/i)).toBeNull())
+    return document.body
+  },
+  'contest failed': async () => {
+    wtelFetch(false, [reportOut(), 'down']); await at('/'); await wtelSend(); await wtelContest()
+    await statusSays('Please try again.'); return document.body
+  },
+  'contest replied': async () => {
+    wtelFetch(false, [reportOut(), reportOut(APPEALED)]); await at('/'); await wtelSend()
+    await wtelContest(); await statusSays('You said this was wrong.'); return document.body
+  },
+  'deflection admitted, seal pending': async () => {
+    const f = wtelFetch(false, [reportOut({ emergency_redirect: true })], ['held'])
+    await at('/'); await wtelSend(); await deflected()
+    await waitFor(() => expect(f.mock.calls.some(([u]) => String(u).endsWith('/deflection-rendered'))).toBe(true))
+    return document.body
+  },
+  'deflection admitted, seal confirmed': async () => {
+    wtelFetch(false, [reportOut({ emergency_redirect: true })], ['ok'])
+    await at('/'); await wtelSend(); await deflected()
+    await screen.findByText('This guidance was recorded.'); return document.body
+  },
+  'deflection admitted, seal failed': async () => {
+    wtelFetch(false, [reportOut({ emergency_redirect: true })], ['down'])
+    await at('/'); await wtelSend(); await deflected(); await retry(); return document.body
+  },
+  'deflection admitted, seal retrying': async () => {
+    wtelFetch(false, [reportOut({ emergency_redirect: true })], ['down', 'held'])
+    await at('/'); await wtelSend(); await deflected()
+    fireEvent.click(await retry())
+    await waitFor(async () => expect((await retry()).hasAttribute('disabled')).toBe(true))
+    return document.body
+  },
+  'deflection queued': async () => {
+    wtelFetch(false, [reportOut({ ...QUEUED, emergency_redirect: true })])
+    await at('/'); await wtelSend(); await deflected(); return document.body
+  },
+  'contest-driven deflection': async () => {
+    wtelFetch(false, [reportOut(), reportOut({ ...APPEALED, emergency_redirect: true })], ['ok'])
+    await at('/'); await wtelSend(); await wtelContest(); await deflected()
+    return document.body
+  },
+}
+
+// How often each number shows on each surface, as this walk measured it at
+// the web cure's base (9088116b4), with two exceptions: the served page's
+// counts are this change's own (the base serves no number), and the unknown
+// path shows each number once where the base showed it twice (the root's
+// line and Stranded's own), because FD-I above keeps one standing banner.
+// A surface showing a number fewer times than this fails: a deletion.
+const SHOWN: Record<string, Record<string, number>> = {
+  'served index.html': { '911': 2, '555-0199': 2, '555-0100': 1 },
+  'route /emergency-help': { '911': 2, '555-0199': 2 },
+  'route unknown path': { '911': 1, '555-0199': 1 },
+  'route error component': { '911': 1, '555-0199': 1 },
+  'report idle, guidance shown': { '911': 2, '555-0199': 2 },
+  'report sending': { '911': 1, '555-0199': 1, '555-0100': 1 },
+  'report failed': { '911': 1, '555-0199': 1, '555-0100': 1 },
+  'report admitted with receipt': { '911': 1, '555-0199': 1 },
+  'report queued': { '911': 2, '555-0199': 1, '555-0100': 1 },
+  'contest sending': { '911': 1, '555-0199': 1 },
+  'contest failed': { '911': 1, '555-0199': 1 },
+  'contest replied': { '911': 1, '555-0199': 1 },
+  'deflection admitted, seal pending': { '911': 3, '555-0199': 2 },
+  'deflection admitted, seal confirmed': { '911': 3, '555-0199': 2 },
+  'deflection admitted, seal failed': { '911': 3, '555-0199': 2 },
+  'deflection admitted, seal retrying': { '911': 3, '555-0199': 2 },
+  'deflection queued': { '911': 3, '555-0199': 2 },
+  'contest-driven deflection': { '911': 3, '555-0199': 2 },
+}
+
+function wtelRows(surface: string, root: ParentNode) {
+  const rows: string[] = []
+  const seen: Record<string, number> = {}
+  const doc = root instanceof Document ? root : document
+  const walk = doc.createTreeWalker(root instanceof Document ? root.body : root as Node, NodeFilter.SHOW_TEXT)
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    if (n.parentElement?.closest('script,style')) continue
+    for (const [number] of (n.nodeValue ?? '').matchAll(TEL)) {
+      seen[number] = (seen[number] ?? 0) + 1
+      if (n.parentElement?.closest('a')?.getAttribute('href') !== `tel:${number}`) {
+        rows.push(`${surface}: bare ${number} in "${(n.parentElement?.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 48)}"`)
+      }
+    }
+  }
+  const body = root instanceof Document ? root.body : root as Element
+  for (const a of body.querySelectorAll('a[href^="tel:"]')) {
+    const shown = [...(a.textContent ?? '').matchAll(TEL)].map(([n]) => n)
+    const href = a.getAttribute('href')!
+    if (shown.length === 0 || shown.some((n) => `tel:${n}` !== href)) {
+      rows.push(`${surface}: ${href} shows "${(a.textContent ?? '').trim()}"`)
+    }
+  }
+  for (const [number, count] of Object.entries(SHOWN[surface] ?? {})) {
+    if ((seen[number] ?? 0) < count) rows.push(`${surface}: ${number} shown ${seen[number] ?? 0} times, expected at least ${count}`)
+  }
+  return rows
+}
+
+describe('W-TEL — every emergency number on a web member surface is a tel: link', () => {
+  for (const [surface, drive] of Object.entries(SURFACES)) {
+    it(`W-TEL ${surface}`, async () => {
+      expect(wtelRows(surface, await drive())).toEqual([])
+    })
+  }
+})
+
+// W-MARK · every surface W-TEL walks carries ruling 147's page mark exactly
+// once: the standing header's (FD-1 re-cut, round 2).
+// Run red on round 1's head first, where every surface showing her receipt
+// link counted two.
+// Failure modes: a second page mark beside the header's (the receipt link's,
+// or any other); the header's mark deleted or moved out of the header. It
+// counts the mark in the surface's text nodes outside script and style, as
+// W-TEL reads numbers, and how many of those sit inside a <header>.
+// ponytail: jsdom has no layout, so a mark hidden on screen still counts
+// here; the browser count of the served page is the upgrade.
+function pageMarks(root: ParentNode) {
+  const doc = root instanceof Document ? root : document
+  const walk = doc.createTreeWalker(root instanceof Document ? root.body : root as Node, NodeFilter.SHOW_TEXT)
+  const marks = { total: 0, inHeader: 0 }
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    if (n.parentElement?.closest('script,style')) continue
+    const found = (n.nodeValue ?? '').split('DRAFT, not locked').length - 1
+    marks.total += found
+    if (n.parentElement?.closest('header')) marks.inHeader += found
+  }
+  return marks
+}
+
+describe('W-MARK — every web member surface carries its page mark once', () => {
+  for (const [surface, drive] of Object.entries(SURFACES)) {
+    it(`W-MARK ${surface}`, async () => {
+      expect(pageMarks(await drive())).toEqual({ total: 1, inHeader: 1 })
+    })
+  }
 })

@@ -16,6 +16,136 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-11-05 · THE MEMBER PAGES THE WEB APP SERVES SHOW EVERY EMERGENCY
+> NUMBER AS A TAP-TO-CALL LINK, AND THE STANDING SAFETY HEADER STANDS IN THE
+> PAGE'S FIRST BYTES (FD1-RECUT).** WHAT IT IS, IN THE HAND'S WORDS. The
+> served page `web/index.html` now holds the standing safety header before any
+> script runs: `<header id="standing-safety">` comes first in the body, with
+> its `tel:911` and `tel:555-0199` links and a link to the help page, and the
+> root block holds a served help that the app's first render replaces. So a
+> member with scripts off, or whose bundle never loads, still reads both
+> numbers and the help, and can tap them. In the app, the standing line, the
+> help page, the report page's sending, failed and queued banners and its
+> deflection show each emergency number as a tap-to-call link. The app's line
+> becomes a frame that draws the line only where no standing header is on the
+> page. When the app's navigation from the header's help link does not open
+> the help, a status in the header says so. On the report page a reply that
+> raises the guidance keeps it raised, each completed send moves focus to the
+> status, or on a deflection to its heading, a send while one is in flight is
+> ignored, and leaving the page aborts the request without reading that as a
+> failure. The failed banner stops saying the report was not received, since
+> the server may have committed it. The receipt link stops drawing the page's
+> draft mark, so a member page the app serves shows that mark once, in the
+> header. The floor checker reads the source page and a fresh build, the web
+> witnesses walk the served page and the app's listed member states, and the
+> register of checker changes gains the unit's entry. WHAT IT DOES NOT DO, IN
+> THE HAND'S WORDS. The pages the server renders itself are not part of this
+> unit, and this unit changes none of them; nothing in the gate drives a
+> browser: the floor reads bytes and the web witnesses run in jsdom, so hiding
+> by layout or cascade reaches no gate, as the module's comments say; it
+> changes no stylesheet, adds no Spanish words, adds no migration and no
+> setting, leaves the console's source untouched and makes no bundle split; it
+> does not hold the web suite green on every run: the precheck saved as
+> `DOOR-FD1-RECUT-precheck-r3-7202.md` read the head "f00b54b4e" and ended
+> REFUSED by its red rule on one row, the web suite ("Tests 5 failed | 483
+> passed (488)"): four timeouts and one failed assertion, each green on a
+> re-run of its file, the assertion's file also green at the unit's base. The
+> cause is not established. The hand ruled no defect shown. The door saved as
+> `DOOR-FD1-RECUT-banner-7214.md` read one whole run on the same merged tree
+> at lower load ("Tests 488 passed (488)"), which is consistent with load and
+> does not prove it; it does not seat a word: the sentences a member reads
+> that are new here stay under a draft mark until the founder seats them. THE
+> CHECKER MOVES, IN THE HAND'S WORDS.
+> `packages/spine/tests/test_member_surface_floor.py` pins `web/index.html`
+> and `web/src/main.tsx` by their bytes, requires the root route and the
+> failure page to render the frame and the served header to hold both numbers,
+> refuses a source that branches on the build mode through `import.meta.env`
+> or `process.env.NODE_ENV`, and gains a test that builds the page into a
+> fresh temporary directory and reads the header and the root block from the
+> build; `web/src/a11y.test.tsx` gains W-TEL (an emergency number outside a
+> matching tel: link, on the served page, the routes and the listed
+> report-page states) and W-MARK (one page mark on each of those surfaces,
+> inside a header); MB-1's four page-mark tests now count the header's mark,
+> and one failure-path test becomes the replacement its comment names. By `git
+> diff -U0`, five added lines hold an `it(` call and three removed lines do:
+> W1 and W1b re-titled, that failure-path test replaced, and two calls new,
+> each inside a loop over the surfaces, so the module goes from twenty-one
+> such calls to twenty-three; `web/src/ReportPage.test.tsx`'s contest test
+> looks for the page mark in the banner, with its count of one unchanged; six
+> `web/src/FrontDoor.*` files are added: five witness files and one fixture
+> they share; `web/vitest.config.ts` stops reading environment files and the
+> project's style configuration and moves its cache, and `web/.gitignore`
+> ignores that cache; the register of checker changes gains this unit's entry,
+> whose number the engine writes when the unit is merged. THE NUMBERS. The
+> branch `claude/fd1-prep-7226` at `f2428e2a6` is 10 commits over `8d58c293a`:
+> nineteen files, +2,231 −175. The register entry the branch heads "40
+> (provisional; the landing note numbers it) · 2026-11-02" lands as entry 44,
+> the next number in main's register at this base (ruling 286), after the
+> provisional entries main reads in landing order as 32 (HARDENER-1 #327), 33
+> (AC-10 #332), 34 (STAGING-1 #334), 35 (MB-1 #336), 36 (#339), 37
+> (LANDING-ENGINE #345), 38 (LIVING-LOOP-CLOCK #346), 39
+> (K1-NATIVE-REFUSAL #347), 40 (LANDING-FOLLOWUP-1 #348), 41
+> (EM-1-J6 #354), 42 (WEB-CURE #358) and 43 (LANDING-FOLLOWUP-2 #359); it adds
+> no migration, so 0133 (K1-NATIVE-REFUSAL #347) stays main's last; the
+> comment-stripped ENABLE ALWAYS anchor is 112 (main's, unmoved) and the
+> ENABLE ROW LEVEL SECURITY anchor 64, each measured over the merged corpus by
+> the tree's own stripper; of the 14 files `tools/stranger_sources.json`
+> binds, it touches none (ruling 123); `exchange/CHECKER_CHANGES.md` keeps
+> every earlier line as written: the unit only appends; the witnesses it adds:
+> one `def test_` in module
+> `packages/spine/tests/test_member_surface_floor.py` (1 of the module's 5), 1
+> `it(` or `test(` call in module `web/src/FrontDoor.fallback.test.tsx` (of
+> the module's 1 call and 0 `.each` tables), 3 `it(` or `test(` calls in
+> module `web/src/FrontDoor.honest.test.tsx` (of the module's 3 calls and 0
+> `.each` tables), 1 `it(` or `test(` call in module
+> `web/src/FrontDoor.production-error.test.tsx` (of the module's 1 call and 0
+> `.each` tables), 1 `it(` or `test(` call in module
+> `web/src/FrontDoor.production-mount.test.tsx` (of the module's 1 call and 0
+> `.each` tables), 12 `it(` or `test(` calls in module
+> `web/src/FrontDoor.test.tsx` (of the module's 12 calls and 0 `.each` tables)
+> and 5 `it(` or `test(` calls in module `web/src/a11y.test.tsx` (of the
+> module's 23 calls and 2 `.each` tables); it leaves the stranger-source
+> contract and the capability ledger as main has them; it moves no sealed
+> path. A MERGED STATE. This landing is main at its base merged with
+> `claude/fd1-prep-7226` at `f2428e2a6`: 18 files at the tip's blob, 0 clean
+> merges carrying both sides' patches, and 1 resolved file:
+> `exchange/CHECKER_CHANGES.md`, main's file whole, then the unit's 40 lines
+> over `8d58c293a` whole, no line dropped; a generated landing note numbers
+> the entry. THE MERGE, IN THE HAND'S WORDS. Each of the unit's original
+> commits was made again, one for one, on the merge base, as the manifest's
+> header comment says, and the commits after them change words, and add and
+> change this file. The register of checker changes has its own row, a
+> register append, which holds whichever way the file merges, clean or through
+> a conflict: the result is the other side's register, whole, with the unit's
+> added lines after it, unchanged, no line dropped, and the landing note the
+> merge generates numbers the entry; any other shape refuses. This paragraph
+> says nothing of what the other side has changed. The engine's own lines,
+> generated at each dry, say how many files stand at the tip's blob and which
+> file the row resolves. THE DOORS. 7 carried door reports read it, of the 8
+> door reports the hand saved and this manifest names as of this commit (a
+> report written after this commit, such as the CI door's review of this pull
+> request, is not counted); of the carried, 3 ending REFUSED and 4 ending
+> SAFE; a held door report's ending is given only where it is REFUSED, the one
+> test made of its last line. Door 7202, round 3,
+> `DOOR-FD1-RECUT-precheck-r3-7202.md`, REFUSED: "**B1. Check 7, row 3, the
+> red rule's failed-assertion arm.**". Door 7214, its first read,
+> `DOOR-FD1-RECUT-banner-7214.md`, REFUSED: "**B1. The register entry entering
+> main names a door no record shows ran on this unit.**". Door 7232, round 2,
+> `DOOR-FD1-RECUT-banner-r2-7232.md`, REFUSED: "**B1. The landing's
+> description says each completion on the report page moves focus to the
+> status; on an emergency reply it does not.**". The signing door's report,
+> the basis's checker, and the final maker's are carried in this commit under
+> `evidence/doors/fd1-recut-2026-11-05/` and
+> `evidence/makers/fd1-recut-2026-11-05/`; the records lane carries 10 reports
+> of the 12 other reports the hand saved and this manifest names as of this
+> commit in 2 pull requests after this one (ruling 279), and
+> `DOOR-FD1-RECUT-precheck-r2-7067.md` and `INV-FD1-RECUT-establish-7623.md`
+> are not carried. WHAT DOES NOT CHANGE, IN THE HAND'S WORDS, THEN AS
+> MEASURED. The server, the database schema and the settings file are
+> unchanged, and the standing line's words are the words the app's line
+> already had. It moves no sealed path, no migration, no stranger-source
+> binding and no capability-ledger row.
+
 > **⟢ 2026-11-05 · THE FOUNDER'S SEATING OF THE TWENTY-FIVE SENTENCES FOR
 > MEMBERS THAT HIS REVIEW PAGE LISTED, AND BY THIS RULING OF NO OTHER, WRITTEN
 > DOWN AS ONE MORE NUMBERED RULING AT THE END OF THE RECORD OF HIS CHOICES OF
