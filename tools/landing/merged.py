@@ -151,12 +151,15 @@ def migrations(c, w):
 
 
 def ledger(w):
-    """test_capability_ledger on the merged tree, in a checkout-index copy with the walled paths excluded."""
+    """test_capability_ledger on the merged tree, in a copy of the files the clone's index names, the walled paths
+    excluded, whose own git index lists what was copied, for the module's `git ls-files`."""
     with tempfile.TemporaryDirectory() as t:
         for q in git(w, "ls-files").split("\n"):
             if q and not WALLED.search(q):
                 (Path(t) / q).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(w / q, Path(t) / q)
+        git(t, "init", "-q")
+        git(t, "add", "-A", "-f")    # -f: an ignore rule never narrows the copied set
         p = run(["python3", "-m", "unittest", "packages.spine.tests.test_capability_ledger"], cwd=t)
         if p.returncode:
             refuse(f"test_capability_ledger is red on the merged tree: {p.stderr.strip().splitlines()[-1:]}")

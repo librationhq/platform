@@ -1,0 +1,114 @@
+# The manifest of LEDGER-FORM, a change to the landing engine (tools/landing, ruling 278): the copy its ledger check runs
+# test_capability_ledger in gets a git index of its own.
+#
+# It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
+# the head of [unit].branch on origin, which the engine checks by ls-remote.
+#
+# The branch. Its first commit, maker 7248's, sits on this manifest's base and changes the engine's ledger check, its
+# test module and the catalogue map; a clean pause stopped that maker before it wrote the register entry or this file.
+# Maker 7258's commit follows it, with the unit's register entry at that file's end and this manifest, plus new words
+# for one sentence of the engine test module's docstring and for the close of the catalogue map's count line. Over
+# the base, the branch holds these two commits and no other.
+#
+# The name. The id, the door tag and the glob hold no capitalised form of the engine's own name: the landing engine's
+# own landed manifest reads, by its glob, every name in the session folder that holds that form, and its records parts
+# refuse a file the glob matches and that manifest does not name. The glob is bounded by dashes.
+#
+# The signing door: a banner door that reads the dry run's PACKAGE line; its report is named
+# DOOR-LEDGER-FORM-banner[-rN]-NNNN.md ([records].door_tag); it is to name the final maker's save by that save's name.
+# `signing_door` is absent at dry and named before `run`.
+#
+# The final maker: the report of the maker whose commit heads the branch, the last commit to touch this manifest,
+# saved by the hand after that commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with
+# `tip = "self"`). Every save opens with the line "*Saved verbatim from the report of <role> <N> on LEDGER-FORM;
+# nothing below this line is added or removed.*", then one empty line, then the report's bytes unchanged.
+#
+# The records. The lane holds one report: maker 7248's, whose commit holds the code change, saved whole and pinned by
+# its digest. Its last line gives its status as INCOMPLETE: the pause halted that maker with part of its brief owed, and
+# maker 7258's report names each owed item and what it re-measured. This file was written before any door read the unit.
+# The doors' reports, and what this file says of them, are a later prep's to add.
+#
+# The basis. A change to one of the hand's instruments reaches the repository under ruling 64; the engine is such an
+# instrument, set up by ruling 278, and under ruling 286 the landing numbers the register entry.
+#
+# The merge paragraph. It states the register row's rule and the rule for every other path, which hold under any
+# landing order. It names no file the other side has changed since the base, no conflict or its absence on any one
+# base, no count of hunks and no entry number; those facts, so far as the engine prints them, stand in the lines it
+# generates at each dry.
+
+[unit]
+id = "LEDGER-FORM"
+title = "the landing engine's ledger check gives the copy it runs the ledger's test module in a git index of its own, so that module reads the copied tree"
+branch = "claude/ledger-form-finish-7258"
+tip = "self"
+base = "2f2f1ef9f1f56589470fb041146738baefaf373d"
+rulings = "64 278 286"
+
+[deps]
+# ruling 282: nothing beyond what the engine reads at the run; the unit adds no migration, no settings row and moves
+# no sealed path.
+
+[merge]
+mechanics = "merge"
+
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+clean_ok = true
+
+[basis]
+kind = "founder"
+date = "2026-09-24"
+ruling = 64
+cite = "exchange/RULINGS_2026-09-24.md:78"
+statement = "an instrument the hand uses may be altered by the hand once a door other than its maker has compared the earlier checks with the altered ones and found none of those checks weakened or left open to bypass; the alteration is logged as a checker change in the hand's register, can be reversed, and reaches the founder in his later review"
+session = "https://claude.ai/code/session_01RY4PqMGdXLPUnMFHHEmPek"
+co_author = 'Claude Opus 5.5'
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "how a change to one of the hand's instruments reaches the repository, the question a bypass door on this unit is to answer"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 7
+opening = "**278 — "
+what = "the landing engine itself, whose ledger check this unit changes"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 31
+opening = "**286 — "
+what = "the register entry's number, generated when the unit is merged"
+
+[records]
+door_tag = "LEDGER-FORM"
+globs = ["exchange/session-2026-10-11-claude/*-LEDGER-FORM-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-LEDGER-FORM-7258-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/M-LEDGER-FORM-7248-report.md", sha256 = "bfb4e09f4cd1f93c90d9aad21cd6bfd5f705d55b16dea312b757b91823951cf2"},
+]
+
+[substance]
+what_it_is = '''
+The engine's ledger check runs the ledger's own test module in a temporary copy of the merged tree: the files the clone's index names, less the walled names. That copy had no git index, so the module's own listing of the tracked files failed there, and its fail-closed rules refused every landing that staged the ledger.
+Now the copy gets an index of its own, after the copy loop and before the module runs: a git init and a forced add of everything copied, the force so that no ignore rule narrows the list. The module then reads what the loop copied as its tracked tree. The copy loop, the wall and the module are unchanged.
+Two new tests in the engine's test module witness the check, and the catalogue map's row for it names them.
+'''
+what_it_does_not_do = '''
+- it changes no rule of the ledger's test module and no other check of the engine;
+- run with neither GIT_DIR nor GIT_INDEX_FILE set, the form leaves the clone's index, HEAD and working tree as they were; with either one pointing at the clone's own repository or index, the forced add rewrites the clone's index, a ceiling this unit's entry sets down with its others, each measured on fictional repositories and left as it is;
+- this unit's own landing does not stage the ledger, so its own dry never runs the new form: the two witnesses, and a dry of a unit that stages the ledger, exercise it;
+- it edits no line of a landed manifest or of a landed record, adding its entry after the register's last line.
+'''
+what_does_not_change = "The copy loop and its wall, the module's command line and the refusal the check raises read as before, and no existing test method is removed or skipped."
+checker_moves = '''
+- the one checker this unit edits is the engine's own test module: it gains two tests, their fixture helper and a stand-in module, it loses no test and marks none to skip, and its path is packages/spine/tests/test_landing_engine.py;
+- the register of checker changes takes this unit's single entry at its end, after every earlier line, and its heading holds a provisional number, kept as written, while the landing note the merge appends after the entry numbers it.
+'''
+merge_note = '''
+The register of checker changes has its own row, a register append, which holds whichever way the file merges, clean or through a conflict: the result is the other side's register, whole, with the unit's added lines after it, unchanged, no line dropped, and the landing note the merge generates numbers the entry; any other shape refuses. A path both sides changed that no row names refuses. This paragraph says nothing of what the other side has changed. The engine's own lines, generated at each dry, say how many files stand at the tip's blob and which file the row resolves, and give the entry's number.
+'''
+revert = "a reviewed reversal that restores the base's ledger check in tools/landing/merged.py, takes out its two witnesses, and restores the catalogue map's row and count line, all together, keeping the register entry with its landing note"
