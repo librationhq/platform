@@ -1353,21 +1353,28 @@ def _seal(conn, *, tenant_id: str, sign) -> dict:
     the cards, `checkpoint_tenant` signs one checkpoint over the whole chain
     whenever the chain's head has moved past the newest one (the lead's
     D11, round 2), so a card-free event (a page over a fold quarantine, an
-    emergency-handoff artifact) rides inside a green proof, and every
-    export of the campus names the checkpoint it is verified as of
-    (ARCHITECTURE.md, the forever-compatibility paragraph), a campus
-    without card-free events included. The cadence is derived as the
+    emergency-handoff artifact) rides inside a green proof, and a version
+    2 verdict on an export of the campus names the tenant checkpoint it is
+    verified as of whenever one verifies (ARCHITECTURE.md, the
+    forever-compatibility paragraph), a campus without card-free events
+    included. The cadence is derived as the
     cards' is (`_unanchored_cards`): anchor what is not yet anchored, here
     a head not yet under a tenant checkpoint, read from the record, never
     a number. After the cards, so its head is at or past every card anchor
     of the beat. Cost: at most ONE more signature per campus per beat that
-    moved the head, none on a beat whose head did not move (an idle beat),
+    moved the head, none on a beat whose chain did not change (an idle
+    beat), none over a chain that no longer matches a row already signed,
     and one O(n) read of the chain's `row_hash`es per call (the ponytail
     on `checkpoint_tenant`). The report gains `tenant_anchored: 1` only on
     a beat that signed one. A row whose token later fails to verify still
     counts as written; the next beat that moves the head signs again. It
     runs under the same refusal discipline: a refusal there keeps the fold
-    and the cards in the report.
+    and the cards in the report. That includes `checkpoint_tenant`'s own
+    refusal (round 5, doors 7647 and 7648 B1): when a row it signed from
+    the chain's first seq no longer matches the chain the store holds (an
+    event rewritten at rest), it signs nothing and its `ValueError` lands
+    in the beat's `errors["chain"]`, on this beat and on every later one,
+    since nothing the beat does makes the row match again.
     """
     # local, so this unit's worker hunk stays inside `_seal`
     from packages.spine.store.anchor import checkpoint_tenant
@@ -1607,7 +1614,13 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     a checkpoint whose root IS the card's current root and whose token
     verifies against the pin (`_checkpoint_over`). The only anchor this
     organ causes is `_seal`'s, after a seal — `_unanchored_cards`' rule,
-    which anchors what is not yet anchored and nothing else.
+    which anchors what is not yet anchored and nothing else. A card-free
+    event has no leaf, so its laundering would come from the chain organ,
+    not here: rewritten at rest, it was signed over by the beat's own
+    tenant checkpoint before this organ exported. `checkpoint_tenant`
+    refuses that now (round 5, doors 7647 and 7648 B1), so the rewritten
+    event stays under no verified tenant checkpoint, the export stays RED
+    and the card holds.
 
     **EACH HOLD CARRIES ITS OWN LINES; A STRAY ROW IS NEVER SILENT** (door
     4481 A2). After its first line a verdict may name cards line by line
