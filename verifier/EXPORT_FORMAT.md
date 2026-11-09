@@ -661,7 +661,7 @@ this verifier: Libration's producer signs no new tenant checkpoint while a
 row it signed from the chain's first seq no longer matches the chain it
 holds, so the rewritten events stay under no verified tenant checkpoint
 (within the ceiling `packages/spine/store/anchor.py` names: an actor who
-can also remove or outrun the earlier rows defeats it).
+can also remove the earlier rows defeats it).
 
 **What is unchanged.** Every card still needs its own verified checkpoint
 (MERKLE, TIMESTAMP); an event that carries a `card_id` is covered only by its
