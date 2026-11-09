@@ -1363,12 +1363,16 @@ def _seal(conn, *, tenant_id: str, sign) -> dict:
     a head not yet under a tenant checkpoint, read from the record, never
     a number. After the cards, so its head is at or past every card anchor
     of the beat. Cost: at most ONE more signature per `_seal` call that
-    finds the head moved, none on a call whose chain did not change (an
-    idle beat), none over a chain that no longer matches a row already
-    signed, and one O(n) read of the chain's `row_hash`es per call (the
-    ponytail on `checkpoint_tenant`), plus, on a call that owes a row, one
-    O(n) root per row from the chain's first seq, O(rows x n) (the
-    ponytail on `_signed_rows_still_match`). A beat whose terminal seals calls
+    finds the head moved, none on a call whose head is already under a
+    tenant row (an idle beat once one is: a chain no tenant row covers yet
+    owes one on its first call with a signer, as on landing, and on the
+    first call after the authority refused one), none over a chain that no
+    longer matches a row already signed, and one O(n) read of the chain's
+    `row_hash`es per call (the ponytail on `checkpoint_tenant`), plus, on a
+    call that owes a row, one pass over that read for every row of the
+    tenant, O(n + rows log n) for the rows the product writes (the ponytail
+    on `_signed_rows_still_match`).
+    A beat whose terminal seals calls
     `_seal` twice, the chain organ's and the terminal's trailing one after
     its seals, and the second finds the head moved by the seal it just
     folded, so that beat may sign TWO tenant rows (measured: W22 in
@@ -1380,11 +1384,12 @@ def _seal(conn, *, tenant_id: str, sign) -> dict:
     signs again. It
     runs under the same refusal discipline: a refusal there keeps the fold
     and the cards in the report. That includes `checkpoint_tenant`'s own
-    refusal (round 5, doors 7647 and 7648 B1): when a row it signed from
-    the chain's first seq no longer matches the chain the store holds (an
-    event rewritten at rest), it signs nothing and its `ValueError` lands
-    in the beat's `errors["chain"]`, on this beat and on every later one,
-    since nothing the beat does makes the row match again.
+    refusal (round 5, doors 7647 and 7648 B1): when a row already signed
+    no longer matches the chain the store holds (an event rewritten at
+    rest), it signs nothing and its `ValueError` lands in `errors["chain"]`
+    on every later beat that owes a row, since nothing the beat does makes
+    the row match again; a row INSERTed at the head over the rewritten root
+    defers it until the head moves.
     """
     # local, so this unit's worker hunk stays inside `_seal`
     from packages.spine.store.anchor import checkpoint_tenant
@@ -1630,9 +1635,10 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     event has no leaf, so its laundering would come from the chain organ,
     not here: rewritten at rest, it was signed over by the beat's own
     tenant checkpoint before this organ exported. `checkpoint_tenant`
-    refuses that now (round 5, doors 7647 and 7648 B1), so the rewritten
-    event stays under no verified tenant checkpoint, the export stays RED
-    and the card holds.
+    refuses that now (round 5, doors 7647 and 7648 B1), so, within the
+    ceiling `anchor._signed_rows_still_match` names, the rewritten event
+    stays under no verified tenant checkpoint, the export stays RED and the
+    card holds.
 
     **EACH HOLD CARRIES ITS OWN LINES; A STRAY ROW IS NEVER SILENT** (door
     4481 A2). After its first line a verdict may name cards line by line

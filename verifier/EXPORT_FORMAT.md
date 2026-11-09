@@ -663,12 +663,17 @@ relabelled range, a forged event inside the range) is not a tenant
 checkpoint of this bundle and covers nothing. It is passed over without a
 line of its own, and the verifier does not refuse a bundle for carrying
 one: a genuinely signed row over events since rewritten in the store reads
-the same way. What keeps such a rewrite from a GREEN is the producer, not
-this verifier: Libration's producer signs no new tenant checkpoint while a
-row it signed from the chain's first seq no longer matches the chain it
-holds, so the rewritten events stay under no verified tenant checkpoint
-(within the ceiling `packages/spine/store/anchor.py` names: an actor who
-can also remove the earlier rows defeats it).
+the same way, so what a stranger holds is the producer's promise, within
+the ceiling below, and the head pinned out of band. Libration's producer
+signs no new tenant checkpoint while a row it signed, a tenant row or a
+card's own, no longer matches the chain it holds, so the rewritten events
+stay under no verified tenant checkpoint. That does not reach (the ceiling
+`packages/spine/store/anchor.py` names): an actor who can also remove the
+earlier rows; an event rewritten before any signed row covered it (no
+signer configured, or the authority refused the beat that folded it); and
+a card's own event rewritten with its leaf removed too, which the producer
+re-signs as a card, as it did before version 2, and which a verifier-side
+check, not built, would refuse.
 
 **What is unchanged.** Every card still needs its own verified checkpoint
 (MERKLE, TIMESTAMP); an event that carries a `card_id` is covered only by its
