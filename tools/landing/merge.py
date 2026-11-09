@@ -72,7 +72,7 @@ def register_append(c, w, p, t):
                    "its sub-entries lettered under one number")
         c.facts["entry_heading"] = entry[3:]
         # (a): the entry's Commits, Doors, Revert and Digest lines, generated; one the hand typed is byte-equal to its
-        # generated line (`checks.register_entry` refuses any other), so it stands once
+        # generated line (`checks.register_entry` refuses any other), so the engine does not write that line again
         from .facts import facts
         from .texts import register_lines
         gen = register_lines(c, facts(c), entry[3:])
