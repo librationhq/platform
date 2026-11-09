@@ -57,6 +57,11 @@ THE FAILURE MODES, ENUMERATED BEFORE THE CODE (the testing doctrine):
       event is not the chain's first, re-anchored between pages, the
       first card re-anchored too, a sealing beat that signs two tenant
       rows, idle beats (W28).
+  F19 a row INSERTed at a still head over a rewritten chain's root: the
+      refusal raised on a beat that owes no row, or not raised on the
+      beat that owes the next one once the head moves (W29).
+  F20 a head the authority refused to sign left unsigned by the next
+      beat, an idle one, or signed over another range (W30).
 
 Every witness runs BOTH verifiers: `proof/verify.py` in process and the
 standalone `verifier/verify_libration_export.py` as a subprocess, the way a
@@ -974,11 +979,13 @@ T_W22 = "00000000-0000-4000-8000-000000227649"
 T_W23 = "00000000-0000-4000-8000-000000237649"
 #: round 6's campus (W24; minted here, claimed nowhere else)
 T_W24 = "00000000-0000-4000-8000-000000247650"
-#: the every-row round's campuses (W25, W26, W28; minted here, claimed
-#: nowhere else)
+#: the campuses (W25, W26, W28; minted here, claimed nowhere else)
 T_W25 = "00000000-0000-4000-8000-000000257654"
 T_W26 = "00000000-0000-4000-8000-000000267654"
 T_W28 = "00000000-0000-4000-8000-000000287654"
+#: W29's and W30's campuses (minted here, claimed nowhere else)
+T_W29 = "00000000-0000-4000-8000-000000297655"
+T_W30 = "00000000-0000-4000-8000-000000307655"
 #: the chain organ's refusal (`anchor.checkpoint_tenant`), as the beat says it
 REFUSED = "ValueError: the chain no longer matches checkpoint "
 #: W10's witnessed seat: a fictional handle, and migration 0092's sandbox
@@ -1663,6 +1670,139 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
             for text in (res.detail, cli):
                 self.assertIn(f"anchored: tenant chain seq 1..{newest} at ",
                               text, said)
+
+    def test_W29_a_row_INSERTED_at_a_still_head_defers_the_refusal(self):
+        """F19: a bystander card, a card at the gate and a page, each folded
+        and signed on its own beat; the page rewritten at rest; then ONE row
+        INSERTed with no trigger disabled, from the first seq to the head,
+        over the rewritten chain's tenant root, carrying the token of the
+        newest genuine tenant row. Beat A (the signer and the pinned CA,
+        nothing staged): the head is under that row, so no row is owed and
+        none is signed, `errors` is `{}`, and the card holds at
+        `coverage`. Then an honest page and beat B: the head moved, a row
+        is owed, and the refusal names the genuine row; none is signed and
+        the card still holds."""
+        from packages.spine import worker
+        from packages.spine.store.anchor import tenant_root
+        t, card = T_W29, None
+        _campus(self.conn, t, "w29-deferred")
+        for step in ("bystander", "gate", "page"):
+            if step == "bystander":
+                _card_event(self.conn, t, "n-w29")
+            elif step == "gate":
+                card = _gate_card(self.conn, t)
+            else:
+                _card_free_page(self.conn, t)
+            out = worker.beat(self.conn, tenant_id=t, sign=self.sign)
+            self.assertEqual(out["errors"], {}, f"setup, {step}: {out!r}")
+        [genuine, *_] = sorted(self._tenant_ranges(t), key=lambda r: r[2],
+                               reverse=True)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT seq FROM spine.events WHERE tenant_id = %s "
+                        "ORDER BY seq", (t,))
+            head = [s for (s,) in cur.fetchall()][-1]
+        _rewrite_at_rest(self.conn, t, head)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT seq, row_hash FROM spine.events WHERE "
+                        "tenant_id = %s ORDER BY seq", (t,))
+            chain = cur.fetchall()
+            cur.execute("SELECT tsa1_ref FROM spine.checkpoints WHERE "
+                        "tenant_id = %s AND checkpoint_id = %s",
+                        (t, genuine[0]))
+            [token] = cur.fetchone()
+            cur.execute("INSERT INTO spine.checkpoints (tenant_id, seq_from, "
+                        "seq_to, root_hash, tsa1_ref) VALUES (%s,%s,%s,%s,%s) "
+                        "RETURNING checkpoint_id::text",
+                        (t, chain[0][0], chain[-1][0], tenant_root(
+                            [bytes(h) for _s, h in chain]), token))
+            [inserted] = cur.fetchone()
+        seen = []
+        for name in ("A", "B"):
+            if name == "B":
+                _card_free_page(self.conn, t)
+            before = self._count(t)
+            out = worker.beat(self.conn, tenant_id=t, sign=self.sign,
+                              trusted_ca_pem=self.ca)
+            seen.append((name, before, self._count(t), out["errors"],
+                         out.get("terminal")))
+        said = (f"genuine {genuine!r}; inserted {inserted}; head {head}; "
+                f"beats {seen!r}")
+        print(f"\nW29 — {said}", file=sys.stderr)
+        (_a, a_before, a_after, a_errors, a_term), \
+            (_b, b_before, b_after, b_errors, b_term) = seen
+        # beat A: nothing owed, so nothing checked and nothing signed
+        self.assertEqual(a_errors, {}, said)
+        self.assertEqual(a_after, a_before, said)
+        self.assertEqual(a_term["resolved"], 0, said)
+        self.assertEqual([(h["card_id"], h["layer"]) for h in a_term["held"]],
+                         [(card, "coverage")], said)
+        # beat B: the head moved, so a row is owed and the check refuses
+        self.assertEqual(set(b_errors), {"chain"}, said)
+        self.assertIn(REFUSED, b_errors["chain"], said)
+        self.assertIn(f"checkpoint {genuine[0]} over seq {genuine[1]}.."
+                      f"{genuine[2]}, a row already signed",
+                      b_errors["chain"], said)
+        self.assertNotIn(inserted, b_errors["chain"], said)
+        self.assertEqual(b_after, b_before, said)
+        self.assertEqual(b_term["resolved"], 0, said)
+        self.assertEqual([(h["card_id"], h["layer"]) for h in b_term["held"]],
+                         [(card, "coverage")], said)
+        self.assertEqual(self._base(t, card), "resolved_pending_proof")
+
+    def test_W30_the_idle_beat_after_an_authority_refusal_signs_its_row(self):
+        """F20: a bystander card folded and signed, so the head is under a
+        tenant row; then an honest page and ONE beat whose injected signer
+        raises (no card is owed on it, so the only signing is the tenant
+        row's): the fold keeps the page, the chain organ's `errors` line is
+        the signer's, and no row is signed. Then ONE beat with nothing
+        staged and the good signer: the head is under no tenant row, so one
+        is owed, and exactly one tenant row is signed, from the first seq to
+        the head, with `errors` `{}`."""
+        from packages.spine import worker
+        t, words = T_W30, "the authority refused this beat (a test signer)"
+
+        def refusing(_query):
+            raise ValueError(words)
+
+        def rows():
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT checkpoint_id::text, seq_from, seq_to "
+                            "FROM spine.checkpoints WHERE tenant_id = %s",
+                            (t,))
+                return set(cur.fetchall())
+        _campus(self.conn, t, "w30-refused-then-idle")
+        _card_event(self.conn, t, "n-w30")
+        out = worker.beat(self.conn, tenant_id=t, sign=self.sign)
+        self.assertEqual(out["errors"], {}, out)
+        landed = [(f, to) for _k, f, to in self._tenant_ranges(t)]
+        _card_free_page(self.conn, t)
+        before = rows()
+        refused = worker.beat(self.conn, tenant_id=t, sign=refusing)
+        after_refusal = rows()
+        idle = worker.beat(self.conn, tenant_id=t, sign=self.sign)
+        new = sorted((f, to) for _k, f, to in rows() - after_refusal)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT min(seq), max(seq) FROM spine.events WHERE "
+                        "tenant_id = %s", (t,))
+            first, head = cur.fetchone()
+        said = (f"landed {landed!r}; refused beat {refused!r}; rows "
+                f"{len(before)} -> {len(after_refusal)}; idle beat {idle!r}; "
+                f"new {new!r}; chain {first}..{head}")
+        print(f"\nW30 — {said}", file=sys.stderr)
+        self.assertEqual(landed, [(first, first)], said)
+        # the refused beat: the page folded, nothing signed, the line said
+        self.assertEqual(refused["errors"], {"chain": f"ValueError: {words}"},
+                         said)
+        self.assertEqual(refused["chain"]["sealed"], 1, said)
+        self.assertNotIn("tenant_anchored", refused["chain"], said)
+        self.assertEqual(after_refusal, before, said)
+        # the idle beat: nothing staged, and the owed row is signed
+        self.assertEqual(idle["errors"], {}, said)
+        self.assertEqual(idle["chain"]["sealed"], 0, said)
+        self.assertEqual(idle["chain"].get("tenant_anchored"), 1, said)
+        self.assertEqual(new, [(first, head)], said)
+        self.assertIn((first, head), [(f, to) for _k, f, to
+                                      in self._tenant_ranges(t)], said)
 
 if __name__ == "__main__":
     unittest.main()
