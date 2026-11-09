@@ -10,9 +10,10 @@
 # process (the old protocol: `_fresh_container()`), freezes it as a template
 # named by a digest of the migration files' bytes, and gives every later class
 # of that process `postgres` re-created FROM that template after every client
-# backend is told to terminate (`_end_connections` names that limit). What the
-# class sees is what the old protocol left, within the limits named in the
-# block above `_CLUSTER`. Part of what lives outside a database is
+# backend is told to terminate (`_end_connections` and `stop_db()` name the
+# limits found). What the class sees is what the old protocol left, within the
+# limits named in the block above `_CLUSTER`. Part of what lives outside a
+# database is
 # fingerprinted, by the terms `_CLUSTER` lists, when the template is built, and
 # compared before every clone. A difference among those terms rebuilds the
 # container from nothing, exactly as before; a change those terms do not read
@@ -118,9 +119,11 @@ def _template(digest: str) -> str:
 #: memberships, role and global settings, every setting not from a client or
 #: session (ALTER SYSTEM shows in `pg_file_settings` before a reload and in
 #: `pg_settings` after), tablespaces, every database but the class's own
-#: `postgres` (which the clone replaces), replication slots and origins (a
-#: subscription shows as its origin, measured), prepared transactions, shared
-#: comments and security labels, seven counts of `template1`'s user objects
+#: `postgres` (which the clone replaces when the drop succeeds or the
+#: fingerprint reads why it failed; see `stop_db()`), replication slots and
+#: origins (a subscription shows as its origin, measured), prepared
+#: transactions, shared comments and security labels, seven counts of
+#: `template1`'s user objects
 #: (relations, functions, schemas and extensions by OID, large objects, default
 #: ACLs and event triggers; `template1` is the admin session's own database,
 #: and the default template of any CREATE DATABASE a test runs), and the file
@@ -345,7 +348,7 @@ def _end_connections_on_postgres(conn) -> None:
 def _reuse(digest: str) -> str | None:
     """Clone if the name's running container is the one this process started,
     its template is for these migrations, and the cluster is unchanged (the
-    fingerprint's `database` term sees a template dropped or its attributes
+    fingerprint's `database` term sees the template dropped or its attributes
     altered, and not its contents). Returns None on success, else the reason
     the container must be rebuilt."""
     import psycopg
@@ -371,10 +374,10 @@ def _reuse(digest: str) -> str | None:
 
 
 def start_db() -> None:
-    """Give the calling class a fresh `postgres`, exactly as the full
-    migration run leaves it, on the container this process started. A
-    process's first build is silent; every later one names its reason, the
-    class before it and the class it is for."""
+    """Give the calling class a fresh `postgres`, as the full migration run
+    leaves it within the limits named above `_CLUSTER`, on the container this
+    process started. A process's first build is silent; every later one names
+    its reason, the class before it and the class it is for."""
     global _last_caller
     caller = sys._getframe(1)
     module = caller.f_globals.get("__name__")
@@ -394,9 +397,12 @@ def stop_db() -> None:
     """End the class's database: every client backend told to terminate and
     `postgres` dropped. When no server answers past `connect_timeout`, or the
     drop fails, the error is swallowed and the class's database stands until
-    the next `start_db()` replaces it (forced by doors 7227 and 7228). The
-    container and its template stay for this process's next `start_db()`; the
-    exit hook removes them with `-v` when the process ends."""
+    the next `start_db()` replaces it (forced by doors 7227 and 7228), unless
+    the drop keeps failing for a reason the fingerprint does not read, as with
+    `postgres` marked a template; each later `start_db()` door 7261 drove
+    raised it. The container and its template stay for this process's next
+    `start_db()`; the exit hook removes them with `-v` when the process
+    ends."""
     import psycopg
     try:
         with _admin() as conn:
