@@ -28,8 +28,7 @@ the wire accepted, never that a human was told (ruling 302).
 The response never carries a full endpoint (its last two characters, as
 `endpoint_tail`), and no log line carries one.
 
-WHAT THIS DOES NOT DO: escalate to the backup (PG-2 reads the backup row
-this route writes); page anyone (that is `page_delivery`'s beat).
+WHAT THIS DOES NOT DO: escalate to the backup; page anyone (that is `page_delivery`'s beat).
 """
 from __future__ import annotations
 

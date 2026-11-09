@@ -1,8 +1,7 @@
 -- 0134_a_page_reaches_the_named_seat.sql — PG-1: each page row is delivered
 -- to the named primary seat of a fictional campus's on-call roster over the
 -- SMS seam, crash-safe, and every attempt is sealed as
--- page.delivery_attempted. The number is provisional; the hand re-keys it at
--- landing.
+-- page.delivery_attempted.
 --
 -- THE WORD, AND WHO RATIFIED IT: page.delivery_attempted enters §5.7's closed
 -- table by this versioned schema act. Provenance: the substitute founder
@@ -25,16 +24,13 @@
 -- clock exists for spine.oncall_roster; a real endpoint cannot be written
 -- through any route at this head.
 --
--- WHAT THIS DOES NOT CREATE: the backup/manual phase machine
--- (paging_deliveries) is PG-2's, created with its first producer by CREATE
--- TABLE, which is not a weakening. Nothing at this head would write backup or
--- manual_required. Dropped from the design this table reuses, each for want
+-- WHAT THIS DOES NOT CREATE: Dropped from the design this table reuses, each for want
 -- of a producer or a reader at this head: the ready and cancelled states (no
 -- producer), lookup leases (no lookup port), the prepared-ACK receipt and
 -- root_binding_sha256 (no prepared acknowledgement), the purge and retention
 -- fields (retention unruled), and the slot-bound ack CHECK (acknowledgement
 -- is read from spine.pages.acked_at, never written here). slot admits backup
--- now, the roster's own domain, for PG-2; this head writes only primary.
+-- now, the roster's own domain; this head writes only primary.
 --
 -- 0120's oncall_contacts.channel CHECK is not versioned: the legacy page row
 -- stays on the seam; the delivery claim lives on the attempt row and its

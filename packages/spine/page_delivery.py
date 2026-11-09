@@ -9,8 +9,8 @@ seat over the SMS seam (`notify/sms.py`'s shape: a `wire` attribute and
 `send(*, endpoint, body, client_ref)`), and every attempt is sealed as
 `page.delivery_attempted`. A campus that is not fictional, or has no
 roster, or has no SMS seam, gets nothing and is told why in the beat.
-While a send freeze stands nothing is delivered either, and the beat
-names the hold (THE SEND FREEZE, below).
+While a send freeze stands nothing is delivered either
+(THE SEND FREEZE, below).
 
 THE HONESTY CEILING (ruling 302): an `accepted` outcome means the wire
 took the message, not that anyone was told. Every wire in this
@@ -73,18 +73,12 @@ person). A lift sends nothing itself; the next pass sends what was held,
 a first try for each page still unanswered and any owed try 2 with try 1's
 `client_ref`. Two questions are not decided here: whether a page should
 ride a freeze once a real wire exists, and who is woken while sends are
-stopped, and over what channel. ARCHITECTURE.md §8.1's kill-switch-state
-alarm is the designed way and it is unbuilt, so today a freeze wakes no one.
-
-WHERE PG-3 JOINS: `page_now` (a page by subject, any hour) and the reply
-clock's sweep join this module beside `deliver_due`, and the sweep runs
-inside `beat` after the gates; delivery stays subject-agnostic, so a page
-`page_now` writes rides `deliver_due` unchanged.
+stopped, and over what channel.
 
 WHAT THIS DOES NOT DO: escalate to the backup seat or record the manual
-path (PG-2); page by subject (PG-3); show delivery on the dispatch list
-(the dispatch read is another owner's); acknowledge by text or by link
-(deferred); page an assignee directly (deferred); wake anyone while a freeze
+path; page by subject; show delivery on the dispatch list
+(the dispatch read is another owner's); acknowledge by text or by link;
+page an assignee directly; wake anyone while a freeze
 stands (not decided here, above).
 
 ponytail: the first beat after a roster is set, no freeze standing, delivers
@@ -95,8 +89,7 @@ freeze held; the same cap, or a human re-arm, if either is ever ruled.
 ponytail: a page answered between the intent and the send is still sent;
 the seal stays true (an attempt was made). Re-read `acked_at` before the
 send if the second buzz ever matters.
-ponytail: a refused primary waits for PG-2's deadline escalation to the
-backup; nothing here re-sends a refusal.
+ponytail: nothing here re-sends a refusal.
 """
 from __future__ import annotations
 
@@ -151,7 +144,7 @@ def beat(conn, *, tenant_id: str, wire, now=None) -> dict:
     """The organ: the gates, in order, then one delivery pass. Returns
     counts and names only, never a ref or an endpoint.
 
-    ponytail: `now` is accepted for PG-3's reply clock; PG-1 reads only
+    ponytail: `now` is accepted; PG-1 reads only
     the database clock."""
     _connection(conn)
     with conn.cursor() as cur:

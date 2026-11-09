@@ -1934,8 +1934,7 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
           window_at, "calendar_window (the page fires after hours)")
     # ── organ 11: page delivery (PG-1) ── AFTER the page lane, so a page
     # organ 8 wrote on this beat is delivered on this beat. No seam gate at
-    # the organ: `page_delivery.beat` reports the missing SMS seam itself, so
-    # PG-3's window-blind steps can join it without moving this line.
+    # the organ: `page_delivery.beat` reports the missing SMS seam itself.
     from packages.spine import page_delivery  # ponytail: local; the import block is a hot file
     organ("page_delivery",
           lambda: page_delivery.beat(conn, tenant_id=tenant_id,
