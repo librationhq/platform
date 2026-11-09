@@ -29,6 +29,16 @@ THE FAILURE MODES, ENUMERATED BEFORE THE CODE (the testing doctrine):
       reported reached, or its version removed read as anything but v1;
       its producer minting a bundle no tenant checkpoint covers, or one
       for a merged card (W11-W18).
+  F11 (round 5, doors 7647 and 7648 B1) a card-free event rewritten at
+      rest, at the tail or mid-chain, before or after the head moves on,
+      re-signed by the next beat's tenant checkpoint, so the terminal
+      seals over it and both verifiers read GREEN (W19-W21; and
+      `test_terminal_organ.py`'s laundering pin, restored).
+  F12 (round 5, B1's cure) an honest campus refused by that check: card
+      rows from the first seq and no tenant row yet, a first card that
+      gains events after a page, a tenant row whose token fails (W23).
+  F13 (round 5, door 7647 B3) a sealing beat's second tenant signature,
+      the terminal's trailing `_seal`'s, unmeasured or mis-bounded (W22).
 
 Every witness runs BOTH verifiers: `proof/verify.py` in process and the
 standalone `verifier/verify_libration_export.py` as a subprocess, the way a
@@ -867,6 +877,14 @@ class CardFreeEventsOnARealCampus(unittest.TestCase):
 T_W2 = "00000000-0000-4000-8000-000000762702"
 T_STRAY = "00000000-0000-4000-8000-000000762703"
 T_W10 = "00000000-0000-4000-8000-000000762710"
+#: round 5's campuses (W19-W23; minted here, claimed nowhere else)
+T_W19 = "00000000-0000-4000-8000-000000197649"
+T_W20 = "00000000-0000-4000-8000-000000207649"
+T_W21 = "00000000-0000-4000-8000-000000217649"
+T_W22 = "00000000-0000-4000-8000-000000227649"
+T_W23 = "00000000-0000-4000-8000-000000237649"
+#: the chain organ's refusal (`anchor.checkpoint_tenant`), as the beat says it
+REFUSED = "ValueError: the chain no longer matches checkpoint "
 #: W10's witnessed seat: a fictional handle, and migration 0092's sandbox
 #: password, documented there in the open (`test_console_ledger.py`'s PW)
 SEAT, SEAT_PW = "registrar-quill", "meridian-sandbox"
@@ -891,10 +909,50 @@ def _gate_card(conn, tenant):
     return card
 
 
+def _rewrite_at_rest(conn, tenant, seq):
+    """An insider's rewrite of event `seq` IN PLACE (doors 7647 and 7648,
+    B1): one key added to its payload, its canonical bytes re-made by the
+    producer's own `_canonical`, its row hash, every later row's
+    `prev_hash` and `row_hash` and the chain head re-derived, the
+    insert-only trigger disabled and re-enabled `ENABLE ALWAYS` inside one
+    transaction, as `test_terminal_organ.py`'s laundering test does. The
+    chain stays consistent; only the rows already signed can say it
+    changed."""
+    from packages.spine.store.fold import _canonical
+    with conn.transaction(), conn.cursor() as cur:
+        cur.execute("SELECT event_id, canonical_bytes, prev_hash FROM "
+                    "spine.events WHERE tenant_id = %s AND seq >= %s "
+                    "ORDER BY seq", (tenant, seq))
+        rows = cur.fetchall()
+        cur.execute("ALTER TABLE spine.events "
+                    "DISABLE TRIGGER events_insert_only")
+        prev = bytes(rows[0][2] or b"")
+        for i, (event, canonical, _prev) in enumerate(rows):
+            envelope = json.loads(bytes(canonical))
+            if i == 0:
+                envelope["payload"]["rewritten_at_rest"] = True
+            canonical = _canonical(envelope)
+            row_hash = hashlib.sha256(prev + canonical).digest()
+            cur.execute("UPDATE spine.events SET payload = %s, "
+                        "canonical_bytes = %s, prev_hash = %s, "
+                        "row_hash = %s WHERE tenant_id = %s "
+                        "AND event_id = %s",
+                        (json.dumps(envelope["payload"]), canonical,
+                         prev or None, row_hash, tenant, event))
+            prev = row_hash
+        cur.execute("UPDATE spine.chain_state SET head_hash = %s "
+                    "WHERE tenant_id = %s", (prev, tenant))
+        cur.execute("ALTER TABLE spine.events "
+                    "ENABLE ALWAYS TRIGGER events_insert_only")
+
+
 class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
     """W2 (the worker terminal) and W10 (the console route), each through
     the real seams on a campus holding one card-free page by the real
-    writer. Both RED on 029dfb7f1 at `coverage`; GREEN at this head."""
+    writer. Both RED on 029dfb7f1 at `coverage`; GREEN at this head.
+    W19-W23 (round 5, doors 7647 and 7648) drive `worker.beat` with the
+    signer and the pinned CA over a chain rewritten at rest, a sealing
+    beat, and an honest campus."""
 
     @classmethod
     def setUpClass(cls):
@@ -1049,6 +1107,160 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
         self.assertEqual(rc, 0, said)
         for text in (res.detail, out):
             self.assertIn("anchored: tenant chain seq 1..", text)
+
+    # ── round 5 (doors 7647 and 7648): B1's witnesses, B3's, an honest campus
+    def _count(self, tenant):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.checkpoints "
+                        "WHERE tenant_id = %s", (tenant,))
+            return cur.fetchone()[0]
+
+    def _tenant_ranges(self, tenant):
+        """The TENANT's rows, (checkpoint_id, seq_from, seq_to) by seq_to
+        then issue: from the chain's first seq, over the tenant root of
+        the chain as the store holds it, recomputed here."""
+        from packages.spine.store.anchor import tenant_root
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT seq, row_hash FROM spine.events WHERE "
+                        "tenant_id = %s ORDER BY seq", (tenant,))
+            chain = [(s, bytes(h)) for s, h in cur.fetchall()]
+            cur.execute("SELECT checkpoint_id::text, seq_from, seq_to, "
+                        "root_hash FROM spine.checkpoints WHERE tenant_id "
+                        "= %s ORDER BY seq_to, issued_at", (tenant,))
+            return [(k, f, t) for k, f, t, r in cur.fetchall()
+                    if f == chain[0][0] and bytes(r) == tenant_root(
+                        [h for s, h in chain if s <= t])]
+
+    def _rewritten(self, tenant, slug, pages, target, staged_after=False):
+        """W19-W21: a bystander card and a card at the gate, anchored on a
+        beat with the signer and no pinned authority; `pages` card-free
+        pages by the real writer, each on a beat with the signer; then the
+        event at chain position `target` rewritten at rest (and, with
+        `staged_after`, one honest page staged, so the head moves); then
+        ONE beat with the signer and the pinned CA. Nothing may be signed,
+        the beat must say why, and the card holds at `coverage` in both
+        verifiers."""
+        from packages.spine import worker
+        _campus(self.conn, tenant, slug)
+        _card_event(self.conn, tenant, f"n-{slug}")  # the bystander
+        card = _gate_card(self.conn, tenant)
+        for i in range(pages + 1):
+            if i:
+                _card_free_page(self.conn, tenant)
+            out = worker.beat(self.conn, tenant_id=tenant, sign=self.sign)
+            self.assertEqual(out["errors"], {}, out)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT seq FROM spine.events WHERE tenant_id = %s "
+                        "ORDER BY seq", (tenant,))
+            rewritten = [s for (s,) in cur.fetchall()][target]
+        _rewrite_at_rest(self.conn, tenant, rewritten)
+        if staged_after:
+            _card_free_page(self.conn, tenant)
+        before = self._count(tenant)
+        out = worker.beat(self.conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        after = self._count(tenant)
+        path = os.path.join(self.workdir, f"{slug}.json")
+        write_export(path, export_card(self.conn, tenant_id=tenant,
+                                       card_id=card))
+        res, cli, said = TenantCheckpointRules._both(self, None, file=path)
+        said = (f"rows {before} -> {after}; chain {out.get('chain')!r}; "
+                f"errors {out['errors']!r}; terminal "
+                f"{out.get('terminal')!r}; {said}")
+        print(f"\n{slug} — {said}", file=sys.stderr)
+        self.assertEqual(after, before, said)  # nothing at all is signed
+        self.assertEqual(set(out["errors"]), {"chain"}, said)
+        self.assertIn(REFUSED, out["errors"]["chain"], said)
+        self.assertIn("a row already signed", out["errors"]["chain"], said)
+        self.assertEqual(out["terminal"]["resolved"], 0, said)
+        [held] = out["terminal"]["held"]
+        self.assertEqual((held["card_id"], held["layer"]),
+                         (card, "coverage"), said)
+        self.assertEqual(self._base(tenant, card), "resolved_pending_proof")
+        # both verifiers (`_both` asserts they agree), naming the rewrite
+        self.assertEqual(res.failed_layer, "coverage", said)
+        self.assertIn(f"event seq {rewritten} ", res.detail, said)
+        self.assertTrue(cli.startswith(
+            f"RED [coverage]: event seq {rewritten} "), said)
+
+    def test_W19_a_card_free_TAIL_rewritten_at_rest_is_never_re_signed(self):
+        """B1 (7648's P4a): the page at the tail rewritten in place. At
+        434e72f27 the next beat signed a tenant row over the rewritten
+        chain, the terminal resolved the card and both verifiers read
+        GREEN; the chain organ refuses now, and the card holds RED."""
+        self._rewritten(T_W19, "rewrite-tail", pages=1, target=-1)
+
+    def test_W20_a_card_free_event_rewritten_MID_CHAIN_is_never_re_signed(self):
+        """B1 (7648's P4b1): pages at two seqs, the earlier rewritten and
+        every later row re-derived."""
+        self._rewritten(T_W20, "rewrite-mid", pages=2, target=2)
+
+    def test_W21_a_rewrite_then_an_honest_event_is_never_re_signed(self):
+        """B1: as W19, then one honest page staged, so the head the beat
+        signs over has moved past every row: the check still refuses."""
+        self._rewritten(T_W21, "rewrite-then-move", pages=1, target=-1,
+                        staged_after=True)
+
+    def test_W23_an_honest_campus_is_never_refused_and_signs_when_owed(self):
+        """F12, B1's cure on the shapes main writes: the first event is
+        card A's; A is anchored the way main anchors it, with no tenant
+        row (two rows of A's from the first seq, the second over A's
+        events around a page); then beats with the signer across several
+        head moves, A gaining an event after a page, and the newest tenant
+        row's token flipped at rest as W2b flips it. Every beat's errors
+        are `{}`, a tenant row is signed on every beat that owes one, and
+        none on the idle beat."""
+        from packages.spine import worker
+        t = T_W23
+        _campus(self.conn, t, "honest-shapes")
+        a = _card_event(self.conn, t, "n-honest-1")  # the chain's first
+        fold_staging(self.conn, tenant_id=t)
+        checkpoint_card(self.conn, tenant_id=t, card_id=a, sign=self.sign)
+        _card_free_page(self.conn, t)
+        CardFreeEventsOnARealCampus._stage(self, t, a, "notice.approved",
+                                           "n-honest-2")
+        fold_staging(self.conn, tenant_id=t)
+        checkpoint_card(self.conn, tenant_id=t, card_id=a, sign=self.sign)
+        self.assertEqual(self._tenant_ranges(t), [])  # main's shape
+
+        def flip_newest():
+            [newest, *_] = sorted(self._tenant_ranges(t),
+                                  key=lambda r: r[2], reverse=True)
+            with self.conn.transaction(), self.conn.cursor() as cur:
+                cur.execute("SELECT tsa1_ref FROM spine.checkpoints WHERE "
+                            "tenant_id = %s AND checkpoint_id = %s",
+                            (t, newest[0]))
+                der = bytearray(base64.b64decode(cur.fetchone()[0]))
+                der[-1] ^= 0x01  # the signature's last byte, at rest
+                cur.execute("ALTER TABLE spine.checkpoints "
+                            "DISABLE TRIGGER checkpoints_insert_only")
+                cur.execute("UPDATE spine.checkpoints SET tsa1_ref = %s "
+                            "WHERE tenant_id = %s AND checkpoint_id = %s",
+                            (base64.b64encode(der).decode("ascii"), t,
+                             newest[0]))
+                cur.execute("ALTER TABLE spine.checkpoints "
+                            "ENABLE ALWAYS TRIGGER checkpoints_insert_only")
+        steps = (
+            ("landed: A's rows from the first seq, no tenant row", None, 1),
+            ("a page", lambda: _card_free_page(self.conn, t), 1),
+            ("card A again, after the page",
+             lambda: CardFreeEventsOnARealCampus._stage(
+                 self, t, a, "notice.approved", "n-honest-3"), 1),
+            ("a page over a flipped tenant token",
+             lambda: (flip_newest(), _card_free_page(self.conn, t)), 1),
+            ("idle", None, 0))
+        seen, want = [], []
+        for label, before, owed in steps:
+            if before:
+                before()
+            rows = len(self._tenant_ranges(t))
+            out = worker.beat(self.conn, tenant_id=t, sign=self.sign)
+            seen.append((label, out["errors"],
+                         out["chain"].get("tenant_anchored"),
+                         len(self._tenant_ranges(t)) - rows))
+            want.append((label, {}, 1 if owed else None, owed))
+        print(f"\nW23 beats — {seen!r}", file=sys.stderr)
+        self.assertEqual(seen, want)
 
 if __name__ == "__main__":
     unittest.main()

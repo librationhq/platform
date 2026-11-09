@@ -247,14 +247,71 @@ def tenant_root(row_hashes: list[bytes]) -> bytes:
                  for h in row_hashes])
 
 
+def _signed_rows_still_match(cur, tenant_id: str, rows) -> None:
+    """Before a tenant row is signed, the rows ALREADY signed from the
+    chain's first seq must still be over the chain the store holds (round
+    5, doors 7647 and 7648, B1). `rows` is the chain, `(seq, row_hash,
+    card_id)` in seq order. Each such row is a tenant row (its root IS
+    `tenant_root` over first..its seq_to) or the first event's card's own
+    (its root IS that card's Merkle root over its events up to its
+    seq_to). A row that is neither means the chain no longer matches a row
+    already signed: nothing is signed, and the `ValueError` names the row
+    and its range, for `worker._seal` to carry into the beat's
+    `errors["chain"]`. Without it, an event rewritten at rest (the
+    insert-only trigger disabled and re-enabled) was signed over by the
+    next beat, and the terminal sealed a card over it.
+
+    ponytail: newest `seq_to` first, it stops past the first row that IS
+    the tenant root over its range (the rows sharing that seq_to are still
+    read). A row the authority signed proves every event up to its seq_to
+    unchanged since, and every older row from the first seq is over a
+    prefix of that range, so an owed beat recomputes a root two or three
+    times, O(n) each like the read above; reading every row instead costs
+    O(rows x n), and the stored tenant frontier named below makes either
+    O(log n). CEILING, parity with the card route and no further: an actor
+    who can rewrite an event at rest (the insert-only trigger disabled)
+    and can also delete the earlier rows (`checkpoints_insert_only`
+    disabled too) leaves nothing to compare, and the next beat signs; so
+    does one who INSERTs an unsigned row over the rewritten chain's root
+    with a seq_to past every signed row, since the stop then reaches none
+    of them. Both need the rewrite's own trigger power, the second tamper
+    that launders a card today (deleting its leaf makes
+    `_unanchored_cards` re-sign it). A merged card (no product writer
+    today) keeps its events under its own card_id, so its rows still
+    match; a merge or a restore (no restore target is built) that left a
+    row over events the store no longer holds would read here as a
+    rewrite, and refuse."""
+    first, first_card = rows[0][0], rows[0][2]
+    cur.execute("SELECT checkpoint_id::text, seq_to, root_hash FROM "
+                "spine.checkpoints WHERE tenant_id = %s AND seq_from = %s "
+                "ORDER BY seq_to DESC", (tenant_id, first))
+    proven = None
+    for checkpoint_id, seq_to, root in cur.fetchall():
+        if proven is not None and seq_to < proven:
+            break  # over a prefix of a range proven unchanged
+        upto = [(bytes(h), c) for s, h, c in rows if s <= seq_to]
+        if bytes(root) == tenant_root([h for h, _c in upto]):
+            proven = seq_to
+            continue
+        own = [leaf_hash(h) for h, c in upto
+               if first_card is not None and c == first_card]
+        if own and bytes(root) == merkle_root(own):
+            continue  # the first card's own row
+        raise ValueError(
+            f"the chain no longer matches checkpoint {checkpoint_id} over "
+            f"seq {first}..{seq_to}, a row already signed, so no tenant "
+            "checkpoint is signed over it")
+
+
 def checkpoint_tenant(conn, *, tenant_id: str, sign) -> str | None:
     """Checkpoint AND anchor the tenant's chain head in one immutable row of
     `spine.checkpoints` WHEN ONE IS OWED: `tenant_root` over every event
     from the chain's first seq to its head, signed through
     `checkpoint_digest` over that range (D-141), so a card-free event is
     covered by chain continuity plus this checkpoint, never by card
-    membership, and every export of the campus names the checkpoint it is
-    verified as of (ARCHITECTURE.md, the forever-compatibility paragraph).
+    membership, and a version 2 verdict names the newest tenant row it
+    verifies as the checkpoint the export is verified as of, when one
+    verifies (ARCHITECTURE.md, the forever-compatibility paragraph).
     Returns the new checkpoint_id, or None when nothing is owed.
 
     **OWED IS READ FROM THE RECORD: THE HEAD HAS MOVED PAST THE NEWEST ONE**
@@ -263,17 +320,28 @@ def checkpoint_tenant(conn, *, tenant_id: str, sign) -> str | None:
     A tenant checkpoint is owed when the chain is not empty and no row of
     `spine.checkpoints` for the tenant starts at the chain's first seq,
     ends at the chain's head seq, and carries the tenant root recomputed
-    over that range. So a head that has not moved owes nothing, whatever
-    kind of event it is (a card's or a card-free one).
+    over that range. So a chain that has not changed owes nothing, whatever
+    kind of event its head is (a card's or a card-free one); a head that
+    moved owes one, and so does a chain rewritten in place, which the next
+    paragraph refuses to sign.
+
+    **A ROW ALREADY SIGNED MUST STILL MATCH** (round 5, doors 7647 and 7648,
+    B1): when one is owed, and before anything is signed,
+    `_signed_rows_still_match` reads the tenant's rows from the chain's
+    first seq and raises a `ValueError` naming the first that is neither
+    a tenant row nor the first card's own over the chain as the store now
+    holds it. A rewrite at rest raises an alarm and never earns a fresh
+    signature.
 
     The discipline of `checkpoint_card`: the session's tenant asserted
-    first; the signer INJECTED; the events are immutable, so reading and
-    signing BEFORE the write cannot race; the one INSERT is its own
-    transaction. No leaves are stored: the verifier recomputes the root
-    from the bundle's own events. No kind is stored either (0002's table
-    has no such column, and none is needed): what makes a row a tenant
-    checkpoint is that its root IS the tenant root over its range, which
-    the verifier re-derives.
+    first; the signer INJECTED; the events are INSERT-only (ENABLE ALWAYS),
+    so reading and signing BEFORE the write cannot race the product's own
+    writers (a rewrite at rest, which needs that trigger disabled, is the
+    check's to refuse); the one INSERT is its own transaction. No leaves
+    are stored: the verifier recomputes the root from the bundle's own
+    events. No kind is stored either (0002's table has no such column, and
+    none is needed): what makes a row a tenant checkpoint is that its root
+    IS the tenant root over its range, which the verifier re-derives.
 
     ponytail: reads every `row_hash` of the chain once per call (O(n)) and
     recomputes the root over first..head, also on a beat whose head has not
@@ -281,23 +349,24 @@ def checkpoint_tenant(conn, *, tenant_id: str, sign) -> str | None:
     row over the same range; a stored tenant frontier (a migration, root's
     number) makes it O(log n) when a campus's chain makes that matter. A
     row over the root whose token does not verify still counts as written:
-    nothing more is owed until the head moves again, the verifier names it
-    `unverified:` and the card-free events stay uncovered (RED), never a
+    nothing more is owed until the chain changes again, the verifier names
+    it `unverified:` and the card-free events stay uncovered (RED), never a
     false green."""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
-        cur.execute("SELECT seq, row_hash FROM spine.events "
+        cur.execute("SELECT seq, row_hash, card_id FROM spine.events "
                     "WHERE tenant_id = %s ORDER BY seq", (tenant_id,))
         rows = cur.fetchall()
         if not rows:
             return None
-        root = tenant_root([bytes(h) for _seq, h in rows])
+        root = tenant_root([bytes(h) for _seq, h, _card in rows])
         seq_from, seq_to = rows[0][0], rows[-1][0]
         cur.execute("SELECT 1 FROM spine.checkpoints WHERE tenant_id = %s "
                     "AND seq_from = %s AND seq_to = %s AND root_hash = %s",
                     (tenant_id, seq_from, seq_to, root))
         if cur.fetchone() is not None:
             return None  # the head is already under one
+        _signed_rows_still_match(cur, tenant_id, rows)
     # signed OUTSIDE the transaction, as `checkpoint_card` signs
     digest = checkpoint_digest(root, seq_from, seq_to)
     token_b64 = base64.b64encode(sign(make_query(digest))).decode("ascii")

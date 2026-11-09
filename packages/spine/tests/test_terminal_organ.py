@@ -409,7 +409,6 @@ class TheTerminalHolds(unittest.TestCase):
 
         out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
-        self.assertEqual(out["errors"], {})
         self.assertEqual(out["terminal"]["resolved"], 0,
                          "the card resolved over a laundered root")
         [held] = out["terminal"]["held"]
@@ -419,13 +418,20 @@ class TheTerminalHolds(unittest.TestCase):
         self.assertEqual(self._base(conn, tenant, card),
                          "resolved_pending_proof")
         self.assertEqual(self._sealed(conn, tenant), 0)
-        # D11 (round 2): the chain organ signs ONE tenant row over the
-        # chain as the store now holds it, its head having moved; no row
-        # is over the card's laundered root, which is what this guards
-        self.assertEqual(self._checkpoints(conn, tenant), anchored + 1)
-        self.assertEqual(self._tenant_rows(conn, tenant), 1)
+        # The rewrite is in place: the head keeps its seq and changes its
+        # bytes, so the tenant row signed over 1..2 no longer matches the
+        # chain. The chain organ refuses to sign over it (round 5, doors
+        # 7647 and 7648 B1) and says why; NO row of any kind is signed
+        # after the rewrite, which is what this guards
+        self.assertEqual(self._checkpoints(conn, tenant), anchored,
+                         "the terminal signed the laundered root")
+        self.assertEqual(self._tenant_rows(conn, tenant), 0)
         self.assertEqual(self._over(conn, tenant, card), [],
                          "the terminal signed the laundered root")
+        self.assertEqual(set(out["errors"]), {"chain"}, out["errors"])
+        for words in ("ValueError: the chain no longer matches checkpoint ",
+                      " over seq 1..2, a row already signed"):
+            self.assertIn(words, out["errors"]["chain"])
 
     def test_a_HELD_card_is_NOT_RE_ANCHORED_beat_after_beat(self):
         """Door 4470 A3: a card held at the terminal earned a new permanent
