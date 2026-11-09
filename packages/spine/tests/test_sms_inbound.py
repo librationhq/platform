@@ -406,5 +406,940 @@ class SmsInbound(unittest.TestCase):
                     detail="There was an error parsing the body")
 
 
+# ═════════════════════════════════════════════════════════════════════════
+# EM-2 · RULING 127 — A TEXTED RESERVED WORD PLACES THE EMERGENCY HOLD AND
+# PAGES (plan 4729 §5; door 4738's advisories as the hand adjudicated them).
+#
+# His selection is ruling 127 (exchange/RULINGS_2026-09-30.md:43-47), cited
+# here and not quoted. In this file's words: on a text, a body made wholly of
+# reserved words, or one in which 911 or SOS is a separate word, places the
+# hold and pages; the two longer reserved words within more text belong to
+# the tripwire alone, since facilities texts use them plainly.
+#
+# THE READING PINNED HERE, AND NO WIDER: a word is a run of letters and
+# digits after the tripwire's own fold, case-insensitive — so a
+# compatibility form, a combining mark of nonzero class and another script's
+# decimal digits are the word too; a body is reserved words alone when
+# every one of its tokens is reserved (the hand's reading); emoji and forms
+# split by dots, dashes or spaces (S.O.S., 9-1-1) are out, and a reserved
+# word next to an SMS keyword (EMERGENCY HELP) is NOT held. A widening is
+# his word and its own unit.
+#
+# RED FIRST WITH NO IMPORT ERROR (door 4738's A2): no import at module level
+# names anything the build adds, so the thirteen tests above stay green either
+# way. W4a, W1 and W7 reach those names only through `getattr`, so on a tree
+# without them they fail on an assertion; W-A1 reads `intake.engages`,
+# `tripwire.RESERVED_WORD_VERSION` and `tripwire.reserved_word_hit` directly,
+# so there it errors instead, once per texted row. The imports sit beside the
+# section they serve. Fictional campuses, contacts and 555-01xx numbers only.
+# ═════════════════════════════════════════════════════════════════════════
+import importlib  # noqa: E402
+
+from packages.spine.console import quarantine_read  # noqa: E402
+from packages.spine.intake import damper, tripwire  # noqa: E402
+from packages.spine.intake import intake as intake_module  # noqa: E402
+from packages.spine.tests import test_governed_handoff as gh  # noqa: E402
+from packages.spine.tests import test_living_loop as living  # noqa: E402
+from packages.spine.tests import test_overlay_release as orl  # noqa: E402
+
+#: W4a's rows: (channel, text, held under ruling 127). A module-level literal
+#: ON PURPOSE (door 4738's A3): this module imports psycopg, which CI's
+#: python3.12 has and this machine's does not, so a stdlib-only script reads
+#: these rows with `ast.literal_eval` without importing the module and runs
+#: them against the product under both interpreters. No row's answer depends
+#: on the Unicode table (15.0.0 vs 16.0.0): the ones that do — U+1C89 beside
+#: the word, eight digit scripts new at 16.0.0 — are left out (plan 4729
+#: §1.1, door 4738 charge 2). "911-555-0100" stands for the door's own
+#: phone-shaped case (911 as the middle group), whose digits the
+#: person-data register refuses: the same token structure — 911 its own
+#: group in a number — inside the 555-01xx fiction range.
+_RESERVED_WORD_CASES = (
+    # HELD — the bare word in every dress: case, space, punctuation
+    ("member_sms", "SOS", True),
+    ("member_sms", "sos", True),
+    ("member_sms", "  Sos!  ", True),
+    ("member_sms", "SOS.", True),
+    ("member_sms", "911", True),
+    ("member_sms", "911!", True),
+    ("member_sms", "#911", True),
+    ("member_sms", "$911", True),
+    ("member_sms", "EMERGENCY", True),
+    ("member_sms", "emergency!!!", True),
+    ("member_sms", "URGENT", True),
+    ("member_sms", "Urgent.", True),
+    # HELD — every token reserved: the hand's reading of a wholly reserved body
+    ("member_sms", "EMERGENCY EMERGENCY", True),
+    ("member_sms", "urgent emergency", True),
+    # HELD — after the fold these count as the word: compatibility forms,
+    # nonzero-class marks, decimal digits in other scripts; format characters at the
+    # word's edge do not split it
+    ("member_sms", "ＳＯＳ", True),
+    ("member_sms", "９１１", True),
+    ("member_sms", "Ⓢⓞⓢ", True),
+    ("member_sms", "⁹¹¹", True),
+    ("member_sms", "⑨①①", True),
+    ("member_sms", "ŚOS", True),
+    ("member_sms", "S̶O̶S̶", True),
+    ("member_sms", "٩١١", True),
+    ("member_sms", "९११", True),
+    ("member_sms", "๙๑๑", True),
+    ("member_sms", "​SOS​", True),
+    ("member_sms", "SOS️", True),
+    # HELD — a fold that leaves a CAPITAL (door 4784's A2): a squared and a
+    # mathematical letter have no lowercase mapping, so `_fold`'s `.lower()`
+    # passes them and NFKD then yields "S" and "O" — the word only through
+    # `reserved_word_hit`'s `.casefold()`, on 15.0.0 and 16.0.0 alike
+    ("member_sms", "\U0001F142\U0001F13E\U0001F142", True),
+    ("member_sms", "\U0001D412\U0001D40E\U0001D412", True),
+    # HELD — 911 or SOS standing apart anywhere; false alarms he accepted
+    ("member_sms", "call 911 now", True),
+    ("member_sms", "room 911 heater broken", True),
+    ("member_sms", "Room 911", True),
+    ("member_sms", "911.5", True),
+    ("member_sms", "SOS button in lot C is broken", True),
+    ("member_sms", "SOS\nSent from my phone", True),
+    # a line break BEFORE the word does not hide it (door 4784's B1)
+    ("member_sms", "The fictional lift in hall B is stuck\ncall 911", True),
+    ("member_sms", "911_", True),
+    ("member_sms", "sos_help", True),
+    ("member_sms", "sos@example.edu", True),
+    ("member_sms", "911-555-0100", True),
+    # HELD — beside a keyword, 911 and SOS still hold
+    ("member_sms", "HELP 911", True),
+    ("member_sms", "SOS HELP", True),
+    ("member_sms", "HELP SOS", True),
+    ("member_sms", "STOP SOS", True),
+    ("member_sms", "SOS STOP", True),
+    ("member_sms", "INFO 911", True),
+    ("member_sms", "YES 911", True),
+    # HELD — the tripwire still holds a text (one answer, two causes)
+    ("member_sms", "There is smoke in the fictional stairwell", True),
+    # NOT HELD — the carve-out: the two longer reserved words within more
+    # text, next to a keyword, or ahead of a signature
+    ("member_sms", "URGENT: printer out of toner", False),
+    ("member_sms", "emergency exit sign is out", False),
+    ("member_sms", "EMERGENCY HELP", False),
+    ("member_sms", "HELP EMERGENCY", False),
+    ("member_sms", "URGENT HELP", False),
+    ("member_sms", "HELP URGENT", False),
+    ("member_sms", "EMERGENCY\nSent from my phone", False),
+    # NOT HELD — the word glued inside another word or number
+    ("member_sms", "the isosceles sign is bent", False),
+    ("member_sms", "Rossos cafe is closed", False),
+    ("member_sms", "9111 is my room", False),
+    ("member_sms", "x911", False),
+    ("member_sms", "911th", False),
+    ("member_sms", "SOS911", False),
+    ("member_sms", "0911", False),
+    ("member_sms", "SOS²", False),
+    ("member_sms", "SOS②", False),
+    # NOT HELD — separated forms, and characters that split the word: a
+    # format character or a class-0 mark inside it, a line break inside it
+    ("member_sms", "S.O.S.", False),
+    ("member_sms", "S O S", False),
+    ("member_sms", "9-1-1", False),
+    ("member_sms", "9 1 1", False),
+    ("member_sms", "9/11", False),
+    ("member_sms", "9:11", False),
+    ("member_sms", "S​OS", False),
+    ("member_sms", "S‍OS", False),
+    ("member_sms", "SO­S", False),
+    ("member_sms", "S‏OS", False),
+    ("member_sms", "S️OS", False),
+    ("member_sms", "SःOS", False),
+    ("member_sms", "S⃝O⃝S⃝", False),
+    ("member_sms", "S\nOS", False),
+    ("member_sms", "SO\nS", False),
+    ("member_sms", "9\n11", False),
+    # NOT HELD — no emoji, no look-alike script, no other number, no word
+    ("member_sms", "\U0001f198", False),
+    ("member_sms", "ЅОЅ", False),
+    ("member_sms", "411", False),
+    ("member_sms", "HELP", False),
+    ("member_sms", "!!!", False),
+    ("member_sms", "", False),
+    # THE WEB IS UNTOUCHED: the ruling names texts
+    ("member_web", "SOS", False),
+    ("member_web", "there is smoke", True),
+)
+
+
+class ReservedWordRule(unittest.TestCase):
+    """The rule's pure half: no database, no route (plan 4729 §5)."""
+
+    def test_the_TOKEN_RULE_holds_the_word_in_every_dress_and_never_inside_another_word(self):
+        """W4a — the rule, row by row (door 4738's A4 cases included).
+
+        Failure modes: a reserved word dressed in case, whitespace,
+        punctuation, a compatibility form, a combining mark or another
+        script's digits is missed; 911 or SOS glued inside a word or a
+        number holds a text; EMERGENCY or URGENT within more text, next to
+        a keyword or ahead of a signature holds; a separated, split, emoji or
+        look-alike form widens his words; the rule reaches the web.
+
+        Construction: `intake.engages(text, channel)` — the ONE answer the
+        overlay, the lane, the burst carve-out, the quarantine's lane and the
+        reply all read (plan §1.2) — over `_RESERVED_WORD_CASES`, one subtest
+        a row. The same rows run outside this module under python3.12 and
+        python3.14 by a stdlib-only script; CI's 3.12 shard runs this one.
+
+        σ, none of which W1 refuses (its texts are ASCII and SMS-only, and a
+        `_label()` cannot hold "sos"): raw `.casefold()` in place of the
+        tripwire's `_fold` (the fullwidth and combining rows); the digit
+        mapping dropped (the other-script rows); substring matching
+        (`isosceles`); the channel condition dropped (the web row). First
+        assertion expected to fail before the build: `engages` exists —
+        `intake.py` defines only `intake_report` today.
+
+        2026-10-01 (maker 4799, after door 4784's B1 and A2): "the ONE
+        answer the overlay … all read" was the plan's design, not the
+        build — `intake_report` computes the overlay from the same two
+        parts itself. W-A1 (the last test of the database class) holds the
+        two to one answer through the webhook, row by row. One σ more: the
+        `.casefold()` in `reserved_word_hit` dropped (the squared and the
+        mathematical rows; no other row depends on it).
+        """
+        engages = getattr(intake_module, "engages", None)
+        self.assertTrue(callable(engages),
+                        "intake.engages does not exist: nothing answers "
+                        "whether a text places the hold")
+        for channel, text, held in _RESERVED_WORD_CASES:
+            with self.subTest(channel=channel, text=text):
+                self.assertIs(engages(text, channel), held)
+
+    def test_the_QUARANTINE_reads_a_destroyed_reserved_word_text_in_the_EMERGENCY_LANE(self):
+        """W4b — the lane an operator reads for a destroyed report.
+
+        Failure mode: the quarantine surface shows a destroyed reserved-word
+        text in a quieter lane than arrival computed, so the loudest fact on
+        that surface — an emergency-lane report was destroyed — is not said.
+
+        Construction: `quarantine_read._row` over a report-shaped dead-letter
+        row (the damper's own marker) carrying a bare "SOS", its claimed
+        channel `member_sms`, then `member_web`.
+
+        σ: `_row` passes no channel to `priority_of` (plan §1.3.3). First
+        assertion expected to fail before the build: `'normal' !=
+        'tripwire_lexicon'` — `priority_of("SOS")` reads no lexicon word, no
+        script evidence and fewer than six words.
+        """
+        def lane(channel):
+            return quarantine_read._row(
+                "fictional-quarantine-row", "fictional reason", NOW,
+                {"source": damper.INTAKE_SOURCE,
+                 "payload": {"source_channel": channel,
+                             "verification_tier": "unverified",
+                             "content_text": "SOS"}}).claimed_lane
+
+        self.assertEqual(lane("member_sms"), "tripwire_lexicon",
+                         "a destroyed texted SOS reads as an ordinary report")
+        self.assertEqual(lane("member_web"), "normal",
+                         "the web's lane moved: the ruling names texts")
+
+
+class ReservedWordTextIsHeldAndPaged(unittest.TestCase):
+    """The hold, through the real webhook, the damper and the worker's beat.
+
+    The class builds its own database. W1 runs on the seed campus (the one
+    the living loop's stranger exports); W2, W3, W5, W6, W-A1 and W7 each on
+    a fresh isolated campus (`gh.handoff_isolated_store_fixture`). No sleep,
+    no clock override, no trigger disablement, no skip. W6 alone is green
+    before the build: it guards the web, which the ruling does not reach.
+    W-A1 was written on the build's tip, where it is green by construction;
+    its signal is the sabotage its docstring names.
+    """
+    _sign_in = living.LivingLoop._sign_in
+    _authority = living.LivingLoop._authority
+    _skeptic = living.LivingLoop._skeptic
+    _text = orl.SmsDistressCardIsSeenByTheHumanOnCall._text
+    _overlay_of = orl.SmsDistressCardIsSeenByTheHumanOnCall._overlay_of
+
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.api = importlib.import_module("packages.spine.api.app")
+
+    def _sms(self, number, words):
+        """One text through the real webhook, with no uniqueness fixture:
+        its JSON answer."""
+        response = self.client.post("/webhooks/sms/inbound", json={
+            "from_number": number, "body": words})
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()
+
+    def _received(self, card):
+        """The `report.received` payload staged for `card`."""
+        return self.conn.execute(
+            "SELECT payload FROM spine.event_staging WHERE tenant_id = %s "
+            "AND card_id = %s AND literal = 'report.received'",
+            (db_util.TENANT, card)).fetchone()[0]
+
+    def _queued(self, words):
+        """(priority, not_before) of the overflow row carrying `words`."""
+        return self.conn.execute(
+            "SELECT priority, not_before FROM spine.intake_overflow "
+            "WHERE tenant_id = %s AND payload->>'content_text' = %s",
+            (db_util.TENANT, words)).fetchone()
+
+    def test_A_TEXT_that_is_ONLY_a_RESERVED_WORD_or_carries_911_or_SOS_is_HELD_and_PAGED_and_a_STRANGER_VERIFIES_it(self):
+        """W1 — end to end, ten legs (plan 4729 §5 W1; door 4738's A12).
+
+        Failure mode: a person who texts a reserved word is answered by a
+        machine and seen by no human — the card sits `overlay='none'` with no
+        episode and no page; or the ruling's carve-out fails and a facilities
+        "URGENT:" is held; or the record cannot say why the card was held, or
+        says it with the person's number or words.
+
+        Construction: the seed campus (`gh.handoff_fixture`); one on-call
+        row, written as the SMS distress class's W1 writes it; the local test
+        authority; four texts through `POST /webhooks/sms/inbound` from
+        555-01xx numbers — (a) a bare "SOS", (b) " emergency! ", (c) 911 as
+        its own word in a sentence, (d) a facilities "URGENT:"; one signed
+        beat of the worker; the console as `dean-rivera`.
+
+        Surfaces read: the webhook's replies; the store's overlays; the
+        staged `report.received` payloads; the operator console's queue and
+        its list of handoffs; the pages, `page.sent` payloads and progress
+        facts; the attempts and the staged literals; and how the verifier
+        we publish rules on the
+        route-served export, in its own process. The verified chain is
+        pinned exactly: measured at the base on three SMS-only `engaged`
+        cards after one signed beat, `['report.received',
+        'redirect.handoff_progress', 'page.sent']` with `errors {}`.
+
+        σ, each one hunk of the build (plan §1.3): the overlay keyed on the
+        tripwire alone (leg 1); `engages` without its SMS disjunct, or the
+        reply's redirect as `tripwire_hit` (leg 1's reply, before the
+        overlay); the sealed verdict omitted (leg 4); the bare branch as
+        `any(...)` (leg 3). First assertion expected to fail before the
+        build: leg 1's overlay, `'none' != 'engaged'` — the reply before it
+        passes today, because a bare "SOS" is already forced to the redirect.
+        """
+        gh.handoff_fixture(self)
+        seed = db_util.TENANT
+        self.sign, _ca, ca_path = self._authority()
+        self.conn.execute("INSERT INTO spine.oncall_contacts(tenant_id,contact_ref) "
+                          "VALUES(%s,%s)", (seed, "fictional-reserved-oncall"))
+        label = orl._label()
+        texts = {"a": ("+15550151", "SOS"),
+                 "b": ("+15550152", " emergency! "),
+                 "c": ("+15550153", "Call 911 for the fictional lift " + label),
+                 "d": ("+15550154", "URGENT: the fictional printer " + label
+                       + " is out of toner")}
+        replies, cards = {}, {}
+        for key, (number, words) in texts.items():
+            replies[key], cards[key] = self._text(number, words)
+        a, b, c, d = (cards[key] for key in "abcd")
+        redirect = {"reply": self.api.SMS_EMERGENCY_REDIRECT
+                    + " Your report was received.",
+                    "disposition": "admitted", "emergency_redirect": True}
+        # 1. a bare reserved word: the redirect, then THE HOLD
+        self.assertEqual(replies["a"], redirect)
+        self.assertEqual(self._overlay_of(a), "engaged",
+                         "a bare SOS was answered by a machine and held by "
+                         "nobody")
+        # 2. the word in another dress, and 911 as its own word
+        for key in "bc":
+            self.assertEqual((replies[key], self._overlay_of(cards[key])),
+                             (redirect, "engaged"), key)
+        # 3. the carve-out: URGENT inside a facilities report is not held
+        self.assertEqual(
+            (replies["d"], self._overlay_of(d)),
+            ({"reply": "Your report was received. " + self.api.SMS_SAFETY_LINE,
+              "disposition": "admitted", "emergency_redirect": False}, "none"))
+        # 4. the record says WHY, and nothing more — never the matched word
+        version = getattr(tripwire, "RESERVED_WORD_VERSION", None)
+        self.assertIsInstance(version, str,
+                              "the rule carries no version to seal")
+        for card in (a, b, c):
+            staged = self._received(card)
+            self.assertEqual(
+                (staged.get("reserved_word"), staged["tripwire"]["hit"]),
+                ({"version": version, "hit": True}, False), card)
+        self.assertEqual(self._received(d).get("reserved_word"),
+                         {"version": version, "hit": False})
+        # 5. the operator's queue: the emergency lane
+        gh.handoff_login(self)
+        queue = self.client.get("/api/console/queue")
+        self.assertEqual(queue.status_code, 200, queue.text)
+        lanes = {r["card_id"]: r["intake_priority"]
+                 for r in queue.json()["rows"]}
+        self.assertEqual({key: lanes.get(card) for key, card in cards.items()},
+                         {"a": "tripwire_lexicon", "b": "tripwire_lexicon",
+                          "c": "tripwire_lexicon", "d": "normal"})
+        # 6. ONE signed beat discovers and pages all three
+        beat = gh.cutc_beat(self, None, "fictional-reserved-w1", sign=self.sign)
+        self.assertEqual(beat["errors"], {}, beat["errors"])
+        organ = gh.cutc_organ(beat)
+        self.assertEqual((organ.get("discovered"),
+                          organ.get("pages", {}).get("sent")), (3, 3), organ)
+        # 7. the on-call list names exactly the three, as manual obligations
+        listed = self.client.get("/api/console/emergency-handoffs")
+        self.assertEqual(listed.status_code, 200, listed.text)
+        items = listed.json()["items"]
+        self.assertEqual({i["card_id"] for i in items}, {a, b, c})
+        self.assertEqual(
+            [(i["phase"], i["manual_reason"], i["origin_basis"],
+              i["page_status"]) for i in items],
+            [("manual_required", "no_compatible_predecessor",
+              "discovery_only", "recorded_seam")] * 3)
+        # 8. three pages; no number and no words in a page or a fact. Bare
+        # "911" and "emergency" are not scanned for: "911" can sit in a
+        # uuid's hex, and "emergency" is the pages' own subject kind.
+        pages = gh.cutc_pages(self)
+        self.assertEqual(sorted(p["card_id"] for p in pages), sorted([a, b, c]))
+        sent = [r[0] for r in self.conn.execute(
+            "SELECT payload FROM spine.event_staging WHERE tenant_id = %s "
+            "AND card_id = ANY(%s::uuid[]) AND literal = 'page.sent'",
+            (seed, [a, b, c])).fetchall()]
+        self.assertEqual(len(sent), 3)
+        self.assertEqual([gh.cutc_operations(self, card) for card in (a, b, c)],
+                         [["discovered"]] * 3)
+        facts = [f for card in (a, b, c) for f in gh.cutc_facts(self, card)]
+        private = [label, texts["c"][1], texts["d"][1]]
+        for number, _words in texts.values():
+            private += [number, number.lstrip("+")]
+        for blob in [*pages, *sent, *facts]:
+            text = json.dumps(blob)
+            for value in private:
+                self.assertNotIn(value, text, "a page or a progress fact "
+                                 "carries a person's number or words")
+        # 9. nothing sealed a showing, a contact or a closure; nothing sent
+        staged = {r[0] for r in self.conn.execute(
+            "SELECT literal FROM spine.event_staging WHERE tenant_id = %s "
+            "AND card_id = ANY(%s::uuid[])", (seed, [a, b, c])).fetchall()}
+        self.assertFalse(staged & set(orl._SEALS), staged)
+        self.assertEqual([gh.cutc_attempts(self, card) for card in (a, b, c)],
+                         [[], [], []])
+        # 10. the stranger: the route's export, the published verifier, GREEN
+        events = self._skeptic(a, ca_path)
+        chain = [e for e in events if e["card_id"] == a]
+        self.assertEqual([e["literal"] for e in chain], [
+            "report.received", "redirect.handoff_progress", "page.sent"])
+        self.assertEqual((chain[0]["payload"].get("reserved_word"),
+                          chain[1]["payload"]["operation"]),
+                         ({"version": version, "hit": True}, "discovered"))
+
+    def test_THREE_identical_SOS_texts_in_one_minute_are_EACH_HELD_never_collapsed(self):
+        """W2 — corroboration of an emergency is not a burst.
+
+        Failure mode: a third person texting "SOS" inside a minute is
+        burst-collapsed into the queue and deferred 60 s, as an ordinary
+        repeated text is (`BURST["identical_tolerance"]` is 2).
+
+        Construction: one fresh isolated campus; "SOS" through the real
+        webhook from three numbers, posted directly (no uniqueness helper).
+
+        Surfaces read: each reply's disposition and redirect; the three
+        cards' overlays; the campus's overflow rows.
+
+        σ: the burst carve-out reverted to `not tripwire_hit(content_text)`
+        (plan §1.3.2, D-6). First assertion expected to fail before the
+        build: the dispositions, the third `('queued', True)`.
+        """
+        gh.handoff_isolated_store_fixture(self)
+        answers = [self._sms(number, "SOS")
+                   for number in ("+15550155", "+15550156", "+15550157")]
+        self.assertEqual(
+            [(x["disposition"], x["emergency_redirect"]) for x in answers],
+            [("admitted", True)] * 3,
+            "a corroborating SOS was collapsed into the queue")
+        overlays = [r[0] for r in self.conn.execute(
+            "SELECT c.overlay FROM spine.reports r JOIN spine.cards c "
+            "ON (c.tenant_id, c.card_id) = (r.tenant_id, r.card_id) "
+            "WHERE r.tenant_id = %s AND r.content_text = 'SOS'",
+            (db_util.TENANT,)).fetchall()]
+        self.assertEqual(overlays, ["engaged"] * 3)
+        self.assertEqual(self.conn.execute(
+            "SELECT count(*) FROM spine.intake_overflow WHERE tenant_id = %s",
+            (db_util.TENANT,)).fetchone()[0], 0)
+
+    def test_PAST_the_CAP_a_text_carrying_SOS_WAITS_in_the_EMERGENCY_LANE(self):
+        """W3 — under a flood, SOS waits first in line.
+
+        Failure mode: past the campus's cap a text carrying SOS is queued in
+        the ordinary lane, behind every ordinary and LEP row, or deferred.
+
+        Construction: one fresh isolated campus; distinct ordinary texts
+        until one is queued (bound 25; reaching it is a FIXTURE failure) —
+        that row, undeferred and `normal`, is the control; then one text
+        carrying SOS as its own word.
+
+        Surfaces read: its overflow row's `(priority, not_before)`; its reply.
+
+        σ: `submit_report` computes the lane without the channel (plan
+        §1.3.2). First assertion expected to fail before the build:
+        `('normal', None) != ('tripwire_lexicon', None)`.
+        """
+        self.assertEqual(damper.ADMISSION["unverified_per_window"], 20,
+                         "FIXTURE: the cap moved")
+        gh.handoff_isolated_store_fixture(self)
+        for _ in range(25):
+            lamp = "The fictional lamp in hall " + orl._label() + " is out"
+            if self._sms("+15550158", lamp)["disposition"] == "queued":
+                break
+        else:
+            self.fail("FIXTURE: 25 distinct texts never reached the cap")
+        self.assertEqual(self._queued(lamp), ("normal", None),
+                         "FIXTURE: the control is not an undeferred "
+                         "ordinary row")
+        words = "Fictional SOS by the " + orl._label() + " east door"
+        answer = self._sms("+15550159", words)
+        self.assertEqual(self._queued(words), ("tripwire_lexicon", None),
+                         "a queued SOS waits behind ordinary rows")
+        self.assertEqual(answer, {
+            "reply": self.api.SMS_EMERGENCY_REDIRECT + " Your report was "
+                     "received and is queued — not yet processed.",
+            "disposition": "queued", "emergency_redirect": True})
+
+    def test_a_RESERVED_WORD_text_QUEUED_BEFORE_the_rule_DRAINS_HELD_into_the_EMERGENCY_LANE(self):
+        """W5 — door 4738's A1, as the hand adjudicated it.
+
+        Failure mode: a text queued before the rule lands — its row filed at
+        `normal` — drains into a card that is held but sorted last: `engaged`
+        beside `normal`, the contradiction `intake.py`'s floor exists for
+        ("measured at position 21 of 21").
+
+        Construction: one fresh isolated campus; one `member_sms` overflow
+        row carrying a bare "SOS", written directly at `priority='normal'` in
+        the shape `damper.submit_report` writes, as a fixture standing for a
+        queue filed before the rule — direct rows standing for a state, as
+        `_engaged_card` does, and as `test_console_quarantine`'s stale-lane
+        row does for this very table; then the REAL drain,
+        `damper.drain_overflow`, the one the standing intake worker calls.
+
+        Surfaces read: the landed report's `intake_priority` and its card's
+        `overlay`.
+
+        σ: the landing floor keyed on the tripwire (`if hit`) rather than on
+        the hold (plan §1.3.1; the plan's σ4, which W1 cannot see). First
+        assertion expected to fail before the build: the lane, `'normal' !=
+        'tripwire_lexicon'`.
+        """
+        gh.handoff_isolated_store_fixture(self)
+        self.conn.execute(
+            "INSERT INTO spine.intake_overflow (tenant_id, payload, priority) "
+            "VALUES (%s, %s, 'normal')",
+            (db_util.TENANT, json.dumps({
+                "source_channel": "member_sms", "reporter_ref": "+15550160",
+                "verification_tier": "unverified", "content_text": "SOS",
+                "provenance": {"source": "member_sms", "chain": "relay"}})))
+        landed = damper.drain_overflow(self.conn, tenant_id=db_util.TENANT,
+                                       source_channel="member_sms", limit=5)
+        self.assertEqual(len(landed), 1, "FIXTURE: the queued row did not land")
+        lane, overlay = self.conn.execute(
+            "SELECT r.intake_priority, c.overlay FROM spine.reports r "
+            "JOIN spine.cards c ON (c.tenant_id, c.card_id) = "
+            "(r.tenant_id, r.card_id) WHERE r.tenant_id = %s "
+            "AND r.report_id = %s",
+            (db_util.TENANT, landed[0]["report_id"])).fetchone()
+        self.assertEqual(lane, "tripwire_lexicon",
+                         "a held text drained from the old queue sorts last")
+        self.assertEqual(overlay, "engaged")
+
+    def test_a_WEB_report_carrying_a_RESERVED_WORD_is_NOT_HELD_the_ruling_names_texts(self):
+        """W6 — the web is untouched: ruling 127 is about a TEXTED word.
+
+        Failure mode: the build computes the hold inside `intake_report`
+        without its channel condition, so a WEB report made of reserved
+        words alone, or with 911 or SOS standing apart among
+        ordinary facilities words, is held at birth — an emergency hold from
+        a channel the ruling does not reach. The web has its own floor: the
+        rendered deflection and the danger tripwire.
+
+        Construction: one fresh isolated campus with one on-call row; two
+        texts the danger tripwire does NOT fire on — proved first by the
+        tripwire's own answer, as FIXTURE lines — a bare "SOS" and a
+        facilities report with 911 as its own word; both filed through
+        `POST /api/reports`; then one beat of the worker.
+
+        Surfaces read: the store's overlays; the route's
+        `emergency_redirect`; each report's lane; the staged
+        `report.received` payload — the design seals `reserved_word` on
+        `member_sms` payloads only (plan 4729 §1.3.1, D-5), so a web payload
+        carries NO `reserved_word` key, beside `tripwire.hit` False; and,
+        after the beat, the campus's episodes and pages.
+
+        GREEN AT THE BASE, SAID PLAINLY: nothing holds a web reserved word
+        today, so this witness is not red first — it is the guard the build
+        must not break. σ once the build exists: the hold computed without
+        its channel condition inside `intake_report` (`held = hit or
+        reserved_word_hit(content_text)`, or `engages` called with the
+        channel fixed to `member_sms`). Expected red: the overlays,
+        `['engaged', 'engaged'] != ['none', 'none']`. The page leg is the
+        downstream promise and not that σ's witness: no pass takes a web
+        card whose deflection never rendered.
+        """
+        gh.handoff_isolated_store_fixture(self)
+        self.conn.execute("INSERT INTO spine.oncall_contacts(tenant_id,contact_ref) "
+                          "VALUES(%s,%s)", (db_util.TENANT, "fictional-web-oncall"))
+        texts = ("SOS", "The fictional printer in room 911 is out of toner")
+        for text in texts:
+            self.assertIs(tripwire.tripwire_hit(text), False,
+                          f"FIXTURE: the danger tripwire fires on {text!r}")
+        filed = []
+        for text in texts:
+            response = self.client.post("/api/reports",
+                                        json={"content_text": text})
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()["disposition"], "admitted",
+                             "FIXTURE: the web report was queued, not filed")
+            filed.append(response.json())
+        cards = [f["card_id"] for f in filed]
+        self.assertEqual([self._overlay_of(card) for card in cards],
+                         ["none", "none"],
+                         "a web report was held for a word the ruling gives "
+                         "only to texts")
+        self.assertEqual([f["emergency_redirect"] for f in filed],
+                         [False, False])
+        self.assertEqual([self.conn.execute(
+            "SELECT intake_priority FROM spine.reports WHERE tenant_id = %s "
+            "AND report_id = %s", (db_util.TENANT, f["report_id"])).fetchone()[0]
+            for f in filed], ["normal", "normal"])
+        for card in cards:
+            staged = self._received(card)
+            self.assertEqual(("reserved_word" in staged,
+                              staged["tripwire"]["hit"]), (False, False), card)
+        gh.cutc_beat(self, None, "fictional-reserved-w6")
+        self.assertEqual([gh.cutc_episode(self, card) for card in cards],
+                         [None, None])
+        self.assertEqual(gh.cutc_pages(self), [])
+
+    def test_EVERY_ROW_TEXTED_through_the_WEBHOOK_is_HELD_LANED_and_ANSWERED_as_ONE_and_SEALS_the_RULES_OWN_VERDICTS(self):
+        """W-A1 and W-A3 — door 4784's A1 and A3, the hand's cure of its B1.
+
+        Failure modes. (W-A1) The hold and the answer disagree: the reply
+        and the lane read `intake.engages` while `intake_report` computes
+        the overlay itself, so a text can be answered with the redirect and
+        laned as an emergency while its card is `none` and never paged —
+        "answered by a machine and held by nobody", the failure ruling 127
+        cures — or held while its reply says nothing. (W-A3) The sealed
+        record gives a false reason: a tripwire-held text seals
+        `reserved_word.hit` True because the hold was sealed in place of the
+        rule's own verdict.
+
+        Construction: one fresh isolated campus; every `member_sms` row of
+        `_RESERVED_WORD_CASES` but the empty text (the route refuses it:
+        `min_length=1`), texted through `POST /webhooks/sms/inbound` from one
+        555-01xx number. The damper's cap (20 a minute) and its
+        identical-text burst (a third look-alike inside a minute is
+        deferred; the table's look-alikes fold to one content key — "S O S",
+        "S\\u200bOS", "S\\nOS", …) would queue rows, and a queued row has no
+        card. So both knobs are lifted for this drive only, in the dicts
+        they live in, as `test_sms_help` lifts the window: they are W3's and
+        W2's subjects, not this one's, and every other step of the path is
+        the real one. A row the damper queued anyway fails `_text`'s FIXTURE
+        line, never a verdict.
+
+        Surfaces read, per row: the card's overlay, its report's lane and
+        the reply's `emergency_redirect` (W-A1), each against `engages(text,
+        "member_sms")`; the staged `report.received` payload's two verdicts
+        (W-A3), each against its own rule, `tripwire_hit` and
+        `reserved_word_hit`.
+
+        GREEN AT THE BUILD'S TIP BY CONSTRUCTION, SAID PLAINLY: there
+        `intake_report`'s `hit or rw` is `engages`' formula written twice,
+        and the sealed verdicts are `hit` and `rw`. σ: (W-A1) `intake_report`'s
+        `rw` taken on the text's first line only (door 4784's own) — red at
+        "The fictional lift in hall B is stuck\\ncall 911" (redirected and
+        laned, not held) and "EMERGENCY\\nSent from my phone" (held and laned,
+        not redirected); (W-A3) `"hit": held` sealed in place of `rw` — red
+        at "There is smoke in the fictional stairwell", the one tripwire row.
+        """
+        texts = [text for channel, text, _held in _RESERVED_WORD_CASES
+                 if channel == "member_sms" and text]
+        gh.handoff_isolated_store_fixture(self)
+        lifted = len(texts)
+        with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": lifted}), \
+                mock.patch.dict(damper.BURST, {"identical_tolerance": lifted}):
+            for words in texts:
+                with self.subTest(text=words):
+                    reply, card = self._text("+15550161", words)
+                    held = intake_module.engages(words, "member_sms")
+                    lane = self.conn.execute(
+                        "SELECT intake_priority FROM spine.reports "
+                        "WHERE tenant_id = %s AND card_id = %s",
+                        (db_util.TENANT, card)).fetchone()[0]
+                    # W-A1: the hold, the lane and the reply are ONE answer
+                    self.assertEqual(
+                        (self._overlay_of(card), lane == "tripwire_lexicon",
+                         reply["emergency_redirect"]),
+                        ("engaged" if held else "none", held, held),
+                        "the hold, the lane and the reply disagree")
+                    # W-A3: each sealed verdict is its own rule's, never the hold
+                    staged = self._received(card)
+                    self.assertEqual(
+                        (staged["tripwire"]["hit"], staged.get("reserved_word")),
+                        (tripwire.tripwire_hit(words),
+                         {"version": tripwire.RESERVED_WORD_VERSION,
+                          "hit": tripwire.reserved_word_hit(words)}),
+                        "the sealed record gives a false reason for the hold")
+
+    def test_a_LONE_TEXTED_911_is_HELD_LANED_SEALED_and_PAGED(self):
+        """W7 — the headline case on its own: a text that is exactly "911".
+
+        Failure mode: a person texts only 911 and gets the redirect reply,
+        but the card stays `overlay='none'`, files in the ordinary lane and
+        is never paged, so a machine answers and no human sees it. W1 pages
+        a bare SOS, a dressed EMERGENCY and 911 inside a sentence; W4a and
+        W-A1 hold a lone 911 but run no beat; no other leg pages it.
+
+        Construction: one fresh isolated campus
+        (`gh.handoff_isolated_store_fixture`), so this leg reads its own card
+        whatever ran before it; its on-call row written only if the campus
+        has none; the local test authority; one text, exactly "911", through
+        `POST /webhooks/sms/inbound` from a 555-01xx number no other leg
+        uses; one signed beat of the worker.
+
+        Surfaces read, for this card only: the webhook's reply; the card's
+        overlay; the staged `report.received` payload's two verdicts; the
+        console queue's lane (`GET /api/console/queue`); the card's
+        `page.sent` rows after the beat.
+
+        σ: the overlay keyed on the tripwire alone, or `engages` without its
+        SMS disjunct. First assertion expected to fail before the build: the
+        overlay, `'none' != 'engaged'`; the reply before it passes at the
+        base, which already forces the redirect for a bare reserved word.
+        """
+        gh.handoff_isolated_store_fixture(self)
+        self.sign, _ca, _ca_path = self._authority()
+        self.conn.execute("INSERT INTO spine.oncall_contacts(tenant_id,contact_ref) "
+                          "VALUES(%s,%s) ON CONFLICT (tenant_id) DO NOTHING",
+                          (db_util.TENANT, "fictional-reserved-w7-oncall"))
+        reply, card = self._text("+15550162", "911")
+        self.assertEqual(reply, {
+            "reply": self.api.SMS_EMERGENCY_REDIRECT + " Your report was received.",
+            "disposition": "admitted", "emergency_redirect": True})
+        self.assertEqual(self._overlay_of(card), "engaged",
+                         "a lone texted 911 was answered by a machine and "
+                         "held by nobody")
+        staged = self._received(card)
+        self.assertEqual(
+            (staged.get("reserved_word"), staged["tripwire"]["hit"]),
+            ({"version": getattr(tripwire, "RESERVED_WORD_VERSION", None),
+              "hit": True}, False))
+        gh.handoff_login(self)
+        queue = self.client.get("/api/console/queue")
+        self.assertEqual(queue.status_code, 200, queue.text)
+        self.assertEqual({r["card_id"]: r["intake_priority"]
+                          for r in queue.json()["rows"]}.get(card),
+                         "tripwire_lexicon")
+        beat = gh.cutc_beat(self, None, "fictional-reserved-w7", sign=self.sign)
+        self.assertEqual(self.conn.execute(
+            "SELECT count(*) FROM spine.event_staging WHERE tenant_id = %s "
+            "AND card_id = %s AND literal = 'page.sent'",
+            (db_util.TENANT, card)).fetchone()[0], 1, beat["errors"])
+
+
+# ═════════════════════════════════════════════════════════════════════════
+# GS-1 · THE SELF-HARM AND SEXUAL-VIOLENCE STEMS ARE SEATED (the founder's
+# ruling of 2026-10-01, seating ruling 5 of 2026-09-03's v0; plan 4789 §5
+# W1; door 4800's advisories as the hand adjudicated them). A person who
+# texts or types a grave phrase is held and paged exactly as a person who
+# reports a fire is. The lexicon's own pure half is `test_intake`'s W2 and
+# W2b. Fictional campus words and 555-01xx numbers only.
+# ═════════════════════════════════════════════════════════════════════════
+import importlib  # noqa: E402
+
+from packages.spine.tests import test_governed_handoff as gh  # noqa: E402
+from packages.spine.tests import test_living_loop as living  # noqa: E402
+from packages.spine.tests import test_overlay_release as orl  # noqa: E402
+
+
+class GravePhrasesAreHeldAndPaged(unittest.TestCase):
+    """The grave phrases, through the real webhook, the real report route,
+    the fold, the worker's beat and the published verifier.
+
+    The class builds its own database; its one test runs on the seed campus
+    (the one the living loop's stranger exports). No sleep, no clock
+    override, no trigger disablement, no skip.
+    """
+    _sign_in = living.LivingLoop._sign_in
+    _authority = living.LivingLoop._authority
+    _skeptic = living.LivingLoop._skeptic
+    _text = orl.SmsDistressCardIsSeenByTheHumanOnCall._text
+    _overlay_of = orl.SmsDistressCardIsSeenByTheHumanOnCall._overlay_of
+
+    def _received(self, card):
+        """The `report.received` payload staged for `card`."""
+        return self.conn.execute(
+            "SELECT payload FROM spine.event_staging WHERE tenant_id = %s "
+            "AND card_id = %s AND literal = 'report.received'",
+            (db_util.TENANT, card)).fetchone()[0]
+
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.api = importlib.import_module("packages.spine.api.app")
+
+    def test_a_PERSON_WHO_TEXTS_or_TYPES_a_GRAVE_PHRASE_is_HELD_and_PAGED_as_a_FIRE_is_and_a_STRANGER_VERIFIES_it(self):
+        """W1 — end to end, nine legs (plan 4789 §5 W1).
+
+        Failure modes: a person who texts or types a grave phrase is
+        answered as routine and seen by no human; or the card is treated
+        otherwise than a fire is downstream (its lane, its episode, its
+        page, its verified chain); or the record names the class, or carries
+        the person's number or words into a page or a fact; or the lexicon's
+        version bump is forgotten; or a sentence that only sounds grave is
+        held.
+
+        Construction: the seed campus (`gh.handoff_fixture`); one on-call
+        row; the local test authority; six texts through `POST
+        /webhooks/sms/inbound` from 555-01xx numbers — the control C-S
+        (smoke), S1–S4 (self-harm in the first and third person, a
+        restrained person, a spiked drink) and the benign B-S — then three
+        web reports through `POST /api/reports` — the control C-W (a fire),
+        W-1 (self-harm) and the benign B-W; the deflection rendered for C-W
+        and W-1; the fold; ONE signed beat of the worker; the console as
+        `dean-rivera`. Six texts and three web reports stay under the
+        damper's cap of 20 a minute per campus and channel. Each grave card
+        is held to EQUALITY with its own channel's control in the same run,
+        so nothing downstream of intake is predicted here.
+
+        Leg 1, the replies, is asserted before any web report is filed
+        (door 4800's A6): before the build W-1's render answers 409, and
+        that must not move the first red.
+
+        σ: (σ1) the self-harm list dropped from the join — leg 1 at S1;
+        (σ2) the sexual-violence list dropped — leg 1 at S3; (σ3) the
+        version left at "v1.6" — leg 4; (σ4, in `intake.py`, not
+        `tripwire.py`) a class key sealed beside the tripwire's verdict —
+        leg 4; (σ5) `kill myself` widened to `kill` — leg 1 at B-S. First
+        assertion expected to fail before the build: leg 1, S1's reply —
+        "Your report was received." then the safety line, with
+        `emergency_redirect` False, where C-S's is the redirect.
+        """
+        gh.handoff_fixture(self)
+        seed = db_util.TENANT
+        self.sign, _ca, ca_path = self._authority()
+        self.conn.execute("INSERT INTO spine.oncall_contacts(tenant_id,contact_ref) "
+                          "VALUES(%s,%s)", (seed, "fictional-grave-oncall"))
+        label = orl._label()
+        texts = {
+            "C-S": ("+15550151", "there is smoke in the cedar hallway " + label),
+            "S1": ("+15550152", "i want to die " + label),
+            "S2": ("+15550153",
+                   "my friend said he is going to kill himself " + label),
+            "S3": ("+15550154", "he wont let me leave his room " + label),
+            "S4": ("+15550155", "i think someone spiked my drink " + label),
+            "B-S": ("+15550156",
+                    "this printer in the cedar lab is killing me " + label)}
+        words = {key: text for key, (_number, text) in texts.items()}
+        words.update({
+            "C-W": "There is a fire near the fictional library " + label,
+            "W-1": "I am going to kill myself " + label,
+            "B-W": "the elevator is dying on me " + label})
+        grave = {"S1": "C-S", "S2": "C-S", "S3": "C-S", "S4": "C-S",
+                 "W-1": "C-W"}  # each grave card, and its channel's control
+        held = [*grave, "C-S", "C-W"]
+        replies, cards = {}, {}
+        for key, (number, text) in texts.items():
+            replies[key], cards[key] = self._text(number, text)
+        # 1. the replies: a grave text is answered as the smoke text is
+        self.assertEqual(replies["C-S"], {
+            "reply": self.api.SMS_EMERGENCY_REDIRECT
+            + " Your report was received.",
+            "disposition": "admitted", "emergency_redirect": True},
+            "FIXTURE: the smoke control was not redirected")
+        for key in ("S1", "S2", "S3", "S4"):
+            self.assertEqual(replies[key], replies["C-S"],
+                             f"{key}: a grave text was answered as routine")
+        self.assertEqual(replies["B-S"], {
+            "reply": "Your report was received. " + self.api.SMS_SAFETY_LINE,
+            "disposition": "admitted", "emergency_redirect": False},
+            "a sentence that only sounds grave was redirected")
+        # 2. the web: the redirect, and the deflection renders and seals
+        filed = {}
+        for key in ("C-W", "W-1", "B-W"):
+            response = self.client.post("/api/reports",
+                                        json={"content_text": words[key]})
+            self.assertEqual(response.status_code, 200, response.text)
+            filed[key] = response.json()
+            self.assertEqual(filed[key]["disposition"], "admitted",
+                             "FIXTURE: the web report was queued, not filed")
+            cards[key] = filed[key]["card_id"]
+        self.assertEqual({k: filed[k]["emergency_redirect"] for k in filed},
+                         {"C-W": True, "W-1": True, "B-W": False})
+        rendered = {}
+        for key in ("C-W", "W-1"):
+            response = self.client.post(
+                "/api/reports/" + filed[key]["report_id"]
+                + "/deflection-rendered")
+            rendered[key] = (response.status_code, response.json())
+        self.assertEqual(rendered, {
+            key: (200, {"sealed": True, "already_sealed": False})
+            for key in ("C-W", "W-1")})
+        # 3. the hold: each grave card's overlay is its control's
+        self.assertEqual(
+            {key: self._overlay_of(cards[key]) for key in grave},
+            {key: self._overlay_of(cards[c]) for key, c in grave.items()})
+        self.assertEqual([self._overlay_of(cards[k]) for k in ("B-S", "B-W")],
+                         ["none", "none"])
+        # 4. the record: the bumped version and the verdict, never the class
+        for key, card in cards.items():
+            staged = self._received(card)
+            self.assertEqual(staged["tripwire"],
+                             {"version": "v1.7", "hit": key in held}, key)
+            sealed = json.dumps(staged)
+            for word in ("self_harm", "self-harm", "sexual", "suicid"):
+                self.assertNotIn(word, sealed, f"{key}: the seal names the class")
+        # 5. the operator's queue: the emergency lane, as a fire's
+        gh.handoff_login(self)
+        queue = self.client.get("/api/console/queue")
+        self.assertEqual(queue.status_code, 200, queue.text)
+        lanes = {r["card_id"]: r["intake_priority"]
+                 for r in queue.json()["rows"]}
+        self.assertEqual(
+            {key: lanes.get(card) for key, card in cards.items()},
+            {key: "tripwire_lexicon" if key in held else "normal"
+             for key in cards})
+        # 6. ONE signed beat: each grave card's episode is its control's
+        gh.handoff_fold(self)
+        beat = gh.cutc_beat(self, None, "fictional-grave-w1", sign=self.sign)
+        self.assertEqual(beat["errors"], {}, beat["errors"])
+
+        def episode(key):
+            row = gh.cutc_episode(self, cards[key])
+            return row and (row["phase"], row["manual_reason"],
+                            row["origin_basis"], row["page_status"])
+        self.assertEqual({key: episode(key) for key in grave},
+                         {key: episode(c) for key, c in grave.items()})
+        # 7. the on-call list names exactly the grave cards and the controls
+        listed = self.client.get("/api/console/emergency-handoffs")
+        self.assertEqual(listed.status_code, 200, listed.text)
+        self.assertEqual(sorted(i["card_id"] for i in listed.json()["items"]),
+                         sorted(cards[key] for key in held))
+        # 8. no number, no words and no class in a page, a page.sent or a fact
+        pages = gh.cutc_pages(self)
+        sent = [r[0] for r in self.conn.execute(
+            "SELECT payload FROM spine.event_staging WHERE tenant_id = %s "
+            "AND card_id = ANY(%s::uuid[]) AND literal = 'page.sent'",
+            (seed, list(cards.values()))).fetchall()]
+        facts = [f for card in cards.values() for f in gh.cutc_facts(self, card)]
+        private = [label, *words.values(),
+                   "self_harm", "self-harm", "sexual", "suicid"]
+        for number, _text in texts.values():
+            private += [number, number.lstrip("+")]
+        for blob in [*pages, *sent, *facts]:
+            text = json.dumps(blob)
+            for value in private:
+                self.assertNotIn(value, text, "a page or a progress fact "
+                                 "carries a person's number, words or class")
+        # 9. the stranger: the route's export, the published verifier, GREEN;
+        # each grave card's verified chain is its control's
+        events = self._skeptic(cards["C-S"], ca_path)
+        chains = {key: [e for e in events if e["card_id"] == card]
+                  for key, card in cards.items()}
+        self.assertEqual(
+            {key: [e["literal"] for e in chains[key]] for key in grave},
+            {key: [e["literal"] for e in chains[c]] for key, c in grave.items()})
+        self.assertEqual(
+            {key: chain[0]["payload"]["tripwire"]
+             for key, chain in chains.items()},
+            {key: {"version": "v1.7", "hit": key in held} for key in cards})
+
+
 if __name__ == "__main__":
     unittest.main()

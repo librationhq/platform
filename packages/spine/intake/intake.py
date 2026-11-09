@@ -7,7 +7,8 @@
 from datetime import datetime, timezone
 from typing import Any
 
-from packages.spine.intake.tripwire import TRIPWIRE_VERSION, tripwire_hit
+from packages.spine.intake.tripwire import (
+    RESERVED_WORD_VERSION, TRIPWIRE_VERSION, reserved_word_hit, tripwire_hit)
 from packages.spine.reasons import has_visible_character
 from packages.spine.store.envelope import content_commitment, ensure_envelope
 
@@ -31,6 +32,35 @@ _ALLOWED_TIERS = {
 #: `damper` and the §5.1a(iv) triage floor both read it from here,
 #: so one definition keeps every lane agreed about who it protects.
 PRIORITY_ORDER = ("tripwire_lexicon", "lep_low_confidence", "normal")
+
+#: The one channel ruling 127 reaches: a text. The web has its own floor
+#: (the rendered deflection and the tripwire).
+RESERVED_WORD_CHANNEL = "member_sms"
+
+
+def _verdicts(content_text: str | None,
+              source_channel: str | None) -> tuple[bool, bool]:
+    """(the tripwire's verdict, the reserved word's) — the ONE place both
+    are read (door 4784's B1). `intake_report`'s hold, lane floor and two
+    sealed verdicts read this pair; `engages`, and through it the damper's
+    lane and carve-out, the quarantine's lane and the SMS reply, read it
+    too. So, given the same text and channel, none of them can judge it
+    differently from the hold; a caller that passes no channel reads the
+    web's answer (`damper.priority_of`'s docstring names that cost)."""
+    if not content_text:
+        return False, False
+    return (tripwire_hit(content_text),
+            source_channel == RESERVED_WORD_CHANNEL
+            and reserved_word_hit(content_text))
+
+
+def engages(content_text: str | None, source_channel: str | None) -> bool:
+    """Whether intake places §5.8's hold: the danger tripwire, or — on a
+    text only — a reserved word (ruling 127). The answer the damper's
+    lane and burst carve-out, the quarantine's lane and the SMS reply
+    read; `intake_report` holds on exactly this, from the same
+    `_verdicts` pair, which it also seals."""
+    return any(_verdicts(content_text, source_channel))
 
 
 def intake_report(conn, *, tenant_id: str, source_channel: str,
@@ -109,8 +139,12 @@ def intake_report(conn, *, tenant_id: str, source_channel: str,
     provenance.setdefault(
         "time", (arrived_at or datetime.now(timezone.utc)).isoformat())
 
-    hit = tripwire_hit(content_text) if content_text else False
-    overlay = "engaged" if hit else "none"
+    # Ruling 127: on a text, a reserved word places the same hold. The two
+    # verdicts come from `_verdicts`, the pair `engages` reads, so the hold
+    # cannot disagree with the lane or the reply (door 4784's B1).
+    hit, rw = _verdicts(content_text, source_channel)
+    held = hit or rw
+    overlay = "engaged" if held else "none"
     # THE TIER MAY NEVER CONTRADICT THE TRIPWIRE, and a door proved it
     # could. The drain re-admits with the tier the queue row was given
     # — computed under the lexicon of the moment it was QUEUED — and
@@ -128,7 +162,11 @@ def intake_report(conn, *, tenant_id: str, source_channel: str,
     # a real member's emergency report down the poison branch; the
     # lexicon only ever grows, so the newer answer is the safer one and
     # the older tier was never a judgment about safety at all.
-    if hit and intake_priority != "tripwire_lexicon":
+    # 2026-09-30 (ruling 127, EM-2): the floor keys on the HOLD — the
+    # tripwire or, on a text, a reserved word — so a text queued `normal`
+    # before the rule landed drains into the emergency lane beside its
+    # `engaged` overlay, never last (witnessed: `test_sms_inbound` W5).
+    if held and intake_priority != "tripwire_lexicon":
         intake_priority = "tripwire_lexicon"
     payload = {
         "channel": source_channel,
@@ -140,6 +178,11 @@ def intake_report(conn, *, tenant_id: str, source_channel: str,
         # columns ("actor is never nullable" — §5.7 store physics).
         "_actor": {"type": "human", "ref": reporter_ref or "anonymous"},
     }
+    if source_channel == RESERVED_WORD_CHANNEL:
+        # Why a text was held, as the tripwire's verdict is sealed: a
+        # version and a boolean, never the word.
+        payload["reserved_word"] = {"version": RESERVED_WORD_VERSION,
+                                    "hit": rw}
 
     import json
     with conn.transaction():
