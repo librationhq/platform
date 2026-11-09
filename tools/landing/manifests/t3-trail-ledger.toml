@@ -11,25 +11,33 @@
 # Finishing maker 7254 then added three commits. The first re-words the acts of rows 9 and 14 of the trail, which moves
 # the captured date of rows 9-31 and the chained hash of rows 10-31, as the trail's header rules. The second adds row 32
 # and makes the register entry's count of late rows count it. The third changes this manifest.
+# Finishing maker 7271 then added two commits. The first re-words the act of row 9 of the trail, which moves the chained
+# hash of rows 10-32 as the trail's header rules, and no captured date, since it was written on the date those rows hold.
+# The second changes this manifest.
 #
 # Who read what. Maker 7210's commit is the head this branch replays, and precheck 7215 and doors 7221 and 7222 read it. Each
 # earlier report made or read an older head. No precheck read this branch's head: the signing door, the gate and CI judge it.
-# The doors that read the head this branch replays did not read the bytes the finishing maker's commits change.
-# Prep maker 7249's report made the replay and this manifest's first form, and maker 7254's made the commits after them.
+# The doors that read the head this branch replays did not read the bytes the finishing makers' commits change.
+# Signing door 7266 read the head maker 7254's commits made, and its report ends REFUSED. No door read the bytes the last
+# finishing maker's commits change: the signing door judges them.
+# Prep maker 7249's report made the replay and this manifest's first form, maker 7254's made the three commits after
+# them, and maker 7271's the two after those.
 #
 # The signing door: a banner door that reads the dry run's PACKAGE line, its report named
-# DOOR-T3-TRAIL-LEDGER-banner[-rN]-NNNN.md, whose text names the final maker's save by that save's file name. `signing_door`
-# is absent at dry and named before `run`.
+# DOOR-T3-TRAIL-LEDGER-banner[-rN]-NNNN.md by the rule below, whose text names the final maker's save by that save's file
+# name. `signing_door` is absent at dry and named before `run`.
 #
-# The final maker: the report of finishing maker 7254, saved by the hand after this commit, so its sha256 is pinned at the
+# The final maker: the report of finishing maker 7271, saved by the hand after this commit, so its sha256 is pinned at the
 # dry run.
 # Every save opens with the line "*Saved verbatim from the report of <role> <N> on T3-TRAIL-LEDGER; nothing below this line
 # is added or removed.*", then one empty line, then the report's bytes unchanged. In the table below a save's `-rN-` is the
-# round of work whose head it made or read, and the first round's has none, except that `prep` marks this landing's prep
-# and `prep-r2` its finishing maker. A door's save opens with DOOR- and a maker's with M-, and a precheck is saved as a door.
+# round of work whose head it made or read, and the first round's has none, except that `prep` marks this landing's prep,
+# `prep-r2` and `prep-r3` its finishing makers, and a banner door's `-rN-` counts the banner doors that have read this
+# branch, the first with none. A door's save opens with DOOR- and a maker's with M-, and a precheck is saved as a door.
 #
-# The lane names the reports whose carried bytes the ruling-241 screen, read at this unit's base, reads with no new run in
-# file mode, with no home or temporary path and a passing person-data guard. Each report under not_carried gives its own
+# The lane names the reports whose carried bytes the ruling-241 screen, read at this unit's base and over the founder files
+# as they stood when this manifest was last edited, reads with no new run in file mode, with no home or temporary path and
+# a passing person-data guard. Each report under not_carried gives its own
 # reason. A report is kept back for what its bytes hold, never for its verdict. Maker 7107 wrote no report, and maker 7114's
 # report audits its commits.
 #
@@ -40,13 +48,13 @@
 # contents of a file, and the list holds the first. Row 32 names ruling 325. Ruling 28 of 2026-09-13 stands in the added
 # words too, and it cannot be listed: its record, exchange/STANDING_AUTHORITY.md:68, has a heading form the engine does
 # not read, and the number on a rulings file's heading the engine does read belongs to another ruling.
-# [substance].what_it_is names it by its date alone.
+# [substance].what_it_is names it by its date and subject alone.
 #
 # The basis is `unattended`: see [basis].gloss.
 
 [unit]
 id = "T3-TRAIL-LEDGER"
-title = "the T3 trail moves into the repository, chained and append-only, and check 6 refuses, within its ceilings, a governed change with no row; a precheck and two doors read the head this branch replays, and no precheck read this branch's head; the finishing maker re-words two of the trail's rows and adds a thirty-second, bytes those doors did not read"
+title = "the T3 trail moves into the repository, chained and append-only, and check 6 refuses, within its ceilings, a governed change with no row; a precheck and two doors read the head this branch replays, and no precheck read this branch's head; the finishing makers re-word two of the trail's rows and add a thirty-second, bytes those doors did not read"
 branch = "claude/t3-prep-7249"
 tip = "self"
 base = "2f2f1ef9f1f56589470fb041146738baefaf373d"
@@ -144,7 +152,7 @@ what = "the screen the unit's makers and doors ran over its prose and messages"
 [records]
 door_tag = "T3-TRAIL-LEDGER"
 globs = ["exchange/session-2026-10-11-claude/*-T3-TRAIL-LEDGER-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-T3-TRAIL-LEDGER-prep-r2-7254-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-T3-TRAIL-LEDGER-prep-r3-7271-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-T3-TRAIL-LEDGER-ordinary-r2-7039.md", sha256 = "3a25a40b1471c27d43306dc9cb3529ce4fb258f6b22ea4d1f92b0b8d8cb16379", last = "REFUSED"},
   {path = "exchange/session-2026-10-11-claude/M-T3-TRAIL-LEDGER-r4-7075-report.md", sha256 = "f203af82713505157722df0bedcdb8eab75da4a19412b351b5fc0380beb0696c"},
@@ -156,6 +164,8 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/M-T3-TRAIL-LEDGER-r8-7203-report.md", sha256 = "36b2d2c3fe52c096db0387dd3f47c9b06a2aab60ad22b30a222ab3b68798ae64"},
   {path = "exchange/session-2026-10-11-claude/DOOR-T3-TRAIL-LEDGER-bypass-r8-7222.md", sha256 = "af3b19e8fbeeb458d7853e662d1151c979c9ca14e901d7b55b5181f35a91ea81", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/M-T3-TRAIL-LEDGER-prep-7249-report.md", sha256 = "8c5dc3e1702eebb5ec3e1d53baedf3014887f29cc28b6858975b0794deb17a7c"},
+  {path = "exchange/session-2026-10-11-claude/M-T3-TRAIL-LEDGER-prep-r2-7254-report.md", sha256 = "e7772f8201b876d8354146de5c1e2ae5332a802defde732b505c9bd57bcac139"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-T3-TRAIL-LEDGER-banner-7266.md", sha256 = "f9c1207ab2415cd0d3f3610f35ced3e0989fee00f1737e1cec2fb5321afd381f", last = "REFUSED"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/M-T3-TRAIL-LEDGER-7026-report.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
@@ -187,7 +197,7 @@ what_it_is = '''
 `exchange/T3_TRAIL.md` is the T3 trail, a header and rows each chained by its hash to the row before, and `evals/t3_trail.py` is its verifier, standard library only. `evals/check_landing.py` gains check 6: the trail's bytes at the base must be a byte-exact prefix of its bytes at the head, the trail may not be deleted, the chain must verify at the head, and a range whose diff touches a governed path must add at least one row. `run()` also refuses, before any check runs, a range whose tree at either end lists one path twice. The register entry names the governed set, who can cause each refusal and the ceilings all of this stands within.
 The precheck and the two doors saved as `DOOR-T3-TRAIL-LEDGER-precheck-r8-7215.md`, `DOOR-T3-TRAIL-LEDGER-ordinary-r8-7221.md` and `DOOR-T3-TRAIL-LEDGER-bypass-r8-7222.md` read the head "efdf3efad", which this branch replays; the maker whose commit that head is made it, and each earlier report made or read an older head. No precheck read this branch's head: the signing door, the gate and CI judge it. The register entry's line on doors states its rule of the landing head, and this paragraph says who read what on this landing.
 This branch then re-words the acts of rows nine and fourteen of the trail, which moves the captured date of rows nine to thirty-one and the chained hash of rows ten to thirty-one, by the trail's own rule, and adds a thirty-second row, for a ruling appended to a governed rulings file, which the register entry's count of late rows counts. The doors that read the head this branch replays did not read those bytes: the signing door judges them. The rows end at the thirty-second, so an act after that row's is not among them.
-The unit's words also rest on a ruling of the thirteenth of September on what a refusal and a could-not-judge are, recorded in `exchange/STANDING_AUTHORITY.md` under a heading the engine does not read as a ruling; it stands outside the generated list of the law, and the manifest's header comment names it.
+The unit's words also rest on a ruling of the thirteenth of September on what a refusal and a could-not-judge are, recorded under a heading the engine does not read as a ruling; it stands outside the generated list of the law, and the manifest's header comment names it.
 '''
 what_it_does_not_do = '''
 - check 6 proves that a row was added, not that the row describes the change: the doors and the records door judge what a row says;
@@ -421,3 +431,57 @@ door = 7222
 round = 8
 id = "A7 and A8"
 disposition = "noted: that door reads the first as true as measured, and the second gives its numbers for older advisories; nothing here asks a byte"
+
+[[decisions]]
+door = 7266
+round = 1
+id = "A1"
+disposition = "noted: the trail row it reads keeps its bytes here, and the signing door judges it"
+
+[[decisions]]
+door = 7266
+round = 1
+id = "A2"
+disposition = "left with the hand: that row's act keeps its bytes here"
+
+[[decisions]]
+door = 7266
+round = 1
+id = "A3"
+disposition = "left with the hand: the words cure it names is a code literal and a register line, and neither moves here"
+
+[[decisions]]
+door = 7266
+round = 1
+id = "A4 and A5"
+disposition = "left with the hand: text the engine and the bridge write, which no byte here moves"
+
+[[decisions]]
+door = 7266
+round = 1
+id = "A6"
+disposition = "noted: ids inside the saved reports' own words, which stand as their writers wrote them"
+
+[[decisions]]
+door = 7266
+round = 1
+id = "A7"
+disposition = "left with the hand: the two branches it names are the hand's to keep"
+
+[[decisions]]
+door = 7266
+round = 1
+id = "A8"
+disposition = "left with the hand: a test comment outside the unit's paths, and no byte of it moves here"
+
+[[decisions]]
+door = 7266
+round = 1
+id = "A9"
+disposition = "taken up by the hand: the header comment says which founder files the placement screen read"
+
+[[decisions]]
+door = 7266
+round = 1
+id = "A10"
+disposition = "taken up by the hand: that report's save opens with the one line the header comment gives, as each save the manifest names does"
