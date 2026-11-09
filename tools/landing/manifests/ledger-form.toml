@@ -10,7 +10,8 @@
 # for one sentence of the engine test module's docstring and for the close of the catalogue map's count line. Maker
 # 7269's commit follows that one: it re-words the register entry's Revert bullet and the italic line under the entry's
 # heading, and in this manifest the branch, the final maker, the lane, the revert field and the branch and records
-# paragraphs of this header. Over the base, the branch holds these three commits and no other.
+# paragraphs of this header. Each commit after that one is a landing-prep maker's and changes this manifest alone.
+# Over the base, the branch holds those three commits, each landing-prep commit after them, and no other.
 #
 # The name. The id, the door tag and the glob hold no capitalised form of the engine's own name: the landing engine's
 # own landed manifest reads, by its glob, every name in the session folder that holds that form, and its records parts
@@ -18,20 +19,28 @@
 #
 # The signing door: a banner door that reads the dry run's PACKAGE line; its report is named
 # DOOR-LEDGER-FORM-banner[-rN]-NNNN.md ([records].door_tag); it is to name the final maker's save by that save's name.
+# In a signing door's `-rN-`, N counts the signing doors that have read a package of this unit, in the order they read
+# one, that door included; the first signing door's save holds no `-rN-`.
 # `signing_door` is absent at dry and named before `run`.
 #
 # The final maker: the report of the maker whose commit heads the branch, the last commit to touch this manifest,
 # saved by the hand after that commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with
-# `tip = "self"`). Every save opens with the line "*Saved verbatim from the report of <role> <N> on LEDGER-FORM;
-# nothing below this line is added or removed.*", then one empty line, then the report's bytes unchanged.
+# `tip = "self"`). Every save opens with one italic line that begins "*Saved verbatim from the report of ", names the
+# report's writer by role and number and says nothing below it is added or removed, then one empty line, then the
+# report's bytes unchanged.
 #
-# The records. As this commit leaves it, the lane holds two reports, each saved whole and pinned by its digest: maker
-# 7248's, whose commit holds the code change, and maker 7258's, whose commit adds the unit's entry to the register
-# and writes this manifest's first form. The first's last line gives its status as INCOMPLETE: the pause halted that
-# maker with part of its brief owed, and maker 7258's report names each owed item and what it re-measured. Precheck
-# 7262 read maker 7258's head and refused it on the register entry's Revert bullet alone; maker 7269's commit re-words
-# that bullet, and no precheck or door had read that commit when this file took these words. The precheck's and the
-# doors' reports, and what this file says of them, are a later prep's to add.
+# The records. Each report in the lane is saved whole and pinned by its digest: first the makers' reports, in the
+# order of their commits, then the prechecks' and the doors' reports, in the order they read the unit, where doors
+# that read one head side by side stand by number. Maker 7248's commit holds the code change, and maker 7258's adds
+# the unit's entry to the register and writes this manifest's first form. Maker 7248's report's last line gives its
+# status as INCOMPLETE: the pause halted that maker with part of its brief owed, and maker 7258's report names each
+# owed item and what it re-measured. Precheck 7262 read maker 7258's head and refused it on the register entry's
+# Revert bullet alone; maker 7269's commit re-words that bullet. A second precheck, 7279, and two doors, 7282 at the
+# ordinary vantage and 7283 at the bypass vantage, then each read maker 7269's head, and each report ends SAFE.
+# Signing door 7295 then read that head's package, and its report ends REFUSED, on one sentence of this file's
+# records paragraph as that head held it, with no byte of the unit's code or tests in question. A landing-prep maker
+# then made one more commit, which changes this manifest alone. Each advisory heading in the reports of those two
+# prechecks and three doors has one row under [[decisions]] below.
 #
 # The basis. A change to one of the hand's instruments reaches the repository under ruling 64; the engine is such an
 # instrument, set up by ruling 278, and under ruling 286 the landing numbers the register entry.
@@ -91,10 +100,16 @@ what = "the register entry's number, generated when the unit is merged"
 [records]
 door_tag = "LEDGER-FORM"
 globs = ["exchange/session-2026-10-11-claude/*-LEDGER-FORM-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-LEDGER-FORM-7269-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-LEDGER-FORM-prep-7298-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-LEDGER-FORM-7248-report.md", sha256 = "bfb4e09f4cd1f93c90d9aad21cd6bfd5f705d55b16dea312b757b91823951cf2"},
   {path = "exchange/session-2026-10-11-claude/M-LEDGER-FORM-7258-report.md", sha256 = "5589eee26055ba54822f834ef93da3982c8da6520d408d9955ed3be03826f544"},
+  {path = "exchange/session-2026-10-11-claude/M-LEDGER-FORM-7269-report.md", sha256 = "36c94dd0816a2a7bf9556df3c52269a3eadff2ae57e5e957c6bd768105e780d2"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LEDGER-FORM-precheck-7262.md", sha256 = "0b687ba76b1617a1922744975e466554bc337f8df42b030016e2ae54b672944a", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LEDGER-FORM-precheck-r2-7279.md", sha256 = "eb1ca6bca759c18e2bcccbc69522f5a4a09464538d8b5a2967210a78e3739c24", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LEDGER-FORM-ordinary-7282.md", sha256 = "95e499ab9aabfdf92d716e030cfe5eb5385d83f5384e497255ae32ab1af02b22", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LEDGER-FORM-bypass-7283.md", sha256 = "eb3def42c4614ba212ebacb1723beb14ab71c2b89395128f8b3bb152d332fbbb", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LEDGER-FORM-banner-7295.md", sha256 = "b994bbf8a204b9ff2686ed86a65882c988a861dffaff1eea263dbfede4c6a464", last = "REFUSED"},
 ]
 
 [substance]
@@ -118,3 +133,201 @@ merge_note = '''
 The register of checker changes has its own row, a register append, which holds whichever way the file merges, clean or through a conflict: the result is the other side's register, whole, with the unit's added lines after it, unchanged, no line dropped, and the landing note the merge generates numbers the entry; any other shape refuses. A path both sides changed that no row names refuses. This paragraph says nothing of what the other side has changed. The engine's own lines, generated at each dry, say how many files stand at the tip's blob and which file the row resolves, and give the entry's number.
 '''
 revert = "a reviewed reversal pull request takes back the code: it restores the base's ledger check in tools/landing/merged.py, takes out its two witnesses, and restores the catalogue map's row and count line, all together; the register entry, its landing note and every append-only line stay, with a later dated entry pointing back to that entry"
+
+[[decisions]]
+door = 7262
+round = 1
+id = "A1"
+disposition = "answered: the maker who followed put the revert field in the reviewed-reversal form, the form the register entry's Revert bullet now takes"
+
+[[decisions]]
+door = 7262
+round = 1
+id = "A2"
+disposition = "noted: a saved report is not edited, so that cite stays as its maker wrote it"
+
+[[decisions]]
+door = 7262
+round = 1
+id = "A3"
+disposition = "noted: a package id moves with the saves the hand holds, as that precheck expected"
+
+[[decisions]]
+door = 7262
+round = 1
+id = "A4"
+disposition = "noted: an index records stat data, so its digest differs between clones; the same value before and after the form in one run held"
+
+[[decisions]]
+door = 7279
+round = 2
+id = "A1"
+disposition = "noted: that precheck ran each of those rows again at the maker's head itself and read the same lines"
+
+[[decisions]]
+door = 7279
+round = 2
+id = "A2"
+disposition = "noted: a counting note on that precheck's own script; the doors that followed read the italic line under the entry's heading whole, and its claim is scoped to when it was written"
+
+[[decisions]]
+door = 7279
+round = 2
+id = "A3"
+disposition = "noted: a package id moves with the saves the hand holds, as that precheck expected"
+
+[[decisions]]
+door = 7279
+round = 2
+id = "A4"
+disposition = "noted: index digests differ between clones because an index records stat data; the same value before and after the form in one run held"
+
+[[decisions]]
+door = 7279
+round = 2
+id = "A5"
+disposition = "noted: the engine's dry reads the glob afresh and refuses any name it matches that this table does not name"
+
+[[decisions]]
+door = 7282
+round = 1
+id = "A1"
+disposition = "noted: read whole, the line names who set its present figures, and the catalogue keeps the bytes the doors read"
+
+[[decisions]]
+door = 7282
+round = 1
+id = "A2"
+disposition = "left with the hand: the environment ceilings stand as the entry and this manifest disclose them; closing them would need a new maker and fresh doors"
+
+[[decisions]]
+door = 7282
+round = 1
+id = "A3"
+disposition = "left with the hand: the no-write sentences stand as written, with the scope the entry and this manifest's list of what the unit does not do give them; a cure would need a new maker and fresh doors"
+
+[[decisions]]
+door = 7282
+round = 1
+id = "A4"
+disposition = "noted: an earlier commit's message describes its own commit and stays as written"
+
+[[decisions]]
+door = 7282
+round = 1
+id = "A5"
+disposition = "noted: the asymmetry errs toward refusal, and the door counted no walled floor record in the tree it read"
+
+[[decisions]]
+door = 7282
+round = 1
+id = "A6"
+disposition = "noted: the test's second check still turns a broken copy red, as the door read it"
+
+[[decisions]]
+door = 7282
+round = 1
+id = "A7"
+disposition = "noted: a developer's local state, not a path the landing tool takes; a clean checkout runs the test as the door read it"
+
+[[decisions]]
+door = 7282
+round = 1
+id = "A8"
+disposition = "noted: a saved report is not edited, so that cite stays as its maker wrote it"
+
+[[decisions]]
+door = 7282
+round = 1
+id = "A9"
+disposition = "noted: the engine's dry reads the glob afresh and refuses any name it matches that this table does not name"
+
+[[decisions]]
+door = 7283
+round = 1
+id = "A1"
+disposition = "left with the hand: the unscoped no-write sentences stay as written, the entry and this manifest stating their scope; a cure would need a new maker and fresh doors"
+
+[[decisions]]
+door = 7283
+round = 1
+id = "A2"
+disposition = "left with the hand: a ceiling under one git setting that nothing in this tree supplies, as the door measured it; a cure would need a new maker and fresh doors"
+
+[[decisions]]
+door = 7283
+round = 1
+id = "A3"
+disposition = "noted: the real-tree call stands in the test as the doors read it"
+
+[[decisions]]
+door = 7283
+round = 1
+id = "A4"
+disposition = "noted: an equivalent mutant, whose blind spot is a setting only the hand can make in its own clone"
+
+[[decisions]]
+door = 7283
+round = 1
+id = "A5"
+disposition = "left with the hand: the entry's open clause stays as the entry discloses it, read by the door and not driven"
+
+[[decisions]]
+door = 7283
+round = 1
+id = "A6"
+disposition = "noted: the docstring is true as scoped, and no path here puts an older interpreter first"
+
+[[decisions]]
+door = 7283
+round = 1
+id = "A7"
+disposition = "left with the hand: those two variables add no ceiling to the entry's, as the door measured them"
+
+[[decisions]]
+door = 7283
+round = 1
+id = "A8"
+disposition = "noted: earlier commits' messages describe their own commits and stay as written"
+
+[[decisions]]
+door = 7283
+round = 1
+id = "A9"
+disposition = "noted: a saved report is not edited, so that cite stays as its maker wrote it"
+
+[[decisions]]
+door = 7295
+round = 1
+id = "A1"
+disposition = "answered: the records table names the reports of both prechecks and both code doors, each placed by its measures, with a row here for each advisory they head"
+
+[[decisions]]
+door = 7295
+round = 1
+id = "A2"
+disposition = "answered: the engine refuses to run a package whose date has moved, and this commit moves the head that package was dried from"
+
+[[decisions]]
+door = 7295
+round = 1
+id = "A3"
+disposition = "left with the hand: the engine's one substitution leaves that form as written and the guard passes it; the rule that places a report does not weigh it"
+
+[[decisions]]
+door = 7295
+round = 1
+id = "A4"
+disposition = "left with the hand: the ceilings and the no-write sentences stand as disclosed; a cure would need a new maker and fresh doors"
+
+[[decisions]]
+door = 7295
+round = 1
+id = "A5"
+disposition = "noted: read whole, the line names who set its present figures"
+
+[[decisions]]
+door = 7295
+round = 1
+id = "A6"
+disposition = "noted: a saved report is not edited, so that cite stays as its maker wrote it"
