@@ -270,7 +270,9 @@ def _signed_rows_still_match(cur, tenant_id: str, rows) -> None:
     gives every root they need (the tenant root at each tenant row's
     seq_to from an RFC 6962 frontier, each card's root at each of its
     rows' seq_to from a frontier per card), so an owed beat costs
-    O(n + rows log n), linear in a campus's age; the upgrade is the stored
+    O(n + rows log n) over the rows the product writes, each ending at an
+    event of the chain (O(n + rows log rows) at most, rows inserted past
+    the head included), linear in a campus's age; the upgrade is the stored
     tenant frontier named below (a migration, root's number, not built).
     Reading every row is what closes the route of an unsigned
     row INSERTed over the rewritten chain's root with a seq_to past every
@@ -286,7 +288,7 @@ def _signed_rows_still_match(cur, tenant_id: str, rows) -> None:
     the beat that folded it) has nothing to be checked against; and a
     card's own event rewritten with its leaf deleted too is re-signed by
     `_seal`'s card loop before this check runs, as that card route is,
-    and only a verifier-side check would refuse it. A merged card (no
+    and a verifier-side check, not built, would refuse it. A merged card (no
     product writer today) keeps its events under its own card_id, so its
     rows still match; a merge or a restore (no restore target is built)
     that left a row over events the store no longer holds would read here
@@ -380,21 +382,25 @@ def checkpoint_tenant(conn, *, tenant_id: str, sign) -> str | None:
     A tenant checkpoint is owed when the chain is not empty and no row of
     `spine.checkpoints` for the tenant starts at the chain's first seq,
     ends at the chain's head seq, and carries the tenant root recomputed
-    over that range. So a chain that has not changed owes nothing, whatever
-    kind of event its head is (a card's or a card-free one); a head that
-    moved owes one, and so does a chain rewritten in place, which the next
-    paragraph refuses to sign.
+    over that range. So a call whose head is already under a tenant row
+    owes nothing, whatever kind of event its head is (a card's or a
+    card-free one); a head that moved owes one, and so does a chain
+    rewritten in place, which the next paragraph refuses to sign, and so
+    does a chain no tenant row covers yet, on its first call with a signer
+    (as on landing) and on the first call after the authority refused one.
 
     **A ROW ALREADY SIGNED MUST STILL MATCH** (round 5, doors 7647 and 7648,
     B1): when one is owed, and before anything is signed,
-    `_signed_rows_still_match` reads the tenant's rows from the chain's
-    first seq and raises a `ValueError` naming the first it reads that is
-    neither a tenant row nor the first card's own over the chain as the
-    store now holds it. So a rewrite at rest of an event a signed row
-    already covers raises an alarm and earns no fresh signature, within
-    the ceiling that function's ponytail names; an event no row covered
-    yet (folded while no signer was configured) has nothing to be checked
-    against.
+    `_signed_rows_still_match` reads every row of the tenant and raises a
+    `ValueError` naming the first it reads that is neither a tenant row
+    nor a card's own over the chain as the store now holds it. So a
+    rewrite at rest of an event a signed row already covers earns no fresh
+    tenant signature, and the alarm lands on every later call that owes a
+    row (a row INSERTed at the head over the rewritten root defers it
+    until the head moves), within the ceiling that function's ponytail
+    names; an event no row covered yet (folded while no signer was
+    configured, or on a beat whose authority refused) has nothing to be
+    checked against.
 
     The discipline of `checkpoint_card`: the session's tenant asserted
     first; the signer INJECTED; the events are INSERT-only (ENABLE ALWAYS),
