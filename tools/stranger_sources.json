@@ -10,7 +10,7 @@
   ],
   "files": {
     "packages/spine/tests/__init__.py": "ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4",
-    "packages/spine/tests/db_util.py": "a42cde19ccac7c3a7b46c915451c1cacfed4da90f06ab176c1e1e58dd38af4fd",
+    "packages/spine/tests/db_util.py": "322cfb663612d939c9936d6fe55e3d5dfcbd15da30990ed2ae3dcb644140a73a",
     "packages/spine/tests/local_tsa.py": "cbcedbba1bcb196a74acf5358ecf7bc3f34a17cdb1011fad6aaa3186db01b457",
     "packages/spine/tests/stranger_capture.py": "d1fc9c4d31d0e7c44cd83ace1a497d89f47e6f3103e3a2b94f18925191a51f14",
     "packages/spine/tests/test_capability_ledger.py": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31",
