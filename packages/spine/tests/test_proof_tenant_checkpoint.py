@@ -1197,7 +1197,8 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
 
     def test_W21_a_rewrite_then_an_honest_event_is_never_re_signed(self):
         """B1: as W19, then one honest page staged, so the head the beat
-        signs over has moved past every row: the check still refuses."""
+        would sign over has moved past every row: the check still
+        refuses."""
         self._rewritten(T_W21, "rewrite-then-move", pages=1, target=-1,
                         staged_after=True)
 

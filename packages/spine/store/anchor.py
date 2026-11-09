@@ -328,10 +328,13 @@ def checkpoint_tenant(conn, *, tenant_id: str, sign) -> str | None:
     **A ROW ALREADY SIGNED MUST STILL MATCH** (round 5, doors 7647 and 7648,
     B1): when one is owed, and before anything is signed,
     `_signed_rows_still_match` reads the tenant's rows from the chain's
-    first seq and raises a `ValueError` naming the first that is neither
-    a tenant row nor the first card's own over the chain as the store now
-    holds it. A rewrite at rest raises an alarm and never earns a fresh
-    signature.
+    first seq and raises a `ValueError` naming the first it reads that is
+    neither a tenant row nor the first card's own over the chain as the
+    store now holds it. So a rewrite at rest of an event a signed row
+    already covers raises an alarm and earns no fresh signature, within
+    the ceiling that function's ponytail names; an event no row covered
+    yet (folded while no signer was configured) has nothing to be checked
+    against.
 
     The discipline of `checkpoint_card`: the session's tenant asserted
     first; the signer INJECTED; the events are INSERT-only (ENABLE ALWAYS),
