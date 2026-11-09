@@ -1349,11 +1349,11 @@ def _seal(conn, *, tenant_id: str, sign) -> dict:
     fixed); otherwise it is the class alone, as at the boot: never
     openssl's argv (the authority's directory), never a driver's DETAIL.
 
-    **THEN THE TENANT'S HEAD** (proof-tenant-checkpoint, 2026-10-31): after
+    **THEN THE TENANT'S HEAD**: after
     the cards, `checkpoint_tenant` signs one checkpoint over the whole chain
-    whenever the chain's head has moved past the newest one (the lead's
-    D11, round 2) and every row it already signed still matches the chain
-    (round 5, below), so a card-free event (a page over a fold quarantine, an
+    whenever the chain's head has moved past the newest one and every row
+    it already signed still matches the chain, so a card-free event (a
+    page over a fold quarantine, an
     emergency-handoff artifact) rides inside a green proof, and a version
     2 verdict on an export of the campus names the tenant checkpoint it is
     verified as of whenever one verifies (ARCHITECTURE.md, the
@@ -1384,7 +1384,7 @@ def _seal(conn, *, tenant_id: str, sign) -> dict:
     signs again. It
     runs under the same refusal discipline: a refusal there keeps the fold
     and the cards in the report. That includes `checkpoint_tenant`'s own
-    refusal (round 5, doors 7647 and 7648 B1): when a row already signed
+    refusal: when a row already signed
     no longer matches the chain the store holds (an event rewritten at
     rest), it signs nothing and its `ValueError` lands in `errors["chain"]`
     on every later beat that owes a row, since nothing the beat does makes
@@ -1635,7 +1635,7 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     event has no leaf, so its laundering would come from the chain organ,
     not here: rewritten at rest, it was signed over by the beat's own
     tenant checkpoint before this organ exported. `checkpoint_tenant`
-    refuses that now (round 5, doors 7647 and 7648 B1), so, within the
+    refuses that now, so, within the
     ceiling `anchor._signed_rows_still_match` names, the rewritten event
     stays under no verified tenant checkpoint, the export stays RED and the
     card holds.

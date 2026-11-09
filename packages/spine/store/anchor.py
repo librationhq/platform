@@ -249,8 +249,8 @@ def tenant_root(row_hashes: list[bytes]) -> bytes:
 
 def _signed_rows_still_match(cur, tenant_id: str, rows) -> None:
     """Before a tenant row is signed, EVERY row already signed for the
-    tenant must still be over the chain the store holds (round 5, doors
-    7647 and 7648, B1). `rows` is the chain, `(seq, row_hash, card_id)` in
+    tenant must still be over the chain the store holds.
+    `rows` is the chain, `(seq, row_hash, card_id)` in
     seq order. Each row is a tenant row (its seq_from is the chain's first
     seq and its root IS `tenant_root` over the events up to its seq_to) or
     a card's own (its seq_from is the seq of that card's first event in
@@ -259,7 +259,7 @@ def _signed_rows_still_match(cur, tenant_id: str, rows) -> None:
     matches a row already signed: nothing is signed, and the `ValueError`
     names the row and its range, for `worker._seal` to carry into the
     beat's `errors["chain"]`. So a row from a first seq the store no
-    longer holds, a card's row whose first event is gone or renumbered, a
+    longer holds, a
     row over no event and a row over events the store no longer holds are
     each refused in those words. Without it, an event rewritten at rest
     (the insert-only trigger disabled and re-enabled) was signed over by
@@ -277,7 +277,7 @@ def _signed_rows_still_match(cur, tenant_id: str, rows) -> None:
     Reading every row is what closes the route of an unsigned
     row INSERTed over the rewritten chain's root with a seq_to past every
     signed row (the insert-only trigger allows it): that row matches, but
-    the genuine rows behind it are read too and do not (round 6, W24).
+    the genuine rows behind it are read too and do not (W24).
     CEILING, parity with the card route and nothing below it: an actor
     who can rewrite an event at rest (the insert-only trigger disabled)
     and can also delete the earlier rows (`checkpoints_insert_only`
@@ -376,8 +376,8 @@ def checkpoint_tenant(conn, *, tenant_id: str, sign) -> str | None:
     verifies (ARCHITECTURE.md, the forever-compatibility paragraph).
     Returns the new checkpoint_id, or None when nothing is owed.
 
-    **OWED IS READ FROM THE RECORD: THE HEAD HAS MOVED PAST THE NEWEST ONE**
-    (the lead's D11, proof-tenant-checkpoint round 2), the chain-level form
+    **OWED IS READ FROM THE RECORD: THE HEAD HAS MOVED PAST THE NEWEST ONE**,
+    the chain-level form
     of `worker._unanchored_cards`' rule, anchor what is not yet anchored.
     A tenant checkpoint is owed when the chain is not empty and no row of
     `spine.checkpoints` for the tenant starts at the chain's first seq,
@@ -389,8 +389,8 @@ def checkpoint_tenant(conn, *, tenant_id: str, sign) -> str | None:
     does a chain no tenant row covers yet, on its first call with a signer
     (as on landing) and on the first call after the authority refused one.
 
-    **A ROW ALREADY SIGNED MUST STILL MATCH** (round 5, doors 7647 and 7648,
-    B1): when one is owed, and before anything is signed,
+    **A ROW ALREADY SIGNED MUST STILL MATCH**: when one is owed, and before
+    anything is signed,
     `_signed_rows_still_match` reads every row of the tenant and raises a
     `ValueError` naming the first it reads that is neither a tenant row
     nor a card's own over the chain as the store now holds it. So a
