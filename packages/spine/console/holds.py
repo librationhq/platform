@@ -243,7 +243,7 @@ class CardHolds(BaseModel):
     #: (2026-10-01, EM-1, the founder's ruling 126: for a TEXTED card —
     #: `sms_only` below — `engaged` has a human act too, a named human's own
     #: recorded attempt, which the surface offers in both live states.)
-    #: (2026-11-04, bare-appeal-end, the hand's decision on door 7147's B1: so
+    #: (2026-11-04, bare-appeal-end, the hand's decision: so
     #: has every card this read opens `attempt_open` on, an appeal's bare card
     #: among them.)
     overlay: str
@@ -276,7 +276,7 @@ class CardHolds(BaseModel):
     #: confirmation from its page, its card past the provisional clock
     #: (`triage/release.py::web_unrendered`). The same reads the act refuses
     #: on; whether the hold is live is `overlay`'s to say.
-    #: (2026-11-04, bare-appeal-end, the hand's decision on door 7147's B1:
+    #: (2026-11-04, bare-appeal-end, the hand's decision:
     #: or it is the card an un-anchored appeal births,
     #: `triage/release.py::bare_appeal`. With `sms_only` and `unrendered_web`
     #: both false, this field means exactly that card.)
@@ -292,7 +292,7 @@ class CardHolds(BaseModel):
     #: (`web_unrendered` reads it), so its row may promise a recorded
     #: attempt after the clock; a card of any other channel, or with no
     #: report, is told no attempt can be recorded for it.
-    #: (2026-11-04, bare-appeal-end, the hand's decision on door 7147's B1:
+    #: (2026-11-04, bare-appeal-end, the hand's decision:
     #: ~~"or with no report"~~ — or with no report and no appeal; an appeal's
     #: bare card reads `attempt_open`, and its row asks for the attempt.)
     unrendered_web: bool = False

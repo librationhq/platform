@@ -83,10 +83,9 @@ un-anchored.
         doors 5050 A6 and 5049 A2, pending his batch item 39: a second
         person's identical contest is never dropped and never answered by
         the first person's answer. One reviewable item is one card.
-        (2026-11-04, bare-appeal-end, the hand's decision on door 7147's B1:
+        (2026-11-04, bare-appeal-end, the hand's decision:
         ~~"on the card the first one birthed"~~ holds for calm words and a
-        live hold; a hit whose same-words card holds no live overlay opens
-        on her own engaged card, with its own episode and page.)
+        live hold.)
     Anchored, the identity is the report's receipt. ~~so only the identity
     leg applies there~~ — doors 5063 and 5064, B1: a hit steps the identity
     leg aside, and `3c0e5dcb1` had confined the content leg to un-anchored
@@ -153,7 +152,7 @@ un-anchored.
     handoff's pass 1d (`triage/handoff.py`, `_APPEAL_ENGAGED`) as a manual
     obligation and pass 5 PAGES the on-call; what stays owed is its
     release by a named human's own confirmation, J-1.distress's lane.
-    (2026-11-04, bare-appeal-end, the hand's decision on door 7147's B1:
+    (2026-11-04, bare-appeal-end, the hand's decision:
     ~~"and no handoff can release it"~~ and ~~"what stays owed is its release
     by a named human's own confirmation, J-1.distress's lane"~~: on any
     danger word this appeal's reading holds, a named human's own attempt
@@ -172,7 +171,7 @@ un-anchored.
     /api/console/appeals` has no panel. Its page's row prints the card id, and
     the holds row opens at `?card=` for that id. None of those acts answers
     her appeal.)
-    (2026-11-05, bare-appeal-end, door 7218's B1 and door 7219's advisories:
+    (2026-11-05, bare-appeal-end:
     the note above stands but for these. ~~"until a report exists or his word
     gives it another end"~~: no route adds a report to such a card, so it stays
     at `received` until his word gives it another end. ~~"an un-anchored one
@@ -327,7 +326,7 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False):
     requires the arrival path's lock). ponytail: a scan of the anchor's
     window of open appeals, stopped at the first match and reached only on
     a repeat; a keyed index if a campus ever carries thousands.
-    (2026-11-04, the hand's decision on door 7147's B1, bare-appeal-end: an
+    (2026-11-04, the hand's decision, bare-appeal-end: an
     un-anchored `hit` skips a card that holds no live overlay. A bare card can
     end now, and joining one would give a frightened person the 911 reply
     with no hold and no page; she falls through to her own engaged card, or
@@ -423,7 +422,7 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             # appeal, joined to the card the first one birthed — never
             # dropped, and no second card (2026-11-04, bare-appeal-end: a
             # hit never lands here on a card whose hold ended; `_same_words`)
-            # (2026-11-05, door 7219's advisory: ~~"a hit never lands here on a
+            # (2026-11-05: ~~"a hit never lands here on a
             # card whose hold ended"~~: one that read the card before a
             # confirmation committed can.)
             card_id = same[1]

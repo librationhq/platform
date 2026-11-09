@@ -976,8 +976,7 @@ describe('a rendered card at contact_attempted with no recorded attempt', () => 
   })
 })
 
-// ── bare-appeal-end · the card an un-anchored appeal births (door 7147's B1,
-// the hand's decision; maker 7158, 2026-11-04) ──────────────────────────────
+// ── bare-appeal-end · the card an un-anchored appeal births (the hand's decision; maker 7158, 2026-11-04) ──────────────────────────────
 // The read serves `attempt_open` true with `sms_only` and `unrendered_web`
 // false for this card and no other, as W-BA-END's holds leg reads it. The act
 // accepts the attempt at both overlays and refuses the confirmation at

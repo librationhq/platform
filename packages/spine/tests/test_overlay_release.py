@@ -900,7 +900,7 @@ class TextedEmergencyEndsByANamedHumansOwnAttempt(unittest.TestCase):
         its 422 bites. I4b-live, beside I4, puts the same probe to the
         act while the hold is LIVE — the path where a missed number
         would be sealed. The after-I7 probe is kept.)
-        (2026-11-04, bare-appeal-end, the hand's decision on door 7147's B1:
+        (2026-11-04, bare-appeal-end, the hand's decision:
         (c) is refused now because no appeal stands behind it; the card an
         un-anchored appeal births takes the act, and
         `BareAppealCardEndsByANamedHumansOwnAttempt` witnesses it. No assertion
@@ -1950,7 +1950,7 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         σ: drop pass 1c's `member_web` EXISTS → C1; drop `web_unrendered`'s
         → C2 (200).
 
-        (2026-11-04, bare-appeal-end, the hand's decision on door 7147's B1:
+        (2026-11-04, bare-appeal-end, the hand's decision:
         the report-less card is refused now because no appeal stands behind
         it; the refusal's "holds no report" stays true of it, and no assertion
         here moved. `BareAppealCardEndsByANamedHumansOwnAttempt` witnesses the
@@ -2391,7 +2391,7 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
 
 
 # ═════════════════════════════════════════════════════════════════════════
-# The bare appeal card's end (door 7147's B1, the hand's decision): an
+# The bare appeal card's end (the hand's decision): an
 # un-anchored appeal carrying a danger word births an `engaged` card with no
 # report; pass 1d discovers it and pass 5 pages. This class holds what comes
 # next: ruling 126's act on a third kind of card, the incumbent confirmation
@@ -2433,8 +2433,8 @@ def _appeal_bodies():
 
 
 class BareAppealCardEndsByANamedHumansOwnAttempt(unittest.TestCase):
-    """The hand's decision on door 7147's B1: ruling 126's act, extended to
-    a third kind of card, for his next sitting.
+    """The hand's decision: ruling 126's act, extended to
+    a third kind of card.
 
     Failure mode: a person whose un-anchored appeal carries a danger word
     holds a card no lawful act can move past `engaged`; or the card ends by
@@ -2829,7 +2829,7 @@ class BareAppealCardEndsByANamedHumansOwnAttempt(unittest.TestCase):
         `none`, no episode, no page; attempt 409 naming `'none'`, nothing
         staged (its refusal was the kinds sentence, and is the state now: the
         card is the act's kind and no hold is live); not-campus 200 with no
-        attempt, as door 7147's control reads."""
+        attempt."""
         gh.handoff_isolated_store_fixture(self)
         self._oncall("fictional-bae-oncall")
         out = self._appeal("I should have been told about the fictional annex " + _label(),
@@ -2904,8 +2904,7 @@ class BareAppealCardEndsByANamedHumansOwnAttempt(unittest.TestCase):
         """W-BA-7 — the anchored control. Failure mode: the third kind reaches
         a card J6 and ruling 126 already set. Legs: the young web card
         refuses the attempt with its moment, as J6 sets; the holds read opens
-        no act; render, confirmation and not-campus end it, as door 7147's
-        walk e2 read; `bare_appeal` false. Past the confirmation an anchored
+        no act; render, confirmation and not-campus end it; `bare_appeal` false. Past the confirmation an anchored
         repeat answers with the first appeal's id, no new card, the overlay
         unmoved (σ9: `report_id is None` dropped from `_same_words`' clause →
         its `assertEqual`).
