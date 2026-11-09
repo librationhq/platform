@@ -1,6 +1,6 @@
 # Test-side Docker protocol (the db-apply harness's Live-rule pattern,
 # duplicated minimally on purpose — the harness stays the gate, tests stay
-# tests; drift between them is caught by both running migration zero).
+# tests).
 # Deps (psycopg) are REQUIRED: absence FAILS the suite, never skips (D-081.4).
 #
 # **ONE CONTAINER PER PROCESS, ONE TEMPLATE PER MIGRATION SET, ONE CLONE PER
@@ -10,29 +10,16 @@
 # process unless a rebuild fires (the old protocol: `_fresh_container()`),
 # freezes it as a template named by a digest of the migration files' bytes,
 # and gives every later class of that process `postgres` re-created FROM that
-# template after every client
-# backend is told to terminate (`_end_connections` and `stop_db()` name the
-# limits found). What the class sees is what the old protocol left, within the
-# limits named in the block above `_CLUSTER`. Part of what lives outside a
-# database is
-# fingerprinted, by the terms `_CLUSTER` lists, when the template is built, and
-# compared before every clone. A difference among those terms rebuilds the
-# container from nothing, exactly as before; a change those terms do not read
-# does not. Witnesses: `test_db_template.py`.
+# template after every client backend is told to terminate. What the class
+# sees is what the old protocol left, within the limits named in the block
+# above `_CLUSTER`. Part of what lives outside a database is fingerprinted, by
+# the terms `_CLUSTER` lists, when the template is built, and compared before
+# every clone. A difference among those terms rebuilds the container from
+# nothing, exactly as before; a change those terms do not read does not.
+# Witnesses: `test_db_template.py`.
 #
-# **THE CONTAINER DOES NOT OUTLIVE THE PROCESS THAT STARTED IT.** An exit hook,
-# registered once a container has started, removes the container it started,
-# by id, in that process only, so a worker id per unit does not leave a
-# container it started, and its volume, per unit. Nothing is reused across
-# processes: a
-# process's first `start_db()` removes whatever stands under the name and
-# builds. The hook does not run on SIGKILL, on Python's default SIGTERM or
-# after `os._exit`, and no signal handler is taken here, because tests install
-# their own. What such a death leaves stands until the shard runner's sweep or
-# the next `start_db()` under that worker id removes it by name; under a worker
-# id no runner owns and nothing runs again, nothing does.
-# ponytail: a host-wide reaper of these names is the upgrade, if such leftovers
-# are ever measured to pile up.
+# A process's first `start_db()` removes whatever stands under the name and
+# builds.
 import atexit
 import hashlib
 import os
@@ -65,9 +52,7 @@ MIGRATIONS = sorted((REPO / "db" / "migrations").glob("[0-9]*.sql"))
 TENANT = "00000000-0000-4000-8000-000000000001"  # Meridian Ridge (0001 seed)
 
 # `-c max_connections=150`: AC-10's founder leg runs 100 CONCURRENT
-# create races on one correlation key, each on its own connection —
-# the default 100 cap (minus reserved slots) would make the witness
-# flake on connect instead of measuring the lease.
+# create races on one correlation key, each on its own connection.
 SERVER_ARGS = ("-c", "max_connections=150")
 
 _ADMIN_DSN = DSN.rsplit("/", 1)[0] + "/template1"
@@ -78,20 +63,6 @@ def _run(*args: str, stdin: bytes | None = None, timeout: int = 120):
                           timeout=timeout)
 
 
-#: **`-v` — AND ITS ABSENCE WAS A REAL LEAK, MEASURED.** `docker rm -f`
-#: without it removes the container and ORPHANS its anonymous volume, and
-#: every one of these containers has one: the postgres image declares
-#: `/var/lib/postgresql` as a VOLUME, so each `docker run` mints an
-#: anonymous volume holding the whole PGDATA. Two call sites, ~64
-#: `start_db()` sites across the suite, six shards, every gate run — on
-#: 2026-08-15 this machine carried **3,649 orphaned volumes, 164.7 GB**,
-#: none of them reachable by any container. `-v` removes the volume with
-#: the container it belonged to, which is the whole fix: nothing else in
-#: this file wanted that data to survive, and nothing anywhere reads it.
-#: The template lives inside the container's own anonymous volume, so it
-#: needs no volume of its own and goes with the container: no named volume
-#: exists for `-v` to miss. `remove_container()` uses this by name, and the
-#: exit hook by the id this process started.
 _RM = ("docker", "rm", "-f", "-v")
 
 
@@ -121,8 +92,7 @@ def _template(digest: str) -> str:
 #: memberships, role and global settings, every setting not from a client or
 #: session (ALTER SYSTEM shows in `pg_file_settings` before a reload and in
 #: `pg_settings` after), tablespaces, every database but the class's own
-#: `postgres` (which the clone replaces when the drop succeeds or the
-#: fingerprint reads why it failed; see `stop_db()`), replication slots and
+#: `postgres`, replication slots and
 #: origins (a subscription shows as its origin, measured), prepared
 #: transactions, shared comments and security labels, seven counts of
 #: `template1`'s user objects
@@ -132,8 +102,7 @@ def _template(digest: str) -> str:
 #: names at the top of the data directory and in /tmp. The `template1` term
 #: counts objects and compares none.
 #:
-#: **WHAT IT DOES NOT SEE, AND THE OLD FIXTURE DESTROYED** (the per-class
-#: `docker rm -f -v` reset all of it; a clone keeps it): the container's
+#: **WHAT IT DOES NOT SEE** (a clone keeps it): the container's
 #: filesystem beyond those two listings; the built-in objects of `template1`
 #: and anything in `template0`; any other kind of object in `template1` (forced
 #: by door 7227: a domain, an enum, a collation, a text-search configuration, a
@@ -216,15 +185,9 @@ SELECT md5(coalesce(string_agg(x, E'\\n' ORDER BY x), '')) FROM (
 ) cluster(x)
 """
 
-#: The caller (`module:qualname`) whose `start_db()` last returned, in this
-#: process or the one it was forked from, named in the rebuild notice; while
-#: none has returned, a rebuild prints none. A class that calls no
-#: `start_db()` itself is not named, even if it changes cluster-level state.
 _last_caller: str | None = None
 #: What this process started: the id `docker run` printed, and the pid that ran
-#: it. A forked child inherits both and the hook, so the pid is what keeps its
-#: end from removing its parent's container, and None is what registers the
-#: hook only once.
+#: it.
 _started_id: str | None = None
 _started_pid: int | None = None
 #: The template: (digest, the cluster's fingerprint when it was frozen,
@@ -241,10 +204,7 @@ def _end_connections(conn) -> None:
     """Every other client backend in the cluster is told to terminate and
     waited for (5 s each), then the class database is dropped by force, so the
     connections, locks, listeners and sessions of backends that exit do not
-    reach the next class. A backend that does not exit in the 5 s is not
-    reported, and the drop may then wait on it or raise: forced by doors 7227
-    and 7228 with a stopped backend, a wait with no bound of its own while it
-    sits on `template1`, and `ObjectInUse` while it sits on `postgres`."""
+    reach the next class."""
     conn.execute(
         "SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity "
         "WHERE pid <> pg_backend_pid() AND backend_type = 'client backend'")
@@ -261,15 +221,12 @@ def _clone(conn, template: str, comment: str | None) -> None:
 
 
 def _remove_started() -> None:
-    """The exit hook: remove what this process started, by id, because the
-    name may by then belong to a container some fixture runs for itself. A
-    failed removal is a leak, so it is said; it never moves the exit status."""
     if _started_pid != os.getpid():
         return
     try:
         r = _run(*_RM, _started_id)
         failed = r.stderr.decode(errors="replace") if r.returncode else None
-    except Exception as e:  # a timeout; docker gone from PATH
+    except Exception as e:
         failed = repr(e)
     if failed is not None:
         who = f"db_util: worker {WORKER}: container {_started_id}"
@@ -278,8 +235,7 @@ def _remove_started() -> None:
 
 def _fresh_container() -> None:
     """The pre-template protocol: a new container, readiness, and every
-    migration applied to `postgres` one `docker exec psql` at a time. The new
-    container is recorded before anything can fail, so the hook owns it."""
+    migration applied to `postgres` one `docker exec psql` at a time."""
     global _started_id, _started_pid, _frozen
     _frozen = None
     _run(*_RM, CONTAINER)
@@ -367,8 +323,6 @@ def _reuse(digest: str) -> str | None:
     try:
         conn = _admin()
     except psycopg.OperationalError:
-        # ponytail: a server still recovering (a test's `docker restart`)
-        # is rebuilt rather than waited for; add a bounded wait if it shows.
         return "the server does not answer"
     with conn:
         if _frozen[1] != conn.execute(_CLUSTER).fetchone()[0]:
@@ -380,9 +334,7 @@ def _reuse(digest: str) -> str | None:
 def start_db() -> None:
     """Give the calling class a fresh `postgres`, as the full migration run
     leaves it within the limits named above `_CLUSTER`, on the container this
-    process started. A rebuild prints its reason, the caller whose
-    `start_db()` last returned and the caller it is for; while none has
-    returned, as after a first build that raised, it prints nothing."""
+    process started."""
     global _last_caller
     caller = sys._getframe(1)
     module = caller.f_globals.get("__name__")
@@ -400,26 +352,15 @@ def start_db() -> None:
 
 def stop_db() -> None:
     """End the class's database: every client backend told to terminate and
-    `postgres` dropped. When no server answers past `connect_timeout`, or the
-    drop fails, the error is swallowed and the class's database stands until
-    the next `start_db()` replaces it (forced by doors 7227 and 7228), unless
-    the drop keeps failing for a reason the fingerprint does not read, as with
-    `postgres` marked a template; each later `start_db()` door 7261 drove
-    raised it. The container and its template stay for this process's next
-    `start_db()`; the exit hook removes them with `-v` when the process
-    ends."""
+    `postgres` dropped. The container and its template stay for this process's
+    next `start_db()`."""
     import psycopg
     try:
         with _admin() as conn:
             _end_connections(conn)
     except psycopg.Error:
-        pass  # no server answered, or the drop failed: see the docstring
+        pass
 
 
 def remove_container() -> None:
-    """Remove whatever stands under this worker's name, and its volume — what
-    `stop_db()` did before the template: for a fixture that needs the NAME
-    itself free (`test_migration_release`) or its own fresh container
-    (`test_process_export`). The recorded id then names nothing, so the next
-    `start_db()` rebuilds and the hook's removal finds nothing to remove."""
     _run(*_RM, CONTAINER)
