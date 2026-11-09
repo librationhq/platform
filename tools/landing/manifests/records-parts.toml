@@ -4,8 +4,9 @@
 # It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
 # the head of [unit].branch on origin, which the engine checks by ls-remote.
 #
-# The branch: one commit by maker 7255 on the base, which holds the change to the engine, its new tests, five catalogue
-# rows, one register entry and this manifest.
+# The branch: two commits on the base. Maker 7255's holds the change to the engine, its new tests, five catalogue
+# rows, one register entry and this manifest; maker 7272's, on it, changes comments, docstrings and hand-typed words
+# only, this manifest's branch and final maker among them.
 #
 # The name. The id, the door tag and the glob hold no capitalised form of the engine's own name, because the landed
 # manifest of the landing engine globs every name in the session folder that holds it, and its records parts run the
@@ -17,10 +18,10 @@
 #
 # The final maker: the report of the maker whose commit heads the branch, saved by the hand after that commit, so its
 # sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`). Its save opens with the line
-# "*Saved verbatim from the report of maker 7255 on RECORDS-PARTS; nothing below this line is added or removed.*",
+# "*Saved verbatim from the report of maker 7272 on RECORDS-PARTS; nothing below this line is added or removed.*",
 # then one empty line, then the report's bytes unchanged.
 #
-# The lane. This file names no other report: naming the reports written about this head, in the lane or under
+# The lane. This file names no other report: naming the reports written about this unit's heads, in the lane or under
 # not_carried, each with its reason, is left to the prep that follows them.
 #
 # The merge paragraph states the register row's rule and what the unit's own commit is, which hold under any landing
@@ -29,7 +30,7 @@
 [unit]
 id = "RECORDS-PARTS"
 title = "the landing engine's records form gains a joint part: one records pull request carrying the owed reports of several landed units, under the engine's joint limit, each report at its pin and in its own unit's record"
-branch = "claude/records-parts-7255"
+branch = "claude/records-parts-7272"
 tip = "self"
 base = "2f2f1ef9f1f56589470fb041146738baefaf373d"
 rulings = "64 278 279 286 290"
@@ -88,7 +89,7 @@ what = "records pull requests split by size for the CI door, the limit a joint p
 [records]
 door_tag = "RECORDS-PARTS"
 globs = ["exchange/session-2026-10-11-claude/*-RECORDS-PARTS-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-RECORDS-PARTS-7255-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-RECORDS-PARTS-7272-report.md", sha256 = "at-dry" }
 lane = []
 not_carried = []
 
@@ -105,14 +106,15 @@ what_it_does_not_do = '''
 - it does not show what the CI door reads in a joint part, which only CI runs;
 - it carries no report whose own records-lane part holds a report over the limit alone, which that form keeps;
 - it fills no gap after the first report that would take a part over its limit, and a joint part's trailers are those of the first unit whose reports it carries;
+- once a joint part has begun a records-lane part, records --part cannot finish that part; while an owed report of that part has its bytes standing elsewhere under evidence/, neither form takes that report or any owed report after it in its unit's lane, and a joint part that would take it refuses;
 - it edits no line of a landed manifest or of a landed record, adding its entry after the register's last line.
 '''
 what_does_not_change = "The manifest's schema and field rule, the merge strategies, the pre-merge checks, the code landing's texts and, for a call naming one manifest, the one-manifest records form read as before, and no existing test method is removed, skipped or changed."
 checker_moves = '''
-- of the checkers, only the engine's test module changes, packages/spine/tests/test_landing_engine.py, where one class of tests is added at its end and no test is dropped, skipped or changed;
+- of the checkers, only the engine's test module changes, packages/spine/tests/test_landing_engine.py, where one class of tests is added at its end and no existing test is dropped, skipped or changed;
 - the register of checker changes takes this unit's single entry at its end, after every earlier line, and its heading holds a provisional number, kept as written, while the landing note the merge appends after the entry numbers it.
 '''
 merge_note = '''
-The unit's one commit was made on the merge base. The register of checker changes has its own row, a register append, which holds whichever way the file merges, clean or through a conflict: the result is the other side's register, whole, with the unit's added lines after it, unchanged, no line dropped, and the landing note the merge generates numbers the entry; any other shape refuses. This paragraph says nothing of what the other side has changed.
+The unit's two commits were made on the merge base, the second on the first. The register of checker changes has its own row, a register append, which holds whichever way the file merges, clean or through a conflict: the result is the other side's register, whole, with the unit's added lines after it, unchanged, no line dropped, and the landing note the merge generates numbers the entry; any other shape refuses. This paragraph says nothing of what the other side has changed.
 '''
-revert = "a reviewed reversal that restores the engine's files under tools/landing/, the catalogue map and the engine's test module together, and keeps the register entry with its landing note and every joint part already landed"
+revert = "a reviewed reversal that names the rows of each records-lane part a joint part began and left unfinished, since the earlier engine's records --part refuses such a part, and restores __main__.py, carry.py and texts.py under tools/landing/, the catalogue map and the engine's test module together, and keeps the register entry with its landing note, this landed manifest, tools/landing/manifests/records-parts.toml, and every joint part already landed"
