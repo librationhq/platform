@@ -131,6 +131,7 @@ from packages.spine.tests.test_proof_export import (  # noqa: E402
     _generate_local_tsa)
 # The SMS seam's fake the rehearsal already drives — no provider, no network.
 from packages.spine.tests.test_living_loop import FakeWire  # noqa: E402
+from packages.spine.tests.test_proof_tenant_checkpoint import _cli, _cli_layer  # noqa: E402,E501
 
 
 class TheTerminalHolds(unittest.TestCase):
@@ -432,6 +433,21 @@ class TheTerminalHolds(unittest.TestCase):
         for words in ("ValueError: the chain no longer matches checkpoint ",
                       " over seq 1..2, a row already signed"):
             self.assertIn(words, out["errors"]["chain"])
+        # round 6 (D38): the card's export through BOTH verifiers, in
+        # process and the standalone CLI, each holding at `merkle`
+        d = tempfile.mkdtemp(prefix="libration-terminal-launder-")
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
+        path = pathlib.Path(d) / "launder.json"
+        write_export(path, export_card(conn, tenant_id=tenant, card_id=card))
+        res = verify_export(read_export(path), trusted_ca_pem=self.ca)
+        rc, cli = _cli(path, pathlib.Path(self.tsa) / "ca.crt")
+        said = (f"in-process {res.failed_layer}: {res.detail!r}; "
+                f"CLI {rc}: {cli!r}")
+        print(f"\nlaunder verdicts — {said}", file=sys.stderr)
+        self.assertEqual(res.failed_layer, _cli_layer(rc, cli), said)
+        self.assertEqual(rc, {None: 0, "unusable": 2}.get(res.failed_layer,
+                                                           1), said)
+        self.assertEqual(res.failed_layer, "merkle", said)
 
     def test_a_HELD_card_is_NOT_RE_ANCHORED_beat_after_beat(self):
         """Door 4470 A3: a card held at the terminal earned a new permanent

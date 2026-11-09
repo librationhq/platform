@@ -1305,6 +1305,16 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
             want.append((label, {}, 1 if owed else None, owed))
         print(f"\nW23 beats — {seen!r}", file=sys.stderr)
         self.assertEqual(seen, want)
+        # round 6 (D38): card A's export GREEN in both verifiers, as of the
+        # newest tenant row, over the six events the steps folded
+        path = os.path.join(self.workdir, "honest-shapes.json")
+        write_export(path, export_card(self.conn, tenant_id=t, card_id=a))
+        res, cli, said = TenantCheckpointRules._both(self, None, file=path)
+        print(f"\nW23 verdicts — {said}", file=sys.stderr)
+        self.assertTrue(res.ok, said)
+        self.assertIsNone(res.failed_layer, said)
+        for text in (res.detail, cli):
+            self.assertIn("anchored: tenant chain seq 1..6 at ", text, said)
 
     def test_W22_a_sealing_beat_signs_two_tenant_rows_and_reports_one(self):
         """F13 (door 7647 B3, the lead's D30): ONE `worker.beat` with the
@@ -1348,6 +1358,17 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
         self.assertEqual(out["errors"], {}, out)
         self.assertNotIn("tenant_anchored", out["chain"], out)
         self.assertEqual(self._count(T_W22), rows, "an idle beat signed")
+        # round 6 (D38): the gate card's export GREEN in both verifiers, as
+        # of the terminal's tenant row over seq 1..3
+        path = os.path.join(self.workdir, "sealing-beat.json")
+        write_export(path, export_card(self.conn, tenant_id=T_W22,
+                                       card_id=card))
+        res, cli, said = TenantCheckpointRules._both(self, None, file=path)
+        print(f"\nW22 verdicts — {said}", file=sys.stderr)
+        self.assertTrue(res.ok, said)
+        self.assertIsNone(res.failed_layer, said)
+        for text in (res.detail, cli):
+            self.assertIn("anchored: tenant chain seq 1..3 at ", text, said)
 
 if __name__ == "__main__":
     unittest.main()
