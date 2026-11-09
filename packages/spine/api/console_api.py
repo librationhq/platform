@@ -1028,7 +1028,7 @@ _OVERLAY_REFUSAL = (
     # contact_attempted"~~ — corrected 2026-10-01 (EM-1, the founder's ruling
     # 126): a texted report has no deflection to render, so an attempt a named
     # person logs in their own name moves it instead.
-    # (2026-11-04, bare-appeal-end, the hand's decision on door 7147's B1:
+    # (2026-11-04, bare-appeal-end, the hand's decision:
     # ~~"or, for a texted report, a named human's recorded attempt"~~ — false
     # of a never-rendered web card since J6 and of an appeal's bare card now;
     # the act's own refusal names the kinds. The one sentence is split, none
@@ -1196,7 +1196,7 @@ def console_contact_attempted(
     is neither wholly texted nor such a web card, and a younger such card is
     refused 409 with the moment it opens.)
 
-    (2026-11-04, bare-appeal-end, the hand's decision on door 7147's B1: the
+    (2026-11-04, bare-appeal-end, the hand's decision: the
     same door for the card an un-anchored appeal births,
     `triage/release.py::bare_appeal`; the 409 list reads a card that is none
     of those three kinds, and a bare card with no live hold is refused 409

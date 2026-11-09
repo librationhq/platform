@@ -44,8 +44,8 @@ surface staged, `record_contact_attempt` accepts it exactly as a texted
 card; younger, it refuses, because its page may still render, and says
 when it opens. §5.8's order holds: a person asserts a contact, never the code.
 
-**(bare-appeal-end, 2026-11-04 — the hand's decision on door 7147's B1: the
-same act, on a third kind of card, for his next sitting.)** An un-anchored
+**(bare-appeal-end, 2026-11-04 — the hand's decision: the
+same act, on a third kind of card.)** An un-anchored
 appeal holding a danger word births an `engaged` card with no report
 (`packages/spine/appeal.py`), so no render can ever move it. `bare_appeal`
 below reads that card, and `record_contact_attempt` accepts it as it accepts a
@@ -93,8 +93,7 @@ def confirm_handoff(conn, *, tenant_id: str, card_id: str,
                 # was actually rendered to the person"~~ — corrected
                 # 2026-10-01 (EM-1, ruling 126): a texted report's attempt
                 # is a named human's own record, so the tail names both.
-                # (2026-11-04, bare-appeal-end, the hand's decision on door
-                # 7147's B1: ~~"or, for a texted report, a named human's own
+                # (2026-11-04, bare-appeal-end, the hand's decision: ~~"or, for a texted report, a named human's own
                 # recorded attempt"~~ — false of a never-rendered web card
                 # since J6 and of an appeal's bare card now; the act's own
                 # refusal names the kinds. The one sentence is split, none
@@ -232,7 +231,7 @@ def record_contact_attempt(conn, *, tenant_id: str, card_id: str,
     a card that is neither wholly texted nor `web_unrendered` and open; a
     `web_unrendered` card younger than the clock is refused with the moment
     it opens.)
-    (2026-11-04, bare-appeal-end, the hand's decision on door 7147's B1:
+    (2026-11-04, bare-appeal-end, the hand's decision:
     ~~"a person who TEXTED a danger word"~~ — or whose un-anchored appeal
     held one; ~~"a card that is neither wholly texted nor `web_unrendered`
     and open"~~ — a card that is none of those and not `bare_appeal`. A bare
@@ -287,8 +286,7 @@ def record_contact_attempt(conn, *, tenant_id: str, card_id: str,
                 # confirmed: the render then stages only its seal, and the
                 # human's is the one recorded attempt. The last sentence now
                 # says only what holds on every rendered shape.)
-                # (2026-11-04, bare-appeal-end, the hand's decision on door
-                # 7147's B1: ~~"for two kinds of card"~~, ~~"The other is"~~
+                # (2026-11-04, bare-appeal-end, the hand's decision: ~~"for two kinds of card"~~, ~~"The other is"~~
                 # and ~~"This card is neither: it holds no report, holds one
                 # from another channel, or its page showed a better door."~~
                 # — an appeal's bare card is the third kind, so "holds no

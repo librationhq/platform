@@ -925,7 +925,7 @@ _UNRENDERED_ENGAGED = (
 #: pages the on-call human. Nothing is sent. Disjoint from 1b (which needs a
 #: report). (J6's pass 1c sits beside this one; the two are disjoint: 1c
 #: needs a `member_web` report and 1d needs none, so no card meets both.)
-#: (2026-11-04, bare-appeal-end, the hand's decision on door 7147's B1: the
+#: (2026-11-04, bare-appeal-end, the hand's decision: the
 #: card "can never gain a compatible predecessor" stands, and it is no longer
 #: unclosable: `triage/release.py::record_contact_attempt` moves it to
 #: `contact_attempted` on a seat's own record, and the incumbent confirmation
