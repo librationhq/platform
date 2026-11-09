@@ -38,6 +38,18 @@ The ways this can go wrong, listed ahead of the build:
   F14 the cure moves anything else: an ordinary notice, a live confession, a
       second task or seal, a person a human has already walked;
   F15 a walk or a reach on ANOTHER notice counts as told first on this one.
+  (Added 2026-11-09, round 6, from doors 7332 and 7333, ahead of W18-W21:)
+  F16 a confession still `dispatching` inside its own clock reads as ended:
+      a person the machine is still working is tasked, and a name releases
+      them while the machine still sends to them;
+  F17 the ended-confession arm's stopped leg is read on a notice still in
+      effect: a live leg closes beside a failed one, and that person is
+      tasked and released while their email is still being worked;
+  F18 a confession a named human recalled before it flew counts as
+      confessed, so the same correction can never be confessed again and
+      its card never returns; or, the other way, a real prior arming
+      (armed, `dispatching`, `notice_active`, ended) stops refusing a
+      second one, and the person is told twice.
 
 Every person, endpoint and word here is fictional (example.edu,
 212-555-01xx). Markers are built at run time.
@@ -47,6 +59,7 @@ import os
 import re
 import shutil
 import tempfile
+import time
 import unittest
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -1464,7 +1477,12 @@ class ConfessionToldFirst(unittest.TestCase):
         beat drives the leg. Only `run_send` called with no SMS seam reaches
         the shape, and the worker's dispatch organ is gated on that seam, so
         it is no worker road: there, and on W1's seated leg, the shape stays
-        what it was."""
+        what it was.
+        (Corrected 2026-11-09, door 7332's B1: "the next real beat drives
+        the leg" is true only while the confession's own expiry has not
+        passed. Past it, `dispatch.py`'s expiry refusal meets every drive
+        and no end leaves `dispatching`, so that person stays held with no
+        task; root's question, not built here.)"""
         class Died(Exception):
             pass
 
@@ -1575,6 +1593,230 @@ class ConfessionToldFirst(unittest.TestCase):
             t["reason"] for t in open_restore_reach_tasks(
                 self.conn, tenant_id=T, notice_id=cnotice)),
             ["channel_failed", "endpoint_suppressed"])
+
+    # ── W18-W21 · round 6: doors 7332 and 7333 (F16-F18) ────────────────
+    def _held_as(self, card, cnotice):
+        """`(reason, people)` the card's one law holds on `cnotice`."""
+        fold_staging(self.conn, tenant_id=T)
+        return [(h["reason"], h["people"]) for h in correction_holds(
+            self.conn, tenant_id=T, card_id=card)[1]
+            if h["notice_id"] == cnotice]
+
+    def _nobody_tasked(self, card, cnotice, record, held):
+        """F16, F17: the sweep derives nothing, opens nothing, and the
+        record and the card's one law read what the machine still owes."""
+        self.assertEqual(derive_unreached(self.conn, tenant_id=T,
+                                          notice_id=cnotice), [],
+                         "the sweep derived a person the machine still works")
+        self.assertEqual(open_restore_reach_tasks(
+            self.conn, tenant_id=T, notice_id=cnotice), [])
+        self.assertEqual(self._open_tasks(cnotice), [],
+                         "a person the machine still works was tasked")
+        self.assertEqual(self._told(cnotice), record)
+        self.assertEqual(self._held_as(card, cnotice), held)
+
+    def test_w18_a_DISPATCHING_confession_inside_its_clock_is_not_ended(self):
+        """F16, door 7333's B1 on its road q. The first person's send is
+        lost and the worker dies at the second person's wire, so the
+        confession stays `dispatching`, the lost row inside its window and
+        the confession's own expiry two days off. The machine is still
+        working both people: nobody is tasked, and past the window the lost
+        row is resent and then driven, with still nobody tasked. Nothing is
+        seated past W7's two rows; the window is the product's own."""
+        a, b = self._people("a-lost", "b-dies")  # `_drive_queued`'s order
+        lost, dies = _phone(6), _phone(7)
+
+        class LosesThenDies(Wire):
+            def send(self, *, endpoint, body, client_ref):
+                if endpoint == lost:
+                    raise SendAmbiguous("fixture: the transport died")
+                raise RuntimeError("fixture: the worker died at the wire")
+
+        card, _notice, cnotice, _m = self._reopened_confession(
+            {a: (lost, None), b: (dies, None)})
+        with self.assertRaises(RuntimeError):
+            self._fly(cnotice, LosesThenDies())
+        self.assertEqual(sorted(self._shape(cnotice)), [
+            ("sms", "outcome_ambiguous", 1), ("sms", "sending", 1)])
+        held = {"told_first": False, "holding": {"unreached": 2}}
+        self._nobody_tasked(card, cnotice, held,
+                            [("awaiting_confession", 2)])
+        counts = reconcile_ambiguous(
+            self.conn, tenant_id=T, adapter=Wire(lose={lost}),
+            now=self._since(cnotice) + RECONCILIATION_WINDOW)
+        self.assertGreaterEqual(counts["resent"], 1, counts)
+        self.assertEqual(sorted((c, s) for c, s, _a in self._shape(cnotice)),
+                         [("sms", "queued"), ("sms", "sending")],
+                         "past the window the machine did not resend")
+        self._nobody_tasked(card, cnotice, held,
+                            [("awaiting_confession", 2)])
+        good = Wire()
+        resume_send(self.conn, tenant_id=T, notice_id=cnotice, adapter=good)
+        self.assertEqual(good.sent, [lost], "the resend was not driven")
+        self._nobody_tasked(card, cnotice, {
+            "told_first": False, "holding": {"unreached": 1}},
+            [("awaiting_confession", 2)])
+        # the confession may not stay in effect: a later witness's
+        # campus-wide reconcile would count its `sending` row
+        self._served_end(cnotice)
+
+    def test_w19_a_FAILED_leg_beside_a_LIVE_ambiguous_one_is_not_stopped(
+            self):
+        """F17, door 7333's B2 on its road r: a confession in effect, an
+        ordinary person, their SMS refused (`failed`, closed) and their
+        email lost inside its window. The ended-confession arm's stopped
+        leg is not true of a live notice: R5's ordinary clock waits on the
+        email, nobody is tasked, and past the window the email is resent.
+        Nothing is seated past W7's two rows. (The ordinary-notice half
+        door 7333 names, a failed SMS beside a leg a named human's end
+        withdrew, is by reading: an end makes that notice not live.)"""
+        (u,) = self._people("live-failed-and-lost")
+        phone = _phone(3)
+
+        class LostMail(Mail):
+            def send(self, *, endpoint, subject, body, client_ref):
+                raise SendAmbiguous("fixture: the transport died")
+
+        card, _notice, cnotice, _m = self._reopened_confession(
+            {u: (phone, "live-told-first@example.edu")})
+        self._fly(cnotice, Wire(refuse={phone}), LostMail())
+        self.assertEqual(self._shape(cnotice), [
+            ("email", "outcome_ambiguous", 1), ("sms", "failed", 1)])
+        held = {"told_first": False, "holding": {"unreached": 1}}
+        self._nobody_tasked(card, cnotice, held,
+                            [("awaiting_confession", 1)])
+        mail = Mail()
+        counts = reconcile_ambiguous(
+            self.conn, tenant_id=T, adapter=Wire(), email_adapter=mail,
+            now=self._since(cnotice) + RECONCILIATION_WINDOW)
+        self.assertGreaterEqual(counts["resent"], 1, counts)
+        self.assertEqual(self._shape(cnotice)[1], ("sms", "failed", 1))
+        self.assertEqual(self._shape(cnotice)[0][:2], ("email", "queued"),
+                         "past the window the machine did not resend")
+        self._nobody_tasked(card, cnotice, held,
+                            [("awaiting_confession", 1)])
+        self._served_end(cnotice)
+
+    def _recalled(self, cnotice):
+        """A named human recalls an armed, unflown confession through the
+        served route (`withdraw_approved`); its rail item stays."""
+        r = self.client.post(f"/api/console/notices/{cnotice}/withdraw",
+                             json={"reason": "recalled before it flew"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self._armed(cnotice)
+        fold_staging(self.conn, tenant_id=T)
+
+    def _confessed_again(self, card, cnotice, phone):
+        """F18's end: the same correction confessed again flies once on a
+        real beat, a named human ends it, and the card returns. `wire`
+        counts every SMS a beat sends, so the recalled notice's rail item,
+        driven by those beats, is counted too."""
+        wire = Wire()
+        self._beat(adapter=wire)
+        self.assertEqual(self._legs(cnotice), [],
+                         "the recalled confession was dispatched")
+        self.assertNotIn(phone, wire.sent)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT event_id::text FROM spine.events WHERE "
+                        "tenant_id=%s AND card_id=%s AND "
+                        "literal='correction.issued'", (T, card))
+            (event,) = [e for (e,) in cur.fetchall()]
+        self.assertEqual(self._held_as(card, cnotice),
+                         [("awaiting_confession", 1)])
+        again = self._confess(card, event)
+        self.assertNotEqual(again, cnotice)
+        self._beat(adapter=wire)
+        self.assertEqual(self._shape(again), [("sms", "gateway_accepted", 1)])
+        self.assertEqual(self._legs(cnotice), [])
+        self._served_end(again)
+        self.assertEqual(self._told(again), {"told_first": True,
+                                             "holding": {}})
+        fold_staging(self.conn, tenant_id=T)
+        self.assertEqual(correction_holds(self.conn, tenant_id=T,
+                                          card_id=card)[1], [])
+        self._beat(adapter=wire)
+        self.assertEqual(self._tuple(card)[0], "resolved",
+                         "the card did not return after the confession")
+        self.assertEqual(wire.sent.count(phone), 1,
+                         "the harmed person was not told exactly once")
+
+    def test_w20_a_RECALLED_confession_does_not_hold_its_correction(self):
+        """F18, door 7332's B2 on its road x5: a named human recalls the
+        confession before it flies; the same correction is then confessed
+        again, flies once, ends, and the card returns. Nothing is seated
+        past W7's two rows."""
+        (u,) = self._people("recalled")
+        phone = _phone(0)
+        card, _notice, cnotice, _m = self._reopened_confession(
+            {u: (phone, None)})
+        self._recalled(cnotice)
+        self._confessed_again(card, cnotice, phone)
+
+    def test_w20b_a_confession_PAST_ITS_CLOCK_unflown_is_recalled_too(self):
+        """F18 on door 7332's road x3: the confession's own expiry passes
+        before it flies, so the fence refuses it on a real beat; the recall
+        is the human's act, and the same correction confessed again with a
+        fresh expiry flies once and ends. The expiry is the product's own
+        and is waited out on the database's clock, which `dispatch.py`'s
+        fence reads; nothing is seated past W7's two rows."""
+        (u,) = self._people("recalled-late")
+        phone = _phone(0)
+        expiry = datetime.now(timezone.utc) + timedelta(seconds=60)
+        card, _notice, cnotice, _m = self._reopened_confession(
+            {u: (phone, None)}, expiry=expiry)
+        with self.conn.cursor() as cur:
+            while True:
+                cur.execute("SELECT now() > %s", (expiry,))
+                if cur.fetchone()[0]:
+                    break
+                time.sleep(2)
+        wire = Wire()
+        self._beat(adapter=wire)
+        self.assertEqual((self._legs(cnotice), wire.sent), ([], []),
+                         "a confession past its own clock flew")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.notices WHERE tenant_id=%s "
+                        "AND notice_id=%s", (T, cnotice))
+            self.assertEqual(cur.fetchone()[0], "approved")
+        self._recalled(cnotice)
+        self._confessed_again(card, cnotice, phone)
+
+    def test_w21_every_REAL_prior_arm_still_refuses_the_same_correction(
+            self):
+        """F18's other half: the guard still refuses a second arming of a
+        correction whose confession is armed and `dispatching` (the worker
+        died between the mint and the drive), `notice_active`, or honestly
+        ended, with its own words. `approved` and armed is held by
+        `test_confession.py`'s lease and two-thread witnesses."""
+        class Died(Exception):
+            pass
+
+        (p,) = self._people("armed-prior")
+        phone = _phone(2)
+        card, _notice, event, cnotice = self._a_confession({p: (phone, None)})
+        with mock.patch.object(send_mod, "_drive_queued", side_effect=Died):
+            with self.assertRaises(Died):
+                self._fly(cnotice, Wire())
+        good = Wire()
+        for state, step in (
+                ("dispatching", lambda: None),
+                ("notice_active", lambda: resume_send(
+                    self.conn, tenant_id=T, notice_id=cnotice, adapter=good)),
+                ("notice_resolved", lambda: resolve_notice(
+                    self.conn, tenant_id=T, notice_id=cnotice,
+                    actor_ref=NAMED, reason="the confession's window ended"))):
+            with self.subTest(state=state):
+                step()
+                with self.conn.cursor() as cur:
+                    cur.execute("SELECT state FROM spine.notices WHERE "
+                                "tenant_id=%s AND notice_id=%s", (T, cnotice))
+                    self.assertEqual(cur.fetchone()[0], state)
+                with self.assertRaises(ValueError) as caught:
+                    self._confess(card, event)
+                said = str(caught.exception)
+                self.assertIn("ALREADY been confessed", said)
+                self.assertIn(f"{cnotice} ({state})", said)
+        self.assertEqual(good.sent, [phone])
 
 
 class TheFenceRuleAlone(unittest.TestCase):
