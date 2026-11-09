@@ -790,7 +790,10 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
     guard below reads it BEFORE C1a's irreversible seal: a notice on this
     card already carrying this correction, and already ARMED (an item on
     §5.7's rail) or already moved past `approved`, refuses this act by
-    name. **The UNARMED orphan does not refuse**, deliberately — that is
+    name. *(Corrected 2026-11-09, door 7332's B2: but for a notice a named
+    human recalled to `withdrawn` before it flew, which delivered nothing;
+    the guard's comment below says why.)* **The UNARMED orphan does not
+    refuse**, deliberately — that is
     the strand this function's own residual describes, and a guard that
     read it as a delivery would deny the harmed person their apology by a
     second silence. The refusal NAMES EVERY notice on this card carrying
@@ -1303,6 +1306,21 @@ def _authorize_under_the_lease(conn, *, tenant_id: str, card_id: str,
         # path means something dispatched it — is a delivery that already
         # happened, and a second arming would double-text the person we
         # harmed.
+        # **A RECALL IS NOT A DELIVERY (corrected 2026-11-09, door 7332's
+        # B2).** "Moved out of `approved`, which on this path means
+        # something dispatched it" was false of one edge: a named human's
+        # recall before the confession flew (`lifecycle.py`'s
+        # `withdraw_approved`) moves it to `withdrawn`. That act refuses a
+        # notice holding any delivery row, the rail item it leaves cannot
+        # fly it (`send.py::run_send` moves only an `approved` notice to
+        # `dispatching`), and its approval is superseded, so nobody was
+        # told and `correction_holds` never reads it as a confession that
+        # ended. Counted here, it walled the correction: the same
+        # correction could not be confessed again, a new one could not lift
+        # its `awaiting_confession`, and the card could not return. So a
+        # `withdrawn` prior is not counted, and every other prior counts
+        # exactly as before: armed, or out of `approved` into `dispatching`,
+        # `notice_active` or an honest end.
         # `approved` + no rail item is the OTHER case and it must NOT
         # refuse: that is the strand this function's own residual
         # describes (the arming failed after C1b committed). The orphan
@@ -1336,7 +1354,8 @@ def _authorize_under_the_lease(conn, *, tenant_id: str, card_id: str,
         # the sentence a human acts on, and a set whose order changes per
         # run is a sentence nobody can diff.
         prior = [(str(n), state, armed) for n, state, armed in cur.fetchall()]
-    confessed = [(n, s) for n, s, armed in prior if armed or s != "approved"]
+    confessed = [(n, s) for n, s, armed in prior
+                 if s != "withdrawn" and (armed or s != "approved")]
     if confessed:
         # **THE MESSAGE NAMES EVERY PRIOR NOTICE, NOT JUST THE ONES IT
         # KEYED ON (the close-out door's P5).** It used to list only
