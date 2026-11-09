@@ -1,0 +1,272 @@
+# The manifest of BARE-APPEAL-END, for the landing engine (tools/landing). The id, the tag and the glob spell the queue's
+# item, and the glob reads REC's top level only.
+#
+# It sits in the unit's own tree, so `tip = "self"`, and the hand passes `--tip <sha>`, the head of [unit].branch on origin.
+#
+# The branch. Landing-prep maker 7265 made each of the unit's sixteen original commits again, in order and one for one,
+# on this manifest's base. Each keeps its original's author and message, byte for byte, and its original's blob at each
+# path it changed, with two exceptions. The register of checker changes is the base's file, whole, then the original's
+# addition, byte for byte. The architecture map, which one original changes, is `tools/archmap.py`'s output over that
+# commit's tree. Every other path is its parent's. That maker's last commit adds this manifest and changes no other path.
+#
+# Who read what. Maker 7231's last commit is the head this branch replays, and precheck 7237 and doors 7252 and 7253
+# judged it. Door 7247 stopped at that head before judging anything. The reports of rounds one and two made or read older
+# heads.
+# No precheck read this branch's head: the signing door, the gate and CI judge it.
+#
+# The order. This unit is written to land after GS1-EM2, in a landing of its own.
+#
+# The signing door: a banner door that reads the dry run's PACKAGE line, its report named
+# DOOR-BARE-APPEAL-END-banner[-rN]-NNNN.md, whose text names the final maker's save by that save's file name.
+# `signing_door` is absent at dry and named before `run`.
+#
+# The final maker: the report of maker 7265, saved by the hand after this commit, so its sha256 is pinned at the dry run.
+# Every save opens with the line "*Saved verbatim from the report of <role> <N> on BARE-APPEAL-END; nothing below this
+# line is added or removed.*", then one empty line, then the report's bytes unchanged. In the table below a save's `-rN-`
+# is the round of the head it made or read, and the first round's has none: round one's head is maker 7158's, at which
+# makers 7172 and 7180 worked and made no commit; round two's is maker 7209's; round three's is maker 7231's.
+# `prep` is this landing's prep. A door's save opens with DOOR- and a maker's with M-, and a precheck is saved as a door.
+# Worker 7246 was registered as a door and wrote no report.
+#
+# The lane names the reports in whose carried bytes the ruling-241 screen finds no new run in file mode, with no home or
+# temporary path and a passing person-data guard. Each report under not_carried gives its own reason. A report is kept
+# back for what its bytes hold, never for its verdict.
+#
+# Items a report lists for the hand with no id the engine admits have no [[decisions]] row, and stand in the report.
+#
+# The law list. [unit].rulings holds each ruling the unit's added words name whose line the engine reads as its heading,
+# and ruling 241, under which its screens were made. The added words also name ruling 298, which
+# exchange/RULINGS_2026-10-16.md heads in a form the engine's heading pattern omits, so it cannot be listed.
+#
+# The basis is `unattended`: see [basis].gloss.
+
+[unit]
+id = "BARE-APPEAL-END"
+title = "a bare appeal card ends by a named human's attempt, written down, then the confirmation and the seat's own exit; it is written to land after GS1-EM2, in a landing of its own; a precheck and two doors judged the head this branch replays, and no precheck read this branch's head"
+branch = "claude/bae-prep-7265"
+tip = "self"
+base = "2f2f1ef9f1f56589470fb041146738baefaf373d"
+rulings = "126 246 64 89 235 286 147 241"
+
+[deps]
+# ruling 282: the unit adds no migration and no settings row, and moves no sealed path, so it has no dependency to type.
+
+[merge]
+mechanics = "merge"
+
+# The register and the map each have their own row. `clean_ok` admits both shapes, a clean merge and a conflict, so each
+# row reads the same whichever units land before this one, and the engine proves the result either way.
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+clean_ok = true
+
+[[merge.file]]
+path = "ARCHITECTURE_MAP.md"
+strategy = "regenerate-map"
+clean_ok = true
+
+[basis]
+kind = "unattended"
+gloss = "the founder's word this unit's act rests on is a lettered ruling kept in his own campaign record, while the engine admits a founder basis only from a numbered ruling's heading in a rulings file"
+session = "https://claude.ai/code/session_01RY4PqMGdXLPUnMFHHEmPek"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 37
+opening = "## 126 · "
+what = "the act this unit takes to a third kind of card"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 49
+opening = "**Ruling 246 — "
+what = "the second kind of card that act reaches"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "instrument changes, with the bypass door's written answer"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 989
+opening = "## 89 · "
+what = "instrument changes, with their bypass door"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 5
+opening = "**Ruling 235 — "
+what = "the maker writes the register entry on the unit's branch"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 31
+opening = "**286 — "
+what = "the entry's number in the register, generated when the unit is merged"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 174
+opening = "## 147 · "
+what = "operator words, the draft mark on the row's sentence among them"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 29
+opening = "**Ruling 241 — "
+what = "the screen the unit's makers and doors ran over its prose and messages"
+
+[records]
+door_tag = "BARE-APPEAL-END"
+globs = ["exchange/session-2026-10-11-claude/*-BARE-APPEAL-END-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-BARE-APPEAL-END-prep-7265-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/M-BARE-APPEAL-END-7172-report.md", sha256 = "21d1ef5d487ddd5fbd8bb8981b9c7144323ceeaef1de4a02a53e3df923f887c3"},
+  {path = "exchange/session-2026-10-11-claude/M-BARE-APPEAL-END-7180-report.md", sha256 = "794cb95ba69096fd663485f46f1414cab2a0d4648870efef571cc4785eed8aa4"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BARE-APPEAL-END-precheck-7199.md", sha256 = "6eea3096fc51bae59252b65cfff8f5903807b7d9b02ab63d7e8ee0fdc801c469", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/M-BARE-APPEAL-END-r2-7209-report.md", sha256 = "345d796443cfbaba6475f664c20a986ddc8cba7e22646436f08deb50f8c66f05"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BARE-APPEAL-END-precheck-r2-7211.md", sha256 = "ee710bda02519db33279c3f9502df31c66bf7833684d95e3854ac95d8c9d66ea", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BARE-APPEAL-END-ordinary-r2-7218.md", sha256 = "f3bb497e86bd1235444b3f118519ba0c1d351b84c5cea34aca998f0075951d3a", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/M-BARE-APPEAL-END-r3-7231-report.md", sha256 = "884ac8c5c564db37aeda670f8cbdd2a17b68ad563baed7a83d606b3d80442b55"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BARE-APPEAL-END-precheck-r3-7237.md", sha256 = "a66e063a402d333e05c306b9975b35ef294099bfe654b7031859ce7c4478955b", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BARE-APPEAL-END-bypass-r3-7247.md", sha256 = "31724c0c8dbc30d014fce49ef697815e128e173317f1b25cdd470ef84ddd0f70", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BARE-APPEAL-END-ordinary-r3-7252.md", sha256 = "2de191da6290769e862d8f45b5748546483bdb24508c81bd358ead58059844fb", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BARE-APPEAL-END-bypass-r3-7253.md", sha256 = "2f228cdbd6fb13f00d962cfe40195a33d14b2fd989b899ea410533369a4a0b20", last = "SAFE"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/M-BARE-APPEAL-END-7158-report.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BARE-APPEAL-END-bypass-r2-7219.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back for now"},
+]
+
+[substance]
+what_it_is = '''
+`packages/spine/triage/release.py` lets a signed-in seat record a named human's own attempt to reach the person on a third kind of card, which its `bare_appeal` names: an engaged card that holds no report and an appeal sent with no receipt. The seat then confirms, and the not-campus route closes the card; an unreachable person's card stays live until a named human confirms. `packages/spine/appeal.py`'s `_same_words` passes an un-anchored hit over a card that holds no live overlay, so the hit takes a card of its own, and the card it would have joined stays as it was. The row's sentence is marked as a draft.
+The precheck and the two doors saved as `DOOR-BARE-APPEAL-END-precheck-r3-7237.md`, `DOOR-BARE-APPEAL-END-ordinary-r3-7252.md` and `DOOR-BARE-APPEAL-END-bypass-r3-7253.md` judged the head "e89972956", which this branch replays. No precheck read this branch's head: the signing door, the gate and CI judge it. This unit is written to land after GS1-EM2, in a landing of its own.
+'''
+what_it_does_not_do = '''
+- it adds no route, migration, event literal or closure word, and no word a member reads;
+- it adds no screen that lists such a card or offers its exit, and it gives a card that stays the campus's no terminal;
+- it moves no sealed path.
+'''
+what_does_not_change = "At this branch's head the unit's paths other than the register of checker changes, the map and this manifest hold the blobs of the head \"e89972956\"; the register holds that head's addition, byte for byte, after the base's file, and the map is what `tools/archmap.py` writes."
+checker_moves = '''
+- `packages/spine/tests/test_overlay_release.py` gains a class of witnesses for this card, and `web/src/console/Holds.test.tsx` gains rows for its sentence;
+- the register entry lists the base's legs whose meaning moved with no byte changed;
+- the register of checker changes gains this unit's entry, whose number the engine writes when the unit is merged.
+'''
+merge_note = '''
+Each of the unit's original commits was made again, one for one, on the merge base, as the manifest's header comment says, and the last commit adds the manifest. The register of checker changes has its own row, a register append, which holds whichever way the file merges: the result is the other side's file, whole, with the unit's added lines after it, unchanged, and the landing note the merge generates numbers the entry. The map has its own row, which regenerates it by the tree's own generator. A conflict in any other file refuses. This paragraph says nothing of what the other side has changed; the engine's own lines, generated at each dry, say that.
+'''
+revert = "a reviewed reversal of what the register entry's revert line names, in the form that line states, the entry, its landing note and every append-only line staying; a reversal of another entry that restores `test_overlay_release.py` must keep this unit's class, and only that reversal's reviewer can see that it does; this field promises nothing about what a later merge has done in those paths"
+
+[[decisions]]
+door = 7199
+round = 1
+id = "A1, A2, A3, A4 and A5"
+disposition = "noted: written at an older head of this unit; this prep cures nothing here"
+
+[[decisions]]
+door = 7211
+round = 2
+id = "A1, A2 and A3"
+disposition = "noted: written at an older head of this unit; this prep cures nothing here"
+
+[[decisions]]
+door = 7218
+round = 2
+id = "A1, A2, A3, A4, A5, A6, A7, A8, A9, A10 and A11"
+disposition = "noted: written at an older head of this unit; this prep cures nothing here"
+
+[[decisions]]
+door = 7219
+round = 2
+id = "A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12 and A13"
+disposition = "noted: written at an older head of this unit; this prep cures nothing here"
+
+[[decisions]]
+door = 7237
+round = 3
+id = "A1, A2, A3, A4 and A5"
+disposition = "noted: measurements and notes of that precheck, which both doors that judged that head list among the earlier advisories; this prep cures nothing here"
+
+[[decisions]]
+door = 7247
+round = 3
+id = "A1"
+disposition = "noted: about a working script outside this unit's paths; this prep cures nothing here"
+
+[[decisions]]
+door = 7252
+round = 3
+id = "A1, A4 and A7"
+disposition = "left with the hand: doored words in a path of this unit, which this prep may not move; the maker's report lists them for the hand"
+
+[[decisions]]
+door = 7252
+round = 3
+id = "A2"
+disposition = "left with the hand: a doored sentence of the register entry, which this prep may not move; the manifest's revert field says that a reversal of another entry must keep this unit's class and that only its reviewer can see that it does"
+
+[[decisions]]
+door = 7252
+round = 3
+id = "A3"
+disposition = "left with the hand: the tripwire's reading of the first message, in paths this unit does not change; the manifest claims nothing new for that sender"
+
+[[decisions]]
+door = 7252
+round = 3
+id = "A5"
+disposition = "left with the hand: the words a member reads are the founder's, and this prep adds none"
+
+[[decisions]]
+door = 7252
+round = 3
+id = "A6"
+disposition = "noted: a method the door could not run without the web build's packages; this prep cures nothing here"
+
+[[decisions]]
+door = 7252
+round = 3
+id = "A8"
+disposition = "noted: about the unit's commit messages, which this prep keeps byte for byte; this prep cures nothing here"
+
+[[decisions]]
+door = 7253
+round = 3
+id = "A1"
+disposition = "left with the hand: a case the register entry does not name; the manifest makes no promise of a page for this card"
+
+[[decisions]]
+door = 7253
+round = 3
+id = "A2"
+disposition = "left with the hand: a doored sentence of the register entry, which this prep may not move; the manifest's revert field says that a reversal of another entry must keep this unit's class and that only its reviewer can see that it does"
+
+[[decisions]]
+door = 7253
+round = 3
+id = "A3"
+disposition = "left with the hand: what a later unit owes when it adds a screen for this card; this prep cures nothing here"
+
+[[decisions]]
+door = 7253
+round = 3
+id = "A4"
+disposition = "noted: probe rows the door names so that none is counted; this prep cures nothing here"
+
+[[decisions]]
+door = 7253
+round = 3
+id = "A5"
+disposition = "left with the hand: for the design work's list; the manifest does not say the act is open wherever that field reads true"
+
+[[decisions]]
+door = 7253
+round = 3
+id = "A6"
+disposition = "left with the hand: for the guard's owner, the behaviour held by two other walls by the door's reading; this prep cures nothing here"
