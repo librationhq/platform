@@ -71,12 +71,21 @@ def register_append(c, w, p, t):
             refuse(f"the tip's register addition heads entries {', '.join(map(str, nums))}: a landing lands one entry, "
                    "its sub-entries lettered under one number")
         c.facts["entry_heading"] = entry[3:]
+        # (a): the entry's Commits, Doors, Revert and Digest lines, generated; one the hand typed is byte-equal to its
+        # generated line (`checks.register_entry` refuses any other), so it stands once
+        from .facts import facts
+        from .texts import register_lines
+        gen = register_lines(c, facts(c), entry[3:])
+        c.facts["register_lines"] = "\n".join(gen) + "\n"
+        missing = [ln for ln in gen if ln not in x.split("\n")]
+        res += "\n" + "".join(ln + "\n" for ln in missing) if missing else ""
         res += (f"\n*Landing note, generated at landing (ruling 286): the unit's entry, from the heading "
                 f"\"{entry[3:].split(' — ')[0]}\" to this note, lands as entry {c.facts['entry']}.*\n")
     (w / p).write_text(res, encoding="utf-8")
     c.facts.setdefault("appended", {})[p] = (x.count("\n"), len(x.encode()))
     return (f"main's file whole, then the unit's {x.count(chr(10)):,} lines over `{c.mb[:9]}` whole, "
-            f"no line dropped" + ("; a generated landing note numbers the entry" if p == REGISTER else ""))
+            f"no line dropped" + ("; the entry carries the Commits, Doors, Revert and Digest lines the engine generates, "
+                                  "and a generated landing note numbers the entry" if p == REGISTER else ""))
 
 
 def regenerate_map(c, w, p, t):

@@ -3016,5 +3016,113 @@ class LandingEngine(unittest.TestCase):
             self.passes("dry")
 
 
+class RegisterLinesAndTheTextLint(unittest.TestCase):
+    """engine-register-lines: the engine writes the register entry's Commits, Doors, Revert and Digest lines (G1-G5),
+    refuses a hand-typed one that disagrees or a Revert line in another form, and lints the hand's words in `check`
+    (L1-L5). The class reuses `LandingEngine`'s fixture and driver."""
+
+    setUpClass, tearDownClass = LandingEngine.__dict__["setUpClass"], LandingEngine.__dict__["tearDownClass"]
+    setUp, fresh_manifest, engine = LandingEngine.setUp, LandingEngine.fresh_manifest, LandingEngine.engine
+    refuses, passes, assert_code_reversal = LandingEngine.refuses, LandingEngine.passes, LandingEngine.assert_code_reversal
+    REG = "exchange/CHECKER_CHANGES.md"
+
+    def variant(self, lines):
+        """The fixture unit plus `lines` at its register entry's end: a fresh commit, pushed as `claude/fx1-lines`."""
+        unit = self.root / "unit"
+        if not unit.exists():
+            git(self.root, "clone", "-q", "--template=", "-b", "claude/fx1-5002", str(self.root / "remote.git"), str(unit))
+        git(unit, "checkout", "-q", "-B", "claude/fx1-lines", self.fx.tip)
+        put(unit, self.REG, (unit / self.REG).read_text() + "".join(ln + "\n" for ln in lines))
+        git(unit, "commit", "-q", "-am", "FX-1: lines")
+        git(unit, "push", "-q", "-f", "origin", "claude/fx1-lines")
+        git(self.clone, "fetch", "-q", "-f", "origin", "claude/fx1-lines:refs/remotes/origin/claude/fx1-lines")
+        tip = git(unit, "rev-parse", "HEAD")
+        self.m["unit"].update(branch="claude/fx1-lines", tip=tip)
+        return tip, (unit / self.REG).read_text().count("\n")
+
+    def merged_register(self, cmd="dry"):
+        """The dry run's merged register, read in its work tree as the write begins, and the dry's output."""
+        seen, real = {}, write.write
+
+        def spy(c, w, *a):
+            seen["reg"] = (Path(w) / self.REG).read_text(encoding="utf-8")
+            return real(c, w, *a)
+        with mock.patch.object(write, "write", spy):
+            out = self.passes(cmd)
+        return seen["reg"], out
+
+    def test_G1_G2_G5_the_dry_writes_the_four_lines_into_the_merged_register_the_same_bytes_twice(self):
+        reg, out = self.merged_register()
+        gen = (self.root / "out/register-lines.txt").read_text(encoding="utf-8")
+        lines = gen.rstrip("\n").split("\n")
+        self.assertEqual([re.match(r"- \*\*(\w+):\*\* ", ln).group(1) for ln in lines], ["Commits", "Doors", "Revert", "Digest"])
+        entry = reg[reg.index("## 32 (provisional) · 2026-10-14 — the fixture unit's checker move"):]
+        self.assertIn("\n" + gen + "\n*Landing note, generated at landing (ruling 286)", entry, "G1: before the landing note")
+        self.assertEqual(lines[0], f"- **Commits:** `claude/fx1-5002`, 1 commit over `{self.fx.base[:9]}`, oldest first: "
+                                   f"`{self.fx.tip[:9]}`.")
+        pins = {n: landing.sha256((self.root / "hand/exchange/session" / n).read_bytes())[:16]
+                for n in ("DOOR-FX1-a-5001.md", "DOOR-FX1-a-r2-5001.md", "DOOR-FX1-b-r2-5004.md")}
+        self.assertEqual(lines[1], "- **Doors:** the door reports this unit's manifest names in its records lane, each with its "
+                                   "pinned sha256: " + ", ".join(f"`{n}` (`{h}`)" for n, h in list(pins.items())[:2])
+                         + " and `DOOR-FX1-b-r2-5004.md` (`" + pins["DOOR-FX1-b-r2-5004.md"] + "`); the signing door's "
+                         "report is named in this landing's message.")
+        rev = lines[2][len("- **Revert:** "):]
+        self.assert_code_reversal("Reversal: " + rev)            # G2: the reviewed-reversal form, the migration clause in it
+        self.assertIn("Reversal: " + rev + "\n", (self.root / "out/land-msg.txt").read_text(), "one source for both texts")
+        self.assertNotIn("git revert", gen)
+        pkg = next(ln for ln in out.split("\n") if ln.startswith("PACKAGE "))
+        reg2, out2 = self.merged_register()                      # G5: a second dry, the same bytes
+        self.assertEqual((reg2, (self.root / "out/register-lines.txt").read_text(encoding="utf-8")), (reg, gen))
+        self.assertIn(pkg, out2)
+
+    def test_G3_a_hand_typed_revert_line_in_the_plain_revert_form_refuses(self):
+        _, n = self.variant(["- **Revert:** `git revert` of this unit's commit, newest first."])
+        self.refuses("check", f"{self.REG}:{n} is a hand-typed Revert line not in the reviewed-reversal form")
+        self.refuses("dry", f"{self.REG}:{n} is a hand-typed Revert line not in the reviewed-reversal form")
+
+    def test_G4_a_hand_typed_doors_or_commits_line_that_disagrees_refuses_and_one_that_agrees_stands_once(self):
+        doors = self.merged_register()[0]
+        doors = next(ln for ln in doors.split("\n") if ln.startswith("- **Doors:** "))
+        for bad in ("- **Doors:** door reports DOOR-FX1-a-5001.md and the signing door, each SAFE.",
+                    "- **Commits:** one commit over the base."):
+            with self.subTest(line=bad):
+                _, n = self.variant([bad])
+                self.refuses("check", f"{self.REG}:{n} is a hand-typed {bad[4:11].strip('*:')} line that disagrees with the "
+                                      "one the engine generates")
+        self.variant([doors])
+        self.passes("check")
+        reg, _ = self.merged_register()
+        self.assertEqual(reg.split("\n").count(doors), 1, "an agreeing hand line stands once")
+
+    def test_L1_a_manifest_comment_narrating_a_door_or_a_round_refuses(self):
+        rel = "tools/landing/manifests/fx.toml"
+        real = toml
+        for comment, rule in (("# The door 5001 read this manifest.", "N5 says 'door 5001'"),
+                              ("# Signed at the second round.", "N1 says 'round'")):
+            with self.subTest(comment=comment), \
+                    mock.patch.object(sys.modules[__name__], "toml", lambda m, c=comment: real(m) + "\n" + c + "\n"):
+                n = real(json.loads(json.dumps(self.m))).count("\n") + 2
+                self.refuses("check", f"{rel}:{n} {rule}")
+
+    def test_L2_a_register_line_naming_a_future_signers_round_refuses(self):
+        _, n = self.variant(["The signing door saves as DOOR-FX1-banner-r4-5003.md next."])
+        self.refuses("check", f"{self.REG}:{n} N7 says '-r4-'")
+
+    def test_L3_L4_L5_a_universal_is_flagged_unless_it_names_a_witness_at_the_tip_and_never_refuses(self):
+        _, n = self.variant(["The fold refuses every other write.",
+                             "The fold refuses every other write, as test_one witnesses.",
+                             "The fold refuses every other write, as test_nowhere witnesses.",
+                             "The delegation was recorded once, and every line of it stands at "
+                             "exchange/RULINGS_2026-10-14.md:21."])
+        out = self.passes("check")
+        flagged = {int(m) for m in re.findall(rf"^  FLAG {re.escape(self.REG)}:(\d+) U ", out, re.M)}
+        self.assertEqual(flagged, {n - 3, n - 1}, "L3 and L4's missing test flagged; L4's real test and L5's cite not")
+        self.assertIn("never a test written to satisfy this flag", out)
+        self.passes("dry")
+        carried = (self.root / "out/lint-flags.txt").read_text(encoding="utf-8")
+        self.assertEqual({int(m) for m in re.findall(rf"^FLAG {re.escape(self.REG)}:(\d+) U ", carried, re.M)}, flagged,
+                         "the flags ride into the dry package")
+
+
 if __name__ == "__main__":
     unittest.main()

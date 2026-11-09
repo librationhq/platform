@@ -377,8 +377,13 @@ def substance(c: Ctx) -> None:
     reports = [x["path"] for x in r["lane"]] + [r["final_maker"]["path"]] + ([r["signing_door"]["path"]] if r.get("signing_door") else [])
     corpus += [norm(redact((c.hand / p).read_text(encoding="utf-8"))[0]) for p in reports if (c.hand / p).is_file()]
     ls = git(d, "ls-tree", "-r", "--name-only", "HEAD", "exchange").split("\n")
+    show_many(d, "HEAD", [p for p in ls if "RULINGS_" in p])        # one process for every rulings file rule 36 reads
+    check_fields(c.m, corpus, rulings_at(d, "HEAD", ls, show), resolver(c))
 
-    trees = {}
+
+def resolver(c: Ctx):
+    """exists(path, line): a `path:line` cite resolves on main or at the tip."""
+    d, trees = c.clone, {}
 
     def exists(path, line):
         if "/" not in path:            # a bare file name: some file of that name, on main or at the tip
@@ -390,8 +395,108 @@ def substance(c: Ctx) -> None:
             if t is not None and line <= t.count("\n") + 1:
                 return True
         return False
-    show_many(d, "HEAD", [p for p in ls if "RULINGS_" in p])        # one process for every rulings file rule 36 reads
-    check_fields(c.m, corpus, rulings_at(d, "HEAD", ls, show), exists)
+    return exists
+
+
+# ---- the register entry's generated lines and the text lint (ruling 278's engine) -----------------
+def own_register(c: Ctx):
+    """The unit's register addition over the merge base, and the tip's line number of its first line; ("", 0) when the
+    tip adds nothing or does not only append (`merge.register_append` refuses that)."""
+    rb, rt = show(c.clone, c.mb, REGISTER) or "", show(c.clone, c.tip, REGISTER) or ""
+    return (rt[len(rb):], rb.count("\n") + 1) if rt.startswith(rb) and rt != rb else ("", 0)
+
+
+def register_entry(c: Ctx) -> None:
+    """(b) A hand-typed Commits, Doors, Revert or Digest line in the unit's register addition: a Revert line not in the
+    reviewed-reversal form (`texts.REVIEWED`, and no `git revert`) refuses; and a line disagrees with its generated one,
+    and refuses, when it is not byte for byte one of the lines `texts.register_lines` writes for this entry."""
+    from .facts import facts
+    from .texts import MECHANICAL, REVIEWED, register_lines
+    x, first = own_register(c)
+    heading = next((h[3:] for h in x.split("\n") if re.match(r"^## \d+", h)), None)
+    if heading is None:
+        return
+    gen = register_lines(c, facts(c), heading)
+    for i, ln in enumerate(x.split("\n")):
+        m = MECHANICAL.match(ln)
+        if m and m.group(1) == "Revert" and ("git revert" in ln or not REVIEWED.search(ln)):
+            refuse(f"{REGISTER}:{first + i} is a hand-typed Revert line not in the reviewed-reversal form (a reviewed pull "
+                   "request takes back the code; the entry, its landing note and every append-only line stay): the engine "
+                   "writes the Revert line, so delete it")
+        if m and ln not in gen:
+            refuse(f"{REGISTER}:{first + i} is a hand-typed {m.group(1)} line that disagrees with the one the engine "
+                   "generates (byte for byte): the engine writes it, so delete it")
+
+
+def lint(c: Ctx) -> list:
+    """(c) The text lint over the hand's words: the manifest's fields (`fields`), the committed manifest's comment lines
+    (read from its raw text; a comment after a value on the same line is not read), and the unit's register addition
+    but its Commits, Doors, Revert and Digest lines (`register_entry` checks those). Sentence by sentence, quotations
+    set aside: `NARRATION` (rules N1-N9), a sha's shape (S), a ruling no rulings file on main heads (R36) and a
+    `path:line` that does not resolve (P) refuse; a universal or absence word (`UNIVERSAL`) with no witness resolving at
+    the tip (a `test_` name defined there, or a resolving `path:line`) is flagged (U), printed by `check` and carried
+    into the dry package for the doors, never refused, since a universal true over its whole population is lawful.
+    What it cannot see: an omission, and a false sentence that carries a valid cite or names a real test."""
+    from .manifest import DOUBLE_QUOTED, NARRATION, PATH_LINE, QUOTED, SHA_SHAPE, UNIVERSAL
+    from .texts import MECHANICAL
+    from .facts import rulings
+    exists, ruled, d = resolver(c), rulings(c), c.clone
+    units = [(name, [(None, text)]) for name, text, *_ in fields(c.m)]
+    rel = f"{MANIFESTS}/{Path(c.m['_path']).name}"
+    block = []
+    for n, ln in enumerate((committed_manifest(c, rel) or "").split("\n") + [""], 1):
+        if re.match(r"^\s*#", ln):
+            block.append((f"{rel}:{n}", re.sub(r"^\s*#+\s?", "", ln)))
+        elif block:
+            units.append((None, block))
+            block = []
+    x, first = own_register(c)
+    units += [(None, [(f"{REGISTER}:{first + i}", ln)]) for i, ln in enumerate(x.split("\n"))
+              if ln.strip() and not MECHANICAL.match(ln)]
+    tests = {}
+
+    def witnessed(s):
+        for p in PATH_LINE.findall(s):
+            path, _, line = p.partition(":")
+            if exists(path, int(line.split("-")[0])):
+                return True
+        for t in re.findall(r"\btest_\w+", s):
+            if t not in tests:
+                tests[t] = run(["git", "-C", d, "grep", "-q", "-E", rf"^[[:space:]]*(async[[:space:]]+)?def {t}\(", c.tip, "--"]).returncode == 0
+            if tests[t]:
+                return True
+        return False
+    flags = []
+    for name, parts in units:
+        text, starts = "", []
+        for loc, t in parts:                    # wrapped lines joined, each sentence located at the line it opens on
+            starts.append((len(text), loc or name))
+            text += t + " "
+        for m in re.finditer(r"\S.*?(?:[.!?](?=\s)|$)", text, re.S):
+            s, at = m.group(0).strip(), max((a for a in starts if a[0] <= m.start()), key=lambda a: a[0])[1]
+            masked = QUOTED.sub(" ", s)
+            for k, (rx, why) in enumerate(NARRATION, 1):
+                w = rx.search(masked)
+                if w:
+                    refuse(f"{at} N{k} " + why.format(w.group(0)) + " (the text lint)")
+            sha = SHA_SHAPE.search(DOUBLE_QUOTED.sub(" ", s))
+            if sha:
+                refuse(f"{at} S carries {sha.group(0)!r}, a sha's shape: a sha is generated, never typed (the text lint)")
+            for ref in RULING_REF.finditer(masked):
+                for r in map(int, re.findall(r"\d+", ref.group(1))):
+                    if r not in ruled:
+                        refuse(f"{at} R36 names ruling {r}, which no rulings file on main heads (rule 36; the text lint)")
+            for p in PATH_LINE.findall(masked):
+                path, _, line = p.partition(":")
+                if not exists(path, int(line.split("-")[0])):
+                    refuse(f"{at} P cites {p}, which neither main nor the tip holds (the text lint)")
+            if UNIVERSAL.search(masked) and not witnessed(s):
+                flags.append(f"FLAG {at} U {s[:160]!r}: a universal or absence word with no witness at the tip; a reader "
+                             "judges it. The cure is a cut, a narrower word, or a pointer to a test or path:line already "
+                             "at the tip, never a test written to satisfy this flag")
+    for fl in flags:
+        c.say(fl)
+    return flags
 
 
 def base_records(c: Ctx) -> None:
