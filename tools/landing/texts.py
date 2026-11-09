@@ -568,7 +568,7 @@ def reversal(c, f) -> str:
 #: A register entry's line the engine writes (`register_lines`), by its bold label at the line's start, with or without
 #: a bullet: a hand-typed one is checked by `checks.register_entry` and is never linted as the hand's words.
 MECHANICAL = re.compile(r"^\s*(?:[-*]\s+)?\*\*(Commits|Doors?|Revert|Digest)\b")
-#: The reviewed-reversal form of a Revert line: it names a reviewed pull request and carries no `git revert`.
+#: A Revert line names a reviewed pull request (`checks.register_entry` also refuses one that names `git revert`).
 REVIEWED = re.compile(r"\breviewed (?:reversal )?(?:pull request|PR)\b")
 
 
