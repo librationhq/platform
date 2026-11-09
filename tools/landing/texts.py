@@ -539,10 +539,19 @@ def message(c, f, lane, law=None) -> str:
                 + [f"{plural(h, 'row')} {'names its id' if h == 1 else 'name their ids'} only, "
                    f"{'its' if h == 1 else 'each'} door's report being held from the record"]) + ":"
         out += [head, *adv, ""]
-    rev = " ".join(bullets(s["revert"]))
     out += [" ".join(x for x in ("What does not change.", " ".join(bullets(s["what_does_not_change"])), invariants(f)) if x), "",
             "The full oracle's verdict is the gate capture's, not this message's.", "",
-            f"Reversal: Open a reviewed reversal PR for {u['id']}, reversing the coupled {listing(change_classes(c, f))} changes together."
+            f"Reversal: {reversal(c, f)}", "",
+            trailers(c, f).rstrip("\n")]
+    return "\n".join(out) + "\n"
+
+
+def reversal(c, f) -> str:
+    """The reviewed-reversal paragraph, one source for the message's Reversal and the register entry's Revert line: a
+    reviewed pull request takes back the code, the register entry, its landing note and the append-only histories stay,
+    and a dated account points back; with the migration clause when the unit adds or re-keys a migration."""
+    rev = " ".join(bullets(c.m["substance"]["revert"]))
+    return (f"Open a reviewed reversal PR for {c.u['id']}, reversing the coupled {listing(change_classes(c, f))} changes together."
             + (f" Scope, in the hand's words: {rev.rstrip('.')}." if rev else "")
             + (" Keep necessary migration effects in the same PR; migration files are immutable, so correct applied effects "
                "with an appropriate forward migration." if f.get("new_migrations") or f.get("rekey") else "")
@@ -553,9 +562,31 @@ def message(c, f, lane, law=None) -> str:
             + (" and its register entry" if f.get("entry_heading") else "")
             + ", recording its scope, its reason, its authority and the independent review behind it. Correct records-only "
               "parts by dated "
-              "correction or supersession, retaining their original reports and log history.", "",
-            trailers(c, f).rstrip("\n")]
-    return "\n".join(out) + "\n"
+              "correction or supersession, retaining their original reports and log history.")
+
+
+#: A register entry's line the engine writes (`register_lines`), by its bold label: a hand-typed one is checked by
+#: `checks.register_entry` and is never linted as the hand's words.
+MECHANICAL = re.compile(r"^\s*[-*]\s+\*\*(Commits|Doors?|Revert|Digest)\b")
+#: The reviewed-reversal form of a Revert line: it names a reviewed pull request and carries no `git revert`.
+REVIEWED = re.compile(r"\breviewed (?:reversal )?(?:pull request|PR)\b")
+
+
+def register_lines(c, f, heading) -> list:
+    """The unit's register entry's Commits, Doors, Revert and Digest lines, the same bytes at `check`, `dry` and `run`:
+    the unit's commits as `facts` reads them; the door reports the manifest's records lane names, each with its pinned
+    sha256, the signing door's report pointed to in the landing message, since the hand names it only after the dry run;
+    the Revert line is `reversal`, its migration clause included; the Digest line one fixed form. The Doors line is as
+    true as the manifest's records rows and no truer: it reads no door report's verdict."""
+    doors = [x for x in c.m["records"]["lane"] if Path(x["path"]).name.startswith("DOOR-")]      # `carry.report`'s kind
+    named = (f"the door reports this unit's manifest names in its records lane, each with its pinned sha256: "
+             + listing(f"`{Path(x['path']).name}` (`{x['sha256'][:16]}`)" for x in doors) if doors
+             else "this unit's manifest names no door report in its records lane")
+    return [f"- **Commits:** `{c.u['branch']}`, {plural(len(f['shas']), 'commit')} over `{c.mb[:9]}`, oldest first: "
+            + listing(f"`{s[:9]}`" for s in f["shas"]) + ".",
+            f"- **Doors:** {named}; the signing door's report is named in this landing's message.",
+            f"- **Revert:** {reversal(c, {**f, 'entry_heading': heading})}",
+            "- **Digest:** the next digest after the landing."]
 
 
 #: A test's path: a changed one is a checker move, an added one the unit's own witness (6332 A1).
@@ -669,6 +700,8 @@ def generate(c, f, lane) -> dict:
     makers = [r for r in lane["code"] if r["kind"] != "door"]
     out = {"land-msg.txt": message(c, f, lane), "banner.txt": tidy(banner_text(c, f, lane)), "log-entry.txt": tidy(entry(c, f, lane)),
            "README-doors.md": readme(c, doors, "door", lane=lane), "README-makers.md": readme(c, makers, "maker", lane=lane)}
+    if f.get("register_lines"):                       # the lines the merged register carries, read by the door here
+        out["register-lines.txt"] = f["register_lines"]
     for k, part in enumerate(lane["parts"], 1):       # the records lane's READMEs, read by the door with the rest
         for g in ("door", "reviewer", "maker"):
             mine = [r for r in part if group(r) == g]
@@ -679,6 +712,8 @@ def generate(c, f, lane) -> dict:
     listed = {int(n) for n in re.findall(r"^- ruling (\d+),", out["land-msg.txt"], re.M)}
     if named - listed:
         refuse(f"the texts name rulings {sorted(named - listed)} that the law list does not carry with a line")
+    if f.get("lint_flags"):                           # the hand's words the lint flags, for the doors: never in the law list
+        out["lint-flags.txt"] = "\n".join(f["lint_flags"]) + "\n"
     for name, text in out.items():
         own = unquoted(text, lane)
         if DESCRIPTOR.search(own):

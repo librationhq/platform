@@ -42,6 +42,18 @@ BANNED = [(re.compile(r"\b(rounds?|carried|main's|main|re-cuts?)\b", re.I), "say
                       r"|\b(?:door|cut|round)s?\s+(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\b", re.I),
            "says {0!r}: an ordinal door, cut or round is generated"),
           (re.compile(r"\brefused\b[^.;]*\bbecause\b", re.I), "says {0!r}: a refusal is quoted from its door's file, never retold")]
+#: The text lint's refusals (`checks.lint`): `BANNED`, then narration of who read or wrote what, a verdict, a signer's
+#: round, a ruling's history and a count of doors or refusals, which the record holds and the hand never retells.
+NARRATION = BANNED + [
+    (re.compile(r"\b(?:doors?|prechecks?|makers?|signers?|investigators?)\s+\d+\b", re.I),
+     "says {0!r}: which door or maker read or wrote what is the record's to say"),
+    (re.compile(r"\b(?:ended|returned|signed)\s+(?:SAFE|REFUSED)\b"), "says {0!r}: a verdict is the record's to say"),
+    (re.compile(r"-r\d+-"), "says {0!r}: a signer's round is the record's to say"),
+    (re.compile(r"\b(?:ruled|his word)\b", re.I), "says {0!r}: a ruling's history is cited by its line, never retold"),
+    (re.compile(r"\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|first|second|third|fourth|fifth|last|next)\s+"
+                r"(?:refusals?|doors?|verdicts?|signings?)\b", re.I), "says {0!r}: a count of doors or refusals is the record's to say")]
+#: The lint's flag: a universal or absence word (the CI door's list, and the like).
+UNIVERSAL = re.compile(r"\b(?:every|all|each|none|nothing|never|no|only|always|nobody|neither)\b", re.I)
 #: A disposition or a not-carried reason may not assert a carry: the engine generates carry facts.
 CARRY_WORDS = re.compile(r"\b(carries|carried|carry|lanes?|lands?)\b", re.I)
 

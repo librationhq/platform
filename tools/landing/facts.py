@@ -64,6 +64,7 @@ def facts(c) -> dict:
     d, f = c.clone, dict(c.facts)
     count = lambda a, b, *o: int(git(d, "rev-list", "--count", *o, f"{a}..{b}").strip())
     f["commits"], f["merges"] = count(c.base, c.tip), count(c.base, c.tip, "--merges")
+    f["shas"] = git(d, "rev-list", "--reverse", f"{c.mb}..{c.tip}").split()       # the register's Commits line
     if c.pred:
         f["pred_commits"], f["own_commits"] = count(c.base, c.pred), count(c.pred, c.tip)
     who = {}

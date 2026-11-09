@@ -1256,5 +1256,37 @@ class PathsGitCQuotesAreUndoneBeforeTheyAreClassified(unittest.TestCase):
             self.assertEqual(door.unquote(path), path)
 
 
+class TheUniversalRuleIsScopedToBehaviourAndData(unittest.TestCase):
+    """D1, D2 (engine-register-lines): the charter's universal rule covers statements of behaviour and stored data, and
+    a record of past events is tested at the place it points to. Read offline through `build_brief`; no model runs."""
+
+    OLD = ("A UNIVERSAL IS A COUNT OVER THE WHOLE POPULATION: for every 'every', 'all', 'none', 'nothing', 'only', "
+           "enumerate the population.")
+    NEW = ("A STATEMENT OF BEHAVIOUR OR OF STORED DATA THAT SAYS 'every', 'all', 'none', 'nothing' or 'only' IS A COUNT: "
+           "list the members it covers and test each one. A RECORD OF PAST EVENTS (a decision, a check that was run, a "
+           "date) is tested by opening the place it points to, not by enumerating.")
+    #: sha256 of the system turn of `tools/door.py` at 2f2f1ef9f with OLD taken out: every byte outside the one rule.
+    REST = "4f54c40332b099fd616f4c652dfca1c5e313bebfee858e23408fd44a6405d2b6"
+
+    def _system(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, base, head = _throwaway_repo(tmp)
+            return _load().build_brief(repo, base, head)[0]
+
+    def test_D1_the_system_turn_carries_the_scoped_rule_and_not_the_unscoped_one(self):
+        system = self._system()
+        self.assertIn(self.NEW, system)
+        self.assertNotIn(self.OLD, system)
+        self.assertNotIn("A UNIVERSAL IS A COUNT OVER THE WHOLE POPULATION", system)
+
+    def test_D2_every_other_byte_of_the_system_turn_is_the_earlier_charters(self):
+        system = self._system()
+        self.assertEqual(hashlib.sha256(system.replace(self.NEW, "").encode()).hexdigest(), self.REST,
+                         "outside the one rule, the charter moved")
+        self.assertTrue(system.endswith("the last line is RECORDS REFUSED."), "the verdict strings close the turn")
+        door = _load()
+        self.assertEqual((door.EXIT, door.COULD_NOT_JUDGE), ({"SAFE": 0, "REFUSED": 1}, 2))
+
+
 if __name__ == "__main__":
     unittest.main()
