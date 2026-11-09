@@ -248,25 +248,31 @@ def tenant_root(row_hashes: list[bytes]) -> bytes:
 
 
 def _signed_rows_still_match(cur, tenant_id: str, rows) -> None:
-    """Before a tenant row is signed, the rows ALREADY signed from the
-    chain's first seq must still be over the chain the store holds (round
-    5, doors 7647 and 7648, B1). `rows` is the chain, `(seq, row_hash,
-    card_id)` in seq order. Each such row is a tenant row (its root IS
-    `tenant_root` over first..its seq_to) or the first event's card's own
-    (its root IS that card's Merkle root over its events up to its
-    seq_to). A row that is neither means the chain no longer matches a row
-    already signed: nothing is signed, and the `ValueError` names the row
-    and its range, for `worker._seal` to carry into the beat's
-    `errors["chain"]`. Without it, an event rewritten at rest (the
-    insert-only trigger disabled and re-enabled) was signed over by the
-    next beat, and the terminal sealed a card over it.
+    """Before a tenant row is signed, EVERY row already signed for the
+    tenant must still be over the chain the store holds (round 5, doors
+    7647 and 7648, B1). `rows` is the chain, `(seq, row_hash, card_id)` in
+    seq order. Each row is a tenant row (its seq_from is the chain's first
+    seq and its root IS `tenant_root` over the events up to its seq_to) or
+    a card's own (its seq_from is the seq of that card's first event in
+    the chain, and its root IS that card's Merkle root over its events up
+    to its seq_to). A row that is neither means the chain no longer
+    matches a row already signed: nothing is signed, and the `ValueError`
+    names the row and its range, for `worker._seal` to carry into the
+    beat's `errors["chain"]`. So a row from a first seq the store no
+    longer holds, a card's row whose first event is gone or renumbered, a
+    row over no event and a row over events the store no longer holds are
+    each refused in those words. Without it, an event rewritten at rest
+    (the insert-only trigger disabled and re-enabled) was signed over by
+    the next beat, and the terminal sealed a card over it.
 
-    ponytail: it reads EVERY such row, newest `seq_to` first, and
-    recomputes a root over first..its seq_to for each, O(n) like the read
-    above, so an owed beat costs O(rows x n), and rows grows by one with
-    each tenant row signed and each row of the first card's; the upgrade
-    is the stored tenant frontier named below (a migration, root's
-    number). Reading every row is what closes the route of an unsigned
+    ponytail: it reads EVERY row of the tenant, card rows included,
+    newest `seq_to` first, and one pass over the chain the caller read
+    gives every root they need (the tenant root at each tenant row's
+    seq_to from an RFC 6962 frontier, each card's root at each of its
+    rows' seq_to from a frontier per card), so an owed beat costs
+    O(n + rows log n), linear in a campus's age; the upgrade is the stored
+    tenant frontier named below (a migration, root's number, not built).
+    Reading every row is what closes the route of an unsigned
     row INSERTed over the rewritten chain's root with a seq_to past every
     signed row (the insert-only trigger allows it): that row matches, but
     the genuine rows behind it are read too and do not (round 6, W24).
@@ -275,28 +281,85 @@ def _signed_rows_still_match(cur, tenant_id: str, rows) -> None:
     and can also delete the earlier rows (`checkpoints_insert_only`
     disabled too) leaves nothing to compare, and the next beat signs, as
     the second tamper that launders a card today does (deleting its leaf
-    makes `_unanchored_cards` re-sign it); and an event rewritten before
-    any signed row covers it (folded while no signer was configured) has
-    nothing to be checked against. A merged card (no product writer
-    today) keeps its events under its own card_id, so its rows still
-    match; a merge or a restore (no restore target is built) that left a
-    row over events the store no longer holds would read here as a
-    rewrite, and refuse."""
-    first, first_card = rows[0][0], rows[0][2]
-    cur.execute("SELECT checkpoint_id::text, seq_to, root_hash FROM "
-                "spine.checkpoints WHERE tenant_id = %s AND seq_from = %s "
-                "ORDER BY seq_to DESC", (tenant_id, first))
-    for checkpoint_id, seq_to, root in cur.fetchall():
-        upto = [(bytes(h), c) for s, h, c in rows if s <= seq_to]
-        if bytes(root) == tenant_root([h for h, _c in upto]):
-            continue
-        own = [leaf_hash(h) for h, c in upto
-               if first_card is not None and c == first_card]
-        if own and bytes(root) == merkle_root(own):
-            continue  # the first card's own row
+    makes `_unanchored_cards` re-sign it); an event rewritten before any
+    signed row covers it (no signer configured, or the authority refused
+    the beat that folded it) has nothing to be checked against; and a
+    card's own event rewritten with its leaf deleted too is re-signed by
+    `_seal`'s card loop before this check runs, as that card route is,
+    and only a verifier-side check would refuse it. A merged card (no
+    product writer today) keeps its events under its own card_id, so its
+    rows still match; a merge or a restore (no restore target is built)
+    that left a row over events the store no longer holds would read here
+    as a rewrite, and refuse."""
+    from packages.spine.store.merkle import node_hash
+
+    def tenant_node(left, right):
+        return hashlib.sha256(TENANT_NODE + left + right).digest()
+
+    def push(frontier, leaf, node):
+        """One leaf onto an RFC 6962 frontier: the (size, root) of each
+        perfect subtree so far, largest first."""
+        size = 1
+        while frontier and frontier[-1][0] == size:
+            leaf, size = node(frontier.pop()[1], leaf), size * 2
+        frontier.append((size, leaf))
+
+    def root(frontier, node):
+        """The root over every leaf pushed: the split `tenant_root` and
+        `merkle_root` make, folded from the smallest subtree up."""
+        if not frontier:
+            return None  # over no event: matches no row
+        acc = frontier[-1][1]
+        for _size, h in reversed(frontier[:-1]):
+            acc = node(h, acc)
+        return acc
+
+    cur.execute("SELECT checkpoint_id::text, seq_from, seq_to, root_hash "
+                "FROM spine.checkpoints WHERE tenant_id = %s "
+                "ORDER BY seq_to DESC, seq_from, checkpoint_id", (tenant_id,))
+    signed = cur.fetchall()
+    first, firsts = rows[0][0], {}
+    for s, _h, c in rows:
+        if c is not None and c not in firsts:
+            firsts[c] = s  # the seq of each card's first event
+    starts = {s: c for c, s in firsts.items()}
+    need = {}  # None for the tenant, or a card -> the seq_tos it needs
+    for _k, seq_from, seq_to, _r in signed:
+        if seq_from == first:
+            need.setdefault(None, set()).add(seq_to)
+        if seq_from in starts:
+            need.setdefault(starts[seq_from], set()).add(seq_to)
+    need = {k: sorted(v, reverse=True) for k, v in need.items()}
+    frontiers, got = {k: [] for k in need}, {}
+
+    def emit(stream, below):
+        """Every root `stream` needs at a seq_to below `below` (None: all
+        that are left) is the root of what it holds now."""
+        node = tenant_node if stream is None else node_hash
+        wanted = need[stream]
+        while wanted and (below is None or wanted[-1] < below):
+            got[stream, wanted.pop()] = root(frontiers[stream], node)
+
+    for s, h, c in rows:
+        h = bytes(h)
+        if None in need:
+            emit(None, s)
+            push(frontiers[None], hashlib.sha256(TENANT_LEAF + h).digest(),
+                 tenant_node)
+        if c is not None and c in need:
+            emit(c, s)
+            push(frontiers[c], leaf_hash(h), node_hash)
+    for stream in need:
+        emit(stream, None)
+    for checkpoint_id, seq_from, seq_to, root_hash in signed:
+        root_hash = bytes(root_hash)
+        if seq_from == first and root_hash == got[None, seq_to]:
+            continue  # a tenant row
+        if seq_from in starts and root_hash == got[starts[seq_from], seq_to]:
+            continue  # a card's own row
         raise ValueError(
             f"the chain no longer matches checkpoint {checkpoint_id} over "
-            f"seq {first}..{seq_to}, a row already signed, so no tenant "
+            f"seq {seq_from}..{seq_to}, a row already signed, so no tenant "
             "checkpoint is signed over it")
 
 
