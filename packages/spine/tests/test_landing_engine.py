@@ -3138,6 +3138,8 @@ class RegisterLinesAndTheTextLint(unittest.TestCase):
         _, n = self.variant(["- **Revert:** `git revert` of this unit's commit, newest first."])
         self.refuses("check", f"{self.REG}:{n} is a hand-typed Revert line not in the reviewed-reversal form")
         self.refuses("dry", f"{self.REG}:{n} is a hand-typed Revert line not in the reviewed-reversal form")
+        _, n = self.variant(["**Revert:** `git revert` of this unit's commit, newest first."])      # the label with no bullet
+        self.refuses("check", f"{self.REG}:{n} is a hand-typed Revert line not in the reviewed-reversal form")
 
     def test_G4_a_hand_typed_doors_or_commits_line_that_disagrees_refuses_and_one_that_agrees_stands_once(self):
         doors = self.merged_register()[0]
