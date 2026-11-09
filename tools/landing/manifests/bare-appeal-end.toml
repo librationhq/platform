@@ -7,7 +7,8 @@
 # on this manifest's base. Each keeps its original's author and message, byte for byte, and its original's blob at each
 # path it changed, with two exceptions. The register of checker changes is the base's file, whole, then the original's
 # addition, byte for byte. The architecture map, which one original changes, is `tools/archmap.py`'s output over that
-# commit's tree. Every other path is its parent's. That maker's last commit adds this manifest and changes no other path.
+# commit's tree. Every other path is its parent's. That maker's next commit adds this manifest, and its last re-words the
+# manifest's title; neither changes another path.
 #
 # Who read what. Maker 7231's last commit is the head this branch replays, and precheck 7237 and doors 7252 and 7253
 # judged it. Door 7247 stopped at that head before judging anything. The reports of rounds one and two made or read older
@@ -42,7 +43,7 @@
 
 [unit]
 id = "BARE-APPEAL-END"
-title = "a bare appeal card ends by a named human's attempt, written down, then the confirmation and the seat's own exit; it is written to land after GS1-EM2, in a landing of its own; a precheck and two doors judged the head this branch replays, and no precheck read this branch's head"
+title = "a bare appeal card reaches an end when a named human's attempt is written down, the seat confirms, and the seat takes its own exit; it is written to land after GS1-EM2, in a landing of its own; a precheck and two doors judged the head this branch replays, and no precheck read this branch's head"
 branch = "claude/bae-prep-7265"
 tip = "self"
 base = "2f2f1ef9f1f56589470fb041146738baefaf373d"
@@ -159,7 +160,7 @@ checker_moves = '''
 - the register of checker changes gains this unit's entry, whose number the engine writes when the unit is merged.
 '''
 merge_note = '''
-Each of the unit's original commits was made again, one for one, on the merge base, as the manifest's header comment says, and the last commit adds the manifest. The register of checker changes has its own row, a register append, which holds whichever way the file merges: the result is the other side's file, whole, with the unit's added lines after it, unchanged, and the landing note the merge generates numbers the entry. The map has its own row, which regenerates it by the tree's own generator. A conflict in any other file refuses. This paragraph says nothing of what the other side has changed; the engine's own lines, generated at each dry, say that.
+Each of the unit's original commits was made again, one for one, on the merge base, as the manifest's header comment says, and the last two commits add the manifest and re-word it. The register of checker changes has its own row, a register append, which holds whichever way the file merges: the result is the other side's file, whole, with the unit's added lines after it, unchanged, and the landing note the merge generates numbers the entry. The map has its own row, which regenerates it by the tree's own generator. A conflict in any other file refuses. This paragraph says nothing of what the other side has changed; the engine's own lines, generated at each dry, say that.
 '''
 revert = "a reviewed reversal of what the register entry's revert line names, in the form that line states, the entry, its landing note and every append-only line staying; a reversal of another entry that restores `test_overlay_release.py` must keep this unit's class, and only that reversal's reviewer can see that it does; this field promises nothing about what a later merge has done in those paths"
 
@@ -221,7 +222,7 @@ disposition = "left with the hand: the tripwire's reading of the first message, 
 door = 7252
 round = 3
 id = "A5"
-disposition = "left with the hand: the words a member reads are the founder's, and this prep adds none"
+disposition = "left with the hand: the gap the door names is the founder's to fill, and this prep adds no member word"
 
 [[decisions]]
 door = 7252
