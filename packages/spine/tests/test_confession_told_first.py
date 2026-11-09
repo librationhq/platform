@@ -882,8 +882,8 @@ class ConfessionToldFirst(unittest.TestCase):
         event = self._corrected(card, notice, sorted(people),
                                 f"the floor range was wrong ({marker})")
         if isinstance(expiry, timedelta):
-            # W20b: a clock that starts at the authorization, so the
-            # fixture's own duration on a loaded host never spends it
+            # W20b counts its expiry from here, just before the act, so a
+            # slow fixture cannot use the seconds up first
             expiry = datetime.now(timezone.utc) + expiry
         cnotice = str(authorize_confession_send(
             self.conn, tenant_id=T, card_id=card, correction_event_id=event,
@@ -1620,13 +1620,14 @@ class ConfessionToldFirst(unittest.TestCase):
         self.assertEqual(self._held_as(card, cnotice), held)
 
     def test_w18_a_DISPATCHING_confession_inside_its_clock_is_not_ended(self):
-        """F16, door 7333's B1 on its road q. The first person's send is
-        lost and the worker dies at the second person's wire, so the
-        confession stays `dispatching`, the lost row inside its window and
-        the confession's own expiry two days off. The machine is still
-        working both people: nobody is tasked, and past the window the lost
-        row is resent and then driven, with still nobody tasked. Nothing is
-        seated past W7's two rows; the window is the product's own."""
+        """F16, door 7333's B1 on its road q. Person one's text is lost in
+        transport; the worker then dies while sending to person two. The
+        notice remains in `dispatching`, its lost row sits inside the
+        reconcile window, and its expiry is two days away. Both people are
+        still the machine's work: no task opens, and once the window has
+        passed the lost row goes back on the wire and is driven, still with
+        no task. Only W7's two rows are seated; the window is the
+        product's own constant."""
         a, b = self._people("a-lost", "b-dies")  # `_drive_queued`'s order
         lost, dies = _phone(6), _phone(7)
 
@@ -1757,13 +1758,13 @@ class ConfessionToldFirst(unittest.TestCase):
         self._confessed_again(card, cnotice, phone)
 
     def test_w20b_a_confession_PAST_ITS_CLOCK_unflown_is_recalled_too(self):
-        """F18 on door 7332's road x3: the confession's own expiry passes
-        before it flies, so the fence refuses it on a real beat; the recall
-        is the human's act, and the same correction confessed again with a
-        fresh expiry flies once and ends. The expiry is the product's own,
-        set 45 seconds after the authorization begins, and is waited out on
-        the database's clock, which `dispatch.py`'s fence reads; nothing is
-        seated past W7's two rows."""
+        """F18 on door 7332's road x3. The confession's expiry runs out
+        before any send, and a real beat's fence refuses it. A named human
+        recalls it; the correction is then authorized anew with a later
+        expiry, flies once, and ends. The first expiry is 45 seconds from
+        the moment the authorization is called, waited out against
+        Postgres' `now()`, the clock `dispatch.py`'s fence compares; only
+        W7's two rows are seated."""
         (u,) = self._people("recalled-late")
         phone = _phone(0)
         card, _notice, cnotice, _m = self._reopened_confession(
