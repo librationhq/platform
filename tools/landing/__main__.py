@@ -179,7 +179,7 @@ def land(c, mode: str) -> int:
 
 
 def admit(c) -> dict:
-    """The checks either records form makes of one manifest; returns its lane (`carry.lanes`)."""
+    """The checks either records form makes of one manifest, but `code_landed`'s; returns its lane (`carry.lanes`)."""
     if not c.m["records"].get("signing_door"):      # 6404 A4: a self tip's committed copy on main names none
         refuse("records needs the manifest run read, which names [records].signing_door; this manifest names none")
     checks.base_records(c)

@@ -3161,7 +3161,8 @@ class JointRecordsPart(unittest.TestCase):
 
     def test_a_joint_part_stages_two_landed_units_owed_reports_at_their_pins_with_readmes_and_texts(self):
         """R1: one part, both units' owed reports at their destinations with their pinned bytes; each directory's joint
-        README, the six-line entry and the message name every report and each unit's dated correction."""
+        README carries its unit's dated correction, the message names every report and each correction, and the
+        six-line entry is appended."""
         out = self.passes("FX-1", "FX-2")
         self.assertIn("  FX-1: 5 owed records-lane reports of 5; 5 ride this part", out)
         self.assertIn("  FX-2: 1 owed records-lane report of 1; 1 rides this part (DOOR-FX2-a-5011.md); 0 left for a later joint part", out)
