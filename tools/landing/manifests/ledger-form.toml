@@ -7,8 +7,10 @@
 # The branch. Its first commit, maker 7248's, sits on this manifest's base and changes the engine's ledger check, its
 # test module and the catalogue map; a clean pause stopped that maker before it wrote the register entry or this file.
 # Maker 7258's commit follows it, with the unit's register entry at that file's end and this manifest, plus new words
-# for one sentence of the engine test module's docstring and for the close of the catalogue map's count line. Over
-# the base, the branch holds these two commits and no other.
+# for one sentence of the engine test module's docstring and for the close of the catalogue map's count line. Maker
+# 7269's commit follows that one: it re-words the register entry's Revert bullet and the italic line under the entry's
+# heading, and in this manifest the branch, the final maker, the lane, the revert field and the branch and records
+# paragraphs of this header. Over the base, the branch holds these three commits and no other.
 #
 # The name. The id, the door tag and the glob hold no capitalised form of the engine's own name: the landing engine's
 # own landed manifest reads, by its glob, every name in the session folder that holds that form, and its records parts
@@ -23,10 +25,13 @@
 # `tip = "self"`). Every save opens with the line "*Saved verbatim from the report of <role> <N> on LEDGER-FORM;
 # nothing below this line is added or removed.*", then one empty line, then the report's bytes unchanged.
 #
-# The records. The lane holds one report: maker 7248's, whose commit holds the code change, saved whole and pinned by
-# its digest. Its last line gives its status as INCOMPLETE: the pause halted that maker with part of its brief owed, and
-# maker 7258's report names each owed item and what it re-measured. This file was written before any door read the unit.
-# The doors' reports, and what this file says of them, are a later prep's to add.
+# The records. As this commit leaves it, the lane holds two reports, each saved whole and pinned by its digest: maker
+# 7248's, whose commit holds the code change, and maker 7258's, whose commit adds the unit's entry to the register
+# and writes this manifest's first form. The first's last line gives its status as INCOMPLETE: the pause halted that
+# maker with part of its brief owed, and maker 7258's report names each owed item and what it re-measured. Precheck
+# 7262 read maker 7258's head and refused it on the register entry's Revert bullet alone; maker 7269's commit re-words
+# that bullet, and no precheck or door had read that commit when this file took these words. The precheck's and the
+# doors' reports, and what this file says of them, are a later prep's to add.
 #
 # The basis. A change to one of the hand's instruments reaches the repository under ruling 64; the engine is such an
 # instrument, set up by ruling 278, and under ruling 286 the landing numbers the register entry.
@@ -39,7 +44,7 @@
 [unit]
 id = "LEDGER-FORM"
 title = "the landing engine's ledger check gives the copy it runs the ledger's test module in a git index of its own, so that module reads the copied tree"
-branch = "claude/ledger-form-finish-7258"
+branch = "claude/ledger-form-cure-7269"
 tip = "self"
 base = "2f2f1ef9f1f56589470fb041146738baefaf373d"
 rulings = "64 278 286"
@@ -86,9 +91,10 @@ what = "the register entry's number, generated when the unit is merged"
 [records]
 door_tag = "LEDGER-FORM"
 globs = ["exchange/session-2026-10-11-claude/*-LEDGER-FORM-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-LEDGER-FORM-7258-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-LEDGER-FORM-7269-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-LEDGER-FORM-7248-report.md", sha256 = "bfb4e09f4cd1f93c90d9aad21cd6bfd5f705d55b16dea312b757b91823951cf2"},
+  {path = "exchange/session-2026-10-11-claude/M-LEDGER-FORM-7258-report.md", sha256 = "5589eee26055ba54822f834ef93da3982c8da6520d408d9955ed3be03826f544"},
 ]
 
 [substance]
@@ -111,4 +117,4 @@ checker_moves = '''
 merge_note = '''
 The register of checker changes has its own row, a register append, which holds whichever way the file merges, clean or through a conflict: the result is the other side's register, whole, with the unit's added lines after it, unchanged, no line dropped, and the landing note the merge generates numbers the entry; any other shape refuses. A path both sides changed that no row names refuses. This paragraph says nothing of what the other side has changed. The engine's own lines, generated at each dry, say how many files stand at the tip's blob and which file the row resolves, and give the entry's number.
 '''
-revert = "a reviewed reversal that restores the base's ledger check in tools/landing/merged.py, takes out its two witnesses, and restores the catalogue map's row and count line, all together, keeping the register entry with its landing note"
+revert = "a reviewed reversal pull request takes back the code: it restores the base's ledger check in tools/landing/merged.py, takes out its two witnesses, and restores the catalogue map's row and count line, all together; the register entry, its landing note and every append-only line stay, with a later dated entry pointing back to that entry"
