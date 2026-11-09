@@ -36,7 +36,28 @@ import unicodedata
 # its leading boundary. Its trailing boundary, STEMS and fold are unchanged.
 # The seed description below records the pre-ruling two-boundary behavior;
 # now xgas reaches the floor, while gasket still does not.
-TRIPWIRE_VERSION = "v1.6"
+# v1.7 GS-1 source cut, 2026-10-03 (Q35/R235 exact-write release).
+# Provenance: founder-ratified v0 (2026-09-03); the accepted Oct-01 GS plan,
+# its original witness brief A3, and the Oct-02 settlement-delta door adopted
+# by PR276. These continuation records are not claims of landed-main authority.
+# All 144 original entries remain, including the duplicate self-harm "suicid".
+# The six Spanish/eight English selected pairs are implemented here; native
+# review and full consumer/floor evidence remain owed. Selected GS1b recall-
+# preserving format-character handling remains unimplemented in this cut.
+# Historical regex timings (8-10 and 23-40 ms per 20,000-character call at the old
+# named cuts in the GS plan/door) are observations, not a current proved bound.
+# evidence/briefs/drive_d02_claims.py remains unchanged, stale and unexecuted.
+# The selected "dragging her into" gate remains: it loses bare "dragging her"
+# plus any ending not on the list; the A3 entries kept win back just the cases they cover.
+# NEVER trade a false positive away for a false negative; gate the phrase, or keep the noise
+# A hit is not told apart by tense: a matching past disclosure takes the same
+# lane, hold, page and emergency SMS reply as a present danger. R218's
+# own-screen crisis/confidential resources, SV1, GS1b, EM2x and TW3 remain owed.
+# v1.14 — not a lexicon version: it labels the reserved-word rule at the foot
+# of this file (`RESERVED_WORD_VERSION`), sealed under its own `reserved_word`
+# key. `tripwire_hit` is unchanged, so the lexicon stays v1.7; v1.8 to v1.13
+# are skipped because an unlanded lexicon line already used them.
+TRIPWIRE_VERSION = "v1.7"
 
 # English + Spanish seed, from §5.1a's own examples. Three term classes:
 # EXACT words (both boundaries — "gas" never fires on "gasket"), open
@@ -77,6 +98,178 @@ _STEMS = [
     "no respira", "tirador", "disparo", "balaz", "sobredosis",
     "atragant", "convulsion", "desmayad", "ahogand", "infarto",
     "no reacciona", "no se mueve",
+]
+
+_SELF_HARM_STEMS = [
+    # v0 (31 entries; duplicate retained)
+    "suicid",
+    "kill myself",
+    "killing myself",
+    "end my life",
+    "end it all",
+    "want to die",
+    "wanna die",
+    "don't want to live",
+    "do not want to live",
+    "hurt myself",
+    "hurting myself",
+    "cut myself",
+    "cutting myself",
+    "overdos",
+    "too many pills",
+    "hang myself",
+    "jump off",
+    "self-harm",
+    "self harm",
+    "going to end it",
+    "suicid",
+    "matarme",
+    "quiero morir",
+    "no quiero vivir",
+    "acabar con mi vida",
+    "hacerme daño",
+    "cortarme",
+    "sobredosis",
+    "ahorcarme",
+    "tirarme del",
+    "quitarme la vida",
+    # accepted plan (32)
+    "dont want to live",
+    "kill himself",
+    "kill herself",
+    "kill themself",
+    "kill themselves",
+    "killing himself",
+    "killing herself",
+    "wants to die",
+    "end his life",
+    "end her life",
+    "end their life",
+    "hurt himself",
+    "hurt herself",
+    "hang himself",
+    "hang herself",
+    "take my own life",
+    "take my life",
+    "better off dead",
+    "wish i was dead",
+    "wish i were dead",
+    "no reason to live",
+    "not worth living",
+    "wanna kms",
+    "gonna kms",
+    "going to kms",
+    "unalive",
+    "sewerslide",
+    "su1cid",
+    "sucid",
+    "k1ll myself",
+    "took a bunch of pills",
+    "took all my pills",
+    # accepted A3 (15)
+    "to kms",
+    "ima kms",
+    "i'ma kms",
+    "imma kms",
+    "should kms",
+    "just kms",
+    "will kms",
+    "kms rn",
+    "handful of pills",
+    "swallowed a bunch of pills",
+    "took all of my pills",
+    "whole bottle of pills",
+    "gonna end it",
+    "wanna end it",
+    "want to end it",
+    # selected settlement delta (10)
+    "me quiero matar",
+    "me voy a matar",
+    "ending his life",
+    "ending her life",
+    "ending my life",
+    "hurting herself",
+    "hurting himself",
+    "cutting herself",
+    "cut himself on purpose",
+    "hanging himself",
+]
+
+_SEXUAL_VIOLENCE_STEMS = [
+    # v0 (34)
+    "rape",
+    "raped",
+    "was raped",
+    "been raped",
+    "rape me",
+    "raping",
+    "sexual assault",
+    "sexually assault",
+    "assaulted me",
+    "molested",
+    "groped",
+    "groping",
+    "forced me",
+    "forcing me",
+    "drugged",
+    "spiked my drink",
+    "touched me",
+    "won't let me leave",
+    "wouldn't let me leave",
+    "held me down",
+    "me violó",
+    "me violaron",
+    "violación",
+    "violarme",
+    "abuso sexual",
+    "abusó de mí",
+    "me tocó",
+    "me manoseó",
+    "me manosearon",
+    "me drogaron",
+    "agresión sexual",
+    "me forzó",
+    "no me dejó salir",
+    "no me dejaba salir",
+    # accepted plan (23)
+    "was assaulted",
+    "been assaulted",
+    "got assaulted",
+    "wont let me leave",
+    "wouldnt let me leave",
+    "held her down",
+    "pinned me down",
+    "pinned her down",
+    "dragging her into",
+    "dragged her into",
+    "dragging a girl",
+    "dragging a woman",
+    "screaming for help",
+    "drink was spiked",
+    "drink got spiked",
+    "roofie",
+    "nonconsensual",
+    "non-consensual",
+    "non consensual",
+    "didnt consent",
+    "didn't consent",
+    "did not consent",
+    "touching me",
+    # accepted A3 (9)
+    "dragging her away",
+    "dragging her out",
+    "dragged her away",
+    "dragged her out",
+    "dragging him into",
+    "dragged him into",
+    "dragging someone into",
+    "dragged someone into",
+    "dragged her to",
+    # selected settlement delta (4)
+    "me agredieron sexualmente",
+    "abusaron de mi",
+    "me tocaron sin permiso",
+    "no me deja salir de su cuarto",
 ]
 
 
@@ -185,6 +378,34 @@ _STEMS = [
 # both interpreters rather than being green on one and unrun on the
 # other. `damper._script_evidence` carries the same defect and the same
 # refutation; see the block above it.
+#
+# **APPENDED 2026-09-30 (ruling 127, EM-2; door 4738's A6): THE EMERGENCY
+# LANE NOW READS THE TABLE ON THREE MORE EXPRESSIONS, NONE OF THEM IN THE
+# FOUR ABOVE.** `reserved_word_hit` (bottom of this file) runs after this
+# fold and adds (1) `[^\W_]`, the same `\w` table `\b` reads; (2)
+# `str.isdecimal` with `unicodedata.decimal`, which reads another script's
+# digits as their values; (3) `str.casefold`. It is the first branch of
+# `damper.priority_of` on a text, through `intake.engages`. Driven over the
+# whole plane on both tables (door 4738 on the prototype; maker 4759 on the
+# built function, the same counts): `c + "SOS"` is held on 15.0.0 only for
+# 5,026 code points and `"SOS" + c` for 5,030, none on 16.0.0 only; "911"
+# in 8 decimal-digit scripts is held on 16.0.0 only (named by their digit
+# zero: U+10D40, 116D0, 116DA, 11BF0, 16130, 16D70, 1CCF0, 1E5F1), which
+# CI's 3.12 cannot witness. The command is written out beside the same
+# note in `damper.py`. OPEN, not cured: the fork above stays his.
+#
+# **APPENDED 2026-10-01 (door 4784's A4): THAT NOTE IS EXACT FOR ITS TWO
+# PROBES, NOT EXHAUSTIVE, AND IT DID NOT SAY WHICH WAY EACH RUNS.** A third
+# probe — every code point c standing in for one character of each
+# reserved word, `reserved_word_hit(w[:i] + c + w[i+1:])` — holds 27 code
+# points on 16.0.0 only and none on 15.0.0 only (maker 4759, the built
+# function, python3.12 and python3.14): the 11 OUTLINED LATIN CAPITAL
+# letters the words spell with (U+1CCD8, 1CCDA, 1CCDC, 1CCE2, 1CCE3,
+# 1CCE4, 1CCE7, 1CCE8, 1CCE9, 1CCEA, 1CCEE) and the digits 1 and 9 of the 8
+# digit scripts named above. So the direction splits: beside the word
+# (`c + "SOS"`, `"SOS" + c`) CI's 3.12 holds MORE; for these stand-ins and
+# those scripts' "911" the interpreter that SHIPS (`Dockerfile`'s runtime,
+# 3.14) holds more. Still OPEN, still his.
 def _fold(text: str) -> str:
     norm = unicodedata.normalize("NFKD", text.lower().replace("’", "'"))
     return "".join(c for c in norm if not unicodedata.combining(c))
@@ -298,9 +519,50 @@ def _fold(text: str) -> str:
 # not been remeasured here. STEMS still have a leading boundary and EXACT
 # retains its trailing boundary, so Unicode-table dependencies remain.
 _PATTERN = re.compile(
-    "|".join([re.escape(_fold(t)) + r"\b" for t in _EXACT]
-             + [r"\b" + re.escape(_fold(t)) for t in _STEMS]))
+    "|".join([re.escape(_fold(t)).replace(r"\ ", r"\s+") + r"\b" for t in _EXACT]
+             + [r"\b" + re.escape(_fold(t)).replace(r"\ ", r"\s+")
+                for t in _STEMS + _SELF_HARM_STEMS + _SEXUAL_VIOLENCE_STEMS]))
 
 
 def tripwire_hit(content_text: str) -> bool:
     return _PATTERN.search(_fold(content_text)) is not None
+
+
+# RULING 127 (2026-09-30; exchange/RULINGS_2026-09-30.md:43-47), cited and
+# not quoted. In this file's words: on a text, a body made wholly of reserved
+# words, or one in which 911 or SOS is a separate word, places the hold and
+# pages; the two longer reserved words within more text belong to the
+# tripwire alone, since facilities texts use them plainly. The
+# reading built is the hand's, ~~put to him in the digest~~ to be put to
+# him in the digest (door 4784's A6, 2026-10-01: no digest carries it
+# yet): a word is a run
+# of letters and digits (the token reading kept with the ruling: edged by
+# anything that is neither, and blind to case) taken after
+# THIS lexicon's own `_fold` — so a compatibility form, a combining mark
+# of nonzero class and another script's decimal digits are the word too
+# — and a wholly reserved body is every word reserved. No emoji, and no
+# form split by dots or dashes (S.O.S., 9-1-1): those widen his words and
+# are his. The lexicon
+# above is untouched; this is a second rule beside it, and
+# ~~`intake.engages` is where the two become one answer for a text~~
+# `intake._verdicts` is the one place the two are read for a text:
+# `intake_report`'s hold and sealed verdicts read it directly, and
+# `intake.engages` (the lane, the carve-out, the quarantine's lane, the
+# SMS reply) reads it too. (Corrected 2026-10-01 by maker 4759, door
+# 4784's B1: `intake_report` had computed the pair itself.)
+RESERVED_WORD_VERSION = "v1.14"
+_RESERVED = frozenset({"emergency", "911", "urgent", "sos"})
+_ANYWHERE = frozenset({"911", "sos"})
+_TOKEN = re.compile(r"[^\W_]+")  # ~~letters and digits~~; `_` is a boundary
+# (2026-10-01, door 4784's A8: `[^\W_]` is every letter and EVERY numeric —
+# digits, and No/Nl too, such as U+0BF0 — so "letters and digits" here and
+# in the reading above is the approximation, and this pattern the rule.)
+
+
+def reserved_word_hit(content_text: str) -> bool:
+    """Every word reserved, or 911 or SOS standing apart (ruling 127)."""
+    words = ["".join(str(unicodedata.decimal(c)) for c in t)
+             if t.isdecimal() else t
+             for t in _TOKEN.findall(_fold(content_text).casefold())]
+    return bool(words) and (all(w in _RESERVED for w in words)
+                            or not _ANYWHERE.isdisjoint(words))

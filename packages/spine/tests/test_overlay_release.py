@@ -860,6 +860,113 @@ class TextedEmergencyEndsByANamedHumansOwnAttempt(unittest.TestCase):
              if e["literal"] == "redirect.handoff_confirmed"],
             [("human", "dean-rivera")])
 
+    def test_a_TEXT_of_RESERVED_WORDS_ALONE_reaches_the_SAME_LAWFUL_END_and_a_STRANGER_VERIFIES_IT(self):
+        """W-RW-END — end to end: a hold placed by a reserved word, walked to
+        ruling 126's end. EM-2's W1 stops at the page and W-E1 walks a
+        tripwire word, so neither walks this composition.
+
+        Failure mode: a person who texts nothing but reserved words is held
+        and paged (ruling 127), and the hold then cannot end, because the
+        attempt, the holds read or the confirmation works only for a card a
+        tripwire word engaged; or it ends and a stranger holding the export
+        cannot see who acted, or sees a deflection nobody was shown.
+
+        Construction: one fresh isolated campus
+        (`gh.handoff_isolated_store_fixture`), because W-E1 has signed the
+        seed campus's chain under an authority this method cannot pin; its
+        on-call row; the local test authority; "URGENT" alone from a 555-01xx number through the real webhook. It
+        is a reserved word and neither 911 nor SOS, so only the
+        wholly-reserved branch of `reserved_word_hit` can hold it. Every
+        human act is a console route as `dean-rivera`; every machine act is
+        the worker's own signed beat.
+
+        Legs: 1 the tripwire says no and the reserved-word rule says yes; 2
+        the reply opens with the redirect; 3 the card reads `engaged`; 4 the
+        beat records `manual_required` and pages the on-call contact; 5 the
+        confirmation is refused at `engaged`; 6 a named human logs an attempt;
+        7 the holds read says `contact_attempted` and `sms_only`; 8 the
+        confirmation now applies; 9 the episode ends `human_confirmed`; 10 the
+        published verifier reads the route's export GREEN, and the chain seals
+        the reserved-word verdict, names the human on the attempt and holds
+        no deflection.
+
+        σ (once green): turn off the reserved verdict in `intake._verdicts`;
+        make `triage/release.py::sms_only` return False.
+
+        First failure expected before the build: the import of
+        `reserved_word_hit`. With that import and leg 1 cut from a throwaway
+        copy, leg 3, `'none' != 'engaged'`; a red before leg 3 there is a
+        fixture failure.
+        """
+        from unittest.mock import patch
+
+        from packages.spine.intake.tripwire import reserved_word_hit, tripwire_hit
+        gh.handoff_isolated_store_fixture(self)
+        self.sign, _ca, ca_path = self._authority()
+        contact = "fictional-reserved-end-oncall"
+        self.conn.execute("INSERT INTO spine.oncall_contacts(tenant_id,contact_ref) "
+                          "VALUES(%s,%s)", (db_util.TENANT, contact))
+        words = "URGENT"
+        # 1. only the second verdict is exercised
+        self.assertIs(tripwire_hit(words), False)
+        self.assertIs(reserved_word_hit(words), True)
+        reply, card = self._text("+15550159", words)
+        # 2. the reply opens with the redirect
+        self.assertTrue(reply["reply"].startswith(self.api.SMS_EMERGENCY_REDIRECT), reply)
+        self.assertIs(reply["emergency_redirect"], True)
+        # 3. the hold
+        self.assertEqual(self._overlay_of(card), "engaged",
+                         "reserved words alone were answered and held by nobody")
+        # 4. one signed beat: a manual obligation, and a page for the on-call contact
+        first = gh.cutc_beat(self, None, "fictional-reserved-end", sign=self.sign)
+        self.assertEqual(first["errors"], {}, first["errors"])
+        found = gh.cutc_episode(self, card) or {}
+        self.assertEqual(
+            (found.get("phase"), found.get("manual_reason"), found.get("origin_basis")),
+            ("manual_required", "no_compatible_predecessor", "discovery_only"))
+        self.assertEqual([(p["card_id"], p["contact_ref"]) for p in gh.cutc_pages(self)],
+                         [(card, contact)])
+        # 5. before any attempt, the confirmation is refused, the state named
+        gh.handoff_login(self)
+        early = self.client.post(f"/api/console/cards/{card}/handoff-confirmed",
+                                 json=gh.CUTC_CONFIRM)
+        self.assertEqual(early.status_code, 409, early.text)
+        self.assertIn("the overlay is 'engaged'", early.json()["detail"])
+        # 6. a named person logs an attempt of their own
+        attempted = self._attempt(card)
+        self.assertEqual(attempted.status_code, 200, attempted.text)
+        # 7. the hold moved by a human act, and the read says she texted
+        holds = self.client.get(f"/api/console/cards/{card}/holds")
+        self.assertEqual(holds.status_code, 200, holds.text)
+        self.assertEqual(holds.json()["overlay"], "contact_attempted")
+        self.assertIs(holds.json().get("sms_only"), True)
+        # 8. the incumbent confirmation now applies
+        confirmed = self.client.post(f"/api/console/cards/{card}/handoff-confirmed",
+                                     json=gh.CUTC_CONFIRM)
+        self.assertEqual(confirmed.status_code, 200, confirmed.text)
+        # 9. the next beat ends the episode by the human's confirmation
+        second = gh.cutc_beat(self, None, "fictional-reserved-end", sign=self.sign)
+        self.assertEqual(second["errors"], {}, second["errors"])
+        self.assertEqual((gh.cutc_episode(self, card) or {}).get("phase"), "human_confirmed")
+        # 10. the stranger: the route's export, the published verifier, GREEN
+        # ponytail: `_skeptic` pins the head of `living.T1`, the seed campus, so
+        # it is pointed at this campus for this one call. The upgrade is a tenant
+        # argument on `_skeptic`, in a file the named replay binds.
+        with patch.object(living, "T1", db_util.TENANT):
+            chain = [e for e in self._skeptic(card, ca_path) if e["card_id"] == card]
+        self.assertEqual([e["literal"] for e in chain], [
+            "report.received", "redirect.handoff_progress", "page.sent",
+            "redirect.contact_attempted", "redirect.handoff_confirmed",
+            "redirect.handoff_progress"])
+        self.assertEqual((chain[0]["payload"]["tripwire"]["hit"],
+                          chain[0]["payload"]["reserved_word"]["hit"]), (False, True))
+        self.assertEqual(
+            [(e["actor_type"], e["actor_ref"], e["payload"]) for e in chain
+             if e["literal"] == "redirect.contact_attempted"],
+            [("human", "dean-rivera",
+              {"variant": "human_recorded", "by": "dean-rivera", "reason": _R1})])
+        self.assertNotIn("redirect.deflection_sealed", [e["literal"] for e in chain])
+
     def test_ONLY_a_TEXTED_card_whose_hold_is_LIVE_and_in_THIS_campus_takes_a_HUMANS_ATTEMPT(self):
         """W-I1 — the act's refusals (plan v2 §5.2; Errata 1 E1; the hand's
         A2 of 2026-09-30).

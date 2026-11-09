@@ -16,6 +16,127 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-11-09 · A TEXT MADE ONLY OF RESERVED WORDS IS HELD AND PAGED, TWO
+> GRAVE STEM LISTS JOIN THE TRIPWIRE, AND JOURNEY ONE'S WORDS ARE RE-BOUND
+> (GS1-EM2).** WHAT IT IS, IN THE HAND'S WORDS. A text made of nothing but
+> reserved words, or one in which either short reserved word stands as its own
+> word, now brings the hold, with a page, as a danger word does. The rule is
+> `reserved_word_hit` in `packages/spine/intake/tripwire.py`, sealed under its
+> own `reserved_word` key and its own version label, on texts only.
+> `intake._verdicts` reads the two verdicts for a text: `intake_report`'s hold
+> and sealed record read it directly, and the lane, the burst carve-out, the
+> quarantine's lane and the SMS reply read it through `intake.engages`. The
+> tripwire lexicon gains two stem lists, self-harm and sexual violence, at a
+> new lexicon version, and the space inside each multi-word term of the
+> lexicon's earlier lists now matches any run of whitespace. Those words now
+> take the path a danger word takes through the tripwire, and the register
+> entry's Ceiling line says what that does at an un-anchored appeal. Journey
+> one's docstring corrects its sentence on the reserved words, in words only,
+> and the stranger-source contract moves that one file's digest. A new witness
+> in `test_overlay_release.py` follows a text of one reserved word to its end
+> by a named human's own attempt, and `test_intake.py` and
+> `test_sms_inbound.py` gain the witnesses of the two lists, the whitespace
+> match and the reserved-word rule. The architecture map gains the new
+> symbols, and the register of checker changes gains the unit's entry. WHAT IT
+> DOES NOT DO, IN THE HAND'S WORDS. The reserved-word rule places no hold on a
+> web report: it is read for a text only, and an appeal's verdict reads the
+> tripwire alone; no emoji and no form split by dots, dashes or spaces is a
+> reserved word, and the two longer reserved words beside a word that is no
+> reserved word stay the tripwire's alone; the whitespace match reads
+> whitespace after the fold, so that match does not cross a zero-width
+> character inside a term; another entry of the lexicon may still hit the same
+> text; it adds no end for a held card with no report: for as long as such a
+> card has no end by a named human's own confirmation, an un-anchored appeal
+> in words that hit the two stem lists, or that hit an earlier multi-word term
+> only through the whitespace match, is born as that card, as the register
+> entry's Ceiling line says; it adds and changes no string a member reads,
+> though a text, a web report or an appeal whose words newly read as a hit now
+> draws the emergency reply, flag or render a hit draws; it adds no route, no
+> migration and no setting, and moves no sealed path. THE CHECKER MOVES, IN
+> THE HAND'S WORDS. `tools/stranger_sources.json` moves one digest, journey
+> one's, and the register entry lists each condition of re-binding that
+> instrument; `packages/spine/tests/test_intake.py` gains the two lists'
+> witnesses and a group that takes every multi-word term of the earlier lists
+> across three kinds of whitespace; `packages/spine/tests/test_sms_inbound.py`
+> gains the reserved-word rule's witnesses, and
+> `packages/spine/tests/test_overlay_release.py` gains W-RW-END; the bypass
+> door's written answer names one check as weaker in its reach, the lawful end
+> of a held card with no report, and the register entry's Ceiling line states
+> that widening; the register of checker changes gains this unit's entry,
+> whose number the engine writes when the unit is merged. THE NUMBERS. The
+> branch `claude/gs1-prep-7225` at `ce14a0a75` is 17 commits over `8d58c293a`:
+> thirteen files, +2,405 −41. The register entry the branch heads "42
+> (provisional, GS-1+EM-2 re-cut) · 2026-11-03" lands as entry 45, the next
+> number in main's register at this base (ruling 286), after the provisional
+> entries main reads in landing order as 32 (HARDENER-1 #327), 33
+> (AC-10 #332), 34 (STAGING-1 #334), 35 (MB-1 #336), 36 (#339), 37
+> (LANDING-ENGINE #345), 38 (LIVING-LOOP-CLOCK #346), 39
+> (K1-NATIVE-REFUSAL #347), 40 (LANDING-FOLLOWUP-1 #348), 41
+> (EM-1-J6 #354), 42 (WEB-CURE #358), 43 (LANDING-FOLLOWUP-2 #359) and 44
+> (FD1-RECUT #366); it adds no migration, so 0133 (K1-NATIVE-REFUSAL #347)
+> stays main's last; the comment-stripped ENABLE ALWAYS anchor is 112 (main's,
+> unmoved) and the ENABLE ROW LEVEL SECURITY anchor 64, each measured over the
+> merged corpus by the tree's own stripper; of the 14 files
+> `tools/stranger_sources.json` binds, it touches
+> `packages/spine/tests/test_journey_1_member_reports.py` (ruling 123);
+> `exchange/CHECKER_CHANGES.md` keeps every earlier line as written: the unit
+> only appends; the witnesses it adds: 7 `def test_` in module
+> `packages/spine/tests/test_intake.py` (7 of the module's 24), 1 `def test_`
+> in module `packages/spine/tests/test_overlay_release.py` (1 of the module's
+> thirty-four) and 10 `def test_` in module
+> `packages/spine/tests/test_sms_inbound.py` (10 of the module's 23); it
+> changes the stranger-source contract; it does not change the capability
+> ledger; it moves no sealed path. A MERGED STATE. This landing is main at its
+> base merged with `claude/gs1-prep-7225` at `ce14a0a75`: 11 files at the
+> tip's blob, 0 clean merges carrying both sides' patches, and 2 resolved
+> files: `ARCHITECTURE_MAP.md`, main's side, then regenerated by the tree's
+> own `tools/archmap.py`; 2 row(s) the unit added kept;
+> `exchange/CHECKER_CHANGES.md`, main's file whole, then the unit's 17 lines
+> over `8d58c293a` whole, no line dropped; a generated landing note numbers
+> the entry. THE MERGE, IN THE HAND'S WORDS. Each of the unit's original
+> commits was made again, one for one, on the merge base, as the manifest's
+> header comment says; a further commit adds the manifest, and each commit
+> after that one changes the manifest alone. The register of checker changes
+> has its own row, a register append, which holds whichever way the file
+> merges, clean or through a conflict: the result is the other side's
+> register, whole, with the unit's added lines after it, unchanged, no line
+> dropped, and the landing note the merge generates numbers the entry; any
+> other shape refuses. The architecture map has its own row, which holds
+> whichever way the file merges: the map is regenerated by the merged tree's
+> own tool, and the row refuses a regenerated map that drops a row the unit
+> added. A conflict in any other file refuses. This paragraph says nothing of
+> what the other side has changed. The engine's own lines, generated at each
+> dry, say how many files stand at the tip's blob and which file each row
+> resolves. THE DOORS. 9 carried door reports read it, of the 12 door reports
+> the hand saved and this manifest names as of this commit (a report written
+> after this commit, such as the CI door's review of this pull request, is not
+> counted); of the carried, 3 ending REFUSED and 6 ending SAFE;
+> `DOOR-GS1-EM2-texts-r3-7234.md` and `DOOR-GS1-EM2-ordinary-7147.md`, not
+> carried, end REFUSED and are not quoted; a held door report's ending is
+> given only where it is REFUSED, the one test made of its last line.
+> Door 7148, its first read, `DOOR-GS1-EM2-bypass-7148.md`, REFUSED: "**B1. A
+> grave phrase typed into an unanchored web appeal is held on a card no door
+> can end.**". Door 7179, round 2, `DOOR-GS1-EM2-bypass-r2-7179.md`,
+> REFUSED: "**B2. B's own danger terms, typed across a line break, a tab or a
+> double space, now reach the bare appeal card's missing end through the
+> un-anchored appeal, outside root's ruling and outside the Ceiling
+> sentence.**". Door 7243, its first read, `DOOR-GS1-EM2-banner-7243.md`,
+> REFUSED: "**B1. The basis statement reads NEW under ruling 241's screen, in
+> the manifest and in the two texts that carry it, on the corpus as it
+> stands.**". The signing door's report, the basis's checker, and the final
+> maker's are carried in this commit under
+> `evidence/doors/gs1-em2-2026-11-09/` and
+> `evidence/makers/gs1-em2-2026-11-09/`; the records lane carries 12 reports
+> of the 16 other reports the hand saved and this manifest names as of this
+> commit in 2 pull requests after this one (ruling 279), and
+> `DOOR-GS1-EM2-texts-r3-7234.md`, `M-GS1-EM2-7113-report.md`,
+> `DOOR-GS1-EM2-ordinary-7147.md` and `DOOR-GS1-EM2-ordinary-r2-7178.md` are
+> not carried. WHAT DOES NOT CHANGE, IN THE HAND'S WORDS, THEN AS MEASURED.
+> `packages/spine/appeal.py` and `packages/spine/triage/release.py` are not
+> among the unit's paths, and the contract's other digests and its required
+> ids are unchanged. It moves no sealed path, no migration and no
+> capability-ledger row.
+
 > **⟢ 2026-11-05 · THE MEMBER PAGES THE WEB APP SERVES SHOW EVERY EMERGENCY
 > NUMBER AS A TAP-TO-CALL LINK, AND THE STANDING SAFETY HEADER STANDS IN THE
 > PAGE'S FIRST BYTES (FD1-RECUT).** WHAT IT IS, IN THE HAND'S WORDS. The
