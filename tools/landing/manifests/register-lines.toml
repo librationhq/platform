@@ -46,8 +46,10 @@ what = "the register entry's number, generated when the unit is merged, beside w
 [records]
 door_tag = "REGISTER-LINES"
 globs = ["exchange/session-2026-10-11-claude/*-REGISTER-LINES-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-REGISTER-LINES-8003-report.md", sha256 = "at-dry" }
-lane = []
+final_maker = { path = "exchange/session-2026-10-11-claude/M-REGISTER-LINES-8011-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/M-REGISTER-LINES-8003-report.md", sha256 = "c0de63c2a665891558ca54452b2785d1fad69cce2694600dec0a1672cb423298"},
+]
 not_carried = []
 
 [substance]
