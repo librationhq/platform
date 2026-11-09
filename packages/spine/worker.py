@@ -1352,7 +1352,8 @@ def _seal(conn, *, tenant_id: str, sign) -> dict:
     **THEN THE TENANT'S HEAD** (proof-tenant-checkpoint, 2026-10-31): after
     the cards, `checkpoint_tenant` signs one checkpoint over the whole chain
     whenever the chain's head has moved past the newest one (the lead's
-    D11, round 2), so a card-free event (a page over a fold quarantine, an
+    D11, round 2) and every row it already signed still matches the chain
+    (round 5, below), so a card-free event (a page over a fold quarantine, an
     emergency-handoff artifact) rides inside a green proof, and a version
     2 verdict on an export of the campus names the tenant checkpoint it is
     verified as of whenever one verifies (ARCHITECTURE.md, the
