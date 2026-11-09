@@ -13,8 +13,8 @@ Those five are the first five checks below, in that order. A sixth follows
 them: the T3 trail check, which holds `exchange/T3_TRAIL.md` (the interim log of
 3_Engineering.md:2248, kept in this repository) append-only and chained, and
 refuses a governed change that brings no trail row. It is not one of ruling
-16's five. It arrived the way rulings 64 and 89 make every checker change
-arrive, logged in the checker register and read by two doors. Beside the six
+16's five.
+Beside the six
 this file carries one more entry point, `--message FILE`, which reads a
 declaration out of a commit message; it is not a check of the range.
 A judgment a script cannot make belongs to `tools/door.py`, which is a reader
@@ -1097,7 +1097,7 @@ def check_trail(base: str, head: str, paths: list[str], session,
     still needs at least one row.
 
     THE CEILING, DISCLOSED: this proves a row was ADDED, not that the row
-    describes the change; the doors and the records door judge that. And like
+    describes the change. And like
     every check here, check 6 executes whatever check_landing.py and
     t3_trail.py the branch under test carries: `.github/workflows/door.yml`
     names that shape for check_landing.py, and t3_trail.py extends it. One

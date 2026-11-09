@@ -10,9 +10,7 @@ Standard library only; 3.12.
 
   python3 evals/t3_trail.py [FILE]   # default: exchange/T3_TRAIL.md
 
-  exit 0  prints one line: the row count and the last row's SHA-256. The
-          design the founder adopted takes that line as the anchor he
-          records at each weekly sitting, once he seats §18's text for it
+  exit 0  prints one line: the row count and the last row's SHA-256.
   exit 1  prints the first defect found
 
 `verify(data)` is the whole check. This program's own `main()` calls it, and
@@ -32,7 +30,7 @@ WHAT THE CHAIN CANNOT SEE, said here so no reader infers it: a rewrite of the
 LAST row breaks no link, and neither does a rewrite of the header, which is
 not chained. The landing checker's check 6 holds both: the trail's bytes
 at the base must be a byte-exact prefix of its bytes at the head. And no
-program here can tell whether a row is TRUE of its act; the doors judge that.
+program here can tell whether a row is TRUE of its act.
 """
 from __future__ import annotations
 
