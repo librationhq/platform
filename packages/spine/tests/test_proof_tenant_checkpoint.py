@@ -43,6 +43,20 @@ THE FAILURE MODES, ENUMERATED BEFORE THE CODE (the testing doctrine):
       because an unsigned row INSERTed over the rewritten chain's root,
       past every signed row, is read first and the genuine rows behind
       it are never read (W24).
+  F15 the chain's first event deleted at rest and every later event
+      re-derived (the events trigger alone), so no signed row starts at
+      the new first seq and the next beat signs over the rewritten chain
+      with no line in its errors (W25).
+  F16 F15 with every card leaf deleted too: the card loop re-signs the
+      cards, and unless the tenant row is refused the terminal seals and
+      both verifiers read GREEN (W26).
+  F17 the one-pass roots of the check differing from `anchor.tenant_root`
+      or `merkle.merkle_root` on some prefix, or a row it should refuse
+      passing it (W27, DB-free).
+  F18 an honest campus refused by the every-row check: a card whose first
+      event is not the chain's first, re-anchored between pages, the
+      first card re-anchored too, a sealing beat that signs two tenant
+      rows, idle beats (W28).
 
 Every witness runs BOTH verifiers: `proof/verify.py` in process and the
 standalone `verifier/verify_libration_export.py` as a subprocess, the way a
@@ -675,6 +689,77 @@ class TenantCheckpointRules(unittest.TestCase):
                          "row's row_hash (export must be genesis-rooted)",
                          said)
 
+    def test_W27_the_one_pass_roots_equal_the_definitions_on_every_prefix(self):
+        """F17: on seeded random chains (gaps in seq; events spread over
+        several cards and card-free events), a stub cursor serves every row
+        an honest producer could write: a tenant row at every prefix from
+        the first seq (`anchor.tenant_root`) and each card's own row at
+        every prefix of its events (`merkle.merkle_root` over its leaves).
+        None is refused, so every root the one pass gives equals the
+        definition's. Each row with one byte of its root changed is
+        refused, naming that row and its own range; so is a tenant root
+        served with its seq_from one past the first seq, and a row ending
+        below the first seq."""
+        import random
+        from packages.spine.store.anchor import (
+            _signed_rows_still_match, tenant_root)
+        from packages.spine.store.merkle import leaf_hash, merkle_root
+
+        class Cur:
+            """The check's one SELECT, served in its ORDER BY."""
+
+            def __init__(self, served):
+                self.served = sorted(served,
+                                     key=lambda r: (-r[2], r[1], r[0]))
+
+            def execute(self, sql, params):
+                self.sql = sql
+
+            def fetchall(self):
+                return list(self.served)
+
+        refused = "the chain no longer matches checkpoint {} over seq {}..{}, "
+        for seed in range(6):
+            rnd = random.Random(7654 + seed)
+            seq, chain = rnd.randint(1, 4), []
+            cards = [f"card-{seed}-{i}" for i in range(rnd.randint(1, 4))]
+            for _ in range(rnd.randint(1, 160)):
+                chain.append((seq, rnd.randbytes(32),
+                              rnd.choice(cards + [None])))
+                seq += rnd.randint(1, 3)
+            first, head = chain[0][0], chain[-1][0]
+            honest = [(f"t-{i}", first, s, tenant_root(
+                [h for _s, h, _c in chain[:i + 1]]))
+                for i, (s, _h, _c) in enumerate(chain)]
+            for card in cards:
+                own = [(s, h) for s, h, c in chain if c == card]
+                honest += [(f"{card}-{i}", own[0][0], s, merkle_root(
+                    [leaf_hash(h) for _s, h in own[:i + 1]]))
+                    for i, (s, _h) in enumerate(own)]
+            whole = tenant_root([h for _s, h, _c in chain])
+            odd = [("off-by-one", first + 1, head, whole),
+                   ("below-first", first, first - 1, whole)]
+            said = (f"seed {seed}: {len(chain)} events, seq {first}..{head}, "
+                    f"{len(honest)} honest rows, {len(honest)} altered, "
+                    f"{len(odd)} misplaced")
+            print(f"\nW27 — {said}", file=sys.stderr)
+            with self.subTest(seed=seed):
+                self.assertIsNone(_signed_rows_still_match(
+                    Cur(honest), "t", chain), said)
+                for i, (k, f, t, r) in enumerate(honest):
+                    bad = list(honest)
+                    bad[i] = (k, f, t, bytes([r[0] ^ 1]) + r[1:])
+                    with self.assertRaises(ValueError) as caught:
+                        _signed_rows_still_match(Cur(bad), "t", chain)
+                    self.assertEqual(str(caught.exception).partition(
+                        "a row already")[0], refused.format(k, f, t), said)
+                for k, f, t, r in odd:
+                    with self.assertRaises(ValueError) as caught:
+                        _signed_rows_still_match(
+                            Cur(honest + [(k, f, t, r)]), "t", chain)
+                    self.assertEqual(str(caught.exception).partition(
+                        "a row already")[0], refused.format(k, f, t), said)
+
 class CardFreeEventsOnARealCampus(unittest.TestCase):
     """The drive through the real writer, the real fold and the real
     chain organ (`worker._seal`), then a real export and both verifiers."""
@@ -889,6 +974,11 @@ T_W22 = "00000000-0000-4000-8000-000000227649"
 T_W23 = "00000000-0000-4000-8000-000000237649"
 #: round 6's campus (W24; minted here, claimed nowhere else)
 T_W24 = "00000000-0000-4000-8000-000000247650"
+#: the every-row round's campuses (W25, W26, W28; minted here, claimed
+#: nowhere else)
+T_W25 = "00000000-0000-4000-8000-000000257654"
+T_W26 = "00000000-0000-4000-8000-000000267654"
+T_W28 = "00000000-0000-4000-8000-000000287654"
 #: the chain organ's refusal (`anchor.checkpoint_tenant`), as the beat says it
 REFUSED = "ValueError: the chain no longer matches checkpoint "
 #: W10's witnessed seat: a fictional handle, and migration 0092's sandbox
@@ -948,6 +1038,51 @@ def _rewrite_at_rest(conn, tenant, seq):
             prev = row_hash
         cur.execute("UPDATE spine.chain_state SET head_hash = %s "
                     "WHERE tenant_id = %s", (prev, tenant))
+        cur.execute("ALTER TABLE spine.events "
+                    "ENABLE ALWAYS TRIGGER events_insert_only")
+
+
+def _drop_first_at_rest(conn, tenant, delete_leaves=False):
+    """An insider's deletion of the chain's FIRST event at rest: the event
+    deleted, every later event re-derived from a NULL `prev_hash` (the
+    tail's payload gaining one key) and the chain head re-derived, with
+    `events_insert_only` disabled and re-enabled `ENABLE ALWAYS` inside one
+    transaction, as `_rewrite_at_rest` does; with `delete_leaves`, every
+    `card_merkle` leaf of the tenant deleted too, its trigger handled the
+    same way. `checkpoints_insert_only` is never touched."""
+    from packages.spine.store.fold import _canonical
+    with conn.transaction(), conn.cursor() as cur:
+        cur.execute("SELECT event_id, canonical_bytes FROM spine.events "
+                    "WHERE tenant_id = %s ORDER BY seq", (tenant,))
+        rows = cur.fetchall()
+        cur.execute("ALTER TABLE spine.events "
+                    "DISABLE TRIGGER events_insert_only")
+        if delete_leaves:
+            cur.execute("ALTER TABLE spine.card_merkle "
+                        "DISABLE TRIGGER card_merkle_insert_only")
+            cur.execute("DELETE FROM spine.card_merkle WHERE tenant_id = %s",
+                        (tenant,))
+        cur.execute("DELETE FROM spine.events WHERE tenant_id = %s "
+                    "AND event_id = %s", (tenant, rows[0][0]))
+        prev = b""
+        for i, (event, canonical) in enumerate(rows[1:], 1):
+            envelope = json.loads(bytes(canonical))
+            if i == len(rows) - 1:
+                envelope["payload"]["rewritten_at_rest"] = True
+            canonical = _canonical(envelope)
+            row_hash = hashlib.sha256(prev + canonical).digest()
+            cur.execute("UPDATE spine.events SET payload = %s, "
+                        "canonical_bytes = %s, prev_hash = %s, "
+                        "row_hash = %s WHERE tenant_id = %s "
+                        "AND event_id = %s",
+                        (json.dumps(envelope["payload"]), canonical,
+                         prev or None, row_hash, tenant, event))
+            prev = row_hash
+        cur.execute("UPDATE spine.chain_state SET head_hash = %s "
+                    "WHERE tenant_id = %s", (prev, tenant))
+        if delete_leaves:
+            cur.execute("ALTER TABLE spine.card_merkle "
+                        "ENABLE ALWAYS TRIGGER card_merkle_insert_only")
         cur.execute("ALTER TABLE spine.events "
                     "ENABLE ALWAYS TRIGGER events_insert_only")
 
@@ -1369,6 +1504,165 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
         self.assertIsNone(res.failed_layer, said)
         for text in (res.detail, cli):
             self.assertIn("anchored: tenant chain seq 1..3 at ", text, said)
+
+    def _dropped(self, tenant, slug, delete_leaves):
+        """W25 and W26: two card-free pages by the real writer, a bystander
+        card, a card at the gate and a page, each folded and signed on its
+        own beat with the signer; then the chain's first event deleted at
+        rest (`_drop_first_at_rest`) and ONE beat with the signer and the
+        pinned CA. No tenant row is signed, the beat names the newest row
+        it can no longer match, and the card holds in both verifiers."""
+        from packages.spine import worker
+        _campus(self.conn, tenant, slug)
+        card = None
+        for i, step in enumerate(("page", "page", "bystander", "gate",
+                                  "page")):
+            if step == "page":
+                _card_free_page(self.conn, tenant)
+            elif step == "bystander":
+                _card_event(self.conn, tenant, f"n-{slug}")
+            else:
+                card = _gate_card(self.conn, tenant)
+            out = worker.beat(self.conn, tenant_id=tenant, sign=self.sign)
+            self.assertEqual(out["errors"], {},
+                             f"setup beat {i + 1} ({step}): {out!r}")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT seq FROM spine.events WHERE tenant_id = %s "
+                        "ORDER BY seq", (tenant,))
+            old = [s for (s,) in cur.fetchall()]
+            cur.execute("SELECT checkpoint_id::text FROM spine.checkpoints "
+                        "WHERE tenant_id = %s", (tenant,))
+            kept = {k for (k,) in cur.fetchall()}
+        _drop_first_at_rest(self.conn, tenant, delete_leaves)
+        before = self._count(tenant)
+        out = worker.beat(self.conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        after = self._count(tenant)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT checkpoint_id::text, seq_from, seq_to FROM "
+                        "spine.checkpoints WHERE tenant_id = %s "
+                        "ORDER BY seq_to, seq_from", (tenant,))
+            new = [(f, t) for k, f, t in cur.fetchall() if k not in kept]
+        path = os.path.join(self.workdir, f"{slug}.json")
+        write_export(path, export_card(self.conn, tenant_id=tenant,
+                                       card_id=card))
+        res, cli, said = TenantCheckpointRules._both(self, None, file=path)
+        layer = "coverage" if delete_leaves else "merkle"
+        said = (f"chain {old[0]}..{old[-1]}, seq {old[0]} deleted; rows "
+                f"{before} -> {after}, new {new!r}; chain "
+                f"{out.get('chain')!r}; errors {out['errors']!r}; terminal "
+                f"{out.get('terminal')!r}; {said}")
+        print(f"\n{slug} — {said}", file=sys.stderr)
+        # W26: the card loop re-signs both cards before the refusal, as
+        # the card route does on main; W25: nothing at all is signed
+        self.assertEqual(after, before + (2 if delete_leaves else 0), said)
+        self.assertEqual(new, [(old[2], old[2]), (old[3], old[3])]
+                         if delete_leaves else [], said)
+        self.assertEqual(self._tenant_ranges(tenant), [], said)
+        self.assertEqual(set(out["errors"]), {"chain"}, said)
+        self.assertIn(REFUSED, out["errors"]["chain"], said)
+        self.assertIn(f"over seq {old[0]}..{old[-1]}, a row already signed",
+                      out["errors"]["chain"], said)
+        self.assertNotIn("tenant_anchored", out["chain"], said)
+        self.assertEqual(out["terminal"]["resolved"], 0, said)
+        [held] = out["terminal"]["held"]
+        self.assertEqual((held["card_id"], held["layer"]), (card, layer),
+                         said)
+        self.assertEqual(self._base(tenant, card), "resolved_pending_proof")
+        # both verifiers (`_both` asserts they agree)
+        self.assertEqual(res.failed_layer, layer, said)
+        self.assertTrue(cli.startswith(f"RED [{layer}]"), said)
+        if delete_leaves:
+            self.assertIn(f"event seq {old[1]} ", res.detail, said)
+
+    def test_W25_the_chain_s_FIRST_event_deleted_at_rest_earns_no_signature(self):
+        """F15 (the events trigger alone): every row from the old first seq
+        is still read and refuses, so no tenant row is signed over the
+        rewritten chain; the cards' stored leaves no longer match, so the
+        card holds at `merkle`."""
+        self._dropped(T_W25, "drop-first", delete_leaves=False)
+
+    def test_W26_first_event_and_every_leaf_deleted_earns_no_tenant_row(self):
+        """F16 (the events and card_merkle triggers; the checkpoints
+        trigger untouched): the card loop re-signs both cards, the tenant
+        row is refused, so the card-free events stay uncovered and the
+        card holds at `coverage`; a GREEN here needs the checkpoints
+        trigger too, the ceiling's first route."""
+        self._dropped(T_W26, "drop-first-leaves", delete_leaves=True)
+
+    def test_W28_an_honest_campus_with_re_anchored_cards_is_never_refused(self):
+        """F18: G at the gate (the chain's first event), a page, H at the
+        gate (a card whose first event is not the chain's first), a
+        bystander B, a page, H again (its rows now from a later seq_from
+        than the first), a page, G again, B again, a page, each folded and
+        signed on its own beat; then a page and a sealing beat with the
+        pinned CA, whose chain organ and trailing `_seal` sign two tenant
+        rows; then two idle beats. Every beat's errors are `{}`, both cards
+        at the gate resolve, and every card's export is GREEN in both
+        verifiers."""
+        from packages.spine import worker
+        t, cards = T_W28, {}
+        _campus(self.conn, t, "honest-every-row")
+        steps = ("G at the gate, the chain's first event", "a page",
+                 "H at the gate", "B, a bystander", "a page", "H again",
+                 "a page", "G again", "B again", "a page")
+        for i, label in enumerate(steps):
+            if label == "a page":
+                _card_free_page(self.conn, t)
+            elif label.endswith(" again"):
+                CardFreeEventsOnARealCampus._stage(
+                    self, t, cards[label[0]], "notice.approved",
+                    f"n-w28-{i}")
+            elif label.startswith("B"):
+                cards["B"] = _card_event(self.conn, t, "n-w28-b")
+            else:
+                cards[label[0]] = _gate_card(self.conn, t)
+            out = worker.beat(self.conn, tenant_id=t, sign=self.sign)
+            self.assertEqual(out["errors"], {}, f"step {i + 1}, {label}: "
+                             f"{out!r}")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT seq_from, seq_to FROM spine.checkpoints "
+                        "WHERE tenant_id = %s AND seq_from = (SELECT "
+                        "min(seq) FROM spine.events WHERE tenant_id = %s "
+                        "AND card_id = %s) ORDER BY seq_to", (t, t,
+                                                             cards["H"]))
+            h_rows = cur.fetchall()
+        self.assertEqual(len(h_rows), 2, h_rows)  # H's own, re-anchored
+        self.assertGreater(h_rows[0][0], 1, h_rows)  # from a later seq
+        _card_free_page(self.conn, t)
+        ranges = len(self._tenant_ranges(t))
+        out = worker.beat(self.conn, tenant_id=t, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        said = (f"H's rows {h_rows!r}; sealing beat {out!r}; tenant rows "
+                f"{ranges} -> {len(self._tenant_ranges(t))}")
+        print(f"\nW28 — {said}", file=sys.stderr)
+        self.assertEqual(out["errors"], {}, said)
+        self.assertEqual(out["chain"].get("tenant_anchored"), 1, said)
+        self.assertEqual(out["terminal"], {"resolved": 2, "returned": 0,
+                                           "held": []}, said)
+        self.assertEqual(len(self._tenant_ranges(t)) - ranges, 2, said)
+        for name in ("G", "H"):
+            self.assertEqual(self._base(t, cards[name]), "resolved", name)
+        for idle in (1, 2):
+            rows = self._count(t)
+            out = worker.beat(self.conn, tenant_id=t, sign=self.sign,
+                              trusted_ca_pem=self.ca)
+            self.assertEqual(out["errors"], {}, f"idle {idle}: {out!r}")
+            self.assertNotIn("tenant_anchored", out["chain"], out)
+            self.assertEqual(self._count(t), rows, f"idle {idle} signed")
+        newest = max(to for _k, _f, to in self._tenant_ranges(t))
+        for name, card in sorted(cards.items()):
+            path = os.path.join(self.workdir, f"honest-every-row-{name}.json")
+            write_export(path, export_card(self.conn, tenant_id=t,
+                                           card_id=card))
+            res, cli, said = TenantCheckpointRules._both(self, None,
+                                                         file=path)
+            print(f"\nW28 verdicts {name} — {said}", file=sys.stderr)
+            self.assertTrue(res.ok, said)
+            self.assertIsNone(res.failed_layer, said)
+            for text in (res.detail, cli):
+                self.assertIn(f"anchored: tenant chain seq 1..{newest} at ",
+                              text, said)
 
 if __name__ == "__main__":
     unittest.main()
