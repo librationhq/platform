@@ -1361,13 +1361,20 @@ def _seal(conn, *, tenant_id: str, sign) -> dict:
     cards' is (`_unanchored_cards`): anchor what is not yet anchored, here
     a head not yet under a tenant checkpoint, read from the record, never
     a number. After the cards, so its head is at or past every card anchor
-    of the beat. Cost: at most ONE more signature per campus per beat that
-    moved the head, none on a beat whose chain did not change (an idle
-    beat), none over a chain that no longer matches a row already signed,
-    and one O(n) read of the chain's `row_hash`es per call (the ponytail
-    on `checkpoint_tenant`). The report gains `tenant_anchored: 1` only on
-    a beat that signed one. A row whose token later fails to verify still
-    counts as written; the next beat that moves the head signs again. It
+    of the beat. Cost: at most ONE more signature per `_seal` call that
+    finds the head moved, none on a call whose chain did not change (an
+    idle beat), none over a chain that no longer matches a row already
+    signed, and one O(n) read of the chain's `row_hash`es per call (the
+    ponytail on `checkpoint_tenant`). A beat whose terminal seals calls
+    `_seal` twice, the chain organ's and the terminal's trailing one after
+    its seals, and the second finds the head moved by the seal it just
+    folded, so that beat may sign TWO tenant rows (measured: W22 in
+    `test_proof_tenant_checkpoint.py`). The report gains `tenant_anchored:
+    1` only from the chain organ's call that signed one: the terminal's
+    `_seal` report is discarded, as its card re-anchors already were, so
+    the beat reports one of the two. A row whose token later fails to
+    verify still counts as written; the next beat that moves the head
+    signs again. It
     runs under the same refusal discipline: a refusal there keeps the fold
     and the cards in the report. That includes `checkpoint_tenant`'s own
     refusal (round 5, doors 7647 and 7648 B1): when a row it signed from
@@ -1612,9 +1619,11 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     it (no fold here: a row folded now is unanchored and would hold the
     card), a verdict short of GREEN re-anchors nothing, and the seal names
     a checkpoint whose root IS the card's current root and whose token
-    verifies against the pin (`_checkpoint_over`). The only anchor this
-    organ causes is `_seal`'s, after a seal — `_unanchored_cards`' rule,
-    which anchors what is not yet anchored and nothing else. A card-free
+    verifies against the pin (`_checkpoint_over`). The only anchors this
+    organ causes are `_seal`'s, after a seal — `_unanchored_cards`' rule
+    for the cards and `checkpoint_tenant`'s for the head the seal moved,
+    each anchoring what is not yet anchored and nothing else (so a sealing
+    beat may sign a second tenant row; `_seal`'s cost). A card-free
     event has no leaf, so its laundering would come from the chain organ,
     not here: rewritten at rest, it was signed over by the beat's own
     tenant checkpoint before this organ exported. `checkpoint_tenant`
