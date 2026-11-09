@@ -20,34 +20,44 @@
 # commit, and its report ends REFUSED; a later landing-prep maker, 7239, then made one more commit, which changes the
 # manifest sentences that report reads as false or as reading two ways, and changes no path but this file. Signing door
 # 7243 read that maker's head, and its report ends REFUSED; a later landing-prep maker, 7245, then made one more commit,
-# which changes the manifest alone. So doors 7212's and 7213's reports read the original head, and ten of the unit's twelve
-# paths hold the blobs those doors read; the unit's register entry holds the bytes they read.
+# which changes the manifest alone. Signing door 7250 read that maker's head, and its report ends SAFE. The landing pull
+# request made from that head, #367, was closed unmerged after the CI records door's review of it ended RECORDS REFUSED;
+# a later landing-prep maker, 7264, then made one more commit, which changes the manifest alone. So doors 7212's and
+# 7213's reports read the original head, and ten of the unit's twelve paths hold the blobs those doors read; the unit's
+# register entry holds the bytes they read.
 #
 # The signing door: a banner door that reads the dry run's PACKAGE line, its report named
 # DOOR-GS1-EM2-banner[-rN]-NNNN.md ([records].door_tag) whose text names the final maker's save by that save's file name;
-# the door that reads this head's package follows one refused one, so its name holds `-r2-`.
+# a signing door's `-rN-` counts the unit's signing doors in the order they read a package: door 7243's, the first,
+# holds none, door 7250's holds `-r2-`, and the door that reads this head's package holds `-r3-`. `-r3-` also names the
+# texts-only precheck of the first prep's head; the vantage, `banner` or `texts`, keeps the two apart.
 # `signing_door` is absent at dry and named before `run`.
 #
-# The final maker: the report of landing-prep maker 7245, whose commit is this branch's head. It is saved by the hand
+# The final maker: the report of landing-prep maker 7264, whose commit is this branch's head. It is saved by the hand
 # after that commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`). Every save
-# opens with the line "*Saved verbatim from the report of <role> <N> on GS1-EM2; nothing below this line is added or
-# removed.*", then one empty line, then the report's bytes unchanged.
+# opens with one italic line that begins "*Saved verbatim from the report of " and names the report's writer, then one
+# empty line, then the report's bytes. That line says nothing below it is added or removed; on the CI records door's
+# review it says so but for one empty line after the door's last line, which the save drops.
 #
 # The save names: the tag, then for a door its vantage, then `-rN-` for the unit's second and third rounds of work and
-# their checks, `-r3-` also for the texts-only precheck of the first prep's head, and for a signing door `-r2-` after a
-# refused one, then the worker; `prep` for this landing's first prep, then `prep-r2` and `prep-r3` for the next two preps
-# to make a commit, whose `-r2-` and `-r3-` count the preps with a commit on this branch and no round of the unit's work.
-# A door's save opens with DOOR- and a maker's with M-. A precheck is saved as a door.
+# their checks, `-r3-` also for the texts-only precheck of the first prep's head, and for a signing door its `-rN-` by
+# the count above, then the worker; `prep` for this landing's first prep, then `prep-r2`, `prep-r3` and `prep-r4` for
+# the next three preps to make a commit, whose `-rN-` counts the preps with a commit on this branch and no round of the
+# unit's work. A door's save opens with DOOR- and a maker's with M-. A precheck is saved as a door. The CI records
+# door's review of a pull request is saved under the engine's name for it, DOOR-CI-<number>-libration-door.md, which
+# the glob does not match, so the records table names it by its path alone.
 #
 # The lane names the reports in whose carried bytes the ruling-241 screen finds no new run in file mode, with no private
 # reference and a passing person-data guard. The reports named under not_carried stay out, each with its own reason.
 # A report is kept back for what its bytes hold, never for its verdict. The first prep's report stands after the unit's
-# own, then the report of the next prep to make a commit, then that of the signing door that read its head.
+# own; then, for each later prep to make a commit before this branch's head, its report and then that of the signing
+# door that read its head.
 #
 # Items a door's report lists for the hand under "For root" have no heading the engine reads as an advisory, so they have
-# no [[decisions]] row. Those of doors 7212 and 7213, which read the original head, and those of door 7243, which read maker
-# 7239's head, stand here, and for each the doored bytes stay. Doors 7147, 7148, 7178 and 7179 read earlier heads, and
-# their lists are not restated here.
+# no [[decisions]] row. Those of doors 7212 and 7213, which read the original head, those of door 7243, which read maker
+# 7239's head, and those of door 7250, which read maker 7245's head, stand here, and for each the doored bytes stay.
+# Doors 7147, 7148, 7178 and 7179 read earlier heads, and their lists are not restated here. The CI records door's ground
+# and advisories have no heading the engine reads either, and stand here in a bullet of their own.
 # - Door 7212's list: its first item is that door's A1, with its row below. Its second says two rows an earlier door read
 #   by code are now walked, which asks nothing. Its third says that door's composition over a later tree read green. Its
 #   fourth names landings that may come first, and the engine's dry measures the merge. Its fifth says it drafted no word
@@ -59,9 +69,20 @@
 #   count to the hand. Its second asks that the report be saved and named here, and the records table names it. Its third
 #   says a fresh signing reads a new package, and that a later founder file repeating a manifest's phrasing would meet the
 #   same screen. Its fourth says the date in the texts moves at the host's midnight and any move of main owes a fresh dry.
+# - Door 7250's list: its first asks that the report be saved and named here, and the records table names it. Its second
+#   says the date in the texts moves at the host's midnight, and that any move of main or any new founder file owes a
+#   fresh dry and a fresh screen.
 # - Precheck 7204's report has no such list. Its advisories have the rows below, and its list for the doors was read by
 #   the doors.
 # - Precheck 7234's report has no such list either. Its advisories have the rows below.
+# - The CI records door's review of pull request #367 refused it on one ground: the landing message on that pull request
+#   held a paragraph that, as the review reads it, was added after the signing door had signed its package, and that no
+#   checker that built none of the unit had read. That ground is on the landing message alone, and on no byte of the
+#   unit's tree. Of its four advisories, the first, on the save line, is taken in the sentence on that line above; the
+#   second, on the generated log entry, stands outside this manifest and is the hand's; the third, on a test byte the
+#   doors read, stays as doored; the fourth, on the register entry's Revert and Ceiling lines, stays, since those words
+#   stand on an order from the substitute founder. Their headings are not in the form the engine reads, so none of them
+#   has a row.
 #
 # The basis is the founder's ruling on the texted reserved word, ruling 127. As [basis].statement says, it names neither
 # a text of more than one longer reserved word with no other word nor the whitespace match, and the unit has both.
@@ -168,7 +189,7 @@ what = "the screen the unit's makers and doors ran over its prose and messages"
 [records]
 door_tag = "GS1-EM2"
 globs = ["exchange/session-2026-10-11-claude/*-GS1-EM2-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-GS1-EM2-prep-r3-7245-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-GS1-EM2-prep-r4-7264-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-GS1-EM2-precheck-7139.md", sha256 = "fe6137b8909ebfb72f55d35ff8b1756558d5c77dad2fc03a6e1c6e7fcd26e85b", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-GS1-EM2-bypass-7148.md", sha256 = "8a521f8960f2a3d0579f0f53c4e3dfb139664a035cf48adf290c1f16ffb1172a", last = "REFUSED"},
@@ -182,12 +203,15 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/M-GS1-EM2-prep-7225-report.md", sha256 = "d66d4093436aa1eb0b64094b535a9e1bfde1509be1c1ada2d74e6e266c9e7389"},
   {path = "exchange/session-2026-10-11-claude/M-GS1-EM2-prep-r2-7239-report.md", sha256 = "396ab09e98d2611d309f436646065b2d2c7c1b1e33206b2d80faa73941425327"},
   {path = "exchange/session-2026-10-11-claude/DOOR-GS1-EM2-banner-7243.md", sha256 = "20ad3faa7f063bd63dd954a870b2ab368abdee3d6d73b41ddb0331766084b3d4", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/M-GS1-EM2-prep-r3-7245-report.md", sha256 = "aeb79cc5a732475703491fd5ac313e8b22fbc8a1441e2e7a79e71f1f87fdfc21"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GS1-EM2-banner-r2-7250.md", sha256 = "5db73c3886337169ad0861b0316754073a5275e4fb3c4605581bd3c6c46ab1fb", last = "SAFE"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/DOOR-GS1-EM2-texts-r3-7234.md", why = "which ends REFUSED, and read at this unit's base the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
   {path = "exchange/session-2026-10-11-claude/M-GS1-EM2-7113-report.md", why = "the person-data guard refuses a line of its own as a digest claim, so the hand keeps it back"},
   {path = "exchange/session-2026-10-11-claude/DOOR-GS1-EM2-ordinary-7147.md", why = "read against the screen's older reference tree, the ruling-text screen classes one run in its bytes as new, and read at this unit's base it classes none; the hand keeps it back for now"},
   {path = "exchange/session-2026-10-11-claude/DOOR-GS1-EM2-ordinary-r2-7178.md", why = "read at this unit's base, the ruling-text screen classes one run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-CI-367-libration-door.md", why = "which is the CI records door's review of this unit's earlier landing pull request and ends RECORDS REFUSED on one ground, that the landing message there held a paragraph added after the signing door had signed its package, which no checker that built none of the unit had read, a ground on that message alone and on no byte of the unit's tree, and read at this unit's base the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
 ]
 
 [substance]
@@ -455,3 +479,39 @@ door = 7243
 round = 1
 id = "A9"
 disposition = "taken as words in part: the does-not-do line now says which words it means; the rest names a maker's saved bytes and a clause the engine writes, which no field of the manifest holds, and they stay; the doored bytes stay"
+
+[[decisions]]
+door = 7250
+round = 2
+id = "A1"
+disposition = "noted: that door reads no false sentence there; it reads the basis's word on its ruling as true and sets a competing reading of that ruling beside its own, and the doored bytes stay"
+
+[[decisions]]
+door = 7250
+round = 2
+id = "A2"
+disposition = "noted: that door reads no false sentence there; it reads the comment on why a report is kept back as true and narrower than the hand's weighing, and the doored bytes stay"
+
+[[decisions]]
+door = 7250
+round = 2
+id = "A3"
+disposition = "noted: that door reads no false sentence there; it reads the law list as not false on an earlier ruling the unit's test lines name, so no row is added, and the doored bytes stay"
+
+[[decisions]]
+door = 7250
+round = 2
+id = "A4"
+disposition = "noted: that door reads no false sentence there; it reads a floor as no count, so the row on a held report's reason stands as written, and the doored bytes stay"
+
+[[decisions]]
+door = 7250
+round = 2
+id = "A5"
+disposition = "left with the hand: the texts name commits whose only homes are the unit's two branches, so both must outlive the squash; the doored bytes stay"
+
+[[decisions]]
+door = 7250
+round = 2
+id = "A6"
+disposition = "noted: that door reads no false sentence there; it reads the counts on the held rows and the comment on what the screen finds in the named reports as true on the founder files of its day, and a later founder file can move them; the doored bytes stay"
