@@ -39,6 +39,10 @@ THE FAILURE MODES, ENUMERATED BEFORE THE CODE (the testing doctrine):
       gains events after a page, a tenant row whose token fails (W23).
   F13 (round 5, door 7647 B3) a sealing beat's second tenant signature,
       the terminal's trailing `_seal`'s, unmeasured or mis-bounded (W22).
+  F14 (round 6, B1's outrun route) the rewrite of F11 re-signed anyway
+      because an unsigned row INSERTed over the rewritten chain's root,
+      past every signed row, is read first and the genuine rows behind
+      it are never read (W24).
 
 Every witness runs BOTH verifiers: `proof/verify.py` in process and the
 standalone `verifier/verify_libration_export.py` as a subprocess, the way a
@@ -883,6 +887,8 @@ T_W20 = "00000000-0000-4000-8000-000000207649"
 T_W21 = "00000000-0000-4000-8000-000000217649"
 T_W22 = "00000000-0000-4000-8000-000000227649"
 T_W23 = "00000000-0000-4000-8000-000000237649"
+#: round 6's campus (W24; minted here, claimed nowhere else)
+T_W24 = "00000000-0000-4000-8000-000000247650"
 #: the chain organ's refusal (`anchor.checkpoint_tenant`), as the beat says it
 REFUSED = "ValueError: the chain no longer matches checkpoint "
 #: W10's witnessed seat: a fictional handle, and migration 0092's sandbox
@@ -952,7 +958,8 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
     writer. Both RED on 029dfb7f1 at `coverage`; GREEN at this head.
     W19-W23 (round 5, doors 7647 and 7648) drive `worker.beat` with the
     signer and the pinned CA over a chain rewritten at rest, a sealing
-    beat, and an honest campus."""
+    beat, and an honest campus. W24 (round 6) rewrites as W21 does and
+    INSERTs a row past every signed row before the beat."""
 
     @classmethod
     def setUpClass(cls):
@@ -1131,11 +1138,13 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
                     if f == chain[0][0] and bytes(r) == tenant_root(
                         [h for s, h in chain if s <= t])]
 
-    def _rewritten(self, tenant, slug, pages, target, staged_after=False):
+    def _rewritten(self, tenant, slug, pages, target, staged_after=False,
+                   outrun=False):
         """W19-W21: a bystander card and a card at the gate, anchored on a
         beat with the signer and no pinned authority; `pages` card-free
         pages by the real writer, each on a beat with the signer; then the
-        event at chain position `target` rewritten at rest (and, with
+        event at chain position `target` rewritten at rest (with `outrun`,
+        W24's row INSERTed past every signed row; and, with
         `staged_after`, one honest page staged, so the head moves); then
         ONE beat with the signer and the pinned CA. Nothing may be signed,
         the beat must say why, and the card holds at `coverage` in both
@@ -1154,6 +1163,31 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
                         "ORDER BY seq", (tenant,))
             rewritten = [s for (s,) in cur.fetchall()][target]
         _rewrite_at_rest(self.conn, tenant, rewritten)
+        if outrun:
+            # W24 (F14): one honest page folded on a beat with no signer
+            # configured, so the head is past every signed row; then ONE
+            # row INSERTed with no trigger disabled (the insert-only
+            # trigger allows inserts), from the first seq to that head,
+            # over the rewritten chain's root, carrying the newest row's
+            # token: the authority's genuine signature over another root
+            # and range, so it does not verify for this row's
+            from packages.spine.store.anchor import tenant_root
+            _card_free_page(self.conn, tenant)
+            out = worker.beat(self.conn, tenant_id=tenant)
+            self.assertEqual(out["errors"], {}, out)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT seq, row_hash FROM spine.events WHERE "
+                            "tenant_id = %s ORDER BY seq", (tenant,))
+                chain = cur.fetchall()
+                cur.execute("SELECT tsa1_ref FROM spine.checkpoints WHERE "
+                            "tenant_id = %s ORDER BY seq_to DESC, "
+                            "issued_at DESC LIMIT 1", (tenant,))
+                [token] = cur.fetchone()
+                cur.execute("INSERT INTO spine.checkpoints (tenant_id, "
+                            "seq_from, seq_to, root_hash, tsa1_ref) VALUES "
+                            "(%s,%s,%s,%s,%s)",
+                            (tenant, chain[0][0], chain[-1][0], tenant_root(
+                                [bytes(h) for _s, h in chain]), token))
         if staged_after:
             _card_free_page(self.conn, tenant)
         before = self._count(tenant)
@@ -1201,6 +1235,15 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
         refuses."""
         self._rewritten(T_W21, "rewrite-then-move", pages=1, target=-1,
                         staged_after=True)
+
+    def test_W24_an_INSERTED_row_past_every_signed_row_never_outruns_them(self):
+        """F14 (round 6, B1's outrun route, maker 7649's disclosure): as
+        W21, plus ONE row INSERTed after the rewrite, no trigger disabled,
+        over the rewritten chain's root. Every row from the first seq is
+        read, so the genuine rows behind it still refuse; the stop round 5
+        shipped read it first and never reached them."""
+        self._rewritten(T_W24, "rewrite-outrun", pages=1, target=-1,
+                        staged_after=True, outrun=True)
 
     def test_W23_an_honest_campus_is_never_refused_and_signs_when_owed(self):
         """F12, B1's cure on the shapes main writes: the first event is

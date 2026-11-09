@@ -261,22 +261,23 @@ def _signed_rows_still_match(cur, tenant_id: str, rows) -> None:
     insert-only trigger disabled and re-enabled) was signed over by the
     next beat, and the terminal sealed a card over it.
 
-    ponytail: newest `seq_to` first, it stops past the first row that IS
-    the tenant root over its range (the rows sharing that seq_to are still
-    read). A row the authority signed proves every event up to its seq_to
-    unchanged since, and every older row from the first seq is over a
-    prefix of that range, so an owed beat recomputes a root two or three
-    times, O(n) each like the read above; reading every row instead costs
-    O(rows x n), and the stored tenant frontier named below makes either
-    O(log n). CEILING, parity with the card route and no further: an actor
+    ponytail: it reads EVERY such row, newest `seq_to` first, and
+    recomputes a root over first..its seq_to for each, O(n) like the read
+    above, so an owed beat costs O(rows x n), and rows grows by one with
+    each tenant row signed and each row of the first card's; the upgrade
+    is the stored tenant frontier named below (a migration, root's
+    number). Reading every row is what closes the route of an unsigned
+    row INSERTed over the rewritten chain's root with a seq_to past every
+    signed row (the insert-only trigger allows it): that row matches, but
+    the genuine rows behind it are read too and do not (round 6, W24).
+    CEILING, parity with the card route and nothing below it: an actor
     who can rewrite an event at rest (the insert-only trigger disabled)
     and can also delete the earlier rows (`checkpoints_insert_only`
-    disabled too) leaves nothing to compare, and the next beat signs; so
-    does one who INSERTs an unsigned row over the rewritten chain's root
-    with a seq_to past every signed row, since the stop then reaches none
-    of them. Both need the rewrite's own trigger power, the second tamper
-    that launders a card today (deleting its leaf makes
-    `_unanchored_cards` re-sign it). A merged card (no product writer
+    disabled too) leaves nothing to compare, and the next beat signs, as
+    the second tamper that launders a card today does (deleting its leaf
+    makes `_unanchored_cards` re-sign it); and an event rewritten before
+    any signed row covers it (folded while no signer was configured) has
+    nothing to be checked against. A merged card (no product writer
     today) keeps its events under its own card_id, so its rows still
     match; a merge or a restore (no restore target is built) that left a
     row over events the store no longer holds would read here as a
@@ -285,13 +286,9 @@ def _signed_rows_still_match(cur, tenant_id: str, rows) -> None:
     cur.execute("SELECT checkpoint_id::text, seq_to, root_hash FROM "
                 "spine.checkpoints WHERE tenant_id = %s AND seq_from = %s "
                 "ORDER BY seq_to DESC", (tenant_id, first))
-    proven = None
     for checkpoint_id, seq_to, root in cur.fetchall():
-        if proven is not None and seq_to < proven:
-            break  # over a prefix of a range proven unchanged
         upto = [(bytes(h), c) for s, h, c in rows if s <= seq_to]
         if bytes(root) == tenant_root([h for h, _c in upto]):
-            proven = seq_to
             continue
         own = [leaf_hash(h) for h, c in upto
                if first_card is not None and c == first_card]

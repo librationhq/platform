@@ -1366,7 +1366,9 @@ def _seal(conn, *, tenant_id: str, sign) -> dict:
     finds the head moved, none on a call whose chain did not change (an
     idle beat), none over a chain that no longer matches a row already
     signed, and one O(n) read of the chain's `row_hash`es per call (the
-    ponytail on `checkpoint_tenant`). A beat whose terminal seals calls
+    ponytail on `checkpoint_tenant`), plus, on a call that owes a row, one
+    O(n) root per row from the chain's first seq, O(rows x n) (the
+    ponytail on `_signed_rows_still_match`). A beat whose terminal seals calls
     `_seal` twice, the chain organ's and the terminal's trailing one after
     its seals, and the second finds the head moved by the seal it just
     folded, so that beat may sign TWO tenant rows (measured: W22 in
