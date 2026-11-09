@@ -3016,5 +3016,249 @@ class LandingEngine(unittest.TestCase):
             self.passes("dry")
 
 
+#: FX-1's split threshold in the joint form's fixture: its five reports in four parts, the first of two.
+SPLIT = 11_500
+
+
+class JointRecordsPart(unittest.TestCase):
+    """`records --joint` (B1-B10 of unit 7255): one part carrying the owed records-lane reports of several landed units,
+    on a fixture main where FX-1 and FX-2 each landed their code lane through the engine's own `carry.code_lane`."""
+
+    setUpClass, tearDownClass = classmethod(LandingEngine.setUpClass.__func__), classmethod(LandingEngine.tearDownClass.__func__)
+    fresh_manifest, real_origin, real_origin_prs = LandingEngine.fresh_manifest, LandingEngine.real_origin, LandingEngine.real_origin_prs
+
+    def setUp(self):
+        LandingEngine.setUp(self)
+        h = self.root / "hand" / "exchange/session"
+        put(h, "DOOR-FX2-banner-5013.md", report("# DOOR 5013: the banner door on FX-2's package", "Read the package.", "SAFE"))
+        put(h, "M-FX2-5012-round2-report.md", report("MAKER 5012, FX-2, round 2: the final cut", "Built it.", "Tip, not pushed: abc"))
+        put(h, "DOOR-FX2-a-5011.md", report("# DOOR 5011: the ordinary door on FX-2", "## BLOCKING\n\n**None.**", "SAFE"))
+        self.m["records"]["split_bytes"] = SPLIT       # FX-1's lane in parts of more than one report
+        fx2 = json.loads(json.dumps(self.m))
+        fx2["unit"].update(id="FX-2", title="the second fixture is kept as well")
+        pin = lambda n: {"path": "exchange/session/" + n, "sha256": landing.sha256((h / n).read_bytes())}
+        fx2["records"] = {"door_tag": "FX2", "globs": ["exchange/session/*FX2*"], "not_carried": [],
+                          "final_maker": pin("M-FX2-5012-round2-report.md"), "lane": [pin("DOOR-FX2-a-5011.md")],
+                          "signing_door": {"path": "exchange/session/DOOR-FX2-banner-5013.md"}}
+        self.paths, self.fx2 = {}, fx2
+        self.land(self.m, fx2)
+        self.patches = self.real_origin()
+
+    def land(self, *ms):
+        """Each unit's code lane lands as `run` writes it (`carry.code_lane`), then main is pushed."""
+        for m in ms:
+            mp = self.root / f"{m['unit']['id'].lower()}.toml"
+            mp.write_text(toml(json.loads(json.dumps(m))), encoding="utf-8")
+            self.paths[m["unit"]["id"]] = mp
+            with mock.patch.object(carry, "home", lambda: HOME):
+                c = checks.Ctx(manifest.load(mp), self.clone, self.root / "hand", TODAY, real=False)
+                carry.code_lane(c, self.clone, carry.lanes(c))
+        self.push("land: " + " and ".join(m["unit"]["id"] for m in ms) + ", code lanes")
+
+    def push(self, msg):
+        git(self.clone, "add", "-A")
+        git(self.clone, "commit", "-q", "-m", msg)
+        git(self.clone, "push", "-q", str(self.root / "remote.git"), "main")
+
+    def joint(self, *ids, extra=(), cmd=("records", "--joint")):
+        out = io.StringIO()
+        with contextlib.ExitStack() as st:
+            for cm in (mock.patch.object(carry, "home", lambda: HOME), mock.patch.object(cli, "today", lambda: TODAY),
+                       *self.patches, contextlib.redirect_stdout(out)):
+                st.enter_context(cm)
+            rc = cli.main([*cmd, *[a for i in ids for a in ("--manifest", str(self.paths.get(i, i)))], "--clone",
+                           str(self.clone), "--hand", str(self.root / "hand"), "--out", str(self.root / "out"), *extra])
+        return rc, out.getvalue()
+
+    def refuses(self, fragment, *ids, **kw):
+        rc, out = self.joint(*ids, **kw)
+        lines = [ln for ln in out.split("\n") if ln.startswith("REFUSE: ")]
+        self.assertEqual((rc, len(lines)), (1, 1), out[-600:])
+        self.assertIn(fragment, lines[0])
+        return out
+
+    def passes(self, *ids, **kw):
+        rc, out = self.joint(*ids, **kw)
+        self.assertEqual(rc, 0, out[-1200:])
+        return out
+
+    def lane(self, uid):
+        c = checks.Ctx(manifest.load(self.paths[uid]), self.clone, self.root / "hand", TODAY, real=True)
+        with mock.patch.object(carry, "home", lambda: HOME):
+            return c, carry.lanes(c)
+
+    def on_main(self):
+        return dict(ln.split("\t")[::-1] for ln in git(self.clone, "ls-tree", "-r", "HEAD", "evidence").split("\n") if ln)
+
+    def assert_once(self, *uids):
+        """Every lane row of each unit on main at its `carry.dest` with its carried bytes, and no carried blob twice."""
+        on = self.on_main()
+        for uid in uids:
+            c, lane = self.lane(uid)
+            for rp in lane["records"]:
+                self.assertEqual(on.get(carry.dest(c, rp), "absent").split()[-1], cli.blob_id(carry.carried_bytes(rp)), rp["name"])
+        blobs = [v.split()[-1] for k, v in on.items() if not Path(k).name.startswith("README")]
+        self.assertEqual(len(blobs), len(set(blobs)), "a carried report stands twice on main")
+
+    def test_a_joint_part_stages_two_landed_units_owed_reports_at_their_pins_with_readmes_and_texts(self):
+        """R1: one part, both units' owed reports at their destinations with their pinned bytes; each directory's joint
+        README, the six-line entry and the message name every report and each unit's dated correction."""
+        out = self.passes("FX-1", "FX-2")
+        self.assertIn("  FX-1: 5 owed records-lane reports of 5; 5 ride this part", out)
+        self.assertIn("  FX-2: 1 owed records-lane report of 1; 1 rides this part (DOOR-FX2-a-5011.md); 0 left for a later joint part", out)
+        self.assertIn("READY — a joint records part of 6 reports from 2 units staged", out)
+        por = git(self.clone, "status", "--porcelain").split("\n")
+        o, rmsg = self.root / "out/records-joint", (self.root / "out/records-joint/land-msg.txt").read_text()
+        for uid in ("FX-1", "FX-2"):
+            c, lane = self.lane(uid)
+            for rp in lane["records"]:
+                self.assertIn(f"A  {carry.dest(c, rp)}", por)
+                self.assertEqual((self.clone / carry.dest(c, rp)).read_text(), carry.carried_bytes(rp))
+                self.assertIn(f"- {carry.dest(c, rp)} (", rmsg)
+            self.assertIn(f"A Dated correction, {TODAY}. The code lane's README.md for {uid} on main gives its records lane "
+                          f"as {len(lane['parts'])} pull request".replace("A Dated", "A dated"), rmsg)
+        readmes = sorted(x[3:] for x in por if "README-records-joint-" in x)
+        self.assertEqual(readmes, ["evidence/doors/fx-1-2026-10-14/README-records-joint-1.md",
+                                   "evidence/doors/fx-2-2026-10-14/README-records-joint-1.md",
+                                   "evidence/makers/fx-1-2026-10-14/README-records-joint-1.md"])
+        for r in readmes:
+            self.assertIn("in a joint records part", (self.clone / r).read_text().split("\n")[0])
+            self.assertIn("**A dated correction, 2026-10-14.**", (self.clone / r).read_text())
+            self.assertIn(r, rmsg)
+        self.assertIn("| `DOOR-FX2-a-5011.md` | door 5011 |", (self.clone / readmes[1]).read_text())
+        ent = (o / "log-entry.txt").read_text()
+        self.assertEqual(ent.count("\n"), 6)
+        self.assertTrue((self.clone / "session/HANDOFF_LOG.md").read_text().endswith(ent))
+        self.assertIn("— records landing: a joint records part, 6 reports of 2 units after their code landings (FX-1 and FX-2", ent)
+        self.assertTrue(rmsg.startswith("records: a joint records part — 6 reports of FX-1 and FX-2 (rulings 279 290; rule 38)"))
+        self.assertEqual(len([p for p in rmsg.split("\n\n") if p.startswith("Correction:")]), 1)
+        self.assertIn(f"Landing-Basis: founder 2026-10-14 · ruling 279 (exchange/RULINGS_2026-10-14.md:5): {MAINS_RECORDS_STATEMENT}", rmsg)
+        stated = int(re.search(r"its diff, measured as the CI door measures it, is ([\d,]+) bytes", rmsg).group(1).replace(",", ""))
+        self.assertEqual(stated, carry.diff_bytes(self.clone))
+        self.assertLessEqual(stated, carry.JOINT_LIMIT)
+        self.assertFalse([x for x in por if x[3:].startswith("evidence/captures/")], "nothing under MANIFEST_PREFIXES")
+
+    def test_a_manifest_or_report_off_its_landed_digest_or_pin_or_unlanded_refuses(self):
+        """R2 (a wrong digest: the second manifest's, and a report's pin) and R4 (a report from no landed manifest)."""
+        fx2 = manifest.load(self.paths["FX-2"])
+        moved = {k: v for k, v in json.loads(json.dumps(fx2, default=str)).items() if k != "_path"}
+        moved["records"]["lane"][0]["last"] = "SAFE"      # typed after the landing: the digest moves
+        self.paths["FX-2m"] = self.root / "fx-2m.toml"
+        self.paths["FX-2m"].write_text(toml(moved), encoding="utf-8")
+        self.refuses("is not the one the code lane's README carries on main", "FX-1", "FX-2m")
+        door = self.root / "hand/exchange/session/DOOR-FX2-a-5011.md"
+        kept = door.read_text()
+        door.write_text(kept.replace("None.", "None at all."))
+        self.refuses("exchange/session/DOOR-FX2-a-5011.md in the hand's checkout is not the pinned bytes", "FX-1", "FX-2")
+        door.write_text(kept)
+        fx3 = {**moved, "unit": {**moved["unit"], "id": "FX-3"}}
+        self.paths["FX-3"] = self.root / "fx-3.toml"
+        self.paths["FX-3"].write_text(toml(fx3), encoding="utf-8")
+        self.refuses("the code lane is not on main once under evidence/makers/fx-3-<date>/ (0 found)", "FX-1", "FX-3")
+        rd = self.clone / "evidence/makers/fx-2-2026-10-14/README.md"
+        rd.write_text(re.sub(r"\*\*The unit's manifest\.\*\*", "**The manifest.**", rd.read_text()))
+        self.push("a later landing edits FX-2's README")
+        self.refuses("evidence/makers/fx-2-2026-10-14/README.md on main carries no manifest digest", "FX-1", "FX-2")
+
+    def test_a_joint_part_over_its_limit_or_a_limit_above_the_constant_or_the_cap_refuses(self):
+        """R3 (over the limit, one file and several, the plan's own estimate set aside; a report over it alone left to
+        `records --part`) and R8 (--limit above the
+        constant, at 0, and the constant above a lowered cap; several --manifest or a --limit without --joint)."""
+        with mock.patch.object(carry, "joint_bytes", lambda part, on: 0):
+            self.refuses("this joint part's diff is", "FX-2", extra=["--limit", "1000"])
+            out = self.refuses("over its 1,000-byte limit: a joint part over the limit refuses, whatever its file count",
+                               "FX-1", "FX-2", extra=["--limit", "1000"])
+            self.assertIn("  FX-1: 5 owed records-lane reports of 5; 5 ride this part", out)
+        self.assertEqual(git(self.clone, "status", "--porcelain"), "", "nothing written in <clone>")
+        out = self.refuses("the joint part is empty: no named unit owes a report the joint form may carry; a report over the "
+                           "limit alone is left, with its part of the lane, to records --part", "FX-1", extra=["--limit", "1000"])
+        self.assertIn("  FX-1: 5 owed records-lane reports of 5; 0 ride this part; 0 left for a later joint part; 5 left to the "
+                      "one-manifest form, as a report in their part of the lane is over the limit alone", out)
+        self.refuses("several --manifest, or a --limit, are read only by records --joint", "FX-1", "FX-2", cmd=("records",))
+        self.refuses("several --manifest, or a --limit, are read only by records --joint", "FX-1", cmd=("records",),
+                     extra=["--limit", "1000"])
+        for bad in (str(carry.JOINT_LIMIT + 1), "0"):
+            self.refuses(f"--limit {bad} is not a whole number of bytes from 1 to the joint limit, 576,097", "FX-1", extra=["--limit", bad])
+        put(self.clone, "tools/door.py", 'MAX_DIFF_BYTES = 500_000\nMANIFEST_PREFIXES = ("evidence/captures/",)\n')
+        self.push("the door's cap lowered")
+        self.refuses("--limit 576097 is not a whole number of bytes from 1 to the joint limit, 576,097, and the CI door's "
+                     "500,000-byte cap", "FX-1")
+        self.passes("FX-1", extra=["--limit", "500000"])
+
+    def test_a_report_carried_twice_or_an_empty_part_refuses_and_a_landed_report_is_not_owed(self):
+        """R5 (a unit named twice; two units' reports of the same bytes; a report on main at its destination, at its
+        pin's bytes not owed, at other bytes refused; its carried bytes standing elsewhere under evidence/) and R6 (an
+        empty part)."""
+        self.refuses("FX-1 is named twice: its reports would be carried twice", "FX-1", "FX-2", "FX-1")
+        h = self.root / "hand" / "exchange/session"                 # FX-3 lands a lane row byte-equal to one of FX-1's
+        for a, b in (("DOOR-FX2-banner-5013.md", "DOOR-FX3-banner-5023.md"), ("M-FX2-5012-round2-report.md", "M-FX3-5022-round2-report.md"),
+                     ("INV-FX1-5000.md", "INV-FX3-5000.md")):
+            put(h, b, (h / a).read_text())
+        fx3 = json.loads(json.dumps(self.fx2))
+        fx3["unit"]["id"], pin = "FX-3", lambda n: {"path": "exchange/session/" + n, "sha256": landing.sha256((h / n).read_bytes())}
+        fx3["records"].update(door_tag="FX3", globs=["exchange/session/*FX3*"], final_maker=pin("M-FX3-5022-round2-report.md"),
+                              lane=[pin("INV-FX3-5000.md")], signing_door={"path": "exchange/session/DOOR-FX3-banner-5023.md"})
+        self.land(fx3)
+        self.refuses("INV-FX3-5000.md's carried bytes would ride this part twice, at evidence/makers/fx-1-2026-10-14/"
+                     "INV-FX1-5000.md and evidence/makers/fx-3-2026-10-14/INV-FX3-5000.md: a report is never carried twice",
+                     "FX-1", "FX-3")
+        c, lane = self.lane("FX-2")
+        rp = lane["records"][0]
+        put(self.clone, "evidence/makers/elsewhere/copy.md", carry.carried_bytes(rp))
+        self.push("the bytes land under another name")
+        self.refuses("DOOR-FX2-a-5011.md's carried bytes already stand on main at evidence/makers/elsewhere/copy.md: a "
+                     "report is never carried twice", "FX-1", "FX-2")
+        git(self.clone, "rm", "-q", "evidence/makers/elsewhere/copy.md")
+        put(self.clone, carry.dest(c, rp), carry.carried_bytes(rp) + "moved\n")
+        self.push("FX-2's report lands at other bytes")
+        self.refuses(f"{carry.dest(c, rp)} is on main at other bytes than its pin's", "FX-1", "FX-2")
+        put(self.clone, carry.dest(c, rp), carry.carried_bytes(rp))
+        self.push("FX-2's report lands at its pin")
+        out = self.passes("FX-2", "FX-1")
+        self.assertIn("  FX-2: 0 owed records-lane reports of 1; 0 ride this part; 0 left for a later joint part", out)
+        self.assertNotIn("fx-2-2026-10-14", git(self.clone, "status", "--porcelain"))
+        git(self.clone, "reset", "-q", "--hard")
+        git(self.clone, "clean", "-fdq")
+        self.refuses("the joint part is empty: no named unit owes a report the joint form may carry", "FX-2")
+
+    def test_another_pr_open_or_a_dirty_or_off_main_clone_refuses_the_joint_part(self):
+        """R7: one part at a time on a clean main, as `records` (B7)."""
+        self.patches = [self.patches[0], mock.patch.object(checks, "open_prs", lambda d: 1)]
+        self.refuses("a PR is open", "FX-1", "FX-2")
+        self.patches = self.real_origin()
+        put(self.clone, "stray.txt", "x\n")
+        self.refuses("tree dirty", "FX-1", "FX-2")
+        (self.clone / "stray.txt").unlink()
+        git(self.clone, "checkout", "-q", "-b", "elsewhere")
+        self.refuses("not on main", "FX-1", "FX-2")
+
+    def test_the_joint_form_then_the_one_manifest_form_never_carry_a_report_twice_or_strand_one(self):
+        """R9 (B10), one order: a joint part ends inside the one-manifest form's part 1, which then refuses that part as
+        on main and part 2 as out of order; the joint form carries the rest, and every report stands on main once."""
+        c, lane = self.lane("FX-1")
+        self.assertGreater(len(lane["parts"][0]), 1, "the fixture's part 1 holds more than one report")
+        u = {"c": c, "lane": lane, "landed": f"{len(lane['parts'])} pull requests"}
+        one = carry.joint_bytes([(u, lane["records"][0])], set(self.on_main()))
+        self.assertIn("  FX-1: 5 owed records-lane reports of 5; 1 rides this part", self.passes("FX-1", extra=["--limit", str(one)]))
+        self.push("records: a joint part")
+        self.assertIn("REFUSE: records part 1 is already on main", self.joint("FX-1", cmd=("records", "--part", "1"))[1])
+        self.assertIn("REFUSE: records part 1 has not landed; parts land in order", self.joint("FX-1", cmd=("records", "--part", "2"))[1])
+        self.assertIn("  FX-1: 4 owed records-lane reports of 5; 4 ride this part", self.passes("FX-1"))
+        self.push("records: the second joint part")
+        self.assert_once("FX-1")
+        for k in range(1, len(lane["parts"]) + 1):
+            self.assertIn(f"REFUSE: records part {k} is already on main", self.joint("FX-1", cmd=("records", "--part", str(k)))[1])
+
+    def test_the_one_manifest_form_then_the_joint_form_never_carry_a_report_twice(self):
+        """R9 (B10), the other order: part 1 by the one-manifest form; the joint form owes and carries only the rest."""
+        c, lane = self.lane("FX-1")
+        self.assertIn("READY — records part 1 of", self.joint("FX-1", cmd=("records", "--part", "1"))[1])
+        self.push("records: FX-1's part 1")
+        n = len(lane["records"]) - len(lane["parts"][0])
+        self.assertIn(f"  FX-1: {n} owed records-lane reports of 5; {n} ride this part", self.passes("FX-1", "FX-2"))
+        self.push("records: a joint part")
+        self.assert_once("FX-1", "FX-2")
+        self.assertIn("REFUSE: records part 2 is already on main", self.joint("FX-1", cmd=("records", "--part", "2"))[1])
+
 if __name__ == "__main__":
     unittest.main()
