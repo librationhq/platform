@@ -7,9 +7,10 @@
 # CLASS (suite-speed, makers 7108 and 7140, 2026-11-03).** `start_db()` used to
 # remove and re-create the container and apply every migration, one `docker
 # exec` at a time, for every class. It now builds that exact database once per
-# process (the old protocol: `_fresh_container()`), freezes it as a template
-# named by a digest of the migration files' bytes, and gives every later class
-# of that process `postgres` re-created FROM that template after every client
+# process unless a rebuild fires (the old protocol: `_fresh_container()`),
+# freezes it as a template named by a digest of the migration files' bytes,
+# and gives every later class of that process `postgres` re-created FROM that
+# template after every client
 # backend is told to terminate (`_end_connections` and `stop_db()` name the
 # limits found). What the class sees is what the old protocol left, within the
 # limits named in the block above `_CLUSTER`. Part of what lives outside a
@@ -20,9 +21,10 @@
 # does not. Witnesses: `test_db_template.py`.
 #
 # **THE CONTAINER DOES NOT OUTLIVE THE PROCESS THAT STARTED IT.** An exit hook,
-# registered at the process's first start, removes the container it started,
+# registered once a container has started, removes the container it started,
 # by id, in that process only, so a worker id per unit does not leave a
-# container and a volume per unit. Nothing is reused across processes: a
+# container it started, and its volume, per unit. Nothing is reused across
+# processes: a
 # process's first `start_db()` removes whatever stands under the name and
 # builds. The hook does not run on SIGKILL, on Python's default SIGTERM or
 # after `os._exit`, and no signal handler is taken here, because tests install
@@ -214,8 +216,10 @@ SELECT md5(coalesce(string_agg(x, E'\\n' ORDER BY x), '')) FROM (
 ) cluster(x)
 """
 
-#: Who called `start_db()` last in this process — named in the rebuild
-#: notice, so a class that changes cluster-level state is named by the run.
+#: The caller (`module:qualname`) whose `start_db()` last returned, in this
+#: process or the one it was forked from, named in the rebuild notice; while
+#: none has returned, a rebuild prints none. A class that calls no
+#: `start_db()` itself is not named, even if it changes cluster-level state.
 _last_caller: str | None = None
 #: What this process started: the id `docker run` printed, and the pid that ran
 #: it. A forked child inherits both and the hook, so the pid is what keeps its
@@ -376,8 +380,9 @@ def _reuse(digest: str) -> str | None:
 def start_db() -> None:
     """Give the calling class a fresh `postgres`, as the full migration run
     leaves it within the limits named above `_CLUSTER`, on the container this
-    process started. A process's first build is silent; every later one names
-    its reason, the class before it and the class it is for."""
+    process started. A rebuild prints its reason, the caller whose
+    `start_db()` last returned and the caller it is for; while none has
+    returned, as after a first build that raised, it prints nothing."""
     global _last_caller
     caller = sys._getframe(1)
     module = caller.f_globals.get("__name__")
