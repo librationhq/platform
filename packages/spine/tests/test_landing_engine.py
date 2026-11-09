@@ -9,7 +9,7 @@ files copied into the fixture (`evals/check_landing.py`, `packages/spine/pii.py`
 `packages/spine/tests/sqltext.py`); the map, the §22 seal and the stranger contract
 are small stand-ins with the same command-line contract, so the engine's handling of
 their verdicts is what is tested, never their internals. One test also runs the
-ledger form over this checkout, reading its `git ls-files` and writing nothing there.
+ledger form over this checkout; it reads the checkout's index and writes nothing there.
 
 The end-to-end tests are the primary verdict: `dry` then `run` on the fixture end in
 a staged tree whose porcelain, generated texts and carried records are checked; the
