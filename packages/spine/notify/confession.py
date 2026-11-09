@@ -1308,9 +1308,9 @@ def _authorize_under_the_lease(conn, *, tenant_id: str, card_id: str,
         # harmed.
         # **A RECALL IS NOT A DELIVERY (corrected 2026-11-09, door 7332's
         # B2).** "Moved out of `approved`, which on this path means
-        # something dispatched it" was false of one edge: a named human's
-        # recall before the confession flew (`lifecycle.py`'s
-        # `withdraw_approved`) moves it to `withdrawn`. That act refuses a
+        # something dispatched it" was false of one edge: a recall by a
+        # named human before the confession flew (`withdraw_approved`, in
+        # `lifecycle.py`) moves it to `withdrawn`. That act refuses a
         # notice holding any delivery row, the rail item it leaves cannot
         # fly it (`send.py::run_send` moves only an `approved` notice to
         # `dispatching`), and its approval is superseded, so nobody was
