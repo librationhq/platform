@@ -881,6 +881,10 @@ class ConfessionToldFirst(unittest.TestCase):
                          ("reopened_for_correction", "resolved", NAMED))
         event = self._corrected(card, notice, sorted(people),
                                 f"the floor range was wrong ({marker})")
+        if isinstance(expiry, timedelta):
+            # W20b: a clock that starts at the authorization, so the
+            # fixture's own duration on a loaded host never spends it
+            expiry = datetime.now(timezone.utc) + expiry
         cnotice = str(authorize_confession_send(
             self.conn, tenant_id=T, card_id=card, correction_event_id=event,
             expiry=expiry))
@@ -1756,15 +1760,18 @@ class ConfessionToldFirst(unittest.TestCase):
         """F18 on door 7332's road x3: the confession's own expiry passes
         before it flies, so the fence refuses it on a real beat; the recall
         is the human's act, and the same correction confessed again with a
-        fresh expiry flies once and ends. The expiry is the product's own
-        and is waited out on the database's clock, which `dispatch.py`'s
-        fence reads; nothing is seated past W7's two rows."""
+        fresh expiry flies once and ends. The expiry is the product's own,
+        set 45 seconds after the authorization begins, and is waited out on
+        the database's clock, which `dispatch.py`'s fence reads; nothing is
+        seated past W7's two rows."""
         (u,) = self._people("recalled-late")
         phone = _phone(0)
-        expiry = datetime.now(timezone.utc) + timedelta(seconds=60)
         card, _notice, cnotice, _m = self._reopened_confession(
-            {u: (phone, None)}, expiry=expiry)
+            {u: (phone, None)}, expiry=timedelta(seconds=45))
         with self.conn.cursor() as cur:
+            cur.execute("SELECT expiry FROM spine.notices WHERE tenant_id=%s "
+                        "AND notice_id=%s", (T, cnotice))
+            (expiry,) = cur.fetchone()
             while True:
                 cur.execute("SELECT now() > %s", (expiry,))
                 if cur.fetchone()[0]:
@@ -1792,7 +1799,7 @@ class ConfessionToldFirst(unittest.TestCase):
             pass
 
         (p,) = self._people("armed-prior")
-        phone = _phone(2)
+        phone = _phone(5)  # W1 STOPs `_phone(2)`; the count below needs a send
         card, _notice, event, cnotice = self._a_confession({p: (phone, None)})
         with mock.patch.object(send_mod, "_drive_queued", side_effect=Died):
             with self.assertRaises(Died):
