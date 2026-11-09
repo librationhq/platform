@@ -1262,5 +1262,48 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
         print(f"\nW23 beats — {seen!r}", file=sys.stderr)
         self.assertEqual(seen, want)
 
+    def test_W22_a_sealing_beat_signs_two_tenant_rows_and_reports_one(self):
+        """F13 (door 7647 B3, the lead's D30): ONE `worker.beat` with the
+        signer and the pinned CA, on a fresh campus with a card at the gate
+        and a card-free page. The chain organ folds both and signs a tenant
+        row over its head h1; the terminal seals the card, and its trailing
+        `_seal` folds the seal and signs a second one over h2 > h1, the
+        lead's D11 at work (the head moved again inside the beat). The
+        beat's chain report counts the first only, and the terminal's
+        report carries no such key. A second beat with nothing staged signs
+        nothing."""
+        from packages.spine import worker
+        _campus(self.conn, T_W22, "sealing-beat")
+        card = _gate_card(self.conn, T_W22)
+        _card_free_page(self.conn, T_W22)
+        out = worker.beat(self.conn, tenant_id=T_W22, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT seq, card_id::text, literal FROM spine.events "
+                        "WHERE tenant_id = %s ORDER BY seq", (T_W22,))
+            chain = cur.fetchall()
+        ranges = [(f, t) for _k, f, t in self._tenant_ranges(T_W22)]
+        said = f"chain {chain!r}; tenant rows {ranges!r}; beat {out!r}"
+        print(f"\nW22 — {said}", file=sys.stderr)
+        # h1: the chain organ's head (the card's event, then the page);
+        # h2: the terminal's seal, folded by its trailing `_seal`
+        self.assertEqual(ranges, [(1, 2), (1, 3)], said)
+        self.assertEqual([(s, c, lit) for s, c, lit in chain],
+                         [(1, card, "understand.pipeline_completed"),
+                          (2, None, "page.sent"),
+                          (3, card, "card.proof_finalized")], said)
+        self.assertEqual(out["errors"], {}, said)
+        self.assertEqual(out["chain"], {"sealed": 2, "quarantined": 0,
+                                        "anchored": 1, "anchoring": "on",
+                                        "tenant_anchored": 1}, said)
+        self.assertEqual(out["terminal"], {"resolved": 1, "returned": 0,
+                                           "held": []}, said)
+        rows = self._count(T_W22)
+        out = worker.beat(self.conn, tenant_id=T_W22, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {}, out)
+        self.assertNotIn("tenant_anchored", out["chain"], out)
+        self.assertEqual(self._count(T_W22), rows, "an idle beat signed")
+
 if __name__ == "__main__":
     unittest.main()
