@@ -9,7 +9,7 @@ files copied into the fixture (`evals/check_landing.py`, `packages/spine/pii.py`
 `packages/spine/tests/sqltext.py`); the map, the §22 seal and the stranger contract
 are small stand-ins with the same command-line contract, so the engine's handling of
 their verdicts is what is tested, never their internals. One test also runs the
-ledger form over this checkout; it reads the checkout's index and writes nothing there.
+ledger form over this checkout; it reads the checkout's index.
 
 The end-to-end tests are the primary verdict: `dry` then `run` on the fixture end in
 a staged tree whose porcelain, generated texts and carried records are checked; the
@@ -3029,7 +3029,7 @@ class LandingEngine(unittest.TestCase):
             self.passes("dry")
 
 
-    # ---- H32 (`merged.ledger`): the module runs in a copy whose git index holds what the clone's index names ----------
+    # ---- H32 (`merged.ledger`) ----------
     def ledger_clone(self, stub):
         """A small clone for `merged.ledger`: `stub` as test_capability_ledger, a tracked file the tree's .gitignore
         matches (force-added), a tracked file the test's patched wall names, and an untracked file on disk."""

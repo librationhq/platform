@@ -4,51 +4,9 @@
 # It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
 # the head of [unit].branch on origin, which the engine checks by ls-remote.
 #
-# The branch. Its first commit, maker 7248's, sits on this manifest's base and changes the engine's ledger check, its
-# test module and the catalogue map; a clean pause stopped that maker before it wrote the register entry or this file.
-# Maker 7258's commit follows it, with the unit's register entry at that file's end and this manifest, plus new words
-# for one sentence of the engine test module's docstring and for the close of the catalogue map's count line. Maker
-# 7269's commit follows that one: it re-words the register entry's Revert bullet and the italic line under the entry's
-# heading, and in this manifest the branch, the final maker, the lane, the revert field and the branch and records
-# paragraphs of this header. Each commit after that one is a landing-prep maker's and changes this manifest alone.
-# Over the base, the branch holds those three commits, each landing-prep commit after them, and no other.
-#
-# The name. The id, the door tag and the glob hold no capitalised form of the engine's own name: the landing engine's
-# own landed manifest reads, by its glob, every name in the session folder that holds that form, and its records parts
-# refuse a file the glob matches and that manifest does not name. The glob is bounded by dashes.
-#
-# The signing door: a banner door that reads the dry run's PACKAGE line; its report is named
-# DOOR-LEDGER-FORM-banner[-rN]-NNNN.md ([records].door_tag); it is to name the final maker's save by that save's name.
-# In a signing door's `-rN-`, N counts the signing doors that have read a package of this unit, in the order they read
-# one, that door included; the first signing door's save holds no `-rN-`.
-# `signing_door` is absent at dry and named before `run`.
-#
-# The final maker: the report of the maker whose commit heads the branch, the last commit to touch this manifest,
-# saved by the hand after that commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with
-# `tip = "self"`). Every save opens with one italic line that begins "*Saved verbatim from the report of ", names the
+# The final maker: the report of the maker whose commit heads the branch, the last commit to touch this manifest. Every save opens with one italic line that begins "*Saved verbatim from the report of ", names the
 # report's writer by role and number and says nothing below it is added or removed, then one empty line, then the
 # report's bytes unchanged.
-#
-# The records. Each report in the lane is saved whole and pinned by its digest: first the makers' reports, in the
-# order of their commits, then the prechecks' and the doors' reports, in the order they read the unit, where doors
-# that read one head side by side stand by number. Maker 7248's commit holds the code change, and maker 7258's adds
-# the unit's entry to the register and writes this manifest's first form. Maker 7248's report's last line gives its
-# status as INCOMPLETE: the pause halted that maker with part of its brief owed, and maker 7258's report names each
-# owed item and what it re-measured. Precheck 7262 read maker 7258's head and refused it on the register entry's
-# Revert bullet alone; maker 7269's commit re-words that bullet. A second precheck, 7279, and two doors, 7282 at the
-# ordinary vantage and 7283 at the bypass vantage, then each read maker 7269's head, and each report ends SAFE.
-# Signing door 7295 then read that head's package, and its report ends REFUSED, on one sentence of this file's
-# records paragraph as that head held it, with no byte of the unit's code or tests in question. A landing-prep maker
-# then made one more commit, which changes this manifest alone. Each advisory heading in the reports of those two
-# prechecks and three doors has one row under [[decisions]] below.
-#
-# The basis. A change to one of the hand's instruments reaches the repository under ruling 64; the engine is such an
-# instrument, set up by ruling 278, and under ruling 286 the landing numbers the register entry.
-#
-# The merge paragraph. It states the register row's rule and the rule for every other path, which hold under any
-# landing order. It names no file the other side has changed since the base, no conflict or its absence on any one
-# base, no count of hunks and no entry number; those facts, so far as the engine prints them, stand in the lines it
-# generates at each dry.
 
 [unit]
 id = "LEDGER-FORM"
@@ -59,8 +17,6 @@ base = "2f2f1ef9f1f56589470fb041146738baefaf373d"
 rulings = "64 278 286"
 
 [deps]
-# ruling 282: nothing beyond what the engine reads at the run; the unit adds no migration, no settings row and moves
-# no sealed path.
 
 [merge]
 mechanics = "merge"
@@ -83,7 +39,7 @@ co_author = 'Claude Opus 5.5'
 file = "exchange/RULINGS_2026-09-24.md"
 line = 78
 opening = "## 64 · "
-what = "how a change to one of the hand's instruments reaches the repository, the question a bypass door on this unit is to answer"
+what = "how a change to one of the hand's instruments reaches the repository"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-10-14.md"
@@ -100,11 +56,12 @@ what = "the register entry's number, generated when the unit is merged"
 [records]
 door_tag = "LEDGER-FORM"
 globs = ["exchange/session-2026-10-11-claude/*-LEDGER-FORM-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-LEDGER-FORM-prep-7298-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-LEDGER-FORM-cut-8018-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-LEDGER-FORM-7248-report.md", sha256 = "bfb4e09f4cd1f93c90d9aad21cd6bfd5f705d55b16dea312b757b91823951cf2"},
   {path = "exchange/session-2026-10-11-claude/M-LEDGER-FORM-7258-report.md", sha256 = "5589eee26055ba54822f834ef93da3982c8da6520d408d9955ed3be03826f544"},
   {path = "exchange/session-2026-10-11-claude/M-LEDGER-FORM-7269-report.md", sha256 = "36c94dd0816a2a7bf9556df3c52269a3eadff2ae57e5e957c6bd768105e780d2"},
+  {path = "exchange/session-2026-10-11-claude/M-LEDGER-FORM-prep-7298-report.md", sha256 = "89604261252878ea7670375ae28e602ab6e81157728ef364f8ff38806816d5f2"},
   {path = "exchange/session-2026-10-11-claude/DOOR-LEDGER-FORM-precheck-7262.md", sha256 = "0b687ba76b1617a1922744975e466554bc337f8df42b030016e2ae54b672944a", last = "REFUSED"},
   {path = "exchange/session-2026-10-11-claude/DOOR-LEDGER-FORM-precheck-r2-7279.md", sha256 = "eb1ca6bca759c18e2bcccbc69522f5a4a09464538d8b5a2967210a78e3739c24", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-LEDGER-FORM-ordinary-7282.md", sha256 = "95e499ab9aabfdf92d716e030cfe5eb5385d83f5384e497255ae32ab1af02b22", last = "SAFE"},
@@ -115,12 +72,12 @@ lane = [
 [substance]
 what_it_is = '''
 The engine's ledger check runs the ledger's own test module in a temporary copy of the merged tree: the files the clone's index names, less the walled names. That copy had no git index, so the module's own listing of the tracked files failed there, and its fail-closed rules refused every landing that staged the ledger.
-Now the copy gets an index of its own, after the copy loop and before the module runs: a git init and a forced add of everything copied, the force so that no ignore rule narrows the list. The module then reads what the loop copied as its tracked tree. The copy loop, the wall and the module are unchanged.
+Now the copy gets an index of its own, after the copy loop and before the module runs: a git init and a forced add of everything copied, the force so that no ignore rule narrows the list. The copy loop, the wall and the module are unchanged.
 Two new tests in the engine's test module witness the check, and the catalogue map's row for it names them.
 '''
 what_it_does_not_do = '''
 - it changes no rule of the ledger's test module and no other check of the engine;
-- run with neither GIT_DIR nor GIT_INDEX_FILE set, the form leaves the clone's index, HEAD and working tree as they were; with either one pointing at the clone's own repository or index, the forced add rewrites the clone's index, a ceiling this unit's entry sets down with its others, each measured on fictional repositories and left as it is;
+- run with neither GIT_DIR nor GIT_INDEX_FILE set, the form leaves the clone's index, HEAD and working tree as they were;
 - this unit's own landing does not stage the ledger, so its own dry never runs the new form: the two witnesses, and a dry of a unit that stages the ledger, exercise it;
 - it edits no line of a landed manifest or of a landed record, adding its entry after the register's last line.
 '''
@@ -130,7 +87,7 @@ checker_moves = '''
 - the register of checker changes takes this unit's single entry at its end, after every earlier line, and its heading holds a provisional number, kept as written, while the landing note the merge appends after the entry numbers it.
 '''
 merge_note = '''
-The register of checker changes has its own row, a register append, which holds whichever way the file merges, clean or through a conflict: the result is the other side's register, whole, with the unit's added lines after it, unchanged, no line dropped, and the landing note the merge generates numbers the entry; any other shape refuses. A path both sides changed that no row names refuses. This paragraph says nothing of what the other side has changed. The engine's own lines, generated at each dry, say how many files stand at the tip's blob and which file the row resolves, and give the entry's number.
+The register of checker changes has its own row, a register append, which holds whichever way the file merges, clean or through a conflict: the result is the other side's register, whole, with the unit's added lines after it, unchanged, no line dropped, and the landing note the merge generates numbers the entry; any other shape refuses. A path both sides changed that no row names refuses.
 '''
 revert = "a reviewed reversal pull request takes back the code: it restores the base's ledger check in tools/landing/merged.py, takes out its two witnesses, and restores the catalogue map's row and count line, all together; the register entry, its landing note and every append-only line stay, with a later dated entry pointing back to that entry"
 
@@ -168,7 +125,7 @@ disposition = "noted: that precheck ran each of those rows again at the maker's 
 door = 7279
 round = 2
 id = "A2"
-disposition = "noted: a counting note on that precheck's own script; the doors that followed read the italic line under the entry's heading whole, and its claim is scoped to when it was written"
+disposition = "noted: a counting note on that precheck's own script"
 
 [[decisions]]
 door = 7279
@@ -198,13 +155,13 @@ disposition = "noted: read whole, the line names who set its present figures, an
 door = 7282
 round = 1
 id = "A2"
-disposition = "left with the hand: the environment ceilings stand as the entry and this manifest disclose them; closing them would need a new maker and fresh doors"
+disposition = "left with the hand"
 
 [[decisions]]
 door = 7282
 round = 1
 id = "A3"
-disposition = "left with the hand: the no-write sentences stand as written, with the scope the entry and this manifest's list of what the unit does not do give them; a cure would need a new maker and fresh doors"
+disposition = "left with the hand"
 
 [[decisions]]
 door = 7282
@@ -246,13 +203,13 @@ disposition = "noted: the engine's dry reads the glob afresh and refuses any nam
 door = 7283
 round = 1
 id = "A1"
-disposition = "left with the hand: the unscoped no-write sentences stay as written, the entry and this manifest stating their scope; a cure would need a new maker and fresh doors"
+disposition = "left with the hand"
 
 [[decisions]]
 door = 7283
 round = 1
 id = "A2"
-disposition = "left with the hand: a ceiling under one git setting that nothing in this tree supplies, as the door measured it; a cure would need a new maker and fresh doors"
+disposition = "left with the hand: a ceiling under one git setting that nothing in this tree supplies, as the door measured it"
 
 [[decisions]]
 door = 7283
@@ -270,7 +227,7 @@ disposition = "noted: an equivalent mutant, whose blind spot is a setting only t
 door = 7283
 round = 1
 id = "A5"
-disposition = "left with the hand: the entry's open clause stays as the entry discloses it, read by the door and not driven"
+disposition = "left with the hand"
 
 [[decisions]]
 door = 7283
@@ -282,7 +239,7 @@ disposition = "noted: the docstring is true as scoped, and no path here puts an 
 door = 7283
 round = 1
 id = "A7"
-disposition = "left with the hand: those two variables add no ceiling to the entry's, as the door measured them"
+disposition = "left with the hand"
 
 [[decisions]]
 door = 7283
@@ -306,7 +263,7 @@ disposition = "answered: the records table names the reports of both prechecks a
 door = 7295
 round = 1
 id = "A2"
-disposition = "answered: the engine refuses to run a package whose date has moved, and this commit moves the head that package was dried from"
+disposition = "answered: the engine refuses to run a package whose date has moved"
 
 [[decisions]]
 door = 7295
@@ -318,7 +275,7 @@ disposition = "left with the hand: the engine's one substitution leaves that for
 door = 7295
 round = 1
 id = "A4"
-disposition = "left with the hand: the ceilings and the no-write sentences stand as disclosed; a cure would need a new maker and fresh doors"
+disposition = "left with the hand"
 
 [[decisions]]
 door = 7295

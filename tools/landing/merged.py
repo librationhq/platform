@@ -152,7 +152,7 @@ def migrations(c, w):
 
 def ledger(w):
     """test_capability_ledger on the merged tree, in a copy of the files the clone's index names, the walled paths
-    excluded, whose own git index lists what was copied, for the module's `git ls-files`."""
+    excluded."""
     with tempfile.TemporaryDirectory() as t:
         for q in git(w, "ls-files").split("\n"):
             if q and not WALLED.search(q):
