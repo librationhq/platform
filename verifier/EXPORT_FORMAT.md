@@ -617,9 +617,13 @@ integer. A bundle that declares anything else (`1`, `3`, `"2"`, `2.0`,
 as version 1: `UNUSABLE: the bundle declares a format_version this verifier
 does not know (it reads version 2, and a bundle that declares none as
 version 1) — it is not read as any other version`. A version 2 bundle with
-the key removed is judged as version 1, which is stricter: its card-free
-events fail COVERAGE. A verifier older than this section ignores the key
-and judges a version 2 bundle as version 1, with the same strictness.
+the key removed is judged as version 1. For card-free events that is
+stricter: they fail COVERAGE. For a bundle that carries `tenant_path`s it
+is not: version 1 ignores the paths and judges the carried events as an
+ordinary genesis-rooted prefix, so a gapless card-scoped bundle whose path
+fails can read GREEN as version 1 where version 2 refuses it at CHAIN. A
+verifier older than this section ignores the key and judges a version 2
+bundle as version 1, with the same strictness.
 
 **The tenant checkpoint.** Version 2 adds no new array and no new field to
 a row. A tenant checkpoint is one more `checkpoints[]` row, and no field

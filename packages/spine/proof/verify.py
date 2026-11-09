@@ -70,8 +70,12 @@ verifies over `_checkpoint_digest(root, seq_from, seq_to)` against the
 pinned CA by `_token_refusal`, the card's own path, covers every
 `card_id=NULL` event in that range. Nothing it declares unsigned is
 trusted: the row's kind is re-derived from its root, never read; the
-version only chooses the stricter or the wider rule, and the wider one
-still demands a signature over a recomputed root. Of the rows that qualify
+version chooses which rule applies. Version 1 is the stricter for
+card-free events, which it never covers, but it ignores `tenant_path`s
+and judges the carried events as an ordinary genesis-rooted prefix, so a
+gapless card-scoped bundle whose path fails can pass as version 1 where
+version 2 refuses it at CHAIN; the wider rule still demands a signature
+over a recomputed root. Of the rows that qualify
 the one with the highest `seq_to` is read first, then lower ones only if it
 fails; the one that verifies is the verdict's as-of checkpoint, an
 `anchored: tenant chain seq A..B at GENTIME (checkpoint K)` line, and one
