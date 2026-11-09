@@ -480,10 +480,21 @@ class StoppedBeatAlarm(AlarmFixture, unittest.TestCase):
     def test_W_db_down_a_fresh_mark_at_the_return_ends_the_outage_and_the_later_stop_takes_the_page(self):
         """F5, W-db-down-fresh-mark. An observer that has never read opens the
         outage episode with an empty mark. Beats go on across the return, so a
-        mark younger than the stale bound ends that episode, at any speed, and
-        no page is written. The stop after it opens its own episode, and that
-        episode takes the one page; the outage episode takes none."""
+        mark younger than the stale bound ends that episode, and no page is
+        written. The stop after it opens its own episode, and that episode
+        takes the one page; the outage episode takes none.
+
+        The path holds only while no gap between two beats reaches the bound:
+        a longer gap is a stop of its own, which opens its own episode and
+        takes its own page (W-flap's rule), so the episode count below would
+        not be this path's. The bound here is 15 s, and the run proves the
+        path from its journal: the outage episode ended on a consistent read
+        inside the bound, against its empty mark, and the largest gap between
+        two marks the observer read while beats went on stayed under the
+        bound. A run that misses either fails there, naming what it saw."""
         self.campus(tenant_id(23))
+        self.config["policy"]["stale_seconds"] = 15.0  # a slow host's gap between two beats must not be a stop here
+        self.save_config()
         stale = self.config["policy"]["stale_seconds"]
         self.observer("init")
         self.beat_in_process(self.session())
@@ -520,7 +531,24 @@ class StoppedBeatAlarm(AlarmFixture, unittest.TestCase):
         self.assertTrue(self.wait(lambda: self.pages(), stale + 20),
                         f"no page after the beats stopped: {self.exported()['episodes']}")
         self.finish(watcher)
-        episodes = self.exported()["episodes"]
+        artifact = self.exported()
+        episodes = artifact["episodes"]
+        back = artifact["runs"][-1]["run_id"]
+        ended = [o["decision"] for o in artifact["observations"]
+                 if o["run_id"] == back and o["sample"] == (episodes[0].get("recovery") or {}).get("sample")]
+        self.assertTrue([d for d in ended if d["recover"] and d["clock_consistent"] and d["source_age_seconds"] < stale]
+                        and episodes[0]["opening_mark"] is None,
+                        f"the outage episode did not end on a consistent read inside the bound against its empty "
+                        f"mark, so this path was not reached: {ended} {episodes}")
+        marks = []
+        for o in artifact["observations"]:
+            mark = o["sample"]["mark"] if o["run_id"] == back and o["sample"]["outcome"] == "read" else None
+            if mark and mark not in marks[-1:]:
+                marks.append(mark)
+        gaps = [(datetime.fromisoformat(b) - datetime.fromisoformat(a)).total_seconds() for a, b in zip(marks, marks[1:])]
+        gap = max(gaps, default=0.0)
+        self.assertLess(gap, stale, f"a gap of {gap:.2f} s between two marks read while beats went on reached the "
+                                    f"{stale} s bound, a stop of its own, so this path was not reached: {episodes}")
         self.assertEqual([(e["episode_id"], e["state"]) for e in episodes[:1]],
                          [(outage["episode_id"], "completion_resumed")], episodes)
         self.assertEqual(len(episodes), 2, episodes)
