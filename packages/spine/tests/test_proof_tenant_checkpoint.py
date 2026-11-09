@@ -662,7 +662,7 @@ class TenantCheckpointRules(unittest.TestCase):
         self.assertEqual(res.failed_layer, "truncation", said)
         self.assertNotIn("head pinned and reached", res.detail + out)
 
-    def test_W18_a_scoped_bundle_with_its_version_removed_fails_as_v1(self):
+    def test_W18_a_GAPPED_scoped_bundle_with_its_version_removed_fails_as_v1(self):
         bad = self._scoped(self._campus(), CARD_A)
         del bad["format_version"]
         res, out, said = self._both(bad)
