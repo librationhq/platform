@@ -13,7 +13,9 @@ THE FAILURE MODES, ENUMERATED BEFORE THE CODE (the testing doctrine):
       verdict in a way nobody states (W-export, measured).
   F4  the observer dies and nothing notices (W-observer-dies).
   F5  the database unreachable: the observer claims a page it could not
-      write, or never writes it once the database returns (W-db-down).
+      write, or never writes it once the database returns, or the page names
+      another episode than the one the observer's last read decides
+      (W-db-down, W-db-down-fresh-mark, W-db-down-read-first).
   F6  a beat that completes with failed organs is read as a stopped beat, or
       the console upgrades completion to health (W-organs-fail).
   F7  flapping: one page per observation, or one page for two stops
@@ -51,6 +53,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from unittest import mock
@@ -71,6 +74,9 @@ WIRE = "fake_local_receiver"
 WORKER = "packages.spine.worker"
 #: Measured, each read with the database unreachable and a valid session.
 DB_DOWN_STATUS = {"health": 500, "send-posture": 500, "beat-alarm": 500}
+#: The stop reasons an episode can reach over a nonnull mark: the W-db-down
+#: witnesses' own list, so `source_observation_unavailable` never counts as one.
+STOPPED_OVER_A_MARK = {"no_completed_beat_recorded", "unchanged_completion_with_clock_uncertainty"}
 
 
 #: A working session for routes, gate excepted (the gate has its own witness in
@@ -471,11 +477,108 @@ class StoppedBeatAlarm(AlarmFixture, unittest.TestCase):
         self.assertNotIn("observer_silent_pages", self.beat_in_process(conn, FakeWire())["page"],
                          "a clean end was paged as silent")
 
+    def test_W_db_down_a_fresh_mark_at_the_return_ends_the_outage_and_the_later_stop_takes_the_page(self):
+        """F5, W-db-down-fresh-mark. An observer that has never read opens the
+        outage episode with an empty mark. Beats go on across the return, so a
+        mark younger than the stale bound ends that episode, at any speed, and
+        no page is written. The stop after it opens its own episode, and that
+        episode takes the one page; the outage episode takes none."""
+        self.campus(tenant_id(23))
+        stale = self.config["policy"]["stale_seconds"]
+        self.observer("init")
+        self.beat_in_process(self.session())
+        self.env["BEAT_WATCH_DSN"] = UNAVAILABLE_LOCAL_DSN
+        self.observer("run", "--samples", 3)
+        [outage] = self.exported()["episodes"]
+        self.assertEqual((outage["reason"], outage["opening_mark"], outage["state"]),
+                         ("source_observation_unavailable", None, "open"), outage)
+        self.env["BEAT_WATCH_DSN"] = db_util.DSN
+        stop, errors, conn, before = threading.Event(), [], self.session(), self.last_beat()
+
+        def beating():  # its own thread, so reading the journal never spaces the beats out
+            while not stop.is_set():
+                try:
+                    self.beat_in_process(conn)
+                except Exception as exc:  # noqa: BLE001 — named in the asserts below
+                    errors.append(repr(exc))
+                    return
+                stop.wait(0.2)
+        beater = threading.Thread(target=beating, daemon=True)
+        self.addCleanup(beater.join, 30)
+        self.addCleanup(stop.set)
+        beater.start()
+        self.assertTrue(self.wait(lambda: errors or self.last_beat() > before, 20) and not errors,
+                        f"the beats did not go on: {errors}")
+        self.receiver(seconds=stale + 45)
+        watcher = self.watch(stale + 40)
+        episodes = self.wait(lambda: [e for e in self.exported()["episodes"] if e["state"] != "open"], 30)
+        self.assertTrue(episodes, f"no fresh mark ended the outage episode: {self.exported()['episodes']} {errors}")
+        self.assertEqual(self.pages(), [], f"a page was written while beats went on: {self.exported()['episodes']}")
+        stop.set()
+        beater.join(30)
+        self.assertEqual(errors, [])
+        self.assertTrue(self.wait(lambda: self.pages(), stale + 20),
+                        f"no page after the beats stopped: {self.exported()['episodes']}")
+        self.finish(watcher)
+        episodes = self.exported()["episodes"]
+        self.assertEqual([(e["episode_id"], e["state"]) for e in episodes[:1]],
+                         [(outage["episode_id"], "completion_resumed")], episodes)
+        self.assertEqual(len(episodes), 2, episodes)
+        [(_page, subject, _acked, _by)] = self.pages()
+        self.assertEqual(subject, episodes[1]["episode_id"], f"the page is not the later stop's: {episodes}")
+        self.assertNotEqual(subject, outage["episode_id"], episodes)
+        self.assertIn(episodes[1]["reason"], STOPPED_OVER_A_MARK, episodes)
+        self.assertEqual([p for p in self.pages() if p[1] == outage["episode_id"]], [],
+                         f"the ended outage episode took a page: {episodes}")
+
+    def test_W_db_down_an_observer_that_read_first_keeps_its_episode_with_no_new_beat(self):
+        """F5, W-db-down-read-first. An observer that read the mark before the
+        outage opens the outage episode on that mark. The database returns
+        inside the stale bound with no new beat: an unchanged mark is no
+        recovery at any speed, so that episode stays open, reaches a stop and
+        takes the one page."""
+        self.campus(tenant_id(24))
+        self.config["policy"]["stale_seconds"] = 15.0  # the return must come inside the bound; a slow host's too
+        self.save_config()
+        stale = self.config["policy"]["stale_seconds"]
+        self.observer("init")
+        self.worker_once()
+        stamp = self.last_beat()
+        self.observer("run", "--samples", 2)
+        self.env["BEAT_WATCH_DSN"] = UNAVAILABLE_LOCAL_DSN
+        self.observer("run", "--samples", 3)
+        self.assertEqual(self.pages(), [])
+        self.env["BEAT_WATCH_DSN"] = db_util.DSN
+        self.receiver(seconds=stale + 15)
+        watcher = self.watch(stale + 10)
+        self.assertTrue(self.wait(lambda: self.pages(), stale + 30),
+                        f"no page after the database returned: {self.exported()['episodes']}")
+        self.finish(watcher)
+        artifact = self.exported()
+        episodes = artifact["episodes"]
+        first, down, back = [r["run_id"] for r in artifact["runs"]]
+        [mark] = {o["sample"]["mark"] for o in artifact["observations"] if o["run_id"] == first}
+        self.assertEqual(datetime.fromisoformat(mark), stamp, "the observer's first run did not read the mark")
+        self.assertEqual([(e["run_id"], e["reason"], e["opening_mark"]) for e in episodes],
+                         [(down, "source_observation_unavailable", mark)], episodes)
+        returned = [o["decision"] for o in artifact["observations"] if o["run_id"] == back]
+        self.assertTrue([d for d in returned if d["clock_consistent"] and d["source_age_seconds"] < stale],
+                        f"no consistent read came inside the stale bound, so this path was not reached: {returned}")
+        self.assertEqual([e["state"] for e in episodes], ["open"], f"the unchanged mark ended the outage: {episodes}")
+        self.assertEqual([e for e in artifact["events"] if e["kind"] == "episode_recovered"], [], episodes)
+        [(_page, subject, _acked, _by)] = self.pages()
+        self.assertEqual(subject, episodes[0]["episode_id"], f"the page is not the outage episode's: {episodes}")
+        self.assertTrue(STOPPED_OVER_A_MARK & set(episodes[0]["reason_history"]), episodes)
+        self.assertEqual(self.last_beat(), stamp)
+
     def test_W_db_down_no_page_is_claimed_and_it_is_written_when_the_database_returns(self):
-        """F5. Against an unreachable database the observer writes no page and
-        claims none; the console's health route answers db_reachable false;
-        when the database returns with the beat still stopped, the page is
-        written then, for the same episode."""
+        """F5, W-db-down. The observer has never read, and the mark is already
+        past the stale bound when the database returns, by the database's own
+        clock, so the outage episode cannot end at any speed. Against an
+        unreachable database the observer writes no page and claims none; the
+        console's health route answers db_reachable false; when the database
+        returns with the beat still stopped, the page is written then, for the
+        same episode."""
         self.campus(tenant_id(6))
         self.observer("init")
         self.worker_once()
@@ -488,14 +591,21 @@ class StoppedBeatAlarm(AlarmFixture, unittest.TestCase):
         self.assertEqual(self.pages(), [])
         status, health = self.console_get("/api/console/health", dsn=UNAVAILABLE_LOCAL_DSN)
         self.assertEqual((status, health["db_reachable"]), (200, False), health)
+        stale = self.config["policy"]["stale_seconds"]
+        self.assertTrue(self.wait(lambda: self.rows(
+            "SELECT now() - last_beat_at > make_interval(secs => %s) FROM spine.tenants WHERE tenant_id = %s",
+            stale, self.tenant)[0][0], stale + 30), "the database's clock never carried the mark past the stale bound")
         self.env["BEAT_WATCH_DSN"] = db_util.DSN
-        self.receiver(seconds=25)
-        watcher = self.watch(8)
-        self.wait(lambda: self.pages(), 20)
+        self.receiver(seconds=stale + 25)
+        watcher = self.watch(stale + 10)
+        self.wait(lambda: self.pages(), stale + 30)
         self.finish(watcher)
-        self.assertEqual(len(self.pages()), 1, "the page was not written when the database returned")
-        self.assertEqual(self.pages()[0][1], down["episodes"][0]["episode_id"])
+        episodes = self.exported()["episodes"]
+        self.assertEqual(len(self.pages()), 1, f"the page was not written when the database returned: {episodes}")
+        self.assertEqual(self.pages()[0][1], down["episodes"][0]["episode_id"], episodes)
         self.assertEqual(self.last_beat(), stamp)
+        self.assertEqual([e["state"] for e in episodes], ["open"], episodes)
+        self.assertTrue(STOPPED_OVER_A_MARK & set(episodes[0]["reason_history"]), episodes)
 
     def test_W_organs_fail_a_completed_beat_with_failed_organs_is_not_a_stop(self):
         """F6. A beat whose page and page-delivery organs raise still stamps

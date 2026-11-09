@@ -269,7 +269,12 @@ Limits of the alarm, stated:
 - **The database unreachable.** No mark, page or pass can be written; the journal
   records `source_observation_unavailable` and the existing fictional receiver
   message, and the page is written once the database returns with the beat still
-  stopped. A signed-in operator's reads all answer HTTP 500 (measured:
+  stopped. Which episode it names depends on what the observer last read. One that
+  read the mark before the outage keeps the outage's episode until a newer beat,
+  and that episode takes the page. One that has never read keeps it only if the
+  mark is already past the stale bound at the return; a mark younger than the
+  bound ends it, and a stop read after that opens its own episode, which takes
+  the page. A signed-in operator's reads all answer HTTP 500 (measured:
   `/health`, `/send-posture`, `/beat-alarm`), because the operator gate reads the
   database too; the health handler's `db_reachable: false` shows only past the gate.
   The rail then says `could not read` on both its `Sends` and `Beat alarm` rows, and
