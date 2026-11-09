@@ -111,10 +111,8 @@ class MigrationReleaseTests(unittest.TestCase):
         # Modules run sequentially within a worker. Reset its prior fixture
         # using the same ownership protocol as every start_db() caller. The
         # sealed shard sweep can then remove this fixture after forced death.
-        # `remove_container()`, not `stop_db()`: since the template (db_util,
-        # 2026-11-03) `stop_db()` ends a class's database and keeps the
-        # container for the process's next class; this fixture needs the
-        # container NAME itself free, and its own cleanup removes what it runs.
+        # `remove_container()`, not `stop_db()`: this fixture needs the
+        # container NAME itself free.
         remove_container()
         cls.temp = tempfile.TemporaryDirectory(prefix='spine-release-test-')
         cls.addClassCleanup(cls.temp.cleanup)

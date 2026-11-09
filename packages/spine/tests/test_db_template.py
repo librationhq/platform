@@ -1,11 +1,5 @@
 """The per-process template database: the written failure modes, each with its
-witness (suite-speed, makers 7108 and 7140, 2026-11-03; `db_util.py`'s header).
-
-`start_db()` no longer re-creates the container and re-applies every
-migration for each class. It builds that database once per process, freezes
-it as a template, clones it per class, and an exit hook removes the container
-when the process ends. Each way that can go wrong, named before the code was
-written:
+witness.
 
 - (a) EQUIVALENCE. A clone differs from what the old protocol left: a
   schema object, a database-level property, a seeded row, a role or
@@ -31,8 +25,7 @@ written:
 - (h) A WRONG STOP. `stop_db()` leaves a connection or the database behind, or
   removes the container the process's next class would reuse.
 - (i) A CONTAINER OUTLIVES ITS PROCESS, on a normal end: every worker id keeps
-  a container and its volume, which is the failure `db_util.py`'s comment on
-  `_RM` measured.
+  a container and its volume.
 - (ii) The same, when the process ends on an unhandled exception.
 - (iii) A CHILD THAT NEVER STARTED ANYTHING removes its parent's container on
   its way out (shards run such children: `test_gate_shards`,
@@ -45,11 +38,6 @@ written:
   next process, or stays beside it.
 - (vii) A FAILED REMOVAL IS SILENT, or the failure changes the exit status: a
   leak nobody hears of, or a verdict the hook decided.
-
-Witnesses (i) to (vii) each run a real child on this worker. A child removes
-this class's container by name, which is safe because the class holds nothing
-across it. Each is red under a sabotage of `db_util.py` recorded in the maker's
-report, as are (a) to (h).
 """
 import os
 import subprocess
@@ -105,8 +93,7 @@ db_util.start_db()
 
 
 def _dump() -> str:
-    """Schema with the database's own properties, then its data, then every
-    role: what a class can see of its database and of the cluster's roles."""
+    """What a class can see of its database and of the cluster's roles."""
     out = []
     for argv in (("pg_dump", "-U", "postgres", "--schema-only", "--create",
                   "postgres"),
@@ -125,8 +112,6 @@ def _dump() -> str:
 class TemplateDatabase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        # Each witness calls start_db() itself: most need a build of their
-        # own, and a class-level build first would only be thrown away.
         cls.addClassCleanup(db_util.stop_db)
 
     def _connect(self, database="postgres"):
@@ -249,8 +234,7 @@ class TemplateDatabase(unittest.TestCase):
 
     def _until(self, moved, baseline):
         """The fingerprint, once it has moved (or returned); a reload reaches
-        a new backend when the postmaster has read it, so this is bounded,
-        never a fixed sleep."""
+        a new backend when the postmaster has read it, so this is bounded."""
         deadline = time.monotonic() + 15
         while True:
             now = self._fingerprint()
@@ -273,9 +257,7 @@ class TemplateDatabase(unittest.TestCase):
                       "LANGUAGE plpgsql AS 'BEGIN NULL; END'")
         baseline = self._fingerprint()
         rm = lambda path: lambda: self._docker_exec("rm", path)
-        # name: (what moves the term, what returns it). Two terms have no
-        # case and cannot move here: `seclabel` (this image loads no label
-        # provider) and `prepared` (max_prepared_transactions is 0, witness b).
+        # name: (what moves the term, what returns it).
         cases = {
             "role": (["CREATE ROLE witness_f NOLOGIN"], ["DROP ROLE witness_f"]),
             "role attribute": (["ALTER ROLE spine_app BYPASSRLS"],
@@ -351,7 +333,6 @@ class TemplateDatabase(unittest.TestCase):
         admin.execute("ALTER SYSTEM SET work_mem = '7108kB'")
         admin.execute("SELECT pg_reload_conf()")
         self._until(True, reloaded)
-        # The file is back to where it was, so only the `setting` term moved.
         admin.execute("ALTER SYSTEM RESET work_mem")
         self.assertNotEqual(self._fingerprint(), reloaded,
                             "a live setting is invisible to the fingerprint")
@@ -369,10 +350,6 @@ class TemplateDatabase(unittest.TestCase):
         self.assertEqual(self._connect().execute("SELECT 1").fetchone()[0], 1)
         db_util.remove_container()
         self.assertEqual(_container_id(), "", "remove_container left it")
-        # A container under the name that this process did not start, with
-        # the RIGHT template and an unchanged fingerprint: only the recorded id
-        # refuses it, so it is the leg that bites (a real stranger's password
-        # hash already moves the fingerprint; witness vi runs that real one).
         db_util.start_db()
         foreign = _container_id()
         db_util._started_id = "0" * 64
@@ -411,8 +388,7 @@ class TemplateDatabase(unittest.TestCase):
 
     def _start(self, body=""):
         """A real child that starts a container and then runs `body`. Returns
-        it with what it reported, after proving that container exists: no
-        witness passes on a child that never started one."""
+        it with what it reported, after proving that container exists."""
         child = self._spawn("-c", _START + body)
         return (child, *self._up(child))
 
@@ -449,7 +425,7 @@ class TemplateDatabase(unittest.TestCase):
 
     def test_i_b_UNITTEST_on_a_class_that_never_stops_leaves_nothing(self):
         """The real shape: `python -m unittest` on a module outside the test
-        tree, whose class starts and does not stop, with every migration."""
+        tree, whose class starts and does not stop."""
         scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
         (scratch / "witness_i_scratch.py").write_text(
             "import subprocess, unittest\n"

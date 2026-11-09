@@ -4,22 +4,9 @@
 # Deps (psycopg) are REQUIRED: absence FAILS the suite, never skips (D-081.4).
 #
 # **ONE CONTAINER PER PROCESS, ONE TEMPLATE PER MIGRATION SET, ONE CLONE PER
-# CLASS (suite-speed, makers 7108 and 7140, 2026-11-03).** `start_db()` used to
-# remove and re-create the container and apply every migration, one `docker
-# exec` at a time, for every class. It now builds that exact database once per
-# process unless a rebuild fires (the old protocol: `_fresh_container()`),
-# freezes it as a template named by a digest of the migration files' bytes,
-# and gives every later class of that process `postgres` re-created FROM that
-# template after every client backend is told to terminate. What the class
-# sees is what the old protocol left, within the limits named in the block
-# above `_CLUSTER`. Part of what lives outside a database is fingerprinted, by
-# the terms `_CLUSTER` lists, when the template is built, and compared before
-# every clone. A difference among those terms rebuilds the container from
-# nothing, exactly as before; a change those terms do not read does not.
+# CLASS.** Part of what lives outside a database is fingerprinted, by the terms
+# `_CLUSTER` lists, when the template is built.
 # Witnesses: `test_db_template.py`.
-#
-# A process's first `start_db()` removes whatever stands under the name and
-# builds.
 import atexit
 import hashlib
 import os
@@ -52,7 +39,7 @@ MIGRATIONS = sorted((REPO / "db" / "migrations").glob("[0-9]*.sql"))
 TENANT = "00000000-0000-4000-8000-000000000001"  # Meridian Ridge (0001 seed)
 
 # `-c max_connections=150`: AC-10's founder leg runs 100 CONCURRENT
-# create races on one correlation key, each on its own connection.
+# create races on one correlation key.
 SERVER_ARGS = ("-c", "max_connections=150")
 
 _ADMIN_DSN = DSN.rsplit("/", 1)[0] + "/template1"
@@ -67,9 +54,9 @@ _RM = ("docker", "rm", "-f", "-v")
 
 
 def _digest() -> str:
-    """The migration set's identity: every file's name and bytes, in apply
-    order. Read at CALL time, so a test that patches `MIGRATIONS` (a
-    historical subset, an appended plant) gets its own template."""
+    """The migration set's identity. Read at CALL time, so a test that
+    patches `MIGRATIONS` (a historical subset, an appended plant) gets its
+    own template."""
     h = hashlib.sha256()
     for mig in MIGRATIONS:
         data = Path(mig).read_bytes()
@@ -89,35 +76,25 @@ def _template(digest: str) -> str:
 #: carries the comment back); no migration sets any of them, by a grep over
 #: `db/migrations`, and door 7227 drove the first four through `_clone`. These
 #: terms are rendered to one digest: roles and their attributes and passwords,
-#: memberships, role and global settings, every setting not from a client or
-#: session (ALTER SYSTEM shows in `pg_file_settings` before a reload and in
-#: `pg_settings` after), tablespaces, every database but the class's own
-#: `postgres`, replication slots and
-#: origins (a subscription shows as its origin, measured), prepared
-#: transactions, shared comments and security labels, seven counts of
-#: `template1`'s user objects
-#: (relations, functions, schemas and extensions by OID, large objects, default
-#: ACLs and event triggers; `template1` is the admin session's own database,
-#: and the default template of any CREATE DATABASE a test runs), and the file
-#: names at the top of the data directory and in /tmp. The `template1` term
-#: counts objects and compares none.
+#: memberships, role and global settings, tablespaces, every database but the
+#: class's own `postgres`, replication slots and origins (a subscription shows
+#: as its origin, measured), prepared transactions, shared comments and
+#: security labels, seven counts of `template1`'s user objects (relations,
+#: functions, schemas and extensions by OID, large objects, default ACLs and
+#: event triggers; `template1` is the admin session's own database), and the
+#: file names at the top of the data directory and in /tmp. The `template1`
+#: term counts objects and compares none.
 #:
 #: **WHAT IT DOES NOT SEE** (a clone keeps it): the container's
 #: filesystem beyond those two listings; the built-in objects of `template1`
-#: and anything in `template0`; any other kind of object in `template1` (forced
-#: by door 7227: a domain, an enum, a collation, a text-search configuration, a
-#: cast, an operator; by door 7228: a type); a change inside a count (one user
-#: table replaced by another); `pg_parameter_acl`, which no term reads (a
+#: and anything in `template0`; a change inside a count (one user table
+#: replaced by another); `pg_parameter_acl`, which no term reads (a
 #: `GRANT SET ON PARAMETER`); the template's own contents when it is opened,
 #: written and closed again; the cluster's statistics counters, and its
-#: transaction-id and OID counters, which only advance; anything a class's own
-#: leaked thread or child process does after the clone (the old fixture shared
-#: that one: a leaked client reconnected to the next container too). Forced,
-#: the changes just named in `template1` and in `pg_parameter_acl` moved no
-#: fingerprint and rebuilt nothing. The next class's `postgres` is cloned from
-#: the template and not from `template1`, so of those `template1` objects only
-#: a default `CREATE DATABASE` inherits one, while `pg_parameter_acl` reaches
-#: the next class's cluster directly.
+#: transaction-id and OID counters; anything a class's own leaked thread or
+#: child process does after the clone (the old fixture shared that one: a
+#: leaked client reconnected to the next container too). The next class's
+#: `postgres` is cloned from the template and not from `template1`.
 #: Measured on 2026-11-03 at fe53f429b: no test module writes or reads the
 #: server's filesystem (`pg_read_file`, `pg_ls_dir`, `lo_import`/`lo_export`,
 #: `COPY` to or from a server path or program, psql's `\!`) except
@@ -186,8 +163,6 @@ SELECT md5(coalesce(string_agg(x, E'\\n' ORDER BY x), '')) FROM (
 """
 
 _last_caller: str | None = None
-#: What this process started: the id `docker run` printed, and the pid that ran
-#: it.
 _started_id: str | None = None
 _started_pid: int | None = None
 #: The template: (digest, the cluster's fingerprint when it was frozen,
@@ -201,10 +176,6 @@ def _admin():
 
 
 def _end_connections(conn) -> None:
-    """Every other client backend in the cluster is told to terminate and
-    waited for (5 s each), then the class database is dropped by force, so the
-    connections, locks, listeners and sessions of backends that exit do not
-    reach the next class."""
     conn.execute(
         "SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity "
         "WHERE pid <> pg_backend_pid() AND backend_type = 'client backend'")
@@ -234,13 +205,11 @@ def _remove_started() -> None:
 
 
 def _fresh_container() -> None:
-    """The pre-template protocol: a new container, readiness, and every
-    migration applied to `postgres` one `docker exec psql` at a time."""
+    """The pre-template protocol: a new container, readiness."""
     global _started_id, _started_pid, _frozen
     _frozen = None
     _run(*_RM, CONTAINER)
-    # timeout 600: a cold CI runner's first image pull rides this call
-    # (the pass-1 door's F6).
+    # timeout 600: a cold CI runner's first image pull rides this call.
     r = _run("docker", "run", "-d", "--name", CONTAINER,
              "-e", "POSTGRES_PASSWORD=test", "-p", f"{PORT}:5432", IMAGE,
              *SERVER_ARGS,
@@ -271,11 +240,9 @@ def _build(digest: str) -> None:
 
 
 def _freeze(digest: str) -> None:
-    """Freeze the freshly migrated `postgres` as the template: renamed (so
-    the one built by the old protocol is never itself handed out) and closed
-    to connections. `_frozen` keeps the digest, the cluster's fingerprint
-    taken now, and `postgres`'s own description (initdb writes one, and a
-    database made by CREATE DATABASE has none)."""
+    """Freeze the freshly migrated `postgres` as the template: renamed and
+    closed to connections. `_frozen` keeps the digest, the cluster's
+    fingerprint taken now, and `postgres`'s own description."""
     global _frozen
     import psycopg
     template = _template(digest)
@@ -351,9 +318,8 @@ def start_db() -> None:
 
 
 def stop_db() -> None:
-    """End the class's database: every client backend told to terminate and
-    `postgres` dropped. The container and its template stay for this process's
-    next `start_db()`."""
+    """The container and its template stay for this process's next
+    `start_db()`."""
     import psycopg
     try:
         with _admin() as conn:
