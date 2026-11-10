@@ -1912,16 +1912,22 @@ class ConfessionToldFirst(unittest.TestCase):
         self.assertEqual(good.sent, [phone])
 
     def test_w21b_an_EXPIRED_prior_still_refuses_the_same_correction(self):
-        """The prior is `expired` and armed. The confession flies on the
-        real send path and is `notice_active`; a named human's
-        `expire_notice` ends it (the end the expiry sweeper also takes). A
-        second arming of the same correction by a direct call is refused
-        with its own words, naming the prior and `expired`, and leaves one
-        notice carrying the correction; a real beat after it sends nothing
-        more, so the harmed person's phone has one text."""
+        """The prior is `expired` and armed. On W7's road (the guidance has
+        flown on its own seam and ended), the confession flies on the real
+        send path and is `notice_active`; a named human's `expire_notice`
+        ends it (the end the expiry sweeper also takes). A second arming of
+        the same correction by a direct call is refused with its own words,
+        naming the prior and `expired`, and leaves one notice carrying the
+        correction; a real beat after it sends nothing more, so the harmed
+        person's phone has one text. Only W7's two rows are seated."""
         (p,) = self._people("expired-prior")
         phone = _phone(5)  # W1 STOPs `_phone(2)`; the count below needs a send
-        card, _notice, event, cnotice = self._a_confession({p: (phone, None)})
+        card, _notice, cnotice, _m = self._reopened_confession(
+            {p: (phone, None)})
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT correction_event_id::text FROM spine.notices "
+                        "WHERE tenant_id=%s AND notice_id=%s", (T, cnotice))
+            (event,) = cur.fetchone()
 
         def state():
             with self.conn.cursor() as cur:
