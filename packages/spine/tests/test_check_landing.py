@@ -11,6 +11,8 @@ when your subscription does not."*
 Five invariants, so this file drives five checks IN BOTH DIRECTIONS — a clean
 pass and a real refusal for each — plus the disposition that decides whether a
 checker is worth having at all: what it does when it cannot read its subject.
+A sixth check, the T3 trail (check 6), is driven both ways too, in `TheTrailCheck`
+at the end; its benches also carry `evals/t3_trail.py`.
 
 **THE ONE THAT THE DESIGN RESTS ON.** `Landing-Basis` is a GIT TRAILER, and a
 trailer is a key in the commit message's LAST PARAGRAPH. Measured on the five
@@ -53,6 +55,7 @@ refusal came from the basis and not from the path being sealed at all.
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import os
 import pathlib
 import re
@@ -258,6 +261,34 @@ def _bench(case: unittest.TestCase, carry: tuple = CARRIED) -> _Bench:
     return b
 
 
+#: Check 6's verifier, loaded from this checkout. The trail benches carry it,
+#: and build every fixture trail with its own `row()` and `row_hash()`.
+T3V = "evals/t3_trail.py"
+TRAIL = "exchange/T3_TRAIL.md"
+_spec = importlib.util.spec_from_file_location("_t3_for_benches", REPO / T3V)
+T3 = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(T3)
+
+
+def _trail(n: int) -> str:
+    """A fixture trail of `n` valid rows of fictional acts. `_trail(n)` is a
+    byte-exact prefix of `_trail(n + 1)`, so the second is a lawful append."""
+    lines, prev = [], T3.GENESIS_PREV
+    for i in range(1, n + 1):
+        line = T3.row((str(i), "2026-10-31", "2026-10-31", "the founder", "6",
+                       "fictional act %d" % i, "W/none", "null", prev))
+        lines.append(line)
+        prev = T3.row_hash(line)
+    return "# fixture trail\n\n" + T3.SEPARATOR + "\n" + "".join(x + "\n" for x in lines)
+
+
+def _with_row(b: "_Bench") -> None:
+    """Give a range its trail row: copy the verifier in and write a one-row
+    trail beside the governed edit (these benches start with no trail)."""
+    shutil.copy(REPO / T3V, b.repo / T3V)
+    b.write(TRAIL, _trail(1))
+
+
 class TheCheckerIsReachable(unittest.TestCase):
     """The thing under test exists and is runnable."""
 
@@ -284,7 +315,7 @@ class TheCheckerIsReachable(unittest.TestCase):
         b.commit(msg("a lawful landing"))
         r = b.check()
         self.assertEqual(0, r.returncode, r.stdout + r.stderr)
-        self.assertIn("all five checks clean", r.stdout)
+        self.assertIn("all six checks clean", r.stdout)
 
 
 class TheSealedSet(unittest.TestCase):
@@ -301,6 +332,7 @@ class TheSealedSet(unittest.TestCase):
     def test_a_SEALED_path_under_an_UNATTENDED_basis_is_REFUSED(self):
         b = _bench(self)
         b.write("AGENTS.md", "the sealed mirror, edited\n")
+        _with_row(b)                    # so the pair below differs only in the basis
         b.commit(msg("move a sealed file unattended"))
         r = b.check()
         self.assertEqual(1, r.returncode, r.stdout + r.stderr)
@@ -315,6 +347,7 @@ class TheSealedSet(unittest.TestCase):
         2026-09-12 actually did with this very file."""
         b = _bench(self)
         b.write("AGENTS.md", "the sealed mirror, edited\n")
+        _with_row(b)                    # check 6: a governed change brings its row
         b.commit(msg("move a sealed file on his word",
                      basis="founder 2026-09-12 · ruling 2, START_HERE first"))
         r = b.check()
@@ -554,6 +587,7 @@ class Trailers(unittest.TestCase):
         """THE ORDER REVERSED: his word first, the hand's second."""
         b = _bench(self)
         b.write("AGENTS.md", "the sealed mirror, edited\n")
+        _with_row(b)                    # identical diff to the pair that lands
         b.commit(msg("two declarations, his first",
                      basis="founder 2026-09-13 · he said so",
                      second_basis="unattended · ruling 19 of 2026-09-13"))
@@ -581,6 +615,7 @@ class Trailers(unittest.TestCase):
         second declaration and nothing else."""
         b = _bench(self)
         b.write("AGENTS.md", "the sealed mirror, edited\n")
+        _with_row(b)                    # check 6: a governed change brings its row
         b.commit(msg("one declaration, his word",
                      basis="founder 2026-09-13 · he said so"))
         r = b.check()
@@ -749,7 +784,8 @@ class CannotJudgeIsNotRefused(unittest.TestCase):
 
     The question every case here asks is the same one: CAN THE PULL REQUEST
     UNDER TEST CAUSE THIS CONDITION? Only the environment can — exit 0 and the
-    record. The pull request can — exit 1, because a checker that exits 0 when
+    record, within the ceiling check 6's docstring states. The pull request
+    can — exit 1, because a checker that exits 0 when
     the pull request deletes its definitions file is not recording an inability,
     it is a bypass. The pair is asserted here so it stays
     visible in one place.
@@ -777,7 +813,7 @@ class CannotJudgeIsNotRefused(unittest.TestCase):
         b.commit(msg("fine"))
         r = b.check(base="0" * 40)
         self.assertEqual(0, r.returncode, r.stdout + r.stderr)
-        self.assertNotIn("all five checks clean", r.stdout)
+        self.assertNotIn("all six checks clean", r.stdout)
         self.assertIn("NOT AN APPROVAL", r.stdout)
 
     def test_a_GIT_THAT_DOES_NOT_ANSWER_is_COULD_NOT_JUDGE_and_exit_0(self):
@@ -790,7 +826,7 @@ class CannotJudgeIsNotRefused(unittest.TestCase):
         self.assertEqual(0, r.returncode, r.stdout + r.stderr)
         self.assertIn("COULD NOT JUDGE", r.stdout)
         self.assertIn("the object store did not answer", r.stdout)
-        self.assertNotIn("all five checks clean", r.stdout)
+        self.assertNotIn("all six checks clean", r.stdout)
 
     def test_the_RECORD_IS_ANNOTATED_where_a_GREEN_check_is_actually_read(self):
         """Ruling 28 says RECORDED. Under Actions the could-not-judge is also
@@ -1245,7 +1281,7 @@ class ARefusalSurvivesAnInability(unittest.TestCase):
         r = b.check(env=b.breaking_git("--numstat"))
         self.assertEqual(0, r.returncode, r.stdout + r.stderr)
         self.assertIn("COULD NOT JUDGE", r.stdout)
-        self.assertNotIn("all five checks clean", r.stdout)
+        self.assertNotIn("all six checks clean", r.stdout)
 
 
 class AppendOnlyReadsEveryRow(unittest.TestCase):
@@ -1389,18 +1425,18 @@ class ThePullRequestCannotTellGitWhatToSay(unittest.TestCase):
         b.commit(msg("an empty file whose name carries the words"))
         r = b.check()
         self.assertEqual(0, r.returncode, r.stdout + r.stderr)
-        self.assertIn("all five checks clean", r.stdout)
+        self.assertIn("all six checks clean", r.stdout)
 
     def test_THE_FLAG_IS_THE_CURE_and_the_refusal_is_the_second_lock(self):
         """A tripwire on the source: `--text` on the two `git diff` calls that
         feed checks 4 and 5, and `ATTRIBUTE_FILE` defined."""
         text = CHECKER.read_text(encoding="utf-8")
-        self.assertIn('git("diff", "--no-renames", "--text", base, head, "--", path)', text)
-        self.assertIn('git("diff", "--no-renames", "--text", base, head)', text)
+        self.assertIn('git("diff", "--no-renames", "--ignore-submodules=none", "--text", base, head, "--", path)', text)
+        self.assertIn('git("diff", "--no-renames", "--ignore-submodules=none", "--text", base, head)', text)
         self.assertIn('ATTRIBUTE_FILE = ".gitattributes"', text)
         # NOT on the --numstat diff: that check's binary branch is a deliberate
         # safe refusal.
-        self.assertIn('git("diff", "--no-renames", "--numstat", base, head, "--", path)', text)
+        self.assertIn('git("diff", "--no-renames", "--ignore-submodules=none", "--numstat", base, head, "--", path)', text)
 
 
 
@@ -1423,6 +1459,537 @@ class AnInProcessLoadLeavesTheEnvironmentAsItFoundIt(unittest.TestCase):
             self.assertTrue(result.wasSuccessful(), result.failures + result.errors)
             self.assertIsNone(os.environ.get("GIT_LITERAL_PATHSPECS"),
                               "%s left GIT_LITERAL_PATHSPECS set" % case.id())
+
+
+class TheTrailCheck(unittest.TestCase):
+    """Check 6's failure modes: a governed change lands with no trail row; a
+    row that exists at the base is edited, dropped, reordered or has a row
+    inserted above it; the trail is truncated or deleted; an appended row
+    breaks the chain; a governed file is moved out of its path; `SEALED`'s
+    first plain assignment is shrunk in the same range that edits the path it
+    dropped; `SEALED` is bound, where check 6 reads it, to anything but a
+    literal list, tuple or set of strings; a range changes which paths
+    `SEALED`'s first plain assignment lists with no row; the head's
+    `SEALED` as Python executes it lists other paths than its first plain
+    assignment; iterating that executed `SEALED` raises in check 6; and a
+    pull request's own `.gitmodules` stops the checker's `git diff` or hides a
+    gitlink from it. Each
+    refusal
+    the pull request can cause exits 1, within the ceiling that check 6's
+    docstring discloses and no test here asserts. Routes in that ceiling
+    end the checker with status 0 instead, with no check line printed: a
+    module that `load()` executes, the verifier among them, whose
+    module-level code raises `SystemExit(0)` or calls `os._exit(0)` ends it
+    inside `load()`; and `raise SystemExit(0)` or `os._exit(0)` as the first
+    statement of the verifier's `verify()` ends it when check 6 calls
+    `verify()`, the first passing check 6's `except Exception`, `run()` and
+    `main()`, the second ending the process at once; and an object left in
+    `SEALED` whose iteration raises `SystemExit(0)` in check 6. Others in it
+    end the run as a could-not-judge with status 0.
+
+    One bench per test; each further range, and each further base, is a
+    detached commit, checked out before the run, because the checker loads
+    its modules from the working tree."""
+
+    OK, NO = "• T3 trail: ✓", "• T3 trail: ✗ REFUSED"
+    FOUNDER = "founder 2026-10-31 · a fictional fixture basis"
+
+    def bench(self, rows: int | None = 2) -> tuple[_Bench, str]:
+        b = _bench(self, carry=CARRIED + (T3V,))
+        if rows is not None:
+            b.write(TRAIL, _trail(rows))
+        b.write("exchange/STANDING_AUTHORITY.md", "standing\n")
+        return b, b.commit("trail baseline\n", date=PRE)
+
+    def head(self, b: _Bench, base: str, edits: dict, basis: str | None = None,
+             mv: tuple | None = None) -> str:
+        b.git("checkout", "-q", "--detach", base)
+        for rel, text in edits.items():
+            if text is None:
+                (b.repo / rel).unlink()
+            elif isinstance(text, bytes):
+                (b.repo / rel).write_bytes(text)
+            else:
+                b.write(rel, text)
+        if mv:
+            b.git("mv", *mv)
+        return b.commit(msg("a range under test", **({"basis": basis} if basis else {})))
+
+    def refused(self, r, *needles):
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        for n in needles:
+            self.assertIn(n, r.stdout)
+
+    def test_W2_W3_W4_W5_W6_a_row_at_the_base_cannot_change(self):
+        b, base = self.bench(3)
+        rows = _trail(3).splitlines(keepends=True)
+        sep = rows.index(T3.SEPARATOR + "\n")
+        r1, r2, r3 = rows[sep + 1:]
+        cases = {
+            "edit a past row": _trail(3).replace("fictional act 1 ", "fictional act 1. ", 1),
+            "edit the last row": _trail(3).replace("fictional act 3 ", "fictional act 3, rewritten ", 1),
+            "drop a row": "".join(rows[:sep + 1] + [r1, r3]),
+            "reorder two rows": "".join(rows[:sep + 1] + [r2, r1, r3]),
+            "insert a row mid-file": "".join(rows[:sep + 1] + [r1, r1, r2, r3]),
+            "truncate": _trail(1),
+            "edit the header": _trail(3).replace("fixture", "fixtures", 1),
+        }
+        for name, text in cases.items():
+            with self.subTest(name):
+                self.refused(b.check(base, self.head(b, base, {TRAIL: text})),
+                             self.NO, "not a byte-exact prefix")
+        with self.subTest("delete"):
+            self.refused(b.check(base, self.head(b, base, {TRAIL: None})),
+                         self.NO, "DELETES it")
+
+    def test_W7_each_governed_class_needs_a_row_and_passes_with_one(self):
+        b, base = self.bench(2)
+        for path in ("AGENTS.md", "exchange/RULINGS_2026-12-01.md",
+                     "exchange/STANDING_AUTHORITY.md", "exchange/PRESUMED_RULINGS.md",
+                     "1_Vision.md", "3_Engineering.md"):
+            with self.subTest(path=path, row=False):
+                r = b.check(base, self.head(b, base, {path: "a governed edit\n"},
+                                            basis=self.FOUNDER))
+                self.refused(r, self.NO, "row(s) at base and 2 at head",
+                             "✗ governed, touched: %s" % path)
+            with self.subTest(path=path, row=True):
+                r = b.check(base, self.head(b, base, {path: "a governed edit\n",
+                                                      TRAIL: _trail(3)},
+                                            basis=self.FOUNDER))
+                self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+                self.assertIn(self.OK + " chain verifies over 3 row(s) at head (2 at base",
+                              r.stdout)
+                self.assertIn("· governed, touched: %s" % path, r.stdout)
+
+    def test_the_RULINGS_pattern_stops_at_the_top_of_exchange(self):
+        """`fnmatch`'s `*` crosses `/`; this pattern must not."""
+        b, base = self.bench(2)
+        r = b.check(base, self.head(b, base, {"exchange/RULINGS_x/deep.md": "x\n",
+                                              "exchange/sub/RULINGS_2026.md": "x\n"}))
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("0 governed path(s) touched", r.stdout)
+
+    def test_W8_moving_a_governed_file_out_without_a_row_is_refused(self):
+        b, base = self.bench(2)
+        r = b.check(base, self.head(b, base, {}, mv=("exchange/STANDING_AUTHORITY.md",
+                                                     "exchange/standing.md")))
+        self.refused(r, self.NO, "✗ governed, touched: exchange/STANDING_AUTHORITY.md")
+
+    def test_W9_an_ungoverned_range_leaving_the_trail_alone_passes_and_says_so(self):
+        b, base = self.bench(2)
+        r = b.check(base, self.head(b, base, {"code.py": "x = 2\n"}))
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn(self.OK + " chain verifies over 2 row(s) at head (2 at base, its "
+                      "bytes kept as a prefix); 0 governed path(s) touched", r.stdout)
+        self.assertIn("all six checks clean", r.stdout)
+
+    def test_W10_an_appended_row_that_breaks_the_chain_is_refused(self):
+        b, base = self.bench(2)
+        bad = T3.row(("3", "2026-10-31", "2026-10-31", "the founder", "6", "x",
+                      "W/none", "null", T3.GENESIS_PREV))
+        r = b.check(base, self.head(b, base, {TRAIL: _trail(2) + bad + "\n",
+                                              "1_Vision.md": "x\n"}, basis=self.FOUNDER))
+        self.refused(r, self.NO, "does not verify at head", "prev does not match")
+
+    def test_W11_a_base_with_no_trail_verifies_the_head_chain(self):
+        b, base = self.bench(None)
+        r = b.check(base, self.head(b, base, {TRAIL: _trail(1)}))
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("1 row(s) at head (0 at base", r.stdout)
+        r = b.check(base, self.head(b, base, {TRAIL: _trail(2).replace("act 1 ", "act 9 ", 1)}))
+        self.refused(r, self.NO, "does not verify at head")
+        r = b.check(base, self.head(b, base, {TRAIL: _trail(1), "1_Vision.md": "x\n"},
+                                    basis=self.FOUNDER))
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        r = b.check(base, self.head(b, base, {"1_Vision.md": "x\n"}, basis=self.FOUNDER))
+        self.refused(r, self.NO, "there is no exchange/T3_TRAIL.md at head")
+
+    def test_W12_each_refusal_the_pull_request_can_cause_exits_1(self):
+        b, base = self.bench(2)
+        cases = {
+            "malformed row": {TRAIL: _trail(2) + "| 3 | not a row |\n"},
+            "undecodable byte": {TRAIL: _trail(2).encode() + b"| 3 \xff |\n"},
+            "missing verifier": {T3V: None},
+            "verifier will not load": {T3V: "def broken(:\n"},
+        }
+        for name, edits in cases.items():
+            with self.subTest(name):
+                r = b.check(base, self.head(b, base, edits))
+                self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("evals/t3_trail.py WOULD NOT LOAD", r.stdout)
+
+    def test_W13_the_governed_sealed_set_is_SEALED_by_derivation(self):
+        """A path added to `SEALED` in the bench's copy becomes governed with no
+        other edit; and the check reads `session.SEALED`, never a list of its own."""
+        self.assertIn("frozenset(session.SEALED) | sealed_at(base, trees[base])",
+                      CHECKER.read_text(encoding="utf-8"))
+        b = _bench(self, carry=CARRIED + (T3V,))
+        src = (b.repo / "tools/session.py").read_text(encoding="utf-8")
+        b.write("tools/session.py", src.replace("SEALED = [\n", 'SEALED = [\n    "code.py",\n', 1))
+        base = b.commit("seal code.py in the bench\n", date=PRE)
+        r = b.check(base, self.head(b, base, {"code.py": "x = 2\n"}, basis=self.FOUNDER))
+        self.refused(r, self.NO, "· governed, touched: code.py")
+
+    def test_W15_shrinking_SEALEDs_first_plain_list_in_the_same_range_does_not_ungovern_the_path(self):
+        b, base = self.bench(2)
+        src = (b.repo / "tools/session.py").read_text(encoding="utf-8")
+        shrunk = src.replace('    "AGENTS.md",\n    "Dockerfile",', '    "Dockerfile",', 1)
+        self.assertNotEqual(src, shrunk)
+        r = b.check(base, self.head(b, base, {"tools/session.py": shrunk,
+                                              "AGENTS.md": "moved\n"}, basis=self.FOUNDER))
+        self.refused(r, self.NO, "✗ governed, touched: AGENTS.md")
+        self.assertIn("none of the 11 sealed paths touched", r.stdout)
+
+    def test_W16_a_SEALED_check_6_cannot_read_is_refused_naming_its_kind(self):
+        """The base binds `SEALED` first to a literal of another kind; the head
+        restores the list and edits AGENTS.md with no row. Check 6 refuses,
+        naming the kind, so no reading shrinks the governed set (a dict gave
+        its keys and bytes gave integers before, with no refusal)."""
+        b, root = self.bench(2)
+        src = (b.repo / "tools/session.py").read_text(encoding="utf-8")
+        kinds = {"str": '"AGENTS.md"', "dict": '{"AGENTS.md": 1}', "bytes": 'b"AGENTS.md"',
+                 "int": "5", "list holding list": '[["AGENTS.md"]]'}
+        for kind, literal in kinds.items():
+            with self.subTest(kind=kind):
+                b.git("checkout", "-q", "--detach", root)
+                b.write("tools/session.py", src.replace(
+                    "SEALED = [\n", "SEALED = %s\n_SEALED_KEPT = [\n" % literal, 1))
+                base = b.commit("bind SEALED to a literal %s first\n" % kind, date=PRE)
+                r = b.check(base, self.head(b, base, {"tools/session.py": src,
+                                                      "AGENTS.md": "edited\n"},
+                                            basis=self.FOUNDER))
+                self.refused(r, "tools/session.py at %s: SEALED is a literal %s, not a "
+                             "list, tuple or set of strings" % (base[:12], kind))
+
+    def test_W17_changing_which_paths_SEALED_lists_needs_a_row(self):
+        """Removing a path from `SEALED` with no row is refused, and so is adding
+        one; each passes check 6 with a row; an edit of tools/session.py that
+        keeps the membership touches nothing governed."""
+        b, base = self.bench(2)
+        src = (b.repo / "tools/session.py").read_text(encoding="utf-8")
+        cases = {"remove": (src.replace('    "AGENTS.md",\n', "", 1), "1 removed, 0 added"),
+                 "add": (src.replace("SEALED = [\n", 'SEALED = [\n    "code.py",\n', 1),
+                         "0 removed, 1 added")}
+        for name, (text, counts) in cases.items():
+            self.assertNotEqual(src, text)
+            line = "governed, touched: tools/session.py (SEALED: %s)" % counts
+            with self.subTest(name, row=False):
+                r = b.check(base, self.head(b, base, {"tools/session.py": text}))
+                self.refused(r, self.NO, "✗ " + line)
+            with self.subTest(name, row=True):
+                r = b.check(base, self.head(b, base, {"tools/session.py": text,
+                                                      TRAIL: _trail(3)}))
+                self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+                self.assertIn(self.OK + " chain verifies over 3 row(s) at head (2 at base",
+                              r.stdout)
+                self.assertIn("· " + line, r.stdout)
+        with self.subTest("same membership"):
+            r = b.check(base, self.head(b, base, {"tools/session.py": src + "# a comment\n"}))
+            self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+            self.assertIn("0 governed path(s) touched", r.stdout)
+
+    def test_W18_a_SEALED_changed_other_than_by_its_first_plain_list_is_refused(self):
+        """Each range's head changes `SEALED` other than through its first plain
+        assignment, with no row: a later binding, an augmented assignment,
+        `.remove(...)`, `.append(...)`, `.extend(...)` from a data file, and a
+        range that touches only the data file a hook base reads. Check 6
+        refuses each, naming the counts each way. The controls: the hook base,
+        its data file empty, passes check 6, and so does a change to the first
+        plain list itself with a row."""
+        b, base = self.bench(2)
+        src = (b.repo / "tools/session.py").read_text(encoding="utf-8")
+        end = src.index("\n]\n", src.index("SEALED = [\n")) + 3
+
+        def after(stmt: str) -> str:
+            return src[:end] + stmt + src[end:]
+
+        here = 'os.path.join(os.path.dirname(os.path.abspath(__file__)), "%s")'
+        hook_base = self.head(b, base, {"tools/unsealed.txt": "", "tools/session.py": after(
+            "for _p in open(%s, encoding=\"utf-8\").read().split():\n"
+            "    SEALED.remove(_p)\n" % (here % "unsealed.txt"))})
+        with self.subTest("control: the hook base, its data file empty"):
+            r = b.check(base, hook_base)
+            self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+            self.assertIn(self.OK + " chain verifies over 2 row(s) at head (2 at base, its "
+                          "bytes kept as a prefix); 0 governed path(s) touched", r.stdout)
+        with self.subTest("control: the first plain list changed, with a row"):
+            r = b.check(base, self.head(b, base, {
+                "tools/session.py": src.replace('    "AGENTS.md",\n', "", 1), TRAIL: _trail(3)}))
+            self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+            self.assertIn(self.OK + " chain verifies over 3 row(s) at head (2 at base", r.stdout)
+        cases = {
+            "a later binding": (base, 1, 0, {
+                "tools/session.py": after('SEALED = SEALED + ["code.py"]\n')}),
+            "an augmented assignment": (base, 1, 0, {
+                "tools/session.py": after('SEALED += ["code.py"]\n')}),
+            ".remove(...)": (base, 0, 1, {
+                "tools/session.py": after('SEALED.remove("AGENTS.md")\n')}),
+            ".append(...)": (base, 1, 0, {
+                "tools/session.py": after('SEALED.append("code.py")\n')}),
+            ".extend(...) from a data file": (base, 1, 0, {
+                "tools/sealed_extra.txt": "code.py\n", "tools/session.py": after(
+                    "SEALED.extend(open(%s, encoding=\"utf-8\").read().split())\n"
+                    % (here % "sealed_extra.txt"))}),
+            "the data file alone, on the hook base": (hook_base, 0, 1, {
+                "tools/unsealed.txt": "AGENTS.md\n"}),
+        }
+        for name, (start, executed_only, written_only, edits) in cases.items():
+            with self.subTest(name):
+                head = self.head(b, start, edits)
+                r = b.check(start, head)
+                self.refused(r, "%s — tools/session.py at %s: SEALED as Python executes "
+                             "it and its first plain `SEALED = …` assignment list "
+                             "different paths (%d only in the executed list, %d only "
+                             "in the assignment)" % (self.NO, head[:12], executed_only,
+                                                     written_only),
+                             "check_landing: ✗ REFUSED — check(s) 6")
+        with self.subTest("the comparison comes before the verifier's load"):
+            head = self.head(b, base, {"tools/session.py": after('SEALED.remove("AGENTS.md")\n'),
+                                       T3V: "raise SystemExit(0)\n"})
+            self.refused(b.check(base, head),
+                         "%s — tools/session.py at %s: SEALED as Python executes it and "
+                         "its first plain `SEALED = …` assignment list different paths "
+                         "(0 only in the executed list, 1 only in the assignment)"
+                         % (self.NO, head[:12]),
+                         "check_landing: ✗ REFUSED — check(s) 6")
+
+    def test_W16h_a_head_SEALED_check_6_cannot_read_is_refused_naming_its_kind(self):
+        """W16's head end: the head binds `SEALED` first to a literal of another
+        kind and keeps the list under another name, with no other edit. Check 6
+        refuses, naming the kind and the head's sha; that refusal comes before
+        the comparison of the executed list with the first plain assignment,
+        whose line is never printed. The dict is keyed by 0 because
+        tools/session.py reads `SEALED[0]` at module level."""
+        b, base = self.bench(2)
+        src = (b.repo / "tools/session.py").read_text(encoding="utf-8")
+        kinds = {"str": '"AGENTS.md"', "dict": '{0: "AGENTS.md"}', "bytes": 'b"AGENTS.md"'}
+        for kind, literal in kinds.items():
+            with self.subTest(kind=kind):
+                head = self.head(b, base, {"tools/session.py": src.replace(
+                    "SEALED = [\n", "SEALED = %s\n_SEALED_KEPT = [\n" % literal, 1)})
+                r = b.check(base, head)
+                self.refused(r, "tools/session.py at %s: SEALED is a literal %s, not a "
+                             "list, tuple or set of strings" % (head[:12], kind))
+                self.assertNotIn("SEALED as Python executes it", r.stdout)
+
+    def test_W19_a_SEALED_whose_iteration_raises_in_check_6_is_refused_and_is_no_could_not_judge(self):
+        """The failure site the comparison adds: `frozenset(session.SEALED)`, at
+        each of check 6's two reads of it, runs an iteration a pull request
+        wrote. An `Exception` it raises there, the checker's own `CannotRun`
+        included, is check 6's refusal with exit 1, never a could-not-judge and
+        never the catch-all."""
+        b, base = self.bench(2)
+        src = (b.repo / "tools/session.py").read_text(encoding="utf-8")
+        hook = ("class _Raises(list):\n"
+                "    reads = 0\n"
+                "    def __iter__(self):\n"
+                "        import sys\n"
+                '        if sys._getframe(1).f_code.co_name == "check_trail":\n'
+                "            _Raises.reads += 1\n"
+                "            if _Raises.reads == %d:\n"
+                "                raise %s\n"
+                "        return super().__iter__()\n"
+                "SEALED = _Raises(SEALED)\n")
+        cannot = 'sys.modules["__main__"].CannotRun("a fictional fixture")'
+        kinds = {"first read, TypeError": (1, 'TypeError("a fictional fixture")', "TypeError"),
+                 "first read, CannotRun": (1, cannot, "CannotRun"),
+                 "second read, CannotRun": (2, cannot, "CannotRun")}
+        for label, (read, raised, name) in kinds.items():
+            with self.subTest(label):
+                head = self.head(b, base, {"tools/session.py": src + hook % (read, raised)})
+                self.refused(b.check(base, head),
+                             "%s — tools/session.py at %s: SEALED as Python executes it could "
+                             "not be read as a set of paths (%s)" % (self.NO, head[:12], name),
+                             "check_landing: ✗ REFUSED — check(s) 6")
+
+    def linked(self, b: _Bench, base: str, edits: dict, links: tuple) -> str:
+        """A head with gitlinks, made by plumbing, so no `git add -A` stages the
+        deletion of a gitlink the worktree does not hold (`_Bench.commit` says
+        the same). The head is checked out, as every range here is."""
+        b.git("checkout", "-q", "--force", "--detach", base)
+        for rel, text in edits.items():
+            blob = b.root / "blob.txt"
+            blob.write_text(text, encoding="utf-8")
+            b.git("update-index", "--add", "--cacheinfo", "100644,%s,%s"
+                  % (b.git("hash-object", "-w", "--no-filters", str(blob)).strip(), rel))
+        for rel in links:
+            b.git("update-index", "--add", "--cacheinfo", "160000,%s,%s" % (base, rel))
+        mf = b.root / "msg.txt"
+        mf.write_text(msg("a range under test"), encoding="utf-8")
+        head = subprocess.run(
+            ["git", "-C", str(b.repo), "commit-tree", b.git("write-tree").strip(),
+             "-p", base, "-F", str(mf)], capture_output=True, text=True, check=True,
+            env={**b.env, "GIT_AUTHOR_DATE": POST, "GIT_COMMITTER_DATE": POST}).stdout.strip()
+        b.git("checkout", "-q", "--force", "--detach", head)
+        return head
+
+    def test_W20_a_pull_requests_own_gitmodules_neither_stops_the_checker_nor_hides_a_gitlink(self):
+        """Without the flag a plain `git diff` reads the working tree's
+        `.gitmodules` when the range holds a gitlink: a file that is not valid
+        config makes it exit 128, so every check is skipped and the program
+        exits 0 as a could-not-judge; `ignore = all` in a valid one leaves a
+        gitlink out of the range's paths. Both are the pull request's own bytes.
+        The last subtest is the control: the first shape with its row is clean."""
+        b, base = self.bench(5)
+        bad = "[submodule\nthis is not config = = =\n"
+        link, rulings = "a_fictional_link", "exchange/RULINGS_2099-12-31.md"
+        valid = ('[submodule "fictional"]\n\tpath = %s\n\t'
+                 "url = https://example.edu/fictional.git\n\tignore = all\n" % rulings)
+        governed = {"1_Vision.md": "a governed edit\n", ".gitmodules": bad}
+        cases = {
+            "a governed edit, no row": (
+                governed, (link,), 1,
+                ("✗ governed, touched: 1_Vision.md", "check_landing: ✗ REFUSED — check(s) 6")),
+            "a past row edited": (
+                {TRAIL: _trail(5).replace("fictional act 5 ", "fictional act 5, rewritten ", 1),
+                 ".gitmodules": bad}, (link,), 1,
+                ("not a byte-exact prefix", "check_landing: ✗ REFUSED — check(s) 6")),
+            "a sealed path under unattended": (
+                {"AGENTS.md": "the sealed mirror\nMOVED BY A MACHINE\n", ".gitmodules": bad},
+                (link,), 1,
+                ("✗ governed, touched: AGENTS.md", "check_landing: ✗ REFUSED — check(s) 1, 6")),
+            "a valid file hiding a gitlink named as a rulings file": (
+                {".gitmodules": valid}, (rulings,), 1,
+                ("✗ governed, touched: %s" % rulings, "check_landing: ✗ REFUSED — check(s) 6")),
+            "control: a governed edit with its row": (
+                {**governed, TRAIL: _trail(6)}, (link,), 0,
+                ("· governed, touched: 1_Vision.md", "check_landing: ✓ all six checks clean")),
+        }
+        for name, (edits, links, status, needles) in cases.items():
+            with self.subTest(name):
+                r = b.check(base, self.linked(b, base, edits, links))
+                self.assertEqual(status, r.returncode, r.stdout + r.stderr)
+                for needle in needles:
+                    self.assertIn(needle, r.stdout)
+                self.assertNotIn("COULD NOT JUDGE", r.stdout)
+
+    def test_W21_every_diff_in_the_checker_ignores_the_trees_gitmodules(self):
+        """A tripwire on the flag itself, universal and not existential, in the
+        shape of `test_every_diff_in_the_checker_is_RENAME_BLIND`: a later
+        `git diff` without it would read the pull request's `.gitmodules`."""
+        text = CHECKER.read_text(encoding="utf-8")
+        calls = re.findall(r'git\("diff"((?:,\s*"[^"]*")*)', text)
+        self.assertTrue(calls, "no git diff calls found — re-anchor this witness")
+        self.assertEqual([], [c for c in calls if '"--ignore-submodules=none"' not in c],
+                         "every git diff in check_landing.py must carry "
+                         "--ignore-submodules=none; found %r" % (calls,))
+
+    def holding(self, b: _Bench, parent: str, entries: list) -> str:
+        """A commit over `parent` whose `exchange` tree holds the trail's name
+        once per entry in `entries`, each `(mode, oid)`, in that order, written
+        as a loose object by hand. That form assumes the least of a git nobody
+        here has measured: `git mktree` sorts its input and `git hash-object`
+        refuses these bytes without a flag."""
+        import zlib
+
+        def put(kind: bytes, body: bytes) -> str:
+            # ponytail: a sha1 repository's loose object, by hand; hash by the
+            # repository's format if a bench ever starts sha256.
+            raw = b"%s %d\0" % (kind, len(body)) + body
+            oid = hashlib.sha1(raw).hexdigest()
+            where = b.repo / ".git" / "objects" / oid[:2]
+            where.mkdir(exist_ok=True)
+            (where / oid[2:]).write_bytes(zlib.compress(raw))
+            return oid
+
+        def tree(rows: list) -> str:
+            return put(b"tree", b"".join(
+                b"%s %s\0" % (mode.encode(), name.encode()) + bytes.fromhex(oid)
+                for mode, name, oid in rows))
+
+        def rows_of(treeish: str) -> list:
+            return [(line.split()[0].lstrip("0"), line.split("\t")[1], line.split()[2])
+                    for line in b.git("ls-tree", treeish).splitlines()]
+
+        name = TRAIL.split("/")[1]
+        inner = sorted([r for r in rows_of(parent + ":exchange") if r[1] != name]
+                       + [(m, name, o) for m, o in entries], key=lambda r: r[1])
+        top = [(mode, entry, tree(inner) if entry == "exchange" else oid)
+               for mode, entry, oid in rows_of(parent)]
+        mf = b.root / "msg.txt"
+        mf.write_text(msg("a range under test"), encoding="utf-8")
+        head = subprocess.run(
+            ["git", "-C", str(b.repo), "commit-tree", tree(top), "-p", parent, "-F", str(mf)],
+            capture_output=True, text=True, check=True,
+            env={**b.env, "GIT_AUTHOR_DATE": POST, "GIT_COMMITTER_DATE": POST}).stdout.strip()
+        b.git("checkout", "-q", "--force", "--detach", head)
+        return head
+
+    def test_W22_a_tree_that_lists_one_name_twice_is_refused_at_either_end(self):
+        """`<sha>:<path>` reads the first entry of a name a tree holds twice and
+        a checkout writes the second, so a past row could change with every
+        check clean. Each shape first proves it is that shape, so a fixture that
+        stopped being one cannot stay green."""
+        b, base = self.bench(5)
+
+        def fed(text: str, *args: str) -> str:
+            return subprocess.run(["git", "-C", str(b.repo), *args], input=text,
+                                  capture_output=True, text=True, check=True,
+                                  env=b.env).stdout.strip()
+
+        def blob(text: str) -> str:
+            return fed(text, "hash-object", "-w", "--stdin")
+
+        def rewritten(n: int) -> str:
+            """`_trail(n)` with row 2's act changed and every later row chained
+            again, so it verifies on its own and is no prefix of the base's."""
+            lines, prev = [], T3.GENESIS_PREV
+            for i in range(1, n + 1):
+                act = "fictional act %d%s" % (i, ", rewritten" if i == 2 else "")
+                lines.append(T3.row((str(i), "2026-10-31", "2026-10-31", "the founder", "6",
+                                     act, "W/none", "null", prev)))
+                prev = T3.row_hash(lines[-1])
+            return "# fixture trail\n\n" + T3.SEPARATOR + "\n" + "".join(x + "\n" for x in lines)
+
+        def listed(sha: str) -> int:
+            return b.git("ls-tree", "-r", "-t", "--name-only", "-z", sha).split("\0").count(TRAIL)
+
+        def is_the_shape(head: str, first: str, second: str) -> None:
+            self.assertEqual(2, listed(head))
+            self.assertEqual(first, b.git("cat-file", "blob", "%s:%s" % (head, TRAIL)))
+            self.assertEqual(second, (b.repo / TRAIL).read_text(encoding="utf-8"))
+            T3.verify(second.encode())
+
+        def refused_twice(r, end: str, sha: str) -> None:
+            self.refused(r, "check_landing: ✗ REFUSED — the tree at %s %s lists %r more than once"
+                         % (end, sha[:12], TRAIL))
+            self.assertNotIn("COULD NOT JUDGE", r.stdout)
+            # The whole printed output, which one reader reads as one thing.
+            self.assertNotIn("below the founder. Cure it in the pull request.", r.stdout)
+            self.assertNotIn("does not judge", r.stdout)
+            self.assertIn({"base": "What only the tree at the base holds is "
+                                   "not the branch's to cure, and a human looks.",
+                           "head": "What the pull request can change, cure it in the "
+                                   "pull request."}[end], r.stdout)
+
+        mode = "100644"
+        for name, first, second in (
+                ("the first entry a valid row, the second a past row rewritten",
+                 _trail(6), rewritten(6)),
+                ("the first entry the base's own bytes, the second a rewrite, no row",
+                 _trail(5), rewritten(5))):
+            with self.subTest(name):
+                head = self.holding(b, base, [(mode, blob(first)), (mode, blob(second))])
+                is_the_shape(head, first, second)
+                refused_twice(b.check(base, head), "head", head)
+        with self.subTest("a blob and a tree under one name"):
+            sub = fed("100644 blob %s\tx\n" % blob("fictional\n"), "mktree")
+            head = self.holding(b, base, [(mode, blob(_trail(6))), ("40000", sub)])
+            self.assertEqual(2, listed(head))
+            self.assertEqual(_trail(6), b.git("cat-file", "blob", "%s:%s" % (head, TRAIL)))
+            self.assertTrue((b.repo / TRAIL).is_dir())
+            refused_twice(b.check(base, head), "head", head)
+        with self.subTest("the same at the base, the head's tree well formed"):
+            bad = self.holding(b, base, [(mode, blob(_trail(5))), (mode, blob(rewritten(5)))])
+            head = self.holding(b, bad, [(mode, blob(_trail(6)))])
+            self.assertEqual((2, 1), (listed(bad), listed(head)))
+            refused_twice(b.check(bad, head), "base", bad)
+        with self.subTest("control: a valid row in a well-formed tree"):
+            head = self.holding(b, base, [(mode, blob(_trail(6)))])
+            self.assertEqual(1, listed(head))
+            r = b.check(base, head)
+            self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+            self.assertIn("check_landing: ✓ all six checks clean", r.stdout)
 
 
 if __name__ == "__main__":
