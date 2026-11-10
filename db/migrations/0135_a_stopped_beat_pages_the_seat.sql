@@ -5,8 +5,7 @@
 -- organ pages that. The number is provisional; the hand re-keys it at
 -- landing.
 --
--- (1) TWO PAGE SUBJECTS. `stopped_beat` (subject: the observer's episode id)
--- and `observer_silent` (subject: the observer run id that stopped looking).
+-- (1) TWO PAGE SUBJECTS. `stopped_beat` and `observer_silent`.
 -- The CHECK is restated whole from its newest statement (0127): the four
 -- incumbent kinds byte-identical, two added, nothing else moves. Both pages
 -- are card-free; card_scope needs no change, because 0134 already admits
