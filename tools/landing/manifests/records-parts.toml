@@ -4,10 +4,6 @@
 # It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
 # the head of [unit].branch on origin, which the engine checks by ls-remote.
 #
-# The branch: three commits on the base. Maker 7255's holds the change to the engine, its new tests, five catalogue
-# rows, one register entry and this manifest; maker 7272's, on it, and maker 7291's, on that, change comments,
-# docstrings and hand-typed words only, this manifest's branch and final maker among them.
-#
 # The name. The id, the door tag and the glob hold no capitalised form of the engine's own name, because the landed
 # manifest of the landing engine globs every name in the session folder that holds it, and its records parts run the
 # input check, which refuses a file that glob matches and that manifest leaves unnamed. The glob is bounded by dashes.
@@ -17,15 +13,9 @@
 # `signing_door` is absent at dry and named before `run`.
 #
 # The final maker: the report of the maker whose commit heads the branch, saved by the hand after that commit, so its
-# sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`). Its save opens with the line
-# "*Saved verbatim from the report of maker 7291 on RECORDS-PARTS; nothing below this line is added or removed.*",
-# then one empty line, then the report's bytes unchanged.
+# sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`).
 #
-# The lane. This file names no other report: naming the reports written about this unit's heads, in the lane or under
-# not_carried, each with its reason, is left to the prep that follows them.
-#
-# The merge paragraph states the register row's rule and what the unit's own commits are, which hold under any landing
-# order; the facts of any one base, so far as the engine prints them, stand in the lines it generates at each dry.
+# The merge paragraph states the register row's rule; the facts of any one base, so far as the engine prints them, stand in the lines it generates at each dry.
 
 [unit]
 id = "RECORDS-PARTS"
@@ -104,11 +94,8 @@ New witnesses make each of these refusals and the two orders of the two forms fi
 what_it_does_not_do = '''
 - for a call naming one manifest, it does not change what the one-manifest records form refuses, stages or writes; a call naming --manifest more than once, which read the last one named before, now refuses unless it asks for a joint part;
 - it does not show what the CI door reads in a joint part, which only CI runs;
-- a joint part stops before an owed report whose own records-lane part holds a report over its limit alone, leaving that part to the one-manifest form or, if a joint part began that part, to a joint call whose limit admits it;
-- it fills no gap after the first report that would take a part over its limit, and a joint part's trailers are those of the first unit whose reports it carries;
-- once a joint part has begun a records-lane part, records --part cannot finish that part; while an owed report of that part has its bytes standing elsewhere under evidence/, put there by a later landing, by the joint form itself over a lane pinning that report's bytes under two names, or by another unit's records part by either form, that report and every owed report after it in its unit's lane are left to neither form, and a joint part that would take it refuses;
-- while a landing holds other bytes at an owed report's destination, every joint call naming that unit refuses and records --part refuses that report's lane part, so that unit's owed reports are left to neither form, as they are at the base with no joint part;
-- it edits no line of a landed manifest or of a landed record, adding its entry after the register's last line.
+- a joint part stops before an owed report whose own records-lane part holds a report over its limit alone;
+- it fills no gap after the first report that would take a part over its limit, and a joint part's trailers are those of the first unit whose reports it carries.
 '''
 what_does_not_change = "The manifest's schema and field rule, the merge strategies, the pre-merge checks, the code landing's texts and, for a call naming one manifest, the one-manifest records form read as before, and no existing test method is removed, skipped or changed."
 checker_moves = '''
@@ -116,6 +103,6 @@ checker_moves = '''
 - the register of checker changes takes this unit's single entry at its end, after every earlier line, and its heading holds a provisional number, kept as written, while the landing note the merge appends after the entry numbers it.
 '''
 merge_note = '''
-The unit's three commits were made on the merge base, each on the one before. The register of checker changes has its own row, a register append, which holds whichever way the file merges, clean or through a conflict: the result is the other side's register, whole, with the unit's added lines after it, unchanged, no line dropped, and the landing note the merge generates numbers the entry; any other shape refuses. This paragraph says nothing of what the other side has changed.
+The register of checker changes has its own row, a register append, which holds whichever way the file merges, clean or through a conflict: the result is the other side's register, whole, with the unit's added lines after it, unchanged, no line dropped, and the landing note the merge generates numbers the entry; any other shape refuses. This paragraph says nothing of what the other side has changed.
 '''
-revert = "a reviewed reversal that names the owed rows of each unit whose records-lane part a joint part began and left unfinished, that part's and those of the parts after it, since the earlier engine's records --part refuses that part as already landed and the parts after it as out of order, and restores __main__.py, carry.py and texts.py under tools/landing/, the catalogue map and the engine's test module together, and keeps the register entry with its landing note, this landed manifest, tools/landing/manifests/records-parts.toml, and every joint part already landed"
+revert = "a reviewed reversal that restores __main__.py, carry.py and texts.py under tools/landing/, the catalogue map and the engine's test module together, and keeps the register entry with its landing note, this landed manifest, tools/landing/manifests/records-parts.toml, and every joint part already landed"

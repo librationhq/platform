@@ -3080,7 +3080,7 @@ SPLIT = 11_500
 
 
 class JointRecordsPart(unittest.TestCase):
-    """`records --joint` (B1-B10 of unit 7255): one part carrying the owed records-lane reports of several landed units,
+    """`records --joint`: one part carrying the owed records-lane reports of several landed units,
     on a fixture main where FX-1 and FX-2 each landed their code lane through the engine's own `carry.code_lane`."""
 
     setUpClass, tearDownClass = classmethod(LandingEngine.setUpClass.__func__), classmethod(LandingEngine.tearDownClass.__func__)
@@ -3092,7 +3092,7 @@ class JointRecordsPart(unittest.TestCase):
         put(h, "DOOR-FX2-banner-5013.md", report("# DOOR 5013: the banner door on FX-2's package", "Read the package.", "SAFE"))
         put(h, "M-FX2-5012-round2-report.md", report("MAKER 5012, FX-2, round 2: the final cut", "Built it.", "Tip, not pushed: abc"))
         put(h, "DOOR-FX2-a-5011.md", report("# DOOR 5011: the ordinary door on FX-2", "## BLOCKING\n\n**None.**", "SAFE"))
-        self.m["records"]["split_bytes"] = SPLIT       # FX-1's lane in parts of more than one report
+        self.m["records"]["split_bytes"] = SPLIT
         fx2 = json.loads(json.dumps(self.m))
         fx2["unit"].update(id="FX-2", title="the second fixture is kept as well")
         pin = lambda n: {"path": "exchange/session/" + n, "sha256": landing.sha256((h / n).read_bytes())}
@@ -3221,8 +3221,7 @@ class JointRecordsPart(unittest.TestCase):
         self.refuses("evidence/makers/fx-2-2026-10-14/README.md on main carries no manifest digest", "FX-1", "FX-2")
 
     def test_a_joint_part_over_its_limit_or_a_limit_above_the_constant_or_the_cap_refuses(self):
-        """R3 (over the limit, one file and several, the plan's own estimate set aside; a report over it alone left to
-        `records --part`) and R8 (--limit above the
+        """R3 (over the limit, one file and several, the plan's own estimate set aside) and R8 (--limit above the
         constant, at 0, and the constant above a lowered cap; several --manifest or a --limit without --joint)."""
         with mock.patch.object(carry, "joint_bytes", lambda part, on: 0):
             self.refuses("this joint part's diff is", "FX-2", extra=["--limit", "1000"])
@@ -3282,7 +3281,7 @@ class JointRecordsPart(unittest.TestCase):
         self.refuses("the joint part is empty: no named unit owes a report the joint form may carry", "FX-2")
 
     def test_another_pr_open_or_a_dirty_or_off_main_clone_refuses_the_joint_part(self):
-        """R7: one part at a time on a clean main, as `records` (B7)."""
+        """R7: one part at a time on a clean main, as `records`."""
         self.patches = [self.patches[0], mock.patch.object(checks, "open_prs", lambda d: 1)]
         self.refuses("a PR is open", "FX-1", "FX-2")
         self.patches = self.real_origin()
@@ -3293,7 +3292,7 @@ class JointRecordsPart(unittest.TestCase):
         self.refuses("not on main", "FX-1", "FX-2")
 
     def test_the_joint_form_then_the_one_manifest_form_never_carry_a_report_twice_or_strand_one(self):
-        """R9 (B10), one order: a joint part ends inside the one-manifest form's part 1, which then refuses that part as
+        """R9, one order: a joint part ends inside the one-manifest form's part 1, which then refuses that part as
         on main and part 2 as out of order; the joint form carries the rest, and every report stands on main once."""
         c, lane = self.lane("FX-1")
         self.assertGreater(len(lane["parts"][0]), 1, "the fixture's part 1 holds more than one report")
@@ -3310,7 +3309,7 @@ class JointRecordsPart(unittest.TestCase):
             self.assertIn(f"REFUSE: records part {k} is already on main", self.joint("FX-1", cmd=("records", "--part", str(k)))[1])
 
     def test_the_one_manifest_form_then_the_joint_form_never_carry_a_report_twice(self):
-        """R9 (B10), the other order: part 1 by the one-manifest form; the joint form owes and carries only the rest."""
+        """R9, the other order: part 1 by the one-manifest form; the joint form owes and carries only the rest."""
         c, lane = self.lane("FX-1")
         self.assertIn("READY — records part 1 of", self.joint("FX-1", cmd=("records", "--part", "1"))[1])
         self.push("records: FX-1's part 1")

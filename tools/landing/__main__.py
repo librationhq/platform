@@ -312,7 +312,7 @@ def joint(cs, limit: int) -> int:
             capline = (f"its diff, measured as the CI door measures it, is {landing.fmt(size)} bytes, against the joint part's "
                        f"{landing.fmt(limit)}-byte limit (the CI door's cap is {landing.fmt(cap)}), under it")
             t = {"log-entry.txt": ent, "land-msg.txt": texts.joint_message(part, readmes, capline)}
-            carry.guard(c0, ww, [], {"land-msg.txt": t["land-msg.txt"]})      # door 7004's A2, as `records` guards
+            carry.guard(c0, ww, [], {"land-msg.txt": t["land-msg.txt"]})      # as `records` guards
             out.mkdir(parents=True, exist_ok=True)
             for name, v in t.items():
                 (out / name).write_text(v, encoding="utf-8")

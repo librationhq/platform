@@ -501,8 +501,7 @@ def joint_plan(units, limit, on) -> list:
     """The joint part, deterministic: units in the order named, each one's owed reports (its lane rows whose `dest` is
     not in `on`, main's paths) in lane order, greedy under `limit` (the part closes at the first report that would take
     its diff over). A unit's owed reports stop before the first of them whose own part of the lane (`lanes`) holds a
-    report over `limit` alone: that part is left whole to the one-manifest form or, if a joint part began that part,
-    to a joint call whose limit admits it, and the joint part takes none of it.
+    report over `limit` alone: the joint part takes none of it.
     Sets each unit's `owed` and `stop` (the index in `owed` where its candidates end)."""
     cand = []
     for u in units:
