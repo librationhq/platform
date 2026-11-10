@@ -3132,16 +3132,17 @@ class LandingEngine(unittest.TestCase):
             t = cls("test_carry_a_disjoint_landing_carries_and_run_and_gate_accept_it")
             rc, out = t.signed_fixture()
             res = [(rc, out)]
+            setattr(cls, f"_{stage}", res)           # made once: a state that fails is reported, never rebuilt
             if rc == 0:
+                res[:] = [(1, f"the {stage} state raised while it was built")]
                 t.setUp(src="signed", dst=cls.tmp / stage)
                 t.m1 = t.fx.main
                 for rel, text in (("notes/elsewhere.md", "A note main adds.\n"), t.green_land_sh()):
                     t.main_moves(rel, text)
-                res = [t.carry()]
+                res[:] = [t.carry()]
                 if stage == "ran" and res[0][0] == 0:
                     with t.real_origin()[0], t.real_origin_prs():
                         res.append(t.engine("run"))
-            setattr(cls, f"_{stage}", res)
         return getattr(cls, f"_{stage}")
 
     def from_state(self, stage):
