@@ -75,6 +75,7 @@ from packages.spine.notify.compose import record_approval
 from packages.spine.notify.confession import (
     authorize_confession_send, confession_reach, confession_told_first)
 from packages.spine.notify.correction import correction_holds, issue_correction
+from packages.spine.notify.dispatch import _release, claim_for_send
 from packages.spine.notify.draft import assess_and_draft
 from packages.spine.notify.freeze import set_freeze
 from packages.spine.notify.lifecycle import expire_notice, resolve_notice
@@ -1972,6 +1973,58 @@ class ConfessionToldFirst(unittest.TestCase):
         self._beat(adapter=wire)
         self.assertEqual(wire.sent.count(phone), 1,
                          "the harmed person was told twice")
+
+    def test_w21c_a_CLAIMED_prior_still_refuses_the_same_correction(self):
+        """The prior is `approved` and armed, its rail item `claimed`. On
+        W7's road the confession is armed, and `dispatch.claim_for_send`
+        (the first step of `run_send`) takes its rail item. A second arming
+        of the same correction by a direct call is refused with its own
+        words, naming the prior and `approved`, and leaves one notice
+        carrying the correction. `dispatch._release` (the fence's
+        fail-closed return to `pending`) gives the item back, a real beat
+        flies the confession once, and a second real beat sends nothing
+        more: the beats' wire carries one confession text to the phone. A
+        first real beat, on a wire of its own, comes before the road.
+        Seated: W7's two rows and the guidance's rail item."""
+        self._beat(adapter=Wire())
+        (p,) = self._people("claimed-prior")
+        phone = _phone(6)
+        card, _notice, cnotice, _m = self._reopened_confession(
+            {p: (phone, None)})
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT correction_event_id::text FROM spine.notices "
+                        "WHERE tenant_id=%s AND notice_id=%s", (T, cnotice))
+            (event,) = cur.fetchone()
+        outbox = self._armed(cnotice)
+        claim_for_send(self.conn, tenant_id=T, outbox_id=outbox,
+                       claimant="hr2-claimed", lease_seconds=60)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.notices WHERE tenant_id=%s "
+                        "AND notice_id=%s", (T, cnotice))
+            notice_state = cur.fetchone()[0]
+            cur.execute("SELECT state FROM spine.outbox WHERE tenant_id=%s "
+                        "AND outbox_id=%s", (T, outbox))
+            self.assertEqual((notice_state, cur.fetchone()[0]),
+                             ("approved", "claimed"))
+        with self.assertRaises(ValueError) as caught:
+            self._confess(card, event)
+        said = str(caught.exception)
+        self.assertIn("ALREADY been confessed", said)
+        self.assertIn(f"{cnotice} (approved)", said)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.notices WHERE "
+                        "tenant_id=%s AND card_id=%s AND "
+                        "correction_event_id=%s", (T, card, event))
+            self.assertEqual(cur.fetchone()[0], 1,
+                             "the refused arming left a second confession")
+        _release(self.conn, T, outbox, "hr2-claimed")
+        wire = Wire()
+        self._beat(adapter=wire)
+        self.assertEqual(self._shape(cnotice),
+                         [("sms", "gateway_accepted", 1)])
+        self._beat(adapter=wire)
+        self.assertEqual(wire.sent.count(phone), 1,
+                         "the harmed person was not told exactly once")
 
 
 class TheFenceRuleAlone(unittest.TestCase):
