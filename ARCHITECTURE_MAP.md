@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**100 modules · 522 public symbols**
+**100 modules · 523 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -830,6 +830,7 @@ A fixture-owned, independently durable fictional handoff receipt store.
 
 The overlay's HUMAN release — ruling ④'s second half (M5a, THE
 
+- `def bare_appeal` — True iff the card holds no report and an appeal on it has no report
 - `def confirm_handoff` — `overlay_handoff_confirmed` — the named human's acknowledgment
 - `def record_contact_attempt` — Ruling 126's act: a NAMED human logs their own try at reaching a
 - `def sms_only` — True iff the card holds at least one report and EVERY report on it

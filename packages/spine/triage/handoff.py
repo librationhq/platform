@@ -925,6 +925,13 @@ _UNRENDERED_ENGAGED = (
 #: pages the on-call human. Nothing is sent. Disjoint from 1b (which needs a
 #: report). (J6's pass 1c sits beside this one; the two are disjoint: 1c
 #: needs a `member_web` report and 1d needs none, so no card meets both.)
+#: (2026-11-04, bare-appeal-end, the hand's decision: the
+#: card "can never gain a compatible predecessor" stands, and it is no longer
+#: unclosable: `triage/release.py::record_contact_attempt` moves it to
+#: `contact_attempted` on a seat's own record, and the incumbent confirmation
+#: then releases it. Its
+#: one-card twin is `release.py::bare_appeal`; if these clauses change, change
+#: that one. A card attempted before any beat is pass 1's, as a texted one is.)
 # ponytail: `_discover` does not re-read this predicate under the card lock,
 # pass 1b's ceiling: no product path gives a bare appeal card a report.
 _APPEAL_ENGAGED = (

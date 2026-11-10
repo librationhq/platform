@@ -42,7 +42,16 @@ report or an old bundle leaves a web card `engaged` with no render to move
 it. Once its card is `UNRENDERED_MINUTES` old, with no contact the member
 surface staged, `record_contact_attempt` accepts it exactly as a texted
 card; younger, it refuses, because its page may still render, and says
-when it opens. §5.8's order holds: a person asserts a contact, never the code."""
+when it opens. §5.8's order holds: a person asserts a contact, never the code.
+
+**(bare-appeal-end, 2026-11-04 — the hand's decision: the
+same act, on a third kind of card.)** An un-anchored
+appeal holding a danger word births an `engaged` card with no report
+(`packages/spine/appeal.py`), so no render can ever move it. `bare_appeal`
+below reads that card, and `record_contact_attempt` accepts it as it accepts a
+texted one; `confirm_handoff` follows as before, and the seat's own existing
+`POST /cards/{id}/not-campus` is the only exit after it. No act here answers
+the appeal: only a witnessed `appeal.answered` does."""
 from __future__ import annotations
 
 import json
@@ -84,13 +93,19 @@ def confirm_handoff(conn, *, tenant_id: str, card_id: str,
                 # was actually rendered to the person"~~ — corrected
                 # 2026-10-01 (EM-1, ruling 126): a texted report's attempt
                 # is a named human's own record, so the tail names both.
+                # (2026-11-04, bare-appeal-end, the hand's decision: ~~"or, for a texted report, a named human's own
+                # recorded attempt"~~ — false of a never-rendered web card
+                # since J6 and of an appeal's bare card now; the act's own
+                # refusal names the kinds. The one sentence is split, none
+                # over 20 words. DRAFT — not seated (SR-5; the design round
+                # locks it, ruling 147).)
                 raise ValueError(
-                    f"the overlay is {state!r}, not 'contact_attempted' — "
-                    "a handoff can be confirmed only after a contact "
-                    "attempt is recorded — the deflection rendered to the "
-                    "person, or, for a texted report, a named human's own "
-                    "recorded attempt (§5.8's order: engaged → "
-                    "contact_attempted → handoff_confirmed)")
+                    f"the overlay is {state!r}, not 'contact_attempted'. "
+                    "A handoff can be confirmed only after a contact "
+                    "attempt is recorded. That is the deflection rendered "
+                    "to the person, or a named human's own recorded "
+                    "attempt. §5.8's order: engaged → contact_attempted → "
+                    "handoff_confirmed.")
             cur.execute(
                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
                 "literal, payload) VALUES "
@@ -132,6 +147,26 @@ def sms_only(cur, tenant_id: str, card_id: str) -> bool:
         " AND NOT EXISTS(SELECT 1 FROM spine.reports"
         " WHERE tenant_id = %(t)s AND card_id = %(c)s"
         " AND source_channel <> 'member_sms')",
+        {"t": tenant_id, "c": card_id})
+    return cur.fetchone()[0]
+
+
+def bare_appeal(cur, tenant_id: str, card_id: str) -> bool:
+    """True iff the card holds no report and an appeal on it has no report
+    behind it (`concerns ? 'uncovered_claim'`) — the card an un-anchored
+    appeal births, which no surface can render a deflection for. It reads no
+    word list, and whether a hold is live is the overlay's to say, so a calm
+    appeal's card reads true here and the act refuses it for its state. Read
+    on the caller's cursor, so under its lock."""
+    # ponytail: the twin of `triage/handoff.py`'s `_APPEAL_ENGAGED` report and
+    # appeal clauses, spelled twice because that one is a nomination scan and
+    # this a one-card read; if one changes, change the other.
+    cur.execute(
+        "SELECT NOT EXISTS(SELECT 1 FROM spine.reports"
+        " WHERE tenant_id = %(t)s AND card_id = %(c)s)"
+        " AND EXISTS(SELECT 1 FROM spine.appeals"
+        " WHERE tenant_id = %(t)s AND card_id = %(c)s"
+        " AND concerns ? 'uncovered_claim')",
         {"t": tenant_id, "c": card_id})
     return cur.fetchone()[0]
 
@@ -195,7 +230,14 @@ def record_contact_attempt(conn, *, tenant_id: str, card_id: str,
     (2026-10-11, J6, ruling 246: ~~"a card that is not wholly texted"~~ —
     a card that is neither wholly texted nor `web_unrendered` and open; a
     `web_unrendered` card younger than the clock is refused with the moment
-    it opens.)"""
+    it opens.)
+    (2026-11-04, bare-appeal-end, the hand's decision:
+    ~~"a person who TEXTED a danger word"~~ — or whose un-anchored appeal
+    held one; ~~"a card that is neither wholly texted nor `web_unrendered`
+    and open"~~ — a card that is none of those and not `bare_appeal`. A bare
+    card with no live hold is refused for its state. An unreachable person's
+    card stays live: attempts repeat and seal, and only a named human's
+    confirmation releases it.)"""
     if not has_visible_character(actor_ref):
         raise ValueError(
             "a contact attempt is a HUMAN act and carries the human's name "
@@ -214,7 +256,9 @@ def record_contact_attempt(conn, *, tenant_id: str, card_id: str,
                 raise LookupError(card_id)
             texted = sms_only(cur, tenant_id, card_id)
             web = None if texted else web_unrendered(cur, tenant_id, card_id)
-            if not texted and web is None:
+            bare = (not texted and web is None
+                    and bare_appeal(cur, tenant_id, card_id))
+            if not texted and web is None and not bare:
                 # ~~"a contact attempt is recorded here only for a card
                 # whose every report arrived by text, and this card holds no
                 # report, or holds one that did not"~~ — corrected
@@ -242,14 +286,22 @@ def record_contact_attempt(conn, *, tenant_id: str, card_id: str,
                 # confirmed: the render then stages only its seal, and the
                 # human's is the one recorded attempt. The last sentence now
                 # says only what holds on every rendered shape.)
+                # (2026-11-04, bare-appeal-end, the hand's decision: ~~"for two kinds of card"~~, ~~"The other is"~~
+                # and ~~"This card is neither: it holds no report, holds one
+                # from another channel, or its page showed a better door."~~
+                # — an appeal's bare card is the third kind, so "holds no
+                # report" alone is no longer why a card is refused. DRAFT —
+                # not seated, as above.)
                 raise ValueError(
-                    "A contact attempt is recorded here for two kinds of "
+                    "A contact attempt is recorded here for three kinds of "
                     "card. One is a card whose every report arrived by text. "
-                    "The other is a web report whose page never confirmed it "
-                    "showed a better door. This card is neither: it holds no "
-                    "report, holds one from another channel, or its page "
-                    "showed a better door. Once a page has shown a better "
-                    "door, no further attempt is recorded here.")
+                    "Another is a web report whose page never confirmed it "
+                    "showed a better door. The third is an appeal's card "
+                    "with no report behind it. This card is none of them. "
+                    "It holds no report and no appeal, or its report came "
+                    "from another channel. Or its page showed a better door. "
+                    "Once a page has shown a better door, no further "
+                    "attempt is recorded here.")
             state = row[0]
             if state not in ("engaged", "contact_attempted"):
                 raise ValueError(

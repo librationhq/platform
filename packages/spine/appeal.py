@@ -83,6 +83,9 @@ un-anchored.
         doors 5050 A6 and 5049 A2, pending his batch item 39: a second
         person's identical contest is never dropped and never answered by
         the first person's answer. One reviewable item is one card.
+        (2026-11-04, bare-appeal-end, the hand's decision:
+        ~~"on the card the first one birthed"~~ holds for calm words and a
+        live hold.)
     Anchored, the identity is the report's receipt. ~~so only the identity
     leg applies there~~ — doors 5063 and 5064, B1: a hit steps the identity
     leg aside, and `3c0e5dcb1` had confined the content leg to un-anchored
@@ -149,6 +152,43 @@ un-anchored.
     handoff's pass 1d (`triage/handoff.py`, `_APPEAL_ENGAGED`) as a manual
     obligation and pass 5 PAGES the on-call; what stays owed is its
     release by a named human's own confirmation, J-1.distress's lane.
+    (2026-11-04, bare-appeal-end, the hand's decision:
+    ~~"and no handoff can release it"~~ and ~~"what stays owed is its release
+    by a named human's own confirmation, J-1.distress's lane"~~: on any
+    danger word this appeal's reading holds, a named human's own attempt
+    (`triage/release.py::bare_appeal`) moves the card to `contact_attempted`
+    and the incumbent confirmation releases it. No render seals its
+    deflection, still. An anchored hit on a card whose hold ended stays as
+    this bullet says; an un-anchored one takes her own card (`_same_words`).
+    What stays owed, plainly. A card that stays the campus's has no terminal:
+    released, it stays at `received`, with no organ to move it, until a report
+    exists or his word gives it another end. The seat's `POST
+    /cards/{id}/not-campus` is the one exit, never automatic, and its name is
+    wrong for such a matter. An unreachable person's card stays live: attempts
+    repeat and seal, the hold stays `contact_attempted`, not-campus refuses,
+    no beat moves it, and only a named human's confirmation releases it. No
+    screen lists such a card: the queue reads reports, and `GET
+    /api/console/appeals` has no panel. Its page's row prints the card id, and
+    the holds row opens at `?card=` for that id. None of those acts answers
+    her appeal.)
+    (2026-11-05, bare-appeal-end:
+    the note above stands but for these. ~~"until a report exists or his word
+    gives it another end"~~: no route adds a report to such a card, so it stays
+    at `received` until his word gives it another end. ~~"an un-anchored one
+    takes her own card"~~: an un-anchored one takes her own card when the hold
+    had ended as `_same_words` read it; one that read the card before a
+    confirmation committed can still join it, as one that joined a moment
+    earlier does, and the same confirmation ends both. ~~"No screen lists such
+    a card"~~: on this note's date no screen lists such a card, and `GET
+    /api/console/emergency-handoffs` has no panel either. ~~"Its page's row
+    prints the card id"~~: its page's row prints the card id as text until the
+    page is acknowledged, and with no on-call contact there is no page and no
+    row. No screen offers the exit: `test_journey_2_operator_accepts.py`'s
+    `NO_SCREEN` holds not-campus, so a signed-in seat reaches it by the route
+    alone. On screen the card rests at `received`, released, and the holds
+    panel's calm line says nothing holds it open. An open `handoff_unconfirmed`
+    task makes not-campus refuse after the confirmation until the stale route
+    answers it.)
   * ANCHORED APPEALS NEED A RECEIPT ~~TOKEN~~ — since round 5b, MB-1's,
     which only an admitted web report on a fictional campus is handed — so
     a report that was given none — texted, queued past the cap, drained, or
@@ -271,7 +311,7 @@ def _named_human(cur, tenant_id, card_id) -> str | None:
     return row[0] if row else None
 
 
-def _same_words(cur, tenant_id, key, report_id=None):
+def _same_words(cur, tenant_id, key, report_id=None, hit=False):
     """THE CONTENT LEG, on 0011's short clock (door 5049's A5), and on ONE
     ANCHOR: the digest lives in `intake_meta.content_keys` under the
     namespace `appeal` (un-anchored) or `appeal:<report id>` (anchored) and
@@ -285,20 +325,30 @@ def _same_words(cur, tenant_id, key, report_id=None):
     None. The caller holds the campus's appeal lock (`record_content_key`
     requires the arrival path's lock). ponytail: a scan of the anchor's
     window of open appeals, stopped at the first match and reached only on
-    a repeat; a keyed index if a campus ever carries thousands."""
+    a repeat; a keyed index if a campus ever carries thousands.
+    (2026-11-04, the hand's decision, bare-appeal-end: an
+    un-anchored `hit` skips a card that holds no live overlay. A bare card can
+    end now, and joining one would give a frightened person the 911 reply
+    with no hold and no page; she falls through to her own engaged card, or
+    joins a later card whose hold is live. Calm words join as they did.)"""
     namespace = "appeal" if report_id is None else f"appeal:{report_id}"
     if damper.record_content_key(cur.connection, tenant_id=tenant_id,
                                  source_channel=namespace, key=key) < 2:
         return None
     cur.execute(
-        "SELECT appeal_id, card_id, routed_to, concerns FROM spine.appeals "
-        "WHERE tenant_id = %s AND state <> 'answered' "
-        "AND concerns->>'report_id' IS NOT DISTINCT FROM %s "
-        "AND created_at > now() - make_interval(secs => %s) "
-        "ORDER BY created_at, appeal_id",
+        "SELECT a.appeal_id, a.card_id, a.routed_to, a.concerns, c.overlay "
+        "FROM spine.appeals a JOIN spine.cards c "
+        "ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id "
+        "WHERE a.tenant_id = %s AND a.state <> 'answered' "
+        "AND a.concerns->>'report_id' IS NOT DISTINCT FROM %s "
+        "AND a.created_at > now() - make_interval(secs => %s) "
+        "ORDER BY a.created_at, a.appeal_id",
         (tenant_id, str(report_id) if report_id else None,
          APPEAL_BURST["window_seconds"]))
-    for appeal_id, card, held_by, concerns in cur.fetchall():
+    for appeal_id, card, held_by, concerns, overlay in cur.fetchall():
+        if (hit and report_id is None
+                and overlay not in ("engaged", "contact_attempted")):
+            continue
         said = concerns.get("uncovered_claim", concerns)
         parts = (said.get("description"), said.get("where"), said.get("when"))
         if content_key(" ".join(p for p in parts if p)) == key:
@@ -358,7 +408,7 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                 return {"appeal_id": str(held[0]), "card_id": str(held[1]),
                         "report_id": held[3], "held_by": held[2],
                         "collapsed": True}
-        same = _same_words(cur, tenant_id, key, report_id)
+        same = _same_words(cur, tenant_id, key, report_id, hit)
         if same is not None and report_id is not None:
             # THE SAME RECEIPT, the same words, inside the burst (doors 5063
             # and 5064, B1): a hit steps the identity leg aside, never this
@@ -370,7 +420,11 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             # ANOTHER person, the same words (the hand's interim on doors
             # 5050 A6 and 5049 A2; his batch item 39 pending): her own
             # appeal, joined to the card the first one birthed — never
-            # dropped, and no second card
+            # dropped, and no second card (2026-11-04, bare-appeal-end: a
+            # hit never lands here on a card whose hold ended; `_same_words`)
+            # (2026-11-05: ~~"a hit never lands here on a
+            # card whose hold ended"~~: one that read the card before a
+            # confirmation committed can.)
             card_id = same[1]
             concerns = {"uncovered_claim": {"description": words,
                                             "where": where, "when": when}}
