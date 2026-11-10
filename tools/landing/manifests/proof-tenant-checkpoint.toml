@@ -60,7 +60,7 @@ what = "the entry's number, generated when the unit is merged"
 [records]
 door_tag = "PROOF-TENANT-CHECKPOINT"
 globs = ["exchange/session-2026-10-11-claude/*-PROOF-TENANT-CHECKPOINT-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-PROOF-TENANT-CHECKPOINT-prep-8084-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-PROOF-TENANT-CHECKPOINT-prep-r2-8100-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-PROOF-TENANT-CHECKPOINT-7627-report.md", sha256 = "ff39adb9cb9646ffb9060891b028ba6fdb675c4caf9d50c1de1674f5f525ff78"},
   {path = "exchange/session-2026-10-11-claude/DOOR-PROOF-TENANT-CHECKPOINT-precheck-r2-7632.md", sha256 = "f71062ac93f69773744a82c1da110b5f688df649a503c1c00e574f4107804814", last = "REFUSED"},
@@ -79,6 +79,7 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-PROOF-TENANT-CHECKPOINT-precheck-r7-7656.md", sha256 = "e0aa70dd2337a0d8434b5ae553b74a1a28ec031f28eb71f1314806803b59336d", last = "REFUSED"},
   {path = "exchange/session-2026-10-11-claude/DOOR-PROOF-TENANT-CHECKPOINT-ordinary-r7-7657.md", sha256 = "abb53f8db3ab8b06d20131c852884539a7335d14789b3cb6feef0d0d00643fe2", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-PROOF-TENANT-CHECKPOINT-bypass-round7-7658.md", sha256 = "547f59f55e0c13b04ea801d8e5d82dcfea9f65fcbdeed98286516e07d8299ff2", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-PROOF-TENANT-CHECKPOINT-prep-8084-report.md", sha256 = "66d7a0ef74c5702fc830918685d1dea40de25b534825d69232111fcd49984516"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/M-PROOF-TENANT-CHECKPOINT-7625-report.md", why = "one stretch of its words matches the founder's rulings under the screen"},
