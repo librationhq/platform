@@ -20,9 +20,9 @@
 [unit]
 id = "RECORDS-PARTS"
 title = "the landing engine's records form gains a joint part: one records pull request carrying the owed reports of several landed units, under the engine's joint limit, each report at its pin and in its own unit's record"
-branch = "claude/records-parts-7291"
+branch = "claude/records-parts-8036"
 tip = "self"
-base = "2f2f1ef9f1f56589470fb041146738baefaf373d"
+base = "d8cb12a7d76a47a5f94ee14ed3082e9d806d3657"
 rulings = "64 278 279 286 290"
 
 [deps]
@@ -79,9 +79,24 @@ what = "records pull requests split by size for the CI door, the limit a joint p
 [records]
 door_tag = "RECORDS-PARTS"
 globs = ["exchange/session-2026-10-11-claude/*-RECORDS-PARTS-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-RECORDS-PARTS-7291-report.md", sha256 = "at-dry" }
-lane = []
-not_carried = []
+final_maker = { path = "exchange/session-2026-10-11-claude/M-RECORDS-PARTS-prep-8036-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/M-RECORDS-PARTS-7272-report.md", sha256 = "e4ec940232a693b86297625442c62e04679820b23ce86a9fbe83429ef65127f4"},
+  {path = "exchange/session-2026-10-11-claude/M-RECORDS-PARTS-7291-report.md", sha256 = "c8964fb8d13305effae99e5a58cfc0e72ed1238ea094dc4f059abacfba964650"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RECORDS-PARTS-precheck-7263.md", sha256 = "b774ffd156f25cb0a3f61e6cd4a77d7b7974bd380f7d496ec3012b18f14c4285", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RECORDS-PARTS-ordinary-7267.md", sha256 = "c870ef080041bb9e0fddf41d5e22cae24b855a097afa4e0f1722c1f46b8374e1", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RECORDS-PARTS-bypass-7268.md", sha256 = "7905bdcb88622c7d532ec2392f71c42256fc15f40849cc4dfd8da829f2915703", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RECORDS-PARTS-precheck-r2-7281.md", sha256 = "5d940ee79f2c4fd0d0aefb835c16939b4c1a01018fb84253cc2cbc5bc2fc60d3", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RECORDS-PARTS-bypass-r2-7285.md", sha256 = "3c5d340886ce46eeffe7343cc9d29a48a6ae693e71a1b70930fd661f6e0819df", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RECORDS-PARTS-ordinary-r2-7284.md", sha256 = "61d505c7889d53306c32e42bd4321b7c43ab58482191eaf23c791f69518d91bb", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RECORDS-PARTS-precheck-r3-7299.md", sha256 = "1db1d705075857825cd858ff82f8ffe338076de21a980cfeec649e2ce8ca3006", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RECORDS-PARTS-precheck-r4-8015.md", sha256 = "9147c83483099b3cfa8de2923929f6c31e59b4cafab33bb2bdaa04f154c5784d", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RECORDS-PARTS-ordinary-r3-8028.md", sha256 = "5a35854d74c367e3b631df961101bd6cc597525fa35bd574c5c9f5415736da4d", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RECORDS-PARTS-bypass-r3-8029.md", sha256 = "6ac0494525fd71c60b1c46c83b70a045e7ff257a6514834dbb5927e15b52192c", last = "REFUSED"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/M-RECORDS-PARTS-7255-report.md", why = "which ends with the status line COMPLETE, and read at this unit's base the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
+]
 
 [substance]
 what_it_is = '''
