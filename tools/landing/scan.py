@@ -13,15 +13,15 @@ and the message of every commit in the range.
 
 The classes: a walled path (`WALLED`); person data (the base's `packages/spine/pii.py`, `non_fictional_pii`); the home
 path and the account name (`carry.home` and `carry.account`, and the same two read from the password database for the
-user the process runs as); hold-close and vault names (`HOLD`); key and secret shapes (`KEYS`). Three more refuse with no
+user the process runs as); hold-close and vault names (`HOLD`); key and secret shapes (`KEYS`). Two more refuse with no
 override, as a walled path does: a path holding a control character (a code below 32, or 127), and an entry that does
-not resolve to a blob in the repository (a missing object, or a gitlink, mode 160000), each read at the commit that
+not resolve to a blob in the repository (a missing object, or a gitlink, mode 160000), each read in the listing that
 names it.
 
 The report holds kinds, object ids, paths that match no rule and line numbers, never a matched span. A path that matches
-a rule or holds a control character is named by its object id, or, where it has none, by its commit's ordinal in the
-range and its own ordinal in that commit's listing; the probe is named only as `probe`, so the report is the same for
-every probe of one tree and message. Its first five lines stand at fixed positions: the push set, `walled paths: N`,
+a rule or holds a control character is named by its object id, or, where it has none, by its listing (`commit k`, the
+k-th commit `git rev-list` prints, or `net`) and its ordinal there; the probe is named only as `probe`, so the report is
+the same for every probe of one tree and message. Its first five lines stand at fixed positions: the push set, `walled paths: N`,
 `hits by class: …`, `control-character paths: N`, `unresolved entries: N`. The exit status is 0 when nothing is found,
 10 when only hits are, and 11 when a walled path, a control-character path or an unresolved entry is.
 """
