@@ -77,7 +77,7 @@ from packages.spine.notify.confession import (
 from packages.spine.notify.correction import correction_holds, issue_correction
 from packages.spine.notify.draft import assess_and_draft
 from packages.spine.notify.freeze import set_freeze
-from packages.spine.notify.lifecycle import resolve_notice
+from packages.spine.notify.lifecycle import expire_notice, resolve_notice
 from packages.spine.notify.restore_reach import (
     derive_unreached, open_restore_reach_tasks, resolve_restore_reach_task)
 from packages.spine.notify.send import (
@@ -830,10 +830,12 @@ class ConfessionToldFirst(unittest.TestCase):
             self.assertEqual(cur.fetchall(), [("human", NAMED)])
         return card, notice, cnotice, marker
 
-    def _reopened_confession(self, people, expiry=EXPIRY, ordinary=None):
+    def _reopened_confession(self, people, expiry=EXPIRY, ordinary=None,
+                             strand=False):
         """W7's road up to the confession's authorization: `people` maps
         each harmed ref to (sms, email), `ordinary` is the seam the guidance
-        flew on. Armed, not flown; a witnessed operator is signed in."""
+        flew on. Armed, not flown; a witnessed operator is signed in. With
+        `strand`, the arming is broken as `_stranded` breaks it."""
         marker = f"hr2-record-{uuid.uuid4().hex}"
         for ref, (sms, email) in people.items():
             self._member(ref, sms=sms, email=email)
@@ -885,10 +887,44 @@ class ConfessionToldFirst(unittest.TestCase):
             # W20b counts its expiry from here, just before the act, so a
             # slow fixture cannot use the seconds up first
             expiry = datetime.now(timezone.utc) + expiry
+        if strand:
+            return card, notice, self._stranded(card, event, expiry), marker
         cnotice = str(authorize_confession_send(
             self.conn, tenant_id=T, card_id=card, correction_event_id=event,
             expiry=expiry))
         return card, notice, cnotice, marker
+
+    def _stranded(self, card, event, expiry):
+        """The arming broken after the approval, as
+        `test_confession.py::_a_stranded_orphan` breaks it: a trigger on
+        §5.7's rail raises, so the approval commits and the arming does not;
+        the trigger is dropped whatever the call does. Returns the one
+        notice carrying `event`."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "CREATE FUNCTION spine.strand_told_first() RETURNS trigger "
+                "LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION "
+                "'the arming failed (fixture)'; END $$")
+            cur.execute(
+                "CREATE TRIGGER strand_told_first BEFORE INSERT ON "
+                "spine.outbox FOR EACH ROW "
+                "WHEN (NEW.side_effect_type = 'notice.dispatch') "
+                "EXECUTE FUNCTION spine.strand_told_first()")
+        try:
+            with self.assertRaises(psycopg.errors.RaiseException):
+                authorize_confession_send(
+                    self.conn, tenant_id=T, card_id=card,
+                    correction_event_id=event, expiry=expiry)
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("DROP TRIGGER strand_told_first ON spine.outbox")
+                cur.execute("DROP FUNCTION spine.strand_told_first()")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT notice_id::text FROM spine.notices WHERE "
+                        "tenant_id=%s AND card_id=%s AND "
+                        "correction_event_id=%s", (T, card, event))
+            (orphan,) = [n for (n,) in cur.fetchall()]
+        return orphan
 
     def _words(self, notice):
         with self.conn.cursor() as cur:
@@ -1702,20 +1738,35 @@ class ConfessionToldFirst(unittest.TestCase):
                             [("awaiting_confession", 1)])
         self._served_end(cnotice)
 
-    def _recalled(self, cnotice):
+    def _rail(self, notice):
+        """How many rail items (`spine.outbox` rows) name `notice`."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.outbox WHERE "
+                        "tenant_id=%s AND payload_ref->>'notice_id'=%s",
+                        (T, notice))
+            return cur.fetchone()[0]
+
+    def _recalled(self, cnotice, armed=True):
         """A named human recalls an armed, unflown confession through the
-        served route (`withdraw_approved`); its rail item stays."""
+        served route (`withdraw_approved`); its rail item stays. With
+        `armed` false the confession is a stranded one: it reads
+        `withdrawn` and has no rail item."""
         r = self.client.post(f"/api/console/notices/{cnotice}/withdraw",
                              json={"reason": "recalled before it flew"})
         self.assertEqual(r.status_code, 200, r.text)
-        self._armed(cnotice)
+        if armed:
+            self._armed(cnotice)
+        else:
+            self.assertEqual((r.json()["state"], self._rail(cnotice)),
+                             ("withdrawn", 0))
         fold_staging(self.conn, tenant_id=T)
 
-    def _confessed_again(self, card, cnotice, phone):
+    def _confessed_again(self, card, cnotice, phone, served=False):
         """F18's end: the same correction confessed again flies once on a
         real beat, a named human ends it, and the card returns. `wire`
         counts every SMS a beat sends, so the recalled notice's rail item,
-        driven by those beats, is counted too."""
+        driven by those beats, is counted too. With `served`, the witnessed
+        operator confesses it again through the served confession route."""
         wire = Wire()
         self._beat(adapter=wire)
         self.assertEqual(self._legs(cnotice), [],
@@ -1728,7 +1779,14 @@ class ConfessionToldFirst(unittest.TestCase):
             (event,) = [e for (e,) in cur.fetchall()]
         self.assertEqual(self._held_as(card, cnotice),
                          [("awaiting_confession", 1)])
-        again = self._confess(card, event)
+        if served:
+            r = self.client.post(f"/api/console/cards/{card}/confessions",
+                                 json={"correction_event_id": event,
+                                       "expiry": EXPIRY.isoformat()})
+            self.assertEqual(r.status_code, 200, r.text)
+            again = str(r.json()["notice_id"])
+        else:
+            again = self._confess(card, event)
         self.assertNotEqual(again, cnotice)
         self._beat(adapter=wire)
         self.assertEqual(self._shape(again), [("sms", "gateway_accepted", 1)])
@@ -1789,6 +1847,33 @@ class ConfessionToldFirst(unittest.TestCase):
         self._recalled(cnotice)
         self._confessed_again(card, cnotice, phone)
 
+    def test_w20c_an_UNARMED_recalled_orphan_does_not_hold_its_correction(
+            self):
+        """The prior is `withdrawn` and unarmed. The confession's arming
+        breaks after its approval (`_stranded`), leaving it `approved` with
+        no expiry, no rail item and no delivery row. A named human recalls
+        it through the served withdraw; a real beat dispatches nothing for
+        it and the correction holds `awaiting_confession`; the witnessed
+        operator confesses the same correction again through the served
+        confession route (200, a new notice); a real beat flies it once, a
+        named human ends it through the served route, it reads told first,
+        the card's one law holds nothing, and a real beat returns the card.
+        The harmed person's phone has one text. Seated: W7's two rows and
+        the trigger."""
+        (u,) = self._people("orphan-recalled")
+        phone = _phone(0)
+        card, _notice, orphan, _m = self._reopened_confession(
+            {u: (phone, None)}, strand=True)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state, expiry FROM spine.notices WHERE "
+                        "tenant_id=%s AND notice_id=%s", (T, orphan))
+            self.assertEqual(cur.fetchone(), ("approved", None),
+                             "the broken arming did not leave the strand")
+        self.assertEqual((self._rail(orphan), self._legs(orphan)), (0, []),
+                         "the stranded confession was armed or flown")
+        self._recalled(orphan, armed=False)
+        self._confessed_again(card, orphan, phone, served=True)
+
     def test_w21_every_REAL_prior_arm_still_refuses_the_same_correction(
             self):
         """F18's other half: the guard still refuses a second arming of a
@@ -1825,6 +1910,46 @@ class ConfessionToldFirst(unittest.TestCase):
                 self.assertIn("ALREADY been confessed", said)
                 self.assertIn(f"{cnotice} ({state})", said)
         self.assertEqual(good.sent, [phone])
+
+    def test_w21b_an_EXPIRED_prior_still_refuses_the_same_correction(self):
+        """The prior is `expired` and armed. The confession flies on the
+        real send path and is `notice_active`; a named human's
+        `expire_notice` ends it (the end the expiry sweeper also takes). A
+        second arming of the same correction by a direct call is refused
+        with its own words, naming the prior and `expired`, and leaves one
+        notice carrying the correction; a real beat after it sends nothing
+        more, so the harmed person's phone has one text."""
+        (p,) = self._people("expired-prior")
+        phone = _phone(5)  # W1 STOPs `_phone(2)`; the count below needs a send
+        card, _notice, event, cnotice = self._a_confession({p: (phone, None)})
+
+        def state():
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT state FROM spine.notices WHERE "
+                            "tenant_id=%s AND notice_id=%s", (T, cnotice))
+                return cur.fetchone()[0]
+
+        wire = Wire()
+        self._fly(cnotice, wire)
+        self.assertEqual((state(), self._shape(cnotice)),
+                         ("notice_active", [("sms", "gateway_accepted", 1)]))
+        expire_notice(self.conn, tenant_id=T, notice_id=cnotice,
+                      actor_ref=NAMED, reason="the confession's window ended")
+        self.assertEqual(state(), "expired")
+        with self.assertRaises(ValueError) as caught:
+            self._confess(card, event)
+        said = str(caught.exception)
+        self.assertIn("ALREADY been confessed", said)
+        self.assertIn(f"{cnotice} (expired)", said)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.notices WHERE "
+                        "tenant_id=%s AND card_id=%s AND "
+                        "correction_event_id=%s", (T, card, event))
+            self.assertEqual(cur.fetchone()[0], 1,
+                             "the refused arming left a second confession")
+        self._beat(adapter=wire)
+        self.assertEqual(wire.sent.count(phone), 1,
+                         "the harmed person was told twice")
 
 
 class TheFenceRuleAlone(unittest.TestCase):
