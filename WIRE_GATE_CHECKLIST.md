@@ -265,8 +265,8 @@ The line numbers in 4a–4f are of commit `51288eb0f6697747e0b863a98fdacf76293cf
   the un-anchored route joins a matching card with no engage
   (`appeal.py:369-377`). The head of the unit bare-appeal-end,
   `3a0ef8e5403b68226cac2b2a8f5e1fc6569ba84b`, leaves open the anchored
-  route, a witness that drives the never-held zero-width seed, and the
-  race at confirmation.
+  route, a witness driving a zero-width seed on a card no hold engaged,
+  and the race at confirmation.
   *Reports:* `INV-GO-LIVE-GATE-DOCS-8083.md` §2 item 5 and its A4 and A5,
   which narrow the reading of `INV-GO-LIVE-GATE-DOCS-8082.md` item 5.
 - [ ] **4f · The emergency-handoff organ must run on a campus that is not
