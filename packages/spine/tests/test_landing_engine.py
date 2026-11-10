@@ -3101,8 +3101,9 @@ class LandingEngine(unittest.TestCase):
         self.setUp(src="signed")
         self.m1 = self.fx.main
 
-    def carry(self, m=None, m1=None):
-        return self.engine("carry", m, extra=["--signed", str(self.root / "signed"), "--signed-main", m1 or self.m1])
+    def carry(self, m=None, m1=None, today=TODAY):
+        return self.engine("carry", m, today=today,
+                           extra=["--signed", str(self.root / "signed"), "--signed-main", m1 or self.m1])
 
     def carry_after(self, *moves):
         """The signed fixture, then main moves by each (path, text) as one commit, then `carry`."""
@@ -3137,12 +3138,17 @@ class LandingEngine(unittest.TestCase):
                 res[:] = [(1, f"the {stage} state raised while it was built")]
                 t.setUp(src="signed", dst=cls.tmp / stage)
                 t.m1 = t.fx.main
-                for rel, text in (("notes/elsewhere.md", "A note main adds.\n"), t.green_land_sh()):
-                    t.main_moves(rel, text)
-                res[:] = [t.carry()]
-                if stage == "ran" and res[0][0] == 0:
+                today = TODAY
+                if stage.startswith("dated"):        # one main: the land.sh stub is on it when the door signs
+                    t.resign(main_first=[t.green_land_sh()])
+                    today = NEXT
+                else:
+                    for rel, text in (("notes/elsewhere.md", "A note main adds.\n"), t.green_land_sh()):
+                        t.main_moves(rel, text)
+                res[:] = [t.carry(today=today)]
+                if stage.endswith("ran") and res[0][0] == 0:
                     with t.real_origin()[0], t.real_origin_prs():
-                        res.append(t.engine("run"))
+                        res.append(t.engine("run", today=today))
         return getattr(cls, f"_{stage}")
 
     def from_state(self, stage):
@@ -3150,17 +3156,17 @@ class LandingEngine(unittest.TestCase):
         for rc, out in res:
             self.assertEqual(rc, 0, out[-900:])
         self.setUp(src=stage)
-        self.m1 = self.fx.main
+        self.m1 = git(self.clone, "rev-parse", "HEAD") if stage.startswith("dated") else self.fx.main
         return [out for _, out in res]
 
     def carried_run(self):
         return self.from_state("ran")
 
-    def gate_passes(self):
+    def gate_passes(self, today=TODAY):
         names = gate.check_run_names(self.clone)
         with self.host("/bin/zsh\n"), self.real_origin()[0], self.real_origin_prs(), \
                 mock.patch.object(gate, "check_runs", lambda d, pr: {n: "completed|success" for n in names}):
-            return self.engine("gate")
+            return self.engine("gate", today=today)
 
     def test_carry_a_disjoint_landing_carries_and_run_and_gate_accept_it(self):
         out, run_out = self.carried_run()
@@ -3216,9 +3222,10 @@ class LandingEngine(unittest.TestCase):
         """A unit on its own tip (the fixture's tip and `files`), on a main that first gains `main_first`; dried on that
         main with no signing door named, its package moved to `signed/` and quoted by the banner door's report."""
         self.carry_setup()
-        for rel, text in main_first:
-            self.main_moves(rel, text)
-        self.m1 = git(self.clone, "rev-parse", "HEAD")
+        self.resign(files, main_first)
+
+    def variant(self, files):
+        """The unit moved to its own tip: the fixture's tip and `files`."""
         git(self.clone, "checkout", "-q", "-b", "claude/fx1-variant", self.fx.tip)
         for rel, text in files:
             put(self.clone, rel, text)
@@ -3226,6 +3233,15 @@ class LandingEngine(unittest.TestCase):
         git(self.clone, "commit", "-q", "-m", "FX-1: a variant of the unit")
         self.m["unit"].update(tip=git(self.clone, "rev-parse", "HEAD"), branch="claude/fx1-variant")
         git(self.clone, "checkout", "-q", "main")
+
+    def resign(self, files=(), main_first=()):
+        """Main gains `main_first`, the unit moves to `files` when it names any, and the unit is signed again on that
+        main: dried with no signing door named, its package moved to `signed/` and quoted by the banner door's report."""
+        for rel, text in main_first:
+            self.main_moves(rel, text)
+        self.m1 = git(self.clone, "rev-parse", "HEAD")
+        if files:
+            self.variant(files)
         m = json.loads(json.dumps(self.m))
         del m["records"]["signing_door"]
         door = self.root / "hand/exchange/session/DOOR-FX1-banner-5003.md"
@@ -3328,10 +3344,125 @@ class LandingEngine(unittest.TestCase):
         self.overlaps("SHARD-DEAL", "packages/spine/tests/test_elsewhere.py",
                       ("packages/spine/tests/test_elsewhere.py", "import unittest\n"))
 
-    def test_carry_a_landing_beside_a_tree_walking_unit_test_is_overlap_tree_walk(self):
-        self.overlaps("TREE-WALK", "notes/elsewhere.md",
-                      ("packages/spine/tests/test_walks.py", 'import os\nUNIT = "packages/spine/unit.py"\nos.walk(".")\n'),
-                      ("notes/elsewhere.md", "A note main adds.\n"))
+    WALKER = 'import os\nUNIT = "packages/spine/unit.py"\nos.walk(".")\n'
+
+    def proof_json(self):
+        return json.loads((self.root / "out/carry/PROOF.json").read_text())
+
+    def test_carry_a_landing_adding_a_file_a_unit_walker_reads_carries_and_delegates_the_walker(self):
+        self.signed_variant([("packages/spine/tests/test_walks.py", self.WALKER)])
+        self.main_moves("notes/elsewhere.md", "A note main adds.\n")
+        rc, out = self.carry()
+        self.assertEqual(rc, 0, out[-900:])
+        w = self.proof_json()["tree_walkers"]
+        self.assertIn({"path": "packages/spine/tests/test_walks.py", "unit_test": True}, w["delegated"])
+        from tools.landing import proof
+        self.assertEqual(w["decided_by"], proof.DELEGATED)
+
+    def test_carry_lists_a_walker_found_by_git_ls_tree(self):
+        self.carry_setup()
+        self.resign(main_first=[("packages/spine/tests/test_lists.py",
+                                 'import subprocess\nsubprocess.run(["git", "ls-tree", "-r", "HEAD"])\n')])
+        self.main_moves("notes/elsewhere.md", "A note main adds.\n")
+        rc, out = self.carry()
+        self.assertEqual(rc, 0, out[-900:])
+        self.assertIn({"path": "packages/spine/tests/test_lists.py", "unit_test": False},
+                      self.proof_json()["tree_walkers"]["delegated"])
+
+    def test_carry_a_landing_changing_a_walker_that_is_a_unit_test_is_overlap_unit_test(self):
+        self.carry_setup()
+        self.resign(main_first=[("packages/spine/tests/test_walks.py", self.WALKER)])
+        self.main_moves("packages/spine/tests/test_walks.py", self.WALKER + "os.walk(\"packages\")\n")
+        rc, out = self.carry()
+        self.assertEqual(rc, 3, out[-900:])
+        self.assertIn("packages/spine/tests/test_walks.py (UNIT-TEST)", out)
+
+    def test_carry_a_landing_beside_a_unit_walker_ci_does_not_run_is_overlap_tree_walk(self):
+        self.signed_variant([("tools/test_walks.py", self.WALKER)])
+        self.main_moves("notes/elsewhere.md", "A note main adds.\n")
+        rc, out = self.carry()
+        self.assertEqual(rc, 3, out[-900:])
+        self.assertIn("notes/elsewhere.md (TREE-WALK)", out)
+        self.assertIn({"path": "tools/test_walks.py", "unit_test": True}, self.proof_json()["tree_walkers"]["not_run_by_ci"])
+
+    # ---- one main, the date moved: the date and what it derives are the only difference -----------------
+    def test_carry_on_one_main_with_the_date_moved_carries_and_run_and_gate_accept_it(self):
+        out, run_out = self.from_state("dated-ran")
+        self.assertTrue(any(ln.startswith("CARRIES ") for ln in out.split("\n")), out[-900:])
+        p = self.proof_json()
+        self.assertEqual((p["verdict"], p["landed"], p["signed"]["main"], p["main"]), ("CARRIES", [], self.m1, self.m1))
+        self.assertEqual((p["signed"]["date"], p["texts"]["fields"]), (TODAY, ["today"]))
+        self.assertTrue(p["texts"]["differ"] and all("today" in v for v in p["texts"]["differ"].values()), p["texts"])
+        self.assertIn("READY", run_out)
+        rc, gout = self.gate_passes(today=NEXT)
+        self.assertEqual(rc, 0, gout[-900:])
+        self.assertIn("signer: exchange/session/DOOR-FX1-banner-5003.md", gout)
+
+    def test_carry_on_one_main_and_one_date_refuses_nothing_to_carry(self):
+        self.carry_setup()
+        self.refuses("carry", "nothing to carry", extra=["--signed", str(self.root / "signed"), "--signed-main", self.m1])
+
+    def test_carry_on_one_main_with_the_date_moved_and_a_hand_character_changed_refuses_class_hand(self):
+        self.carry_setup()
+        s = self.root / "signed"
+        for name in ("land-msg.txt", "banner.txt"):
+            (s / name).write_text((s / name).read_text().replace("The fold flips", "The fold flipz"))
+        pkg = cli.package_digest({p.name: p.read_text() for p in s.iterdir() if p.is_file() and p.name != "DRY-STAMP.json"})
+        (s / "DRY-STAMP.json").write_text(json.dumps({**json.loads((s / "DRY-STAMP.json").read_text()), "package": pkg}))
+        door = self.root / "hand/exchange/session/DOOR-FX1-banner-5003.md"
+        door.write_text(re.sub(r"PACKAGE \w+", f"PACKAGE {pkg}", door.read_text()))
+        self.refuses("carry", "class HAND", today=NEXT, extra=["--signed", str(s), "--signed-main", self.m1])
+
+    # ---- the every-landing paths: each branch the dry lets through ------------------------------------------
+    def test_carry_a_landing_rewriting_register_bytes_main_appended_after_the_merge_base_is_overlap_every_landing(self):
+        r = git(self.clone, "show", "HEAD:exchange/CHECKER_CHANGES.md") + "\n"
+        p = self.overlaps("EVERY-LANDING", "exchange/CHECKER_CHANGES.md", (
+            "exchange/CHECKER_CHANGES.md", r.replace("another unit's entry", "another unit's entry, rewritten")))
+        self.assertIn("NOT shown", p["every_landing"]["exchange/CHECKER_CHANGES.md"])
+
+    def test_carry_a_landing_regenerating_the_unit_s_map_carries_by_its_row(self):
+        self.carry_setup()
+        put(self.clone, "packages/spine/third.py", "THIRD = 1\n")
+        self.fx.regen(self.clone)
+        self.main_moves("packages/spine/third.py", "THIRD = 1\n")
+        rc, out = self.carry()
+        self.assertEqual(rc, 0, out[-900:])
+        self.assertIn("ARCHITECTURE_MAP.md", self.proof_json()["landed"])
+        self.assertTrue(self.proof_json()["every_landing"]["ARCHITECTURE_MAP.md"].startswith("regenerate-map"))
+
+    def test_carry_a_landing_changing_then_restoring_a_path_the_unit_changes_with_no_row_is_overlap_every_landing(self):
+        cat = "tools/landing/CATALOGUE_MAP.md"
+        self.signed_variant([(cat, "# The unit's catalogue\n")])
+        kept = (self.clone / cat).read_text() if (self.clone / cat).is_file() else None
+        self.main_moves(cat, "# Main's catalogue\n")
+        if kept is None:
+            git(self.clone, "rm", "-q", cat)
+            git(self.clone, "commit", "-q", "-m", "main moves back")
+            git(self.clone, "push", "-q", str(self.root / "remote.git"), "main")
+        else:
+            self.main_moves(cat, kept, msg="main moves back")
+        self.assertEqual(git(self.clone, "diff", "--name-only", self.m1, "HEAD"), "")
+        p = self.overlaps_now("EVERY-LANDING", cat)
+        self.assertEqual(p["every_landing"][cat], "no row: no property shown")
+
+    def overlaps_now(self, cls_, path):
+        rc, out = self.carry()
+        self.assertEqual(rc, 3, out[-900:])
+        self.assertIn(f"{path} ({cls_})", next(ln for ln in out.split("\n") if ln.startswith("OVERLAP ")))
+        return self.proof_json()
+
+    def test_carry_a_unit_changing_fix_plan_or_the_log_or_rewriting_its_register_refuses_at_the_dry(self):
+        """The proof keeps no branch for these: the dry refuses each first (write.py's residue, merge.py's append)."""
+        for rel, edit, fragment in (
+                ("fix_plan.md", lambda t: t + "A line the unit adds.\n", "extra ['MM fix_plan.md']"),
+                ("session/HANDOFF_LOG.md", lambda t: t + "A line the unit adds.\n", "extra ['MM session/HANDOFF_LOG.md']"),
+                ("exchange/CHECKER_CHANGES.md", lambda t: t.replace("## 1 · 2026-09-01 — the first", "## 1 · rewritten"),
+                 "the merge base's file is not a byte-prefix of the tip's")):
+            with self.subTest(path=rel):
+                self.setUp(src="signed")
+                text = git(self.clone, "show", f"{self.fx.tip}:{rel}") + "\n"
+                self.variant([(rel, edit(text))])
+                self.refuses("dry", fragment)
 
     def test_carry_a_landing_binding_a_unit_path_in_the_contract_is_overlap_stranger_key(self):
         rulings = git(self.clone, "show", "HEAD:exchange/RULINGS_2026-10-14.md") + "\n"     # the contract's ruling, headed
@@ -3349,8 +3480,12 @@ class LandingEngine(unittest.TestCase):
                      extra=["--signed", str(self.root / "signed"), "--signed-main", self.m1])
 
 
+NEXT = "2026-10-15"                   # the fixture's day after TODAY: one main, the date moved
+
+
 def _forged(case, verb):
-    """A proof edited by hand, or made for another unit, tip or pair of mains, is accepted by neither run nor gate."""
+    """A proof edited by hand, or made for another unit, tip, pair of mains or signed date, is accepted by neither run
+    nor gate."""
     def edit(p, t):
         if case == "edited":
             p["texts"]["fields"] = []
@@ -3358,27 +3493,30 @@ def _forged(case, verb):
             p["unit"] = "FX-2"
         elif case == "tip":
             p["tip"] = t.fx.noentry_tip
+        elif case == "date":
+            p["signed"]["date"] = "2026-10-13"
         else:
             p["signed"]["main"], p["main"] = t.fx.base, t.m1
         return p
 
     def test(self):
-        self.from_state("carried" if verb == "run" else "ran")
+        dated, today = ("dated-", NEXT) if case == "date" else ("", TODAY)
+        self.from_state(dated + ("carried" if verb == "run" else "ran"))
         f = self.root / "out/carry/PROOF.json"
         f.write_text(json.dumps(edit(json.loads(f.read_text()), self), sort_keys=True, indent=1) + "\n")
         if verb == "run":
             with self.real_origin()[0], self.real_origin_prs():
-                self.refuses("run", "the carry proof in --out")
+                self.refuses("run", "the carry proof in --out", today=today)
         else:
             names = gate.check_run_names(self.clone)
             with self.host("/bin/zsh\n"), self.real_origin()[0], self.real_origin_prs(), \
                     mock.patch.object(gate, "check_runs", lambda d, pr: {n: "completed|success" for n in names}):
-                self.refuses("gate", "the carry proof in --out")
+                self.refuses("gate", "the carry proof in --out", today=today)
     test.__doc__ = _forged.__doc__
     return test
 
 
-for _case in ("edited", "unit", "tip", "mains"):
+for _case in ("edited", "unit", "tip", "mains", "date"):
     for _verb in ("run", "gate"):
         setattr(LandingEngine, f"test_carry_a_proof_{_case}_is_not_accepted_by_{_verb}", _forged(_case, _verb))
 

@@ -7,7 +7,7 @@
 
 [unit]
 id = "CARRY-1"
-title = "the landing engine proves or refuses that a signing door's reading of a unit's package on one base holds on a later one, and its run and gate accept such a signature only by recomputing that proof"
+title = "the landing engine proves or refuses that a signing door's reading of a unit's package on one base holds on a later base or a later date, and its run and gate accept such a signature only by recomputing that proof"
 branch = "claude/carry-1-8081"
 tip = "self"
 base = "51288eb0f6697747e0b863a98fdacf76293cf41c"
@@ -26,11 +26,12 @@ clean_ok = true
 [records]
 door_tag = "CARRY-1"
 globs = ["exchange/session-2026-10-11-claude/*-CARRY-1-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-CARRY-1-8081-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-CARRY-1-8109-report.md", sha256 = "at-dry" }
 
 [substance]
 what_it_is = '''
-A new verb, carry, dries the unit on the present base and then proves or refuses that the package a signing door read on an earlier base holds there: the earlier package is recomputed from its files and must be the one that door's report quotes; the tip and the manifest digest must be the ones those texts name; the engine regenerates the earlier texts itself and requires them byte-equal; every path the landings between the two bases changed is classed against the unit's paths, its test modules, the shared test inputs, its import closure and the paths every landing touches.
+A new verb, carry, dries the unit on the present base and then proves or refuses that the package a signing door read on an earlier base, or on this base on an earlier date, holds there: the earlier package is recomputed from its files and must be the one that door's report quotes; the tip and the manifest digest must be the ones those texts name; the engine regenerates the earlier texts itself and requires them byte-equal; every path the landings between the two bases changed is classed against the unit's paths, its test modules, the shared test inputs, its import closure and the paths every landing touches; the test modules that list the tree are named, and those the continuous integration oracle runs are left to its run on the landing's pull request.
+On one base, only an earlier date carries, and each text that differs is attributed to the date.
 It prints CARRIES with the proof's digest, OVERLAP with each path and its class, or REFUSE with the reason, and writes the proof as a file.
 The run and the gate accept a signature read on the earlier base only by recomputing that proof and finding it byte-equal with the verdict CARRIES; such a landing's message names the report, both bases and the proof's digest.
 '''

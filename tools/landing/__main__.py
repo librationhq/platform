@@ -12,9 +12,9 @@ gate     the hold (another gate's oracle, Docker), scripts/land.sh in the foregr
          hand merges the pull request.
 records  after the code PR merged: records-lane part K built in <clone>, its message to --out.
 carry    the dry on this main, then the proof (tools/landing/proof.py) that a signing door's reading of the package in
-         --signed on the earlier main --signed-main holds here: CARRIES (exit 0), OVERLAP (exit 3, the same checker reads
-         again) or REFUSE (exit 1); the proof is written to --out/carry/PROOF.json, and `run` and `gate` accept the
-         signature only by recomputing it.
+         --signed on the main --signed-main (an earlier main, or this one on an earlier date) holds here: CARRIES (exit 0),
+         OVERLAP (exit 3, the same checker reads again) or REFUSE (exit 1); the proof is written to
+         --out/carry/PROOF.json, and `run` and `gate` accept the signature only by recomputing it.
 """
 import argparse
 import json

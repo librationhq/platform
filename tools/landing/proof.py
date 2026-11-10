@@ -5,14 +5,16 @@
 - the signed side is what the door read: the folder's texts hash to the `PACKAGE` line the manifest's signing door
   quotes, that report ends SAFE, and the tip, the manifest digest, the base and the date are read from those hashed
   texts (the folder's DRY-STAMP.json must agree with them, and is never read alone);
-- (a) the tip and the manifest digest are the signed ones, and M1 is a first-parent ancestor of M2;
+- (a) the tip and the manifest digest are the signed ones, and M1 is a first-parent ancestor of M2, or M2 itself when
+  the signed date is earlier than today's;
 - (b) the texts: the engine regenerates the signed texts on M1 itself, from M2's dry with every main-dependent input
   read on M1, and requires them byte-equal to the signed folder; each text that differs between the two packages is
   attributed to the generated fields whose swap changes it, and a difference the regeneration does not reproduce
-  refuses, class HAND;
+  refuses, class HAND; when M1 is M2, the date is the only input the regeneration and M2's dry do not share;
 - (c) the paths every landing between M1 and M2 changed, read NUL-separated, classed against the unit's paths, its
   test modules, the shared test inputs, its static import closure and the every-landing paths; (d) the engine;
-  (e) the hazards. Any class found is an OVERLAP: the same checker reads the unit again.
+  (e) the hazards. Any class found is an OVERLAP: the same checker reads the unit again. The test modules that list
+  the tree are named in the proof, and those CI's oracle runs are delegated to its run on the landing's pull request.
 
 The proof is a JSON file over its inputs and its verdict, never over a text that prints its digest: the digest is
 printed only in the real landing message, which is outside the PACKAGE digest (`texts.message`), so no circle.
@@ -40,7 +42,16 @@ EVERY = (REGISTER, FIX_PLAN, LOG, "tools/landing/CATALOGUE_MAP.md", "ARCHITECTUR
 CONTRACT = "tools/stranger_sources.json"
 ENGINE = re.compile(r"^tools/landing/|^evals/check_landing\.py$|^scripts/land\.sh$")
 TESTMOD = re.compile(r"(^|/)test[^/]*\.py$|\.test\.tsx?$")       # the witness list's own shapes (facts.witnesses)
-WALKS = re.compile(r"ls-files|rglob\(|os\.walk\(")
+#: How the tree's test modules list the tree: git's listings, any glob (glob, rglob, Path.glob, import.meta.glob), and
+#: the directory reads of os and pathlib and node.
+# ponytail: a source match; a walk made by a module the test loads (importlib, a helper, a script it runs) is not seen
+WALKS = re.compile(r"ls-files|ls-tree|glob\(|os\.walk\(|scandir\(|iterdir\(|listdir\(|readdir(?:Sync)?\(")
+#: The test modules CI's oracle runs: evals/statespec_shards.py discovers `test*.py` in packages/spine/tests, unrecursed.
+CI_RUNS = re.compile(r"^packages/spine/tests/test[^/]*\.py$")
+#: Who decides a walker on the new main (.github/workflows/ai-code-gates.yml runs evals/run_evals.py on every pull
+#: request; tools/landing/gate.py `check_runs` and `gate` require each check run completed with success on its head).
+DELEGATED = ("CI's oracle runs each delegated test module on the landing's pull request, merged with main, and the gate "
+             "refuses unless every check run on the pull request's head completed with success")
 RULINGS = re.compile(r"^exchange/(?:.*/)?RULINGS[^/]*\.md$")
 SHARDS = "evals/statespec_shards.py"
 #: Languages the import closure does not read: a landing changing one under the unit's top directory fails closed.
@@ -154,7 +165,8 @@ def one(rx, text, what) -> str:
 
 def authenticate(c, folder: Path, m1: str, m2: str) -> dict:
     """The signed side, from its hashed texts: its package against the signing door's PACKAGE line, the tip, the
-    manifest digest, the base and the date read from those texts; M1 resolved, its prefix, first-parent ancestry."""
+    manifest digest, the base and the date read from those texts; M1 resolved, its prefix, first-parent ancestry; M1
+    equal to M2 only with a signed date earlier than today's."""
     t1 = signed_texts(folder)
     pkg1 = package(t1)
     sd = c.m["records"].get("signing_door")
@@ -193,7 +205,7 @@ def authenticate(c, folder: Path, m1: str, m2: str) -> dict:
         refuse(f"the signed main {m1[:9]} is not in this clone")
     if m1[:9] != s["base9"]:
         refuse(f"the signed texts' base is {s['base9']}, not --signed-main {m1[:9]}")
-    if m1 == m2:
+    if m1 == m2 and s["date"] >= c.today:            # on one main only an earlier date carries (`regenerate`)
         refuse("the signed main is this main: nothing to carry, the signing report quotes this package or it does not")
     if m1 not in git(c.clone, "rev-list", "--first-parent", m2).split():
         refuse(f"the signed main {m1[:9]} is not a first-parent ancestor of main at {m2[:9]}")
@@ -334,12 +346,9 @@ def classify(c, m1, m2, root) -> dict:
             hit.add((p, "SCREEN-CORPUS"))
     for p in sorted(set(pl) & set(unit) & set(EVERY) - {CONTRACT}):
         mode = rows.get(p, {}).get("strategy")
-        if p in (FIX_PLAN, LOG):
-            ok, every[p] = False, "written after the merge as generated insertions, and the unit changes it: not shown"
-        elif p == REGISTER and mode == "register-append":
-            ok = ((show(d, c.tip, p) or "").startswith(show(d, c.mb, p) or "")
-                  and (show(d, m2, p) or "").startswith(show(d, m1, p) or ""))
-            every[p] = "register-append: the unit's appended bytes" + ("" if ok else ", NOT shown: a side is not an append")
+        if mode == "register-append":    # the tip's side is an append, or the dry refused (merge.register_append)
+            ok = (show(d, m2, p) or "").startswith(show(d, m1, p) or "")
+            every[p] = "register-append: the unit's appended bytes" + ("" if ok else ", NOT shown: main's side is not an append")
         elif mode in ("regenerate-map", "line-for-line"):
             ok, every[p] = True, f"{mode}: the dry on this main ran its check"
         else:
@@ -369,8 +378,15 @@ def classify(c, m1, m2, root) -> dict:
     hit |= {(p, "SHARD-DEAL") for p in added_removed if TESTMOD.search(p) and p.endswith(".py")}
     if SHARDS in pl:
         hit.add((SHARDS, "SHARD-DEAL"))
-    walkers = [p for p, src in zip(uts, [show(d, c.tip if p in unit else m2, p) or "" for p in uts]) if WALKS.search(src)]
-    if walkers and added_removed:
+    # a walker's verdict on this main is CI's run on the landing's pull request (DELEGATED), unless CI does not run it
+    tms = [p for p in files if TESTMOD.search(p) and not WALLED.search(p)]
+    other = sorted(p for p in tms if p not in unit)
+    srcs = {**dict(zip(other, show_many(d, m2, other))), **{p: show(d, c.tip, p) for p in tms if p in unit}}
+    walk = sorted(p for p, src in srcs.items() if WALKS.search(src or ""))
+    walkers = {"delegated": [{"path": p, "unit_test": p in uts} for p in walk if CI_RUNS.match(p)],
+               "not_run_by_ci": [{"path": p, "unit_test": p in uts} for p in walk if not CI_RUNS.match(p)],
+               "decided_by": DELEGATED}
+    if added_removed and any(w["unit_test"] for w in walkers["not_run_by_ci"]):
         hit |= {(p, "TREE-WALK") for p in added_removed}
     # (d) the engine: a landing that moved one of its modules is proven only under main's own engine
     eng = [p for p in pl if ENGINE.search(p)]
@@ -413,7 +429,8 @@ def prove(c, folder: Path, m1: str, ph2: dict) -> dict:
 #: 8071's hazards, each to the check of this proof that holds it.
 HAZARDS = {"H1": "IMPORT", "H2": "UNIT-TEST", "H3": "texts (b) and the dry", "H4": "texts (b) and the dry",
            "H5": "STRANGER-KEY", "H6": "SHARED-INPUT", "H7": "engine (d)", "H8": "SCREEN-CORPUS", "H9": "SHARD-DEAL",
-           "H10": "TREE-WALK", "H11": "texts (b) and the dry", "H12": "texts (b) and the dry",
+           "H10": "tree_walkers: delegated to CI's run, or TREE-WALK for a unit's walker CI's oracle does not run",
+           "H11": "texts (b) and the dry", "H12": "texts (b) and the dry",
            "H13": "a stated limit: import and test-discovery order are not read"}
 
 
