@@ -1,9 +1,9 @@
 [unit]
 id = "REGISTER-LINES"
 title = "the landing engine writes a new register entry's commits, doors, revert and digest lines, checks a hand-typed one, lints the hand's words in check, and the CI door's universal rule covers statements of behaviour and stored data"
-branch = "claude/register-lines-8003"
+branch = "claude/register-lines-8044"
 tip = "self"
-base = "2f2f1ef9f1f56589470fb041146738baefaf373d"
+base = "d8cb12a7d76a47a5f94ee14ed3082e9d806d3657"
 rulings = "64 278 286"
 
 [deps]
@@ -46,9 +46,11 @@ what = "the register entry's number, generated when the unit is merged, beside w
 [records]
 door_tag = "REGISTER-LINES"
 globs = ["exchange/session-2026-10-11-claude/*-REGISTER-LINES-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-REGISTER-LINES-8011-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-REGISTER-LINES-prep-8044-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-REGISTER-LINES-8003-report.md", sha256 = "c0de63c2a665891558ca54452b2785d1fad69cce2694600dec0a1672cb423298"},
+  {path = "exchange/session-2026-10-11-claude/M-REGISTER-LINES-8011-report.md", sha256 = "7e6b1f0982a106af85b226f7a5b6d4eb3977578d6993a2434872bc2ab4e98552"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-REGISTER-LINES-precheck-8035.md", sha256 = "39c582816e2dea10c8046553df40037beeda19bb16ecaadde3a038c377edf8d5"},
 ]
 not_carried = []
 
