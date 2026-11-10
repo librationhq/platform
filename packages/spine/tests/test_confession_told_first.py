@@ -1804,10 +1804,15 @@ class ConfessionToldFirst(unittest.TestCase):
                          "the harmed person was not told exactly once")
 
     def test_w20_a_RECALLED_confession_does_not_hold_its_correction(self):
-        """F18, door 7332's B2 on its road x5: a named human recalls the
-        confession before it flies; the same correction is then confessed
-        again, flies once, ends, and the card returns. Nothing is seated
-        past W7's two rows."""
+        """The prior is `withdrawn` and armed. On W7's road a named human
+        recalls the armed, unflown confession through the served withdraw,
+        and its rail item stays; a real beat dispatches nothing for it and
+        the correction holds `awaiting_confession`; the same correction is
+        confessed again by a direct call, flies once on a real beat, a
+        named human ends it through the served route, it reads told first,
+        the card's one law holds nothing, and a real beat returns the card.
+        The harmed person's phone has one text. Only W7's two rows are
+        seated."""
         (u,) = self._people("recalled")
         phone = _phone(0)
         card, _notice, cnotice, _m = self._reopened_confession(
@@ -1816,13 +1821,15 @@ class ConfessionToldFirst(unittest.TestCase):
         self._confessed_again(card, cnotice, phone)
 
     def test_w20b_a_confession_PAST_ITS_CLOCK_unflown_is_recalled_too(self):
-        """F18 on door 7332's road x3. The confession's expiry runs out
-        before any send, and a real beat's fence refuses it. A named human
-        recalls it; the correction is then authorized anew with a later
-        expiry, flies once, and ends. The first expiry is 45 seconds from
-        the moment the authorization is called, waited out against
-        Postgres' `now()`, the clock `dispatch.py`'s fence compares; only
-        W7's two rows are seated."""
+        """The prior is `withdrawn` and armed, and its expiry passed before
+        any send. On W7's road the confession is authorized with an expiry
+        45 seconds from the call, waited out against Postgres' `now()` (the
+        clock `dispatch.py`'s fence compares); a real beat sends nothing for
+        it and it stays `approved`. A named human recalls it through the
+        served withdraw, its rail item staying, and the rest is W20's road:
+        the same correction, confessed again by a direct call with a later
+        expiry, flies once, ends, reads told first, and the card returns,
+        with one text to the phone. Only W7's two rows are seated."""
         (u,) = self._people("recalled-late")
         phone = _phone(0)
         card, _notice, cnotice, _m = self._reopened_confession(
@@ -1876,11 +1883,14 @@ class ConfessionToldFirst(unittest.TestCase):
 
     def test_w21_every_REAL_prior_arm_still_refuses_the_same_correction(
             self):
-        """F18's other half: the guard still refuses a second arming of a
-        correction whose confession is armed and `dispatching` (the worker
-        died between the mint and the drive), `notice_active`, or honestly
-        ended, with its own words. `approved` and armed is held by
-        `test_confession.py`'s lease and two-thread witnesses."""
+        """The prior is armed, on one notice in three states in turn:
+        `dispatching` (the worker dies between the mint and the drive),
+        `notice_active` (a restart drives it) and `notice_resolved` (a named
+        human's `resolve_notice`). In each state a second arming of the same
+        correction by a direct call is refused with its own words, naming
+        the prior and its state; the phone has the one text the restart
+        sent. `approved` and armed is held by `test_confession.py`'s
+        two-thread witness, `expired` and armed by W21b."""
         class Died(Exception):
             pass
 
