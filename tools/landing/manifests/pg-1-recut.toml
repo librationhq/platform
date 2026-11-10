@@ -25,7 +25,7 @@ base = "2f2f1ef9f1f56589470fb041146738baefaf373d"
 rulings = "64 89 123 235 286 71 72 209 131 147 241"
 
 [deps]
-# ruling 282: nothing beyond the migration sequence, which the engine reads at the run. No settings_contiguous is typed:
+# nothing beyond the migration sequence, which the engine reads at the run. No settings_contiguous is typed:
 # that key states which rows the settings file holds at a landing's base, and this manifest states nothing of them.
 
 [merge]
@@ -110,7 +110,7 @@ what = "the provisional settings the organ reads, its settings row among them"
 file = "exchange/RULINGS_2026-09-30.md"
 line = 490
 opening = "**Ruling 209 — "
-what = "named in the settings row, which binds the setting to the fictional campus"
+what = "which binds the setting to the fictional campus"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-09-30.md"
@@ -133,7 +133,7 @@ what = "the screen over its prose and messages"
 [records]
 door_tag = "PG-1-RECUT"
 globs = ["exchange/session-2026-10-11-claude/*-PG-1-RECUT-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-PG-1-RECUT-prep-8038-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-PG-1-RECUT-prep-r5-8058-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-PG-1-RECUT-bypass-r4-6691.md", sha256 = "183f5876042d468d33fa04bbc6f7bdb9aa8f5ac46e16527f1068dbc297774d93", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-PG-1-RECUT-bypass-r5-7307.md", sha256 = "d44114fc4889258477b45f948a5d1fbf2492bf27fa5c2eeda30bbf7a1d0101d9", last = "REFUSED"},
@@ -145,6 +145,7 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/M-PG-1-RECUT-prep-7256-report.md", sha256 = "3f8855a7b980954f4a3d075fa665f6980b3ea86350b1bcf3ee0e906b740d1b7c"},
   {path = "exchange/session-2026-10-11-claude/M-PG-1-RECUT-prep-8019-report.md", sha256 = "b1c2857a828ff55554e34232aec321d9a1afeaefcbdc4c48946717dd392cf7d9"},
   {path = "exchange/session-2026-10-11-claude/M-PG-1-RECUT-prep-8025-report.md", sha256 = "b7c22ef7f91db32ebe2b8d449738dbdfc0557b88902d680c45cb986838909b47"},
+  {path = "exchange/session-2026-10-11-claude/M-PG-1-RECUT-prep-8038-report.md", sha256 = "80a5ff6173a34049e3efecdfdac12fd1de53c0e9f21fa3089069947c4edc0b29"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/M-PG-1-RECUT-6622-report.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back for now"},
@@ -182,7 +183,7 @@ checker_moves = '''
 - the register of checker changes gains this unit's entry, whose number the engine writes when the unit is merged.
 '''
 merge_note = '''
-The register of checker changes and the provisional settings file each have their own row, a register append, which holds whichever way the file merges: the result is the other side's file, whole, with the unit's added lines after it, unchanged, and in the register the landing note the merge generates numbers the entry. The map has its own row, which regenerates it by the tree's own generator. A conflict in any other file refuses.
+The register of checker changes and the provisional settings file each have their own row, a register append, which holds whichever way the file merges: the result is the other side's file, whole, with the unit's added lines after it, unchanged, and in the register the landing note the merge generates numbers the entry. The map has its own row, which regenerates it by the tree's own generator.
 '''
 revert = "a reviewed reversal of the paths the register entry's revert line names, in the form that line states: the schema goes only forward, the setting is retired by a new appended row, and the entry and every append-only line stay"
 
