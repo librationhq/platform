@@ -250,7 +250,7 @@ def gate(c, message: Path, capture: Path, digest: str, today: str, poll=60, time
         refuse(f"the tip changed since the run ({str(st.get('tip'))[:9]} then, {c.tip[:9]} now): pass the run's --tip")
     if os.environ.get("FOUNDER_HELD"):         # land.sh would hold those paths, so its commit is not the stamped tree
         refuse("FOUNDER_HELD is set: the gate's commit would differ from the stamped tree")
-    if delegate.SWITCH in os.environ:          # the gate alone sets it, in land.sh's environment only
+    if delegate.SWITCH in os.environ:          # in land.sh's environment only
         refuse(f"{delegate.SWITCH} is set in the gate's own environment: the gate sets it for land.sh, and inherits none")
     if landing_tree(c.clone) != st.get("tree"):          # the bytes land.sh would commit are the run's (door 5146's A3)
         refuse("the staged tree changed since the run: the clone no longer holds the bytes the run produced")
