@@ -12,9 +12,9 @@
 [unit]
 id = "BARE-APPEAL-END"
 title = "a bare appeal card reaches an end when a named human's attempt is written down, the seat confirms, and the seat takes its own exit"
-branch = "claude/bae-prep-7265"
+branch = "claude/bae-prep-8041"
 tip = "self"
-base = "2f2f1ef9f1f56589470fb041146738baefaf373d"
+base = "d8cb12a7d76a47a5f94ee14ed3082e9d806d3657"
 rulings = "126 246 64 89 235 286 147 241"
 
 [deps]
@@ -34,10 +34,6 @@ clean_ok = true
 path = "ARCHITECTURE_MAP.md"
 strategy = "regenerate-map"
 clean_ok = true
-
-[[merge.file]]
-path = "packages/spine/tests/test_overlay_release.py"
-strategy = "line-for-line"
 
 [basis]
 kind = "unattended"
@@ -96,7 +92,7 @@ what = "the screen over its prose and messages"
 [records]
 door_tag = "BARE-APPEAL-END"
 globs = ["exchange/session-2026-10-11-claude/*-BARE-APPEAL-END-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-BARE-APPEAL-END-prep-8020-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-BARE-APPEAL-END-prep-8041-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-BARE-APPEAL-END-7172-report.md", sha256 = "21d1ef5d487ddd5fbd8bb8981b9c7144323ceeaef1de4a02a53e3df923f887c3"},
   {path = "exchange/session-2026-10-11-claude/M-BARE-APPEAL-END-7180-report.md", sha256 = "794cb95ba69096fd663485f46f1414cab2a0d4648870efef571cc4785eed8aa4"},
@@ -110,6 +106,7 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-BARE-APPEAL-END-ordinary-r3-7252.md", sha256 = "2de191da6290769e862d8f45b5748546483bdb24508c81bd358ead58059844fb", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-BARE-APPEAL-END-bypass-r3-7253.md", sha256 = "2f228cdbd6fb13f00d962cfe40195a33d14b2fd989b899ea410533369a4a0b20", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/M-BARE-APPEAL-END-prep-7265-report.md", sha256 = "210efea5ea644f7dd3a4a25431b737af805f8bd546cb596a6ee69e776d993d8c"},
+  {path = "exchange/session-2026-10-11-claude/M-BARE-APPEAL-END-prep-8020-report.md", sha256 = "83dfdbdec47cf9005771202a8931146c7763c81be99d39a823d2e7cb012b6d03"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/M-BARE-APPEAL-END-7158-report.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
@@ -118,7 +115,7 @@ not_carried = [
 
 [substance]
 what_it_is = '''
-`packages/spine/triage/release.py` lets a signed-in seat record a named human's own attempt to reach the person on a third kind of card, which its `bare_appeal` names. The seat then confirms, and the not-campus route closes the card; an unreachable person's card stays live until a named human confirms. `packages/spine/appeal.py`'s `_same_words` passes an un-anchored hit over a card that holds no live overlay. The row's sentence is marked as a draft.
+`packages/spine/triage/release.py` lets a signed-in seat record a named human's own attempt to reach the person on a third kind of card, which its `bare_appeal` names. An unreachable person's card stays live until a named human confirms. `packages/spine/appeal.py`'s `_same_words` passes an un-anchored hit over a card that holds no live overlay. The row's sentence is marked as a draft.
 '''
 what_it_does_not_do = '''
 - it adds no route, migration, event literal or closure word, and no word a member reads;
