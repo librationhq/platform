@@ -3,21 +3,6 @@
 #
 # It sits in the unit's own tree, so `tip = "self"`, and the hand passes `--tip <sha>`, the head of [unit].branch on origin.
 #
-# The branch. Landing-prep maker 7249 made each of the unit's original commits again, in order and one for one, on this
-# manifest's base. Each keeps its original's author and message, byte for byte, and its original's blob at each path it
-# changed, with two exceptions. The register of checker changes is the base's file, whole, then the original's addition,
-# byte for byte. The architecture map, which one original changes, is `tools/archmap.py`'s output over that commit's tree.
-# Every other path is its parent's. That maker's last commit adds this manifest and changes no other path.
-# Finishing maker 7254 then added three commits. The first re-words the acts of rows 9 and 14 of the trail, which moves
-# the captured date of rows 9-31 and the chained hash of rows 10-31, as the trail's header rules. The second adds row 32
-# and makes the register entry's count of late rows count it. The third changes this manifest.
-# Finishing maker 7271 then added two commits. The first re-words the act of row 9 of the trail, which moves the chained
-# hash of rows 10-32 as the trail's header rules, and no captured date, since it was written on the date those rows hold.
-# The second changes this manifest.
-#
-# Prep maker 7249's report made the replay and this manifest's first form, maker 7254's made the three commits after
-# them, and maker 7271's the two after those.
-#
 # Every save opens with the line "*Saved verbatim from the report of <role> <N> on T3-TRAIL-LEDGER; nothing below this line
 # is added or removed.*", then one empty line, then the report's bytes unchanged.
 #
@@ -137,7 +122,7 @@ what = "the screen the unit's makers and doors ran over its prose and messages"
 [records]
 door_tag = "T3-TRAIL-LEDGER"
 globs = ["exchange/session-2026-10-11-claude/*-T3-TRAIL-LEDGER-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-T3-TRAIL-LEDGER-prep-r4-8021-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-T3-TRAIL-LEDGER-prep-r5-8037-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-T3-TRAIL-LEDGER-ordinary-r2-7039.md", sha256 = "3a25a40b1471c27d43306dc9cb3529ce4fb258f6b22ea4d1f92b0b8d8cb16379", last = "REFUSED"},
   {path = "exchange/session-2026-10-11-claude/M-T3-TRAIL-LEDGER-r4-7075-report.md", sha256 = "f203af82713505157722df0bedcdb8eab75da4a19412b351b5fc0380beb0696c"},
@@ -152,6 +137,7 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/M-T3-TRAIL-LEDGER-prep-r2-7254-report.md", sha256 = "e7772f8201b876d8354146de5c1e2ae5332a802defde732b505c9bd57bcac139"},
   {path = "exchange/session-2026-10-11-claude/DOOR-T3-TRAIL-LEDGER-banner-7266.md", sha256 = "f9c1207ab2415cd0d3f3610f35ced3e0989fee00f1737e1cec2fb5321afd381f", last = "REFUSED"},
   {path = "exchange/session-2026-10-11-claude/M-T3-TRAIL-LEDGER-prep-r3-7271-report.md", sha256 = "ad4b2dfe6817791fbc3750a125a236933b440c42e9fae38ac498fbeccff35580"},
+  {path = "exchange/session-2026-10-11-claude/M-T3-TRAIL-LEDGER-prep-r4-8021-report.md", sha256 = "fb9c9e261a33dc2c999b3c9abdaa8e9337952aab921ae342c84907f35e0bbbde"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/M-T3-TRAIL-LEDGER-7026-report.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
@@ -181,7 +167,7 @@ not_carried = [
 [substance]
 what_it_is = '''
 `exchange/T3_TRAIL.md` is the T3 trail, a header and rows each chained by its hash to the row before, and `evals/t3_trail.py` is its verifier, standard library only. `evals/check_landing.py` gains check 6: the trail's bytes at the base must be a byte-exact prefix of its bytes at the head, the trail may not be deleted, the chain must verify at the head, and a range whose diff touches a governed path must add at least one row. `run()` also refuses, before any check runs, a range whose tree at either end lists one path twice. The register entry names the governed set, who can cause each refusal and the ceilings all of this stands within.
-This branch re-words the acts of rows nine and fourteen of the trail, which moves the captured date of rows nine to thirty-one and the chained hash of rows ten to thirty-one, by the trail's own rule, and adds a thirty-second row, for a ruling appended to a governed rulings file, which the register entry's count of late rows counts. The rows end at the thirty-second, so an act after that row's is not among them.
+The rows end at the thirty-second, so an act after that row's is not among them.
 '''
 what_it_does_not_do = '''
 - check 6 proves that a row was added, not that the row describes the change;
@@ -195,7 +181,7 @@ checker_moves = '''
 - the register of checker changes gains this unit's entry, whose number the engine writes when the unit is merged.
 '''
 merge_note = '''
-Each of the unit's original commits was made again, one for one, on the merge base, as the manifest's header comment says. The register of checker changes has its own row, a register append, which holds whichever way the file merges: the result is the other side's register, whole, with the unit's added lines after it, unchanged, and the landing note the merge generates numbers the entry. The map has its own row, which regenerates it by the tree's own generator. A conflict in any other file refuses. This paragraph says nothing of what the other side has changed; the engine's own lines, generated at each dry, say that.
+Each of the unit's original commits was made again, one for one, on the merge base. The register of checker changes has its own row, a register append, which holds whichever way the file merges: the result is the other side's register, whole, with the unit's added lines after it, unchanged, and the landing note the merge generates numbers the entry. The map has its own row, which regenerates it by the tree's own generator. A conflict in any other file refuses. This paragraph says nothing of what the other side has changed; the engine's own lines, generated at each dry, say that.
 '''
 revert = "a reviewed reversal of the paths the register entry's revert line names, in the form the engine's generated reversal paragraph states, which keeps the trail's rows and every other append-only line as that line says; this field promises nothing about what a later merge has done in those paths"
 
@@ -389,7 +375,7 @@ disposition = "left as the door read it: an exception it reads as older and did 
 door = 7221
 round = 8
 id = "A6"
-disposition = "left with the hand: a gap in that one test, which the door says one assertion would hold; no test byte moves here"
+disposition = "left with the hand: a gap in that one test, which the door says one assertion would hold"
 
 [[decisions]]
 door = 7222
@@ -419,13 +405,13 @@ disposition = "noted: that door reads the first as true as measured, and the sec
 door = 7266
 round = 1
 id = "A1"
-disposition = "noted: the trail row it reads keeps its bytes here"
+disposition = "noted"
 
 [[decisions]]
 door = 7266
 round = 1
 id = "A2"
-disposition = "left with the hand: that row's act keeps its bytes here"
+disposition = "left with the hand"
 
 [[decisions]]
 door = 7266
@@ -437,7 +423,7 @@ disposition = "left with the hand: the words cure it names is a code literal and
 door = 7266
 round = 1
 id = "A4 and A5"
-disposition = "left with the hand: text the engine and the bridge write, which no byte here moves"
+disposition = "left with the hand: text the engine and the bridge write"
 
 [[decisions]]
 door = 7266
