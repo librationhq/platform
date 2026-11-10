@@ -5,7 +5,7 @@
 
 [unit]
 id = "GATE-TO-CI-1"
-title = "the landing engine's gate verb leaves the oracle's statespec leg to CI's shard jobs, requires every check run of the base's workflow names on the commit land.sh made to succeed, and scans the push set with the base's own rules before land.sh runs"
+title = "the landing engine's gate verb leaves the spine-statespec row of the oracle to CI's shard jobs, requires every check run of the base's workflow names on the commit land.sh made to succeed, and scans the push set with the base's own rules before land.sh runs"
 branch = "claude/gate-to-ci-1-8077"
 tip = "self"
 base = "51288eb0f6697747e0b863a98fdacf76293cf41c"
@@ -57,7 +57,7 @@ not_carried = []
 
 [substance]
 what_it_is = '''
-The gate verb leaves the oracle's statespec leg to CI's shard jobs when the landing moves nothing under .github/ and neither evals/run_evals.py nor evals/statespec_shards.py: it sets a switch to the stamped tree in land.sh's environment only, and land.sh, finding the switch equal to the index tree it verifies, runs tools/landing/delegate.py, which runs the tree's own oracle with that one leg printed as delegated and every other leg run. A landing that moves one of those paths runs the leg locally, and the gate says why.
+The gate verb leaves the spine-statespec row of the oracle to CI's shard jobs when the landing moves nothing under .github/ and neither evals/run_evals.py nor evals/statespec_shards.py: it sets a switch to the stamped tree in land.sh's environment only, and land.sh, finding the switch equal to the index tree it verifies, runs tools/landing/delegate.py, which runs the tree's own oracle with that one leg printed as delegated and every other leg run. A landing that moves one of those paths runs the leg locally, and the gate says why.
 Before land.sh runs, the gate scans the push set with the scan module and rules of the base commit, read from an archive of its tools/landing. A walled path refuses always; any other hit refuses unless --accept-scan names that scan's id, which binds the tree, the message's digest and the report. The report holds kinds, paths and line numbers, never a matched span.
 After land.sh, the gate accepts a delegated capture only with the delegation line once, no statespec command line and every other leg passing or waived as the base's oracle declares it. It polls the commit land.sh made, refuses a pull request whose head is another commit, and requires every check run of every name the base's workflow files give to have succeeded.
 '''
