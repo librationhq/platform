@@ -105,6 +105,7 @@ The §IV-A order, from `DEPLOY_RUNBOOK.md` §IV-A, verbatim:
 >     offline. The record proves itself in production for the first time.
 
 (Beside step 7: before real use, every item of `WIRE_GATE_CHECKLIST.md` §4, its done bar, must hold.)
+(Beside step 1: before the service answers on a host reachable from outside, items 4a, 4c and 4d of `WIRE_GATE_CHECKLIST.md` must be closed, or the host must be reachable only from a private network.)
 (Step 3's "0001→0100 / 100 rows" is the runbook being stale on its own terms
 — the spec says so — and `infra/migrate.sh` therefore MEASURES the directory:
 111 files at build-measure, 2026-08-23, and the true count on the day it
