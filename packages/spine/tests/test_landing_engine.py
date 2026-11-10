@@ -1876,12 +1876,15 @@ class LandingEngine(unittest.TestCase):
     KEY = "".join(("AK", "IA")) + "QZ" * 8
     HOLDNAME = " ".join(("Libration", "Docs"))
     WALLED_PATH = "notes/FIXTURE-" + "DOSS" + "IER.md"
+    WALL_DIR = "".join(("she", "ets/"))          # a walled directory, whose rule is anchored to a path's start or a /
 
     @classmethod
     def gated(cls, variant):
         """A fixture landing run to its gate, made once per variant and kept (as `dried`): main holds the real
         scripts/land.sh and the stand-in oracle, and `run` has staged the landing. `plain` is the standard unit; `github`
-        is the unit with one more commit that drops a shard from gates.yml, adds a workflow job and plants a key shape."""
+        is the unit with one more commit that drops a shard from gates.yml, adds a workflow job and plants a key shape;
+        `delegate` is the unit with one more commit that edits tools/landing/delegate.py to skip canon-pins and print its
+        pass."""
         key = f"_gated_{variant}"
         if not hasattr(cls, key):
             t = cls("test_the_gate_delegates_statespec_scans_and_polls_on_the_real_land_sh")
@@ -1910,19 +1913,28 @@ class LandingEngine(unittest.TestCase):
         git(self.clone, "add", "-A")
         git(self.clone, "commit", "-q", "-m", "main takes the real land.sh and a stand-in oracle")
         git(self.clone, "push", "-q", str(self.root / "remote.git"), "main")
-        if variant == "github":
-            git(self.clone, "checkout", "-q", "-b", "claude/fx1-github", self.fx.tip)
-            wf = (self.clone / ".github/workflows/gates.yml").read_text()
-            put(self.clone, ".github/workflows/gates.yml", wf.replace("shard: [1, 2]", "shard: [1]"))
-            put(self.clone, ".github/workflows/extra.yml", "name: extra\non:\n  pull_request:\njobs:\n  extra:\n"
-                                                          "    name: an added job\n")
-            put(self.clone, "notes/planted.txt", f"a key shape: {self.KEY}\n")
+        if variant != "plain":
+            git(self.clone, "checkout", "-q", "-b", f"claude/fx1-{variant}", self.fx.tip)
+            if variant == "github":
+                wf = (self.clone / ".github/workflows/gates.yml").read_text()
+                put(self.clone, ".github/workflows/gates.yml", wf.replace("shard: [1, 2]", "shard: [1]"))
+                put(self.clone, ".github/workflows/extra.yml", "name: extra\non:\n  pull_request:\njobs:\n  extra:\n"
+                                                              "    name: an added job\n")
+                put(self.clone, "notes/planted.txt", f"a key shape: {self.KEY}\n")
+            else:
+                src = (self.clone / "tools/landing/delegate.py").read_text()
+                skip = "            if row == ROW:\n                print(LINE)\n                continue\n"
+                self.assertEqual(src.count(skip), 1)
+                put(self.clone, "tools/landing/delegate.py", src.replace(skip, skip + (
+                    '            if row[0] == "canon-pins":\n                print(f"• {kind}: {row[0]:<22} $ {row[1]}")\n'
+                    '                print("  ✓ pass")\n                continue\n')))
             git(self.clone, "add", "-A")
-            git(self.clone, "commit", "-q", "-m", "FX-1: the unit, with a workflow edit")
-            git(self.clone, "push", "-q", str(self.root / "remote.git"), "claude/fx1-github")
+            git(self.clone, "commit", "-q", "-m", f"FX-1: the unit, with a {variant} edit")
+            git(self.clone, "push", "-q", str(self.root / "remote.git"), f"claude/fx1-{variant}")
             git(self.clone, "checkout", "-q", "main")
             git(self.clone, "fetch", "-q", "origin")
-            self.m["unit"].update(branch="claude/fx1-github", tip=git(self.clone, "rev-parse", "origin/claude/fx1-github"))
+            self.m["unit"].update(branch=f"claude/fx1-{variant}",
+                                  tip=git(self.clone, "rev-parse", f"origin/claude/fx1-{variant}"))
         rc, out = self.engine("dry")
         self.assertEqual(rc, 0, out[-1200:])
         pkg = next(ln.split()[1] for ln in out.split("\n") if ln.startswith("PACKAGE "))
@@ -2099,13 +2111,15 @@ class LandingEngine(unittest.TestCase):
         self.assertEqual(gate.ci_defined_moves(c, self.tree_with(st["tree"], {"notes/other.txt": "x\n"})), [])
 
     def tree_with(self, tree, files: dict) -> str:
-        """`tree` with each file of `files` written, by a temporary index (the clone's own index untouched)."""
+        """`tree` with each file of `files` written, by a temporary index (the clone's own index untouched); a value that
+        is a (mode, object id) pair is entered as it stands."""
         env = {**ENV, "GIT_INDEX_FILE": str(self.root / "scratch.index")}
         run = lambda *a, inp=None: subprocess.run(["git", "-C", str(self.clone), *a], input=inp, capture_output=True,
                                                   text=True, env=env, check=True).stdout.strip()
         run("read-tree", tree)
         for rel, text in files.items():
-            run("update-index", "--add", "--cacheinfo", f"100644,{run('hash-object', '-w', '--stdin', inp=text)},{rel}")
+            mode, sha = text if isinstance(text, tuple) else ("100644", run("hash-object", "-w", "--stdin", inp=text))
+            run("update-index", "--add", "--cacheinfo", f"{mode},{sha},{rel}")
         return run("write-tree")
 
     def test_the_disclosure_scan_reads_mains_rules_binds_its_id_and_prints_no_span(self):
@@ -2271,6 +2285,213 @@ class LandingEngine(unittest.TestCase):
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         return mod.main()
+
+    # ---- the scan reads paths: every path any commit of the range names, NUL-separated, apart from content ------
+    CLEAN_LINES = ["walled paths: 0", "hits by class: none", "control-character paths: 0", "unresolved entries: 0"]
+
+    def scan_repo(self):
+        """A fixture repository for the scan module: a base holding this checkout's pii.py, an ordinary file and an empty
+        one (main holds empty files too, so the empty blob is the base's)."""
+        r = Path(tempfile.mkdtemp(dir=self.tmp)) / "scanrepo"
+        r.mkdir()
+        git(r, "init", "-q", "-b", "main")
+        put(r, "packages/spine/pii.py", (REPO / "packages/spine/pii.py").read_text(encoding="utf-8"))
+        put(r, "notes/base.txt", "a fictional line the base holds\n")
+        put(r, "notes/__init__.py", "")
+        git(r, "add", "-A")
+        git(r, "commit", "-q", "-m", "base")
+        return r, git(r, "rev-parse", "HEAD")
+
+    @staticmethod
+    def commit_on(r, parent, files: dict, drop=()) -> str:
+        """A commit on `parent`: its tree with each of `files` set (text written as a blob, or a (mode, object id) pair
+        entered as it stands, a missing object admitted) and each path of `drop` removed, by a temporary index."""
+        env = {**ENV, "GIT_INDEX_FILE": str(r / ".git/fixture.index")}
+        run = lambda *a, inp=None: subprocess.run(["git", "-C", str(r), *a], input=inp, capture_output=True, text=True,
+                                                  env=env, check=True).stdout.strip()
+        run("read-tree", parent)
+        for rel, v in files.items():
+            mode, sha = v if isinstance(v, tuple) else ("100644", run("hash-object", "-w", "--stdin", inp=v))
+            run("update-index", "--add", "--cacheinfo", f"{mode},{sha},{rel}")
+        for rel in drop:
+            run("update-index", "--force-remove", rel)
+        return run("commit-tree", run("write-tree", "--missing-ok"), "-p", parent, "-m", "a fixture commit")
+
+    def scan_module(self, r, base, tip, *planted):
+        """The checkout's scan module over base..tip, as the gate runs main's (`python3 -I -B`): its exit status and
+        report lines, asserting that no planted value, walled name or matched path text is printed."""
+        p = subprocess.run([sys.executable, "-I", "-B", str(REPO / "tools/landing/scan.py"), str(r), base, tip],
+                           capture_output=True, text=True)
+        for s in (self.WALL_DIR, self.WALLED_PATH, self.HOLDNAME, self.KEY, *planted):
+            self.assertNotIn(s, p.stdout + p.stderr, "a planted value, a walled name or a matched path was printed")
+        return p.returncode, p.stdout.split("\n")
+
+    def test_the_scan_reads_every_path_every_commit_of_the_range_names(self):
+        """The scan module over ranges of a fixture repository. Each walled or unresolvable entry, and each path holding a
+        control character, refuses outright (exit 11) by object id or by commit and ordinal, never by its text, whether
+        or not its blob is new: (a) a copy of a base blob under a walled path; (b) a walled path added and then removed
+        inside the range; (c) a path with a newline before a walled name; (d) an empty file at a walled name; (g) a
+        gitlink entry and an entry whose object is missing. (h) A hold name in a path whose blob an ordinary path also
+        reaches is reported for the named path (exit 10). (e) An ordinary path passes with every fixed line clean."""
+        r, base = self.scan_repo()
+        old = git(r, "rev-parse", "HEAD:notes/base.txt")
+        empty = git(r, "rev-parse", "HEAD:notes/__init__.py")
+        with self.subTest("(a) a copy of a base blob under a walled path"):
+            rc, lines = self.scan_module(r, base, self.commit_on(r, base, {self.WALL_DIR + "copy.txt": ("100644", old)}))
+            self.assertEqual((rc, lines[1], lines[3]), (11, f"walled paths: 1 at ['object {old[:12]}']",
+                                                         "control-character paths: 0"), lines)
+        with self.subTest("(b) a walled path added and then removed inside the range"):
+            c1 = self.commit_on(r, base, {self.WALL_DIR + "gone.txt": ("100644", old)})
+            c2 = self.commit_on(r, c1, {}, drop=[self.WALL_DIR + "gone.txt"])
+            self.assertEqual(git(r, "rev-parse", f"{c2}^{{tree}}"), git(r, "rev-parse", f"{base}^{{tree}}"),
+                             "the net change is empty, so only the commits name the path")
+            rc, lines = self.scan_module(r, base, c2)
+            self.assertEqual((rc, lines[1]), (11, f"walled paths: 2 at ['commit 1 path 1', 'object {old[:12]}']"), lines)
+        with self.subTest("(c) a path with a newline before a walled name"):
+            rc, lines = self.scan_module(r, base, self.commit_on(r, base, {"notes/x\n" + self.WALL_DIR + "y.txt": "(c)\n"}),
+                                         "notes/x")
+            self.assertEqual(rc, 11, lines)
+            self.assertRegex(lines[1], r"^walled paths: 1 at \['object [0-9a-f]{12}'\]$")
+            self.assertRegex(lines[3], r"^control-character paths: 1 at \['object [0-9a-f]{12}'\]$")
+        with self.subTest("(d) an empty file at a walled name"):
+            rc, lines = self.scan_module(r, base, self.commit_on(r, base, {self.WALL_DIR + "empty.txt": ("100644", empty)}))
+            self.assertEqual((rc, lines[1]), (11, f"walled paths: 1 at ['object {empty[:12]}']"), lines)
+        with self.subTest("(g) a gitlink entry, and an entry whose object is missing"):
+            link, gone = "1" * len(old), "2" * len(old)
+            rc, lines = self.scan_module(r, base, self.commit_on(r, base, {"vendor/mod": ("160000", link),
+                                                                           "notes/gone.txt": ("100644", gone)}))
+            self.assertEqual(rc, 11, lines)
+            self.assertEqual((lines[1], lines[4]), ("walled paths: 0",
+                             f"unresolved entries: 2 at ['object {gone[:12]}', 'object {link[:12]}']"), lines)
+        with self.subTest("(h) a hold name in a path whose blob an ordinary path also reaches"):
+            tip = self.commit_on(r, base, {"notes/a-ordinary.txt": "(h)\n", f"notes/z {self.HOLDNAME}.txt": "(h)\n"})
+            blob = git(r, "rev-parse", f"{tip}:notes/a-ordinary.txt")
+            rc, lines = self.scan_module(r, base, tip)
+            self.assertEqual(rc, 10, lines)
+            self.assertEqual((lines[1], lines[3], lines[4]), (self.CLEAN_LINES[0], *self.CLEAN_LINES[2:]), lines)
+            self.assertIn(f"  hold-close-or-vault-name: 1 at ['object {blob[:12]} (its path):1']", lines)
+        with self.subTest("(e) an ordinary path passes"):
+            rc, lines = self.scan_module(r, base, self.commit_on(r, base, {"notes/ordinary.txt": "an ordinary line\n"}))
+            self.assertEqual((rc, lines[1:5]), (0, self.CLEAN_LINES), lines)
+            self.assertRegex(lines[0], r"; commits 1; paths 1$")
+
+    def disclosed_by_the_gate(self, files: dict, *planted, accept=None):
+        """`gate.disclosure` on the gated clone over the stamped tree with `files` entered (`tree_with`): its result or
+        refusal, its console and its report, asserting that no planted value or path text is printed in either."""
+        self.gated("plain")
+        self.setUp(src="gated-plain")
+        st = json.loads((self.root / "out/run/RUN-STAMP.json").read_text())
+        c = types.SimpleNamespace(clone=self.clone, head=git(self.clone, "rev-parse", "HEAD"))
+        buf, out = io.StringIO(), self.root / "scan-out"
+        try:
+            with contextlib.redirect_stdout(buf):
+                said = gate.disclosure(c, self.root / "out/run/land-msg.txt", self.tree_with(st["tree"], files), accept, out)
+        except landing.Refused as e:
+            said = str(e)
+        report = (out / "scan-report.txt").read_text() if (out / "scan-report.txt").is_file() else ""
+        for s in (self.WALL_DIR, self.WALLED_PATH, self.HOLDNAME, self.KEY, *planted):
+            self.assertNotIn(s, buf.getvalue() + report + said, "a planted value or a path's text was printed")
+        return said, report
+
+    def test_the_gates_scan_refuses_every_path_rule_on_a_probe_commit(self):
+        """The gate's scan step (`gate.disclosure`, main's scan module on a probe commit of the stamped tree) over the
+        cases one probe commit can carry: a copy of a base blob under a walled path, a newline before a walled name, an
+        empty file at a walled name, (f) a path whose text holds the report's clean lines, and a gitlink refuse with no
+        override; a hold name in a path sharing an ordinary path's blob refuses as a hit for the named path; an ordinary
+        path passes."""
+        outright = "names a walled path, a path holding a control character or an entry that resolves to no blob"
+        old = git(self.clone, "rev-parse", "HEAD:AGENTS.md")                       # base blobs: main holds both
+        empty = git(self.clone, "rev-parse", "HEAD:packages/spine/tests/__init__.py")
+        forged = "notes/x\n" + "\n".join(self.CLEAN_LINES[:2]) + "\nend"
+        for row, files, planted in (("a base blob under a walled path", {self.WALL_DIR + "copy.txt": ("100644", old)}, ()),
+                                    ("a newline before a walled name", {"notes/x\n" + self.WALL_DIR + "y.txt": "(c)\n"},
+                                     ("notes/x",)),
+                                    ("an empty file at a walled name", {self.WALL_DIR + "empty.txt": ("100644", empty)},
+                                     ()),
+                                    ("(f) a path whose text holds the report's clean lines", {forged: "(f)\n"},
+                                     ("notes/x", "\nend")),
+                                    ("a gitlink", {"vendor/mod": ("160000", "1" * len(old))}, ())):
+            with self.subTest(row=row):
+                said, report = self.disclosed_by_the_gate(files, *planted)
+                self.assertIn(outright, said)
+                sid = re.search(r"^scan id ([0-9a-f]{16})$", report, re.M).group(1)
+                self.assertIn(outright, self.disclosed_by_the_gate(files, *planted, accept=sid)[0], "no id admits it")
+        tip = {"notes/a-ordinary.txt": "(h)\n", f"notes/z {self.HOLDNAME}.txt": "(h)\n"}
+        said, report = self.disclosed_by_the_gate(tip)
+        self.assertIn("the disclosure scan is not clean", said)
+        self.assertRegex(report, r"\n  hold-close-or-vault-name: 1 at \['object [0-9a-f]{12} \(its path\):1'\]\n")
+        said, report = self.disclosed_by_the_gate({"notes/ordinary.txt": "an ordinary line\n"})
+        self.assertRegex(said, r"^[0-9a-f]{16}$")
+        self.assertEqual(report.split("\n")[1:5], self.CLEAN_LINES)
+
+    def test_the_gate_reads_the_scans_verdict_by_its_exit_status_and_fixed_lines(self):
+        """`gate.disclosure` over reports the scan never prints, its run answered: a refusing line with the clean one
+        later in the report, an outright exit status under clean lines, an exit status that disagrees with the hits line
+        either way, and an exit status the scan never gives each refuse; hits with this scan's own id pass."""
+        self.gated("plain")
+        self.setUp(src="gated-plain")
+        st = json.loads((self.root / "out/run/RUN-STAMP.json").read_text())
+        c = types.SimpleNamespace(clone=self.clone, head=git(self.clone, "rev-parse", "HEAD"))
+        head = "push set 0123456789..probe: 3 objects {'blob': 1, 'commit': 1, 'tree': 1}; commits 1; paths 1"
+        hits = "hits by class: {'key-shape': 1}"
+        clean = [head, *self.CLEAN_LINES]
+        outright = "no --accept-scan admits it"
+        disagree = "and its report's hits line disagree"
+        cases = [("a refusing line with the clean one below it", 0,
+                  [head, "walled paths: 1 at ['object 0123456789ab']", *self.CLEAN_LINES[1:], "walled paths: 0"], outright),
+                 ("an outright exit status under clean lines", 11, clean, outright),
+                 ("a clean exit status under a hits line", 0, [*clean[:2], hits, *clean[3:], self.CLEAN_LINES[1]], disagree),
+                 ("a hits exit status under a clean hits line", 10, clean, disagree),
+                 ("an exit status the scan never gives", 1, clean, "main's disclosure scan exited 1")]
+        real = gate.run
+
+        def answered(rc, lines):
+            return lambda argv, **kw: (subprocess.CompletedProcess(argv, rc, "\n".join(lines) + "\n", "")
+                                       if str(argv[3]).endswith("tools/landing/scan.py") else real(argv, **kw))
+
+        def verdict(rc, lines, accept=None):
+            with mock.patch.object(gate, "run", answered(rc, lines)), contextlib.redirect_stdout(io.StringIO()):
+                try:
+                    return gate.disclosure(c, self.root / "out/run/land-msg.txt", st["tree"], accept, self.root / "o")
+                except landing.Refused as e:
+                    return "REFUSE: " + str(e)
+        for row, rc, lines, want in cases:
+            with self.subTest(row=row):
+                self.assertIn(want, verdict(rc, lines))
+        lines = [*clean[:2], hits, *clean[3:]]
+        refused = verdict(10, lines)
+        sid = re.search(r"\(scan id ([0-9a-f]{16})\)", refused).group(1)
+        self.assertEqual(verdict(10, lines, accept=sid), sid, "hits pass with this scan's own id")
+
+    def test_a_landing_that_edits_the_delegated_module_runs_the_whole_oracle_here(self):
+        """The delegate variant's tip edits tools/landing/delegate.py to skip canon-pins and print its pass. The gate
+        does not delegate and says why, so land.sh runs the oracle whole: the capture holds no delegation line and the
+        statespec and canon-pins command lines, each passing. The moves are listed NUL-separated, so a path under
+        `.github/` whose name git would quote is seen, and the delegated module is seen alone."""
+        from tools.landing import delegate
+        rc, out = self.gate_on("delegate")
+        self.assertEqual(rc, 0, out[-1500:])
+        self.assertIn("spine-statespec: runs here, not delegated: the landing moves tools/landing/delegate.py,", out)
+        cap = self.capture()
+        self.assertNotIn(delegate.LINE, cap)
+        self.assertIn(f"• gate: {delegate.ROW[0]:<22} $ {delegate.ROW[1]}\n  ✓ pass\n", cap)
+        self.assertIn(CANON_PASS, cap)
+        st = json.loads((self.root / "out/run/RUN-STAMP.json").read_text())
+        c = types.SimpleNamespace(clone=self.clone, head=git(self.clone, "rev-parse", "HEAD"))
+        quoted = ".github/workflows/" + "é" + ".yml"
+        for rel in (quoted, "tools/landing/delegate.py"):
+            with self.subTest(moves=rel):
+                self.assertEqual(gate.ci_defined_moves(c, self.tree_with(st["tree"], {rel: "moved\n"})), [rel])
+
+    def test_the_generated_message_states_no_oracle_verdict_of_its_own(self):
+        """The generated message says only that the oracle's verdict is not its own, which holds whether the gate runs
+        the oracle whole, leaves the statespec leg to CI or the landing goes another way; it no longer names the gate
+        capture as that verdict's holder."""
+        self.gated("plain")
+        self.setUp(src="gated-plain")
+        msg = (self.root / "out/run/land-msg.txt").read_text(encoding="utf-8").split("\n")
+        self.assertEqual(msg.count("The oracle's verdict is not this message's."), 1)
+        self.assertFalse([ln for ln in msg if "gate capture" in ln])
 
 
     # ---- more of the catalogue's rows, each a tampered fixture (check runs only the pre-merge refusals) ----

@@ -5,9 +5,9 @@ state printed: the suite, the signer, the basis. It runs no `git merge`. The `sc
 tree's own; as main holds it, land.sh commits on a branch, pushes that branch and opens the pull request, and merges
 nothing. The hand merges the pull request.
 
-The statespec leg: unless the landing moves a path under `.github/`, `evals/run_evals.py` or
-`evals/statespec_shards.py`, the gate sets `delegate.SWITCH` to the stamped tree in land.sh's environment, land.sh runs
-the oracle with that one leg left to CI's shard jobs (`delegate`), and the gate accepts the capture only as
+The statespec leg: unless the landing moves a path under `.github/`, `evals/run_evals.py`, `evals/statespec_shards.py`
+or `tools/landing/delegate.py`, the gate sets `delegate.SWITCH` to the stamped tree in land.sh's environment, land.sh
+runs the oracle with that one leg left to CI's shard jobs (`delegate`), and the gate accepts the capture only as
 `delegated_capture` reads it; the poll then requires every check run of every name, on the commit land.sh made, to have
 succeeded.
 """
@@ -20,7 +20,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import SLUG, git, landing_tree, last_line, literal_of, names, refuse, run, sha256, show
+from . import SLUG, git, landing_tree, last_line, literal_of, refuse, run, sha256, show
 from . import checks, delegate
 
 
@@ -163,18 +163,29 @@ def delegated_capture(text: str, legs: list) -> None:
                    + (" or waived" if waiver is not None else ""))
 
 
+#: Outside `.github/`, the files whose change keeps the statespec leg here: the two that define what CI's shard jobs
+#: execute, and the module that decides which legs the delegated oracle runs, which no seal or pin holds.
+DELEGATION_DEFINED = ("evals/run_evals.py", "evals/statespec_shards.py", "tools/landing/delegate.py")
+
+
 def ci_defined_moves(c, tree: str) -> list:
-    """The paths of the landing tree that differ from main's under `.github/` or at the two files that define what CI's
-    shard jobs execute: where any does, the statespec leg runs here."""
-    return [p for p in names(c.clone, c.head, tree)
-            if p.startswith(".github/") or p in ("evals/run_evals.py", "evals/statespec_shards.py")]
+    """The paths of the landing tree that differ from main's under `.github/` or at `DELEGATION_DEFINED`, listed
+    NUL-separated: where any does, the statespec leg runs here."""
+    return [p for p in git(c.clone, "diff", "-z", "--name-only", "--no-renames", c.head, tree).split("\0")
+            if p.startswith(".github/") or p in DELEGATION_DEFINED]
+
+
+#: The scan report's lines 2 to 5 (`scan.main`) when nothing is found, by position.
+SCAN_CLEAN = ("walled paths: 0", "hits by class: none", "control-character paths: 0", "unresolved entries: 0")
 
 
 def disclosure(c, message: Path, tree: str, accept, out: Path) -> str:
     """The disclosure scan of what land.sh will push: an unreferenced probe commit of `tree` on main with `message`, read
     by main's own `tools/landing/scan.py` from an archive of main's `tools/landing` (`python3 -I`), never the merged
-    tree's. The report goes to `out`; its id binds the tree, the message's sha256 and the report. A walled path refuses
-    with no override; any other hit refuses unless `accept` is this scan's id."""
+    tree's. The report goes to `out`; its id binds the tree, the message's sha256 and the report. The verdict is read from
+    the scan's exit status and the report's lines at their fixed positions (`SCAN_CLEAN`), and the two must agree: a
+    walled path, a path holding a control character or an unresolved entry refuses with no override; any other hit
+    refuses unless `accept` is this scan's id."""
     if show(c.clone, c.head, "tools/landing/scan.py") is None:
         refuse("main holds no tools/landing/scan.py to scan the push set with")
     ident = {"GIT_AUTHOR_NAME": "landing scan", "GIT_AUTHOR_EMAIL": "landing-scan@example.org",
@@ -187,17 +198,21 @@ def disclosure(c, message: Path, tree: str, accept, out: Path) -> str:
         with tarfile.open(Path(t) / "main.tar") as tf:
             tf.extractall(t, filter="data")
         s = run(["python3", "-I", "-B", Path(t) / "tools/landing/scan.py", c.clone, c.head, p.stdout.strip()])
-    if s.returncode:
+    if s.returncode not in (0, 10, 11):
         refuse(f"main's disclosure scan exited {s.returncode}")
     sid = sha256(tree + sha256(message.read_bytes()) + s.stdout)[:16]
     out.mkdir(parents=True, exist_ok=True)
     (out / "scan-report.txt").write_text(s.stdout + f"scan id {sid}\n", encoding="utf-8")
-    lines = s.stdout.split("\n")
-    print(f"  disclosure scan by main's tools/landing/scan.py: {' '.join(lines[:3])}; scan id {sid}; report "
+    lines = s.stdout.split("\n") + [""] * 5
+    at = lines[1:5]
+    print(f"  disclosure scan by main's tools/landing/scan.py: {lines[0]}; {'; '.join(at)}; scan id {sid}; report "
           f"{out / 'scan-report.txt'}")
-    if "walled paths: 0" not in lines:
-        refuse("the disclosure scan names a walled path: nothing is pushed, and no --accept-scan admits it")
-    if "hits by class: none" not in lines and accept != sid:
+    if s.returncode == 11 or [at[0], at[2], at[3]] != [SCAN_CLEAN[0], SCAN_CLEAN[2], SCAN_CLEAN[3]]:
+        refuse("the disclosure scan names a walled path, a path holding a control character or an entry that resolves "
+               "to no blob: nothing is pushed, and no --accept-scan admits it")
+    if (s.returncode == 0) != (at[1] == SCAN_CLEAN[1]):
+        refuse(f"the disclosure scan's exit status {s.returncode} and its report's hits line disagree")
+    if s.returncode and accept != sid:
         refuse(f"the disclosure scan is not clean (scan id {sid}): read the report's kinds and lines; only if every hit "
                f"is judged benign, pass --accept-scan {sid}")
     return sid
@@ -249,7 +264,7 @@ def gate(c, message: Path, capture: Path, digest: str, today: str, poll=60, time
     moved = ci_defined_moves(c, st["tree"])
     env = dict(os.environ) if moved else {**os.environ, delegate.SWITCH: st["tree"]}
     print(f"  {delegate.ROW[0]}: " + (f"runs here, not delegated: the landing moves {', '.join(moved[:5])}, which define "
-                                     "what CI's shard jobs execute" if moved else
+                                     "what CI's shard jobs or the delegated oracle run" if moved else
                                      "delegated to CI's shard jobs; the poll below requires every check run to succeed"))
     land_sh = c.clone / "scripts/land.sh"
     print(f"  land.sh: the merged tree's own scripts/land.sh (sha256 {sha256(land_sh.read_bytes())[:16]}), as the windows "

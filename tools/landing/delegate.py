@@ -1,11 +1,12 @@
 """The oracle with its statespec leg delegated to CI: `python3 -I tools/landing/delegate.py evals/run_evals.py`.
 
 `scripts/land.sh` runs this in place of `python3 evals/run_evals.py` only when `SWITCH` holds the index tree it is about
-to verify; the gate verb sets it in land.sh's environment (`gate.gate`) and refuses to run with it already set. It loads the tree's own `evals/run_evals.py`, refuses unless
-`GATES` holds the row `ROW` exactly once and no other row of `GATES` or `GATE_CHECKS` names that label or that script,
-then runs the oracle's own `main()` with that one row not run: where the row would run, it prints `LINE`. Every other
-leg runs as the oracle runs it. A plain `python3 evals/run_evals.py` and CI's shard jobs read neither the switch nor this
-file. Its argv names `evals/run_evals.py`, so `gate.oracle_running` sees it as an oracle.
+to verify; the gate verb sets it in land.sh's environment (`gate.gate`), never for a landing that moves this file
+(`gate.ci_defined_moves`), and refuses to run with it already set. It loads the tree's own `evals/run_evals.py`,
+refuses unless `GATES` holds the row `ROW` exactly once and no other row of `GATES` or `GATE_CHECKS` names that label or
+that script, then runs the oracle's own `main()` with that one row not run: where the row would run, it prints
+`LINE`. Every other leg runs as the oracle runs it. A plain `python3 evals/run_evals.py` and CI's shard jobs read
+neither the switch nor this file. Its argv names `evals/run_evals.py`, so `gate.oracle_running` sees it as an oracle.
 """
 import importlib.util
 import sys

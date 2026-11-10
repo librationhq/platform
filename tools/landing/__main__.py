@@ -7,10 +7,11 @@ run      the same pass again in a temporary clone, compared with the dry run's (
          main, the manifest or any text moved), then the real write in <clone>: the merged tree and the
          carried records staged, the banner and the log entry unstaged — one squash-ready commit.
 gate     the hold (another gate's oracle, Docker), the disclosure scan by main's scan module (`--accept-scan ID`
-         admits a scan whose hits the hand judged benign; a walled path refuses always), scripts/land.sh in the
-         foreground with its capture (its statespec leg left to CI's shard jobs unless the landing moves what defines
-         them), CI by the raw API, the ruling-13 state printed. It runs no `git merge`; the land.sh it runs is the
-         merged tree's own, which, as main holds it, commits on a branch, pushes that branch, opens a pull request for
+         admits a scan whose hits the hand judged benign; a walled path, a path holding a control character and
+         an entry that resolves to no blob refuse always), scripts/land.sh in the foreground with its capture (its
+         statespec leg left to CI's shard jobs unless the landing moves what defines them or the delegated module),
+         CI by the raw API, the ruling-13 state printed. It runs no `git merge`; the land.sh it runs is the merged
+         tree's own, which, as main holds it, commits on a branch, pushes that branch, opens a pull request for
          it and merges nothing; the hand merges the pull request.
 records  after the code PR merged: records-lane part K built in <clone>, its message to --out.
 """
