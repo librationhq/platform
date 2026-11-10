@@ -133,7 +133,7 @@ what = "the screen over its prose and messages"
 [records]
 door_tag = "WP0-RECUT"
 globs = ["exchange/session-2026-10-11-claude/*-WP0-RECUT-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-WP0-RECUT-prep-7238-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-WP0-RECUT-prep-8032-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-WP0-RECUT-7122-report.md", sha256 = "14ef4ad10fa17c565b9a0f9a68de3fb36da5da0f17dfe95d780233199c48f54e"},
   {path = "exchange/session-2026-10-11-claude/DOOR-WP0-RECUT-precheck-7137.md", sha256 = "bb3c460c3a1299a0c1fd14ac544142575557454de3168852212d7ae524ac6d15", last = "REFUSED"},
@@ -141,6 +141,7 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-WP0-RECUT-precheck-r3-7193.md", sha256 = "ee754df7152b786749def1dbfd5b6963386eaab7eea083d05162a7d13602bf33", last = "REFUSED"},
   {path = "exchange/session-2026-10-11-claude/DOOR-WP0-RECUT-ordinary-7223.md", sha256 = "4608a345b81f28f9a875efa4ad606168a016c068ea103612ebdeb2741ac08a46", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-WP0-RECUT-bypass-7224.md", sha256 = "2c295d13b42c68a03310939b999363769e04c162845cb8fe23eeff3f8addbb84", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-WP0-RECUT-prep-7238-report.md", sha256 = "617e59712ea5a4a56b6e340db8ea3f1c2d69258b427608d6e19969d729933389"},
 ]
 not_carried = []
 
