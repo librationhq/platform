@@ -4,9 +4,7 @@
 # the head of [unit].branch on origin, which the engine checks by ls-remote.
 #
 # The save names: the tag, then for a door its vantage, then `-rN-` on a later read from that vantage, then the worker.
-# A door's save opens with DOOR-, a maker's with M- and an investigator's with INV-. The two reports the six items cite
-# read the commit the checklist names, before this unit existed, so both are saved as INV-: a DOOR- save is counted
-# among the door reports that read the unit.
+# A door's save opens with DOOR-, a maker's with M- and an investigator's with INV-.
 #
 # The basis is unattended: the decision behind the unit is the orchestrator's, kept in its campaign log, not a
 # numbered ruling. [unit].rulings holds each ruling the unit's added words name.
@@ -70,23 +68,28 @@ what = "the console reads, cited by the done bar's first item"
 [records]
 door_tag = "GO-LIVE-GATE-DOCS"
 globs = ["exchange/session-2026-10-11-claude/*-GO-LIVE-GATE-DOCS-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-GO-LIVE-GATE-DOCS-8085-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-GO-LIVE-GATE-DOCS-r2-8115-report.md", sha256 = "at-dry" }
 lane = [
-  {path = "exchange/session-2026-10-11-claude/INV-GO-LIVE-GATE-DOCS-8082.md", sha256 = "8a91456b376eae77c35866de5b1777e6fcf617dbf1385c19837bd84bb5f5f07d"},
-  {path = "exchange/session-2026-10-11-claude/INV-GO-LIVE-GATE-DOCS-8083.md", sha256 = "1887d59842bd1fddcf0c25b8993c20c5f0f4a6be29072641d20dcb3a2d9e1984"},
+  {path = "exchange/session-2026-10-11-claude/M-GO-LIVE-GATE-DOCS-8085-report.md", sha256 = "bd60ad4372ed07934f912d1f8dc42cbbd5e0bb0350802ebc96e2fa067b3ba8ce"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GO-LIVE-GATE-DOCS-ordinary-8110.md", sha256 = "444aa3175fffbc3390742ed0c6646be5c4c84fef3a8ac54ff3a4248f1603ee9d", last = "REFUSED"},
 ]
-not_carried = []
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/INV-GO-LIVE-GATE-DOCS-8082.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/INV-GO-LIVE-GATE-DOCS-8083.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GO-LIVE-GATE-DOCS-precheck-8095.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GO-LIVE-GATE-DOCS-bypass-8111.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+]
 
 [substance]
 what_it_is = '''
 The wire gate checklist's done bar, its fourth section, gains six unchecked items that must hold before real use: every console read behind an operator session, an end for a notice left `dispatching` past its expiry, a deflection render that a bare report id cannot seal, the provider signatures, the zero-width appeal on both its routes, and emergency handoffs on campuses that are not synthetic. The bar's opening sentence names them among what a real send needs, and one line names the commit their line numbers are of.
-The Gate A runway in `infra/README.md` and the activation sheet each gain one line pointing at that section. A new test module holds the six items and the two pointing lines by their text, and the register of checker changes gains the unit's entry.
+The Gate A runway in `infra/README.md` and the activation sheet each gain one line pointing at that section, and the runway gains one line naming items 4a, 4c and 4d as what must be closed before the service answers on a host reachable from outside, unless that host is reachable only from a private network. A new test module holds the six items, the two pointing lines and the runway's line on those three items by their text, and the register of checker changes gains the unit's entry.
 '''
 what_it_does_not_do = '''
 - no product code, migration, setting or member-facing word moves, and no sealed path;
 - it builds or cures none of the six: each item stays unchecked, and the sentence after the bar on moving an item to checked is unchanged;
-- the test checks that the six are listed and that the two pointing lines stand; it does not check that any item is true or met, and it reads no tick;
-- neither pointing line lists or counts the items, and neither adds a precondition to Gate A;
+- the test checks that the six are listed and that the two pointing lines and the runway's line on 4a, 4c and 4d stand; it does not check that any item is true or met, and it reads no tick;
+- neither pointing line lists or counts the items;
 - it decides nothing about going live, which stays the founder's act.
 '''
 checker_moves = '''
