@@ -2163,6 +2163,13 @@ class LandingEngine(unittest.TestCase):
         self.assertNotEqual(blind, key)
         self.assertIn("not clean", scan(blind)[0], "the pushed tree's own patterns are never the rules")
         self.assertIn("key-shape: 1 at ['notes/k.txt:1']", (out / "scan-report.txt").read_text())
+        import pwd
+        own = pwd.getpwuid(os.getuid()).pw_dir          # the account's home by the password database, not by $HOME
+        homed = self.tree_with(st["tree"], {"notes/h.txt": f"at {own}/x\n"})
+        with mock.patch.dict(os.environ, {"HOME": "/nonexistent-fixture-home"}):
+            self.assertIn("not clean", scan(homed)[0], "a changed $HOME removes no rule")
+        self.assertIn("home-path: 1 at ['notes/h.txt:1']", (out / "scan-report.txt").read_text())
+        self.assertNotIn(own, (out / "scan-report.txt").read_text())
         git(self.clone, "rm", "-q", "--cached", "tools/landing/scan.py")
         git(self.clone, "commit", "-q", "-m", "main without the scan module")
         landing.show.cache_clear()
