@@ -249,7 +249,10 @@ export const LEXICON: Record<string, string | null> = {
   // literals still reach a screen only through the card Ledger's chain
   // rendering, which predates the lane. §11-A35 carries all three onto
   // the sheet until his hand gives them sentences.
+  // PG-1's word: it seats no sentence, so `null`. Provenance: the substitute founder
+  // settled this under A41, provisionally; the founder may overrule it at any time.
   'event:page.acknowledged': null,
+  'event:page.delivery_attempted': null,
   'event:page.sent': null,
   'event:page.stale_escalated': null,
   'event:protect.obligation_discharged': null,

@@ -1321,7 +1321,11 @@ class LivingLoop(unittest.TestCase):
              "stale",
              # organ 8 (2026-08-28): the page lane — it only READS what
              # organ 7 left, and it honours a stop like every sibling.
-             "page"],
+             "page",
+             # organ 11 (2026-10-25): page delivery — after the page lane,
+             # because it delivers what organ 8 wrote; it honours a stop
+             # like every sibling.
+             "page_delivery"],
             "a stopping worker started organs anyway")
         self.assertEqual(stopped["errors"], {})
         # …and no beat since beat 1 told it twice: ONE task of the kind was
