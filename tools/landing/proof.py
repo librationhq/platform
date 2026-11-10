@@ -49,9 +49,11 @@ WALKS = re.compile(r"ls-files|ls-tree|glob\(|os\.walk\(|scandir\(|iterdir\(|list
 #: The test modules CI's oracle runs: evals/statespec_shards.py discovers `test*.py` in packages/spine/tests, unrecursed.
 CI_RUNS = re.compile(r"^packages/spine/tests/test[^/]*\.py$")
 #: Who decides a walker on the new main (.github/workflows/ai-code-gates.yml runs evals/run_evals.py on every pull
-#: request; tools/landing/gate.py `check_runs` and `gate` require each check run completed with success on its head).
+#: request to main; tools/landing/gate.py `check_runs` and `gate` require each workflow job's check run completed
+#: with success on the pull request's head).
 DELEGATED = ("CI's oracle runs each delegated test module on the landing's pull request, merged with main, and the gate "
-             "refuses unless every check run on the pull request's head completed with success")
+             "refuses unless the check run of each job of the pull-request workflows completed with success on the pull "
+             "request's head")
 RULINGS = re.compile(r"^exchange/(?:.*/)?RULINGS[^/]*\.md$")
 SHARDS = "evals/statespec_shards.py"
 #: Languages the import closure does not read: a landing changing one under the unit's top directory fails closed.
