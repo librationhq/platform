@@ -239,9 +239,10 @@ The line numbers in 4a–4f are of commit `51288eb0f6697747e0b863a98fdacf76293cf
 - [ ] **4c · A caller holding only a web report id must not be able to
   seal a deflection render.** At that commit
   `POST /api/reports/{report_id}/deflection-rendered` takes no session
-  (`packages/spine/api/app.py:459-461`), and any holder of a web report id
-  can seal `redirect.deflection_sealed` and move the card
-  `engaged → contact_attempted` (`app.py:459-566`). The record then says
+  (`packages/spine/api/app.py:459-461`), and a holder of the web report id
+  of a `member_web` report whose card's deflection is live (`engaged` or
+  `contact_attempted`) can seal `redirect.deflection_sealed` and move the
+  card `engaged → contact_attempted` (`app.py:459-566`). The record then says
   the guidance was shown; the human page is not removed
   (`packages/spine/triage/handoff.py:994-1001`;
   `db/migrations/0127_governed_emergency_handoff.sql:331-366`).
@@ -249,10 +250,19 @@ The line numbers in 4a–4f are of commit `51288eb0f6697747e0b863a98fdacf76293cf
   `INV-GO-LIVE-GATE-DOCS-8083.md` §2 item 3.
 - [ ] **4d · Both provider webhooks must check the provider's signature,
   as 2b and 2c above name.** At that commit neither checks one
-  (`packages/spine/api/app.py:937`, `app.py:1070`); a forged STOP silences
-  routine and elevated texts but not safety-adjacent, urgent or critical
-  notices (`packages/spine/notify/send.py:393-394`, `send.py:403-427`; Q-38
-  at this file's :161-166); a forged START overrides a real STOP
+  (`packages/spine/api/app.py:937`, `app.py:1070`); a forged STOP from a
+  member's number silences the texts to that number, routine and elevated
+  among them, but not a safety-adjacent, urgent or critical notice other
+  than a confession (`packages/spine/notify/send.py:393-394`,
+  `send.py:416-427`; Q-38 at this file's :161-166); a confession, the
+  correction owed to a person our guidance harmed, is not sent to a
+  STOPped number: that send is withheld and recorded `opted_out`
+  (`send.py:403-415`;
+  `packages/spine/notify/confession.py:563-568`, `confession.py:897-907`;
+  `packages/spine/tests/test_confession.py:2479`), and a task for a named
+  human is opened in its place (`packages/spine/notify/restore_reach.py:349`,
+  `restore_reach.py:430-432`; `test_confession.py:2544`); a forged START
+  overrides a real STOP
   (`app.py:1157-1221`); a forged inbound text files a report under a
   member's number (`app.py:1021-1044`).
   *Reports:* `INV-GO-LIVE-GATE-DOCS-8082.md` item 4;
@@ -263,8 +273,8 @@ The line numbers in 4a–4f are of commit `51288eb0f6697747e0b863a98fdacf76293cf
   (`packages/spine/appeal.py:339-340`); the anchored route collapses
   (`appeal.py:362-368`) before the engage CAS (`appeal.py:390-397`), and
   the un-anchored route joins a matching card with no engage
-  (`appeal.py:369-377`). The head of the unit bare-appeal-end,
-  `3a0ef8e5403b68226cac2b2a8f5e1fc6569ba84b`, leaves open the anchored
+  (`appeal.py:369-377`). The landing of the unit bare-appeal-end,
+  `116644f8ee4e3e65f35e19599694a978b2ae3b4d`, leaves open the anchored
   route, a witness driving a zero-width seed on a card no hold engaged,
   and the race at confirmation.
   *Reports:* `INV-GO-LIVE-GATE-DOCS-8083.md` §2 item 5 and its A4 and A5,
