@@ -99,7 +99,7 @@ from packages.spine.ride_back import holds_rows
 from packages.spine.statespec.model import NOTICE_IN_FLIGHT, OVERLAY_LIVE
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.triage.release import (
-    UNRENDERED_MINUTES, sms_only, web_unrendered)
+    UNRENDERED_MINUTES, bare_appeal, sms_only, web_unrendered)
 
 #: **DERIVED FROM THE STATESPEC, NEVER RESTATED.** `terminals_unblocked`
 #: reads `s.overlay not in OVERLAY_LIVE` and `n.state in NOTICE_IN_FLIGHT`;
@@ -243,6 +243,9 @@ class CardHolds(BaseModel):
     #: (2026-10-01, EM-1, the founder's ruling 126: for a TEXTED card —
     #: `sms_only` below — `engaged` has a human act too, a named human's own
     #: recorded attempt, which the surface offers in both live states.)
+    #: (2026-11-04, bare-appeal-end, the hand's decision: so
+    #: has every card this read opens `attempt_open` on, an appeal's bare card
+    #: among them.)
     overlay: str
     #: **THE ONE CLAUSE THAT ARRIVES UNFILTERED, so its set travels with
     #: it.** The three lists below are already narrowed to the rows that
@@ -273,6 +276,10 @@ class CardHolds(BaseModel):
     #: confirmation from its page, its card past the provisional clock
     #: (`triage/release.py::web_unrendered`). The same reads the act refuses
     #: on; whether the hold is live is `overlay`'s to say.
+    #: (2026-11-04, bare-appeal-end, the hand's decision:
+    #: or it is the card an un-anchored appeal births,
+    #: `triage/release.py::bare_appeal`. With `sms_only` and `unrendered_web`
+    #: both false, this field means exactly that card.)
     attempt_open: bool = False
     #: J6 round 2 (doors 4992 A1, 4993 A4): the member surface confirmed the
     #: guidance AFTER the seated operator had recorded an attempt — a
@@ -285,6 +292,9 @@ class CardHolds(BaseModel):
     #: (`web_unrendered` reads it), so its row may promise a recorded
     #: attempt after the clock; a card of any other channel, or with no
     #: report, is told no attempt can be recorded for it.
+    #: (2026-11-04, bare-appeal-end, the hand's decision:
+    #: ~~"or with no report"~~ — or with no report and no appeal; an appeal's
+    #: bare card reads `attempt_open`, and its row asks for the attempt.)
     unrendered_web: bool = False
     #: J6 round 2 (door 4992's A5): PS-108's value, so the row's "after N
     #: minutes" is read, never typed into the page.
@@ -341,6 +351,8 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
                                                       wanted)]
         texted = sms_only(cur, tenant_id, wanted)
         web = None if texted else web_unrendered(cur, tenant_id, wanted)
+        bare = (not texted and web is None
+                and bare_appeal(cur, tenant_id, wanted))
         cur.execute(
             "SELECT EXISTS(SELECT 1 FROM spine.event_staging a "
             "JOIN spine.event_staging d ON d.tenant_id = a.tenant_id "
@@ -361,6 +373,6 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
                      in_flight=in_flight, open_tasks=open_tasks,
                      correction_holds=corrections, rest_holds=waits,
                      ride_back=asks, sms_only=texted,
-                     attempt_open=texted or bool(web and web[1]),
+                     attempt_open=texted or bare or bool(web and web[1]),
                      rendered_after_attempt=rendered_late,
                      unrendered_web=web is not None)

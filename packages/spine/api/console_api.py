@@ -1028,16 +1028,21 @@ _OVERLAY_REFUSAL = (
     # contact_attempted"~~ — corrected 2026-10-01 (EM-1, the founder's ruling
     # 126): a texted report has no deflection to render, so an attempt a named
     # person logs in their own name moves it instead.
+    # (2026-11-04, bare-appeal-end, the hand's decision:
+    # ~~"or, for a texted report, a named human's recorded attempt"~~ — false
+    # of a never-rendered web card since J6 and of an appeal's bare card now;
+    # the act's own refusal names the kinds. The one sentence is split, none
+    # of the new ones over 20 words, and ~~"who confirmed the person reached
+    # the emergency channel"~~ is now "who confirmed the handoff". Words only.
+    # DRAFT — not seated (SR-5; the design round locks it, ruling 147).)
     "this card's emergency overlay is still live (engaged or "
     "contact_attempted), and a live overlay blocks every terminal state "
     "(the store's own `overlay_blocks_terminals` check). The release is "
-    "§5.8's order: the member surface's confirmed deflection — or, for a "
-    "texted report, a named human's recorded attempt "
-    "(POST /cards/{id}/contact-attempted) — advances it to "
-    "contact_attempted, and a named human's "
-    "POST /cards/{id}/handoff-confirmed — recording who confirmed the "
-    "person reached the emergency channel, and why — releases the hold. "
-    "Only then can the card close.")
+    "§5.8's order. The member surface's confirmed deflection, or a named "
+    "human's recorded attempt (POST /cards/{id}/contact-attempted), advances "
+    "it to contact_attempted. A named human's "
+    "POST /cards/{id}/handoff-confirmed then releases the hold, recording "
+    "who confirmed the handoff, and why. Only then can the card close.")
 
 
 def _a_refusal(exc: Exception) -> str:
@@ -1189,7 +1194,13 @@ def console_contact_attempted(
     the provisional clock, `triage/release.py::UNRENDERED_MINUTES`; ~~"a
     card that is not wholly texted"~~ in the 409 list now reads a card that
     is neither wholly texted nor such a web card, and a younger such card is
-    refused 409 with the moment it opens.)"""
+    refused 409 with the moment it opens.)
+
+    (2026-11-04, bare-appeal-end, the hand's decision: the
+    same door for the card an un-anchored appeal births,
+    `triage/release.py::bare_appeal`; the 409 list reads a card that is none
+    of those three kinds, and a bare card with no live hold is refused 409
+    with its state named. No route, no behaviour here moved: words only.)"""
     # THE BELTS, before any connection opens (the instruction line's shape):
     # an invisible reason, then person-data, named by KIND and never echoed.
     if not has_visible_character(body.reason):
