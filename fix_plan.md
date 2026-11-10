@@ -16,6 +16,83 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-11-10 · THE LANDING ENGINE'S LEDGER CHECK GIVES THE COPY IT RUNS
+> THE LEDGER'S TEST MODULE IN A GIT INDEX OF ITS OWN, SO THAT MODULE READS THE
+> COPIED TREE (LEDGER-FORM).** WHAT IT IS, IN THE HAND'S WORDS. The engine's
+> ledger check runs the ledger's own test module in a temporary copy of the
+> merged tree: the files the clone's index names, less the walled names. That
+> copy had no git index, so the module's own listing of the tracked files
+> failed there, and its fail-closed rules refused every landing that staged
+> the ledger. Now the copy gets an index of its own, after the copy loop and
+> before the module runs: a git init and a forced add of everything copied,
+> the force so that no ignore rule narrows the list. The copy loop, the wall
+> and the module are unchanged. Two new tests in the engine's test module
+> witness the check, and the catalogue map's row for it names them. WHAT IT
+> DOES NOT DO, IN THE HAND'S WORDS. It changes no rule of the ledger's test
+> module and no other check of the engine; run with neither GIT_DIR nor
+> GIT_INDEX_FILE set, the form leaves the clone's index, HEAD and working tree
+> as they were; this unit's own landing does not stage the ledger, so its own
+> dry never runs the new form: the two witnesses, and a dry of a unit that
+> stages the ledger, exercise it; it edits no line of a landed manifest or of
+> a landed record, adding its entry after the register's last line. THE
+> CHECKER MOVES, IN THE HAND'S WORDS. The one checker this unit edits is the
+> engine's own test module: it gains two tests, their fixture helper and a
+> stand-in module, it loses no test and marks none to skip, and its path is
+> packages/spine/tests/test_landing_engine.py; the register of checker changes
+> takes this unit's single entry at its end, after every earlier line, and its
+> heading holds a provisional number, kept as written, while the landing note
+> the merge appends after the entry numbers it. THE NUMBERS. The branch
+> `claude/ledger-form-cure-7269` at `8bf496e1c` is 5 commits over `2f2f1ef9f`:
+> five files, +367 −4. The register entry the branch heads "45 (provisional;
+> the landing note numbers it) · 2026-11-09" lands as entry 46, the next
+> number in main's register at this base (ruling 286), after the provisional
+> entries main reads in landing order as 32 (HARDENER-1 #327), 33
+> (AC-10 #332), 34 (STAGING-1 #334), 35 (MB-1 #336), 36 (#339), 37
+> (LANDING-ENGINE #345), 38 (LIVING-LOOP-CLOCK #346), 39
+> (K1-NATIVE-REFUSAL #347), 40 (LANDING-FOLLOWUP-1 #348), 41
+> (EM-1-J6 #354), 42 (WEB-CURE #358), 43 (LANDING-FOLLOWUP-2 #359), 44
+> (FD1-RECUT #366) and 45 (GS1-EM2 #368); it adds no migration, so 0133
+> (K1-NATIVE-REFUSAL #347) stays main's last; the comment-stripped ENABLE
+> ALWAYS anchor is 112 (main's, unmoved) and the ENABLE ROW LEVEL SECURITY
+> anchor 64, each measured over the merged corpus by the tree's own stripper;
+> of the 14 files `tools/stranger_sources.json` binds, it touches none
+> (ruling 123); `exchange/CHECKER_CHANGES.md` keeps every earlier line as
+> written: the unit only appends; the witnesses it adds: 2 `def test_` in
+> module `packages/spine/tests/test_landing_engine.py` (2 of the
+> module's 127); it leaves the stranger-source contract and the capability
+> ledger as main has them; it moves no sealed path. A MERGED STATE. This
+> landing is main at its base merged with `claude/ledger-form-cure-7269` at
+> `8bf496e1c`: 4 files at the tip's blob, 0 clean merges carrying both sides'
+> patches, and 1 resolved file: `exchange/CHECKER_CHANGES.md`, main's file
+> whole, then the unit's 11 lines over `2f2f1ef9f` whole, no line dropped; a
+> generated landing note numbers the entry. THE MERGE, IN THE HAND'S WORDS.
+> The register of checker changes has its own row, a register append, which
+> holds whichever way the file merges, clean or through a conflict: the result
+> is the other side's register, whole, with the unit's added lines after it,
+> unchanged, no line dropped, and the landing note the merge generates numbers
+> the entry; any other shape refuses. A path both sides changed that no row
+> names refuses. THE DOORS. 6 carried door reports read it, of the 6 door
+> reports the hand saved and this manifest names as of this commit (a report
+> written after this commit, such as the CI door's review of this pull
+> request, is not counted); of the carried, 2 ending REFUSED and 4 ending
+> SAFE. Door 7262, its first read, `DOOR-LEDGER-FORM-precheck-7262.md`,
+> REFUSED: "**B1. Check 2(f): the register entry's Revert bullet omits one of
+> the three things the reviewed-reversal form keeps.**". Door 7295, its first
+> read, `DOOR-LEDGER-FORM-banner-7295.md`, REFUSED: "**B1. The manifest says
+> that the precheck's and the doors' reports "are a later prep's to add"; this
+> package is the landing, no later prep comes before it, and the landing
+> carries none of the four reports that read this unit before the signing
+> door, so the sentence lands false in main's tree.**". The signing door's
+> report, the basis's checker, and the final maker's are carried in this
+> commit under `evidence/doors/ledger-form-2026-11-10/` and
+> `evidence/makers/ledger-form-2026-11-10/`; the records lane carries the
+> other 9 reports the hand saved and this manifest names as of this commit in
+> one pull request after this one (ruling 279). WHAT DOES NOT CHANGE, IN THE
+> HAND'S WORDS, THEN AS MEASURED. The copy loop and its wall, the module's
+> command line and the refusal the check raises read as before, and no
+> existing test method is removed or skipped. It moves no sealed path, no
+> migration, no stranger-source binding and no capability-ledger row.
+
 > **⟢ 2026-11-10 · A TEXT MADE ONLY OF RESERVED WORDS IS HELD AND PAGED, TWO
 > GRAVE STEM LISTS JOIN THE TRIPWIRE, AND JOURNEY ONE'S WORDS ARE RE-BOUND
 > (GS1-EM2).** WHAT IT IS, IN THE HAND'S WORDS. A text made of nothing but

@@ -8,7 +8,8 @@ checkout holding fictional door and maker reports), with no network, no Docker, 
 files copied into the fixture (`evals/check_landing.py`, `packages/spine/pii.py`,
 `packages/spine/tests/sqltext.py`); the map, the §22 seal and the stranger contract
 are small stand-ins with the same command-line contract, so the engine's handling of
-their verdicts is what is tested, never their internals.
+their verdicts is what is tested, never their internals. One test also runs the
+ledger form over this checkout; it reads the checkout's index.
 
 The end-to-end tests are the primary verdict: `dry` then `run` on the fixture end in
 a staged tree whose porcelain, generated texts and carried records are checked; the
@@ -76,6 +77,18 @@ PINS = 'import pathlib, sys\nr = pathlib.Path(__file__).resolve().parents[1]\nok
        'sys.exit(0 if ok else 1)\n'
 STRANGER = ('def check_source(root):\n    if (root / "BREAK_STRANGER").exists():\n'
             '        raise Exception("source differs from reviewed contract: x")\n    return {"files": {}}\n')
+
+
+#: The ledger form's stand-in for test_capability_ledger: it reads its own tree's `git ls-files -z` as that module's
+#: `_tracked` does, requires exit 0, and writes the set to the path filled in, outside the copy, for the test to compare.
+LEDGER_STUB = '''import pathlib, subprocess, unittest
+REPO = pathlib.Path(__file__).resolve().parents[3]
+class Stub(unittest.TestCase):
+    def test_tracked(self):
+        ran = subprocess.run(["git", "-C", str(REPO), "ls-files", "-z"], capture_output=True)
+        self.assertEqual(ran.returncode, 0, "the copy has no git index")
+        pathlib.Path(%r).write_text("\\n".join(sorted(p for p in ran.stdout.decode().split("\\0") if p)))
+'''
 
 
 def migrations_test_file(always):
@@ -3014,6 +3027,52 @@ class LandingEngine(unittest.TestCase):
             self.put_save(good_inv)
             self.put_save(good_mk, name=mk)
             self.passes("dry")
+
+
+    # ---- H32 (`merged.ledger`) ----------
+    def ledger_clone(self, stub):
+        """A small clone for `merged.ledger`: `stub` as test_capability_ledger, a tracked file the tree's .gitignore
+        matches (force-added), a tracked file the test's patched wall names, and an untracked file on disk."""
+        w = Path(tempfile.mkdtemp(dir=self.root))
+        for rel, text in {"packages/__init__.py": "", "packages/spine/__init__.py": "", "packages/spine/tests/__init__.py": "",
+                          "packages/spine/tests/test_capability_ledger.py": stub, ".gitignore": "ignored.txt\n",
+                          "ignored.txt": "tracked, and .gitignore matches it\n", "QZWALL-note.md": "behind the patched wall\n"}.items():
+            put(w, rel, text)
+        git(w, "init", "-q")
+        git(w, "add", "-A", "-f")
+        git(w, "commit", "-q", "-m", "the ledger form's fixture clone")
+        put(w, "on-disk-only.txt", "on disk, in no index\n")
+        return w
+
+    def test_the_ledger_form_copies_the_tracked_tree_with_an_index_of_its_own_and_writes_nothing_in_the_clone(self):
+        """H32, the form: the module's `git ls-files -z` in the copy exits 0 and lists exactly the clone's index less the
+        walled names, the ignored file in, the untracked and the walled one out; the clone's index bytes, HEAD and status
+        are the same after. Then the real module over the real tree, so the stub is no shape the engine never meets."""
+        seen = self.root / "ledger-seen.txt"
+        w = self.ledger_clone(LEDGER_STUB % str(seen))
+
+        def state():
+            return ((w / ".git/index").read_bytes(), git(w, "rev-parse", "HEAD"),
+                    git(w, "--no-optional-locks", "status", "--porcelain"))
+        before = state()
+        self.assertIn("?? on-disk-only.txt", before[2])
+        with mock.patch.object(merged, "WALLED", re.compile("QZWALL")):
+            merged.ledger(w)
+        self.assertEqual(set(seen.read_text(encoding="utf-8").split("\n")),
+                         {".gitignore", "ignored.txt", "packages/__init__.py", "packages/spine/__init__.py",
+                          "packages/spine/tests/__init__.py", "packages/spine/tests/test_capability_ledger.py"})
+        self.assertEqual(state(), before, "the form wrote in the clone")
+        merged.ledger(REPO)
+
+    def test_a_red_or_a_testless_ledger_module_refuses_at_the_form(self):
+        """H32, the refusal: a module that fails, and a module that runs no test, whose `python3 -m unittest` exits 5 on
+        3.12 and later: each refuses, carrying the run's last line."""
+        for case, (stub, last) in {
+                "a failing test": ("import unittest\nclass Stub(unittest.TestCase):\n    def test_red(self):\n        self.fail()\n", "FAILED"),
+                "no test at all": ("import unittest\n", "NO TESTS RAN")}.items():
+            with self.subTest(case=case), self.assertRaisesRegex(
+                    landing.Refused, f"test_capability_ledger is red on the merged tree: .*{last}"):
+                merged.ledger(self.ledger_clone(stub))
 
 
 if __name__ == "__main__":
