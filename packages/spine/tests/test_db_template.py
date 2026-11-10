@@ -325,7 +325,7 @@ class TemplateDatabase(unittest.TestCase):
         self.assertEqual(self._fingerprint(), before)
         # Last, because a reload does not return: the image's own config says
         # max_connections=100 under our command-line 150, so the first reload
-        # sets its `pending_restart` for good (measured). A class that reloads
+        # sets its `pending_restart` (measured). A class that reloads
         # gets the next class a rebuild, which is the safe direction.
         admin.execute("SELECT pg_reload_conf()")
         reloaded = self._until(True, before)

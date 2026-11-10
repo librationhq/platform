@@ -3168,7 +3168,7 @@ The apply harness printed:
   - A template ages, for one process at most. Its seeded rows carry the build's time and the seeded operators the build's random ids and salted `password_hash` (`spine.schema_migrations`, `spine.send_policy`, `spine.tenants`, `spine.operators`). No read of those stamps on those rows was found by grep; that is not a proof, and no cap exists inside a process.
   - A class's own leaked thread or child that reconnects can reach the next class's database. **Not new** of an unbounded retry: the old fixture had this too, once the next container answered. The window is shorter to reach now, and a bounded retry that gave up loudly at the base can land.
   - The rebuild fires at the NEXT `start_db()`, so a class that changes cluster state runs on that state itself, as it did before.
-  - A first `pg_reload_conf()` sets `pending_restart` on the command-line `max_connections` for good.
+  - A first `pg_reload_conf()` sets `pending_restart` on the command-line `max_connections`.
   - The fingerprint does not see the template's own contents. A grep at the head finds no test module that names the template or alters a database's connection setting on the shared container.
   - Two processes on one worker id: the second's first `start_db()` removes the first's container, as the old fixture's did. **Not new.**
 - **Behaviour an operator will notice:** Failure and cleanup behaviour is not described, and doors 7227, 7228, 7261, 7277 and 7293 measured cases where it differs.
