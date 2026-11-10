@@ -2,7 +2,11 @@
 
 `paging.py` records a page: a row, a `page.sent` seal and an ack clock,
 on the seam, and sends nothing. This module is the delivering half. On
-every worker beat, every unacknowledged page row of a FICTIONAL campus
+every worker beat (and, while beats are stopped, on each observation of the
+beat observer, `operations/beat_watch.py`, which runs this same `beat` from
+its own process, so a page written while the worker is down still leaves;
+that pass delivers every due page of the campus, not only the observer's
+own), every unacknowledged page row of a FICTIONAL campus
 that has a current on-call roster (`spine.oncall_roster`, set through
 `PUT /api/console/oncall/roster`) is delivered to the roster's primary
 seat over the SMS seam (`notify/sms.py`'s shape: a `wire` attribute and
@@ -25,7 +29,8 @@ THE CRASH CONTRACT (intent, act, fenced result, unknown):
      lease, in its own transaction, before any send, once that transaction
      has read both freeze switches open. Its WHERE carries
      `acked_at IS NULL`, and ON CONFLICT on the one-try unique means only
-     the inserter sends: two workers beating at once send once.
+     the inserter sends: two workers beating at once send once, and so do
+     a worker and the beat observer's pass.
   3. ACT: after that commit, `wire.send(...)`, with the attempt's
      `client_ref`.
   4. RESULT: one fenced UPDATE (state `submitting` and the same lease

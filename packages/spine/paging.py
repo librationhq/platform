@@ -9,6 +9,10 @@ page row to the named primary seat of a fictional campus's on-call roster
 over the SMS seam when one is configured, fakes only in this repository,
 and seals each attempt as `page.delivery_attempted`; this module itself
 still sends nothing.)*
+*(Added 0135, the stopped-beat alarm: two more subjects, both card-free and
+both any-hour. `page_stopped_beat` is called by the beat observer, from
+outside the worker, when beats have stopped; arm 4 of `sweep_pages` pages an
+observer that stopped looking. Neither sends anything here.)*
 
 The charter, from the ruling itself: after hours the machine does ALL
 the work and holds NONE of the authority; urgent breaches page the
@@ -92,7 +96,7 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
     """One pass of the page lane. Returns counts:
     `{"stale_pages": s, "pages_sent": n, "quarantine_pages": q,
     "high_need_pages": h}` plus a `reason`/`unconfigured` key where an
-    arm did not run.
+    arm did not run, and `observer_silent_pages` only when arm 4 paged.
 
     `window_at` is the campus-window seam (`window.assemble_window`) —
     the organ's own seam guard means this is never called without one.
@@ -203,6 +207,37 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
             extra={"class": "high_need_unreached",
                    "notice_id": str(notice_id)})
 
+    # ── arm 4 · ANY-HOUR: the beat observer went quiet (0135). The
+    # observer (operations/beat_watch.py) stamps its own mark on each look,
+    # with a deadline from its own policy; a mark past that deadline means
+    # nothing outside the worker is watching the beat, so the worker, which
+    # is alive enough to run this, pages that. Any hour, like arm 3: an
+    # observer that died at noon watches nothing at 2 AM. One page per
+    # observer run (`page_one_per_subject`); a run that ended on its own
+    # cleared its deadline and is not paged. The key joins `out` only when
+    # the arm pages, so a beat with nothing to say reports as before.
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT t.observer_run_id, t.observer_look_again_by "
+            "FROM spine.tenants t "
+            "LEFT JOIN spine.pages p ON p.tenant_id = t.tenant_id "
+            "  AND p.subject_kind = 'observer_silent' "
+            "  AND p.subject_id = t.observer_run_id "
+            "WHERE t.tenant_id = %s AND t.observer_run_id IS NOT NULL "
+            "  AND t.observer_look_again_by < now() AND p.page_id IS NULL",
+            (tenant_id,))
+        silent = cur.fetchall()
+    for run_id, look_again_by in silent:
+        n = _page(
+            conn, tenant_id=tenant_id, subject_kind="observer_silent",
+            subject_id=str(run_id), card_id=None,
+            contact_ref=contact_ref, channel=channel,
+            ack_minutes=ack_minutes,
+            extra={"look_again_by": look_again_by.isoformat()})
+        if n:
+            out["observer_silent_pages"] = out.get(
+                "observer_silent_pages", 0) + n
+
     # ── the WINDOW gate: arms 1–2 run after hours only (arm 3 above is
     # ANY-HOUR by his ruling) ─────────────────────────────────────────
     moment = now if now is not None else datetime.now(timezone.utc)
@@ -251,9 +286,47 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
     return out
 
 
+#: The observer's actor on the pages it writes: a system job, never a person.
+_OBSERVER = {"type": "system_job", "ref": "beat_watch.observer"}
+
+
+def page_stopped_beat(conn, *, tenant_id: str, episode_id: str,
+                      reason: str, opened_at: str) -> dict:
+    """The stopped-beat alarm's page row: written by the beat observer
+    (`operations/beat_watch.py`), from its own process, when its open
+    episode's reason is a stopped beat. One page per subject
+    (`page_one_per_subject`), so within one observer journal a restart or a
+    later observation never pages the same stop twice.
+
+    ANY HOUR (the hand's decision, stated in the register for reversal): a
+    stopped worker is not watched by daylight, so this writer has no window
+    gate, as arm 3 has none. The contact and the ack clock are read exactly
+    as `sweep_pages` reads them: an unconfigured contact reports itself and
+    writes nothing; a missing ack policy raises. The payload carries ids,
+    the reason and times only, never a person. This writes a row and its
+    `page.sent` seal and sends nothing; delivery is `page_delivery`'s.
+    Returns `{"stopped_beat_pages": 0|1}` or `{"unconfigured": ...}`."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        ack_minutes = _ack_minutes(cur)
+        cur.execute(
+            "SELECT contact_ref, channel FROM spine.oncall_contacts "
+            "WHERE tenant_id = %s", (tenant_id,))
+        contact = cur.fetchone()
+    if contact is None:
+        return {"unconfigured": "oncall_contact"}
+    contact_ref, channel = contact
+    return {"stopped_beat_pages": _page(
+        conn, tenant_id=tenant_id, subject_kind="stopped_beat",
+        subject_id=str(episode_id), card_id=None, contact_ref=contact_ref,
+        channel=channel, ack_minutes=ack_minutes,
+        extra={"reason": reason, "episode_opened_at": opened_at},
+        actor=_OBSERVER)}
+
+
 def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
           contact_ref, channel, ack_minutes, extra,
-          mark_quarantine=False) -> int:
+          mark_quarantine=False, actor=None) -> int:
     """One page: the row, the seal, and (for a quarantine subject) the
     reserved `paged_at` mark — one transaction, mirroring
     `escalation._open`'s three-writes shape. Returns 1 if a page was
@@ -282,7 +355,8 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
                 "contact": contact_ref,
                 "channel": channel,
                 "ack_deadline": deadline.isoformat(),
-                "_actor": {"type": "system_job", "ref": "paging.sweep"}}
+                "_actor": actor or {"type": "system_job",
+                                    "ref": "paging.sweep"}}
             if card_id is None:
                 # card_scope's card-free arm (0120): system-scoped.
                 payload["scope"] = "system"
