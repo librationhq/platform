@@ -565,13 +565,14 @@ def reversal(c, f) -> str:
               "correction or supersession, retaining their original reports and log history.")
 
 
-#: A register entry's Commits, Doors, Revert or Digest line, read case-insensitively; the label is Commit, Commits, Door,
-#: Doors, Doors owed, Revert, Reverts, Reversal or Digest. Two forms: after leading spaces and an optional `-` or `*`
-#: bullet, the label opening a `**` bold (`- **Revert,`, `**Door 5001 ...`); or, after leading spaces, any `>` markers, an
-#: optional list marker (`-`, `*`, `+`, or a number with `.` or `)`) and an optional emphasis marker (`**`, `__`, `*`,
-#: `_`), an optional `The` and the label, then a `:` or `.` inside or outside the closing emphasis.
+#: A register entry's Commits, Doors, Revert or Digest line, read case-insensitively in two forms: after leading spaces
+#: and an optional `-` or `*` bullet, Commits, Door, Doors, Revert or Digest opening a `**` bold as a whole word
+#: (`- **Revert,`, `**Door 5001 ...`); or, after leading spaces, any `>` markers, an optional list marker (`-`, `*`, `+`,
+#: or a number with `.` or `)`) and an optional emphasis marker (`**`, `__`, `*`, `_`), an optional `The` and the label
+#: (Commit, Commits, Door, Doors, Doors owed, Revert, Reverts, Reversal or Digest), then a `:` or `.` inside or outside
+#: the closing emphasis.
 #: `checks.register_entry` checks such a line; the lint skips it.
-MECHANICAL = re.compile(r"^\s*(?:[-*]\s+)?\*\*(?P<bold>commits?|doors?|reverts?|reversal|digest)\b"
+MECHANICAL = re.compile(r"^\s*(?:[-*]\s+)?\*\*(?P<bold>commits|doors?|revert|digest)\b"
                         r"|^\s*(?:>\s*)*(?:(?:[-*+]|\d+[.)])\s+)?(?:\*\*|__|\*|_)?(?:the\s+)?"
                         r"(?P<shape>commits?|doors?(?:\s+owed)?|reverts?|reversal|digest)(?:\*\*|__|\*|_)?[:.]", re.I)
 
