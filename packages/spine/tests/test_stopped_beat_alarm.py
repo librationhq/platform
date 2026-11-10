@@ -735,6 +735,18 @@ class StoppedBeatAlarm(AlarmFixture, unittest.TestCase):
         self.save_config()
         self.observer("init")
         states, stops = [], 0
+        processes = {}  # evidence only: how each worker and the first watcher ended, for the dump
+
+        def term(worker, label):
+            """SIGTERM, then the worker's exit and its seconds to the dump, even when the wait times out."""
+            sent = time.monotonic()
+            worker.send_signal(signal.SIGTERM)
+            try:
+                worker.wait(timeout=30)
+            finally:
+                processes[label + " worker"] = dict(returncode=worker.poll(),
+                                                    seconds_to_exit=round(time.monotonic() - sent, 3))
+                self.save_evidence(f"alarm-change-{n:x}-{label}-worker", processes=processes)
 
         def phase(k):  # the receiver serves 60 s at most and needs fresh state: one per observer run
             sock, state = self.directory / f"r{k}.sock", self.directory / f"receiver{k}.sqlite"
@@ -753,11 +765,22 @@ class StoppedBeatAlarm(AlarmFixture, unittest.TestCase):
         def holds(label):
             """The facts to the evidence dump first; then pages equal stops, one each."""
             art = self.exported()
+            [(last_beat_at, db_now)] = self.rows("SELECT last_beat_at, now() FROM spine.tenants WHERE tenant_id = %s")
+            newest = art["runs"][-1]["run_id"] if art["runs"] else None
             facts = dict(label=label, stops=stops, pages=self.pages(), attempts=self.attempts(), frames=frames(),
                          console=self.alarm_read(),
                          episodes=[{k: e[k] for k in ("episode_id", "state", "recovery_status", "source_epoch",
                                                       "reason_history")} for e in art["episodes"]],
-                         alarms=[{k: a[k] for k in ("run_id", "episode_id", "page")} for a in art["alarms"]])
+                         alarms=[{k: a[k] for k in ("run_id", "episode_id", "page")} for a in art["alarms"]],
+                         processes=processes, last_beat_at=last_beat_at, db_now=db_now,
+                         runs=[{k: r.get(k) for k in ("run_id", "started_at", "ended_at")} for r in art["runs"]],
+                         episodes_opened=[{k: e[k] for k in ("episode_id", "run_id", "opened_at", "opening_mark")}
+                                          for e in art["episodes"]],
+                         newest_run_observations=[
+                             dict(outcome=o["sample"]["outcome"], mark=o["sample"]["mark"], db_time=o["sample"]["db_time"],
+                                  **{k: o["decision"][k] for k in ("condition", "reason", "progress", "recover",
+                                                                   "clock_consistent", "source_age_seconds")})
+                             for o in art["observations"] if o["run_id"] == newest])
             facts = json.loads(json.dumps(facts, default=str))  # the rows' times as text, for the dump
             self.save_evidence(f"alarm-change-{n:x}-{label}", **facts)
             why = json.dumps(dict(at=label, episodes=facts["episodes"], pages=facts["pages"]), default=str)
@@ -792,8 +815,7 @@ class StoppedBeatAlarm(AlarmFixture, unittest.TestCase):
                     o["run_id"] == art["runs"][-1]["run_id"] and o["decision"]["progress"] for o in art["observations"])
             self.assertTrue(self.wait(progressed, 20), "the observer never read the beats resume")
             time.sleep(self.config["policy"]["stale_seconds"] + 1)  # beats go on past the bound
-            worker.send_signal(signal.SIGTERM)
-            worker.wait(timeout=30)
+            term(worker, label)
             stops += 1
             self.wait(lambda: len(self.pages()) >= stops and len(accepted()) >= stops, 30)
             facts, why = holds(label)
@@ -808,12 +830,18 @@ class StoppedBeatAlarm(AlarmFixture, unittest.TestCase):
         phase(1)
         worker = self.spawn(WORKER, "--interval", 1)
         self.assertTrue(self.wait(lambda: self.last_beat() is not None, 40), "the worker never beat")
-        worker.send_signal(signal.SIGTERM)
-        worker.wait(timeout=30)
+        term(worker, "stop-1")
         stops = 1
+        began = time.monotonic()
         watcher = self.watch(25)
         self.wait(lambda: self.pages() and accepted(), 25)
-        self.finish(watcher)
+        try:
+            self.finish(watcher)
+        finally:
+            ended = watcher.poll() is not None
+            processes["stop-1 watcher"] = dict(
+                returncode=watcher.poll(), seconds_from_spawn_to_reap=round(time.monotonic() - began, 3),
+                stderr_tail=watcher.stderr.read().splitlines()[-20:] if ended else "still running")
         facts, why = holds("stop-1")
         first = facts["pages"][0][0]
         if acknowledged:
