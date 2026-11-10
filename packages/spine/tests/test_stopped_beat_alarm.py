@@ -39,6 +39,9 @@ THE FAILURE MODES, ENUMERATED BEFORE THE CODE (the testing doctrine):
       and only the alarm's own page is ever driven through it: a second kind
       of page goes unsent, goes twice, or is still sent after recovery
       (W-other-due).
+  F18 a configuration change while a paged stop's episode stays open: a later
+      stop folds into that episode and pages no one, or a restart inside one
+      stop pages it again (W-change).
 
 Every observer leg runs the real CLI in its own process, against a real
 worker process or a real beat, a real database and the fictional receiver.
@@ -712,6 +715,145 @@ class StoppedBeatAlarm(AlarmFixture, unittest.TestCase):
         said = self.alarm_read()
         self.assertEqual((said["page_id"], said["acknowledged_by"]), (pages[0][0], None),
                          "an answered page hid a page still standing")
+
+    def _stops_across_a_change(self, n, change, acknowledged):
+        """F18. Three stops of a real worker process under one observer journal,
+        each observer run the real CLI with a fresh fictional receiver. Stop 1 is
+        paged and its page left standing or acknowledged by the console's route;
+        the file is changed (or, in the control, not); a restart reads stop 1
+        still standing and pages nothing new; beats resume past the bound and
+        stop again: a second page, delivered try 1 to the roster's fictional
+        endpoint and named by the console's read; a restart inside stop 2 pages
+        nothing new; beats resume and stop again: a third page, the same way. At
+        every read the pages equal the stops, one each."""
+        from fastapi.testclient import TestClient
+        from packages.spine.api.app import app
+        from packages.spine.api.session import WitnessedOperator, require_operator
+        receiver = "packages.spine.tests.beat_watch_receiver"
+        self.campus(tenant_id(n))
+        self.config["policy"]["stale_seconds"] = 10.0  # each stop one stop: a slow host's gap must not open another
+        self.save_config()
+        self.observer("init")
+        states, stops = [], 0
+
+        def phase(k):  # the receiver serves 60 s at most and needs fresh state: one per observer run
+            sock, state = self.directory / f"r{k}.sock", self.directory / f"receiver{k}.sqlite"
+            self.config["socket_path"] = str(sock)
+            self.save_config()
+            self.spawn(receiver, "serve", "--state", state, "--socket", sock, "--receiver-id",
+                       self.config["receiver_id"], "--budget", 60, "--refuse-first", 0)
+            self.assertTrue(self.wait(lambda: sock.exists(), 20), "the fictional receiver never served")
+            states.append(state)
+
+        def frames():
+            return [m for s in states if s.exists()
+                    for m in json.loads(self.run_child(receiver, "export", "--state", s).stdout)["messages"]
+                    if m["payload"]["kind"] == "page"]
+
+        def holds(label):
+            """The facts to the evidence dump first; then pages equal stops, one each."""
+            art = self.exported()
+            facts = dict(label=label, stops=stops, pages=self.pages(), attempts=self.attempts(), frames=frames(),
+                         console=self.alarm_read(),
+                         episodes=[{k: e[k] for k in ("episode_id", "state", "recovery_status", "source_epoch",
+                                                      "reason_history")} for e in art["episodes"]],
+                         alarms=[{k: a[k] for k in ("run_id", "episode_id", "page")} for a in art["alarms"]])
+            facts = json.loads(json.dumps(facts, default=str))  # the rows' times as text, for the dump
+            self.save_evidence(f"alarm-change-{n:x}-{label}", **facts)
+            why = json.dumps(dict(at=label, episodes=facts["episodes"], pages=facts["pages"]), default=str)
+            self.assertEqual(len(facts["pages"]), stops, why)
+            self.assertEqual(len({p[1] for p in facts["pages"]}), stops, why)
+            return facts, why
+
+        def accepted():
+            return [a for a in self.attempts() if a[2] == "accepted"]
+
+        def restart_inside_the_stop(k, label):
+            phase(k)
+            self.observer("run", "--run-budget", 6)
+            art = self.exported()
+            seen = [a["page"] for a in art["alarms"] if a["run_id"] == art["runs"][-1]["run_id"]]
+            _facts, why = holds(label)
+            self.assertTrue(seen, "the restarted observer never read the stop: " + why)
+            self.assertEqual(set(seen), {"exists"}, why)
+
+        def resume_then_stop(k, label):
+            nonlocal stops
+            stamp = self.last_beat()
+            worker = self.spawn(WORKER, "--interval", 1)
+            self.assertTrue(self.wait(lambda: self.last_beat() > stamp, 40), "beats did not resume")
+            phase(k)
+            runs = len(self.exported()["runs"])
+            watcher = self.watch(45)
+
+            def progressed():
+                art = self.exported()
+                return len(art["runs"]) > runs and any(
+                    o["run_id"] == art["runs"][-1]["run_id"] and o["decision"]["progress"] for o in art["observations"])
+            self.assertTrue(self.wait(progressed, 20), "the observer never read the beats resume")
+            time.sleep(self.config["policy"]["stale_seconds"] + 1)  # beats go on past the bound
+            worker.send_signal(signal.SIGTERM)
+            worker.wait(timeout=30)
+            stops += 1
+            self.wait(lambda: len(self.pages()) >= stops and len(accepted()) >= stops, 30)
+            facts, why = holds(label)
+            newest = facts["pages"][-1][0]
+            self.assertEqual([tuple(a[1:4]) for a in facts["attempts"] if a[0] == newest], [(1, "accepted", WIRE)], why)
+            [frame] = [f for f in facts["frames"] if newest in f["payload"]["body"]]
+            self.assertEqual(frame["payload"]["endpoint"], EP)
+            self.assertEqual({k: facts["console"][k] for k in ("page_id", "delivery", "seat_ref", "acknowledged_by")},
+                             dict(page_id=newest, delivery="handed_to_wire", seat_ref=ONCALL, acknowledged_by=None))
+            self.finish(watcher)
+
+        phase(1)
+        worker = self.spawn(WORKER, "--interval", 1)
+        self.assertTrue(self.wait(lambda: self.last_beat() is not None, 40), "the worker never beat")
+        worker.send_signal(signal.SIGTERM)
+        worker.wait(timeout=30)
+        stops = 1
+        watcher = self.watch(25)
+        self.wait(lambda: self.pages() and accepted(), 25)
+        self.finish(watcher)
+        facts, why = holds("stop-1")
+        first = facts["pages"][0][0]
+        if acknowledged:
+            app.dependency_overrides[require_operator] = lambda: WitnessedOperator(
+                tenant_id=self.tenant, **FIXTURE_OPERATOR)
+            self.addCleanup(app.dependency_overrides.pop, require_operator, None)
+            with mock.patch.dict(os.environ, {"SPINE_DATABASE_URL": ALARM_DSN, "SPINE_TENANT_ID": self.tenant,
+                                              "SPINE_SESSION_SECRET": "test-session-secret"}):
+                r = TestClient(app).post(f"/api/console/pages/{first}/acknowledge", json={})
+            self.assertEqual(r.status_code, 200, r.text)
+        if change == "generation":
+            self.config["configured_generation"] = "fictional-generation-2"
+        elif change == "policy":
+            self.config["policy"]["poll_seconds"] = 0.2
+        self.save_config()
+        restart_inside_the_stop(2, "restart-in-stop-1")
+        resume_then_stop(3, "stop-2")
+        restart_inside_the_stop(4, "restart-in-stop-2")
+        resume_then_stop(5, "stop-3")
+        facts, why = holds("end")
+        self.assertEqual(facts["pages"][0][2] is not None, acknowledged, why)
+        if change:
+            old = facts["episodes"][0]
+            self.assertEqual((old["state"], old["recovery_status"]), ("open", "suspended_configuration_changed"), why)
+        self.close_children()
+
+    def test_W_change_generation_a_later_stop_pages_with_stop_1_standing(self):
+        self._stops_across_a_change(0x40, "generation", False)
+
+    def test_W_change_generation_a_later_stop_pages_with_stop_1_acknowledged(self):
+        self._stops_across_a_change(0x41, "generation", True)
+
+    def test_W_change_policy_a_later_stop_pages_with_stop_1_standing(self):
+        self._stops_across_a_change(0x42, "policy", False)
+
+    def test_W_change_policy_a_later_stop_pages_with_stop_1_acknowledged(self):
+        self._stops_across_a_change(0x43, "policy", True)
+
+    def test_W_change_control_no_change_one_page_per_stop_never_more(self):
+        self._stops_across_a_change(0x44, None, False)
 
     def test_W_resume_race_a_worker_beating_mid_send_sends_nothing_twice(self):
         """F9. The worker resumes while the observer's pass is between intent

@@ -75,7 +75,7 @@ import re
 import sqlite3
 import sys
 import time
-from uuid import UUID, uuid4
+from uuid import UUID, uuid4, uuid5
 
 import psycopg
 from packages.spine.tenancy import assert_session_tenant
@@ -537,6 +537,23 @@ def look_again_seconds(policy):
             + policy.statement_timeout_seconds + policy.io_timeout_seconds)
 
 
+def _stop_subject(view, episode):
+    # ponytail: a stop is known by its mark, so a mark restored to exactly an
+    # earlier stop's value reads as that stop; key on the journal's sequence
+    # of entries into a stopped reason if such restores ever matter.
+    def utc(mark):
+        return mark and datetime.fromisoformat(mark).astimezone(timezone.utc).isoformat()
+    if episode['reason'] in STOPPED_REASONS:
+        first = utc(episode['opening_mark'])
+    else:
+        opened = next(e['sequence'] for e in view['events'] if e['kind'] == 'episode_open'
+                      and e['data']['episode_id'] == episode['episode_id'])
+        first = next((utc(o['sample']['mark']) for o in view['observations']
+                      if o['sequence'] > opened and o['decision']['reason'] in STOPPED_REASONS), None)
+    mark = utc(view['observations'][-1]['sample']['mark'])
+    return episode['episode_id'] if mark == first else str(uuid5(UUID(episode['episode_id']), str(mark)))
+
+
 def alarm(journal, config, run_id, dsn, wire):
     """After an observation: stamp the mark; while the open episode's current
     reason is a stopped beat, write its page and run one delivery pass.
@@ -568,7 +585,7 @@ def alarm(journal, config, run_id, dsn, wire):
             record['mark'] = 'stamped'
             if stopped:
                 page = paging.page_stopped_beat(conn, tenant_id=config.tenant_id,
-                                                episode_id=episode['episode_id'],
+                                                episode_id=_stop_subject(view, episode),
                                                 reason=record['reason'], opened_at=episode['opened_at'])
                 record['page'] = ('written' if page.get('stopped_beat_pages') == 1 else
                                   'exists' if 'stopped_beat_pages' in page else
