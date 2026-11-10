@@ -1811,9 +1811,7 @@ class ConfessionToldFirst(unittest.TestCase):
         the correction holds `awaiting_confession`; the same correction is
         confessed again by a direct call, flies once on a real beat, a
         named human ends it through the served route, it reads told first,
-        the card's one law holds nothing, and a real beat returns the card.
-        The harmed person's phone has one text. Only W7's two rows are
-        seated."""
+        the card's one law holds nothing, and a real beat returns the card."""
         (u,) = self._people("recalled")
         phone = _phone(0)
         card, _notice, cnotice, _m = self._reopened_confession(
@@ -1829,8 +1827,7 @@ class ConfessionToldFirst(unittest.TestCase):
         it and it stays `approved`. A named human recalls it through the
         served withdraw, its rail item staying, and the rest is W20's road:
         the same correction, confessed again by a direct call with a later
-        expiry, flies once, ends, reads told first, and the card returns,
-        with one text to the phone. Only W7's two rows are seated."""
+        expiry, flies once, ends, reads told first, and the card returns."""
         (u,) = self._people("recalled-late")
         phone = _phone(0)
         card, _notice, cnotice, _m = self._reopened_confession(
@@ -1865,9 +1862,7 @@ class ConfessionToldFirst(unittest.TestCase):
         operator confesses the same correction again through the served
         confession route (200, a new notice); a real beat flies it once, a
         named human ends it through the served route, it reads told first,
-        the card's one law holds nothing, and a real beat returns the card.
-        The harmed person's phone has one text. Seated: W7's two rows and
-        the trigger."""
+        the card's one law holds nothing, and a real beat returns the card."""
         (u,) = self._people("orphan-recalled")
         phone = _phone(0)
         card, _notice, orphan, _m = self._reopened_confession(
@@ -1885,13 +1880,11 @@ class ConfessionToldFirst(unittest.TestCase):
     def test_w21_every_REAL_prior_arm_still_refuses_the_same_correction(
             self):
         """The prior is armed, on one notice in three states in turn:
-        `dispatching` (the worker dies between the mint and the drive),
-        `notice_active` (a restart drives it) and `notice_resolved` (a named
-        human's `resolve_notice`). In each state a second arming of the same
-        correction by a direct call is refused with its own words, naming
-        the prior and its state; the phone has the one text the restart
-        sent. `approved` and armed is held by `test_confession.py`'s
-        two-thread witness, `expired` and armed by W21b."""
+        `dispatching`, `notice_active` (a restart drives it) and
+        `notice_resolved` (a named human's `resolve_notice`). In each state a
+        second arming of the same correction by a direct call is refused
+        with its own words, naming the prior and its state; the phone has
+        the one text the restart sent."""
         class Died(Exception):
             pass
 
@@ -1929,9 +1922,8 @@ class ConfessionToldFirst(unittest.TestCase):
         ends it (the end the expiry sweeper also takes). A second arming of
         the same correction by a direct call is refused with its own words,
         naming the prior and `expired`, and leaves one notice carrying the
-        correction; a real beat after it sends nothing more, so the harmed
-        person's phone has one text. A first real beat, on a wire of its
-        own, comes before the road. Only W7's two rows are seated."""
+        correction; a real beat after it sends nothing more. A first real
+        beat, on a wire of its own, comes before the road."""
         # a real beat on its own wire first sends what earlier witnesses
         # left unsent (a beat arms and flies a card's approved guidance to
         # its members, who share these fictional numbers), so `wire` counts
@@ -1983,9 +1975,9 @@ class ConfessionToldFirst(unittest.TestCase):
         carrying the correction. `dispatch._release` (the fence's
         fail-closed return to `pending`) gives the item back, a real beat
         flies the confession once, and a second real beat sends nothing
-        more: the beats' wire carries one confession text to the phone. A
-        first real beat, on a wire of its own, comes before the road.
-        Seated: W7's two rows and the guidance's rail item."""
+        more: the beats' wire carries one text to the phone. A first real
+        beat, on a wire of its own, comes before the road. Seated: W7's two
+        rows and the guidance's rail item."""
         self._beat(adapter=Wire())
         (p,) = self._people("claimed-prior")
         phone = _phone(6)
