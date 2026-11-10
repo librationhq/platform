@@ -1929,7 +1929,13 @@ class ConfessionToldFirst(unittest.TestCase):
         the same correction by a direct call is refused with its own words,
         naming the prior and `expired`, and leaves one notice carrying the
         correction; a real beat after it sends nothing more, so the harmed
-        person's phone has one text. Only W7's two rows are seated."""
+        person's phone has one text. A first real beat, on a wire of its
+        own, comes before the road. Only W7's two rows are seated."""
+        # a real beat on its own wire first sends what earlier witnesses
+        # left unsent (a beat arms and flies a card's approved guidance to
+        # its members, who share these fictional numbers), so `wire` counts
+        # this road alone
+        self._beat(adapter=Wire())
         (p,) = self._people("expired-prior")
         phone = _phone(5)  # W1 STOPs `_phone(2)`; the count below needs a send
         card, _notice, cnotice, _m = self._reopened_confession(
