@@ -43,8 +43,8 @@ COMMENT ON COLUMN spine.tenants.observer_looked_at IS
     'run looked, not that the worker is healthy. NULL means no observer has '
     'looked.';
 COMMENT ON COLUMN spine.tenants.observer_look_again_by IS
-    'THE DEADLINE THE OBSERVER SET ITSELF (0135): its own stale bound plus '
-    'one poll, from its configured policy. Past it with no new look, the '
+    'THE DEADLINE THE OBSERVER SET ITSELF (0135): derived from its '
+    'configured policy. Past it with no new look, the '
     'worker''s page organ writes one observer_silent page for '
     'observer_run_id. NULL after a run ends on its own (a declared stop, not '
     'a silence).';

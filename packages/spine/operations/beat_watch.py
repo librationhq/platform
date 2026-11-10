@@ -9,8 +9,10 @@ also raises the stop to the campus's on-call seat through the page lane, from
 its own process and never inside the worker's `beat`:
   * the page: while its open episode's current reason is one of
     STOPPED_REASONS, each observation calls `paging.page_stopped_beat` on its
-    own write connection; one page per episode (the schema's unique), so a
-    restart or a repeat never pages one stop twice. Any hour.
+    own write connection; within one observer journal a restart or a repeat
+    never pages one stop twice. A later stop while an episode stays open
+    across a configuration change is paged too, under an id made from the
+    episode and that stop's mark. Any hour.
   * the road out: page delivery runs as an organ inside `beat`, so a page
     written while beats are stopped would wait for a beat that never comes.
     So, while that episode's reason stands, each observation also runs one

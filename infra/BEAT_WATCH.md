@@ -207,9 +207,10 @@ In `fictional_local` mode with `enabled` true, after each observation:
   deadline: a declared stop, not a silence.
 - **The page.** While its open episode's current reason is a stopped beat
   (`no_completed_beat_recorded`, `unchanged_completion_with_clock_uncertainty`,
-  `no_first_completion_observed`), it calls `paging.page_stopped_beat`: one
-  `stopped_beat` page per episode (subject: the episode id), any hour, card-free,
-  ids, reason and times only. With no contact configured, the journal says
+  `no_first_completion_observed`), it calls `paging.page_stopped_beat`: a
+  `stopped_beat` page, any hour, card-free, ids, reason and times only. A later
+  stop while an episode stays open across a configuration change is paged too,
+  under an id made from the episode and that stop's mark. With no contact configured, the journal says
   `unconfigured: oncall_contact` and no row exists. `source_observation_unavailable`
   pages nothing: the page lane lives in the database the observer cannot reach.
 - **The road out.** In the same session it runs one `page_delivery.beat` pass
@@ -268,8 +269,8 @@ Limits of the alarm, stated:
   from here.
 - **The database unreachable.** No mark, page or pass can be written; the journal
   records `source_observation_unavailable` and the existing fictional receiver
-  message, and the page is written once the database returns with the beat still
-  stopped. Which episode it names depends on what the observer last read. One that
+  message, and the page is written once the database returns and stays readable
+  with the beat still stopped. Which episode it names depends on what the observer last read. One that
   read the mark before the outage keeps the outage's episode until a newer beat,
   and that episode takes the page. One that has never read keeps it only if the
   mark is already past the stale bound at the return; a mark younger than the

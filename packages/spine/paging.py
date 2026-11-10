@@ -294,8 +294,8 @@ def page_stopped_beat(conn, *, tenant_id: str, episode_id: str,
                       reason: str, opened_at: str) -> dict:
     """The stopped-beat alarm's page row: written by the beat observer
     (`operations/beat_watch.py`), from its own process, when its open
-    episode's reason is a stopped beat. One page per episode
-    (`page_one_per_subject`, subject = the episode id), so a restart or a
+    episode's reason is a stopped beat. One page per subject
+    (`page_one_per_subject`), so within one observer journal a restart or a
     later observation never pages the same stop twice.
 
     ANY HOUR (the hand's decision, stated in the register for reversal): a
