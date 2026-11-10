@@ -1,7 +1,7 @@
 [unit]
 id = "REGISTER-LINES"
-title = "the landing engine writes a new register entry's commits, doors, revert and digest lines, checks a hand-typed one, lints the hand's words in check, and the CI door's universal rule covers statements of behaviour and stored data"
-branch = "claude/register-lines-8044"
+title = "the landing engine writes a new register entry's commits, doors, revert and digest lines, checks a hand-typed one, lints the hand's words, and the CI door's universal rule covers statements of behaviour and stored data"
+branch = "claude/register-lines-8108"
 tip = "self"
 base = "d8cb12a7d76a47a5f94ee14ed3082e9d806d3657"
 rulings = "64 278 286"
@@ -46,19 +46,20 @@ what = "the register entry's number, generated when the unit is merged, beside w
 [records]
 door_tag = "REGISTER-LINES"
 globs = ["exchange/session-2026-10-11-claude/*-REGISTER-LINES-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-REGISTER-LINES-prep-8044-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-REGISTER-LINES-8108-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-REGISTER-LINES-8003-report.md", sha256 = "c0de63c2a665891558ca54452b2785d1fad69cce2694600dec0a1672cb423298"},
   {path = "exchange/session-2026-10-11-claude/M-REGISTER-LINES-8011-report.md", sha256 = "7e6b1f0982a106af85b226f7a5b6d4eb3977578d6993a2434872bc2ab4e98552"},
   {path = "exchange/session-2026-10-11-claude/DOOR-REGISTER-LINES-precheck-8035.md", sha256 = "39c582816e2dea10c8046553df40037beeda19bb16ecaadde3a038c377edf8d5"},
+  {path = "exchange/session-2026-10-11-claude/M-REGISTER-LINES-prep-8044-report.md", sha256 = "9b0220b4d01ac724352b628cb56d32897fe2df75d8bf60c914cf0634a309eb0a"},
 ]
 not_carried = []
 
 [substance]
 what_it_is = '''
 The engine writes a new register entry's Commits, Doors, Revert and Digest lines into the merged register, before the landing note: the unit's commits as the engine reads them, the door reports the manifest's records lane names with their pins, the landing message's reversal paragraph, and one fixed digest line. The package holds the same lines as register-lines.txt.
-A hand-typed line of those four kinds refuses unless it is the generated line byte for byte, and a hand-typed Revert line that names no reviewed pull request, or names a git revert, refuses.
-The text lint reads the manifest's fields, its committed comment lines and the unit's register addition, sentence by sentence: narration of who read or wrote what, a verdict, a signer's save name, a ruling's history or a count of doors refuses, as do a sha's shape, a ruling no rulings file heads and a cite that does not resolve; a universal word with no witness at the tip is flagged, printed by check and written to the package as lint-flags.txt, and never refused.
+A hand-typed line the engine reads as one of those four kinds refuses unless it is the generated line byte for byte, and such a Revert line that names no reviewed pull request, or names a git revert, refuses. The engine reads a line as one of them when, after leading spaces and an optional dash or asterisk bullet, it opens with the label in double-asterisk bold, or when, after leading spaces, any blockquote markers, an optional list marker and an optional emphasis marker, it holds the label (Commit or Commits, Door, Doors or Doors owed, Revert, Reverts or Reversal, Digest), in upper or lower case and with an optional The before it, followed by a colon or a full stop inside or outside the closing emphasis.
+The text lint reads the manifest's fields, its committed comment lines and the unit's register addition, sentence by sentence, and refuses nothing: each sentence its narration patterns match, or that holds a sha's shape, a ruling no rulings file heads, a cite that does not resolve, or a universal word with no witness at the tip, is one row of path, line, class and rule in the package's wording-ledger.tsv.
 The CI door's charter asks for a count over the members of a statement of behaviour or stored data, and tests a record of past events at the place it points to; every other byte of its system turn is as before.
 '''
 what_it_does_not_do = '''
