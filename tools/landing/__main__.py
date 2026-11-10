@@ -6,10 +6,12 @@ dry      the merge, the carry and the texts in a temporary shared clone; nothing
 run      the same pass again in a temporary clone, compared with the dry run's (refuses if the date,
          main, the manifest or any text moved), then the real write in <clone>: the merged tree and the
          carried records staged, the banner and the log entry unstaged — one squash-ready commit.
-gate     the hold (another gate's oracle, Docker), scripts/land.sh in the foreground with its capture, CI by the raw API,
-         the ruling-13 state printed. It runs no `git merge`; the land.sh it runs is the merged tree's own, which, as
-         main holds it, commits on a branch, pushes that branch, opens a pull request for it and merges nothing; the
-         hand merges the pull request.
+gate     the hold (another gate's oracle, Docker), the disclosure scan by main's scan module (`--accept-scan ID`
+         admits a scan whose hits the hand judged benign; a walled path refuses always), scripts/land.sh in the
+         foreground with its capture (its statespec leg left to CI's shard jobs unless the landing moves what defines
+         them), CI by the raw API, the ruling-13 state printed. It runs no `git merge`; the land.sh it runs is the
+         merged tree's own, which, as main holds it, commits on a branch, pushes that branch, opens a pull request for
+         it and merges nothing; the hand merges the pull request.
 records  after the code PR merged: records-lane part K built in <clone>, its message to --out.
 """
 import argparse
@@ -234,6 +236,7 @@ def main(argv=None) -> int:
     ap.add_argument("--out", help="where the generated texts are written (dry, run, gate, records)")
     ap.add_argument("--part", type=int, default=1, help="records: which part of the records lane")
     ap.add_argument("--tip", help='the unit\'s tip, for a manifest whose [unit].tip is "self": the branch\'s head on origin')
+    ap.add_argument("--accept-scan", help="gate: the id of a disclosure scan whose every hit the hand judged benign")
     a = ap.parse_args(argv)
     show.cache_clear()
     landing._names.cache_clear()
@@ -250,7 +253,8 @@ def main(argv=None) -> int:
         c = checks.Ctx(m, Path(a.clone).resolve(), Path(a.hand).resolve(), today(),
                        real=a.command in ("run", "gate", "records"), out=a.out)
         if a.command == "gate":
-            return gate.gate(c, Path(a.out) / "run" / "land-msg.txt", capture_path(c, a.out), manifest_digest(c.m), today())
+            return gate.gate(c, Path(a.out) / "run" / "land-msg.txt", capture_path(c, a.out), manifest_digest(c.m), today(),
+                             accept=a.accept_scan)
         if a.command == "records":
             return records(c, a.part)
         return land(c, a.command)

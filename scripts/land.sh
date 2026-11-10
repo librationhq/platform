@@ -534,7 +534,13 @@ else
      Nothing committed."
   npm --prefix web test  || die "land: ✗ RED — web tests failed. Nothing committed."
   npm --prefix web run build || die "land: ✗ RED — web build failed. Nothing committed."
+  # The statespec leg goes to CI only when the switch holds this exact index tree; the landing engine's gate verb
+  # sets it (tools/landing/gate.py, tools/landing/delegate.py). Unset, or set for any other tree, the oracle runs whole.
+  if [ "${LANDING_STATESPEC_TO_CI:-}" = "$TREE_BEFORE" ]; then
+    python3 -I tools/landing/delegate.py evals/run_evals.py || die "land: ✗ RED — the oracle failed. Nothing committed."
+  else
   python3 evals/run_evals.py  || die "land: ✗ RED — the oracle failed. Nothing committed."
+  fi
 fi
 
 TREE_AFTER="$(git write-tree)"

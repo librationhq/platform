@@ -17,6 +17,7 @@ controls each tamper one thing and assert the one `REFUSE` line it must produce.
 """
 import contextlib
 import io
+import itertools
 import json
 import os
 import re
@@ -25,6 +26,7 @@ import subprocess
 import tempfile
 import textwrap
 import tomllib
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -89,6 +91,61 @@ class Stub(unittest.TestCase):
         self.assertEqual(ran.returncode, 0, "the copy has no git index")
         pathlib.Path(%r).write_text("\\n".join(sorted(p for p in ran.stdout.decode().split("\\0") if p)))
 '''
+
+
+#: A stand-in oracle with the real one's row shape and output form: a statespec row and another gate, a wired and a waived
+#: check, `run_command_list` and `main` as module globals. Its statespec stand-in passes.
+STANDIN_ORACLE = '''import shlex, subprocess, sys
+GATES: list[tuple[str, str]] = [
+    ("canon-pins", "python3 -c pass"),
+    ("spine-statespec", "python3 evals/statespec_shards.py"),
+]
+GATE_CHECKS: list[tuple[str, str]] = [
+    ("pii-lint", "python3 -c pass"),
+    ("exit-drill", "<a drill the fixture never wires>"),
+]
+GATE_CHECK_WAIVERS: dict[str, str] = {"exit-drill": "WAIVED (the fixture) — NOT REMOVED."}
+def run_command_list(items, kind):
+    ok, executed = True, 0
+    for label, cmd in items:
+        print(f"• {kind}: {label:<22} $ {cmd}")
+        r = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=1800)
+        executed += 1
+        if r.returncode == 0:
+            print("  ✓ pass")
+        else:
+            ok = False
+            print(f"  ✗ FAIL (exit {r.returncode})")
+    return ok, executed
+def main():
+    print("== run_evals: the oracle ==")
+    gates_ok, executed = run_command_list(GATES, "gate")
+    for label, _ in GATE_CHECKS:
+        if label in GATE_CHECK_WAIVERS:
+            print(f"• gate-check: {label:<22} ⊘ {GATE_CHECK_WAIVERS[label]}")
+    checks_ok, _ = run_command_list([r for r in GATE_CHECKS if r[0] not in GATE_CHECK_WAIVERS], "gate-check")
+    ok = gates_ok and checks_ok and executed > 0
+    print("== RESULT:", "GREEN ✅" if ok else "RED ❌", "==")
+    return 0 if ok else 1
+if __name__ == "__main__":
+    sys.exit(main())
+'''
+#: `gh` answered from files under $GH_STUB: a pull request opened (its body read, its branch kept), its head (the
+#: branch's head on the stand-in remote, or the file `head`), the check runs (the file `runs`), no open pull request.
+GH_STUB = '''#!/bin/sh
+d="$GH_STUB"
+case "$1 $2" in
+  "pr create") cat > "$d/body"; prev=""; for a in "$@"; do [ "$prev" = "--head" ] && printf '%s' "$a" > "$d/branch"; prev="$a"; done
+               echo "https://github.com/librationhq/platform/pull/7" ;;
+  "pr view") if [ -f "$d/head" ]; then cat "$d/head"; else git --git-dir="$d/../remote.git" rev-parse "refs/heads/$(cat "$d/branch")"; fi ;;
+  "pr list") echo 0 ;;
+  "api "*) echo "$2" >> "$d/polled"; cat "$d/runs" ;;
+  *) echo "gh stub: unanswered $*" >&2; exit 9 ;;
+esac
+'''
+CANON_PASS = f"• gate: {'canon-pins':<22} $ python3 -c pass\n  ✓ pass\n"
+PII_PASS = f"• gate-check: {'pii-lint':<22} $ python3 -c pass\n  ✓ pass\n"
+SUCCESS = "shard 1 of 2|completed|success\nshard 2 of 2|completed|success\nthe deterministic checker|completed|success\n"
 
 
 def migrations_test_file(always):
@@ -164,6 +221,8 @@ class Fixture:
         git(w, "init", "-q", "-b", "main")
         for rel in ("evals/check_landing.py", "packages/spine/pii.py", "packages/spine/tests/sqltext.py"):
             put(w, rel, (REPO / rel).read_text(encoding="utf-8"))
+        for src in sorted((REPO / "tools/landing").glob("*.py")):     # main's engine: the gate's scan reads main's rules
+            put(w, f"tools/landing/{src.name}", src.read_text(encoding="utf-8"))
         put(w, "packages/spine/tests/__init__.py", "")
         put(w, "packages/spine/tests/test_fictional_register.py",
             '_COMMIT_TRAILER = {("evidence/", b"landing-bot@example.org")}\n')
@@ -1811,6 +1870,398 @@ class LandingEngine(unittest.TestCase):
         self.assertIn("the deterministic checker", names)
         shards = [n for n in names if n.startswith("shard ")]
         self.assertTrue(shards and all(n.endswith(f" of {len(shards)}") for n in shards), shards)
+
+    # ---- the gate on the real land.sh: the statespec leg left to CI, the disclosure scan, the poll -----------------
+    #: The planted values, built from parts at run time so no line of this file is itself a hit.
+    KEY = "".join(("AK", "IA")) + "QZ" * 8
+    HOLDNAME = " ".join(("Libration", "Docs"))
+    WALLED_PATH = "notes/FIXTURE-" + "DOSS" + "IER.md"
+
+    @classmethod
+    def gated(cls, variant):
+        """A fixture landing run to its gate, made once per variant and kept (as `dried`): main holds the real
+        scripts/land.sh and the stand-in oracle, and `run` has staged the landing. `plain` is the standard unit; `github`
+        is the unit with one more commit that drops a shard from gates.yml, adds a workflow job and plants a key shape."""
+        key = f"_gated_{variant}"
+        if not hasattr(cls, key):
+            t = cls("test_the_gate_delegates_statespec_scans_and_polls_on_the_real_land_sh")
+            t.setUp(src="template", dst=cls.tmp / f"gated-{variant}")
+            setattr(cls, key, t.prepare_gate(variant))
+        return getattr(cls, key)
+
+    def standin(self):
+        """`checks.origin` whole, with the stand-in remote admitted as a dry run admits it (its own DRY line printed):
+        the only route by which a gate reaches a remote that is not GitHub."""
+        real = checks.origin
+
+        def origin(c):
+            c.real = False
+            try:
+                real(c)
+            finally:
+                c.real = True
+        return mock.patch.object(checks, "origin", origin)
+
+    def prepare_gate(self, variant):
+        put(self.clone, "scripts/land.sh", (REPO / "scripts/land.sh").read_text(encoding="utf-8"))
+        os.chmod(self.clone / "scripts/land.sh", 0o755)
+        put(self.clone, "evals/run_evals.py", STANDIN_ORACLE)
+        put(self.clone, "evals/statespec_shards.py", "print('the stand-in statespec ran')\n")
+        git(self.clone, "add", "-A")
+        git(self.clone, "commit", "-q", "-m", "main takes the real land.sh and a stand-in oracle")
+        git(self.clone, "push", "-q", str(self.root / "remote.git"), "main")
+        if variant == "github":
+            git(self.clone, "checkout", "-q", "-b", "claude/fx1-github", self.fx.tip)
+            wf = (self.clone / ".github/workflows/gates.yml").read_text()
+            put(self.clone, ".github/workflows/gates.yml", wf.replace("shard: [1, 2]", "shard: [1]"))
+            put(self.clone, ".github/workflows/extra.yml", "name: extra\non:\n  pull_request:\njobs:\n  extra:\n"
+                                                          "    name: an added job\n")
+            put(self.clone, "notes/planted.txt", f"a key shape: {self.KEY}\n")
+            git(self.clone, "add", "-A")
+            git(self.clone, "commit", "-q", "-m", "FX-1: the unit, with a workflow edit")
+            git(self.clone, "push", "-q", str(self.root / "remote.git"), "claude/fx1-github")
+            git(self.clone, "checkout", "-q", "main")
+            git(self.clone, "fetch", "-q", "origin")
+            self.m["unit"].update(branch="claude/fx1-github", tip=git(self.clone, "rev-parse", "origin/claude/fx1-github"))
+        rc, out = self.engine("dry")
+        self.assertEqual(rc, 0, out[-1200:])
+        pkg = next(ln.split()[1] for ln in out.split("\n") if ln.startswith("PACKAGE "))
+        door = self.root / "hand/exchange/session/DOOR-FX1-banner-5003.md"
+        door.write_text(door.read_text().replace("Read the package.", f"Read the package.\n\nPACKAGE {pkg}"))
+        with self.standin():
+            rc, out = self.engine("run")
+        self.assertEqual(rc, 0, out[-1200:])
+        (self.root / "gate-manifest.json").write_text(json.dumps(self.m), encoding="utf-8")
+        return out
+
+    def stubs(self, runs=SUCCESS, head=None):
+        """`gh` and `npm` stubs on PATH, the check runs `gh` answers, and git's fictional identity for land.sh's commit."""
+        state, bins = self.root / "ghstate", self.root / "stubbin"
+        state.mkdir(exist_ok=True)
+        bins.mkdir(exist_ok=True)
+        (bins / "gh").write_text(GH_STUB)
+        (bins / "npm").write_text("#!/bin/sh\nexit 0\n")
+        for f in ("gh", "npm"):
+            os.chmod(bins / f, 0o755)
+        (state / "runs").write_text(runs)
+        if head:
+            (state / "head").write_text(head)
+        return {**{k: v for k, v in ENV.items() if k.startswith("GIT_")}, "GH_STUB": str(state),
+                "PATH": f"{bins}{os.pathsep}{os.environ['PATH']}"}
+
+    def gate_on(self, variant, runs=SUCCESS, extra=(), head=None, edit=None, environ=None):
+        """The gate verb through the driver on a fresh copy of a `gated` landing: the hold's two host reads answered, the
+        stand-in origin, the stubs, a clock that advances a minute per poll; `edit` rewrites the capture land.sh wrote."""
+        self.gated(variant)
+        self.setUp(src=f"gated-{variant}")
+        self.m = json.loads((self.root / "gate-manifest.json").read_text())
+        clock = itertools.count(0, 61)
+        with contextlib.ExitStack() as stack:
+            for p in (self.host("/bin/zsh\n"), self.standin(),
+                      mock.patch.dict(os.environ, {**self.stubs(runs, head), **(environ or {})}),
+                      mock.patch.object(gate, "time", types.SimpleNamespace(monotonic=lambda: next(clock),
+                                                                            sleep=lambda s: None))):
+                stack.enter_context(p)
+            if edit:
+                real = subprocess.run
+
+                def land_sh(argv, stdout=None, **kw):
+                    p = real(argv, stdout=subprocess.PIPE, **kw)
+                    stdout.write(edit(p.stdout.decode("utf-8", "replace")))
+                    return p
+                stack.enter_context(mock.patch.object(gate, "subprocess", types.SimpleNamespace(
+                    run=land_sh, STDOUT=subprocess.STDOUT, PIPE=subprocess.PIPE)))
+            return self.engine("gate", extra=extra)
+
+    def capture(self):
+        return (self.root / "out/run/land-capture-fx-1.txt").read_text()
+
+    def test_the_gate_delegates_statespec_scans_and_polls_on_the_real_land_sh(self):
+        """The end-to-end verdict on the gate: main's real land.sh, a stand-in oracle of the real one's row shape, a
+        stand-in remote and a stub `gh`. The statespec leg is left to CI (the delegation line once, no statespec command
+        line, every other leg passing or waived), the scan of the push set is clean, every check run of main's workflow
+        names on the commit land.sh made is success, and land.sh committed the stamped tree and the scanned message."""
+        from tools.landing import delegate
+        rc, out = self.gate_on("plain")
+        self.assertEqual(rc, 0, out[-1500:])
+        cap = self.capture()
+        self.assertEqual(cap.split("\n").count(delegate.LINE), 1, cap[-1500:])
+        self.assertNotIn("$ python3 evals/statespec_shards.py", cap)
+        self.assertIn(CANON_PASS, cap)
+        self.assertIn(PII_PASS, cap)
+        self.assertIn("== RESULT: GREEN ✅ ==", cap)
+        self.assertIn("spine-statespec: delegated to CI's shard jobs", out)
+        report = (self.root / "out/run/scan-report.txt").read_text()
+        self.assertIn("walled paths: 0\nhits by class: none\n", report)
+        sid = re.search(r"^scan id ([0-9a-f]{16})$", report, re.M).group(1)
+        self.assertIn(f"scan id {sid}", out)
+        for n in ("shard 1 of 2", "shard 2 of 2", "the deterministic checker"):
+            self.assertIn(f"check run: {n} — completed|success\n", out)
+        self.assertIn("RULING 13 — suite: GREEN", out)
+        st = json.loads((self.root / "out/run/RUN-STAMP.json").read_text())
+        head = git(self.clone, "rev-parse", "HEAD")
+        self.assertEqual(git(self.clone, "rev-parse", "HEAD^{tree}"), st["tree"], "land.sh committed the stamped tree")
+        self.assertEqual(git(self.clone, "log", "-1", "--format=%B"), (self.root / "out/run/land-msg.txt").read_text().strip())
+        self.assertEqual(git(str(self.root / "remote.git"), "rev-parse", f"refs/heads/{(self.root / 'ghstate/branch').read_text()}"),
+                         head, "the branch pushed to the stand-in remote is the commit polled")
+        self.assertEqual(set((self.root / "ghstate/polled").read_text().split()),
+                         {f"repos/librationhq/platform/commits/{head}/check-runs"})
+
+    def test_a_check_run_that_is_not_success_refuses_however_it_falls_short(self):
+        """Every name main's workflows give needs at least one run on the head and every run of it completed|success:
+        a missing name, a queued or running one through the timeout, a failed, cancelled, skipped or neutral one, and a
+        second run of a name that failed beside a success, each refuse."""
+        drop = SUCCESS.replace("shard 2 of 2|completed|success\n", "")
+        cases = [("missing", drop, "shard 2 of 2 — absent"),
+                 ("none at all", "", "shard 1 of 2 — absent"),
+                 ("queued", drop + "shard 2 of 2|queued|null\n", "shard 2 of 2 — queued|null"),
+                 ("in_progress", drop + "shard 2 of 2|in_progress|null\n", "shard 2 of 2 — in_progress|null"),
+                 *((k, drop + f"shard 2 of 2|completed|{k}\n", f"shard 2 of 2 — completed|{k}")
+                   for k in ("failure", "cancelled", "skipped", "neutral")),
+                 ("a duplicate name, one failed", SUCCESS + "shard 1 of 2|completed|failure\n",
+                  "shard 1 of 2 — completed|success, completed|failure")]
+        for row, runs, line in cases:
+            with self.subTest(row=row):
+                rc, out = self.gate_on("plain", runs=runs)
+                self.assertEqual(rc, 1, out[-1200:])
+                self.assertIn(f"check run: {line}\n", out)
+                self.assertIn("RULING 13 — suite: NOT GREEN", out)
+                self.assertIn("REFUSE: ruling 13's three conditions do not all read as held", out)
+                polls = len((self.root / "ghstate/polled").read_text().split())
+                self.assertGreater(polls, 50 if row in ("queued", "in_progress", "none at all", "missing") else 0, row)
+
+    def test_a_moved_pull_request_head_or_an_inherited_switch_refuses(self):
+        from tools.landing import delegate
+        with self.subTest("the pull request's head is not the commit land.sh made"):
+            rc, out = self.gate_on("plain", head="0" * 40)
+            self.assertEqual(rc, 1, out[-1200:])
+            self.assertIn("REFUSE: pull request 7's head is 000000000, not ", out)
+            self.assertFalse((self.root / "ghstate/polled").exists(), "no check run was read for another head")
+        with self.subTest("the switch inherited by the gate"):
+            rc, out = self.gate_on("plain", environ={delegate.SWITCH: "a value exported for another tree"})
+            self.assertEqual(rc, 1, out[-1200:])
+            self.assertIn(f"REFUSE: {delegate.SWITCH} is set in the gate's own environment", out)
+            self.assertFalse((self.root / "out/run/land-capture-fx-1.txt").exists(), "land.sh never ran")
+
+    def test_a_delegated_capture_short_of_any_condition_refuses(self):
+        from tools.landing import delegate
+        canon = CANON_PASS
+        pii = PII_PASS
+        here = f"• gate: {delegate.ROW[0]:<22} $ {delegate.ROW[1]}\n  ✓ pass"
+        cases = [("no delegation line", lambda t: t.replace(delegate.LINE + "\n", ""), "the delegation line 0 times"),
+                 ("the delegation line twice", lambda t: t.replace(delegate.LINE, delegate.LINE + "\n" + delegate.LINE),
+                  "the delegation line 2 times"),
+                 ("a statespec command line", lambda t: t.replace(delegate.LINE, delegate.LINE + "\n" + here),
+                  "holds a spine-statespec command line"),
+                 ("another leg red", lambda t: t.replace(canon, canon.replace("✓ pass", "✗ FAIL (exit 1)")),
+                  "the gate canon-pins as main's oracle runs it"),
+                 ("another leg missing", lambda t: t.replace(pii, ""), "the gate-check pii-lint as main's oracle runs it"),
+                 ("a waiver missing", lambda t: re.sub(r"• gate-check: exit-drill .*\n", "", t),
+                  "the gate-check exit-drill as main's oracle runs it")]
+        for row, edit, want in cases:
+            with self.subTest(row=row):
+                rc, out = self.gate_on("plain", edit=edit)
+                self.assertEqual(rc, 1, out[-1200:])
+                self.assertIn(want, [ln for ln in out.split("\n") if ln.startswith("REFUSE: ")][0])
+                self.assertFalse((self.root / "ghstate/polled").exists(), "the poll never ran")
+
+    def test_a_landing_that_moves_what_defines_cis_shard_jobs_runs_the_leg_here_and_the_scan_binds_its_hits(self):
+        """The github variant moves two workflow files, so the leg runs here; its planted key shape makes the scan refuse
+        without its id and pass with it; the check-run names stay main's (the dropped shard is still polled, the added
+        job is not); a capture that holds the delegation line when the gate did not delegate refuses."""
+        from tools.landing import delegate
+        rc, out = self.gate_on("github")
+        self.assertEqual(rc, 1, out[-1200:])
+        line = [ln for ln in out.split("\n") if ln.startswith("REFUSE: ")][0]
+        sid = re.search(r"the disclosure scan is not clean \(scan id ([0-9a-f]{16})\)", line).group(1)
+        report = (self.root / "out/run/scan-report.txt").read_text()
+        self.assertIn("key-shape: 1 at ['notes/planted.txt:1']", report)
+        self.assertNotIn(self.KEY, report + out, "the report and the console hold no matched span")
+        self.assertFalse((self.root / "out/run/land-capture-fx-1.txt").exists(), "land.sh never ran")
+        rc, out = self.gate_on("github", extra=["--accept-scan", sid])
+        self.assertEqual(rc, 0, out[-1500:])
+        self.assertIn("spine-statespec: runs here, not delegated: the landing moves .github/workflows/extra.yml, "
+                      ".github/workflows/gates.yml", out)
+        cap = self.capture()
+        self.assertNotIn(delegate.LINE, cap)
+        self.assertIn(f"• gate: {delegate.ROW[0]:<22} $ {delegate.ROW[1]}\n  ✓ pass\n", cap)
+        self.assertIn("check run: shard 2 of 2 — completed|success", out)
+        self.assertNotIn("an added job", out)
+        rc, out = self.gate_on("github", extra=["--accept-scan", sid],
+                               edit=lambda t: t.replace("== RESULT:", delegate.LINE + "\n== RESULT:"))
+        self.assertEqual(rc, 1, out[-1200:])
+        self.assertIn("REFUSE: the capture holds the delegation line, and the gate did not delegate", out)
+        st = json.loads((self.root / "out/run/RUN-STAMP.json").read_text())
+        c = types.SimpleNamespace(clone=self.clone, head=git(self.clone, "rev-parse", "HEAD"))
+        for rel in ("evals/run_evals.py", "evals/statespec_shards.py", ".github/workflows/gates.yml"):
+            with self.subTest(moves=rel):
+                self.assertEqual(gate.ci_defined_moves(c, self.tree_with(st["tree"], {rel: "moved\n"})), [rel])
+        self.assertEqual(gate.ci_defined_moves(c, self.tree_with(st["tree"], {"notes/other.txt": "x\n"})), [])
+
+    def tree_with(self, tree, files: dict) -> str:
+        """`tree` with each file of `files` written, by a temporary index (the clone's own index untouched)."""
+        env = {**ENV, "GIT_INDEX_FILE": str(self.root / "scratch.index")}
+        run = lambda *a, inp=None: subprocess.run(["git", "-C", str(self.clone), *a], input=inp, capture_output=True,
+                                                  text=True, env=env, check=True).stdout.strip()
+        run("read-tree", tree)
+        for rel, text in files.items():
+            run("update-index", "--add", "--cacheinfo", f"100644,{run('hash-object', '-w', '--stdin', inp=text)},{rel}")
+        return run("write-tree")
+
+    def test_the_disclosure_scan_reads_mains_rules_binds_its_id_and_prints_no_span(self):
+        """`gate.disclosure` on the gated clone, over trees built from the stamped one: clean passes with no id; a planted
+        hit refuses without its id and passes with it; the id moves with one byte of the tree and with the message, and
+        an id from another tree refuses; a walled path refuses with and without an id; no planted span reaches the report
+        or the console; a pattern edit in the pushed tree's scan module changes nothing; main without the module refuses."""
+        self.gated("plain")
+        self.setUp(src="gated-plain")
+        st = json.loads((self.root / "out/run/RUN-STAMP.json").read_text())
+        msg, out = self.root / "out/run/land-msg.txt", self.root / "scan-out"
+        c = types.SimpleNamespace(clone=self.clone, head=git(self.clone, "rev-parse", "HEAD"))
+
+        def scan(tree, accept=None, message=msg):
+            buf = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(buf):
+                    return gate.disclosure(c, message, tree, accept, out), buf.getvalue()
+            except landing.Refused as e:
+                return str(e), buf.getvalue()
+            finally:
+                self.assertTrue(all(s not in buf.getvalue() + (out / "scan-report.txt").read_text()
+                                    for s in (self.KEY, self.HOLDNAME, self.WALLED_PATH)), "a planted span was printed")
+        sid, said = scan(st["tree"])
+        self.assertRegex(sid, r"^[0-9a-f]{16}$")
+        self.assertIn("hits by class: none", said)
+        key = self.tree_with(st["tree"], {"notes/k.txt": f"k {self.KEY}\n", "notes/v.txt": f"in {self.HOLDNAME}\n"})
+        refused, said = scan(key)
+        k_id = re.search(r"scan id ([0-9a-f]{16})\)", refused).group(1)
+        self.assertIn("the disclosure scan is not clean", refused)
+        report = (out / "scan-report.txt").read_text()
+        self.assertIn("key-shape: 1 at ['notes/k.txt:1']", report)
+        self.assertIn("hold-close-or-vault-name: 1 at ['notes/v.txt:1']", report)
+        self.assertEqual(scan(key, accept=k_id)[0], k_id, "the hit passes with its own id")
+        moved = self.tree_with(st["tree"], {"notes/k.txt": f"k {self.KEY[:-1]}R\n", "notes/v.txt": f"in {self.HOLDNAME}\n"})
+        refused, _ = scan(moved, accept=k_id)
+        self.assertIn("not clean", refused, "an id from another tree refuses")
+        self.assertNotIn(k_id, refused, "one byte of the tree moves the id")
+        msg2 = self.root / "msg2.txt"
+        msg2.write_text(msg.read_text() + "\n")
+        self.assertNotIn(k_id, scan(key, message=msg2)[0], "the message moves the id")
+        walled = self.tree_with(st["tree"], {self.WALLED_PATH: "fictional\n"})
+        refused, _ = scan(walled)
+        self.assertIn("names a walled path", refused)
+        w_id = re.search(r"^scan id ([0-9a-f]{16})$", (out / "scan-report.txt").read_text(), re.M).group(1)
+        self.assertIn("names a walled path", scan(walled, accept=w_id)[0], "no id admits a walled path")
+        self.assertRegex((out / "scan-report.txt").read_text(), r"walled paths: 1 at \['object [0-9a-f]{12}'\]")
+        named = self.tree_with(st["tree"], {f"notes/{self.KEY}.txt": "fictional\n"})
+        self.assertIn("not clean", scan(named)[0])
+        self.assertRegex((out / "scan-report.txt").read_text(), r"key-shape: 1 at \['object [0-9a-f]{12} \(its path\):1'\]")
+        src = (self.clone / "tools/landing/scan.py").read_text()
+        blind = self.tree_with(key, {"tools/landing/scan.py": src.replace('KEYS = re.compile(r"', 'KEYS = re.compile(r"(?!)')
+                                                                    .replace('HOLD = re.compile(r"', 'HOLD = re.compile(r"(?!)')})
+        self.assertNotEqual(blind, key)
+        self.assertIn("not clean", scan(blind)[0], "the pushed tree's own patterns are never the rules")
+        git(self.clone, "rm", "-q", "--cached", "tools/landing/scan.py")
+        git(self.clone, "commit", "-q", "-m", "main without the scan module")
+        landing.show.cache_clear()
+        c.head = git(self.clone, "rev-parse", "HEAD")
+        with self.assertRaisesRegex(landing.Refused, "main holds no tools/landing/scan.py"):
+            gate.disclosure(c, msg, st["tree"], None, out)
+
+    def test_the_check_run_names_are_mains_whatever_the_clone_stages(self):
+        before = gate.check_run_names(self.clone, "HEAD")
+        wf = self.clone / ".github/workflows/gates.yml"
+        wf.write_text(wf.read_text().replace("shard: [1, 2]", "shard: [1]"))
+        put(self.clone, ".github/workflows/extra.yml", "name: extra\non:\n  pull_request:\njobs:\n  extra:\n"
+                                                       "    name: an added job\n")
+        git(self.clone, "add", "-A")
+        self.assertEqual(gate.check_run_names(self.clone), ["an added job", "shard 1 of 2", "the deterministic checker"],
+                         "the staged tree reads otherwise, so the compare below is not vacuous")
+        self.assertEqual(gate.check_run_names(self.clone, "HEAD"), before)
+        self.assertEqual(before, ["shard 1 of 2", "shard 2 of 2", "the deterministic checker"])
+
+    def test_land_sh_leaves_statespec_to_ci_only_for_the_tree_it_verifies(self):
+        """The real land.sh on a gated clone, run directly: with the switch unset, or set to another value, its oracle
+        line is today's and the statespec leg runs; set to the index tree land.sh verifies, the delegated module runs
+        that oracle less the one leg."""
+        from tools.landing import delegate
+        for row in ("unset", "another value", "the tree"):
+            with self.subTest(row=row):
+                self.gated("plain")
+                self.setUp(src="gated-plain")
+                st = json.loads((self.root / "out/run/RUN-STAMP.json").read_text())
+                env = {**os.environ, **self.stubs()}
+                if row != "unset":
+                    env[delegate.SWITCH] = st["tree"] if row == "the tree" else "0" * 40
+                p = subprocess.run([str(self.clone / "scripts/land.sh"), str(self.root / "out/run/land-msg.txt")],
+                                   cwd=self.clone, capture_output=True, text=True, env=env)
+                self.assertEqual(p.returncode, 0, p.stdout[-1200:] + p.stderr[-600:])
+                ran = f"• gate: {delegate.ROW[0]:<22} $ {delegate.ROW[1]}\n  ✓ pass\n" in p.stdout
+                self.assertEqual((ran, p.stdout.count(delegate.LINE)), (row != "the tree", int(row == "the tree")))
+                self.assertIn(CANON_PASS, p.stdout)
+                self.assertIn("== RESULT: GREEN ✅ ==", p.stdout)
+
+    def test_the_delegated_oracle_refuses_its_row_absent_changed_or_twice_and_is_seen_as_an_oracle(self):
+        from tools.landing import delegate
+        row = '    ("spine-statespec", "python3 evals/statespec_shards.py"),\n'
+        cases = [("the row", STANDIN_ORACLE, 0),
+                 ("absent", STANDIN_ORACLE.replace(row, ""), 1),
+                 ("its command changed", STANDIN_ORACLE.replace(row, row.replace(".py\"", ".py --fast\"")), 1),
+                 ("its label changed", STANDIN_ORACLE.replace(row, row.replace("spine-statespec", "statespec")), 1),
+                 ("twice", STANDIN_ORACLE.replace(row, row + row), 1),
+                 ("also a gate check", STANDIN_ORACLE.replace('    ("pii-lint"', row + '    ("pii-lint"'), 1)]
+        for name, src, want in cases:
+            with self.subTest(row=name), tempfile.TemporaryDirectory() as t:
+                put(t, "evals/run_evals.py", src)
+                put(t, "evals/statespec_shards.py", "import sys\nsys.exit(7)\n")       # red, were it run
+                p = subprocess.run([sys.executable, "-I", str(REPO / "tools/landing/delegate.py"), "evals/run_evals.py"],
+                                   cwd=t, capture_output=True, text=True)
+                self.assertEqual(p.returncode, want, p.stdout)
+                if want:
+                    self.assertIn("✗ DELEGATION REFUSED", p.stdout)
+                    self.assertTrue(p.stdout.rstrip().endswith("== RESULT: RED ❌ =="), p.stdout)
+                else:
+                    self.assertEqual(p.stdout.split("\n").count(delegate.LINE), 1, p.stdout)
+                    self.assertNotIn("statespec_shards", p.stdout)
+                    self.assertFalse(list(Path(t).rglob("__pycache__")), "the load wrote bytecode into the tree")
+        call = next(ln.strip().split(" || ")[0] for ln in (REPO / "scripts/land.sh").read_text().split("\n")
+                    if "tools/landing/delegate.py" in ln and not ln.lstrip().startswith("#"))
+        with self.host(f"/sbin/launchd\n{call}\n"):
+            self.assertTrue(gate.oracle_running(), call)
+
+    def test_the_real_oracle_runs_every_leg_but_statespec_under_delegation_and_every_leg_without(self):
+        """This repository's own evals/run_evals.py, its commands answered (each exits 0 unrun): loaded by the delegated
+        module it runs every GATES and unwaived GATE_CHECKS command but the statespec row's and prints the delegation line
+        once where that row stands; its own `main` runs every one."""
+        from tools.landing import delegate
+        src = (REPO / "evals/run_evals.py").read_text(encoding="utf-8")
+        waived = landing.literal_of(src, "GATE_CHECK_WAIVERS", "run_evals")
+        every = [cmd for _, cmd in landing.literal_of(src, "GATES", "run_evals")] + \
+                [cmd for lb, cmd in landing.literal_of(src, "GATE_CHECKS", "run_evals") if lb not in waived]
+        self.assertEqual(every.count(delegate.ROW[1]), 1)
+        for name, call in (("delegated", lambda: delegate.main(["evals/run_evals.py"])),
+                           ("plain", lambda: self.plain_oracle())):
+            with self.subTest(oracle=name):
+                ran, buf = [], io.StringIO()
+                with mock.patch.object(subprocess, "run", lambda argv, **kw: ran.append(" ".join(argv)) or
+                                       subprocess.CompletedProcess(argv, 0, "", "")), \
+                        contextlib.chdir(REPO), contextlib.redirect_stdout(buf):
+                    rc = call()
+                self.assertEqual(rc, 0, buf.getvalue()[-800:])
+                want = [x for x in every if name == "plain" or x != delegate.ROW[1]]
+                self.assertEqual(ran, want)
+                lines = buf.getvalue().split("\n")
+                self.assertEqual(lines.count(delegate.LINE), int(name == "delegated"))
+                if name == "delegated":
+                    self.assertEqual(lines[lines.index(delegate.LINE) - 2], f"• gate: {'canon-pins':<22} $ python3 evals/check_pins.py")
+
+    @staticmethod
+    def plain_oracle():
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("run_evals_plain", "evals/run_evals.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod.main()
 
 
     # ---- more of the catalogue's rows, each a tampered fixture (check runs only the pre-merge refusals) ----

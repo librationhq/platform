@@ -1,20 +1,27 @@
-"""The gate and after: the hold (another gate's oracle, Docker; no load ceiling), `scripts/land.sh` in the
-foreground with its capture, then CI read by the raw API (THE_HANDOFF §4.5) with the
-check-run names derived from the workflow files, never typed — and the ruling-13
+"""The gate and after: the hold (another gate's oracle, Docker; no load ceiling), the disclosure scan of the push set
+by main's own scan module (`disclosure`), `scripts/land.sh` in the foreground with its capture, then CI read by the raw
+API (THE_HANDOFF §4.5) with the check-run names derived from main's workflow files, never typed — and the ruling-13
 state printed: the suite, the signer, the basis. It runs no `git merge`. The `scripts/land.sh` it runs is the merged
 tree's own; as main holds it, land.sh commits on a branch, pushes that branch and opens the pull request, and merges
 nothing. The hand merges the pull request.
+
+The statespec leg: unless the landing moves a path under `.github/`, `evals/run_evals.py` or
+`evals/statespec_shards.py`, the gate sets `delegate.SWITCH` to the stamped tree in land.sh's environment, land.sh runs
+the oracle with that one leg left to CI's shard jobs (`delegate`), and the gate accepts the capture only as
+`delegated_capture` reads it; the poll then requires every check run of every name, on the commit land.sh made, to have
+succeeded.
 """
 import json
 import os
 import re
 import subprocess
+import tarfile
 import tempfile
 import time
 from pathlib import Path
 
-from . import SLUG, landing_tree, last_line, refuse, run, sha256
-from . import checks
+from . import SLUG, git, landing_tree, last_line, literal_of, names, refuse, run, sha256, show
+from . import checks, delegate
 
 
 def interpreter(ln: str) -> bool:
@@ -52,12 +59,18 @@ def hold(c) -> None:
         refuse("Docker is not running: the oracle's databases would red the gate at minute nine (THE_HANDOFF §4.3)")
 
 
-def check_run_names(repo) -> list:
+def check_run_names(repo, rev=None) -> list:
     """Every job name of every pull-request workflow, a `${{ matrix.X }}` expanded over its list. Read line by
-    line (a top-level `on:` block naming `pull_request`, then each job's own `name:` and flow-list matrix)."""
+    line (a top-level `on:` block naming `pull_request`, then each job's own `name:` and flow-list matrix). With `rev`,
+    the workflow files are read from that commit (the gate reads main's, never the clone's staged tree)."""
     out = []
-    for wf in sorted(Path(repo, ".github/workflows").glob("*.yml")):
-        lines = wf.read_text(encoding="utf-8").split("\n")
+    if rev:
+        wfs = [(Path(p).name, show(repo, rev, p)) for p in git(repo, "ls-tree", "--name-only", rev, ".github/workflows/")
+               .split("\n") if p.endswith(".yml")]
+    else:
+        wfs = [(wf.name, wf.read_text(encoding="utf-8")) for wf in sorted(Path(repo, ".github/workflows").glob("*.yml"))]
+    for wf_name, wf_text in wfs:
+        lines = wf_text.split("\n")
         on, jobs = [], {}
         top, job = None, None
         for ln in lines:
@@ -85,7 +98,7 @@ def check_run_names(repo) -> list:
                 vals = next((re.match(rf"^\s+{var.group(1)}: \[([^\]]*)\]", ln) for ln in block
                              if re.match(rf"^\s+{var.group(1)}: \[", ln)), None)
                 if not vals:
-                    refuse(f"{wf.name}: the matrix {var.group(1)} of {name!r} is not a flow list")
+                    refuse(f"{wf_name}: the matrix {var.group(1)} of {name!r} is not a flow list")
                 out += [name.replace(var.group(0), v.strip()) for v in vals.group(1).split(",")]
             else:
                 out.append(name)
@@ -100,11 +113,15 @@ def capture_state(text: str):
     return result, text.count("BINDING HOLDS"), pr
 
 
-def check_runs(clone, pr: str) -> dict:
+def check_runs(clone, pr: str, head: str) -> dict:
+    """Every check run on `head`, the commit land.sh made, as name → every run's `status|conclusion` (a second run of
+    one name, from any workflow or app, is kept beside the first); the pull request's head must be `head`."""
     p = run(["gh", "pr", "view", pr, "--repo", SLUG, "--json", "headRefOid", "-q", ".headRefOid"], cwd=clone)
     if p.returncode:
         refuse(f"gh pr view {pr} exited {p.returncode}")
-    q = run(["gh", "api", f"repos/{SLUG}/commits/{p.stdout.strip()}/check-runs", "--paginate", "-q",
+    if p.stdout.strip() != head:
+        refuse(f"pull request {pr}'s head is {p.stdout.strip()[:9] or 'unread'}, not {head[:9]}, the commit land.sh made")
+    q = run(["gh", "api", f"repos/{SLUG}/commits/{head}/check-runs", "--paginate", "-q",
              '.check_runs[] | "\\(.name)|\\(.status)|\\(.conclusion)"'], cwd=clone)
     if q.returncode:
         refuse(f"gh api check-runs exited {q.returncode}")
@@ -112,8 +129,78 @@ def check_runs(clone, pr: str) -> dict:
     for ln in q.stdout.split("\n"):
         if ln.count("|") >= 2:
             n, s, k = ln.rsplit("|", 2)
-            runs[n] = f"{s}|{k}"
+            runs.setdefault(n, []).append(f"{s}|{k}")
     return runs
+
+
+def oracle_legs(c) -> list:
+    """The oracle's legs as main's `evals/run_evals.py` declares them, read by `ast`, never typed: (kind, label,
+    command, waiver or None) for every GATES and GATE_CHECKS row."""
+    src = show(c.clone, c.head, "evals/run_evals.py") or ""
+    waivers = literal_of(src, "GATE_CHECK_WAIVERS", "main's evals/run_evals.py")
+    return ([("gate", lb, cmd, None) for lb, cmd in literal_of(src, "GATES", "main's evals/run_evals.py")]
+            + [("gate-check", lb, cmd, waivers.get(lb)) for lb, cmd in literal_of(src, "GATE_CHECKS", "main's evals/run_evals.py")])
+
+
+def delegated_capture(text: str, legs: list) -> None:
+    """A delegated run's capture: `delegate.LINE` once, no spine-statespec command line, and every other leg of
+    main's oracle a pass, or its waiver line where main waives it."""
+    lines = text.split("\n")
+    if lines.count(delegate.LINE) != 1:
+        refuse(f"the delegated capture holds the delegation line {lines.count(delegate.LINE)} times, not once")
+    if any(re.match(rf"^• gate: {re.escape(delegate.ROW[0])} +\$ ", ln) for ln in lines):
+        refuse(f"the delegated capture holds a {delegate.ROW[0]} command line: that leg ran here")
+    for kind, label, cmd, waiver in legs:
+        if (label, cmd) == delegate.ROW:
+            continue
+        if waiver is not None:
+            ok = f"• {kind}: {label:<22} ⊘ {waiver}" in lines
+        else:
+            at = [i for i, ln in enumerate(lines) if ln == f"• {kind}: {label:<22} $ {cmd}"]
+            ok = len(at) == 1 and at[0] + 1 < len(lines) and lines[at[0] + 1] == "  ✓ pass"
+        if not ok:
+            refuse(f"the delegated capture does not show the {kind} {label} as main's oracle runs it, once, passing"
+                   + (" or waived" if waiver is not None else ""))
+
+
+def ci_defined_moves(c, tree: str) -> list:
+    """The paths of the landing tree that differ from main's under `.github/` or at the two files that define what CI's
+    shard jobs execute: where any does, the statespec leg runs here."""
+    return [p for p in names(c.clone, c.head, tree)
+            if p.startswith(".github/") or p in ("evals/run_evals.py", "evals/statespec_shards.py")]
+
+
+def disclosure(c, message: Path, tree: str, accept, out: Path) -> str:
+    """The disclosure scan of what land.sh will push: an unreferenced probe commit of `tree` on main with `message`, read
+    by main's own `tools/landing/scan.py` from an archive of main's `tools/landing` (`python3 -I`), never the merged
+    tree's. The report goes to `out`; its id binds the tree, the message's sha256 and the report. A walled path refuses
+    with no override; any other hit refuses unless `accept` is this scan's id."""
+    if show(c.clone, c.head, "tools/landing/scan.py") is None:
+        refuse("main holds no tools/landing/scan.py to scan the push set with")
+    ident = {"GIT_AUTHOR_NAME": "landing scan", "GIT_AUTHOR_EMAIL": "landing-scan@example.org",
+             "GIT_COMMITTER_NAME": "landing scan", "GIT_COMMITTER_EMAIL": "landing-scan@example.org"}
+    p = run(["git", "-C", c.clone, "commit-tree", tree, "-p", c.head, "-F", message], env={**os.environ, **ident})
+    if p.returncode:
+        refuse(f"git commit-tree for the scan's probe exited {p.returncode}")
+    with tempfile.TemporaryDirectory() as t:
+        git(c.clone, "archive", "-o", Path(t) / "main.tar", c.head, "tools/landing")
+        with tarfile.open(Path(t) / "main.tar") as tf:
+            tf.extractall(t, filter="data")
+        s = run(["python3", "-I", "-B", Path(t) / "tools/landing/scan.py", c.clone, c.head, p.stdout.strip()])
+    if s.returncode:
+        refuse(f"main's disclosure scan exited {s.returncode}")
+    sid = sha256(tree + sha256(message.read_bytes()) + s.stdout)[:16]
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "scan-report.txt").write_text(s.stdout + f"scan id {sid}\n", encoding="utf-8")
+    lines = s.stdout.split("\n")
+    print(f"  disclosure scan by main's tools/landing/scan.py: {' '.join(lines[:3])}; scan id {sid}; report "
+          f"{out / 'scan-report.txt'}")
+    if "walled paths: 0" not in lines:
+        refuse("the disclosure scan names a walled path: nothing is pushed, and no --accept-scan admits it")
+    if "hits by class: none" not in lines and accept != sid:
+        refuse(f"the disclosure scan is not clean (scan id {sid}): read the report's kinds and lines; only if every hit "
+               f"is judged benign, pass --accept-scan {sid}")
+    return sid
 
 
 def base_check_landing(c, message: Path) -> subprocess.CompletedProcess:
@@ -127,7 +214,7 @@ def base_check_landing(c, message: Path) -> subprocess.CompletedProcess:
         return run(["python3", "-I", "-B", Path(t) / "evals/check_landing.py", "--message", message])
 
 
-def gate(c, message: Path, capture: Path, digest: str, today: str, poll=60, timeout=3600) -> int:
+def gate(c, message: Path, capture: Path, digest: str, today: str, poll=60, timeout=3600, accept=None) -> int:
     hold(c)
     if not message.is_file():
         refuse(f"no generated message: {message}; run the engine first")
@@ -148,6 +235,8 @@ def gate(c, message: Path, capture: Path, digest: str, today: str, poll=60, time
         refuse(f"the tip changed since the run ({str(st.get('tip'))[:9]} then, {c.tip[:9]} now): pass the run's --tip")
     if os.environ.get("FOUNDER_HELD"):         # land.sh would hold those paths, so its commit is not the stamped tree
         refuse("FOUNDER_HELD is set: the gate's commit would differ from the stamped tree")
+    if delegate.SWITCH in os.environ:          # the gate alone sets it, in land.sh's environment only
+        refuse(f"{delegate.SWITCH} is set in the gate's own environment: the gate sets it for land.sh, and inherits none")
     if landing_tree(c.clone) != st.get("tree"):          # the bytes land.sh would commit are the run's (door 5146's A3)
         refuse("the staged tree changed since the run: the clone no longer holds the bytes the run produced")
     checks.origin(c)                     # D1–D7, the remote's main and no open PR, again, just before land.sh pushes
@@ -156,25 +245,38 @@ def gate(c, message: Path, capture: Path, digest: str, today: str, poll=60, time
     b = base_check_landing(c, message)
     if b.returncode:
         refuse("main's own check_landing.py reads no basis in the message")
+    disclosure(c, message, st["tree"], accept, capture.parent)
+    moved = ci_defined_moves(c, st["tree"])
+    env = dict(os.environ) if moved else {**os.environ, delegate.SWITCH: st["tree"]}
+    print(f"  {delegate.ROW[0]}: " + (f"runs here, not delegated: the landing moves {', '.join(moved[:5])}, which define "
+                                     "what CI's shard jobs execute" if moved else
+                                     "delegated to CI's shard jobs; the poll below requires every check run to succeed"))
     land_sh = c.clone / "scripts/land.sh"
     print(f"  land.sh: the merged tree's own scripts/land.sh (sha256 {sha256(land_sh.read_bytes())[:16]}), as the windows "
           f"ran it; the basis read by main's own check_landing.py: {b.stdout.strip()[:120]}")
     with open(capture, "w", encoding="utf-8") as fh:
-        subprocess.run([str(land_sh), str(message)], cwd=c.clone, stdout=fh, stderr=subprocess.STDOUT)
-    result, binding, pr = capture_state(capture.read_text(encoding="utf-8", errors="replace"))
+        subprocess.run([str(land_sh), str(message)], cwd=c.clone, stdout=fh, stderr=subprocess.STDOUT, env=env)
+    text = capture.read_text(encoding="utf-8", errors="replace")
+    result, binding, pr = capture_state(text)
     print(f"  capture {capture.name}: RESULT: {result}, BINDING HOLDS ×{binding}, pull request {pr}")
     if result != "GREEN" or binding != 2 or not pr:
         refuse(f"the gate's capture is not one healthy run (RESULT: {result}, BINDING HOLDS {binding} times, PR {pr})")
-    names = check_run_names(c.clone)
+    if moved and delegate.LINE in text.split("\n"):
+        refuse("the capture holds the delegation line, and the gate did not delegate")
+    if not moved:
+        delegated_capture(text, oracle_legs(c))
+    head = git(c.clone, "rev-parse", "HEAD").strip()        # the commit land.sh made
+    names = check_run_names(c.clone, c.head)                 # main's workflows, never the landing's
     start = time.monotonic()
     while True:
-        runs = check_runs(c.clone, pr)
-        if all(runs.get(n, "").startswith("completed|") for n in names) or time.monotonic() - start > timeout:
+        runs = check_runs(c.clone, pr, head)
+        if all(runs.get(n) and all(r.startswith("completed|") for r in runs[n]) for n in names) \
+                or time.monotonic() - start > timeout:
             break
         time.sleep(poll)
-    green = all(runs.get(n) == "completed|success" for n in names)
+    green = all(runs.get(n) and all(r == "completed|success" for r in runs[n]) for n in names)
     for n in names:
-        print(f"  check run: {n} — {runs.get(n, 'absent')}")
+        print(f"  check run: {n} — {', '.join(runs.get(n, [])) or 'absent'}")
     sd = c.m["records"].get("signing_door", {}).get("path")
     signed = bool(sd) and last_line((c.hand / sd).read_text(encoding="utf-8")) == "SAFE"
     print(f"  RULING 13 — suite: {'GREEN' if green else 'NOT GREEN'} ({len(names)} check runs from the workflows; "
