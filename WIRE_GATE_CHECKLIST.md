@@ -249,7 +249,7 @@ The line numbers in 4a–4f are of commit `51288eb0f6697747e0b863a98fdacf76293cf
   `INV-GO-LIVE-GATE-DOCS-8083.md` §2 item 3.
 - [ ] **4d · Both provider webhooks must check the provider's signature,
   as 2b and 2c above name.** At that commit neither checks one
-  (`packages/spine/api/app.py:937`, `app.py:1070`). A forged STOP silences
+  (`packages/spine/api/app.py:937`, `app.py:1070`); a forged STOP silences
   routine and elevated texts but not safety-adjacent, urgent or critical
   notices (`packages/spine/notify/send.py:393-394`, `send.py:403-427`; Q-38
   at this file's :161-166); a forged START overrides a real STOP
