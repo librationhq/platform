@@ -19,6 +19,11 @@ path = "exchange/CHECKER_CHANGES.md"
 strategy = "register-append"
 clean_ok = true
 
+[[merge.file]]
+path = "ARCHITECTURE_MAP.md"
+strategy = "regenerate-map"
+clean_ok = true
+
 [basis]
 kind = "founder"
 date = "2026-09-30"
