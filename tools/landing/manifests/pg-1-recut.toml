@@ -48,6 +48,12 @@ path = "ARCHITECTURE_MAP.md"
 strategy = "regenerate-map"
 clean_ok = true
 
+[[merge.file]]
+path = "tools/stranger_sources.json"
+strategy = "contract"
+mode = "lines"
+clean_ok = true
+
 [basis]
 kind = "unattended"
 gloss = "that a page waits out a send freeze was chosen for the founder by a stand-in while he was away, and the engine admits a founder basis only from a numbered ruling's heading in a rulings file"
@@ -123,7 +129,7 @@ what = "the screen over its prose and messages"
 [records]
 door_tag = "PG-1-RECUT"
 globs = ["exchange/session-2026-10-11-claude/*-PG-1-RECUT-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-PG-1-RECUT-prep-8019-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-PG-1-RECUT-prep-8025-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-PG-1-RECUT-bypass-r4-6691.md", sha256 = "183f5876042d468d33fa04bbc6f7bdb9aa8f5ac46e16527f1068dbc297774d93", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-PG-1-RECUT-bypass-r5-7307.md", sha256 = "d44114fc4889258477b45f948a5d1fbf2492bf27fa5c2eeda30bbf7a1d0101d9", last = "REFUSED"},
@@ -133,6 +139,7 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-PG-1-RECUT-ordinary-r7-7334.md", sha256 = "55e92debde144ac90d20f2837295cf20eb694f0652b045a358d9b2a8e1b13ddb", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-PG-1-RECUT-bypass-r7-7335.md", sha256 = "347fdb53c8ef0c1f7a1a6456a6c6b25de9de4f26f4ed2728f5c98da633966eb0", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/M-PG-1-RECUT-prep-7256-report.md", sha256 = "3f8855a7b980954f4a3d075fa665f6980b3ea86350b1bcf3ee0e906b740d1b7c"},
+  {path = "exchange/session-2026-10-11-claude/M-PG-1-RECUT-prep-8019-report.md", sha256 = "b1c2857a828ff55554e34232aec321d9a1afeaefcbdc4c48946717dd392cf7d9"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/M-PG-1-RECUT-6622-report.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back for now"},
