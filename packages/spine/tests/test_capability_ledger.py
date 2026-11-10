@@ -125,6 +125,16 @@
 #      of the ledger and its ids file, and that reading is the ledger's last
 #      guard. And (door 4536's A24) a CRLF checkout reads as the same ledger,
 #      never as a missing `## Counts` block.
+#  25. (ruling 283 of 2026-10-14: Phase 1 is met only if each row is GREEN
+#      or the founder deferred it) a row that leaves RED by a deferral nobody
+#      recorded: `DEFERRED→<phase>` on a row `FOUNDER_DEFERRED` does not pin,
+#      to a phase other than the pin's, or with evidence that does not name
+#      the pinned record of his word (rule 12 still reads that path); a
+#      pinned id with no row; a pinned row that does not read its deferral;
+#      and any state that says `DEFERRED` in another form (bare, no phase, a
+#      phase that is not one lowercase hyphenated word, negated, longer, or
+#      lowercased) — refuse each by name. With the pin empty the state is
+#      refused on every row: the rule fails closed, it never goes vacuous.
 #
 # **WHAT IT CANNOT DO, said so nobody reads it as more.** It checks the
 # mechanical half of every claim: that the named things exist and that the
@@ -215,6 +225,9 @@ STATES = ("GREEN", "AMBER", "RED", "WAITS-FOUNDER")
 ID = re.compile(r"^[A-Z][A-Za-z0-9]*(?:[.\-][A-Za-z0-9]+)*$")
 SCOPE = re.compile(r"^SCOPE-PHASE-(\d+)$")
 SUPERSEDED = re.compile(r"^SUPERSEDED→(\S+)$")
+#: Rule 25's one form, matched whole (`fullmatch`): the phase is one lowercase
+#: hyphenated word (`phase-2`), so no negation, suffix or prose is admitted.
+DEFERRED = re.compile(r"DEFERRED→([a-z][a-z0-9]*(?:-[a-z0-9]+)*)")
 WITNESS = re.compile(r"^tests/(test\w*)\.py::(?:(\w+)::)?(test\w*)$")
 FLOOR = re.compile(r"^(AC-\d{1,2}): (\S.*?) measured (\d{4}-\d{2}-\d{2}) "
                    r"box=(\S+) record=(\S+)$")
@@ -247,6 +260,13 @@ SUPERSEDED_ONTO_RED = {
     "G-J1-b": ("G-J1-b2", "ruling 116 of 2026-09-25 answered the question this "
                           "row waited on; G-J1-b2 carries the owed work "
                           "(docket 2026-09-25)")}
+#: Rule 25 (ruling 283 of 2026-10-14: Phase 1 is met only if each row is GREEN
+#: or the founder deferred it): the only rows that may read `DEFERRED→<phase>`,
+#: each mapped to (the named later phase, the tracked record of his word,
+#: `exchange/RULINGS_*.md`, and the ruling's number). The pin, not the class,
+#: is the guard: ruling 283 covers any row. EMPTY: no landing has deferred a
+#: row yet. It grows or shrinks only by an edit a door reads.
+FOUNDER_DEFERRED: dict[str, tuple[str, str, str]] = {}
 #: Rule 22: the ledger's ids, one per line, in the table's order (the pinned
 #: 212 as the table stood at 7bd83e50). A landing that adds a row appends its
 #: id at the end; no line is ever removed. The
@@ -259,7 +279,8 @@ SUPERSEDED_ONTO_RED = {
 IDS = REPO / "exchange" / "CAPABILITY_LEDGER_IDS.txt"
 IDS_PINNED = (212, "d32f7bb4d2efb0062f62e213ef049fc209bc3b00779599c5311bb213d2801ed4")
 #: ponytail: `WAITS_FOUNDER`, `PHASE_ONE`, `LATER_PHASE_CLASSES`, `UNSETTLED`,
-#: `HEDGED`, `SUPERSEDED_ONTO_RED` and `IDS_PINNED` only shrink or widen by an
+#: `HEDGED`, `SUPERSEDED_ONTO_RED`, `FOUNDER_DEFERRED` and `IDS_PINNED` only
+#: shrink or widen by an
 #: edit to this module that a door must read: "widening any of them is a
 #: one-line checker change that only a door reading the diff will see" (door
 #: 4536's A8). Upgrade: refuse a pinned set that differs from the merge base's
@@ -424,11 +445,13 @@ def counts_block(rows: list[dict]) -> str:
     """The `## Counts` block's body, from the table alone."""
     by_class = Counter(r["class"] for r in rows)
     by_state = Counter("SUPERSEDED" if r["state"].startswith("SUPERSEDED→")
+                       else "DEFERRED" if r["state"].startswith("DEFERRED→")
                        else r["state"] for r in rows)
     out = [f"rows: {len(rows)}"]
     out += [f"class {c}: {by_class[c]}" for c in CLASSES]
     fixed = list(STATES) + sorted(s for s in by_state if s.startswith("SCOPE-"))
     fixed += ["SUPERSEDED"]
+    fixed += ["DEFERRED"]
     out += [f"state {s}: {by_state[s]}" for s in fixed]
     return "\n".join(out)
 
@@ -635,6 +658,20 @@ def _check_row(r: dict, by_id: dict[str, dict], tree: Tree) -> list[str]:
         if not ev or unsettled:
             no("a superseded row names the landing that superseded it in "
                "`evidence`")
+    elif dfr := DEFERRED.fullmatch(state):
+        pin = FOUNDER_DEFERRED.get(rid)
+        if pin is None:
+            no(f"`{state}`: the row is not pinned in `FOUNDER_DEFERRED` — a "
+               "deferral is his word, recorded and pinned (rule 25)")
+        else:
+            if dfr.group(1) != pin[0]:
+                no(f"`{state}`: the pin defers it to `{pin[0]}` (rule 25)")
+            if unsettled or pin[1] not in _items(ev):
+                no(f"`{state}`: evidence does not name the record of his word "
+                   f"`{pin[1]}` (rule 25)")
+    elif "DEFERRED" in state.upper():
+        no(f"`{state}` is not a deferral's one form `DEFERRED→<phase>`, the "
+           "phase one lowercase hyphenated word (rule 25)")
     elif state not in STATES:
         no(f"state `{state}` is outside the vocabulary {STATES} + "
            "SCOPE-PHASE-<n> + SUPERSEDED→<id>")
@@ -656,6 +693,10 @@ def _check_row(r: dict, by_id: dict[str, dict], tree: Tree) -> list[str]:
     if state == "WAITS-FOUNDER" and rid not in WAITS_FOUNDER:
         no("WAITS-FOUNDER is not one of the map's thirteen F-gated gaps "
            "(`WAITS_FOUNDER`)")
+    if rid in FOUNDER_DEFERRED and not DEFERRED.fullmatch(state):
+        no("pinned in `FOUNDER_DEFERRED` and does not read its deferral "
+           "`DEFERRED→<phase>` — the pin and the table move together "
+           "(rule 25)")
     if scope_m and rid in PHASE_ONE:
         no(f"`{state}`: this row is Phase 1 by {PHASE_ONE[rid]}")
     elif scope_m and (r["class"] not in LATER_PHASE_CLASSES
@@ -731,6 +772,8 @@ def check(text: str, tree: Tree, required_acs: set[str] | None = None
                         "cannot run, so it refuses (fail closed)")
     refusals += [f"{ac}: ratified in the floors file and has no row"
                  for ac in sorted(required - set(ids))]
+    refusals += [f"{i}: pinned in `FOUNDER_DEFERRED` and has no row (rule 25)"
+                 for i in sorted(set(FOUNDER_DEFERRED) - set(ids))]
     typed = _counts_in(text)
     if typed is None:
         refusals.append("counts: no `## Counts` heading with a fenced block")
@@ -815,7 +858,15 @@ _ROWS = [
      "exchange/MERGED_FLOORS_PROPOSAL.md", "SUPERSEDED→G-J1-b2"),
     ("G-J1-b2", "journey", "email opt-out per channel (supersedes G-J1-b)",
      "—", "", "n/a", "", "RED"),
+    # rule 25's honest deferral: a row the planted pin defers, its evidence
+    # the pinned record (a tracked file, so rule 12 admits it)
+    ("G-A9-z", "ac", "a planted deferral", "—", "", "UNMEASURED",
+     "exchange/RULINGS_2026-10-14.md", "DEFERRED→phase-2"),
 ]
+#: Rule 25's teeth while `FOUNDER_DEFERRED` is empty: the self-check plants a
+#: pin IN MEMORY (never in the pin's source) for the fixture's `G-A9-z`.
+_DEFER_RECORD = "exchange/RULINGS_2026-10-14.md"
+_PLANT_DEFER = {"G-A9-z": ("phase-2", _DEFER_RECORD, "ruling 283")}
 #: Rules 23 and 24: a RED row written without its bars.
 _BARLESS = "G-LS-9 | loop | a step | — |  | n/a |  | RED |\n"
 #: Rule 22's fixture id file: the fixture's ids in order, and its pin.
@@ -1130,6 +1181,33 @@ LIES = [
         capability="an as-of query layer (supersedes G-LS-1)",
         state="SUPERSEDED→G-LS-1", evidence="exchange/MERGED_FLOORS_PROPOSAL.md")),
      "itself superseded"),
+    # ── rule 25 (ruling 283): a deferral is his word, pinned and recorded ──
+    ("D1 a deferral on a row the pin does not name", _render(_with(
+        "G-A9-a", state="DEFERRED→phase-2", evidence=_DEFER_RECORD)),
+     "is not pinned in `FOUNDER_DEFERRED`"),
+    ("D2 a deferral to a phase the pin does not name", _render(_with(
+        "G-A9-z", state="DEFERRED→phase-3")), "the pin defers it to `phase-2`"),
+    ("D3 a deferral whose evidence does not name the pinned record",
+     _render(_with("G-A9-z", evidence="exchange/MERGED_FLOORS_PROPOSAL.md")),
+     "does not name the record of his word"),
+    ("D4 a pinned deferral whose row is deleted",
+     _render([r for r in _ROWS if r[0] != "G-A9-z"]),
+     "pinned in `FOUNDER_DEFERRED` and has no row"),
+    ("D5 a pinned row that does not read its deferral", _render(_with(
+        "G-A9-z", state="RED")), "does not read its deferral"),
+    ("D6a a bare DEFERRED", _render(_with("G-A9-z", state="DEFERRED")),
+     "not a deferral's one form"),
+    ("D6b a deferral naming no phase", _render(_with(
+        "G-A9-z", state="DEFERRED→")), "not a deferral's one form"),
+    ("D6c a phase that is not a lowercase hyphenated word", _render(_with(
+        "G-A9-z", state="DEFERRED→Phase 2")), "not a deferral's one form"),
+    ("D6d a negated deferral", _render(_with(
+        "G-A9-z", state="NOT-DEFERRED→phase-2")), "not a deferral's one form"),
+    ("D6e a longer token", _render(_with(
+        "G-A9-z", state="DEFERRED→phase-2→phase-3")),
+     "not a deferral's one form"),
+    ("D6f a lowercase deferral", _render(_with(
+        "G-A9-z", state="deferred→phase-2")), "not a deferral's one form"),
 ]
 
 #: Door 4533's A13/A14 run-marker lies need a door line the tree does not
@@ -1187,10 +1265,12 @@ class CapabilityLedger(unittest.TestCase):
     def setUpClass(cls):
         cls.tree = Tree()
 
+    @mock.patch.dict(FOUNDER_DEFERRED, _PLANT_DEFER)
     def test_the_SELF_CHECK_the_honest_fixture_is_clean(self):
         self.assertEqual(check(_render(_ROWS), self.tree, {"AC-1"}), [])
 
     @mock.patch.dict(HEDGED, _PLANT_HEDGE)
+    @mock.patch.dict(FOUNDER_DEFERRED, _PLANT_DEFER)
     def test_the_SELF_CHECK_every_planted_lie_is_refused_by_name(self):
         for lie, text, fragment, *required in LIES:
             with self.subTest(lie=lie):
