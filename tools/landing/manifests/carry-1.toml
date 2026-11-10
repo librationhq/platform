@@ -32,7 +32,7 @@ final_maker = { path = "exchange/session-2026-10-11-claude/M-CARRY-1-8081-report
 what_it_is = '''
 A new verb, carry, dries the unit on the present base and then proves or refuses that the package a signing door read on an earlier base holds there: the earlier package is recomputed from its files and must be the one that door's report quotes; the tip and the manifest digest must be the ones those texts name; the engine regenerates the earlier texts itself and requires them byte-equal; every path the landings between the two bases changed is classed against the unit's paths, its test modules, the shared test inputs, its import closure and the paths every landing touches.
 It prints CARRIES with the proof's digest, OVERLAP with each path and its class, or REFUSE with the reason, and writes the proof as a file.
-The run and the gate accept a signature read on the earlier base only by recomputing that proof and finding it byte-equal with the verdict CARRIES; a carried landing's message names the report, both bases and the proof's digest.
+The run and the gate accept a signature read on the earlier base only by recomputing that proof and finding it byte-equal with the verdict CARRIES; such a landing's message names the report, both bases and the proof's digest.
 '''
 what_it_does_not_do = '''
 - it gives no carry to a unit whose tip or manifest digest moved;
