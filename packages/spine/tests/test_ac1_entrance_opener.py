@@ -199,7 +199,7 @@ CHAIN_BEAT_1 = {"sealed": 13, "quarantined": 0, "anchored": 0,
 CHAIN_BEAT_2 = {"sealed": 8, "quarantined": 0, "anchored": 0,
                 "anchoring": "unconfigured"}
 CHAIN_BEAT_3 = {"sealed": 6, "quarantined": 0, "anchored": 1,
-                "anchoring": "on"}
+                "anchoring": "on", "tenant_anchored": 1}
 
 
 class EntranceOpener(unittest.TestCase):
@@ -602,7 +602,7 @@ class EntranceOpener(unittest.TestCase):
         self.assertEqual(len(final), 1, "not exactly one card.proof_finalized "
                                         f"event on the card: {ev}")
         self.assertEqual(
-            ended, [(ev[0][0], ev[final[0] - 1][0]), (ev[0][0], ev[-1][0])],
+            ended, [(ev[0][0], ev[final[0] - 1][0])] * 2 + [(ev[0][0], ev[-1][0])] * 2,
             f"the ending's checkpoint rows are not the two derived from the "
             f"card's seqs (first event to the one before "
             f"card.proof_finalized, first event to the last): checkpoints "
