@@ -206,10 +206,75 @@ missed if it ships unruled).
 ## 4 · THE DONE BAR FOR "REALLY LIVE"
 
 A real send is lawful only when **all of**: item 1 (green gates), §2a–2d
-(the wire), Q-37 (the suppression table), and Q-38 + Q-25 (the covenant
-calls) are complete. Until then the system is a **provably-correct
+(the wire), Q-37 (the suppression table), Q-38 + Q-25 (the covenant
+calls), and 4a–4f below are complete. Until then the system is a **provably-correct
 sandbox** — every screen marked non-production, every person fictional,
 no bytes leaving — which is exactly what it should be while these land.
+
+The line numbers in 4a–4f are of commit `51288eb0f6697747e0b863a98fdacf76293cf41c`.
+
+- [ ] **4a · Every console read must require an operator session.**
+  Open with no session at that commit: `GET /api/console/queue`
+  (`packages/spine/api/app.py:716-717`),
+  `GET /api/console/cards/{card_id}/evidence` (`app.py:743-769`),
+  `GET /api/console/cards/{card_id}/notices`
+  (`packages/spine/api/console_api.py:983-984`) and
+  `GET /api/console/send-posture` (`console_api.py:409-410`). Ruling 213
+  is at `exchange/RULINGS_2026-09-30.md:500`. The route guard test holds
+  the open set as it stands
+  (`packages/spine/tests/test_console_route_guard.py:358`), so that test
+  passing does not mean this item holds.
+  *Reports:* `INV-GO-LIVE-GATE-DOCS-8082.md` item 1;
+  `INV-GO-LIVE-GATE-DOCS-8083.md` §2 item 1.
+- [ ] **4b · No notice may be left `dispatching` past its expiry with no
+  end, no task and no human act.** Any notice with an expiry, not confessions
+  alone. At that commit the fence refuses such a notice on every beat
+  (`packages/spine/notify/dispatch.py:524-556`;
+  `packages/spine/notify/send.py:1115`; `packages/spine/worker.py:975-983`),
+  and no expire, resolve or withdraw act, nor the expiry sweeper, starts
+  from `dispatching` (`packages/spine/notify/lifecycle.py:127-131`,
+  `lifecycle.py:483-488`).
+  *Reports:* `INV-GO-LIVE-GATE-DOCS-8082.md` item 2;
+  `INV-GO-LIVE-GATE-DOCS-8083.md` §2 item 2.
+- [ ] **4c · A caller holding only a web report id must not be able to
+  seal a deflection render.** At that commit
+  `POST /api/reports/{report_id}/deflection-rendered` takes no session
+  (`packages/spine/api/app.py:459-461`), and any holder of a web report id
+  can seal `redirect.deflection_sealed` and move the card
+  `engaged → contact_attempted` (`app.py:459-566`). The record then says
+  the guidance was shown; the human page is not removed
+  (`packages/spine/triage/handoff.py:994-1001`;
+  `db/migrations/0127_governed_emergency_handoff.sql:331-366`).
+  *Reports:* `INV-GO-LIVE-GATE-DOCS-8082.md` item 3;
+  `INV-GO-LIVE-GATE-DOCS-8083.md` §2 item 3.
+- [ ] **4d · Both provider webhooks must check the provider's signature,
+  as 2b and 2c above name.** At that commit neither checks one
+  (`packages/spine/api/app.py:937`, `app.py:1070`). A forged STOP silences
+  routine and elevated texts but not safety-adjacent, urgent or critical
+  notices (`packages/spine/notify/send.py:393-394`, `send.py:403-427`; Q-38
+  at this file's :161-166); a forged START overrides a real STOP
+  (`app.py:1157-1221`); a forged inbound text files a report under a
+  member's number (`app.py:1021-1044`).
+  *Reports:* `INV-GO-LIVE-GATE-DOCS-8082.md` item 4;
+  `INV-GO-LIVE-GATE-DOCS-8083.md` §2 item 4.
+- [ ] **4e · A zero-width character inside a held term must not let an
+  appeal miss its hold, on the anchored route or the un-anchored one.**
+  At that commit the key and the hit are computed apart
+  (`packages/spine/appeal.py:339-340`); the anchored route collapses
+  (`appeal.py:362-368`) before the engage CAS (`appeal.py:390-397`), and
+  the un-anchored route joins a matching card with no engage
+  (`appeal.py:369-377`). The head of the unit bare-appeal-end,
+  `3a0ef8e5403b68226cac2b2a8f5e1fc6569ba84b`, leaves open the anchored
+  route, a witness that drives the never-held zero-width seed, and the
+  race at confirmation.
+  *Reports:* `INV-GO-LIVE-GATE-DOCS-8083.md` §2 item 5 and its A4 and A5,
+  which narrow the reading of `INV-GO-LIVE-GATE-DOCS-8082.md` item 5.
+- [ ] **4f · The emergency-handoff organ must run on a campus that is not
+  synthetic.** At that commit it refuses on every such campus before it
+  nominates anything (`packages/spine/triage/handoff.py:1590-1592`,
+  `handoff.py:201-207`), so it makes no emergency page there; lifting that
+  refusal is part of going live.
+  *Report:* `INV-GO-LIVE-GATE-DOCS-8083.md` A3.
 
 *Maintained by the build loop; each ruling you make moves an item from
 `[ ]` to `[x]` here and in `fix_plan.md`'s queue.*

@@ -3331,3 +3331,22 @@ The apply harness printed:
 - **Digest:** the next digest after the landing.
 
 *Landing note, generated at landing (ruling 286): the unit's entry, from the heading "42 (provisional, WP0 re-cut) · 2026-11-03" to this note, lands as entry 47.*
+
+## 48 (provisional; the landing note numbers it) · 2026-11-10 — the wire gate's done bar lists six items that must hold before real use, the Gate A runway and the activation sheet each point at it, and a witness holds the three (go-live-gate-docs; rulings 64, 235 and 286)
+
+*A checker change under ruling 64 (`exchange/RULINGS_2026-09-24.md:78`), entered by the maker on this unit's own branch, as ruling 235 (`exchange/RULINGS_2026-10-11.md:5`) provides. The heading's number is provisional: the landing generates the landed number, under ruling 286 (`exchange/RULINGS_2026-10-14.md:31`).*
+
+- **What changed:**
+  - `packages/spine/tests/test_wire_gate_done_bar.py`, new, stdlib `unittest` with no database and no network. It cuts §4 of `WIRE_GATE_CHECKLIST.md`, from its `## 4 ·` heading to the next `---` line or the end, and asserts three things: that §4 holds items 4a to 4f, each by its label and the words it must carry (`app.py` and `console_api.py`; `dispatch.py` and `lifecycle.py`; `deflection-rendered`; `2b` and `2c`; `appeal.py`; `handoff.py`); that the bar's opening sentence names `4a–4f`; and that `infra/README.md` and `exchange/ACTIVATION_SHEET.md` each hold exactly one line naming `WIRE_GATE_CHECKLIST.md` and `§4`.
+  - `WIRE_GATE_CHECKLIST.md`, §4 only: the opening sentence's list gains `4a–4f`, and after that paragraph one line names the commit the items' line numbers are of, then the six unchecked items follow. Each item says what must be true before real use, its code path and line at that commit, and the saved report that established it.
+  - `infra/README.md`: one line, after the quoted Gate A order and beside its step 7. `exchange/ACTIVATION_SHEET.md`: one line, in its section on what activation is not. Each says that every item of `WIRE_GATE_CHECKLIST.md` §4 must hold before real use, and neither lists the items.
+  - No test, assertion or check is removed, skipped or loosened.
+- **Why:** the done bar is the gate before real use. Its list named §2a–2d, which hold the signature checks as 2b and 2c, and named none of 4a (the console reads), 4b (a notice left `dispatching` past its expiry), 4c (the deflection callback), 4e (the zero-width appeal) or 4f (the emergency handoff on a campus that is not synthetic). 4d (the provider signatures) points at 2b and 2c and adds what a forged STOP, START or inbound text reaches.
+- **Disclosed ceilings:**
+  - The witness checks that the six items are listed and that the two pointing lines stand. It does not check that any item is true or met, and it reads no tick: an item passes as `[ ]` or as `[x]`.
+  - It reads text, so a reworded item that keeps its label and its words passes, and so does an item whose cited lines no longer say what it says.
+  - The items' line numbers are of the commit the bar names, and nothing re-reads them as those files move.
+  - A pointing line is any one line naming the file and `§4`; the test does not read the rest of that line.
+- **Revert:** a reviewed reversal pull request takes back the test module, the six items with the line naming their commit, the `4a–4f` in the opening sentence, and the two pointing lines, all together. This entry, its landing note and every append-only line stay, with a later dated entry pointing back to this one.
+- **Left for the landing:** this entry's number alone, which the landing generates (ruling 286).
+- **Digest:** the next digest after the landing.
