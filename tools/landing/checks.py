@@ -407,10 +407,10 @@ def own_register(c: Ctx):
 
 
 def register_entry(c: Ctx) -> None:
-    """(b) A Commits, Doors, Revert or Digest line in the unit's register addition, in any shape `texts.mechanical`
-    reads: a Revert line not in the reviewed-reversal form (`texts.REVIEWED`, and no `git revert`) refuses; and a line
-    disagrees with its generated one, and refuses, when it is not byte for byte one of the lines `texts.register_lines`
-    writes for this entry."""
+    """(b) When the unit's register addition heads an entry (`## <number>`), a Commits, Doors, Revert or Digest line in
+    it, in any shape `texts.mechanical` reads: a Revert line not in the reviewed-reversal form (`texts.REVIEWED`, and no
+    `git revert`) refuses; and a line disagrees with its generated one, and refuses, when it is not byte for byte one of
+    the lines `texts.register_lines` writes for this entry."""
     from .facts import facts
     from .texts import REVIEWED, mechanical, register_lines
     x, first = own_register(c)
@@ -436,12 +436,12 @@ LEDGER_CLASS = {"S": "sha", "R36": "ruling", "P": "cite", "U": "universal"}
 def lint(c: Ctx) -> list:
     """(c) The text lint over the hand's words: the manifest's fields (`fields`), the committed manifest's comment lines
     (read from its raw text; a comment after a value on the same line is not read), and the unit's register addition
-    but the lines `texts.mechanical` reads (`register_entry` checks those). Sentence by sentence, quotations set aside,
-    it finds `NARRATION` (rules N1-N9), a sha's shape (S), a ruling no rulings file on main heads (R36), a `path:line`
-    that does not resolve (P), and a universal or absence word (`UNIVERSAL`) with no witness resolving at the tip (a
-    `test_` name defined there, or a resolving `path:line`; U). No finding refuses: it returns one wording-ledger row
-    per finding, `path`, `line`, `class` and `rule` tab-separated (a manifest field's `line` is the field's name), which
-    `texts.generate` writes to the package as `wording-ledger.tsv`."""
+    but the lines `texts.mechanical` reads (`register_entry` checks those). Sentence by sentence, quoted spans set aside
+    (double-quoted ones only, for S), it finds `NARRATION` (N1-N9), a sha's shape (S), a ruling no rulings file on main
+    heads (R36), a `path:line` that does not resolve (P), and a universal or absence word (`UNIVERSAL`) with no witness
+    resolving at the tip (a `test_` name defined there, or a resolving `path:line`; U). No finding refuses: it returns one
+    wording-ledger row per finding, `path`, `line`, `class` and `rule` tab-separated (a manifest field's `line` is the
+    field's name), which `texts.generate` writes to the package as `wording-ledger.tsv`."""
     from .manifest import DOUBLE_QUOTED, NARRATION, PATH_LINE, QUOTED, SHA_SHAPE, UNIVERSAL
     from .texts import mechanical
     from .facts import rulings
