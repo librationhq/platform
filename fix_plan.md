@@ -16,6 +16,95 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-11-10 · A ROW DEFERRED BY THE FOUNDER'S WORD TO A NAMED LATER PHASE
+> CAN BE RECORDED BY THE CAPABILITY LEDGER'S TEST, AND THE LEDGER TAKES DATED
+> CORRECTIONS AND ONE SPLIT ROW (WP0-RECUT).** WHAT IT IS, IN THE HAND'S
+> WORDS. The capability ledger's test gains one form for a row the founder has
+> put off to a named later phase, `DEFERRED→phase` in the ledger's words. The
+> test admits it only on a row its pin `FOUNDER_DEFERRED` names, with the
+> phase the pin names and evidence naming the record the pin names. The pin is
+> empty, so the test refuses that state on every row and this landing defers
+> none. The ledger's state vocabulary gains a dated bullet for that form, and
+> its counts block gains `state DEFERRED: 0`. Row `G-A14-b` splits: the new
+> row `G-A14-b2` takes its automated half and reads RED, and its id joins the
+> ledger's id file. Rows, that one among them, gain dated passages after the
+> words they already held. Row `G-A14-d` is corrected by one dated passage.
+> The register of checker changes gains the unit's entry. The added words also
+> cite two rulings of the sixteenth of October whose headings the engine does
+> not read as rulings, so they stand outside the generated list of the law,
+> and the manifest's header comment names them. WHAT IT DOES NOT DO, IN THE
+> HAND'S WORDS. It defers no row, and no row reads the new state; it moves no
+> existing row's state, and in an existing row it changes the `capability`
+> cell alone; the test holds the pin's record only as a tracked path the row's
+> evidence names: it does not open that record, and it does not test that the
+> record holds his word or has the rulings form, that the phase is later than
+> Phase 1, or the pin's third field, so a door reads each edit to the pin; it
+> builds no SMS deflection seal and completes no journey: row J-1.distress
+> stays AMBER; it changes no product code and no word a member reads, adds no
+> route, no migration and no setting, and moves no sealed path. THE CHECKER
+> MOVES, IN THE HAND'S WORDS. `packages/spine/tests/test_capability_ledger.py`
+> gains the deferral rule, its empty pin, the counts line, one honest fixture
+> row and eleven `LIES` entries the rule refuses by name, and the register
+> entry says the one line it changes; `tools/stranger_sources.json` moves one
+> digest, that test file's, and the register entry lists each condition of
+> re-binding that instrument; `exchange/CAPABILITY_LEDGER_IDS.txt` gains the
+> split row's id; the register of checker changes gains this unit's entry,
+> whose number the engine writes when the unit is merged. THE NUMBERS. The
+> branch `claude/wp0-prep-7238` at `fa213860c` is 23 commits over `5d5786a19`:
+> six files, +416 −20. The register entry the branch heads "42 (provisional,
+> WP0 re-cut) · 2026-11-03" lands as entry 47, the next number in main's
+> register at this base (ruling 286), after the provisional entries main reads
+> in landing order as 32 (HARDENER-1 #327), 33 (AC-10 #332), 34
+> (STAGING-1 #334), 35 (MB-1 #336), 36 (#339), 37 (LANDING-ENGINE #345), 38
+> (LIVING-LOOP-CLOCK #346), 39 (K1-NATIVE-REFUSAL #347), 40
+> (LANDING-FOLLOWUP-1 #348), 41 (EM-1-J6 #354), 42 (WEB-CURE #358), 43
+> (LANDING-FOLLOWUP-2 #359), 44 (FD1-RECUT #366), 45 (GS1-EM2 #368) and 46
+> (LEDGER-FORM #369); it adds no migration, so 0133 (K1-NATIVE-REFUSAL #347)
+> stays main's last; the comment-stripped ENABLE ALWAYS anchor is 112 (main's,
+> unmoved) and the ENABLE ROW LEVEL SECURITY anchor 64, each measured over the
+> merged corpus by the tree's own stripper; of the 14 files
+> `tools/stranger_sources.json` binds, it touches
+> `packages/spine/tests/test_capability_ledger.py` (ruling 123);
+> `exchange/CHECKER_CHANGES.md` keeps every earlier line as written: the unit
+> only appends; it adds no test definition; it changes the stranger-source
+> contract and the capability ledger; it moves no sealed path. A MERGED STATE.
+> This landing is main at its base merged with `claude/wp0-prep-7238` at
+> `fa213860c`: 4 files at the tip's blob, 0 clean merges carrying both sides'
+> patches, and 2 resolved files: `exchange/CHECKER_CHANGES.md`, main's file
+> whole, then the unit's 45 lines over `5d5786a19` whole, no line dropped; a
+> generated landing note numbers the entry; `tools/stranger_sources.json`,
+> line by line from the side that moved each binding. THE MERGE, IN THE HAND'S
+> WORDS. The register of checker changes has its own row, a register append,
+> which holds whichever way the file merges, clean or through a conflict: the
+> result is the other side's register, whole, with the unit's added lines
+> after it, unchanged, no line dropped, and the landing note the merge
+> generates numbers the entry; any other shape refuses. The stranger-source
+> contract has its own row, which holds whichever way the file merges: each
+> binding comes from the side that moved it, and two sides moving one binding
+> to different digests refuses. A conflict in any other file refuses. THE
+> DOORS. 6 carried door reports read it, of the 6 door reports the hand saved
+> and this manifest names as of this commit (a report written after this
+> commit, such as the CI door's review of this pull request, is not counted);
+> of the carried, 3 ending REFUSED and 3 ending SAFE. Door 7137, its first
+> read, `DOOR-WP0-RECUT-precheck-7137.md`, REFUSED: "**B1. Check 10 is NOT RUN
+> on the modules named here, by the clock: environmental, not a defect.**".
+> Door 7176, round 2, `DOOR-WP0-RECUT-precheck-r2-7176.md`, REFUSED: "**B1.
+> Check 10 FAILS on test_pipeline under 3.12: red on its first run and red
+> again on its one re-run, on the same bytes and interpreter.**", "**B2.
+> Check 10 is also NOT RUN on the modules named here, by the clock:
+> environmental, not a defect.**". Door 7193, round 3,
+> `DOOR-WP0-RECUT-precheck-r3-7193.md`, REFUSED: "**B1. Check 3 FAILS under
+> the red rule as written on test_pii on 3.14: red at X, the same class green
+> at B.**", "**B2. Check 4 FAILS by its own sentence on one row:
+> W/7137/FINAL.md:154.**", "**B3. Check 5 FAILS by its own sentence on one
+> cell: test_pipeline on 3.12.**". The signing door's report, the basis's
+> checker, and the final maker's are carried in this commit under
+> `evidence/doors/wp0-recut-2026-11-10/` and
+> `evidence/makers/wp0-recut-2026-11-10/`; the records lane carries the other
+> eight reports the hand saved and this manifest names as of this commit in 2
+> pull requests after this one (ruling 279). WHAT DOES NOT CHANGE, IN THE
+> HAND'S WORDS, THEN AS MEASURED. It moves no sealed path and no migration.
+
 > **⟢ 2026-11-10 · THE LANDING ENGINE'S LEDGER CHECK GIVES THE COPY IT RUNS
 > THE LEDGER'S TEST MODULE IN A GIT INDEX OF ITS OWN, SO THAT MODULE READS THE
 > COPIED TREE (LEDGER-FORM).** WHAT IT IS, IN THE HAND'S WORDS. The engine's

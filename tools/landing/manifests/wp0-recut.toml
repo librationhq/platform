@@ -1,0 +1,267 @@
+# The manifest of WP0-RECUT, for the landing engine (tools/landing, ruling 278).
+#
+# The unit is WP0 in the queue: a deferral rule in the test of the capability ledger, dated
+# corrections in that ledger, and one split row. The engine's id admits capitals, digits and hyphens, and the id spells the queue's item. The tag and the glob
+# use the same form. The glob opens and closes on a hyphen, fnmatch reads it with case, and it reads only REC's top level,
+# so it picks up only saves written under this tag.
+#
+# It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
+# the head of [unit].branch on origin, which the engine checks by ls-remote.
+#
+# The save names: the tag, then for a door its vantage, then `-rN-` on a later read from that vantage, then the worker;
+# `prep` for this landing's prep. A door's save opens with DOOR- and a maker's with M-. A precheck is saved as a door.
+#
+# The basis is the founder's ruling on Phase 1's bar, as older manifests take a numbered ruling their unit rests on. It
+# names no test rule, pin or ledger form, as [basis].statement says.
+#
+# The law list. [unit].rulings holds each ruling the unit's added words name whose line the engine reads as its heading,
+# and ruling 241. Two more stand in the added words and cannot be listed:
+# 298, cited in the entry's ceilings at exchange/RULINGS_2026-10-16.md:21-23, and 308, cited in the passages of AC-3 and
+# G-A3 at exchange/RULINGS_2026-10-16.md:63. Their headings' form is not one of the engine's heading forms, so neither can
+# be a cite, and rule 36 refuses a number with no cite; [substance].what_it_is names them by their date alone. AC-3's
+# passage also cites exchange/RULINGS_2026-10-16.md:75, a line of that file's closing section on scope, which heads no
+# ruling. Ruling 76 stands only in the words row AC-1 already held, which the unit keeps, so it is not listed.
+
+[unit]
+id = "WP0-RECUT"
+title = "a row deferred by the founder's word to a named later phase can be recorded by the capability ledger's test, and the ledger takes dated corrections and one split row"
+branch = "claude/wp0-prep-7238"
+tip = "self"
+base = "5d5786a19a56aee17a53020eef65f7562d97033e"
+rulings = "283 199 125 64 123 235 286 126 72 84 149 241"
+
+[deps]
+# ruling 282: the unit adds no migration and no settings row, and moves no sealed path, so it has no dependency to type.
+
+[merge]
+mechanics = "merge"
+
+# The register and the stranger-source contract each have their own row. `clean_ok` admits both shapes, a clean merge and
+# a conflict, so each row reads the same whichever units land before this one, and the engine proves the result either way.
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+clean_ok = true
+
+[[merge.file]]
+path = "tools/stranger_sources.json"
+strategy = "contract"
+mode = "lines"
+clean_ok = true
+
+[basis]
+kind = "founder"
+date = "2026-10-14"
+ruling = 283
+cite = "exchange/RULINGS_2026-10-14.md:21"
+statement = "Phase 1 counts as met only where each ledger row is GREEN or he has put it off, by his own word, to a later phase he names; this unit gives the ledger's test one form that can hold such a word, and puts off no row; the ruling names no test rule, no pin and no form in the ledger, and those are the hand's means"
+session = "https://claude.ai/code/session_01RY4PqMGdXLPUnMFHHEmPek"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 21
+opening = "**283 — "
+what = "the bar for Phase 1 that the deferral rule gives the ledger a way to record"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 466
+opening = "**Ruling 199 — "
+what = "who writes a ledger row: the dated passages and the split row are marked as the hand's, under this ruling"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 27
+opening = "## 125 · "
+what = "a row's state moves only by its own landing on landed evidence, which is why the passages move none"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "instrument changes"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 15
+opening = "## 123 · "
+what = "moving the ledger test's digest in the stranger-source contract"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 5
+opening = "**Ruling 235 — "
+what = "the maker writes the register entry and the contract's new digest on the unit's branch"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 31
+opening = "**286 — "
+what = "the entry's number in the register, generated when the unit is merged"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 37
+opening = "## 126 · "
+what = "the distress row's passage names it as what took the place of a deflection seal on a text"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 425
+opening = "## 72 · "
+what = "named in the passage on row G-A4-b, on the retry ladder's cadence"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 815
+opening = "## 84 · "
+what = "named where `G-A14-b` and its split row keep the native-speaker review with the older row"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 186
+opening = "## 149 · "
+what = "named in the passages on AC-3 and G-A3, on the named conditions he publishes"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 29
+opening = "**Ruling 241 — "
+what = "the screen over its prose and messages"
+
+[records]
+door_tag = "WP0-RECUT"
+globs = ["exchange/session-2026-10-11-claude/*-WP0-RECUT-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-WP0-RECUT-prep-r3-8050-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/M-WP0-RECUT-7122-report.md", sha256 = "14ef4ad10fa17c565b9a0f9a68de3fb36da5da0f17dfe95d780233199c48f54e"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-WP0-RECUT-precheck-7137.md", sha256 = "bb3c460c3a1299a0c1fd14ac544142575557454de3168852212d7ae524ac6d15", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-WP0-RECUT-precheck-r2-7176.md", sha256 = "fd445f1af2d10ba90e807800ca3495a01d752fb53baf865b2ca893360100de47", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-WP0-RECUT-precheck-r3-7193.md", sha256 = "ee754df7152b786749def1dbfd5b6963386eaab7eea083d05162a7d13602bf33", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-WP0-RECUT-ordinary-7223.md", sha256 = "4608a345b81f28f9a875efa4ad606168a016c068ea103612ebdeb2741ac08a46", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-WP0-RECUT-bypass-7224.md", sha256 = "2c295d13b42c68a03310939b999363769e04c162845cb8fe23eeff3f8addbb84", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-WP0-RECUT-prep-7238-report.md", sha256 = "617e59712ea5a4a56b6e340db8ea3f1c2d69258b427608d6e19969d729933389"},
+  {path = "exchange/session-2026-10-11-claude/M-WP0-RECUT-prep-8032-report.md", sha256 = "13f1f144a4b031224f1aeb91a66a4caccb971b051c41f3647044ddbdeb1915ae"},
+]
+not_carried = []
+
+[substance]
+what_it_is = '''
+The capability ledger's test gains one form for a row the founder has put off to a named later phase, `DEFERRED→phase` in the ledger's words. The test admits it only on a row its pin `FOUNDER_DEFERRED` names, with the phase the pin names and evidence naming the record the pin names. The pin is empty, so the test refuses that state on every row and this landing defers none.
+The ledger's state vocabulary gains a dated bullet for that form, and its counts block gains `state DEFERRED: 0`. Row `G-A14-b` splits: the new row `G-A14-b2` takes its automated half and reads RED, and its id joins the ledger's id file. Rows, that one among them, gain dated passages after the words they already held. Row `G-A14-d` is corrected by one dated passage. The register of checker changes gains the unit's entry.
+The added words also cite two rulings of the sixteenth of October whose headings the engine does not read as rulings, so they stand outside the generated list of the law, and the manifest's header comment names them.
+'''
+what_it_does_not_do = '''
+- it defers no row, and no row reads the new state;
+- it moves no existing row's state, and in an existing row it changes the `capability` cell alone;
+- the test holds the pin's record only as a tracked path the row's evidence names: it does not open that record, and it does not test that the record holds his word or has the rulings form, that the phase is later than Phase 1, or the pin's third field, so a door reads each edit to the pin;
+- it builds no SMS deflection seal and completes no journey: row J-1.distress stays AMBER;
+- it changes no product code and no word a member reads, adds no route, no migration and no setting, and moves no sealed path.
+'''
+checker_moves = '''
+- `packages/spine/tests/test_capability_ledger.py` gains the deferral rule, its empty pin, the counts line, one honest fixture row and eleven `LIES` entries the rule refuses by name, and the register entry says the one line it changes;
+- `tools/stranger_sources.json` moves one digest, that test file's, and the register entry lists each condition of re-binding that instrument;
+- `exchange/CAPABILITY_LEDGER_IDS.txt` gains the split row's id;
+- the register of checker changes gains this unit's entry, whose number the engine writes when the unit is merged.
+'''
+merge_note = '''
+The register of checker changes has its own row, a register append, which holds whichever way the file merges, clean or through a conflict: the result is the other side's register, whole, with the unit's added lines after it, unchanged, no line dropped, and the landing note the merge generates numbers the entry; any other shape refuses. The stranger-source contract has its own row, which holds whichever way the file merges: each binding comes from the side that moved it, and two sides moving one binding to different digests refuses. A conflict in any other file refuses.
+'''
+revert = "a reviewed reversal of the paths the register entry's revert line names, in the form the engine's generated reversal paragraph states; this field promises nothing about what a later merge has done in those paths"
+
+[[decisions]]
+door = 7137
+round = 1
+id = "A1, A2, A3, A4 and A5"
+disposition = "noted"
+
+[[decisions]]
+door = 7176
+round = 2
+id = "A1 and A3"
+disposition = "noted"
+
+[[decisions]]
+door = 7176
+round = 2
+id = "A2"
+disposition = "left with the hand"
+
+[[decisions]]
+door = 7193
+round = 3
+id = "A1 and A2"
+disposition = "noted"
+
+[[decisions]]
+door = 7193
+round = 3
+id = "A3"
+disposition = "left with the hand"
+
+[[decisions]]
+door = 7223
+round = 1
+id = "A1"
+disposition = "taken"
+
+[[decisions]]
+door = 7223
+round = 1
+id = "A2"
+disposition = "taken"
+
+[[decisions]]
+door = 7223
+round = 1
+id = "A3"
+disposition = "left as the door left it"
+
+[[decisions]]
+door = 7223
+round = 1
+id = "A4"
+disposition = "left with the hand"
+
+[[decisions]]
+door = 7223
+round = 1
+id = "A5"
+disposition = "left as the door left it"
+
+[[decisions]]
+door = 7223
+round = 1
+id = "A6"
+disposition = "left as the door left it"
+
+[[decisions]]
+door = 7223
+round = 1
+id = "A7"
+disposition = "left as the door left it"
+
+[[decisions]]
+door = 7224
+round = 1
+id = "A1"
+disposition = "taken"
+
+[[decisions]]
+door = 7224
+round = 1
+id = "A2"
+disposition = "left"
+
+[[decisions]]
+door = 7224
+round = 1
+id = "A3"
+disposition = "closed by the same bullet, whose words now read \"reconciled against then-current main\""
+
+[[decisions]]
+door = 7224
+round = 1
+id = "A4"
+disposition = "left"
