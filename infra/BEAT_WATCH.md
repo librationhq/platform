@@ -285,6 +285,7 @@ Limits of the alarm, stated:
   after seals it. The page's next rung belongs to the escalation unit.
 - **A slow observation** with many pending fictional messages can overrun its own
   deadline and be paged as silent.
+- **One observer per campus** is assumed.
 
 ## Operating and revert limits
 
