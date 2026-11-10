@@ -24,6 +24,16 @@ path = "ARCHITECTURE_MAP.md"
 strategy = "regenerate-map"
 clean_ok = true
 
+[[merge.file]]
+path = "packages/spine/worker.py"
+strategy = "line-for-line"
+
+[[merge.file]]
+path = "tools/stranger_sources.json"
+strategy = "contract"
+mode = "lines"
+clean_ok = true
+
 [basis]
 kind = "founder"
 date = "2026-09-30"
