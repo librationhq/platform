@@ -74,7 +74,7 @@ def _template(digest: str) -> str:
 #: PostgreSQL keeps cluster-wide. A database's own ACL, role settings,
 #: connection limit, owner and comment do not come with a clone (`_clone`
 #: carries the comment back); no migration sets any of them, by a grep over
-#: `db/migrations`, and door 7227 drove the first four through `_clone`. These
+#: `db/migrations`. These
 #: terms are rendered to one digest: roles and their attributes and passwords,
 #: memberships, role and global settings, tablespaces, every database but the
 #: class's own `postgres`, replication slots and origins (a subscription shows
@@ -91,10 +91,8 @@ def _template(digest: str) -> str:
 #: replaced by another); `pg_parameter_acl`, which no term reads (a
 #: `GRANT SET ON PARAMETER`); the template's own contents when it is opened,
 #: written and closed again; the cluster's statistics counters, and its
-#: transaction-id and OID counters; anything a class's own leaked thread or
-#: child process does after the clone (the old fixture shared that one: a
-#: leaked client reconnected to the next container too). The next class's
-#: `postgres` is cloned from the template and not from `template1`.
+#: transaction-id and OID counters. The next class's `postgres` is cloned from
+#: the template and not from `template1`.
 #: Measured on 2026-11-03 at fe53f429b: no test module writes or reads the
 #: server's filesystem (`pg_read_file`, `pg_ls_dir`, `lo_import`/`lo_export`,
 #: `COPY` to or from a server path or program, psql's `\!`) except

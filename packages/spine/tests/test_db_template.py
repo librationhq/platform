@@ -252,7 +252,7 @@ class TemplateDatabase(unittest.TestCase):
         self._docker_exec("chown", "postgres", directory)
         self.addCleanup(self._docker_exec, "rm", "-rf", directory)
         before = self._fingerprint()
-        # Exists throughout, so the event-trigger case moves that count alone.
+        # Exists throughout, so the event-trigger case moves that count.
         admin.execute("CREATE FUNCTION public.witness_e() RETURNS event_trigger "
                       "LANGUAGE plpgsql AS 'BEGIN NULL; END'")
         baseline = self._fingerprint()
