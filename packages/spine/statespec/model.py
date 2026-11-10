@@ -713,6 +713,9 @@ CLOSED_LITERALS = frozenset({
     # machine action reaches them, so closed-table members with no
     # REFINEMENT row (report.received's own precedent).
     "page.sent", "page.acknowledged", "page.stale_escalated",
+    # PG-1: a system act. Provenance: the substitute founder settled this
+    # under A41, provisionally; the founder may overrule it at any time.
+    "page.delivery_attempted",
     "impact.assessed", "impact.reassessed", "impact.expanded",
     "impact.danger_flagged",
     "notice.drafted", "notice.approved", "notice.withdrawn", "notice.rejected",
