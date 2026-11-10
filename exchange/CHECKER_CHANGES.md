@@ -3334,7 +3334,7 @@ The apply harness printed:
 
 ## 48 (provisional; the landing note numbers it) · 2026-11-10 — the wire gate's done bar lists six items that must hold before real use, the Gate A runway and the activation sheet each point at it, and a witness holds the three (go-live-gate-docs; rulings 64, 235 and 286)
 
-*A checker change under ruling 64 (`exchange/RULINGS_2026-09-24.md:78`), written by this unit's maker on its branch, as ruling 235 (`exchange/RULINGS_2026-10-11.md:5`) provides. The heading's number is provisional: the landing generates the landed number, under ruling 286 (`exchange/RULINGS_2026-10-14.md:31`).*
+*This unit moves an instrument, so ruling 64 (`exchange/RULINGS_2026-09-24.md:78`) governs it; the entry is written by this unit's maker on its branch, as ruling 235 (`exchange/RULINGS_2026-10-11.md:5`) provides. The heading's number is provisional: the landing generates the landed number, under ruling 286 (`exchange/RULINGS_2026-10-14.md:31`).*
 
 - **What changed:**
   - `packages/spine/tests/test_wire_gate_done_bar.py`, new, stdlib `unittest` with no database and no network. It cuts §4 of `WIRE_GATE_CHECKLIST.md`, from its `## 4 ·` heading to the next `---` line or the end, and asserts three things: that §4 holds items 4a to 4f, each by its label and the words it must carry (`app.py` and `console_api.py`; `dispatch.py` and `lifecycle.py`; `deflection-rendered`; `2b` and `2c`; `appeal.py`; `handoff.py`); that the bar's opening sentence names `4a–4f`; and that `infra/README.md` and `exchange/ACTIVATION_SHEET.md` each hold exactly one line naming `WIRE_GATE_CHECKLIST.md` and `§4`.

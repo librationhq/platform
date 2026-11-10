@@ -78,7 +78,7 @@ The wire gate checklist's done bar, its fourth section, gains six unchecked item
 The Gate A runway in `infra/README.md` and the activation sheet each gain one line pointing at that section. A new test module holds the six items and the two pointing lines by their text, and the register of checker changes gains the unit's entry.
 '''
 what_it_does_not_do = '''
-- it changes no product code, migration, setting or member-facing word, and moves no sealed path;
+- no product code, migration, setting or member-facing word moves, and no sealed path;
 - it builds or cures none of the six: each item stays unchecked, and the sentence after the bar on moving an item to checked is unchanged;
 - the test checks that the six are listed and that the two pointing lines stand; it does not check that any item is true or met, and it reads no tick;
 - neither pointing line lists or counts the items, and neither adds a precondition to Gate A;
