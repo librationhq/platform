@@ -971,6 +971,29 @@ class StoppedBeatAlarm(AlarmFixture, unittest.TestCase):
         self.assertEqual(sent["reason"], "no_first_completion_observed")
         self.assertIsNone(self.last_beat())
 
+    def test_W_unsure_clock_an_unchanged_mark_read_under_an_unsure_clock_is_paged(self):
+        """F1/F7, the second stopped-beat reason: a mark ahead of the
+        database's clock never makes a consistent pair of reads, so the
+        observer's own unchanged-mark clock decides the stop; the page is
+        written and delivered try 1 to the roster's fictional endpoint."""
+        self.campus(tenant_id(0x50))
+        self.observer("init")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.tenants SET last_beat_at = now() + interval '1 hour' WHERE tenant_id = %s",
+                        (self.tenant,))
+        self.receiver(seconds=25)
+        watcher = self.watch(8)
+        self.wait(lambda: self.attempts() and self.attempts()[0][2] == "accepted", 20)
+        self.finish(watcher)
+        self.assertEqual(len(self.pages()), 1, "a stop read under an unsure clock was not paged")
+        [(page_id, *_)] = self.pages()
+        [sent] = [p for p in self.staged("page.sent") if p["subject_kind"] == "stopped_beat"]
+        self.assertEqual(sent["reason"], "unchanged_completion_with_clock_uncertainty")
+        self.assertEqual([tuple(a[:4]) for a in self.attempts()], [(page_id, 1, "accepted", WIRE)])
+        [frame] = self.frames()
+        self.assertEqual(frame["payload"]["endpoint"], EP)
+        self.assertIn(page_id, frame["payload"]["body"])
+
     def _login_role(self, name, *grants):
         """A real login role in the fixture's own database. Returns its DSN."""
         with self.conn.cursor() as cur:
