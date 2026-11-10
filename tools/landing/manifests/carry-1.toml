@@ -1,0 +1,43 @@
+# The manifest of CARRY-1, a change to the landing engine (tools/landing): the `carry` verb and its proof.
+#
+# It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
+# the head of [unit].branch on origin, which the engine checks by ls-remote.
+#
+# [basis] and its [[basis.cites]] are written by the landing prep.
+
+[unit]
+id = "CARRY-1"
+title = "the landing engine proves or refuses that a signing door's reading of a unit's package on one base holds on a later one, and its run and gate accept such a signature only by recomputing that proof"
+branch = "claude/carry-1-8081"
+tip = "self"
+base = "51288eb0f6697747e0b863a98fdacf76293cf41c"
+rulings = "64 278 286"
+
+[deps]
+
+[merge]
+mechanics = "merge"
+
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+clean_ok = true
+
+[records]
+door_tag = "CARRY-1"
+globs = ["exchange/session-2026-10-11-claude/*-CARRY-1-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-CARRY-1-8081-report.md", sha256 = "at-dry" }
+
+[substance]
+what_it_is = '''
+A new verb, carry, dries the unit on the present base and then proves or refuses that the package a signing door read on an earlier base holds there: the earlier package is recomputed from its files and must be the one that door's report quotes; the tip and the manifest digest must be the ones those texts name; the engine regenerates the earlier texts itself and requires them byte-equal; every path the landings between the two bases changed is classed against the unit's paths, its test modules, the shared test inputs, its import closure and the paths every landing touches.
+It prints CARRIES with the proof's digest, OVERLAP with each path and its class, or REFUSE with the reason, and writes the proof as a file.
+The run and the gate accept a signature read on the earlier base only by recomputing that proof and finding it byte-equal with the verdict CARRIES; a carried landing's message names the report, both bases and the proof's digest.
+'''
+what_it_does_not_do = '''
+- it gives no carry to a unit whose tip or manifest digest moved;
+- on an overlap it writes no proof that the run or the gate accepts, and the run refuses as before;
+- a landing whose signing report quotes the present package runs and gates as before.
+'''
+checker_moves = "the engine's run and gate accept a signing door's report that quotes a package dried on an earlier base only with a carry proof each recomputes; the engine's own test module gains the witnesses, and no test is removed or skipped"
+revert = "a reviewed reversal pull request takes back the code: the proof module, the verb, the acceptance in the run and the gate, the message line, the witnesses and the catalogue rows, all together; the register entry, its landing note and every append-only line stay, with a later dated entry pointing back to that entry"

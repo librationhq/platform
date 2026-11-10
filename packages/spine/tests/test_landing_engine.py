@@ -3075,5 +3075,305 @@ class LandingEngine(unittest.TestCase):
                 merged.ledger(self.ledger_clone(stub))
 
 
+    # ---- the carry proof (tools/landing/proof.py): a signature read on main M1 carried to a later main M2 --------
+    @classmethod
+    def signed_fixture(cls):
+        """The fixture dried on main M1 with no signing door named (a real dry's order), its package moved to `signed/`
+        and quoted by the banner door's report: every carry test starts from a copy, made once."""
+        if not hasattr(cls, "_signed"):
+            t = cls("test_carry_a_disjoint_landing_carries_and_run_and_gate_accept_it")
+            t.setUp(src="template", dst=cls.tmp / "signed")
+            m = json.loads(json.dumps(t.m))
+            del m["records"]["signing_door"]
+            door = t.root / "hand/exchange/session/DOOR-FX1-banner-5003.md"
+            kept = door.read_text()
+            door.unlink()                               # the signing door reads the package after the dry
+            cls._signed = t.engine("dry", m=m)
+            if cls._signed[0] == 0:
+                pkg = re.search(r"^PACKAGE (\w+)", cls._signed[1], re.M).group(1)
+                shutil.move(t.root / "out", t.root / "signed")
+                door.write_text(kept.replace("Read the package.", f"Read the package.\n\nPACKAGE {pkg}"))
+        return cls._signed
+
+    def carry_setup(self):
+        rc, out = self.signed_fixture()
+        self.assertEqual(rc, 0, out[-600:])
+        self.setUp(src="signed")
+        self.m1 = self.fx.main
+
+    def carry(self, m=None, m1=None):
+        return self.engine("carry", m, extra=["--signed", str(self.root / "signed"), "--signed-main", m1 or self.m1])
+
+    def carry_after(self, *moves):
+        """The signed fixture, then main moves by each (path, text) as one commit, then `carry`."""
+        self.carry_setup()
+        for rel, text in moves:
+            self.main_moves(rel, text)
+        return self.carry()
+
+    def overlaps(self, cls_, path, *moves):
+        rc, out = self.carry_after(*moves)
+        self.assertEqual(rc, 3, out[-900:])
+        line = next(ln for ln in out.split("\n") if ln.startswith("OVERLAP "))
+        self.assertIn(f"{path} ({cls_})", line)
+        p = json.loads((self.root / "out/carry/PROOF.json").read_text())
+        self.assertEqual(p["verdict"], "OVERLAP")
+        return p
+
+    def green_land_sh(self):
+        return ("scripts/land.sh", "#!/bin/sh\necho 'RESULT: GREEN'\necho 'BINDING HOLDS'\necho 'BINDING HOLDS'\n"
+                                   "echo 'https://github.com/librationhq/platform/pull/7'\n")
+
+    @classmethod
+    def carried_state(cls, stage):
+        """A disjoint landing on the signed fixture (a note and a land.sh stub that reports a green capture), carried
+        (`stage` "carried") and then run (`stage` "ran"), made once per class and copied by each test."""
+        if not hasattr(cls, f"_{stage}"):
+            t = cls("test_carry_a_disjoint_landing_carries_and_run_and_gate_accept_it")
+            rc, out = t.signed_fixture()
+            res = [(rc, out)]
+            if rc == 0:
+                t.setUp(src="signed", dst=cls.tmp / stage)
+                t.m1 = t.fx.main
+                for rel, text in (("notes/elsewhere.md", "A note main adds.\n"), t.green_land_sh()):
+                    t.main_moves(rel, text)
+                res = [t.carry()]
+                if stage == "ran" and res[0][0] == 0:
+                    with t.real_origin()[0], t.real_origin_prs():
+                        res.append(t.engine("run"))
+            setattr(cls, f"_{stage}", res)
+        return getattr(cls, f"_{stage}")
+
+    def from_state(self, stage):
+        res = self.carried_state(stage)
+        for rc, out in res:
+            self.assertEqual(rc, 0, out[-900:])
+        self.setUp(src=stage)
+        self.m1 = self.fx.main
+        return [out for _, out in res]
+
+    def carried_run(self):
+        return self.from_state("ran")
+
+    def gate_passes(self):
+        names = gate.check_run_names(self.clone)
+        with self.host("/bin/zsh\n"), self.real_origin()[0], self.real_origin_prs(), \
+                mock.patch.object(gate, "check_runs", lambda d, pr: {n: "completed|success" for n in names}):
+            return self.engine("gate")
+
+    def test_carry_a_disjoint_landing_carries_and_run_and_gate_accept_it(self):
+        out, run_out = self.carried_run()
+        line = next(ln for ln in out.split("\n") if ln.startswith("CARRIES "))
+        dg = line.split()[1]
+        o = self.root / "out"
+        p = json.loads((o / "carry/PROOF.json").read_text())
+        self.assertEqual((p["verdict"], p["overlap"]), ("CARRIES", []))
+        self.assertEqual(landing.sha256((o / "carry/PROOF.json").read_text())[:16], dg)
+        self.assertEqual(p["engine"]["moved"], ["scripts/land.sh"])
+        # the circle: the proof names the new package, the real message prints the proof, and the package is the dry's
+        self.assertEqual(p["package"], json.loads((o / "DRY-STAMP.json").read_text())["package"])
+        self.assertIn("facts.head", p["texts"]["fields"])
+        self.assertIn("READY", run_out)
+        msg = (o / "run/land-msg.txt").read_text()
+        self.assertIn(f"signed this unit's package on main at {self.m1[:9]}; its signature is carried to main at "
+                      f"{git(self.clone, 'rev-parse', 'HEAD')[:9]} by the carry proof {dg}", msg)
+        self.assertNotIn("carry proof", (o / "land-msg.txt").read_text() + (o / "banner.txt").read_text())
+        self.assertEqual(json.loads((o / "run/RUN-STAMP.json").read_text())["carry"], dg)
+        rc, gout = self.gate_passes()
+        self.assertEqual(rc, 0, gout[-900:])
+        self.assertIn("signer: exchange/session/DOOR-FX1-banner-5003.md", gout)
+
+    def test_carry_proof_is_deterministic(self):
+        self.from_state("carried")
+        first = (self.root / "out/carry/PROOF.json").read_bytes()
+        rc2, out = self.carry()
+        self.assertEqual(rc2, 0, out[-900:])
+        self.assertEqual((self.root / "out/carry/PROOF.json").read_bytes(), first)
+        self.assertNotIn(str(self.root), first.decode())
+
+    def test_carry_on_overlap_run_refuses_with_todays_package_message(self):
+        self.overlaps("UNIT-PATH", "packages/spine/shared.py", ("packages/spine/shared.py", (
+            self.fx.root / "work/packages/spine/shared.py").read_text().replace("def top():", "def top():  # main again")))
+        pkg = json.loads((self.root / "out/DRY-STAMP.json").read_text())["package"]
+        with self.real_origin()[0], self.real_origin_prs():
+            self.refuses("run", f"the signing door's report carries no line `PACKAGE {pkg}`: it did not quote the package it read")
+
+    def test_carry_a_landing_on_a_unit_path_is_overlap_unit_path(self):
+        shared = git(self.clone, "show", "HEAD:packages/spine/shared.py") + "\n"
+        self.overlaps("UNIT-PATH", "packages/spine/shared.py",
+                      ("packages/spine/shared.py", shared.replace("def top():", "def top():  # main again")))
+
+    def test_carry_a_landing_on_a_unit_test_module_is_overlap_unit_test(self):
+        self.overlaps("UNIT-TEST", "packages/spine/tests/test_reads_unit.py", (
+            "packages/spine/tests/test_reads_unit.py", 'SOURCE = "packages/spine/unit.py"\n'))
+
+    def test_carry_a_landing_on_a_shared_test_input_is_overlap_shared_input(self):
+        self.overlaps("SHARED-INPUT", "packages/spine/tests/corpus/one.json",
+                      ("packages/spine/tests/corpus/one.json", '{"fictional": true}\n'))
+
+    def signed_variant(self, files, main_first=()):
+        """A unit on its own tip (the fixture's tip and `files`), on a main that first gains `main_first`; dried on that
+        main with no signing door named, its package moved to `signed/` and quoted by the banner door's report."""
+        self.carry_setup()
+        for rel, text in main_first:
+            self.main_moves(rel, text)
+        self.m1 = git(self.clone, "rev-parse", "HEAD")
+        git(self.clone, "checkout", "-q", "-b", "claude/fx1-variant", self.fx.tip)
+        for rel, text in files:
+            put(self.clone, rel, text)
+        git(self.clone, "add", "-A")
+        git(self.clone, "commit", "-q", "-m", "FX-1: a variant of the unit")
+        self.m["unit"].update(tip=git(self.clone, "rev-parse", "HEAD"), branch="claude/fx1-variant")
+        git(self.clone, "checkout", "-q", "main")
+        m = json.loads(json.dumps(self.m))
+        del m["records"]["signing_door"]
+        door = self.root / "hand/exchange/session/DOOR-FX1-banner-5003.md"
+        kept = door.read_text()
+        door.unlink()
+        rc, out = self.engine("dry", m=m)
+        self.assertEqual(rc, 0, out[-900:])
+        shutil.rmtree(self.root / "signed")
+        shutil.move(self.root / "out", self.root / "signed")
+        door.write_text(re.sub(r"PACKAGE \w+", "PACKAGE " + re.search(r"^PACKAGE (\w+)", out, re.M).group(1), kept))
+
+    def test_carry_a_landing_on_an_imported_module_is_overlap_import(self):
+        self.signed_variant([("packages/spine/uses.py", "from packages.spine import helper\n")],
+                            main_first=[("packages/spine/helper.py", "HELP = 1\n")])
+        self.main_moves("packages/spine/helper.py", "HELP = 2\n")
+        rc, out = self.carry()
+        self.assertEqual(rc, 3, out[-900:])
+        self.assertIn("packages/spine/helper.py (IMPORT)", out)
+
+    def test_carry_a_changed_hand_character_refuses_class_hand(self):
+        self.carry_setup()
+        s = self.root / "signed"
+        for name in ("land-msg.txt", "banner.txt"):
+            (s / name).write_text((s / name).read_text().replace("The fold flips", "The fold flipz"))
+        t = {p.name: p.read_text() for p in s.iterdir() if p.is_file() and p.name != "DRY-STAMP.json"}
+        pkg = cli.package_digest(t)
+        st = json.loads((s / "DRY-STAMP.json").read_text())
+        (s / "DRY-STAMP.json").write_text(json.dumps({**st, "package": pkg}))
+        door = self.root / "hand/exchange/session/DOOR-FX1-banner-5003.md"
+        door.write_text(re.sub(r"PACKAGE \w+", f"PACKAGE {pkg}", door.read_text()))
+        self.main_moves("notes/elsewhere.md", "A note main adds.\n")
+        line = self.refuses("carry", "class HAND", extra=["--signed", str(s), "--signed-main", self.m1])
+        self.assertIn("land-msg.txt", line)
+
+    def test_carry_a_moved_head_refuses(self):
+        self.carry_setup()
+        git(self.clone, "checkout", "-q", "-b", "claude/fx1-moved", self.fx.tip)
+        put(self.clone, "packages/spine/unit.py", "MOVED = 1\n")
+        git(self.clone, "commit", "-q", "-am", "FX-1: a cure moves the head")
+        self.m["unit"].update(tip=git(self.clone, "rev-parse", "HEAD"), branch="claude/fx1-moved")
+        git(self.clone, "checkout", "-q", "main")
+        self.main_moves("notes/elsewhere.md", "A note main adds.\n")
+        self.refuses("carry", "the head moved", extra=["--signed", str(self.root / "signed"), "--signed-main", self.m1])
+
+    def test_carry_a_moved_manifest_digest_refuses(self):
+        self.carry_setup()
+        self.m["substance"]["what_does_not_change"] = "No real wire, ever."
+        self.main_moves("notes/elsewhere.md", "A note main adds.\n")
+        self.refuses("carry", "the manifest digest moved",
+                     extra=["--signed", str(self.root / "signed"), "--signed-main", self.m1])
+
+    def test_carry_an_edited_signed_text_refuses(self):
+        self.carry_setup()
+        p = self.root / "signed/log-entry.txt"
+        p.write_text(p.read_text() + " ")
+        self.main_moves("notes/elsewhere.md", "A note main adds.\n")
+        self.refuses("carry", "the signing door's report quotes no such line",
+                     extra=["--signed", str(self.root / "signed"), "--signed-main", self.m1])
+
+    def test_carry_a_signed_stamp_naming_another_base_or_tip_refuses(self):
+        self.carry_setup()
+        self.main_moves("notes/elsewhere.md", "A note main adds.\n")
+        st_path = self.root / "signed/DRY-STAMP.json"
+        kept = st_path.read_text()
+        for key, other in (("base", self.fx.base), ("tip", self.fx.noentry_tip)):
+            with self.subTest(key=key):
+                st_path.write_text(json.dumps({**json.loads(kept), key: other}))
+                self.refuses("carry", "the signed folder's DRY-STAMP.json names another",
+                             extra=["--signed", str(self.root / "signed"), "--signed-main", self.m1])
+        st_path.write_text(kept)
+
+    def test_carry_a_signed_main_not_an_ancestor_refuses(self):
+        self.carry_setup()
+        git(self.clone, "checkout", "-q", "-B", "main", self.fx.base)        # a main whose history lacks M1
+        put(self.clone, "notes/elsewhere.md", "Another history.\n")
+        git(self.clone, "add", "-A")
+        git(self.clone, "commit", "-q", "-m", "another main")
+        git(self.clone, "push", "-q", "-f", str(self.root / "remote.git"), "main")
+        self.refuses("carry", "is not a first-parent ancestor", extra=["--signed", str(self.root / "signed"),
+                                                                       "--signed-main", self.m1])
+
+    def test_carry_a_landed_path_with_a_newline_refuses(self):
+        self.carry_setup()
+        self.main_moves("notes/a\nsheets.md", "A name with a newline.\n")
+        self.refuses("carry", "a path with a control character",
+                     extra=["--signed", str(self.root / "signed"), "--signed-main", self.m1])
+
+    def test_carry_a_landing_adding_a_rulings_file_is_overlap_screen_corpus(self):
+        self.overlaps("SCREEN-CORPUS", "exchange/RULINGS_2026-10-20.md",
+                      ("exchange/RULINGS_2026-10-20.md", "# RULINGS\n\n**400 — a later fixture ruling.**\n"))
+
+    def test_carry_a_landing_adding_a_test_module_is_overlap_shard_deal(self):
+        self.overlaps("SHARD-DEAL", "packages/spine/tests/test_elsewhere.py",
+                      ("packages/spine/tests/test_elsewhere.py", "import unittest\n"))
+
+    def test_carry_a_landing_beside_a_tree_walking_unit_test_is_overlap_tree_walk(self):
+        self.overlaps("TREE-WALK", "notes/elsewhere.md",
+                      ("packages/spine/tests/test_walks.py", 'import os\nUNIT = "packages/spine/unit.py"\nos.walk(".")\n'),
+                      ("notes/elsewhere.md", "A note main adds.\n"))
+
+    def test_carry_a_landing_binding_a_unit_path_in_the_contract_is_overlap_stranger_key(self):
+        rulings = git(self.clone, "show", "HEAD:exchange/RULINGS_2026-10-14.md") + "\n"     # the contract's ruling, headed
+        self.overlaps("STRANGER-KEY", "tools/stranger_sources.json files/packages/spine/unit.py",
+                      ("exchange/RULINGS_2026-10-14.md", rulings + "\n**123 — the fixture's contract.** Selected: **\"Yes\"**.\n"),
+                      ("tools/stranger_sources.json", '{"files": {"packages/spine/unit.py": "ab"}}\n'))
+
+    def test_carry_a_landing_in_a_language_the_closure_does_not_read_is_overlap_closure_unread(self):
+        self.overlaps("CLOSURE-UNREAD", "web/src/other.tsx", ("web/src/other.tsx", "export const other = 1;\n"))
+
+    def test_carry_a_landing_that_moves_the_engine_refuses_under_another_engine(self):
+        self.carry_setup()
+        self.main_moves("tools/landing/elsewhere.py", "X = 1\n")
+        self.refuses("carry", "the engine running this proof is not main's own",
+                     extra=["--signed", str(self.root / "signed"), "--signed-main", self.m1])
+
+
+def _forged(case, verb):
+    """A proof edited by hand, or made for another unit, tip or pair of mains, is accepted by neither run nor gate."""
+    def edit(p, t):
+        if case == "edited":
+            p["texts"]["fields"] = []
+        elif case == "unit":
+            p["unit"] = "FX-2"
+        elif case == "tip":
+            p["tip"] = t.fx.noentry_tip
+        else:
+            p["signed"]["main"], p["main"] = t.fx.base, t.m1
+        return p
+
+    def test(self):
+        self.from_state("carried" if verb == "run" else "ran")
+        f = self.root / "out/carry/PROOF.json"
+        f.write_text(json.dumps(edit(json.loads(f.read_text()), self), sort_keys=True, indent=1) + "\n")
+        if verb == "run":
+            with self.real_origin()[0], self.real_origin_prs():
+                self.refuses("run", "the carry proof in --out")
+        else:
+            names = gate.check_run_names(self.clone)
+            with self.host("/bin/zsh\n"), self.real_origin()[0], self.real_origin_prs(), \
+                    mock.patch.object(gate, "check_runs", lambda d, pr: {n: "completed|success" for n in names}):
+                self.refuses("gate", "the carry proof in --out")
+    test.__doc__ = _forged.__doc__
+    return test
+
+
+for _case in ("edited", "unit", "tip", "mains"):
+    for _verb in ("run", "gate"):
+        setattr(LandingEngine, f"test_carry_a_proof_{_case}_is_not_accepted_by_{_verb}", _forged(_case, _verb))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -497,6 +497,15 @@ def named_rulings(texts_: list, lane) -> set:
     return out
 
 
+def carry_sentence(c) -> str:
+    """A carried signature, in the real message only (never the placeholder texts the PACKAGE digest covers, so the
+    proof's digest is printed outside the package the proof names)."""
+    k = c.carried
+    return (f"The signing door's report `{Path(k['report']).name}` signed this unit's package on main at {k['m1'][:9]}; "
+            f"its signature is carried to main at {k['m2'][:9]} by the carry proof {k['digest']}, which this run recomputed from "
+            "its inputs (`python3 -m tools.landing carry`).")
+
+
 # ---- the five texts --------------------------------------------------------------------------------
 def message(c, f, lane, law=None) -> str:
     u, s = c.u, c.m["substance"]
@@ -518,6 +527,8 @@ def message(c, f, lane, law=None) -> str:
             f"The doors. {door_count(fx)}. Each carried door report, by its opening heading (cut at 240 characters) and "
             f"its last line, with any {B_HEAD} heading it holds, a home path in any of them written `<HOME>`:",
             *[f"- {door_line(c, r, where(c, lane, r))};" for r in doors], "",
+            *([carry_sentence(c), ""] if isinstance(getattr(c, "carried", None), dict) and not lane["code"][0].get("placeholder")
+              else []),
             *([f"Each carried report that is not a door's and ends REFUSED, by its writer's kind, its opening heading "
                f"(cut at 240 characters) and its last line, with any {B_HEAD} heading it holds, a home path in any of "
                "them written `<HOME>`:",

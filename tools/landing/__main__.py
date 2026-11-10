@@ -11,6 +11,10 @@ gate     the hold (another gate's oracle, Docker), scripts/land.sh in the foregr
          main holds it, commits on a branch, pushes that branch, opens a pull request for it and merges nothing; the
          hand merges the pull request.
 records  after the code PR merged: records-lane part K built in <clone>, its message to --out.
+carry    the dry on this main, then the proof (tools/landing/proof.py) that a signing door's reading of the package in
+         --signed on the earlier main --signed-main holds here: CARRIES (exit 0), OVERLAP (exit 3, the same checker reads
+         again) or REFUSE (exit 1); the proof is written to --out/carry/PROOF.json, and `run` and `gate` accept the
+         signature only by recomputing it.
 """
 import argparse
 import json
@@ -23,7 +27,7 @@ from pathlib import Path
 
 import tools.landing as landing
 from . import REGISTER, Refused, git, landing_tree, names, refuse, run, sha256, show
-from . import carry, checks, facts, gate, manifest, merge, merged, texts, write
+from . import carry, checks, facts, gate, manifest, merge, merged, proof, texts, write
 
 
 def today() -> str:
@@ -123,8 +127,11 @@ def land(c, mode: str) -> int:
         if not sd:
             refuse("the real run needs [records].signing_door: the banner door's SAFE report on the dry run's package")
         signed = (c.hand / sd["path"]).read_text(encoding="utf-8")
+        unquoted = f"the signing door's report carries no line `PACKAGE {st['package']}`: it did not quote the package it read"
         if not re.search(rf"^\W*PACKAGE {st['package']}\b", signed, re.M):
-            refuse(f"the signing door's report carries no line `PACKAGE {st['package']}`: it did not quote the package it read")
+            if not (out / proof.DIR / proof.FILE).is_file():
+                refuse(unquoted)
+            c.carried = "recompute"          # the proof in --out is recomputed after the pass below, never read for its verdict
         fm = Path(c.m["records"]["final_maker"]["path"]).name      # the texts say the final maker's is "the claim that door read"
         if fm not in signed:
             refuse(f"the signing door's report does not name the final maker's report, `{fm}`: the texts would say that door "
@@ -141,6 +148,7 @@ def land(c, mode: str) -> int:
         shutil.rmtree(root, ignore_errors=True)
     pkg = package_digest(res["ph"])
     info = res["info"]
+    c.dry_res = res
     if mode == "dry":
         for k, v in res["real"].items():
             (out / k).write_text(v, encoding="utf-8")
@@ -158,6 +166,11 @@ def land(c, mode: str) -> int:
     moved = sorted(k for k, v in res["ph"].items() if sha256(v) != st["texts"].get(k))
     if moved or pkg != st["package"]:
         refuse(f"the texts moved since the dry run the door read: {moved}")
+    if getattr(c, "carried", None) == "recompute":
+        r = proof.recheck(c, out, res["ph"])
+        if r["proof"]["verdict"] != "CARRIES":
+            refuse(unquoted)
+        c.carried = {"report": sd["path"], "m1": r["proof"]["signed"]["main"], "m2": c.head, "digest": r["digest"]}
     try:                                          # the real write, the same pass in <clone>
         res = one_pass(c, c.clone, out / "run")
     except Refused as e:
@@ -167,7 +180,9 @@ def land(c, mode: str) -> int:
         (out / "run" / k).write_text(v, encoding="utf-8")
     (out / "run" / "RUN-STAMP.json").write_text(json.dumps({"date": c.today, "base": c.head, "tip": c.tip, "manifest": manifest_digest(c.m),
                                                             "message": sha256(res["real"]["land-msg.txt"]),
-                                                            "tree": landing_tree(c.clone)}, indent=1),
+                                                            "tree": landing_tree(c.clone),
+                                                            **({"carry": c.carried["digest"]} if getattr(c, "carried", None)
+                                                               else {})}, indent=1),
                                                 encoding="utf-8")
     print(f"READY — {c.u['id']} staged in {c.clone} on main at {c.head[:9]}; {res['capline']}. Next: python3 -m "
           f"tools.landing gate --manifest {c.m['_path']} --clone {c.clone} --hand {c.hand} --out {out}")
@@ -225,15 +240,37 @@ def records(c, k: int) -> int:
     return 0
 
 
+def carry_verb(c, signed, m1) -> int:
+    """The dry on this main, written to --out as `dry` writes it, then the proof over it and the signed folder."""
+    out, folder = Path(c.out), Path(signed or "")
+    m2 = landing.git(c.clone, "rev-parse", "HEAD").strip()
+    proof.authenticate(c, folder, m1 or "", m2)            # before the dry: a moved head or manifest refuses at once
+    shutil.rmtree(out / proof.DIR, ignore_errors=True)    # no earlier proof outlives this one
+    land(c, "dry")
+    p = proof.prove(c, proof.save(out, folder), m1, c.dry_res["ph"])
+    text = proof.dump(p)
+    (out / proof.DIR / proof.FILE).write_text(text, encoding="utf-8")
+    dg = proof.proof_digest(text)
+    if p["verdict"] == "CARRIES":
+        print(f"CARRIES {dg} — {c.u['id']}'s signature on main at {m1[:9]} carries to main at {c.head[:9]}; the proof "
+              f"is {out / proof.DIR / proof.FILE}, which run and gate recompute")
+        return 0
+    print("OVERLAP " + "; ".join(f"{x} ({k})" for x, k in p["overlap"]) + f" — the same checker reads {c.u['id']} "
+          f"again on main at {c.head[:9]}; run and gate accept no carry from proof {dg}")
+    return 3
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python3 -m tools.landing", description=__doc__.split("\n")[0])
-    ap.add_argument("command", choices=["check", "dry", "run", "gate", "records"])
+    ap.add_argument("command", choices=["check", "dry", "run", "gate", "records", "carry"])
     ap.add_argument("--manifest", required=True)
     ap.add_argument("--clone", required=True, help="a fresh clone of main, on main")
     ap.add_argument("--hand", required=True, help="the hand's checkout, where the unit's reports are saved")
     ap.add_argument("--out", help="where the generated texts are written (dry, run, gate, records)")
     ap.add_argument("--part", type=int, default=1, help="records: which part of the records lane")
     ap.add_argument("--tip", help='the unit\'s tip, for a manifest whose [unit].tip is "self": the branch\'s head on origin')
+    ap.add_argument("--signed", help="carry: the signed package's folder (its texts and DRY-STAMP.json)")
+    ap.add_argument("--signed-main", help="carry: the main that package was dried on, 40 hex")
     a = ap.parse_args(argv)
     show.cache_clear()
     landing._names.cache_clear()
@@ -253,6 +290,8 @@ def main(argv=None) -> int:
             return gate.gate(c, Path(a.out) / "run" / "land-msg.txt", capture_path(c, a.out), manifest_digest(c.m), today())
         if a.command == "records":
             return records(c, a.part)
+        if a.command == "carry":
+            return carry_verb(c, a.signed, a.signed_main)
         return land(c, a.command)
     except Refused as e:
         print(f"REFUSE: {e}")

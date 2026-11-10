@@ -151,6 +151,9 @@ def gate(c, message: Path, capture: Path, digest: str, today: str, poll=60, time
     if landing_tree(c.clone) != st.get("tree"):          # the bytes land.sh would commit are the run's (door 5146's A3)
         refuse("the staged tree changed since the run: the clone no longer holds the bytes the run produced")
     checks.origin(c)                     # D1–D7, the remote's main and no open PR, again, just before land.sh pushes
+    if st.get("carry"):                  # a carried signature: the proof recomputed here, never read for its verdict
+        from .proof import regate
+        regate(c, message.parent.parent, st["carry"])
     if not run(["git", "-C", c.clone, "status", "--porcelain"]).stdout.strip():
         refuse("the clone holds no staged landing; run the engine first")
     b = base_check_landing(c, message)
