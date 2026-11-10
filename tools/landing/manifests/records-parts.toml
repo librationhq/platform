@@ -79,7 +79,7 @@ what = "records pull requests split by size for the CI door, the limit a joint p
 [records]
 door_tag = "RECORDS-PARTS"
 globs = ["exchange/session-2026-10-11-claude/*-RECORDS-PARTS-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-RECORDS-PARTS-prep-8036-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-RECORDS-PARTS-prep-r2-8056-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-RECORDS-PARTS-7272-report.md", sha256 = "e4ec940232a693b86297625442c62e04679820b23ce86a9fbe83429ef65127f4"},
   {path = "exchange/session-2026-10-11-claude/M-RECORDS-PARTS-7291-report.md", sha256 = "c8964fb8d13305effae99e5a58cfc0e72ed1238ea094dc4f059abacfba964650"},
@@ -93,6 +93,7 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-RECORDS-PARTS-precheck-r4-8015.md", sha256 = "9147c83483099b3cfa8de2923929f6c31e59b4cafab33bb2bdaa04f154c5784d", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-RECORDS-PARTS-ordinary-r3-8028.md", sha256 = "5a35854d74c367e3b631df961101bd6cc597525fa35bd574c5c9f5415736da4d", last = "REFUSED"},
   {path = "exchange/session-2026-10-11-claude/DOOR-RECORDS-PARTS-bypass-r3-8029.md", sha256 = "6ac0494525fd71c60b1c46c83b70a045e7ff257a6514834dbb5927e15b52192c", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/M-RECORDS-PARTS-prep-8036-report.md", sha256 = "c035ba7548c90440678c4f4742d3885ad779d08bf00ce7ffc10aaff6168bcdd3"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/M-RECORDS-PARTS-7255-report.md", why = "which ends with the status line COMPLETE, and read at this unit's base the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
@@ -100,7 +101,7 @@ not_carried = [
 
 [substance]
 what_it_is = '''
-The records form gains a joint part: given several landed units' manifests, in an order the hand names, it builds one records pull request from their owed reports, those lane rows whose destination the trunk does not yet hold, in that order and in each lane's order, closing the part, by the engine's estimate of its diff, before the first report that would take it over its limit; a part whose diff, measured after its last write, is over the limit refuses.
+The records form gains a joint part: given several landed units' manifests, in an order the hand names, it builds one records pull request from their owed reports, those lane rows whose destination the trunk does not yet hold, in that order and in each lane's order; a part whose diff, measured after its last write, is over the limit refuses.
 The limit is `JOINT_LIMIT` in tools/landing/carry.py, the diff of a records part the CI door judged; an argument may lower it, never raise it, and it is never above the door's cap read from the tree.
 Each manifest passes the checks the one-manifest form applies to it, by the same code; each report lands where that form would put it, at its pin's bytes, and each directory the part writes gets a README the engine generates, whose dated sentence says that the count of records pull requests the unit's code-lane README gives no longer counts every one for that unit.
 A unit named twice, a report whose bytes would ride the part twice or already stand under evidence/ in the trunk, a report the trunk holds at its destination at other bytes, a wrong digest or pin, an unlanded manifest, an over-limit part, an empty part, another pull request open, and a clone that is dirty or off the trunk's branch each refuse in one line.
@@ -109,8 +110,7 @@ New witnesses make each of these refusals and the two orders of the two forms fi
 what_it_does_not_do = '''
 - for a call naming one manifest, it does not change what the one-manifest records form refuses, stages or writes; a call naming --manifest more than once, which read the last one named before, now refuses unless it asks for a joint part;
 - it does not show what the CI door reads in a joint part, which only CI runs;
-- a joint part stops before an owed report whose own records-lane part holds a report over its limit alone;
-- it fills no gap after the first report that would take a part over its limit, and a joint part's trailers are those of the first unit whose reports it carries.
+- a joint part's trailers are those of the first unit whose reports it carries.
 '''
 what_does_not_change = "The manifest's schema and field rule, the merge strategies, the pre-merge checks, the code landing's texts and, for a call naming one manifest, the one-manifest records form read as before, and no existing test method is removed, skipped or changed."
 checker_moves = '''
