@@ -16,6 +16,127 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-11-11 · THE LANDING ENGINE'S RECORDS FORM GAINS A JOINT PART: ONE
+> RECORDS PULL REQUEST CARRYING THE OWED REPORTS OF SEVERAL LANDED UNITS,
+> UNDER THE ENGINE'S JOINT LIMIT, EACH REPORT AT ITS PIN AND IN ITS OWN UNIT'S
+> RECORD (RECORDS-PARTS).** WHAT IT IS, IN THE HAND'S WORDS. The records form
+> gains a joint part: given several landed units' manifests, in an order the
+> hand names, it builds one records pull request from their owed reports,
+> those lane rows whose destination the trunk does not yet hold, in that order
+> and in each lane's order; a part whose diff, measured after its last write,
+> is over the limit refuses. The limit is `JOINT_LIMIT` in
+> tools/landing/carry.py, the diff of a records part the CI door judged; an
+> argument may lower it, never raise it, and it is never above the door's cap
+> read from the tree. Each manifest passes the checks the one-manifest form
+> applies to it, by the same code; each report lands where that form would put
+> it, at its pin's bytes, and each directory the part writes gets a README the
+> engine generates, whose dated sentence says that the count of records pull
+> requests the unit's code-lane README gives no longer counts every one for
+> that unit. A unit named twice, a report whose bytes would ride the part
+> twice or already stand under evidence/ in the trunk, a report the trunk
+> holds at its destination at other bytes, a wrong digest or pin, an unlanded
+> manifest, an over-limit part, an empty part, another pull request open, and
+> a clone that is dirty or off the trunk's branch each refuse in one line. New
+> witnesses make each of these refusals and the two orders of the two forms
+> fire, and the catalogue map names them. WHAT IT DOES NOT DO, IN THE HAND'S
+> WORDS. For a call naming one manifest, it does not change what the
+> one-manifest records form refuses, stages or writes; a call naming
+> --manifest more than once, which read the last one named before, now refuses
+> unless it asks for a joint part; it does not show what the CI door reads in
+> a joint part, which only CI runs; a joint part's trailers are those of the
+> first unit whose reports it carries. THE CHECKER MOVES, IN THE HAND'S WORDS.
+> Of the checkers, only the engine's test module changes,
+> packages/spine/tests/test_landing_engine.py, where one class of tests is
+> added at its end and no existing test is dropped, skipped or changed; the
+> register of checker changes takes this unit's single entry at its end, after
+> every earlier line, and its heading holds a provisional number, kept as
+> written, while the landing note the merge appends after the entry numbers
+> it. THE NUMBERS. The branch `claude/records-parts-8036` at `9927b2255` is 7
+> commits over `d8cb12a7d`: 7 files, +654 −15. The register entry the branch
+> heads "45 (provisional, records-parts) · 2026-11-09" lands as entry 51, the
+> next number in main's register at this base (ruling 286), after the
+> provisional entries main reads in landing order as 32 (HARDENER-1 #327), 33
+> (AC-10 #332), 34 (STAGING-1 #334), 35 (MB-1 #336), 36 (#339), 37
+> (LANDING-ENGINE #345), 38 (LIVING-LOOP-CLOCK #346), 39
+> (K1-NATIVE-REFUSAL #347), 40 (LANDING-FOLLOWUP-1 #348), 41
+> (EM-1-J6 #354), 42 (WEB-CURE #358), 43 (LANDING-FOLLOWUP-2 #359), 44
+> (FD1-RECUT #366), 45 (GS1-EM2 #368), 46 (LEDGER-FORM #369), 47
+> (WP0-RECUT #371), 48 (BARE-APPEAL-END #372), 49 (T3-TRAIL-LEDGER #373)
+> and 50 (PG-1-RECUT #374); it adds no migration, so 0134 (PG-1-RECUT #374)
+> stays main's last; the comment-stripped ENABLE ALWAYS anchor is 113 (main's,
+> unmoved) and the ENABLE ROW LEVEL SECURITY anchor 66, each measured over the
+> merged corpus by the tree's own stripper; of the 14 files
+> `tools/stranger_sources.json` binds, it touches none (ruling 123);
+> `exchange/CHECKER_CHANGES.md` keeps every earlier line as written: the unit
+> only appends; the witnesses it adds: 7 `def test_` in module
+> `packages/spine/tests/test_landing_engine.py` (7 of the module's 134); it
+> leaves the stranger-source contract and the capability ledger as main has
+> them; it moves no sealed path. A MERGED STATE. This landing is main at its
+> base merged with `claude/records-parts-8036` at `9927b2255`: 6 files at the
+> tip's blob, 0 clean merges carrying both sides' patches, and 1 resolved
+> file: `exchange/CHECKER_CHANGES.md`, main's file whole, then the unit's 22
+> lines over `d8cb12a7d` whole, no line dropped; a generated landing note
+> numbers the entry. THE MERGE, IN THE HAND'S WORDS. The register of checker
+> changes has its own row, a register append, which holds whichever way the
+> file merges, clean or through a conflict: the result is the other side's
+> register, whole, with the unit's added lines after it, unchanged, no line
+> dropped, and the landing note the merge generates numbers the entry; any
+> other shape refuses. This paragraph says nothing of what the other side has
+> changed. THE DOORS. 15 carried door reports read it, of the 15 door reports
+> the hand saved and this manifest names as of this commit (a report written
+> after this commit, such as the CI door's review of this pull request, is not
+> counted); of the carried, 6 ending REFUSED and 9 ending SAFE. Door 7268, its
+> first read, `DOOR-RECORDS-PARTS-bypass-7268.md`, REFUSED: "**B1. A universal
+> the code does not hold: `tools/landing/CATALOGUE_MAP.md:257` says the joint
+> form and `records --part` never strand a report, in either order, "and the
+> joint form carries the rest" (and `tools/landing/carry.py:504`'s "so neither
+> form strands a report" can be read the same way); a reachable state
+> falsifies it.**". Door 7284, round 2,
+> `DOOR-RECORDS-PARTS-ordinary-r2-7284.md`, REFUSED: "**B1. The B10 catalogue
+> row, `tools/landing/CATALOGUE_MAP.md:257`, re-worded by round 2, claims that
+> with no other landing between them the joint form and `records --part` carry
+> no report twice and strand none, in either order, and that the joint form
+> carries the rest; a driven case with no other landing falsifies it.**".
+> Door 7299, round 3, `DOOR-RECORDS-PARTS-precheck-r3-7299.md`,
+> REFUSED: "**B1. Required rows did not run because the drain marker appeared
+> (NOT RUN: environment).**". Door 8028, round 3,
+> `DOOR-RECORDS-PARTS-ordinary-r3-8028.md`, REFUSED: "**B1. The other-bytes
+> sentences claim, over every state in which a landing holds other bytes at an
+> owed report's destination, that `records --part` refuses the next lane part
+> as out of order and that the unit's owed reports are left to neither form;
+> driven states falsify both.**", "**B2. The NUL clause,
+> `exchange/CHECKER_CHANGES.md:3274` (the last sentence, from "and a report
+> holding a NUL byte in its first 8,000 bytes"), puts git's 8,000-byte window
+> on the report, but git applies it to the carried bytes, and the engine's
+> redaction moves the NUL across it in both directions.**". Door 8029,
+> round 3, `DOOR-RECORDS-PARTS-bypass-r3-8029.md`, REFUSED: "**B1.
+> `tools/landing/manifests/records-parts.toml:110`
+> (`[substance].what_it_does_not_do`, the other-bytes item, new in round 3)
+> states that while a landing holds other bytes at an owed report's
+> destination, "every joint call naming that unit refuses and records --part
+> refuses that report's lane part, so that unit's owed reports are left to
+> neither form, as they are at the base with no joint part"; a reachable state
+> falsifies the last two clauses.**". Door 8051, round 4,
+> `DOOR-RECORDS-PARTS-ordinary-r4-8051.md`, REFUSED: "**B1. The kept sentences
+> on how a joint part closes claim, of every joint part, that it ends before
+> the first report that would take it over its limit, in the order named, and
+> fills no later gap (the manifest: "a joint part stops before an owed
+> report"). On an ordinary call with a lowered `--limit`, the part skips a
+> unit whose lane part holds a report over the limit alone and goes on to
+> carry a later-named unit's reports.**". The signing door's report, the
+> basis's checker, and the final maker's are carried in this commit under
+> `evidence/doors/records-parts-2026-11-11/` and
+> `evidence/makers/records-parts-2026-11-11/`; the records lane carries 18
+> reports of the 19 other reports the hand saved and this manifest names as of
+> this commit in 3 pull requests after this one (ruling 279), and
+> `M-RECORDS-PARTS-7255-report.md` is not carried. WHAT DOES NOT CHANGE, IN
+> THE HAND'S WORDS, THEN AS MEASURED. The manifest's schema and field rule,
+> the merge strategies, the pre-merge checks, the code landing's texts and,
+> for a call naming one manifest, the one-manifest records form read as
+> before, and no existing test method is removed, skipped or changed. It moves
+> no sealed path, no migration, no stranger-source binding and no
+> capability-ledger row.
+
 > **⟢ 2026-11-10 · A PAGE REACHES THE NAMED ON-CALL SEAT OF A FICTIONAL CAMPUS
 > THROUGH A WIRE THE ORGAN IS GIVEN, AND IT HOLDS UNDER EITHER SEND-FREEZE
 > SWITCH (PG-1-RECUT).** WHAT IT IS, IN THE HAND'S WORDS.
