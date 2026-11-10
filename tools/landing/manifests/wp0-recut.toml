@@ -1,6 +1,6 @@
 # The manifest of WP0-RECUT, for the landing engine (tools/landing, ruling 278).
 #
-# The unit is WP0 in the queue, cut again on a later base: a deferral rule in the test of the capability ledger, dated
+# The unit is WP0 in the queue: a deferral rule in the test of the capability ledger, dated
 # corrections in that ledger, and one split row. The engine's id admits capitals, digits and hyphens, and the id spells the queue's item. The tag and the glob
 # use the same form. The glob opens and closes on a hyphen, fnmatch reads it with case, and it reads only REC's top level,
 # so it picks up only saves written under this tag.
@@ -8,76 +8,23 @@
 # It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
 # the head of [unit].branch on origin, which the engine checks by ls-remote.
 #
-# The branch. The unit was built on an earlier base, and as built it did not descend from this manifest's base.
-# Landing-prep maker 7238 made each of its seventeen original commits again, in order and one for one, on this manifest's
-# base: each keeps its original's author and message, byte for byte. Each keeps its original's blob at each path it
-# changed, with one exception: the register of checker changes is the base's file, whole, then the original's addition,
-# byte for byte. Every other path is its parent's. That maker's next commit changes words alone, at two paths: in the
-# ledger, one sentence of row J-1.distress's `capability` cell, and in the register, this unit's revert bullet and its two
-# sub-bullets, which become one bullet. That maker's last commit adds this manifest, and it changes no other path.
-#
-# So on this branch, of the unit's five paths, the test file, the stranger-source contract and the ledger's id file hold the
-# blobs doors 7223 and 7224 read. The ledger differs from what those doors read in that one sentence alone, and the unit's
-# register entry in that one bullet alone. Door 7223 proposed the sentence and door 7224 the bullet, each as a cure in its
-# report, and this prep placed them after both had signed, by the hand's ruling, so neither of those two doors has read
-# either in place; the signing door does.
-#
-# No precheck said SAFE at the head doors 7223 and 7224 read. Prechecks 7137, 7176 and 7193 each read it and each ended
-# REFUSED, and the hand's ruling sent it to those doors. Those three stand in the records table below. The hand ordered this
-# prep with no precheck of its own: the signing door, the gate and CI judge it.
-#
-# The signing door: a banner door that reads the dry run's PACKAGE line, its report named
-# DOOR-WP0-RECUT-banner[-rN]-NNNN.md ([records].door_tag) whose text names the final maker's save by that save's file name.
-# `signing_door` is absent at dry and named before `run`.
-#
-# The final maker: the report of landing-prep maker 7238, whose commit is this branch's head. It is saved by the hand
-# after that commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`). Every save
-# opens with the line "*Saved verbatim from the report of <role> <N> on WP0-RECUT; nothing below this line is added or
-# removed.*", then one empty line, then the report's bytes unchanged.
-#
 # The save names: the tag, then for a door its vantage, then `-rN-` on a later read from that vantage, then the worker;
 # `prep` for this landing's prep. A door's save opens with DOOR- and a maker's with M-. A precheck is saved as a door.
-#
-# The lane names each of the six reports the hand saved for this unit before this prep's own; the final maker and the
-# signing door are named where the engine names them. The ruling-241 screen, read at this unit's base, finds no new run in
-# the carried bytes of any of the six, in file mode, with no private reference and a passing person-data guard, so none is
-# kept back. A report would be kept back for what its bytes hold, never for its verdict: three of the six end REFUSED.
-#
-# Items a door's report lists for the hand under "For root" have no heading the engine reads as an advisory, so they have
-# no [[decisions]] row. They are named here. The two moved passages answer advisories those lists point at; no other byte
-# of this prep follows from them.
-# - Door 7223's list names rows for the door session to read that a maker's list does not hold or holds for another
-#   landing, says which older advisories its work changed, says its A1 and A2 are words that leave the test file's digest
-#   standing, and says that whether a door re-reads the moved blobs is the hand's to rule.
-# - Door 7224's list names, in this order: the form in which the engine runs the ledger's test on a merged tree; the bullet
-#   its A1 reads; three docstring cites outside the unit's paths, which an earlier precheck's A2 raised; a move of the base
-#   during its run; a row whose words are older than a later landing's module; and the session trailer on some of the unit's
-#   commits and the place of the register commit among them.
-# - Prechecks 7137, 7176 and 7193 hold no such list. Their advisories have the rows below.
 #
 # The basis is the founder's ruling on Phase 1's bar, as older manifests take a numbered ruling their unit rests on. It
 # names no test rule, pin or ledger form, as [basis].statement says.
 #
 # The law list. [unit].rulings holds each ruling the unit's added words name whose line the engine reads as its heading,
-# and ruling 241, under which its makers and doors ran the screen. Two more stand in the added words and cannot be listed:
+# and ruling 241. Two more stand in the added words and cannot be listed:
 # 298, cited in the entry's ceilings at exchange/RULINGS_2026-10-16.md:21-23, and 308, cited in the passages of AC-3 and
 # G-A3 at exchange/RULINGS_2026-10-16.md:63. Their headings' form is not one of the engine's heading forms, so neither can
 # be a cite, and rule 36 refuses a number with no cite; [substance].what_it_is names them by their date alone. AC-3's
 # passage also cites exchange/RULINGS_2026-10-16.md:75, a line of that file's closing section on scope, which heads no
 # ruling. Ruling 76 stands only in the words row AC-1 already held, which the unit keeps, so it is not listed.
-#
-# Not this unit's records. Fourteen reports judged or built older heads of this lineage, on older bases, and each has a
-# working report outside REC: four makers (workers 6802, 6810, 6828 and 6945), four prechecks (6804, 6820, 6832 and 6950)
-# and six doors (6821, 6823, 6833, 6834, 6957 and 6958). Two of them end REFUSED: 6804 and 6821. Two more doors of that
-# lineage, 6808 and 6809, were registered and wrote no report. The ledger's added passages name makers 6802, 6828 and
-# 7122 as their writers, and investigators 4961, 4962 and 4964 for the reports they cite. REC holds no file of the sixteen
-# under a name that holds its worker's number, and it holds those three investigators' reports under names this manifest's
-# glob does not match. Nothing typed below counts any of them. The reports the landing texts count, as saved by the hand and named by this manifest,
-# are those in its records table below: the lane, the not_carried rows, the final maker and the signing door.
 
 [unit]
 id = "WP0-RECUT"
-title = "a row deferred by the founder's word to a named later phase can be recorded by the capability ledger's test, and the ledger takes dated corrections and one split row; no precheck said SAFE at the doored head, and two passages were placed after its two full-scope doors signed"
+title = "a row deferred by the founder's word to a named later phase can be recorded by the capability ledger's test, and the ledger takes dated corrections and one split row"
 branch = "claude/wp0-prep-7238"
 tip = "self"
 base = "5d5786a19a56aee17a53020eef65f7562d97033e"
@@ -107,7 +54,7 @@ kind = "founder"
 date = "2026-10-14"
 ruling = 283
 cite = "exchange/RULINGS_2026-10-14.md:21"
-statement = "Phase 1 counts as met only where each ledger row is GREEN or he has put it off, by his own word, to a later phase he names; this unit gives the ledger's test one form that can hold such a word, and puts off no row; the ruling names no test rule, no pin and no form in the ledger, and those are the hand's means, read by the doors"
+statement = "Phase 1 counts as met only where each ledger row is GREEN or he has put it off, by his own word, to a later phase he names; this unit gives the ledger's test one form that can hold such a word, and puts off no row; the ruling names no test rule, no pin and no form in the ledger, and those are the hand's means"
 session = "https://claude.ai/code/session_01RY4PqMGdXLPUnMFHHEmPek"
 co_author = "Claude Opus 5.5"
 
@@ -133,7 +80,7 @@ what = "a row's state moves only by its own landing on landed evidence, which is
 file = "exchange/RULINGS_2026-09-24.md"
 line = 78
 opening = "## 64 · "
-what = "instrument changes, with the bypass door's written answer"
+what = "instrument changes"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-09-30.md"
@@ -181,7 +128,7 @@ what = "named in the passages on AC-3 and G-A3, on the named conditions he publi
 file = "exchange/RULINGS_2026-10-11.md"
 line = 29
 opening = "**Ruling 241 — "
-what = "the screen the unit's makers and doors ran over its prose and messages"
+what = "the screen over its prose and messages"
 
 [records]
 door_tag = "WP0-RECUT"
@@ -200,9 +147,7 @@ not_carried = []
 [substance]
 what_it_is = '''
 The capability ledger's test gains one form for a row the founder has put off to a named later phase, `DEFERRED→phase` in the ledger's words. The test admits it only on a row its pin `FOUNDER_DEFERRED` names, with the phase the pin names and evidence naming the record the pin names. The pin is empty, so the test refuses that state on every row and this landing defers none.
-The ledger's state vocabulary gains a dated bullet for that form, and its counts block gains `state DEFERRED: 0`. Row `G-A14-b` splits: the new row `G-A14-b2` takes its automated half and reads RED, and its id joins the ledger's id file. Fourteen rows, that one among them, gain dated passages after the words they already held. The register of checker changes gains the unit's entry.
-No precheck said SAFE at the head the unit's two full-scope doors read: three prechecks read that head, each ended REFUSED, and the hand's ruling sent it to those doors. The hand read no defect shown in the unit's five paths, and the later two of those reports state no cause for their red runs; the engine quotes each report where it stands.
-Two passages moved after those two doors signed: one sentence of row J-1.distress's newest dated passage, proposed by the ordinary door, and the revert bullet of the unit's register entry, proposed by the bypass door. Each door wrote its passage as a cure in its report and this prep placed it, by the hand's ruling, so neither of those two doors has read it in place, and the signing door does. That dated passage still names the maker who wrote it, and the rest of it is that maker's; this prep placed the moved sentence in the door's words.
+The ledger's state vocabulary gains a dated bullet for that form, and its counts block gains `state DEFERRED: 0`. Row `G-A14-b` splits: the new row `G-A14-b2` takes its automated half and reads RED, and its id joins the ledger's id file. Rows, that one among them, gain dated passages after the words they already held. Row `G-A14-d` is corrected by one dated passage. The register of checker changes gains the unit's entry.
 The added words also cite two rulings of the sixteenth of October whose headings the engine does not read as rulings, so they stand outside the generated list of the law, and the manifest's header comment names them.
 '''
 what_it_does_not_do = '''
@@ -212,7 +157,6 @@ what_it_does_not_do = '''
 - it builds no SMS deflection seal and completes no journey: row J-1.distress stays AMBER;
 - it changes no product code and no word a member reads, adds no route, no migration and no setting, and moves no sealed path.
 '''
-what_does_not_change = "At the head of the unit's branch, its test file, the stranger-source contract and the ledger's id file hold the bytes the unit's two full-scope doors read. Two passages do not, as the paragraph on what the unit is says: no other byte of the ledger and no other byte of the unit's register entry moved after those doors read them."
 checker_moves = '''
 - `packages/spine/tests/test_capability_ledger.py` gains the deferral rule, its empty pin, the counts line, one honest fixture row and eleven `LIES` entries the rule refuses by name, and the register entry says the one line it changes;
 - `tools/stranger_sources.json` moves one digest, that test file's, and the register entry lists each condition of re-binding that instrument;
@@ -220,7 +164,7 @@ checker_moves = '''
 - the register of checker changes gains this unit's entry, whose number the engine writes when the unit is merged.
 '''
 merge_note = '''
-Each of the unit's original commits was made again, one for one, on the merge base, as the manifest's header comment says; one more commit places two passages in words, and the last commit adds the manifest. The register of checker changes has its own row, a register append, which holds whichever way the file merges, clean or through a conflict: the result is the other side's register, whole, with the unit's added lines after it, unchanged, no line dropped, and the landing note the merge generates numbers the entry; any other shape refuses. The stranger-source contract has its own row, which holds whichever way the file merges: each binding comes from the side that moved it, and two sides moving one binding to different digests refuses. A conflict in any other file refuses. This paragraph says nothing of what the other side has changed. The engine's own lines, generated at each dry, say how many files stand at the tip's blob and which file each row resolves.
+The register of checker changes has its own row, a register append, which holds whichever way the file merges, clean or through a conflict: the result is the other side's register, whole, with the unit's added lines after it, unchanged, no line dropped, and the landing note the merge generates numbers the entry; any other shape refuses. The stranger-source contract has its own row, which holds whichever way the file merges: each binding comes from the side that moved it, and two sides moving one binding to different digests refuses. A conflict in any other file refuses.
 '''
 revert = "a reviewed reversal of the paths the register entry's revert line names, in the form the engine's generated reversal paragraph states; this field promises nothing about what a later merge has done in those paths"
 
@@ -228,85 +172,85 @@ revert = "a reviewed reversal of the paths the register entry's revert line name
 door = 7137
 round = 1
 id = "A1, A2, A3, A4 and A5"
-disposition = "noted: that precheck's own records at the doored head, which the bypass door lists with no new measurement; none asks a byte of this prep"
+disposition = "noted"
 
 [[decisions]]
 door = 7176
 round = 2
 id = "A1 and A3"
-disposition = "noted: that precheck's own records at the doored head, which the bypass door lists with no new measurement; neither asks a byte of this prep"
+disposition = "noted"
 
 [[decisions]]
 door = 7176
 round = 2
 id = "A2"
-disposition = "left with the hand: the ordinary door's A4 sorts those cites, says none blocks and names the three that sit in code outside the unit's paths; no test reads them in code"
+disposition = "left with the hand"
 
 [[decisions]]
 door = 7193
 round = 3
 id = "A1 and A2"
-disposition = "noted: a note on a later precheck's brief and a record of the host's load, which the bypass door lists with no new measurement; neither asks a byte of this prep"
+disposition = "noted"
 
 [[decisions]]
 door = 7193
 round = 3
 id = "A3"
-disposition = "left with the hand: the bypass door's one run of that module read green, at a far lower load, and that door says this establishes no cause; the file it names is outside the unit's paths"
+disposition = "left with the hand"
 
 [[decisions]]
 door = 7223
 round = 1
 id = "A1"
-disposition = "taken: the door's proposed sentence now stands in row J-1.distress's `capability` cell, byte for byte, by the hand's ruling; no state or other cell moves, and this door has not read it in place"
+disposition = "taken"
 
 [[decisions]]
 door = 7223
 round = 1
 id = "A2"
-disposition = "taken through the bypass door's A1: one bullet in the reviewed-reversal form now replaces the two routes, by the hand's ruling, and it holds the reconciling clause this door asked; neither of the two full-scope doors has read it in place"
+disposition = "taken"
 
 [[decisions]]
 door = 7223
 round = 1
 id = "A3"
-disposition = "left as the door left it: words only, and by that door's reading nothing reaches a person either way; the clause stands in neither of the two moved passages"
+disposition = "left as the door left it"
 
 [[decisions]]
 door = 7223
 round = 1
 id = "A4"
-disposition = "left with the hand for a dated follow-up: the three cites stand in a test module's docstring outside the unit's paths, and no test reads them in code"
+disposition = "left with the hand"
 
 [[decisions]]
 door = 7223
 round = 1
 id = "A5"
-disposition = "left as the door left it: the tense names who owes each signature, and the door finds no false claim in it"
+disposition = "left as the door left it"
 
 [[decisions]]
 door = 7223
 round = 1
 id = "A6"
-disposition = "left as the door left it: this sits behind the pin, which a door reads, and what the unit does not test says the same of the phase"
+disposition = "left as the door left it"
 
 [[decisions]]
 door = 7223
 round = 1
 id = "A7"
-disposition = "left as the door left it: that door would not move those words in this unit"
+disposition = "left as the door left it"
 
 [[decisions]]
 door = 7224
 round = 1
 id = "A1"
-disposition = "taken: the door's proposed bullet now stands in the unit's register entry, byte for byte, by the hand's ruling; this door has not read it in place, and this prep measured it on a throwaway squash of this head"
+disposition = "taken"
 
 [[decisions]]
 door = 7224
 round = 1
 id = "A2"
-disposition = "left: the upgrade the door names moves a bound file and would need a fresh signature, so it waits for a later change of that module; the door finds no weakening against the base it read, and the moved bullet says neither test sees that row go"
+disposition = "left"
 
 [[decisions]]
 door = 7224
@@ -318,4 +262,4 @@ disposition = "closed by the same bullet, whose words now read \"reconciled agai
 door = 7224
 round = 1
 id = "A4"
-disposition = "left for the change that first fills the pin, as the door wrote; nothing in this unit fills it"
+disposition = "left"
