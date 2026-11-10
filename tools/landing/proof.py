@@ -21,6 +21,7 @@ printed only in the real landing message, which is outside the PACKAGE digest (`
 import ast
 import copy
 import json
+import os
 import re
 import shutil
 import tempfile
@@ -177,6 +178,15 @@ def authenticate(c, folder: Path, m1: str, m2: str) -> dict:
             (pkg1, s["tip"], s["manifest"], s["base9"], s["date"]) or st.get("base") != m1:
         refuse("the signed folder's DRY-STAMP.json names another package, tip, manifest, base or date than its hashed "
                "texts and --signed-main")
+    # git's reads redirected: an object store, a replace ref or a graft could make any commit look like an ancestor
+    redirect = sorted(k for k in os.environ if k in ("GIT_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+                                                     "GIT_REPLACE_REF_BASE", "GIT_GRAFT_FILE", "GIT_INDEX_FILE"))
+    if git(c.clone, "for-each-ref", "--count=1", "refs/replace/").strip():
+        redirect.append("a replace ref in the clone")
+    if Path(git(c.clone, "rev-parse", "--path-format=absolute", "--git-common-dir").strip(), "info/grafts").exists():
+        redirect.append("a grafts file in the clone")
+    if redirect:
+        refuse(f"git's reads could be redirected ({', '.join(redirect)}): no carry is proven over them")
     if not HEX40.match(m1 or ""):
         refuse(f"--signed-main is not 40 hex: {m1}")
     if run(["git", "-C", c.clone, "cat-file", "-e", f"{m1}^{{commit}}"]).returncode:

@@ -3307,6 +3307,13 @@ class LandingEngine(unittest.TestCase):
         self.refuses("carry", "is not a first-parent ancestor", extra=["--signed", str(self.root / "signed"),
                                                                        "--signed-main", self.m1])
 
+    def test_carry_a_clone_holding_a_replace_ref_refuses(self):
+        self.carry_setup()
+        self.main_moves("notes/elsewhere.md", "A note main adds.\n")
+        git(self.clone, "replace", self.fx.base, self.fx.tip)
+        self.refuses("carry", "a replace ref in the clone",
+                     extra=["--signed", str(self.root / "signed"), "--signed-main", self.m1])
+
     def test_carry_a_landed_path_with_a_newline_refuses(self):
         self.carry_setup()
         self.main_moves("notes/a\nsheets.md", "A name with a newline.\n")
