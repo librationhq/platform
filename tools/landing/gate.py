@@ -121,7 +121,7 @@ def check_runs(clone, pr: str, head: str) -> dict:
         refuse(f"gh pr view {pr} exited {p.returncode}")
     if p.stdout.strip() != head:
         refuse(f"pull request {pr}'s head is {p.stdout.strip()[:9] or 'unread'}, not {head[:9]}, the commit land.sh made")
-    q = run(["gh", "api", f"repos/{SLUG}/commits/{head}/check-runs", "--paginate", "-q",
+    q = run(["gh", "api", f"repos/{SLUG}/commits/{head}/check-runs?filter=all", "--paginate", "-q",
              '.check_runs[] | "\\(.name)|\\(.status)|\\(.conclusion)"'], cwd=clone)
     if q.returncode:
         refuse(f"gh api check-runs exited {q.returncode}")

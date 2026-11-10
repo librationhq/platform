@@ -132,6 +132,9 @@ if __name__ == "__main__":
 '''
 #: `gh` answered from files under $GH_STUB: a pull request opened (its body read, its branch kept), its head (the
 #: branch's head on the stand-in remote, or the file `head`), the check runs (the file `runs`), no open pull request.
+#: Each `api` call's whole argv goes to the file `polled`, one line a call, each argument followed by a tab. A `runs`
+#: line marked `~` is an earlier attempt of its name that a later attempt superseded: it is answered, unmarked, only
+#: when the request's path asks `filter=all`; every other line is answered either way.
 GH_STUB = '''#!/bin/sh
 d="$GH_STUB"
 case "$1 $2" in
@@ -139,7 +142,8 @@ case "$1 $2" in
                echo "https://github.com/librationhq/platform/pull/7" ;;
   "pr view") if [ -f "$d/head" ]; then cat "$d/head"; else git --git-dir="$d/../remote.git" rev-parse "refs/heads/$(cat "$d/branch")"; fi ;;
   "pr list") echo 0 ;;
-  "api "*) echo "$2" >> "$d/polled"; cat "$d/runs" ;;
+  "api "*) { printf '%s\\t' "$@"; printf '\\n'; } >> "$d/polled"
+           if printf '%s' "$2" | grep -Eq '[?&]filter=all(&|$)'; then sed 's/^~//' "$d/runs"; else sed '/^~/d' "$d/runs"; fi ;;
   *) echo "gh stub: unanswered $*" >&2; exit 9 ;;
 esac
 '''
@@ -2016,13 +2020,22 @@ class LandingEngine(unittest.TestCase):
         self.assertEqual(git(self.clone, "log", "-1", "--format=%B"), (self.root / "out/run/land-msg.txt").read_text().strip())
         self.assertEqual(git(str(self.root / "remote.git"), "rev-parse", f"refs/heads/{(self.root / 'ghstate/branch').read_text()}"),
                          head, "the branch pushed to the stand-in remote is the commit polled")
-        self.assertEqual(set((self.root / "ghstate/polled").read_text().split()),
-                         {f"repos/librationhq/platform/commits/{head}/check-runs"})
+        polled = [ln.split("\t")[:-1] for ln in (self.root / "ghstate/polled").read_text().splitlines()]
+        self.assertTrue(polled, "the poll read GitHub")
+        for argv in polled:
+            path, _, query = argv[1].partition("?")
+            self.assertEqual((argv[0], path), ("api", f"repos/librationhq/platform/commits/{head}/check-runs"), argv)
+            self.assertIn("filter=all", query.split("&"), argv)
+            self.assertIn("--paginate", argv)
+            methods = [b for a, b in zip(argv, argv[1:]) if a in ("--method", "-X")]
+            fields = {"-f", "-F", "--field", "--raw-field", "--input"} & set(argv)
+            self.assertTrue(all(m == "GET" for m in methods) and (methods or not fields), f"not a GET: {argv}")
 
     def test_a_check_run_that_is_not_success_refuses_however_it_falls_short(self):
         """Every name main's workflows give needs at least one run on the head and every run of it completed|success:
-        a missing name, a queued or running one through the timeout, a failed, cancelled, skipped or neutral one, and a
-        second run of a name that failed beside a success, each refuse."""
+        a missing name, a queued or running one through the timeout, a failed, cancelled, skipped or neutral one, a
+        second run of a name that failed beside a success, and a failed or cancelled attempt of a name beside a later
+        successful attempt of it, each refuse."""
         drop = SUCCESS.replace("shard 2 of 2|completed|success\n", "")
         cases = [("missing", drop, "shard 2 of 2 — absent"),
                  ("none at all", "", "shard 1 of 2 — absent"),
@@ -2031,7 +2044,11 @@ class LandingEngine(unittest.TestCase):
                  *((k, drop + f"shard 2 of 2|completed|{k}\n", f"shard 2 of 2 — completed|{k}")
                    for k in ("failure", "cancelled", "skipped", "neutral")),
                  ("a duplicate name, one failed", SUCCESS + "shard 1 of 2|completed|failure\n",
-                  "shard 1 of 2 — completed|success, completed|failure")]
+                  "shard 1 of 2 — completed|success, completed|failure"),
+                 *((f"a {a} attempt, then a successful one",
+                    drop + f"~shard 2 of 2|completed|{k}\nshard 2 of 2|completed|success\n",
+                    f"shard 2 of 2 — completed|{k}, completed|success")
+                   for a, k in (("failed", "failure"), ("cancelled", "cancelled")))]
         for row, runs, line in cases:
             with self.subTest(row=row):
                 rc, out = self.gate_on("plain", runs=runs)
@@ -2039,7 +2056,7 @@ class LandingEngine(unittest.TestCase):
                 self.assertIn(f"check run: {line}\n", out)
                 self.assertIn("RULING 13 — suite: NOT GREEN", out)
                 self.assertIn("REFUSE: ruling 13's three conditions do not all read as held", out)
-                polls = len((self.root / "ghstate/polled").read_text().split())
+                polls = len((self.root / "ghstate/polled").read_text().splitlines())
                 self.assertGreater(polls, 50 if row in ("queued", "in_progress", "none at all", "missing") else 0, row)
 
     def test_a_moved_pull_request_head_or_an_inherited_switch_refuses(self):
