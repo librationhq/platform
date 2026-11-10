@@ -3077,8 +3077,9 @@ class LandingEngine(unittest.TestCase):
 
 class RegisterLinesAndTheTextLint(unittest.TestCase):
     """engine-register-lines: the engine writes the register entry's Commits, Doors, Revert and Digest lines (G1-G5),
-    refuses a hand-typed one that disagrees or a Revert line in another form, and lints the hand's words in `check`
-    (L1-L5). The class reuses `LandingEngine`'s fixture and driver."""
+    refuses a hand-typed one that disagrees or a Revert line in another form, in each shape `texts.mechanical` reads
+    (G6, G7), and writes the text lint's findings to the package as wording-ledger rows that refuse nothing (L1-L5).
+    The class reuses `LandingEngine`'s fixture and driver."""
 
     setUpClass, tearDownClass = LandingEngine.__dict__["setUpClass"], LandingEngine.__dict__["tearDownClass"]
     setUp, fresh_manifest, engine = LandingEngine.setUp, LandingEngine.fresh_manifest, LandingEngine.engine
@@ -3155,34 +3156,66 @@ class RegisterLinesAndTheTextLint(unittest.TestCase):
         reg, _ = self.merged_register()
         self.assertEqual(reg.split("\n").count(doors), 1, "an agreeing hand line stands once")
 
-    def test_L1_a_manifest_comment_narrating_a_door_or_a_round_refuses(self):
+    def ledger(self):
+        """The dry package's wording-ledger rows."""
+        return (self.root / "out/wording-ledger.tsv").read_text(encoding="utf-8").split("\n")[:-1]
+
+    def test_G6_a_hand_typed_line_in_each_rendered_shape_refuses_at_its_line(self):
+        rev = " `git revert` of this unit's commit, newest first."
+        for shape in ("> - **Revert:**", "- **revert:**", "- __Revert:__", "- Revert:", "- *Revert.*", "1. **Revert:**",
+                      "- **The revert:**", "**Reversal.**", "- **Reverts:**", "- **Revert**:", "+ **Revert:**", "   - **Revert:**"):
+            with self.subTest(shape=shape):
+                _, n = self.variant([shape + rev])
+                self.refuses("check", f"{self.REG}:{n} is a hand-typed Revert line not in the reviewed-reversal form")
+        for line, kind in (("- **doors:** each door read this entry and found it safe.", "Doors"),
+                           ("- **Commit:** one commit over the base.", "Commits")):
+            with self.subTest(line=line):
+                _, n = self.variant([line])
+                self.refuses("check", f"{self.REG}:{n} is a hand-typed {kind} line that disagrees with the one the engine generates")
+
+    def test_G7_a_label_word_in_a_sentence_is_no_mechanical_line_and_typed_generated_lines_stand_once(self):
+        controls = ["- **What changed:** the reversal paragraph is written once.", "- Revert lines are written by the engine."]
+        self.variant(controls)
+        self.passes("check")
+        reg = self.merged_register()[0]
+        self.assertEqual([reg.split("\n").count(ln) for ln in controls], [1, 1])
+        gen = (self.root / "out/register-lines.txt").read_text(encoding="utf-8").split("\n")[1:4]     # Doors, Revert, Digest
+        self.variant(gen)
+        self.passes("check")
+        reg = self.merged_register()[0]
+        self.assertEqual([reg.split("\n").count(ln) for ln in gen], [1, 1, 1])
+
+    def test_L1_a_manifest_comment_narrating_a_door_or_a_round_passes_as_a_ledger_row_holding_none_of_its_words(self):
         rel = "tools/landing/manifests/fx.toml"
         real = toml
-        for comment, rule in (("# The door 5001 read this manifest.", "N5 says 'door 5001'"),
-                              ("# Signed at the second round.", "N1 says 'round'")):
+        for comment, rule, words in (("# The door 5001 read this manifest.", "N5", "door 5001"),
+                                     ("# Signed at the second round.", "N1", "second round")):
             with self.subTest(comment=comment), \
                     mock.patch.object(sys.modules[__name__], "toml", lambda m, c=comment: real(m) + "\n" + c + "\n"):
                 n = real(json.loads(json.dumps(self.m))).count("\n") + 2
-                self.refuses("check", f"{rel}:{n} {rule}")
+                out = self.passes("check") + self.passes("dry")
+                self.assertIn(f"{rel}\t{n}\tnarration\t{rule}", self.ledger())
+                self.assertNotIn(words, out + "\n".join(self.ledger()))
 
-    def test_L2_a_register_line_naming_a_future_signers_round_refuses(self):
+    def test_L2_a_register_line_naming_a_future_signers_round_passes_as_a_ledger_row(self):
         _, n = self.variant(["The signing door saves as DOOR-FX1-banner-r4-5003.md next."])
-        self.refuses("check", f"{self.REG}:{n} N7 says '-r4-'")
+        out = self.passes("check") + self.passes("dry")
+        self.assertIn(f"{self.REG}\t{n}\tnarration\tN7", self.ledger())
+        self.assertNotIn("-r4-", out + "\n".join(self.ledger()))
 
-    def test_L3_L4_L5_a_universal_is_flagged_unless_it_names_a_witness_at_the_tip_and_never_refuses(self):
+    def test_L3_L4_L5_a_universal_is_a_ledger_row_unless_it_names_a_witness_at_the_tip_and_never_refuses(self):
         _, n = self.variant(["The fold refuses every other write.",
                              "The fold refuses every other write, as test_one witnesses.",
                              "The fold refuses every other write, as test_nowhere witnesses.",
                              "The delegation was recorded once, and every line of it stands at "
                              "exchange/RULINGS_2026-10-14.md:21."])
-        out = self.passes("check")
-        flagged = {int(m) for m in re.findall(rf"^  FLAG {re.escape(self.REG)}:(\d+) U ", out, re.M)}
-        self.assertEqual(flagged, {n - 3, n - 1}, "L3 and L4's missing test flagged; L4's real test and L5's cite not")
-        self.assertIn("never a test written to satisfy this flag", out)
-        self.passes("dry")
-        carried = (self.root / "out/lint-flags.txt").read_text(encoding="utf-8")
-        self.assertEqual({int(m) for m in re.findall(rf"^FLAG {re.escape(self.REG)}:(\d+) U ", carried, re.M)}, flagged,
-                         "the flags ride into the dry package")
+        out = self.passes("check") + self.passes("dry")
+        rows = [r.split("\t") for r in self.ledger()]
+        self.assertEqual({int(r[1]) for r in rows if r[0] == self.REG and r[3] == "U"}, {n - 3, n - 1},
+                         "L3 and L4's missing test a row; L4's real test and L5's cite not")
+        self.assertTrue(all(len(r) == 4 for r in rows))
+        self.assertEqual({r[2] for r in rows if r[3] == "U"}, {"universal"})
+        self.assertNotIn("every other write", out + "\n".join(self.ledger()))
 
 
 if __name__ == "__main__":

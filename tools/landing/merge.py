@@ -71,8 +71,8 @@ def register_append(c, w, p, t):
             refuse(f"the tip's register addition heads entries {', '.join(map(str, nums))}: a landing lands one entry, "
                    "its sub-entries lettered under one number")
         c.facts["entry_heading"] = entry[3:]
-        # (a): the entry's Commits, Doors, Revert and Digest lines, generated; one the hand typed is byte-equal to its
-        # generated line (`checks.register_entry` refuses any other), so the engine does not write that line again
+        # (a): the entry's Commits, Doors, Revert and Digest lines, generated; one the addition already holds byte for
+        # byte is not written again
         from .facts import facts
         from .texts import register_lines
         gen = register_lines(c, facts(c), entry[3:])

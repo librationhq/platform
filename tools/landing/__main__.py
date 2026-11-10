@@ -54,7 +54,7 @@ def prepare(c) -> None:
             refuse(f"{f}:{n} does not open {want!r} (rule 36)")
     c.facts["entry"] = facts.register_number(c)
     checks.register_entry(c)                    # a hand-typed Commits, Doors, Revert or Digest line
-    c.facts["lint_flags"] = checks.lint(c)      # the text lint: refusals here, flags printed and carried to the package
+    c.facts["wording_ledger"] = checks.lint(c)  # the text lint's rows, written to the package by `texts.generate`
 
 
 def basis_reads(c, w, msg_path, records=False) -> None:

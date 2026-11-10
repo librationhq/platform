@@ -407,52 +407,56 @@ def own_register(c: Ctx):
 
 
 def register_entry(c: Ctx) -> None:
-    """(b) A hand-typed Commits, Doors, Revert or Digest line in the unit's register addition: a Revert line not in the
-    reviewed-reversal form (`texts.REVIEWED`, and no `git revert`) refuses; and a line disagrees with its generated one,
-    and refuses, when it is not byte for byte one of the lines `texts.register_lines` writes for this entry."""
+    """(b) A Commits, Doors, Revert or Digest line in the unit's register addition, in any shape `texts.mechanical`
+    reads: a Revert line not in the reviewed-reversal form (`texts.REVIEWED`, and no `git revert`) refuses; and a line
+    disagrees with its generated one, and refuses, when it is not byte for byte one of the lines `texts.register_lines`
+    writes for this entry."""
     from .facts import facts
-    from .texts import MECHANICAL, REVIEWED, register_lines
+    from .texts import REVIEWED, mechanical, register_lines
     x, first = own_register(c)
     heading = next((h[3:] for h in x.split("\n") if re.match(r"^## \d+", h)), None)
     if heading is None:
         return
     gen = register_lines(c, facts(c), heading)
     for i, ln in enumerate(x.split("\n")):
-        m = MECHANICAL.match(ln)
-        if m and m.group(1) == "Revert" and ("git revert" in ln or not REVIEWED.search(ln)):
+        kind = mechanical(ln)
+        if kind == "Revert" and ("git revert" in ln or not REVIEWED.search(ln)):
             refuse(f"{REGISTER}:{first + i} is a hand-typed Revert line not in the reviewed-reversal form (a reviewed pull "
                    "request takes back the code; the entry, its landing note and every append-only line stay): the engine "
                    "writes the Revert line, so delete it")
-        if m and ln not in gen:
-            refuse(f"{REGISTER}:{first + i} is a hand-typed {m.group(1)} line that disagrees with the one the engine "
+        if kind and ln not in gen:
+            refuse(f"{REGISTER}:{first + i} is a hand-typed {kind} line that disagrees with the one the engine "
                    "generates (byte for byte): the engine writes it, so delete it")
+
+
+#: A wording-ledger row's class, by the rule that matched (`lint`).
+LEDGER_CLASS = {"S": "sha", "R36": "ruling", "P": "cite", "U": "universal"}
 
 
 def lint(c: Ctx) -> list:
     """(c) The text lint over the hand's words: the manifest's fields (`fields`), the committed manifest's comment lines
     (read from its raw text; a comment after a value on the same line is not read), and the unit's register addition
-    but its Commits, Doors, Revert and Digest lines (`register_entry` checks those). Sentence by sentence, quotations
-    set aside: `NARRATION` (rules N1-N9), a sha's shape (S), a ruling no rulings file on main heads (R36) and a
-    `path:line` that does not resolve (P) refuse; a universal or absence word (`UNIVERSAL`) with no witness resolving at
-    the tip (a `test_` name defined there, or a resolving `path:line`) is flagged (U), printed by `check` and carried
-    into the dry package for the doors, never refused, since a universal true over its whole population is lawful.
-    What it cannot see: an omission, and a false sentence that carries a valid cite or names a real test."""
+    but the lines `texts.mechanical` reads (`register_entry` checks those). Sentence by sentence, quotations set aside,
+    it finds `NARRATION` (rules N1-N9), a sha's shape (S), a ruling no rulings file on main heads (R36), a `path:line`
+    that does not resolve (P), and a universal or absence word (`UNIVERSAL`) with no witness resolving at the tip (a
+    `test_` name defined there, or a resolving `path:line`; U). No finding refuses: it returns one wording-ledger row
+    per finding, `path`, `line`, `class` and `rule` tab-separated (a manifest field's `line` is the field's name), which
+    `texts.generate` writes to the package as `wording-ledger.tsv`."""
     from .manifest import DOUBLE_QUOTED, NARRATION, PATH_LINE, QUOTED, SHA_SHAPE, UNIVERSAL
-    from .texts import MECHANICAL
+    from .texts import mechanical
     from .facts import rulings
     exists, ruled, d = resolver(c), rulings(c), c.clone
-    units = [(name, [(None, text)]) for name, text, *_ in fields(c.m)]
     rel = f"{MANIFESTS}/{Path(c.m['_path']).name}"
+    units = [[((rel, name), text)] for name, text, *_ in fields(c.m)]
     block = []
     for n, ln in enumerate((committed_manifest(c, rel) or "").split("\n") + [""], 1):
         if re.match(r"^\s*#", ln):
-            block.append((f"{rel}:{n}", re.sub(r"^\s*#+\s?", "", ln)))
+            block.append(((rel, n), re.sub(r"^\s*#+\s?", "", ln)))
         elif block:
-            units.append((None, block))
+            units.append(block)
             block = []
     x, first = own_register(c)
-    units += [(None, [(f"{REGISTER}:{first + i}", ln)]) for i, ln in enumerate(x.split("\n"))
-              if ln.strip() and not MECHANICAL.match(ln)]
+    units += [[((REGISTER, first + i), ln)] for i, ln in enumerate(x.split("\n")) if ln.strip() and not mechanical(ln)]
     tests = {}
 
     def witnessed(s):
@@ -466,37 +470,24 @@ def lint(c: Ctx) -> list:
             if tests[t]:
                 return True
         return False
-    flags = []
-    for name, parts in units:
+    rows = []
+    for parts in units:
         text, starts = "", []
         for loc, t in parts:                    # wrapped lines joined, each sentence located at the line it opens on
-            starts.append((len(text), loc or name))
+            starts.append((len(text), loc))
             text += t + " "
         for m in re.finditer(r"\S.*?(?:[.!?](?=\s)|$)", text, re.S):
-            s, at = m.group(0).strip(), max((a for a in starts if a[0] <= m.start()), key=lambda a: a[0])[1]
+            s, (path, line) = m.group(0).strip(), max((a for a in starts if a[0] <= m.start()), key=lambda a: a[0])[1]
             masked = QUOTED.sub(" ", s)
-            for k, (rx, why) in enumerate(NARRATION, 1):
-                w = rx.search(masked)
-                if w:
-                    refuse(f"{at} N{k} " + why.format(w.group(0)) + " (the text lint)")
-            sha = SHA_SHAPE.search(DOUBLE_QUOTED.sub(" ", s))
-            if sha:
-                refuse(f"{at} S carries {sha.group(0)!r}, a sha's shape: a sha is generated, never typed (the text lint)")
-            for ref in RULING_REF.finditer(masked):
-                for r in map(int, re.findall(r"\d+", ref.group(1))):
-                    if r not in ruled:
-                        refuse(f"{at} R36 names ruling {r}, which no rulings file on main heads (rule 36; the text lint)")
-            for p in PATH_LINE.findall(masked):
-                path, _, line = p.partition(":")
-                if not exists(path, int(line.split("-")[0])):
-                    refuse(f"{at} P cites {p}, which neither main nor the tip holds (the text lint)")
-            if UNIVERSAL.search(masked) and not witnessed(s):
-                flags.append(f"FLAG {at} U {s[:160]!r}: a universal or absence word with no witness at the tip; a reader "
-                             "judges it. The cure is a cut, a narrower word, or a pointer to a test or path:line already "
-                             "at the tip, never a test written to satisfy this flag")
-    for fl in flags:
-        c.say(fl)
-    return flags
+            found = [f"N{k}" for k, rx in enumerate(NARRATION, 1) if rx.search(masked)]
+            found += ["S"] if SHA_SHAPE.search(DOUBLE_QUOTED.sub(" ", s)) else []
+            found += ["R36"] if any(int(r) not in ruled for ref in RULING_REF.finditer(masked)
+                                    for r in re.findall(r"\d+", ref.group(1))) else []
+            found += ["P"] if any(not exists(p.partition(":")[0], int(p.partition(":")[2].split("-")[0]))
+                                  for p in PATH_LINE.findall(masked)) else []
+            found += ["U"] if UNIVERSAL.search(masked) and not witnessed(s) else []
+            rows += [f"{path}\t{line}\t{LEDGER_CLASS.get(r, 'narration')}\t{r}" for r in found]
+    return rows
 
 
 def base_records(c: Ctx) -> None:

@@ -565,9 +565,26 @@ def reversal(c, f) -> str:
               "correction or supersession, retaining their original reports and log history.")
 
 
-#: A register entry's line the engine writes (`register_lines`), by its bold label at the line's start, with or without
-#: a bullet: a hand-typed one is checked by `checks.register_entry` and is never linted as the hand's words.
-MECHANICAL = re.compile(r"^\s*(?:[-*]\s+)?\*\*(Commits|Doors?|Revert|Digest)\b")
+#: A register entry's Commits, Doors, Revert or Digest line, read case-insensitively; the label is Commit, Commits, Door,
+#: Doors, Doors owed, Revert, Reverts, Reversal or Digest. Two forms: after leading spaces and an optional `-` or `*`
+#: bullet, the label opening a `**` bold (`- **Revert,`, `**Door 5001 ...`); or, after leading spaces, any `>` markers, an
+#: optional list marker (`-`, `*`, `+`, or a number with `.` or `)`) and an optional emphasis marker (`**`, `__`, `*`,
+#: `_`), an optional `The` and the label, then a `:` or `.` inside or outside the closing emphasis.
+#: `checks.register_entry` checks such a line; the lint skips it.
+MECHANICAL = re.compile(r"^\s*(?:[-*]\s+)?\*\*(?P<bold>commits?|doors?|reverts?|reversal|digest)\b"
+                        r"|^\s*(?:>\s*)*(?:(?:[-*+]|\d+[.)])\s+)?(?:\*\*|__|\*|_)?(?:the\s+)?"
+                        r"(?P<shape>commits?|doors?(?:\s+owed)?|reverts?|reversal|digest)(?:\*\*|__|\*|_)?[:.]", re.I)
+
+
+def mechanical(line: str):
+    """The kind of `line` when `MECHANICAL` reads it (`Commits`, `Doors`, `Revert`, `Digest`; Reverts and Reversal are
+    `Revert`), else None."""
+    m = MECHANICAL.match(line)
+    w = m and (m.group("bold") or m.group("shape")).lower()
+    return w and ("Commits" if w.startswith("commit") else "Doors" if w.startswith("door") else
+                  "Digest" if w == "digest" else "Revert")
+
+
 #: A Revert line names a reviewed pull request (`checks.register_entry` also refuses one that names `git revert`).
 REVIEWED = re.compile(r"\breviewed (?:reversal )?(?:pull request|PR)\b")
 
@@ -712,8 +729,7 @@ def generate(c, f, lane) -> dict:
     listed = {int(n) for n in re.findall(r"^- ruling (\d+),", out["land-msg.txt"], re.M)}
     if named - listed:
         refuse(f"the texts name rulings {sorted(named - listed)} that the law list does not carry with a line")
-    if f.get("lint_flags"):                           # the hand's words the lint flags, for the doors: never in the law list
-        out["lint-flags.txt"] = "\n".join(f["lint_flags"]) + "\n"
+    out["wording-ledger.tsv"] = "".join(r + "\n" for r in f.get("wording_ledger", []))     # `checks.lint`'s rows
     for name, text in out.items():
         own = unquoted(text, lane)
         if DESCRIPTOR.search(own):
