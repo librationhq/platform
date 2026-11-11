@@ -1,0 +1,108 @@
+# The manifest of BEAT-CLOCK-2, for the landing engine (tools/landing). The id, the tag and the glob spell the queue's
+# item, and the glob reads REC's top level only.
+#
+# It sits in the unit's own tree, so `tip = "self"`, and the hand passes `--tip <sha>`, the head of [unit].branch on origin.
+
+[unit]
+id = "BEAT-CLOCK-2"
+title = "the worker's beat reads one send clock, and its send paths compare and stamp with that instant, not with a clock of their own"
+branch = "claude/beat-clock-2-recut-7349"
+tip = "self"
+base = "645ff234817c9727cf4f17340fcbe53f467df12e"
+rulings = "64 123 235 286"
+
+[deps]
+# The unit adds one register entry and no migration or settings row, and moves no sealed path.
+
+[merge]
+mechanics = "merge"
+
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+clean_ok = true
+
+[[merge.file]]
+path = "ARCHITECTURE_MAP.md"
+strategy = "regenerate-map"
+clean_ok = true
+
+[[merge.file]]
+path = "tools/stranger_sources.json"
+strategy = "contract"
+mode = "lines"
+clean_ok = true
+
+[basis]
+kind = "unattended"
+gloss = "no numbered ruling of the founder orders this unit: the hand decided it in its own decisions record, and the engine admits a founder basis only from a numbered ruling's heading in a rulings file"
+session = "https://claude.ai/code/session_01BemyGLTurcBMVsMK6kagpj"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 15
+opening = "## 123 · "
+what = "a re-binding: the unit re-words one docstring sentence in a test module the source contract binds, so the contract's digest for that module moves"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "instrument changes"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 5
+opening = "**Ruling 235 — "
+what = "the maker writes the register entry and the contract's new digest on the unit's branch"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 31
+opening = "**286 — "
+what = "the entry's number, generated when the unit is merged"
+
+[records]
+door_tag = "BEAT-CLOCK-2"
+globs = ["exchange/session-2026-10-11-claude/*-BEAT-CLOCK-2-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-prep-r4-7349-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-6689-report.md", sha256 = "358dd5676ce9682cfccac4077044a35e92df68c56a0903d7773f8e8ad1bf9bc9"},
+  {path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-r2-6694-report.md", sha256 = "49f30ecf0154ed831907bf1c58d8da7cc09dfb266559340d9b07985f827a529d"},
+  {path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-r4-6707-report.md", sha256 = "b954a861e7f6dd41de2d943be466aa9648d6019869eba1adb09b9e640fae6264"},
+  {path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-r5-6711-report.md", sha256 = "5cbf0e1979d4a05125f32d2e52fe276ab4f389b13c3c433c74824ccdc9d7f532"},
+  {path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-r6-6718-report.md", sha256 = "40000966d7c190ac6824c73130990a0511f32d2c6252d00e1505c7ec332f42d1"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BEAT-CLOCK-2-precheck-6722.md", sha256 = "ca660b26892520c7f0e563171d4ab88f1ce916d2658ea0fd749702673a9a5539", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BEAT-CLOCK-2-ordinary-6725.md", sha256 = "38eea5db5aac51a37454f521927adcdae5ed487c24925efb76ab3fbef41dea22", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BEAT-CLOCK-2-bypass-6726.md", sha256 = "b0d7ec7412f4ff1ad39e3251c7dfcaea8b455705b068afdddc53f0d94e17045e", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-prep-7115-report.md", sha256 = "b2aee9da4219e775adaf94c428d5534cf9f13054ab88fa690d4a3efc41f67efb"},
+  {path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-prep-r2-7128-report.md", sha256 = "56b7a69fb88b150a993a5c0d1fe90b7115b2b5b0acc4413b582d9b847a6beef2"},
+  {path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-prep-r3-7195-report.md", sha256 = "dc02c1f2f9d134224c7b7de8d2f07af7f36efa64b280ea91421014a5b744fe78"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-r3-6700-report.md", why = "one stretch of its words matches the founder's rulings under the screen"},
+]
+
+[substance]
+what_it_is = '''
+The worker's beat reads the wall clock once, inside its dispatch organ, and hands that one instant as a send clock to `run_send`, `resume_send`, `release_deferred`, `mark_ambiguous` and `reconcile_ambiguous`. Each comparison and stamp those functions make takes it, as a Python value or a bound SQL parameter, where they read clocks of their own before. A test may inject the send clock as its own beat parameter, so a delivery window can be walked beat by beat. It is never derived from the beat's domain `now`, so a fixture date cannot date a send or decide its quiet hours, and the beat refuses an injected clock with no UTC offset before any organ runs.
+The instant is the organ's start, so each stamp, and each decision taken on it, can be early by the organ's elapsed time; a comment beside the read names that ceiling for the stamps.
+A new test module holds the witnesses: an invariant over the walked functions that refuses the clock spellings it lists and any walked call that drops the send clock; a beat-by-beat walk of the reconciliation window; legs for the plan, the mint, the release, the sweep and the resume; one wall-clock read per beat; a fixture date that never dates a send; and the refusal of a clock with no offset.
+Sentences that said a send path stamps with the database's `now()`, or plans on its own wall clock, are re-worded to name the dispatch's clock, the row's first stamp, or a wall clock read a beat later: a comment in `packages/spine/api/app.py`, docstrings in `packages/spine/notify/confession.py`, `packages/spine/tests/test_notice_page.py`, `packages/spine/tests/test_restore_reach.py` and `packages/spine/tests/test_living_loop.py`. Each is a comment or a docstring, and no code token changes.
+'''
+what_it_does_not_do = '''
+- The page delivery organ, the fence, the chain's record clock, `record_dlr` and the lifecycle sweeper keep the clocks they read before; the beat's domain `now` reaches no send path.
+- It adds no migration and no settings row, and it moves no sealed path.
+- Line cites in other files whose cited lines this unit moves, and whose sentences stay true, are left as they were.
+'''
+checker_moves = '''
+- a new test module, `packages/spine/tests/test_send_clock.py`, holds the witnesses; no existing test, assertion or bound changes.
+- the contract file `tools/stranger_sources.json` changes in one value only, the digest it keeps for `packages/spine/tests/test_living_loop.py`, whose class docstring sentence is re-worded; the register gains one entry.
+'''
+merge_note = '''
+The map is regenerated by the tree's own tool, the register's entry is appended after the other side's whole register, and the contract takes each binding from the side that moved it; any other file changed on both sides refuses at the dry run.
+'''
+revert = '''
+A reviewed reversal pull request takes back the product change in `packages/spine/notify/send.py` and `packages/spine/worker.py` and the witness module together, with the map regenerated. The re-worded sentences and the contract's digest stay, since each holds with the change and without it. The register entry, its landing note and every append-only line stay, with a later dated entry pointing back to this one.
+'''
