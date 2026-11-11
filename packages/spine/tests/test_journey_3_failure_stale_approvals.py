@@ -93,7 +93,7 @@ module; the module run; the files restored):
 | DUP | `notify/compose.py`'s `record_approval` stages its `notice.approved` row twice (`:892-896`) | C, card A | `C: card A's sealed approver is not the seat that approved it, or its apology's is not the correction's human` |
 | count-only | `snapshot()`'s md5 expression replaced by a constant, so each snapshot keeps row counts only | A, card A's control | `A: the snapshot did not see card A's approval change spine.notices` |
 
-Each `file:line` above names the lines of commit `7d9185ace`, this unit's base.
+Each `file:line` above names the lines of commit `7d9185ace`.
 """
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -107,7 +107,7 @@ from packages.spine.tests import test_living_loop as loop
 T1, SEAT, OTHER_SEAT = loop.T1, loop.SEAT, loop.OTHER_SEAT
 OKAFOR, NADIA = loop.OKAFOR, loop.NADIA
 
-#: The tables the confession path is traced to touch at this unit's base. The
+#: The tables the confession path is traced to touch. The
 #: snapshot is NOT limited to them: they are the floor its discovery must reach.
 TRACED = {"spine.notices", "spine.approvals", "spine.events",
           "spine.event_staging", "spine.audiences", "spine.impact_snapshots",
