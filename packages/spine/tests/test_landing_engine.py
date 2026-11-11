@@ -3452,7 +3452,6 @@ class LandingEngine(unittest.TestCase):
         return self.proof_json()
 
     def test_carry_a_unit_changing_fix_plan_or_the_log_or_rewriting_its_register_refuses_at_the_dry(self):
-        """The proof keeps no branch for these: the dry refuses each first (write.py's residue, merge.py's append)."""
         for rel, edit, fragment, *clean in (
                 ("fix_plan.md", lambda t: t + "A line the unit adds.\n", "extra ['MM fix_plan.md']"),
                 ("session/HANDOFF_LOG.md", lambda t: t + "A line the unit adds.\n", "extra ['MM session/HANDOFF_LOG.md']"),
