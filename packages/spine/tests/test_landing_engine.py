@@ -3217,6 +3217,98 @@ class RegisterLinesAndTheTextLint(unittest.TestCase):
         self.assertEqual({r[2] for r in rows if r[3] == "U"}, {"universal"})
         self.assertNotIn("every other write", out + "\n".join(self.ledger()))
 
+    def test_L6_a_manifest_fields_row_names_the_line_that_holds_its_value_or_its_indexed_name_where_it_spans_lines(self):
+        """A universal word in every kind of field `manifest.fields` names, each value on one line, the row's second
+        field that line's number; each array's entry 1 holds its entry 0's text, so only its position places it; entry 2
+        and one `[substance]` key written over lines take the indexed name (the substance key's name is a control)."""
+        rel, real, hand = "tools/landing/manifests/fx.toml", toml, self.root / "hand/exchange/session"
+        form = re.compile(r"[1-9]\d*|\[(?:unit|basis|substance)\]\.\w+|\[\[basis\.cites\]\]\[\d+\]\.what"
+                          r"|\[records\]\.not_carried\[\d+\]\.why|\[\[decisions\]\]\[\d+\]\.disposition")
+        m, spread = self.m, {"what": "the fixture's own,\nevery line of it", "why": "held for the fixture,\nevery word",
+                             "disposition": "left, as named,\nevery one", "what_it_is": "The fold holds.\nEvery fold holds."}
+        m["unit"].update(rulings="300 every", ruling_tag="UNDER RULING 300, EVERY TIME")
+        m["basis"].update(gloss="every fixture lands", statement=STATEMENT + ", every time", under="every standing leave",
+                          co_author="Claude Every 5.1")
+        m["substance"].update(what_it_is=m["substance"]["what_it_is"] + " Every fold holds.", checker_moves="every checker "
+                              "holds.", merge_note="every merge holds.", revert="every fold and its checker changes",
+                              what_it_does_not_do="- it does not close every fixture's ceiling;")
+        cite, dec = m["basis_cites"][0], m["decisions"][0]
+        m["basis_cites"] = [{**cite, "what": "the fixture's own, every line of it"}] * 2 + [{**cite, "what": spread["what"]}]
+        m["decisions"] = [{**dec, "disposition": "left, as named, every one"}] * 2 + [{**dec, "disposition": spread["disposition"]}]
+        for k in range(3):
+            put(hand, f"M-FX1-5002-held-{k}-report.md", report(f"MAKER 5002: FX-1, held {k}", "Held.", "Tip, not pushed: abc"))
+        m["records"]["not_carried"] = [{"path": f"exchange/session/M-FX1-5002-held-{k}-report.md",
+                                        "why": spread["why"] if k == 2 else "held for the fixture, every word"} for k in range(3)]
+
+        def written(mm, spans=("what", "why", "disposition")):
+            """The manifest as `toml` writes it, but one not-carried entry per line, and each value in `spans` over two
+            lines as a multi-line literal string."""
+            nc = mm["records"]["not_carried"]
+            lines = real(mm).split("\n")
+            i = next(i for i, ln in enumerate(lines) if ln.startswith("not_carried = "))
+            lines[i:i + 1] = ["not_carried = ["] + ["  {" + ", ".join(f"{json.dumps(k)} = {json.dumps(v, ensure_ascii=False)}"
+                                                                    for k, v in x.items()) + "}," for x in nc] + ["]"]
+            text = "\n".join(lines)
+            for k in spans:
+                want = json.dumps(spread[k], ensure_ascii=False)
+                self.assertEqual(text.count(want), 1)
+                text = text.replace(want, "'''\n" + spread[k] + "'''")
+            return text
+        rows = {}
+        for layout, spans in (("one line", ("what", "why", "disposition")), ("over lines", ("what_it_is",))):
+            mm = json.loads(json.dumps(m))
+            if spans == ("what_it_is",):
+                mm["substance"]["what_it_is"] = spread["what_it_is"]
+            with mock.patch.object(sys.modules[__name__], "toml", lambda x, s=spans: written(x, s)):
+                self.passes("check", mm)
+                self.passes("dry", mm)
+            text = (self.root / "fx.toml").read_text(encoding="utf-8")
+            rows[layout] = (text, [r.split("\t") for r in self.ledger()])
+        text, got = rows["one line"]
+        lines = text.split("\n")
+        at = lambda key, value, k=0: [i for i, ln in enumerate(lines, 1)
+                                      if ln.endswith(f"{json.dumps(key)} = {json.dumps(value, ensure_ascii=False)}" + "},")
+                                      or ln == f"{key} = {json.dumps(value, ensure_ascii=False)}"][k]
+        mine = [r[1] for r in got if r[0] == rel]
+        kinds = {f"[unit].{k}": [at(k, m["unit"][k])] for k in ("title", "rulings", "ruling_tag")}
+        kinds.update({f"[basis].{k}": [at(k, m["basis"][k])] for k in ("gloss", "statement", "under", "co_author")})
+        kinds.update({f"[substance].{k}": [at(k, m["substance"][k])] for k in manifest.SUBSTANCE})
+        kinds["[[basis.cites]] what"] = [at("what", "the fixture's own, every line of it", k) for k in (0, 1)]
+        kinds["[records].not_carried why"] = [at("why", "held for the fixture, every word", k) for k in (0, 1)]
+        kinds["[[decisions]] disposition"] = [at("disposition", "left, as named, every one", k) for k in (0, 1)]
+        self.assertEqual(len(kinds), 16)
+        for kind, want in kinds.items():
+            with self.subTest(kind=kind):            # one row at each entry's own line; entry 1's line, not entry 0's
+                self.assertEqual(sorted(int(x) for x in mine if x in {str(n) for n in want}), sorted(want))
+        for head, key in (("[[basis.cites]]", "what"), ("[records].not_carried", "why"), ("[[decisions]]", "disposition")):
+            with self.subTest(spans=head):           # entry 2's value spans lines: its indexed name, once
+                self.assertEqual([x for x in mine if x.startswith(head)], [f"{head}[2].{key}"])
+        with self.subTest(spans="[substance].what_it_is"):         # the control: the same name at 911cafd1e
+            text2, got2 = rows["over lines"]
+            self.assertEqual([r[1] for r in got2 if r[0] == rel and r[1] == "[substance].what_it_is"], ["[substance].what_it_is"])
+        keys = {"title", "rulings", "ruling_tag", "gloss", "statement", "under", "co_author", *manifest.SUBSTANCE, "what",
+                "why", "disposition"}
+        for t, rs in rows.values():
+            ls, values = t.split("\n"), {v for _, v, *_ in manifest.fields(manifest.load(rel, t))}
+            for r in rs:
+                with self.subTest(row=r):
+                    self.assertEqual(len(r), 4)
+                    if r[0] != rel:
+                        continue
+                    self.assertTrue(form.fullmatch(r[1]), r[1])
+                    self.assertNotRegex(r[1], r"5001|A1|RULINGS|exchange/|held-")      # no manifest value
+                    if r[1].isdigit():               # the line, read alone or as an array's element, holds a field's value
+                        ln = ls[int(r[1]) - 1]
+                        vals = set()
+                        for src in (ln, "_ = [" + ln + "\n]"):
+                            try:
+                                parsed = tomllib.loads(src)
+                            except tomllib.TOMLDecodeError:
+                                continue
+                            for x in parsed.get("_", [parsed]):
+                                vals |= {v for k, v in (x.items() if isinstance(x, dict) else ()) if k in keys and v in values}
+                        self.assertTrue(vals, ln)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -440,16 +440,38 @@ def lint(c: Ctx) -> list:
     (double-quoted ones only, for S), it finds `NARRATION` (N1-N9), a sha's shape (S), a ruling no rulings file on main
     heads (R36), a `path:line` that does not resolve (P), and a universal or absence word (`UNIVERSAL`) with no witness
     resolving at the tip (a `test_` name defined there, or a resolving `path:line`; U). No finding refuses: it returns one
-    wording-ledger row per finding, `path`, `line`, `class` and `rule` tab-separated (a manifest field's `line` is the
-    field's name), which `texts.generate` writes to the package as `wording-ledger.tsv`."""
+    wording-ledger row per finding, `path`, `line`, `class` and `rule` tab-separated, which `texts.generate` writes to the
+    package as `wording-ledger.tsv`. For a finding in a manifest field that `manifest.fields` names, `line` is n, the
+    number of the committed manifest's line that holds the field's value whole (that line, read alone as TOML, or as one
+    element of an array, yields the value under its key), or, only where the value spans more than one line, the
+    field's name: `[unit].<key>`, `[basis].<key>`, `[substance].<key>`, `[[basis.cites]][<i>].what`,
+    `[records].not_carried[<i>].why` or `[[decisions]][<i>].disposition`, where `<i>` is the entry's 0-based position
+    in its array. A comment line's or a register line's `line` is its line number."""
     from .manifest import DOUBLE_QUOTED, NARRATION, PATH_LINE, QUOTED, SHA_SHAPE, UNIVERSAL
     from .texts import mechanical
     from .facts import rulings
     exists, ruled, d = resolver(c), rulings(c), c.clone
     rel = f"{MANIFESTS}/{Path(c.m['_path']).name}"
-    units = [[((rel, name), text)] for name, text, *_ in fields(c.m)]
+    src = committed_manifest(c, rel) or ""          # the committed manifest, `bound`'s; the field and comment rows number it
+    at, seen = field_lines(src), {}
+    arrays = {"[[basis.cites]]": (("basis", "cites"), "what"), "[records].not_carried": (("records", "not_carried"), "why"),
+              "[[decisions]]": (("decisions",), "disposition")}
+
+    def place(name, value):
+        """A field's `line`, found by its table, key and entry position, never by its text (two entries may hold equal
+        text); where no one line holds the value, its name, with the entry's position for an array's entry."""
+        head = name.split(" ")[0]
+        if head in arrays:
+            seen[head] = i = seen.get(head, -1) + 1             # `fields` lists an array's entries in their order
+            path, form = arrays[head][0] + (i, arrays[head][1]), f"{head}[{i}].{arrays[head][1]}"
+        else:
+            table, _, key = head[1:].partition("].")
+            path, form = (table, key), head
+        n, v = at.get(path, (0, None))
+        return n if n and v == value else form
+    units = [[((rel, place(name, text)), text)] for name, text, *_ in fields(c.m)]
     block = []
-    for n, ln in enumerate((committed_manifest(c, rel) or "").split("\n") + [""], 1):
+    for n, ln in enumerate(src.split("\n") + [""], 1):
         if re.match(r"^\s*#", ln):
             block.append(((rel, n), re.sub(r"^\s*#+\s?", "", ln)))
         elif block:
@@ -488,6 +510,65 @@ def lint(c: Ctx) -> list:
             found += ["U"] if UNIVERSAL.search(masked) and not witnessed(s) else []
             rows += [f"{path}\t{line}\t{LEDGER_CLASS.get(r, 'narration')}\t{r}" for r in found]
     return rows
+
+
+def field_lines(text: str) -> dict:
+    """{path: (n, value)} for each value that line n of the manifest's text `text` holds whole: that line, read alone as
+    TOML under its `[table]` or `[[table]]` heading, or as one element of an array, yields the value. A path is the keys
+    and 0-based array positions that reach the value in the parsed manifest (`("decisions", 1, "disposition")`). A
+    value written over more than one line has no path here."""
+    import tomllib
+    key = r"""(?:[\w-]+|"[^"\n]*"|'[^'\n]*')(?:\s*\.\s*(?:[\w-]+|"[^"\n]*"|'[^'\n]*'))*"""
+
+    def leaves(x, p):
+        if isinstance(x, dict):
+            for k, y in x.items():
+                yield from leaves(y, p + (k,))
+        else:
+            yield p, x
+
+    def entries(d, p):                        # the array at `p` in a parsed prefix (`p` relative to the prefix's root)
+        for k in p:
+            d = d[k]
+        return len(d)
+    out, at, seen, ls, i = {}, (), {}, text.split("\n"), 0
+    while i < len(ls):
+        ln, i = ls[i], i + 1
+        h = re.match(rf"\s*(\[\[?)\s*({key})\s*\]\]?\s*(?:#.*)?$", ln)
+        if h:                                 # a [table] heading, or the next entry of a [[table]] array
+            t = next(leaves(tomllib.loads(h.group(2) + " = 0"), ()))[0]
+            if h.group(1) == "[[":
+                seen[t] = seen.get(t, -1) + 1
+            at = t + ((seen[t],) if h.group(1) == "[[" else ())
+            continue
+        if not re.match(rf"\s*{key}\s*=", ln):
+            continue
+        j = i                                 # the value ends on the first line that completes it as TOML
+        while True:
+            try:
+                parsed = tomllib.loads("\n".join(ls[i - 1:j]))
+                break
+            except tomllib.TOMLDecodeError:
+                if j == len(ls):
+                    return out
+                j += 1
+        for p, v in leaves(parsed, at):
+            if j == i:
+                out[p] = (i, v)
+            if not isinstance(v, list):
+                continue
+            done, spans = 0, False            # entries complete by the last line that closes the array as TOML
+            for L in range(i, j + 1):
+                try:
+                    now = len(v) if L == j else entries(tomllib.loads("\n".join(ls[i - 1:L]) + "\n]"), p[len(at):])
+                except (tomllib.TOMLDecodeError, KeyError, TypeError):
+                    spans = True              # an entry is open across this line
+                    continue
+                for e in range(done + spans, now):      # the open entry, if any, spans lines; the rest are whole on L
+                    out.update((q, (L, x)) for q, x in leaves(v[e], p + (e,)) if isinstance(v[e], dict))
+                done, spans = now, False
+        i = j
+    return out
 
 
 def base_records(c: Ctx) -> None:
