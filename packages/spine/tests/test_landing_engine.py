@@ -1802,13 +1802,13 @@ class LandingEngine(unittest.TestCase):
         is not one address, or when the clone is shallow or carries a graft file; no refusal names an address."""
         other = "other-bot@example.net"
 
-        def shallow():
+        def shallow():          # the boundary at the fixture's root commit: the file alone marks the clone shallow
             self.codex_history()
-            (self.clone / ".git/shallow").write_text(git(self.clone, "rev-parse", "HEAD~1") + "\n")
+            (self.clone / ".git/shallow").write_text(self.fx.base + "\n")
 
-        def graft():
+        def graft():            # a graft of the root commit onto no parent: the file alone, every ancestry as it was
             self.codex_history()
-            put(self.clone, ".git/info/grafts", git(self.clone, "rev-parse", "HEAD") + "\n")
+            put(self.clone, ".git/info/grafts", self.fx.base + "\n")
         cases = [("no Codex-Session commit", lambda: None, "main's Codex-Session commits carry 0 distinct co-author addresses"),
                  ("two addresses", lambda: self.codex_history(f"Codex <{CODEX_ADDR}>", f"Codex <{other}>"),
                   "main's Codex-Session commits carry 2 distinct co-author addresses, not one"),
@@ -1863,7 +1863,12 @@ class LandingEngine(unittest.TestCase):
         git(r, "checkout", "-q", "-b", "unit")
         commit(f"the unit's own\n\nCodex-Session: {CODEX_THREAD}\nCo-Authored-By: Codex <other-bot@example.net>\n".encode())
         self.assertEqual(texts.history_address(r, main), CODEX_ADDR)
-        bad = commit(f"not utf-8\n\nCodex-Session: {CODEX_THREAD}\nCo-Authored-By: Codex \xff <{CODEX_ADDR}>\n".encode("latin-1"))
+        # `git commit` re-encodes a message that is not UTF-8, so the object is written raw, on main's tree, after main
+        raw = (f"tree {git(r, 'rev-parse', main + '^{tree}')}\nparent {main}\n"
+               "author Fixture <fixture@example.edu> 1760000000 +0000\ncommitter Fixture <fixture@example.edu> 1760000000 +0000\n"
+               f"\nnot utf-8\n\nCodex-Session: {CODEX_THREAD}\nCo-Authored-By: Codex \xff <{CODEX_ADDR}>\n").encode("latin-1")
+        bad = subprocess.run(["git", "-C", str(r), "hash-object", "-w", "-t", "commit", "--stdin"], input=raw,
+                             capture_output=True, check=True, env=ENV).stdout.decode().strip()
         nowhere = Path(tempfile.mkdtemp(dir=self.tmp))
         for row, args, want in (("an unreadable head", (r, "0" * 40), "main's head is not a commit in this clone"),
                                 ("no head", (r, ""), "main's head is not a commit in this clone"),
