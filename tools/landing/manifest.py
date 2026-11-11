@@ -19,6 +19,13 @@ HEX40 = re.compile(r"^[0-9a-f]{40}$")
 UNIT_ID = re.compile(r"^[A-Z0-9]+(?:-[A-Z0-9]+)*$")
 CO_AUTHOR = re.compile(r"^[A-Z][A-Za-z]*(?: [A-Z][A-Za-z]*)* \d+(?:\.\d+)*$")
 SESSION = re.compile(r"^https://claude\.ai/code/session_[A-Za-z0-9_]+$")
+#: The hand that lands a manifest, `[basis].hand`: `claude` (also when absent, with SESSION and CO_AUTHOR above) or
+#: `codex`, whose session is a Codex thread identifier, `codex://threads/<lowercase uuid>` or the bare uuid, matched
+#: whole (`fullmatch`), and whose co-author is exactly `Codex`. A Codex trailer's address is never typed: the texts
+#: read it from main's history (`texts.codex_address`).
+HANDS = ("claude", "codex")
+CODEX_SESSION = re.compile(r"(?:codex://threads/)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+CODEX_CO_AUTHOR = "Codex"
 STRATEGIES = {"register-append", "regenerate-map", "always-anchor", "line-for-line",
               "function-block", "contract", "migration-rekey", "bespoke"}
 MODES = {"always-anchor": {"literal", "delta", "unmoved"}, "contract": {"clean", "lines", "rebind"}}
@@ -120,14 +127,24 @@ def load(path, text=None) -> dict:
     if "quote" in b:            # ruling 241 (exchange/RULINGS_2026-10-11.md:29): a ruling is cited, never its text typed
         refuse("[basis].quote is retired: a founder basis names its ruling by number and file:line, and says what it "
                "decides in the engine's own words as [basis].statement, never the ruling's text (ruling 241)")
+    h = b.get("hand", "claude")
+    if not isinstance(h, str) or h not in HANDS:
+        refuse(f"[basis].hand is neither claude nor codex: {h!r}")
     need = ("date", "ruling", "cite", "statement") if b["kind"] == "founder" else ()
     for k in need + ("session", "co_author"):
         if not b.get(k):
             refuse(f"[basis].{k} is missing")
-    if not CO_AUTHOR.match(b["co_author"]):
-        refuse(f"[basis].co_author is not a name and a version, as the trailer admits: {b['co_author']!r}")
-    if not SESSION.match(b["session"]):
-        refuse(f"[basis].session is not a session URL: {b['session']!r}")
+    if h == "codex":
+        if b["co_author"] != CODEX_CO_AUTHOR:
+            refuse(f"[basis].co_author of a Codex manifest is not Codex: {b['co_author']!r}")
+        if not isinstance(b["session"], str) or not CODEX_SESSION.fullmatch(b["session"]):
+            refuse("[basis].session of a Codex manifest is not a Codex thread identifier (codex://threads/<lowercase "
+                   f"uuid>, or the bare uuid): {b['session']!r}")
+    else:
+        if not CO_AUTHOR.match(b["co_author"]):
+            refuse(f"[basis].co_author is not a name and a version, as the trailer admits: {b['co_author']!r}")
+        if not SESSION.match(b["session"]):
+            refuse(f"[basis].session is not a session URL: {b['session']!r}")
     if "signers" in b:          # ruling 279's letter: the signing door is ruling 13's checker, and the code lane two reports
         refuse("[basis].signers is retired: the signing door is the basis's checker, and the code lane holds two "
                "reports, the final maker's and the signing door's (ruling 279)")
@@ -156,6 +173,11 @@ def load(path, text=None) -> dict:
         if WALLED.search(p):
             refuse(f"a walled path in the manifest: {p}")
     return m
+
+
+def hand(m) -> str:
+    """The hand that lands the manifest: `[basis].hand`, `claude` when absent (`load` admits only HANDS)."""
+    return m["basis"].get("hand", "claude")
 
 
 def digest(m) -> str:

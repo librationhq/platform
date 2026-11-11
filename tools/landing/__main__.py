@@ -60,6 +60,8 @@ def prepare(c) -> None:
         if len(lines) < n or not lines[n - 1].startswith(want):
             refuse(f"{f}:{n} does not open {want!r} (rule 36)")
     c.facts["entry"] = facts.register_number(c)
+    if manifest.hand(c.m) == "codex":       # a Codex message's co-author is read from main's history before any pass
+        texts.codex_address(c)
 
 
 def basis_reads(c, w, msg_path, records=False) -> None:
@@ -91,9 +93,10 @@ def one_pass(c, w, out: Path) -> dict:
     ph["banner-wrapped.txt"] = info["wrapped"]          # the wrapped bytes enter the PACKAGE digest
     size = carry.diff_bytes(w)
     capline = carry.size_line(size, lane, 1, code=lane["code"])     # the code PR: over the threshold refuses
-    # door 7004's A2: the message is guarded as every carried file is, the attribution address set aside, before it is
+    # door 7004's A2: the message is guarded as every carried file is, `_COMMIT_TRAILER`'s addresses set aside (and, for a
+    # Codex manifest, its last line when that is the co-author line this pass wrote, `texts.guarded`), before it is
     # written; joining a wrapped heading can make a shape the guard never saw in the carried file
-    carry.guard(c, w, [], {"land-msg.txt": real["land-msg.txt"]})
+    carry.guard(c, w, [], {"land-msg.txt": texts.guarded(c, real["land-msg.txt"])})
     out.mkdir(parents=True, exist_ok=True)
     (out / "land-msg.txt").write_text(real["land-msg.txt"], encoding="utf-8")
     basis_reads(c, w, out / "land-msg.txt")
@@ -229,7 +232,7 @@ def records(c, k: int) -> int:
             size = carry.diff_bytes(ww)
             capline = carry.size_line(size, lane, len(lane["parts"][k - 1]))
             t = {"log-entry.txt": ent, "land-msg.txt": texts.records_message(c, lane, k, capline)}
-            carry.guard(c, ww, [], {"land-msg.txt": t["land-msg.txt"]})      # door 7004's A2, as `one_pass` guards
+            carry.guard(c, ww, [], {"land-msg.txt": texts.guarded(c, t["land-msg.txt"])})      # door 7004's A2, as `one_pass` guards
             out.mkdir(parents=True, exist_ok=True)
             for name, v in t.items():
                 (out / name).write_text(v, encoding="utf-8")
@@ -315,7 +318,7 @@ def joint(cs, limit: int) -> int:
             capline = (f"its diff, measured as the CI door measures it, is {landing.fmt(size)} bytes, against the joint part's "
                        f"{landing.fmt(limit)}-byte limit (the CI door's cap is {landing.fmt(cap)}), under it")
             t = {"log-entry.txt": ent, "land-msg.txt": texts.joint_message(part, readmes, capline)}
-            carry.guard(c0, ww, [], {"land-msg.txt": t["land-msg.txt"]})      # as `records` guards
+            carry.guard(c0, ww, [], {"land-msg.txt": texts.guarded(c0, t["land-msg.txt"])})      # as `records` guards
             out.mkdir(parents=True, exist_ok=True)
             for name, v in t.items():
                 (out / name).write_text(v, encoding="utf-8")
