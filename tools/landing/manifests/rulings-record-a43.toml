@@ -29,7 +29,7 @@ what = "the road a rulings file takes to the repository, alone and before any la
 [records]
 door_tag = "RULINGS-RECORD-A43"
 globs = ["exchange/session-2026-10-11-claude/*-RULINGS-RECORD-A43-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-A43-recut-r2-8178-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-A43-recut-r3-8180-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-A43-7103-report.md", sha256 = "624590c6f43c824748abb50a060daf2f318891dd362aaad493cd2c0c71814eff"},
   {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-A43-ordinary-7135.md", sha256 = "41764e2ee0ecd6849ebc1486d4cea706a025799105153091be902340ae29d3e6", last = "REFUSED"},
@@ -38,6 +38,7 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-A43-bypass-r2-7155.md", sha256 = "a8c83ab4be9bc9a226b4a7419d2479c7251ac58e8495925017f5c8add8d47edd", last = "REFUSED"},
   {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-A43-ordinary-r3-7182.md", sha256 = "a8a0b75786fa1a354b79d682ae71279296f1c21e29cf7bb42daea48b623dd887", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-A43-bypass-r3-7183.md", sha256 = "14b7fb8f3de96753953bad6111e9abc97b6bae86a5dc8dfe50713b82d9439b80", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-A43-recut-r2-8178-report.md", sha256 = "1bd432aad95d3947aa845d98d54b1c14b242b251b5f0364171f3b088a4d8c3ca"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-A43-7112-report.md", why = "the person-data guard refuses a line of its own as a digest claim, so the hand keeps it back"},
