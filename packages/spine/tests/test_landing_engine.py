@@ -4323,6 +4323,15 @@ class LandingEngine(unittest.TestCase):
         self.variant_bytes(rel, lambda b: b.rstrip(b"\n"))
         self.passes("dry")
 
+    def test_the_dry_admits_a_fix_plan_on_main_holding_a_byte_that_is_not_utf8(self):
+        """Main's fix_plan.md holding a byte that is not UTF-8, which the unit does not touch: the dry admits it."""
+        self.carry_setup()
+        (self.clone / "fix_plan.md").write_bytes(self.blob("HEAD:fix_plan.md") + b"- [ ] a line main holds \xff\n")
+        git(self.clone, "add", "-A")
+        git(self.clone, "commit", "-q", "-m", "main moves")
+        git(self.clone, "push", "-q", str(self.root / "remote.git"), "main")
+        self.passes("dry")
+
 
 NEXT = "2026-10-15"                   # the fixture's day after TODAY: one main, the date moved
 

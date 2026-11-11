@@ -17,7 +17,7 @@ import re
 import unicodedata
 from pathlib import Path
 
-from . import WALLED, fmt, git, last_line, listing, plural, read_file, refuse, sha256, tree_attr
+from . import WALLED, encode, fmt, git, last_line, listing, plural, read_file, refuse, sha256, tree_attr
 from .manifest import digest
 
 CAP_FILE, CAP_NAME, PREFIXES = "tools/door.py", "MAX_DIFF_BYTES", "MANIFEST_PREFIXES"
@@ -243,7 +243,7 @@ def diff_bytes(w) -> int:
     rename detection, the bytes counted whole): the tree against HEAD is exactly the PR's `base...head`."""
     ex = [f":(exclude){p}" for p in tree_attr(w, CAP_FILE, PREFIXES)]
     git(w, "add", "-A", "-N", "--", ".")
-    return len(git(w, "diff", "-M", "HEAD", "--", ".", *ex).encode())
+    return len(encode(git(w, "diff", "-M", "HEAD", "--", ".", *ex)))      # the diff's bytes, as `run` read them
 
 
 # ---- the READMEs: generated from the carried files ------------------------------------------------
