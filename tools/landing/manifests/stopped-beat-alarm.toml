@@ -93,9 +93,30 @@ what = "the screen over its prose and messages"
 [records]
 door_tag = "STOPPED-BEAT-ALARM"
 globs = ["exchange/session-2026-10-11-claude/*-STOPPED-BEAT-ALARM-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-STOPPED-BEAT-ALARM-recut-8124-report.md", sha256 = "at-dry" }
-lane = []
-not_carried = []
+final_maker = { path = "exchange/session-2026-10-11-claude/M-STOPPED-BEAT-ALARM-prep-8164-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/M-STOPPED-BEAT-ALARM-7198-report.md", sha256 = "09eb0ca2c950af4b0a5809ef30d8e4f03963ee9cd7bd3ce9bc0370cf52f218cb"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-STOPPED-BEAT-ALARM-precheck-r2-7273.md", sha256 = "c91d3b6a29a46e55b4a3d1a48a4a89266358e5c85b915b3172bb14fda630364a", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-STOPPED-BEAT-ALARM-precheck-r3-7289.md", sha256 = "5398a4512cbf72df0febd2fd62c0b92e9ece3c7ad2ed91e539d3e239a5eab2f1", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-STOPPED-BEAT-ALARM-bypass-8005.md", sha256 = "b19a6bd35e0e454f6a29f9aebba7667cd4c77d176173577e55fbdbfc2478ab91", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-STOPPED-BEAT-ALARM-ordinary-8004.md", sha256 = "66b34353f8315f71988f2523394ac24ef74dcb22021629446b2a25128dd59d09", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-STOPPED-BEAT-ALARM-ordinary-r2-8016.md", sha256 = "733c9275a936ab29f9230d79de82ffbd40d9da0c8b29957f6fe415b109dc1740", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/M-STOPPED-BEAT-ALARM-8059-report.md", sha256 = "3cd45584c3dda8318954d6cef6c637e246dca4269b493b35d5183082d86a9816"},
+  {path = "exchange/session-2026-10-11-claude/M-STOPPED-BEAT-ALARM-recut-8124-report.md", sha256 = "672bcf549726da5d7482946451b13d6d4d3ff10800a956aa77a0dcdce9137020"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-STOPPED-BEAT-ALARM-precheck-r4-8132.md", sha256 = "32aaab0d7a4ef5ba8ec427842781f03baa548707b857bb282099f2b17c16317b", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-STOPPED-BEAT-ALARM-ordinary-r3-8156.md", sha256 = "81487fdf008297ce81199a799f4d02f120122dbc2a54817cad8101bf4ba1901a", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-STOPPED-BEAT-ALARM-bypass-r3-8157.md", sha256 = "f7b65ec1417b4c05b5ba2c288ff29379937c5ca99cedab849ffbd4b51dc358ec", last = "SAFE"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/M-STOPPED-BEAT-ALARM-7208-report.md", why = "the person-data guard refuses a line of its own as a digest claim, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-STOPPED-BEAT-ALARM-precheck-7233.md", why = "it has screen matches, a home location written with a leading tilde, and a string the guard objects to"},
+  {path = "exchange/session-2026-10-11-claude/M-STOPPED-BEAT-ALARM-7244-report.md", why = "the person-data guard refuses a line of its own as a digest claim, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-STOPPED-BEAT-ALARM-7251-report.md", why = "the person-data guard refuses a line of its own as a digest claim, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-STOPPED-BEAT-ALARM-7286-report.md", why = "the person-data guard refuses a line of its own as a digest claim, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-STOPPED-BEAT-ALARM-bypass-r2-8017.md", why = "the person-data guard reads one of its strings as a telephone number, so it stays out"},
+  {path = "exchange/session-2026-10-11-claude/M-STOPPED-BEAT-ALARM-8027-report.md", why = "the person-data guard reads one of its strings as a telephone number, so it stays out"},
+  {path = "exchange/session-2026-10-11-claude/INV-STOPPED-BEAT-ALARM-8119.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+]
 
 [substance]
 what_it_is = '''
