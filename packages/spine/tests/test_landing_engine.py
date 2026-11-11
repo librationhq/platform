@@ -213,6 +213,16 @@ def guard_spy(flag):
 MAINS_RECORDS_STATEMENT = "the code pull request takes two reports, and every other report follows in a records pull request"
 #: The fixture basis's statement, in its own words: the Landing-Basis carries it, and never the ruling line's words.
 STATEMENT = "the fixture is kept as its own ruling decides"
+#: A Codex landing's fictional thread and co-author address: the fixture's main carries them in commits that end with
+#: `Codex-Session:` and `Co-Authored-By:`, and the engine reads the address from there. Main's pii.py returns nothing
+#: for either (`test_a_codex_manifest_lands_with_its_session_and_the_co_author_mains_history_carries`).
+CODEX_THREAD = "codex://threads/00000000-0000-4000-8000-000000000001"
+CODEX_ADDR = "codex-bot@example.net"
+CODEX_LINE = f"Co-Authored-By: Codex <{CODEX_ADDR}>"
+#: Appended to the fixture tree's own packages/spine/pii.py (the engine imports the tree's guard by path): that guard then
+#: reads the Codex address's domain as person data, so a test can show which bytes of a Codex landing the guards read.
+STRICT_PII = ("\n\n_fictional_only = non_fictional_pii\n\n\ndef non_fictional_pii(text):\n"
+              "    return sorted(set(_fictional_only(text)) | ({'email'} if '@example.net' in text.lower() else set()))\n")
 
 
 class Fixture:
@@ -1757,6 +1767,212 @@ class LandingEngine(unittest.TestCase):
                 with self.assertRaisesRegex(landing.Refused, re.escape(want)):
                     manifest.load(self.write_manifest())
         self.m = keep
+
+    # ---- the hand that lands: [basis].hand; a Codex co-author read from main's own history --------------------------
+    def codex(self):
+        self.m["basis"].update(hand="codex", session=CODEX_THREAD, co_author="Codex")
+
+    def codex_history(self, *values):
+        """main gains one commit per Co-Authored-By value (one with the fixture's address when none is given), each
+        ending `Codex-Session:` and `Co-Authored-By:`."""
+        for i, v in enumerate(values or (f"Codex <{CODEX_ADDR}>",)):
+            self.main_moves(f"codex/{i}.txt", f"{i}\n", msg=f"a fictional codex unit {i}\n\nCodex-Session: {CODEX_THREAD}\n"
+                                                         f"Co-Authored-By: {v}")
+
+    @staticmethod
+    def final_paragraph(msg):
+        return msg.rstrip("\n").split("\n\n")[-1].split("\n")
+
+    def test_the_hand_is_claude_or_codex_and_a_codex_manifest_has_codex_shapes(self):
+        """`[basis].hand` admits exactly `claude` and `codex`; a Codex manifest admits a Codex thread identifier and the
+        co-author `Codex` only; a manifest that names no hand, or `claude`, meets the Claude shapes as before."""
+        uuid = CODEX_THREAD.removeprefix("codex://threads/")
+        hand_no = "[basis].hand is neither claude nor codex"
+        sess_no = "[basis].session of a Codex manifest is not a Codex thread identifier"
+        co_no = "[basis].co_author of a Codex manifest is not Codex"
+        cases = [("a made-up hand", {"hand": "gpt"}, hand_no), ("a hand in capitals", {"hand": "Codex"}, hand_no),
+                 ("a number for a hand", {"hand": 1}, hand_no), ("a list for a hand", {"hand": ["codex"]}, hand_no),
+                 ("codex, a claude.ai session", {"hand": "codex", "co_author": "Codex"}, sess_no),
+                 ("codex, an agent id", {"hand": "codex", "co_author": "Codex", "session": "agent-7"}, sess_no),
+                 ("codex, capitals in the uuid", {"hand": "codex", "co_author": "Codex", "session": CODEX_THREAD.upper()},
+                  sess_no),
+                 ("codex, a line after the thread", {"hand": "codex", "co_author": "Codex", "session": CODEX_THREAD + "\n"},
+                  sess_no),
+                 ("codex, a model name", {"hand": "codex", "session": CODEX_THREAD, "co_author": "GPT-6 Astra"}, co_no),
+                 ("codex, Codex and a model name", {"hand": "codex", "session": CODEX_THREAD,
+                                                    "co_author": "Codex GPT-6 Astra"}, co_no),
+                 ("codex, Codex and a version", {"hand": "codex", "session": CODEX_THREAD, "co_author": "Codex 5.1"}, co_no),
+                 ("codex, Codex with an address", {"hand": "codex", "session": CODEX_THREAD,
+                                                   "co_author": "Codex <bot@example.org>"}, co_no),
+                 # guards: refusals the Claude shapes made before a hand existed, unchanged
+                 ("no hand, a Codex session", {"session": CODEX_THREAD}, "[basis].session is not a session URL"),
+                 ("claude, a Codex session", {"hand": "claude", "session": CODEX_THREAD}, "[basis].session is not a session URL"),
+                 ("no hand, co-author Codex", {"co_author": "Codex"}, "[basis].co_author is not a name and a version")]
+        keep = self.m
+        for row, basis, want in cases:
+            with self.subTest(row=row):
+                self.m = json.loads(json.dumps(keep))
+                self.m["basis"].update(basis)
+                with self.assertRaisesRegex(landing.Refused, re.escape(want)):
+                    manifest.load(self.write_manifest())
+        for row, basis in (("codex, a thread", {"hand": "codex", "co_author": "Codex", "session": CODEX_THREAD}),
+                           ("codex, a bare uuid", {"hand": "codex", "co_author": "Codex", "session": uuid}),
+                           ("claude, named", {"hand": "claude"})):
+            with self.subTest(row=row):
+                self.m = json.loads(json.dumps(keep))
+                self.m["basis"].update(basis)
+                self.assertEqual(manifest.hand(manifest.load(self.write_manifest())), basis.get("hand"))
+        self.m = keep
+
+    def test_a_codex_manifest_lands_with_its_session_and_the_co_author_mains_history_carries(self):
+        """On a main whose Codex-Session commits carry one address, a Codex manifest passes check and dry, and its message
+        ends, in one unbroken final paragraph, with the Landing-Basis, `Codex-Session: <its thread>` and
+        `Co-Authored-By: Codex <that address>`, in the code lane and the records lane; on the same main a Claude
+        manifest's message carries its own session and the table's address and no Codex trailer."""
+        self.assertEqual(carry.tree_pii(REPO)(f"{CODEX_THREAD} {CODEX_LINE}"), [])      # fictional to main's own guard
+        self.codex_history()
+        self.passes("dry")
+        claude_msg = (self.root / "out/land-msg.txt").read_text()
+        self.codex()
+        self.passes("check")
+        with mock.patch.object(texts, "generate", wraps=texts.generate) as generated:
+            self.passes("dry")
+        c, f, lane = generated.call_args_list[0].args
+        msg = (self.root / "out/land-msg.txt").read_text()
+        records = texts.records_message(c, lane, 1, carry.size_line(1000, lane, 1))
+        for text in (msg, records):
+            last = self.final_paragraph(text)
+            self.assertTrue(last[-3].startswith("Landing-Basis: "), last)
+            self.assertEqual(last[-2:], [f"Codex-Session: {CODEX_THREAD}", CODEX_LINE])
+            self.assertNotIn("Claude-Session", text)
+            self.assertNotIn("landing-bot@example.org", text)
+        self.assertEqual(self.final_paragraph(claude_msg)[-2:], ["Claude-Session: https://claude.ai/code/session_fixture",
+                                                                 "Co-Authored-By: Claude Fable 5.1 <landing-bot@example.org>"])
+        self.assertNotIn("Codex-Session", claude_msg)
+        self.assertNotIn(CODEX_ADDR, claude_msg)
+
+    def test_a_claude_manifest_never_reads_history_for_a_co_author(self):
+        """With the history read replaced by one that raises, a Claude manifest's check and dry pass and print the same
+        lines, and write the same message."""
+        self.codex_history()
+        want = [self.passes("check"), self.passes("dry"), (self.root / "out/land-msg.txt").read_text()]
+        with mock.patch.object(texts, "history_address", side_effect=AssertionError("history read for a Claude manifest")):
+            got = [self.passes("check"), self.passes("dry"), (self.root / "out/land-msg.txt").read_text()]
+        self.assertEqual(got, want)
+
+    def test_the_codex_co_author_is_one_address_in_mains_history_or_check_refuses_naming_none(self):
+        """check refuses a Codex manifest, exit 1, when main's Codex-Session commits carry no address, two, a value that
+        is not one address, or when the clone is shallow or carries a graft file; no refusal names an address."""
+        other = "other-bot@example.net"
+
+        def shallow():
+            self.codex_history()
+            (self.clone / ".git/shallow").write_text(git(self.clone, "rev-parse", "HEAD~1") + "\n")
+
+        def graft():
+            self.codex_history()
+            put(self.clone, ".git/info/grafts", git(self.clone, "rev-parse", "HEAD") + "\n")
+        cases = [("no Codex-Session commit", lambda: None, "main's Codex-Session commits carry 0 distinct co-author addresses"),
+                 ("two addresses", lambda: self.codex_history(f"Codex <{CODEX_ADDR}>", f"Codex <{other}>"),
+                  "main's Codex-Session commits carry 2 distinct co-author addresses, not one"),
+                 ("two angle spans", lambda: self.codex_history(f"Codex <{CODEX_ADDR}> <{other}>"),
+                  "main's history holds 1 Co-Authored-By value on Codex-Session commits that is not one <address>; "
+                  "0 distinct addresses read beside it"),
+                 ("an empty span beside a good one", lambda: self.codex_history(f"Codex <{CODEX_ADDR}>", "Codex <>"),
+                  "that is not one <address>; 1 distinct address read beside it"),
+                 ("a control character", lambda: self.codex_history(f"Codex\x1b <{CODEX_ADDR}>"),
+                  "that is not one <address>"),
+                 ("a shallow clone", shallow, "this clone is shallow; 0 distinct addresses read"),
+                 ("a graft file", graft, "this clone carries a graft file; 0 distinct addresses read")]
+        for row, plant, want in cases:
+            with self.subTest(row=row):
+                self.setUp()
+                self.codex()
+                plant()
+                line = self.refuses("check", want)
+                self.assertNotIn(CODEX_ADDR, line)
+                self.assertNotIn(other, line)
+
+    def test_a_replace_ref_does_not_change_the_codex_co_author(self):
+        """A replace ref that git itself honours, standing a commit with another address in for main's Codex-Session
+        commit, leaves the derived address as committed."""
+        self.codex_history()
+        a = git(self.clone, "rev-parse", "HEAD")
+        b = git(self.clone, "commit-tree", f"{a}^{{tree}}", "-p", f"{a}^", "-m",
+                f"a stand-in\n\nCodex-Session: {CODEX_THREAD}\nCo-Authored-By: Codex <other-bot@example.net>")
+        git(self.clone, "replace", a, b)
+        self.assertIn("other-bot@example.net", git(self.clone, "log", "-1", "--format=%B", a))     # git honours it
+        self.codex()
+        self.passes("dry")
+        self.assertEqual(self.final_paragraph((self.root / "out/land-msg.txt").read_text())[-1], CODEX_LINE)
+
+    def test_history_is_read_at_mains_head_only_and_a_refusal_there_names_no_value(self):
+        """`texts.history_address` on repositories the test builds: a unit's own commit beside main is never read, keys
+        are read as git parses them, whatever their case; an unreadable head, a directory that is no repository, and a
+        trailer that is not UTF-8 refuse, naming no address."""
+        r = Path(tempfile.mkdtemp(dir=self.tmp)) / "h"
+        git(self.tmp, "init", "-q", "-b", "main", str(r))
+        n = iter(range(100))
+
+        def commit(msg: bytes):
+            put(r, "f.txt", f"{next(n)}\n")
+            (r.parent / "msg").write_bytes(msg)
+            git(r, "add", "f.txt")
+            git(r, "commit", "-q", "-F", str(r.parent / "msg"))
+            return git(r, "rev-parse", "HEAD")
+        commit(b"a claude unit\n\nCo-Authored-By: Someone 1.0 <someone@example.org>\n")
+        commit(f"a codex unit\n\nCodex-Session: {CODEX_THREAD}\nCo-Authored-By: Codex <{CODEX_ADDR}>\n".encode())
+        main = commit(f"another\n\ncodex-session: {CODEX_THREAD}\nco-authored-by: Codex <{CODEX_ADDR}>\n".encode())
+        git(r, "checkout", "-q", "-b", "unit")
+        commit(f"the unit's own\n\nCodex-Session: {CODEX_THREAD}\nCo-Authored-By: Codex <other-bot@example.net>\n".encode())
+        self.assertEqual(texts.history_address(r, main), CODEX_ADDR)
+        bad = commit(f"not utf-8\n\nCodex-Session: {CODEX_THREAD}\nCo-Authored-By: Codex \xff <{CODEX_ADDR}>\n".encode("latin-1"))
+        nowhere = Path(tempfile.mkdtemp(dir=self.tmp))
+        for row, args, want in (("an unreadable head", (r, "0" * 40), "main's head is not a commit in this clone"),
+                                ("no head", (r, ""), "main's head is not a commit in this clone"),
+                                ("no repository", (nowhere, main), "`git rev-parse` exited 128"),
+                                ("a trailer that is not UTF-8", (r, bad), "a commit's trailers are not UTF-8")):
+            with self.subTest(row=row):
+                with self.assertRaises(landing.Refused) as got:
+                    texts.history_address(*args)
+                self.assertIn(want, str(got.exception))
+                self.assertNotIn("example.net", str(got.exception))
+                self.assertIn("0 distinct addresses read", str(got.exception))
+
+    def test_the_message_guard_sets_aside_only_the_co_author_line_this_pass_wrote(self):
+        """With the tree's own guard reading the Codex address's domain as person data, a Codex manifest's dry passes:
+        the guard reads its message without the last line, the co-author line this pass wrote. The address in a
+        substance sentence (as written or in capitals), in a second co-author line, in a co-author line that is not
+        the last, or in a carried report refuses."""
+        self.main_moves("packages/spine/pii.py", (self.clone / "packages/spine/pii.py").read_text() + STRICT_PII,
+                        msg="the fixture's guard reads the Codex domain as person data")
+        self.codex_history()
+        self.codex()
+        self.assertEqual(carry.tree_pii(self.clone)(CODEX_LINE), ["email"])
+        self.passes("dry")
+        real = texts.trailers
+        keep = json.loads(json.dumps(self.m))
+        twice = lambda c, f, records=False: real(c, f, records).replace(CODEX_LINE, CODEX_LINE + "\n" + CODEX_LINE)
+        swapped = lambda c, f, records=False: "\n".join(real(c, f, records).rstrip("\n").split("\n")[i] for i in (0, 2, 1)) + "\n"
+        for row, revert, patch in (("in a substance sentence", f"the fold, and {CODEX_ADDR}", None),
+                                   ("in capitals in a substance sentence", f"the fold, and {CODEX_ADDR.upper()}", None),
+                                   ("in a second co-author line", None, twice),
+                                   ("in a co-author line that is not the last", None, swapped)):
+            with self.subTest(row=row):
+                self.m = json.loads(json.dumps(keep))
+                if revert:
+                    self.m["substance"]["revert"] = revert
+                with contextlib.ExitStack() as st:
+                    if patch:
+                        st.enter_context(mock.patch.object(texts, "trailers", patch))
+                    line = self.refuses("dry", "the person-data guard returns ['email'] for land-msg.txt")
+                self.assertNotIn(CODEX_ADDR, line.lower())
+        self.m = keep
+        door = self.root / "hand/exchange/session/DOOR-FX1-a-r2-5001.md"
+        door.write_text(door.read_text().replace("A fixture advisory.", f"A fixture advisory quoting {CODEX_LINE}."))
+        self.pin_hand()
+        line = self.refuses("dry", "the person-data guard returns ['email'] for evidence/")
+        self.assertNotIn(CODEX_ADDR, line)
 
     def test_a_signing_door_that_never_read_the_package_refuses(self):
         self.setUp(src="dried")
@@ -3784,8 +4000,13 @@ class JointRecordsPart(unittest.TestCase):
     setUpClass, tearDownClass = classmethod(LandingEngine.setUpClass.__func__), classmethod(LandingEngine.tearDownClass.__func__)
     fresh_manifest, real_origin, real_origin_prs = LandingEngine.fresh_manifest, LandingEngine.real_origin, LandingEngine.real_origin_prs
 
-    def setUp(self):
+    def setUp(self, codex=False):
         LandingEngine.setUp(self)
+        if codex:   # Codex manifests, on a main whose Codex-Session commit carries the fixture's address and whose own
+            LandingEngine.codex(self)        # guard reads that address's domain as person data
+            put(self.clone, "codex/0.txt", "0\n")
+            put(self.clone, "packages/spine/pii.py", (self.clone / "packages/spine/pii.py").read_text() + STRICT_PII)
+            self.push(f"a fictional codex unit\n\nCodex-Session: {CODEX_THREAD}\nCo-Authored-By: Codex <{CODEX_ADDR}>")
         h = self.root / "hand" / "exchange/session"
         put(h, "DOOR-FX2-banner-5013.md", report("# DOOR 5013: the banner door on FX-2's package", "Read the package.", "SAFE"))
         put(h, "M-FX2-5012-round2-report.md", report("MAKER 5012, FX-2, round 2: the final cut", "Built it.", "Tip, not pushed: abc"))
@@ -3895,6 +4116,26 @@ class JointRecordsPart(unittest.TestCase):
         self.assertEqual(stated, carry.diff_bytes(self.clone))
         self.assertLessEqual(stated, carry.JOINT_LIMIT)
         self.assertFalse([x for x in por if x[3:].startswith("evidence/captures/")], "nothing under MANIFEST_PREFIXES")
+
+    def test_a_codex_units_records_part_and_a_joint_part_it_leads_end_with_its_codex_trailers(self):
+        """For Codex manifests on a main whose own guard reads the Codex address's domain as person data, `records`
+        stages FX-1's part 1 and `records --joint` a part FX-1 leads, each message ending with the Landing-Basis,
+        `Codex-Session: <its thread>` and `Co-Authored-By: Codex <the address main's history carries>`, with no
+        Claude trailer: the message guard of each reads every line but that last one."""
+        self.setUp(codex=True)
+        self.assertEqual(carry.tree_pii(self.clone)(CODEX_LINE), ["email"])
+        for cmd, ids, msg in ((("records", "--part", "1"), ("FX-1",), "records-1"), (("records", "--joint"), ("FX-1", "FX-2"),
+                                                                                   "records-joint")):
+            with self.subTest(form=msg):
+                git(self.clone, "reset", "-q", "--hard")
+                git(self.clone, "clean", "-qfd")
+                self.passes(*ids, cmd=cmd)
+                text = (self.root / "out" / msg / "land-msg.txt").read_text()
+                last = LandingEngine.final_paragraph(text)
+                self.assertTrue(last[-3].startswith("Landing-Basis: founder 2026-10-14 · ruling 279 "), last)
+                self.assertEqual(last[-2:], [f"Codex-Session: {CODEX_THREAD}", CODEX_LINE])
+                self.assertNotIn("Claude-Session", text)
+                self.assertNotIn("landing-bot@example.org", text)
 
     def test_a_manifest_or_report_off_its_landed_digest_or_pin_or_unlanded_refuses(self):
         """R2 (a wrong digest: the second manifest's, and a report's pin) and R4 (a report from no landed manifest)."""
