@@ -41,12 +41,6 @@ KNOWN LIMITS, stated so a reader does not infer more:
     worker wakes no one while a switch stands. Whether an alarm should ride a
     channel the send freeze does not govern is the founder's question, not
     this module's (ARCHITECTURE.md §8.1's kill-switch-state alarm is unbuilt).
-  * the alarm's `page.sent` and `page.delivery_attempted` seals are card-free
-    (`scope: system`). Measured: once folded, a card export of that campus verifies
-    RED at the verifier's coverage layer, as a campus with a delivered
-    fold-quarantine page already does at the base; a campus with nothing card-free
-    verifies GREEN. So the alarm adds that RED to any campus whose beats stop. The
-    seals stay; the cure is the proof-tenant-checkpoint unit's.
   * observer and worker dead together wake no one. So does an observer that has
     never run, and one whose run ended on its own and was not restarted.
   * the database unreachable: no mark, no page and no pass can be written;

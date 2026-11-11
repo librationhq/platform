@@ -254,12 +254,6 @@ Limits of the alarm, stated:
   no person. Whether an alarm should ride a channel the freeze does not govern is
   the founder's question (ARCHITECTURE.md §8.1's kill-switch-state alarm is
   unbuilt).
-- **The export.** The alarm's `page.sent` and `page.delivery_attempted` seals are
-  card-free. Measured: once folded, a card export of that campus verifies RED at
-  the coverage layer, in process and by the CLI; a campus with a delivered
-  fold-quarantine page verifies the same RED at the base, and one with nothing
-  card-free verifies GREEN. So the alarm adds that RED to a campus whose beats
-  stop, until the proof-tenant-checkpoint unit lands.
 - **Both dead.** An observer and a worker that are both dead wake no one. Nor does
   an observer that has never run, or one whose run ended on its own (which clears
   its deadline) and was not restarted. SIGTERM and SIGKILL clear nothing, so their
