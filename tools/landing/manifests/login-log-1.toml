@@ -17,7 +17,9 @@ base = "645ff234817c9727cf4f17340fcbe53f467df12e"
 rulings = "274 259 270 64 89 70 92 93 98 235 286 241"
 
 [deps]
-# no migration, no settings row; the sealed paths it moves are its own five.
+# no migration and no settings row. The sealed paths the unit moves, each admitted by name (tools/landing/checks.py and
+# merged.py compare them with the tip's and the staged sealed set):
+sealed_moves = [".github/workflows/ai-code-gates.yml", "3_Engineering.md", "Dockerfile", "evals/check_pins.py", "packages/spine/pyproject.toml"]
 
 [merge]
 mechanics = "merge"
