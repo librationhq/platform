@@ -3464,3 +3464,23 @@ The apply harness printed:
 - **Digest:** the next digest after the landing.
 
 *Landing note, generated at landing (ruling 286): the unit's entry, from the heading "40 (provisional, proof-tenant-checkpoint) · 2026-10-31" to this note, lands as entry 53.*
+
+## 34 (provisional, RP-1) · 2026-10-26 — journey 3's sentence is corrected for RP-1's threading, and the named replay re-binds journey 3 (maker 6645, stream C; rulings 64, 89, 123, 235 and 286; PR-187 (1))
+
+*Drafted on branch `claude/c-rp1-thread-6645`, cut from `7d9185ac`, under ruling 235 (`exchange/RULINGS_2026-10-11.md:5`). No line above this entry changes.*
+
+- **What changed:**
+  - `packages/spine/tests/test_journey_3_recipient_guided.py` (+10 −0), only in `f3fa19144`: ten lines of words inside the module docstring, following the bullet on the reply path and a real wire (`:105-107` at `7d9185ac`), whose own sentence stays. No code, fixture or assertion changes.
+  - `tools/stranger_sources.json` (+1 −1), in this entry's commit: journey 3's digest `0d02dd2609c9acc9185d8ba4a409ddfad44846664c9211720cb0ed474924f1ef` → `e52014cab1bc350c05ebbc2342bdb12924cfe8a52a6cb6d355d5baa2fcd7e22b`, the sha256 of that file at `f3fa19144`.
+  - Unmoved: the remaining 13 digests, `reviewed_base` (`ac26388c7d8173a6d0942dbbfb351a58ace913b3`) and all six `required_ids`.
+- **Why:** after RP-1's build (`ccd893169`: `packages/spine/reply_thread.py`, and seven added lines inside `sms_inbound` in `packages/spine/api/app.py`), an inbound SMS whose body is neither a consent word nor INFO can be filed with SMS deliveries named in its sealed provenance, each accepted to an endpoint byte-equal to its From less than the provisional 72 hours before its receipt. So journey 3's clause "nothing threads a recipient's reply to the notice" (`packages/spine/tests/test_journey_3_recipient_guided.py:105-106` at `7d9185ac`) no longer holds. PR-187 (1) (`exchange/PRESUMED_RULINGS.md:1908`) puts that file's correction in this same landing, as a separate commit that follows the build, and ruling 123 governs it. The same sentence's second clause, about the provider, is still true and is left as it was.
+- **Ruling 123** (`exchange/RULINGS_2026-09-30.md:15-19`), condition by condition:
+  1. Requirement: an ordinary door's signature over journey 3's new bytes (sha256 `e52014cab1bc350c05ebbc2342bdb12924cfe8a52a6cb6d355d5baa2fcd7e22b`). Its evidence: that signature, in the report of this unit's ordinary door.
+  2. Requirement: a written answer from a second door to the question at `exchange/RULINGS_2026-09-30.md:17`. Its evidence: that answer, in that door's report on this unit.
+  3. Met: one bound file changed, and exactly one digest moved for it.
+  4. Met: at `f3fa19144`, before the contract was touched, `check_source()` raised the exception class `Refused`, which `packages/spine/tests/stranger_capture.py` defines, naming `packages/spine/tests/test_journey_3_recipient_guided.py`, at 2026-11-11T16:32:15Z by `date -u`, and `test_stranger` failed at that same commit; once the digest moved, `check_source()` returned cleanly.
+  5. Met: this entry, with the revert and the digest below.
+- **Permission guard:** none refused the edit that wrote the new digest (exit 0).
+- **Revert:** a reviewed reversal pull request takes back this unit whole, reconciled against main as it then stands: it removes `packages/spine/reply_thread.py` and `packages/spine/tests/test_reply_thread.py`, takes the unit's lines out of `sms_inbound` in `packages/spine/api/app.py`, takes journey 3's dated correction out of `packages/spine/tests/test_journey_3_recipient_guided.py` together with the digest `tools/stranger_sources.json` keeps for that file, and regenerates `ARCHITECTURE_MAP.md`; never one of those alone: without the build, the correction and the settings row are false; without the correction, the build leaves journey 3's old sentence false; without the digest, the replay contract refuses journey 3. Moving that digest back is itself a change under rulings 64 and 123 and carries what they require, the refusal before the move included. The setting is retired by a new appended row pointing back to PS-106, never by deletion. This entry, its landing note and every append-only line stay, with a later dated entry pointing back to this one. No reversal has been run on main.
+- **Left for the landing:** this entry's number alone, which the landing generates (ruling 286, `exchange/RULINGS_2026-10-14.md:31`); no landing step writes a sha, a verdict or a digest here.
+- **Digest:** the first digest written after this landing.
