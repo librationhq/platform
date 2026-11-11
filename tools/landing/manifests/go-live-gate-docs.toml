@@ -1,0 +1,107 @@
+# The manifest of GO-LIVE-GATE-DOCS, for the landing engine (tools/landing, ruling 278).
+#
+# It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
+# the head of [unit].branch on origin, which the engine checks by ls-remote.
+#
+# The save names: the tag, then for a door its vantage, then `-rN-` on a later read from that vantage, then the worker.
+# A door's save opens with DOOR-, a maker's with M- and an investigator's with INV-.
+#
+# The basis is unattended: the decision behind the unit is the orchestrator's, kept in its campaign log, not a
+# numbered ruling. [unit].rulings holds each ruling the unit's added words name.
+
+[unit]
+id = "GO-LIVE-GATE-DOCS"
+title = "the wire gate's done bar lists six items that must hold before real use, the Gate A runway and the activation sheet each point at it, and a witness holds the three"
+branch = "claude/go-live-gate-docs-8085"
+tip = "self"
+base = "51288eb0f6697747e0b863a98fdacf76293cf41c"
+rulings = "64 235 286 213"
+
+[deps]
+# ruling 282: the unit adds no migration and no settings row, and moves no sealed path, so it has no dependency to type.
+
+[merge]
+mechanics = "merge"
+
+# The register and the architecture map each have their own row. `clean_ok` admits both shapes, a clean merge and a
+# conflict, so each row reads the same whichever units land before this one, and the engine proves the result either way.
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+clean_ok = true
+
+[[merge.file]]
+path = "ARCHITECTURE_MAP.md"
+strategy = "regenerate-map"
+clean_ok = true
+
+[basis]
+kind = "unattended"
+gloss = "the decision behind this unit is the orchestrator's, made under the founder's standing directive and kept in its own campaign log, while the engine admits a founder basis only from a numbered ruling's heading in a rulings file"
+session = "https://claude.ai/code/session_01RY4PqPoUDwh1ZLNufXSH7K"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "instrument changes, the new test module among them"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 5
+opening = "**Ruling 235 — "
+what = "the maker writes the register entry on the unit's branch"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 31
+opening = "**286 — "
+what = "the entry's number in the register, generated when the unit is merged"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 500
+opening = "**Ruling 213 — "
+what = "the console reads, cited by the done bar's first item"
+
+[records]
+door_tag = "GO-LIVE-GATE-DOCS"
+globs = ["exchange/session-2026-10-11-claude/*-GO-LIVE-GATE-DOCS-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-GO-LIVE-GATE-DOCS-r3-8137-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/M-GO-LIVE-GATE-DOCS-8085-report.md", sha256 = "bd60ad4372ed07934f912d1f8dc42cbbd5e0bb0350802ebc96e2fa067b3ba8ce"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GO-LIVE-GATE-DOCS-ordinary-8110.md", sha256 = "444aa3175fffbc3390742ed0c6646be5c4c84fef3a8ac54ff3a4248f1603ee9d", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GO-LIVE-GATE-DOCS-ordinary-r2-8127.md", sha256 = "1393e9baf726bc5a3ac908cdba9b21ae9cf2ccdd18eaaf858a88b198c1f7e68b", last = "REFUSED"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/INV-GO-LIVE-GATE-DOCS-8082.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/INV-GO-LIVE-GATE-DOCS-8083.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GO-LIVE-GATE-DOCS-precheck-8095.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GO-LIVE-GATE-DOCS-bypass-8111.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-GO-LIVE-GATE-DOCS-r2-8115-report.md", why = "it writes locations in the campaign's private working folders with a leading tilde, so it is held for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GO-LIVE-GATE-DOCS-precheck-r2-8121.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GO-LIVE-GATE-DOCS-bypass-r2-8128.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+]
+
+[substance]
+what_it_is = '''
+The wire gate checklist's done bar, its fourth section, gains six unchecked items that must hold before real use: every console read behind an operator session, an end for a notice left `dispatching` past its expiry, a deflection render that a bare report id cannot seal, the provider signatures, the zero-width appeal on both its routes, and emergency handoffs on campuses that are not synthetic. The bar's opening sentence names them among what a real send needs, and one line names the commit their line numbers are of.
+The Gate A runway in `infra/README.md` and the activation sheet each gain one line pointing at that section, and the runway gains one line naming items 4a, 4c and 4d as what must be closed before the service answers on a host reachable from outside, unless that host is reachable only from a private network. A new test module holds the six items, the two pointing lines and the runway's line on those three items by their text, and the register of checker changes gains the unit's entry.
+'''
+what_it_does_not_do = '''
+- no product code, migration, setting or member-facing word moves, and no sealed path;
+- it builds or cures none of the six: each item stays unchecked, and the sentence after the bar on moving an item to checked is unchanged;
+- the test checks that the six are listed and that the two pointing lines and the runway's line on 4a, 4c and 4d stand; it does not check that any item is true or met, and it reads no tick;
+- neither pointing line lists or counts the items;
+- it decides nothing about going live, which stays the founder's act.
+'''
+checker_moves = '''
+- `packages/spine/tests/test_wire_gate_done_bar.py` is new, and no test is removed, skipped or loosened;
+- the architecture map's list of test modules gains its name, regenerated by `tools/archmap.py`;
+- the register of checker changes gains this unit's entry, whose number the engine writes when the unit is merged.
+'''
+merge_note = '''
+The register of checker changes has its own row, a register append, which holds whichever way the file merges, clean or through a conflict: the result is the other side's register, whole, with the unit's added lines after it, unchanged, no line dropped, and the landing note the merge generates numbers the entry; any other shape refuses. The architecture map has its own row, which holds whichever way the file merges: the map is regenerated by the tree's own `tools/archmap.py` from the merged tree, and each row the unit added must stand in the result. A conflict in any other file refuses.
+'''
+revert = "a reviewed reversal of the paths the register entry's revert line names, in the form the engine's generated reversal paragraph states; this field promises nothing about what a later merge has done in those paths"
