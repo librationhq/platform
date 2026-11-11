@@ -68,16 +68,20 @@ what = "the console reads, cited by the done bar's first item"
 [records]
 door_tag = "GO-LIVE-GATE-DOCS"
 globs = ["exchange/session-2026-10-11-claude/*-GO-LIVE-GATE-DOCS-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-GO-LIVE-GATE-DOCS-r2-8115-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-GO-LIVE-GATE-DOCS-r3-8137-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-GO-LIVE-GATE-DOCS-8085-report.md", sha256 = "bd60ad4372ed07934f912d1f8dc42cbbd5e0bb0350802ebc96e2fa067b3ba8ce"},
   {path = "exchange/session-2026-10-11-claude/DOOR-GO-LIVE-GATE-DOCS-ordinary-8110.md", sha256 = "444aa3175fffbc3390742ed0c6646be5c4c84fef3a8ac54ff3a4248f1603ee9d", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GO-LIVE-GATE-DOCS-ordinary-r2-8127.md", sha256 = "1393e9baf726bc5a3ac908cdba9b21ae9cf2ccdd18eaaf858a88b198c1f7e68b", last = "REFUSED"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/INV-GO-LIVE-GATE-DOCS-8082.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
   {path = "exchange/session-2026-10-11-claude/INV-GO-LIVE-GATE-DOCS-8083.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
   {path = "exchange/session-2026-10-11-claude/DOOR-GO-LIVE-GATE-DOCS-precheck-8095.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
   {path = "exchange/session-2026-10-11-claude/DOOR-GO-LIVE-GATE-DOCS-bypass-8111.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-GO-LIVE-GATE-DOCS-r2-8115-report.md", why = "it writes locations in the campaign's private working folders with a leading tilde, so it is held for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GO-LIVE-GATE-DOCS-precheck-r2-8121.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GO-LIVE-GATE-DOCS-bypass-r2-8128.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
 ]
 
 [substance]
