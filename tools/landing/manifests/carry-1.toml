@@ -28,7 +28,7 @@ kind = "founder"
 date = "2026-11-10"
 ruling = 331
 cite = "exchange/RULINGS_2026-11-10.md:69"
-statement = "a signing door's reading of a unit's package on one main is carried to a later main only by a proof the engine computes, and a landing that overlaps the unit is read again"
+statement = "a signing door's reading of a unit's package on one base holds on a later base only through a proof the engine computes, and a landing that overlaps the unit is read again"
 session = "https://claude.ai/code/session_01BemyGLTurcBMVsMK6kagpj"
 co_author = "Claude Opus 5.5"
 
@@ -36,7 +36,7 @@ co_author = "Claude Opus 5.5"
 file = "exchange/RULINGS_2026-11-10.md"
 line = 69
 opening = "## 331 · "
-what = "how a signature reaches a later main: the choice the carry verb implements"
+what = "how a signature read on one base reaches a later base"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-09-24.md"
