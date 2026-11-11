@@ -53,13 +53,13 @@ what = "the founder basis this landing declares for the pin and the section 22 r
 file = "exchange/RULINGS_2026-10-13.md"
 line = 7
 opening = "**259 — "
-what = "class 6: a security dependency pinned in the sealed files when a door demands it, disclosed in the landing"
+what = "class 6, the standing grant this unit's bcrypt pin uses"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-10-13.md"
 line = 33
 opening = "**270 — "
-what = "the allowlist of security dependencies, bcrypt among them"
+what = "the named list of libraries that bcrypt is drawn from"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-09-24.md"
@@ -71,7 +71,7 @@ what = "instrument changes: the section 22 seal's checker and the CI workflow"
 file = "exchange/RULINGS_2026-09-24.md"
 line = 989
 opening = "## 89 · "
-what = "instrument changes keep the bypass door"
+what = "instrument changes"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-09-24.md"
