@@ -1,0 +1,350 @@
+# The manifest of PG-1-RECUT, for the landing engine (tools/landing). The id, the tag and the glob spell the queue's
+# item, and the glob reads REC's top level only.
+#
+# It sits in the unit's own tree, so `tip = "self"`, and the hand passes `--tip <sha>`, the head of [unit].branch on origin.
+#
+# The lane names the reports whose carried bytes the ruling-241 screen, read at this unit's base, reads with no new run in
+# file mode, with no home or temporary path and a passing person-data guard. Each report under not_carried gives its own
+# reason. A report is kept back for what its bytes hold, never for its verdict.
+#
+# Items a report lists for the hand with no id the engine admits have no [[decisions]] row, and stand in the report.
+#
+# The law list. [unit].rulings holds each ruling the unit's added words name or cite whose line the engine reads as its
+# heading, and rulings 235, 286 and 241, under which its entry and screens were made. These stand in the added words and
+# cannot be listed: ruling 302, which exchange/RULINGS_2026-10-16.md heads in a form the engine's heading pattern omits,
+# and the presumed ruling PR-187(1), which no rulings file heads.
+#
+# The basis is `unattended`: see [basis].gloss.
+
+[unit]
+id = "PG-1-RECUT"
+title = "a page reaches the named on-call seat of a fictional campus through a wire the organ is given, and it holds under either send-freeze switch"
+branch = "claude/pg1-prep-7256"
+tip = "self"
+base = "2f2f1ef9f1f56589470fb041146738baefaf373d"
+rulings = "64 89 123 235 286 71 72 209 131 147 241"
+
+[deps]
+# nothing beyond the migration sequence, which the engine reads at the run. No settings_contiguous is typed:
+# that key states which rows the settings file holds at a landing's base, and this manifest states nothing of them.
+
+[merge]
+mechanics = "merge"
+
+# The register, the settings file and the map each have their own row. `clean_ok` admits both shapes, a clean merge and
+# a conflict, so each row reads the same whichever units land before this one, and the engine proves the result either way.
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+clean_ok = true
+
+[[merge.file]]
+path = "exchange/PROVISIONAL_SETTINGS.md"
+strategy = "register-append"
+clean_ok = true
+
+[[merge.file]]
+path = "ARCHITECTURE_MAP.md"
+strategy = "regenerate-map"
+clean_ok = true
+
+[[merge.file]]
+path = "tools/stranger_sources.json"
+strategy = "contract"
+mode = "lines"
+clean_ok = true
+
+[[merge.file]]
+path = "packages/spine/api/app.py"
+strategy = "line-for-line"
+
+[basis]
+kind = "unattended"
+gloss = "that a page waits out a send freeze was chosen for the founder by a stand-in while he was away, and the engine admits a founder basis only from a numbered ruling's heading in a rulings file"
+session = "https://claude.ai/code/session_01RY4PqMGdXLPUnMFHHEmPek"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "instrument changes, the pins and the bound files this unit moves among them"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 989
+opening = "## 89 · "
+what = "instrument changes"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 15
+opening = "## 123 · "
+what = "the re-binding of journey two and the living loop in the stranger sources"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 5
+opening = "**Ruling 235 — "
+what = "the maker writes the register entry on the unit's branch"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 31
+opening = "**286 — "
+what = "the entry's number in the register, generated when the unit is merged"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 390
+opening = "## 71 · "
+what = "named where the organ seals the wire's name"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 425
+opening = "## 72 · "
+what = "the provisional settings the organ reads, its settings row among them"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 490
+opening = "**Ruling 209 — "
+what = "which binds the setting to the fictional campus"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 69
+opening = "## 131 · "
+what = "named in the console design's row on the unknown outcome"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 174
+opening = "## 147 · "
+what = "named in the same row, on a sentence that stays a draft"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 29
+opening = "**Ruling 241 — "
+what = "the screen over its prose and messages"
+
+[records]
+door_tag = "PG-1-RECUT"
+globs = ["exchange/session-2026-10-11-claude/*-PG-1-RECUT-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-PG-1-RECUT-prep-r5-8058-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/DOOR-PG-1-RECUT-bypass-r4-6691.md", sha256 = "183f5876042d468d33fa04bbc6f7bdb9aa8f5ac46e16527f1068dbc297774d93", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-PG-1-RECUT-bypass-r5-7307.md", sha256 = "d44114fc4889258477b45f948a5d1fbf2492bf27fa5c2eeda30bbf7a1d0101d9", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/M-PG-1-RECUT-r6-7313-report.md", sha256 = "3d947c7da87b2f6d7f003f4ef404cb5bfd79ed862c0c1b150164ac8dcfbd5864"},
+  {path = "exchange/session-2026-10-11-claude/M-PG-1-RECUT-r6-7318-report.md", sha256 = "809fea40397d932099175126a460c50a0fa0f3ae57c37b52d1f5471a7919363f"},
+  {path = "exchange/session-2026-10-11-claude/M-PG-1-RECUT-r7-7329-report.md", sha256 = "86b6fd7079a11a7793c4cfb6693da387a1c69999da58279d6ff68779baa79276"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-PG-1-RECUT-ordinary-r7-7334.md", sha256 = "55e92debde144ac90d20f2837295cf20eb694f0652b045a358d9b2a8e1b13ddb", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-PG-1-RECUT-bypass-r7-7335.md", sha256 = "347fdb53c8ef0c1f7a1a6456a6c6b25de9de4f26f4ed2728f5c98da633966eb0", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-PG-1-RECUT-prep-7256-report.md", sha256 = "3f8855a7b980954f4a3d075fa665f6980b3ea86350b1bcf3ee0e906b740d1b7c"},
+  {path = "exchange/session-2026-10-11-claude/M-PG-1-RECUT-prep-8019-report.md", sha256 = "b1c2857a828ff55554e34232aec321d9a1afeaefcbdc4c48946717dd392cf7d9"},
+  {path = "exchange/session-2026-10-11-claude/M-PG-1-RECUT-prep-8025-report.md", sha256 = "b7c22ef7f91db32ebe2b8d449738dbdfc0557b88902d680c45cb986838909b47"},
+  {path = "exchange/session-2026-10-11-claude/M-PG-1-RECUT-prep-8038-report.md", sha256 = "80a5ff6173a34049e3efecdfdac12fd1de53c0e9f21fa3089069947c4edc0b29"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/M-PG-1-RECUT-6622-report.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/M-PG-1-RECUT-r2-6630-report.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/M-PG-1-RECUT-r3-6664-report.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, and it writes working folders as leading-tilde paths, outside the one home-path substitution the engine makes, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-PG-1-RECUT-precheck-r3-6668.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, and it writes working folders as leading-tilde paths, outside the one home-path substitution the engine makes, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-PG-1-RECUT-ordinary-r3-6674.md", why = "it writes working folders as leading-tilde paths, outside the one home-path substitution the engine makes, and the person-data guard reads a telephone-shaped string in it, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-PG-1-RECUT-bypass-r3-6675.md", why = "it writes working folders as leading-tilde paths, outside the one home-path substitution the engine makes, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/M-PG-1-RECUT-r4-6678-report.md", why = "it writes working folders as leading-tilde paths, outside the one home-path substitution the engine makes, and the person-data guard reads a telephone-shaped string in it, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-PG-1-RECUT-precheck-r4-6685.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, and it writes working folders as leading-tilde paths, outside the one home-path substitution the engine makes, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-PG-1-RECUT-ordinary-r4-6690.md", why = "it writes working folders as leading-tilde paths, outside the one home-path substitution the engine makes, and the person-data guard reads a telephone-shaped string in it, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/M-PG-1-RECUT-r5-6787-report.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, and it writes working folders as leading-tilde paths, outside the one home-path substitution the engine makes, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/M-PG-1-RECUT-r5-6794-report.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-PG-1-RECUT-precheck-r5-6797.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, and it holds lines shaped as digest claims, which the person-data guard refuses, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-PG-1-RECUT-precheck-r5-7302.md", why = "it writes working folders as leading-tilde paths, outside the one home-path substitution the engine makes, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/M-PG-1-RECUT-r5-7303-report.md", why = "it holds lines shaped as digest claims and the account's name, which the person-data guard refuses, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-PG-1-RECUT-ordinary-r5-7306.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-PG-1-RECUT-precheck-r6-7321.md", why = "it holds lines shaped as digest claims, strings shaped as receipts and the account's name, which the person-data guard refuses, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-PG-1-RECUT-precheck-r7-7331.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, and it holds lines shaped as digest claims and a string shaped as a receipt, which the person-data guard refuses, so the hand keeps it back for now"},
+]
+
+[substance]
+what_it_is = '''
+`packages/spine/page_delivery.py` sends a page row to the on-call seat that a fictional campus's current roster names, through a wire it is given, and seals each attempt; this unit gives the worker no wire, and every wire in its tests is a fake. Its migration creates a roster table and a table of attempts, and the roster route sets the roster. A send freeze, by either switch, holds a page at `_attempt`, the one function that calls the wire, with no attempt row and no wire call. A lift sends nothing itself: the next pass sends what was held, a first try for each page still unanswered and any owed try 2 with try 1's `client_ref`.
+'''
+what_it_does_not_do = '''
+- it gives the worker no wire, and it adds no word a member reads: the text a seat receives is marked as a draft in the code, and its new event's lexicon entry is null;
+- it decides neither whether a page should ride a freeze once a real wire exists nor who is woken while sends are stopped;
+- it moves no sealed path.
+'''
+checker_moves = '''
+- `packages/spine/tests/test_migrations.py`, `test_access_matrix.py`, `test_tenant_coherence.py` and `test_schema_immutability.py` move their pins for the unit's migration, as the register entry lists them;
+- `db/apply_harness.py` gains a probe of the page-delivery word, and `tools/stranger_sources.json` re-binds journey two and the living loop, whose test files change as the register entry says;
+- `packages/spine/tests/test_page_delivery.py` and `test_page_delivery_journeys.py` are new;
+- the register of checker changes gains this unit's entry, whose number the engine writes when the unit is merged.
+'''
+merge_note = '''
+The register of checker changes and the provisional settings file each have their own row, a register append, which holds whichever way the file merges: the result is the other side's file, whole, with the unit's added lines after it, unchanged, and in the register the landing note the merge generates numbers the entry. The map has its own row, which regenerates it by the tree's own generator.
+'''
+revert = "a reviewed reversal of the paths the register entry's revert line names, in the form that line states: the schema goes only forward, the setting is retired by a new appended row, and the entry and every append-only line stay"
+
+[[decisions]]
+door = 6668
+round = 3
+id = "A1, A2, A3, A4, A5 and A6"
+disposition = "noted"
+
+[[decisions]]
+door = 6674
+round = 3
+id = "A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11 and A12"
+disposition = "noted"
+
+[[decisions]]
+door = 6675
+round = 3
+id = "A1, A2, A3, A4, A5, A6, A7 and A8"
+disposition = "noted"
+
+[[decisions]]
+door = 6685
+round = 4
+id = "A1, A2, A3, A4, A5 and A6"
+disposition = "noted"
+
+[[decisions]]
+door = 6690
+round = 4
+id = "A1, A2, A3, A4, A5, A6 and A7"
+disposition = "noted"
+
+[[decisions]]
+door = 6691
+round = 4
+id = "A1, A2, A3 and A4"
+disposition = "noted"
+
+[[decisions]]
+door = 6797
+round = 5
+id = "A1, A2 and A3"
+disposition = "noted"
+
+[[decisions]]
+door = 7302
+round = 5
+id = "A1, A2, A3, A4, A5, R1, R2 and R3"
+disposition = "noted"
+
+[[decisions]]
+door = 7306
+round = 5
+id = "A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12 and A13"
+disposition = "noted"
+
+[[decisions]]
+door = 7307
+round = 5
+id = "A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11 and A12"
+disposition = "noted"
+
+[[decisions]]
+door = 7321
+round = 6
+id = "A1, A2, A3 and A4"
+disposition = "noted"
+
+[[decisions]]
+door = 7331
+round = 7
+id = "A1, A2, A3, A4, A5 and A6"
+disposition = "noted"
+
+[[decisions]]
+door = 7334
+round = 7
+id = "A1"
+disposition = "left with the hand as words"
+
+[[decisions]]
+door = 7334
+round = 7
+id = "A2"
+disposition = "left with the hand"
+
+[[decisions]]
+door = 7334
+round = 7
+id = "A3"
+disposition = "left with the hand"
+
+[[decisions]]
+door = 7334
+round = 7
+id = "A4"
+disposition = "left with the hand"
+
+[[decisions]]
+door = 7334
+round = 7
+id = "A5"
+disposition = "left with the hand"
+
+[[decisions]]
+door = 7334
+round = 7
+id = "A6 and A8"
+disposition = "noted"
+
+[[decisions]]
+door = 7334
+round = 7
+id = "A7"
+disposition = "left with the hand"
+
+[[decisions]]
+door = 7334
+round = 7
+id = "A9 and A11"
+disposition = "left with the hand"
+
+[[decisions]]
+door = 7334
+round = 7
+id = "A10"
+disposition = "noted"
+
+[[decisions]]
+door = 7335
+round = 7
+id = "A1"
+disposition = "left with the hand as words"
+
+[[decisions]]
+door = 7335
+round = 7
+id = "A2, A3, A5 and A9"
+disposition = "left with the hand"
+
+[[decisions]]
+door = 7335
+round = 7
+id = "A4"
+disposition = "left with the hand"
+
+[[decisions]]
+door = 7335
+round = 7
+id = "A6"
+disposition = "left with the hand"
+
+[[decisions]]
+door = 7335
+round = 7
+id = "A7"
+disposition = "left with the hand"
+
+[[decisions]]
+door = 7335
+round = 7
+id = "A8"
+disposition = "noted"

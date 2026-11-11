@@ -1932,6 +1932,13 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
           lambda: sweep_pages(conn, tenant_id=tenant_id,
                               window_at=window_at, now=now),
           window_at, "calendar_window (the page fires after hours)")
+    # ── organ 11: page delivery (PG-1) ── AFTER the page lane, so a page
+    # organ 8 wrote on this beat is delivered on this beat. No seam gate at
+    # the organ: `page_delivery.beat` reports the missing SMS seam itself.
+    from packages.spine import page_delivery  # ponytail: local; the import block is a hot file
+    organ("page_delivery",
+          lambda: page_delivery.beat(conn, tenant_id=tenant_id,
+                                     wire=sms_adapter, now=now))
     # **THE MARK IS LAST, AND IT IS NOT AN ORGAN** (§11-A38, ruling C3-4).
     # Last, because the claim it makes is "a beat completed" — stamping it
     # first would say so before it was true. Not an `organ()`, for two

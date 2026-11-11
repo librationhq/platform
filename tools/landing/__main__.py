@@ -14,8 +14,12 @@ gate     the hold (another gate's oracle, Docker), the disclosure scan by main's
          tree's own, which, as main holds it, commits on a branch, pushes that branch, opens a pull request for
          it and merges nothing; the hand merges the pull request.
 records  after the code PR merged: records-lane part K built in <clone>, its message to --out.
+records --joint --manifest A [--manifest B ...] [--limit N]
+         after the code PRs merged: one joint part built in <clone> from the owed reports of the landed units named,
+         in that order, under carry.JOINT_LIMIT (N may lower it); its message to --out/records-joint.
 """
 import argparse
+import hashlib
 import json
 import re
 import shutil
@@ -177,7 +181,8 @@ def land(c, mode: str) -> int:
     return 0
 
 
-def records(c, k: int) -> int:
+def admit(c) -> dict:
+    """The checks either records form makes of one manifest, but `code_landed`'s; returns its lane (`carry.lanes`)."""
     if not c.m["records"].get("signing_door"):      # 6404 A4: a self tip's committed copy on main names none
         refuse("records needs the manifest run read, which names [records].signing_door; this manifest names none")
     checks.base_records(c)
@@ -191,13 +196,21 @@ def records(c, k: int) -> int:
     if landed.group(1) != manifest_digest(c.m):
         refuse(f"the manifest's digest {manifest_digest(c.m)[:16]} is not the one the code lane's README carries on main "
                f"({landed.group(1)[:16]}): records admits only a manifest with the digest the code landing recorded")
-    lane = carry.lanes(c)
-    if not 1 <= k <= len(lane["parts"]):
-        refuse(f"there is no records part {k}; the lane has {len(lane['parts'])}")
+    return carry.lanes(c)
+
+
+def code_landed(c, lane) -> None:
     for rp in lane["code"]:
         if git(c.clone, "rev-parse", "-q", "--verify", f"HEAD:{carry.dest(c, rp)}", ok=(0, 1)).strip() != \
                 git(c.clone, "hash-object", "--stdin", input=carry.carried_bytes(rp)).strip():
             refuse(f"the code lane has not landed: {carry.dest(c, rp)} is not on main at its carried bytes")
+
+
+def records(c, k: int) -> int:
+    lane = admit(c)
+    if not 1 <= k <= len(lane["parts"]):
+        refuse(f"there is no records part {k}; the lane has {len(lane['parts'])}")
+    code_landed(c, lane)
     for j, part in enumerate(lane["parts"], 1):
         on = [run(["git", "-C", c.clone, "cat-file", "-e", f"HEAD:{carry.dest(c, rp)}"]).returncode == 0 for rp in part]
         if j < k and not all(on):
@@ -228,14 +241,103 @@ def records(c, k: int) -> int:
     return 0
 
 
+def blob_id(text: str) -> str:
+    data = text.encode("utf-8")
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+def joint(cs, limit: int) -> int:
+    """records --joint: each manifest admitted as `records` admits it, then one part of their owed reports
+    (`carry.joint_plan`), carried, measured and texted as a part is, under the limit."""
+    ids = [c.u["id"] for c in cs]
+    for i in sorted({i for i in ids if ids.count(i) > 1}):
+        refuse(f"{i} is named twice: its reports would be carried twice")
+    units = []
+    for c in cs:
+        lane = admit(c)
+        code_landed(c, lane)
+        got = re.search(r"in (\S+ pull requests?) after this one", show(c.clone, "HEAD", f"{c.em}/README.md") or "")
+        if not got:
+            refuse(f"{c.em}/README.md on main gives no count of records pull requests for the joint part to correct")
+        units.append({"c": c, "lane": lane, "landed": got.group(1)})
+    c0, cap = cs[0], units[0]["lane"]["cap"]
+    if not 0 < limit <= min(carry.JOINT_LIMIT, cap):
+        refuse(f"--limit {limit} is not a whole number of bytes from 1 to the joint limit, {landing.fmt(carry.JOINT_LIMIT)}, "
+               f"and the CI door's {landing.fmt(cap)}-byte cap: an argument may lower the limit, never raise it")
+    on = {ln.split("\t")[1]: ln.split()[2] for ln in git(c0.clone, "ls-tree", "-r", "HEAD", "evidence").split("\n") if ln}
+    prefixes = tuple(landing.tree_attr(c0.clone, carry.CAP_FILE, carry.PREFIXES))
+    for u in units:
+        for rp in u["lane"]["records"]:
+            d = carry.dest(u["c"], rp)
+            if d.startswith(prefixes):          # the CI door reads no byte under its MANIFEST_PREFIXES
+                refuse(f"{d} falls under the CI door's MANIFEST_PREFIXES, so the door would not read it")
+            if d in on and on[d] != blob_id(carry.carried_bytes(rp)):
+                refuse(f"{d} is on main at other bytes than its pin's")
+    part = carry.joint_plan(units, limit, set(on))
+    seen = {}
+    for u, rp in part:
+        b, d = blob_id(carry.carried_bytes(rp)), carry.dest(u["c"], rp)
+        if b in seen:
+            refuse(f"{rp['name']}'s carried bytes would ride this part twice, at {seen[b]} and {d}: a report is never carried twice")
+        if b in on.values():
+            refuse(f"{rp['name']}'s carried bytes already stand on main at {min(p for p, x in on.items() if x == b)}: a report "
+                   "is never carried twice")
+        seen[b] = d
+    for u in units:                              # nothing dropped or added silently: every owed row, where it goes
+        rides = [rp["name"] for x, rp in part if x is u]
+        left = [rp["name"] for rp in u["owed"][:u["stop"]] if rp["name"] not in rides]
+        whole = [rp["name"] for rp in u["owed"][u["stop"]:]]
+        print(f"  {u['c'].u['id']}: {landing.plural(len(u['owed']), 'owed records-lane report')} of "
+              f"{landing.fmt(len(u['lane']['records']))}; {landing.fmt(len(rides))} {'rides' if len(rides) == 1 else 'ride'} this part"
+              + (f" ({landing.listing(rides)})" if rides else "") + f"; {landing.fmt(len(left))} left for a later joint part"
+              + (f" ({landing.listing(left)})" if left else "")
+              + (f"; {landing.fmt(len(whole))} left to the one-manifest form, as a report in their part of the lane is over "
+                 f"the limit alone ({landing.listing(whole)})" if whole else ""))
+    if not part:
+        refuse("the joint part is empty: no named unit owes a report the joint form may carry"
+               + ("; a report over the limit alone is left, with its part of the lane, to records --part"
+                  if any(u["stop"] < len(u["owed"]) for u in units) else ""))
+    out = Path(c0.out) / "records-joint"
+    for w in (None, c0.clone):
+        out.mkdir(parents=True, exist_ok=True)
+        root = Path(tempfile.mkdtemp(prefix="records.", dir=out)) if w is None else None
+        try:
+            ww = shared_clone(c0, root) if w is None else w
+            readmes = carry.joint_readmes(part, set(on))
+            for u, rows, rd, _ in readmes:
+                carry.put(u["c"], ww, rows, rd)
+            ent = texts.joint_entry(part, readmes)
+            write.append_entry(c0, ww, ent)              # every write first: the size is measured after the last
+            size = carry.diff_bytes(ww)
+            if size > limit:
+                refuse(f"this joint part's diff is {landing.fmt(size)} bytes, over its {landing.fmt(limit)}-byte limit: a "
+                       "joint part over the limit refuses, whatever its file count")
+            capline = (f"its diff, measured as the CI door measures it, is {landing.fmt(size)} bytes, against the joint part's "
+                       f"{landing.fmt(limit)}-byte limit (the CI door's cap is {landing.fmt(cap)}), under it")
+            t = {"log-entry.txt": ent, "land-msg.txt": texts.joint_message(part, readmes, capline)}
+            carry.guard(c0, ww, [], {"land-msg.txt": t["land-msg.txt"]})      # as `records` guards
+            out.mkdir(parents=True, exist_ok=True)
+            for name, v in t.items():
+                (out / name).write_text(v, encoding="utf-8")
+            basis_reads(c0, ww, out / "land-msg.txt", records=True)
+        finally:
+            if root:
+                shutil.rmtree(root, ignore_errors=True)
+    print(f"READY — a joint records part of {landing.plural(len(part), 'report')} from "
+          f"{landing.plural(len(readmes), 'unit')} staged in {c0.clone}; {capline}. Its message: {out / 'land-msg.txt'}")
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python3 -m tools.landing", description=__doc__.split("\n")[0])
     ap.add_argument("command", choices=["check", "dry", "run", "gate", "records"])
-    ap.add_argument("--manifest", required=True)
+    ap.add_argument("--manifest", required=True, action="append", help="once; records --joint: once per unit, in order")
     ap.add_argument("--clone", required=True, help="a fresh clone of main, on main")
     ap.add_argument("--hand", required=True, help="the hand's checkout, where the unit's reports are saved")
     ap.add_argument("--out", help="where the generated texts are written (dry, run, gate, records)")
-    ap.add_argument("--part", type=int, default=1, help="records: which part of the records lane")
+    ap.add_argument("--part", type=int, help="records: which part of the records lane (1 if not given)")
+    ap.add_argument("--joint", action="store_true", help="records: one joint part from several landed units' owed reports")
+    ap.add_argument("--limit", type=int, help="records --joint: a limit below carry.JOINT_LIMIT")
     ap.add_argument("--tip", help='the unit\'s tip, for a manifest whose [unit].tip is "self": the branch\'s head on origin')
     ap.add_argument("--accept-scan", help="gate: the id of a disclosure scan whose every hit the hand judged benign")
     a = ap.parse_args(argv)
@@ -244,7 +346,16 @@ def main(argv=None) -> int:
     try:
         if a.command != "check" and not a.out:
             refuse(f"{a.command} needs --out")
-        m = manifest.load(a.manifest)
+        if a.joint:
+            if a.command != "records" or a.part is not None or a.tip:
+                refuse("--joint is a form of records, which reads no --part and no --tip")
+            day = today()
+            cs = [checks.Ctx(manifest.load(p), Path(a.clone).resolve(), Path(a.hand).resolve(), day, real=True, out=a.out)
+                  for p in a.manifest]
+            return joint(cs, carry.JOINT_LIMIT if a.limit is None else a.limit)
+        if len(a.manifest) > 1 or a.limit is not None:
+            refuse("several --manifest, or a --limit, are read only by records --joint")
+        m = manifest.load(a.manifest[0])
         if a.tip:
             if m["unit"]["tip"] != "self":
                 refuse('--tip is admitted only for a manifest whose [unit].tip is "self"')
@@ -257,7 +368,7 @@ def main(argv=None) -> int:
             return gate.gate(c, Path(a.out) / "run" / "land-msg.txt", capture_path(c, a.out), manifest_digest(c.m), today(),
                              accept=a.accept_scan)
         if a.command == "records":
-            return records(c, a.part)
+            return records(c, 1 if a.part is None else a.part)
         return land(c, a.command)
     except Refused as e:
         print(f"REFUSE: {e}")
