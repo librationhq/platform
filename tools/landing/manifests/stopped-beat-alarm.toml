@@ -1,0 +1,121 @@
+# The manifest of STOPPED-BEAT-ALARM, for the landing engine (tools/landing). The id, the tag and the glob spell the
+# queue's item, and the glob reads REC's top level only.
+#
+# It sits in the unit's own tree, so `tip = "self"`, and the hand passes `--tip <sha>`, the head of [unit].branch on origin.
+#
+# The law list. [unit].rulings holds each ruling the unit's added words name whose line the engine reads as its heading,
+# and rulings 64, 89, 235, 286 and 241, under which its instrument moves, its entry and its screens were made. The added
+# words also name ruling 302, which exchange/RULINGS_2026-10-16.md heads in a form the engine's heading pattern omits, so
+# it cannot be listed.
+#
+# The basis is `unattended`: see [basis].gloss.
+
+[unit]
+id = "STOPPED-BEAT-ALARM"
+title = "when beats stop, the beat observer pages the on-call seat through the page lane from its own process and delivers that page by its own pass, and the console says when, how far and who answered"
+branch = "claude/stopped-beat-alarm-recut-8124"
+tip = "self"
+base = "d7baec24739ff19233c8516f7fa805589f31a323"
+rulings = "71 72 147 64 89 235 286 241"
+
+[deps]
+# the migration sequence, which the engine reads at the run. No settings row is added, and no sealed path moves.
+
+[merge]
+mechanics = "merge"
+
+# The register and the map each have their own row. `clean_ok` admits both shapes, a clean merge and a conflict, so each
+# row reads the same whichever units land before this one, and the engine proves the result either way.
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+clean_ok = true
+
+[[merge.file]]
+path = "ARCHITECTURE_MAP.md"
+strategy = "regenerate-map"
+clean_ok = true
+
+[basis]
+kind = "unattended"
+gloss = "that the alarm's page holds under either send-freeze switch was chosen for the founder by a stand-in while he was away, the hand chose the rest, and the engine admits a founder basis only from a numbered ruling's heading in a rulings file"
+session = "https://claude.ai/code/session_01BemyGLTurcBMVsMK6kagpj"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 390
+opening = "## 71 · "
+what = "the fake's declared wire name, which the alarm's delivery seals"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 425
+opening = "## 72 · "
+what = "provisional settings, of which the unit adds none"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 174
+opening = "## 147 · "
+what = "operator words, each one the unit adds marked as a draft"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "instrument changes, the migration's weakening key and the panel sentences' count among them"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 989
+opening = "## 89 · "
+what = "instrument changes"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 5
+opening = "**Ruling 235 — "
+what = "the maker writes the register entry on the unit's branch"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 31
+opening = "**286 — "
+what = "the entry's number in the register, generated when the unit is merged"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 29
+opening = "**Ruling 241 — "
+what = "the screen over its prose and messages"
+
+[records]
+door_tag = "STOPPED-BEAT-ALARM"
+globs = ["exchange/session-2026-10-11-claude/*-STOPPED-BEAT-ALARM-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-STOPPED-BEAT-ALARM-recut-8124-report.md", sha256 = "at-dry" }
+lane = []
+not_carried = []
+
+[substance]
+what_it_is = '''
+When beats stop, the beat observer in packages/spine/operations/beat_watch.py pages the campus's on-call seat through the page lane from its own process, and delivers that page by its own pass over the fictional wire. A later stop while an episode stays open across a configuration change is paged too, under an id made from the episode and that stop's mark. The console reads when the standing stopped-beat page was raised, how far its delivery got and who acknowledged it.
+'''
+what_it_does_not_do = '''
+- it reaches no person: every wire is a fake, and an accepted send means only that the fake took it;
+- under either send-freeze switch the page is written and held, and nothing reaches the wire;
+- it adds no word a member reads, and every operator word it adds is marked as a draft;
+- it moves no sealed path.
+'''
+checker_moves = '''
+- packages/spine/tests/test_migrations.py gains one weakening key and one widening row for the unit's migration;
+- packages/spine/tests/test_console_panel_sentences.py gains the shell's draft strings, and its count control moves by the same number;
+- db/apply_harness.py gains a probe of the two new page subjects and the mark;
+- packages/spine/tests/beat_watch_receiver.py accepts a page frame and can delay one;
+- packages/spine/tests/test_stopped_beat_alarm.py is new;
+- the register of checker changes gains this unit's entry, whose number the engine writes when the unit is merged.
+'''
+merge_note = '''
+The register of checker changes has its own row, a register append, which holds whichever way the file merges: the result is the other side's file, whole, with the unit's added lines after it, unchanged, and the landing note the merge generates numbers the entry. The map has its own row, which regenerates it by the tree's own generator. A conflict in any other file refuses.
+'''
+revert = "a reviewed reversal of what the register entry's revert line names, in the form that line states: the schema goes only forward, and the entry, its landing note and every append-only line stay"
