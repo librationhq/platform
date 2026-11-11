@@ -117,7 +117,7 @@ not_carried = [
   {path = "exchange/session-2026-10-11-claude/DOOR-STOPPED-BEAT-ALARM-bypass-r2-8017.md", why = "the person-data guard reads one of its strings as a telephone number, so it stays out"},
   {path = "exchange/session-2026-10-11-claude/M-STOPPED-BEAT-ALARM-8027-report.md", why = "the person-data guard reads one of its strings as a telephone number, so it stays out"},
   {path = "exchange/session-2026-10-11-claude/INV-STOPPED-BEAT-ALARM-8119.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-STOPPED-BEAT-ALARM-banner-8173.md", why = "a heading it carries quotes a name longer than the banner's wrap admits, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-STOPPED-BEAT-ALARM-banner-8173.md", why = "a heading it holds quotes a name longer than the banner's wrap admits, so the hand keeps it back"},
 ]
 
 [substance]
