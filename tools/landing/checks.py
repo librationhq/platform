@@ -468,6 +468,8 @@ def lint(c: Ctx) -> list:
             table, _, key = head[1:].partition("].")
             path, form = (table, key), head
         n, v = at.get(path, (0, None))
+        # ponytail: a value the committed bytes do not hold takes its name; `bound` refuses that case before `lint` on
+        # every route, so only a caller that skips `bound` sees it; raise there if such a caller ever needs the line
         return n if n and v == value else form
     units = [[((rel, place(name, text)), text)] for name, text, *_ in fields(c.m)]
     block = []
@@ -518,6 +520,9 @@ def field_lines(text: str) -> dict:
     and 0-based array positions that reach the value in the parsed manifest (`("decisions", 1, "disposition")`). A
     value written over more than one line has no path here."""
     import tomllib
+    # ponytail: a `[a.b]` heading after a `[[a]]` entry is read as its own table, not as that entry's sub-table, and a
+    # line holding several array entries places each of them on that line; a TOML reader that reports positions if a
+    # manifest is ever written in either shape
     key = r"""(?:[\w-]+|"[^"\n]*"|'[^'\n]*')(?:\s*\.\s*(?:[\w-]+|"[^"\n]*"|'[^'\n]*'))*"""
 
     def leaves(x, p):
