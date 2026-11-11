@@ -53,10 +53,11 @@ def register_append(c, w, p, t):
         hs = hunks(t, p)
         if len(hs) != 1 or t[hs[0].end():]:
             refuse(f"{p} has {len(hs)} hunks, or text after its hunk")
-        if t[:hs[0].start()] + hs[0].group(1) != rh:
+        nl = lambda s: s if s.endswith("\n") else s + "\n"     # git ends each side of a hunk with a newline
+        if t[:hs[0].start()] + hs[0].group(1) != nl(rh):
             refuse(f"{p}: the hunk's main side, after the merged prefix, is not main's file: it would drop a line")
-        th = hs[0].group(2)
-        if not (x.endswith(th) and set(x[:len(x) - len(th)]) <= {"\n"}):
+        th, xn = hs[0].group(2), nl(x)
+        if not (xn.endswith(th) and set(xn[:len(xn) - len(th)]) <= {"\n"}):
             refuse(f"{p}: the hunk's tip side is not the tip's addition over the merge base")
     elif read_file(w / p) != rh + x:
         refuse(f"{p} merged clean, but not to main's file whole then the tip's addition byte for byte")

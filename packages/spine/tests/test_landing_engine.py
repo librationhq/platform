@@ -4313,6 +4313,16 @@ class LandingEngine(unittest.TestCase):
                 self.variant_bytes("exchange/CHECKER_CHANGES.md", edit)
                 self.refuses("dry", frag)
 
+    def test_the_dry_admits_a_register_append_where_main_and_the_tip_end_without_a_newline(self):
+        """Main's register and the unit's each ending without a final newline, the unit only appending to the merge
+        base's bytes: the dry admits it."""
+        rel = "exchange/CHECKER_CHANGES.md"
+        self.carry_setup()
+        reg = self.blob(f"HEAD:{rel}").decode()
+        self.main_moves(rel, reg + "\n## 99 · 2026-10-14 — a later landing's entry\n\nBody.")
+        self.variant_bytes(rel, lambda b: b.rstrip(b"\n"))
+        self.passes("dry")
+
 
 NEXT = "2026-10-15"                   # the fixture's day after TODAY: one main, the date moved
 
