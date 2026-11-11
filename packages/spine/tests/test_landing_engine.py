@@ -3820,8 +3820,20 @@ class LandingEngine(unittest.TestCase):
         return p
 
     def green_land_sh(self):
-        return ("scripts/land.sh", "#!/bin/sh\necho 'RESULT: GREEN'\necho 'BINDING HOLDS'\necho 'BINDING HOLDS'\n"
-                                   "echo 'https://github.com/librationhq/platform/pull/7'\n")
+        """A land.sh stub whose capture is a green delegated run of STANDIN_ORACLE, the oracle main's gate reads."""
+        import shlex
+        from tools.landing import delegate
+        legs = landing.literal_of(STANDIN_ORACLE, "GATES", "the stand-in"), landing.literal_of(STANDIN_ORACLE, "GATE_CHECKS", "")
+        waived = landing.literal_of(STANDIN_ORACLE, "GATE_CHECK_WAIVERS", "the stand-in")
+        lines = ["RESULT: GREEN", "BINDING HOLDS", "BINDING HOLDS", "https://github.com/librationhq/platform/pull/7",
+                 delegate.LINE]
+        for kind, rows in (("gate", legs[0]), ("gate-check", legs[1])):
+            for label, cmd in rows:
+                if (label, cmd) == delegate.ROW:
+                    continue
+                lines += ([f"• {kind}: {label:<22} ⊘ {waived[label]}"] if label in waived
+                          else [f"• {kind}: {label:<22} $ {cmd}", "  ✓ pass"])
+        return ("scripts/land.sh", "#!/bin/sh\n" + "".join(f"printf '%s\\n' {shlex.quote(ln)}\n" for ln in lines))
 
     @classmethod
     def carried_state(cls, stage):
