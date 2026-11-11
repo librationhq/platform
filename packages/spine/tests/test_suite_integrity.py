@@ -302,6 +302,9 @@ class SuiteIntegrityTest(unittest.TestCase):
         harmless collisions and buy nothing — a guard firing on a
         non-hazard is as dishonest as one that cannot fire.
 
+        (Dated 2026-11-03: the sentence above about `docker rm -f -v`
+        describes `start_db()` before that date.)
+
         This guards the invariant the endpoints are harmless BECAUSE of,
         which is the honest form of "the suite is partition-independent in
         STATE". **It CAN fail:** the day a TestCase reads the database
