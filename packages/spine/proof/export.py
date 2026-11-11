@@ -16,10 +16,26 @@ D-141's checkpoint-digest (`seq_to` is signed) plus an out-of-band pinned
 head the verifier checks — a skeptic pins the head exactly as they pin the
 CA. Deleting a whole TRAILING card leaves a validly genesis-rooted prefix
 that the chain alone cannot tell from the complete record (the reckoning's
-BLOCKER); it is caught only when the true head is pinned. **NOT DONE (named
+BLOCKER); it is caught only when the true head is pinned. ~~**NOT DONE (named
 residual):** a tenant carrying `card_id=NULL` system events would need a
 per-tenant checkpoint over the chain head to cover them — until that exists,
-such an export fails COVERAGE rather than passing a partial proof as whole.
+such an export fails COVERAGE rather than passing a partial proof as whole.~~
+— RETIRED 2026-10-31 (proof-tenant-checkpoint): the per-tenant checkpoint
+exists (`store/anchor.py`'s `checkpoint_tenant`, signed by the worker's
+`_seal` whenever the chain's head has moved past the newest one), and the
+export now declares
+`format_version` 2, under which the verifiers cover a `card_id=NULL` event
+inside a verified tenant checkpoint's signed range. Such an event AFTER the
+newest tenant checkpoint still fails COVERAGE, as before.
+
+**THE FORMAT VERSION (2026-10-31; the forever-compatibility law,
+ARCHITECTURE.md).** Every bundle shipped before this declared none: that is
+version 1, and both verifiers still give it exactly the verdict they gave
+it (a `card_id=NULL` event is never covered under version 1). This
+producer writes `"format_version": 2`; nothing else in the bundle changes
+shape (the tenant checkpoint is one more row of `checkpoints`, recognised
+by the verifier from its recomputed root, never by a declared kind). A
+version a verifier does not know is refused `unusable`, never read as 1.
 
 `export_card` refuses only the TOTAL-ABSENCE case (no checkpoint at all in the
 tenant — the export would anchor nothing). Rejecting an unanchored card is the
@@ -49,7 +65,7 @@ from __future__ import annotations
 import base64
 import json
 
-from packages.spine.proof.verify import MAX_DEPTH
+from packages.spine.proof.verify import FORMAT_VERSION, MAX_DEPTH
 from packages.spine.tenancy import assert_session_tenant
 
 # The bytea columns per row-kind — the ONLY fields that need base64 transit.
@@ -132,8 +148,99 @@ def export_card(conn, *, tenant_id: str, card_id: str) -> dict:
         raise ValueError(
             f"tenant {tenant_id} has no checkpoint — the export would anchor "
             "nothing; refusing to mint a proof that proves nothing")
-    return {"events": events, "card_merkle": card_merkle,
-            "checkpoints": checkpoints}
+    return {"format_version": FORMAT_VERSION, "events": events,
+            "card_merkle": card_merkle, "checkpoints": checkpoints}
+
+
+def _tenant_path(row_hashes: list[bytes], m: int) -> list[list[str]]:
+    """The RFC 6962 audit path of leaf `m` in the tenant tree over
+    `row_hashes` (`anchor.tenant_root`'s shape), from the leaf up: each
+    step `[side, hex]`, `side` naming where the sibling sits. A subtree's
+    root is `tenant_root` over its slice, because RFC 6962's split makes
+    each subtree the tree over its own slice. ponytail: recomputes each
+    sibling subtree per event (O(n) per path); share the levels when a
+    card's event count makes that matter."""
+    from packages.spine.store.anchor import tenant_root
+    if len(row_hashes) == 1:
+        return []
+    k = 1
+    while k * 2 < len(row_hashes):
+        k *= 2
+    if m < k:
+        return _tenant_path(row_hashes[:k], m) + [
+            ["R", tenant_root(row_hashes[k:]).hex()]]
+    return _tenant_path(row_hashes[k:], m - k) + [
+        ["L", tenant_root(row_hashes[:k]).hex()]]
+
+
+def export_card_scoped(conn, *, tenant_id: str, card_id: str) -> dict:
+    """The CARD-SCOPED export (format version 2, the lead's D12): the
+    card's events only, never another card's nor a card-free one; the
+    card's `card_merkle` leaves and its own checkpoint rows; ONE tenant
+    checkpoint whose signed range covers the card's newest event, chosen by
+    recomputing its root from the store (never by a declared kind); and on
+    each carried event its `tenant_path`, the audit path into that
+    checkpoint's root. The verifiers place each gap by that path (their
+    scoped route) and say SCOPED in the verdict's first line.
+
+    Wired to no route (the lead's D8): `export_card` stays what the worker
+    terminal and the console route serve; a scoped export at the console
+    is E10.6's door, root's to decide.
+
+    Refuses with a ValueError, and returns nothing partial, when the card
+    has no events, when no tenant checkpoint covers its newest event yet,
+    and when a `card.merged` event links the card (ARCHITECTURE.md's
+    forever-compatibility paragraph: a merged card's export carries its
+    predecessor's leaves, which this export does not follow)."""
+    from packages.spine.store.anchor import tenant_root
+    from packages.spine.store.merkle import leaf_hash, merkle_root
+    full = export_card(conn, tenant_id=tenant_id, card_id=card_id)
+    events = full["events"]
+    card = str(card_id)
+    # ponytail: a merge is detected as a `card.merged` event whose card_id
+    # is this card, or whose payload, read as JSON text, carries the card's
+    # id. Nothing in production stages that literal at present (0002 lists
+    # it and the statespec models it), so any mention refuses. Its ceiling:
+    # a merge recorded under another literal is not seen. Follow the merge
+    # edge when a writer lands.
+    if any(e["literal"] == "card.merged" and (
+            e["card_id"] == card or card in json.dumps(e["payload"]))
+           for e in events):
+        raise ValueError(
+            f"card {card} is linked by a card.merged event — a merged card's "
+            "export must carry its predecessor's leaves, which the "
+            "card-scoped export does not follow; use the full-chain export")
+    hashes = [_dec(e["row_hash"]) for e in events]
+    seqs = [e["seq"] for e in events]
+    newest = max(e["seq"] for e in events if e["card_id"] == card)
+    chosen = None
+    for cp in sorted(full["checkpoints"], key=lambda c: -c["seq_to"]):
+        if cp["seq_from"] != seqs[0] or cp["seq_to"] < newest:
+            continue
+        n = sum(1 for q in seqs if q <= cp["seq_to"])
+        if tenant_root(hashes[:n]) == _dec(cp["root_hash"]):
+            chosen, size = cp, n
+            break
+    if chosen is None:
+        raise ValueError(
+            f"no tenant checkpoint covers card {card}'s newest event (seq "
+            f"{newest}) yet — the card-scoped export would place its events "
+            "under no signed root; seal the chain first")
+    own = [e for e in events if e["card_id"] == card]
+    # the card's own rows: from its first seq, over its root at their head
+    mine = []
+    for cp in full["checkpoints"]:
+        leaves = [leaf_hash(_dec(e["row_hash"])) for e in own
+                  if e["seq"] <= cp["seq_to"]]
+        if (cp["seq_from"] == own[0]["seq"] and leaves
+                and merkle_root(leaves) == _dec(cp["root_hash"])):
+            mine.append(cp)
+    for e in own:
+        e["tenant_path"] = _tenant_path(hashes[:size], seqs.index(e["seq"]))
+    return {"format_version": full["format_version"], "events": own,
+            "card_merkle": [m for m in full["card_merkle"]
+                            if m["card_id"] == card],
+            "checkpoints": mine + [chosen]}
 
 
 def write_export(path, export: dict) -> None:

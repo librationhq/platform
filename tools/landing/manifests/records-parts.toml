@@ -1,0 +1,128 @@
+# The manifest of RECORDS-PARTS, a change to the landing engine (tools/landing, ruling 278): its records form gains a
+# joint part, one records pull request carrying the owed reports of several landed units.
+#
+# It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
+# the head of [unit].branch on origin, which the engine checks by ls-remote.
+#
+# The name. The id, the door tag and the glob hold no capitalised form of the engine's own name, because the landed
+# manifest of the landing engine globs every name in the session folder that holds it, and its records parts run the
+# input check, which refuses a file that glob matches and that manifest leaves unnamed. The glob is bounded by dashes.
+#
+# The signing door: a banner door that reads the dry run's PACKAGE line; its report is named
+# DOOR-RECORDS-PARTS-banner[-rN]-NNNN.md ([records].door_tag) and names, by its file name, the report it read.
+# `signing_door` is absent at dry and named before `run`.
+#
+# The final maker: the report of the maker whose commit heads the branch, saved by the hand after that commit, so its
+# sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`).
+#
+# The merge paragraph states the register row's rule; the facts of any one base, so far as the engine prints them, stand in the lines it generates at each dry.
+
+[unit]
+id = "RECORDS-PARTS"
+title = "the landing engine's records form gains a joint part: one records pull request carrying the owed reports of several landed units, under the engine's joint limit, each report at its pin and in its own unit's record"
+branch = "claude/records-parts-8036"
+tip = "self"
+base = "d8cb12a7d76a47a5f94ee14ed3082e9d806d3657"
+rulings = "64 278 279 286 290"
+
+[deps]
+# ruling 282: nothing beyond what the engine reads at the run; the unit adds no migration, no settings row and moves
+# no sealed path.
+
+[merge]
+mechanics = "merge"
+
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+clean_ok = true
+
+[basis]
+kind = "founder"
+date = "2026-09-24"
+ruling = 64
+cite = "exchange/RULINGS_2026-09-24.md:78"
+statement = "the hand may change one of its own instruments once a door that did not make the change has read the old checks on those bytes beside the new ones and found none weakened and none bypassed; the register of checker changes records the change, it can be undone, and the founder later sees it among what he reviews"
+session = "https://claude.ai/code/session_01RY4PqMGdXLPUnMFHHEmPek"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "how a change to an instrument reaches the repository, the question this unit's bypass door is set"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 7
+opening = "**278 — "
+what = "the landing engine itself, which this unit changes"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 9
+opening = "**279 — "
+what = "the two evidence lanes, whose records lane a joint part carries for several units at once"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 31
+opening = "**286 — "
+what = "the register entry's number, generated when the unit is merged"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 43
+opening = "**290 — "
+what = "records pull requests split by size for the CI door, the limit a joint part keeps"
+
+[records]
+door_tag = "RECORDS-PARTS"
+globs = ["exchange/session-2026-10-11-claude/*-RECORDS-PARTS-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-RECORDS-PARTS-prep-r3-8075-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/M-RECORDS-PARTS-7272-report.md", sha256 = "e4ec940232a693b86297625442c62e04679820b23ce86a9fbe83429ef65127f4"},
+  {path = "exchange/session-2026-10-11-claude/M-RECORDS-PARTS-7291-report.md", sha256 = "c8964fb8d13305effae99e5a58cfc0e72ed1238ea094dc4f059abacfba964650"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RECORDS-PARTS-precheck-7263.md", sha256 = "b774ffd156f25cb0a3f61e6cd4a77d7b7974bd380f7d496ec3012b18f14c4285", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RECORDS-PARTS-ordinary-7267.md", sha256 = "c870ef080041bb9e0fddf41d5e22cae24b855a097afa4e0f1722c1f46b8374e1", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RECORDS-PARTS-bypass-7268.md", sha256 = "7905bdcb88622c7d532ec2392f71c42256fc15f40849cc4dfd8da829f2915703", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RECORDS-PARTS-precheck-r2-7281.md", sha256 = "5d940ee79f2c4fd0d0aefb835c16939b4c1a01018fb84253cc2cbc5bc2fc60d3", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RECORDS-PARTS-bypass-r2-7285.md", sha256 = "3c5d340886ce46eeffe7343cc9d29a48a6ae693e71a1b70930fd661f6e0819df", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RECORDS-PARTS-ordinary-r2-7284.md", sha256 = "61d505c7889d53306c32e42bd4321b7c43ab58482191eaf23c791f69518d91bb", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RECORDS-PARTS-precheck-r3-7299.md", sha256 = "1db1d705075857825cd858ff82f8ffe338076de21a980cfeec649e2ce8ca3006", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RECORDS-PARTS-precheck-r4-8015.md", sha256 = "9147c83483099b3cfa8de2923929f6c31e59b4cafab33bb2bdaa04f154c5784d", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RECORDS-PARTS-ordinary-r3-8028.md", sha256 = "5a35854d74c367e3b631df961101bd6cc597525fa35bd574c5c9f5415736da4d", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RECORDS-PARTS-bypass-r3-8029.md", sha256 = "6ac0494525fd71c60b1c46c83b70a045e7ff257a6514834dbb5927e15b52192c", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/M-RECORDS-PARTS-prep-8036-report.md", sha256 = "c035ba7548c90440678c4f4742d3885ad779d08bf00ce7ffc10aaff6168bcdd3"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RECORDS-PARTS-ordinary-r4-8051.md", sha256 = "442677730f020a3c315caf3c1eab064a05f42bd123af20ce71b110def2e2fe45", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RECORDS-PARTS-bypass-r4-8052.md", sha256 = "8cfb2ba7b45c898a7a098ce0b3d8981d596350798284e64492f83b028c61cc5a", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-RECORDS-PARTS-prep-r2-8056-report.md", sha256 = "3e971141cbbfabf0323e619a1f052ec49eefec6ec585de5db13801c855e9002e"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RECORDS-PARTS-bypass-r5-8067.md", sha256 = "13dfb12f3681f0d377be9e8c7588e3ed3ad9c8a23d0514e00957983934bc5106", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RECORDS-PARTS-ordinary-r5-8066.md", sha256 = "74cf269f952d70f1806636cc4cb4f32b48d3fe0f4b66b86c1cfcc1cd0c227b7f", last = "SAFE"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/M-RECORDS-PARTS-7255-report.md", why = "which ends with the status line COMPLETE, and read at this unit's base the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
+]
+
+[substance]
+what_it_is = '''
+The records form gains a joint part: given several landed units' manifests, in an order the hand names, it builds one records pull request from their owed reports, those lane rows whose destination the trunk does not yet hold, in that order and in each lane's order; a part whose diff, measured after its last write, is over the limit refuses.
+The limit is `JOINT_LIMIT` in tools/landing/carry.py, the diff of a records part the CI door judged; an argument may lower it, never raise it, and it is never above the door's cap read from the tree.
+Each manifest passes the checks the one-manifest form applies to it, by the same code; each report lands where that form would put it, at its pin's bytes, and each directory the part writes gets a README the engine generates, whose dated sentence says that the count of records pull requests the unit's code-lane README gives no longer counts every one for that unit.
+A unit named twice, a report whose bytes would ride the part twice or already stand under evidence/ in the trunk, a report the trunk holds at its destination at other bytes, a wrong digest or pin, an unlanded manifest, an over-limit part, an empty part, another pull request open, and a clone that is dirty or off the trunk's branch each refuse in one line.
+New witnesses make each of these refusals and the two orders of the two forms fire, and the catalogue map names them.
+'''
+what_it_does_not_do = '''
+- for a call naming one manifest, it does not change what the one-manifest records form refuses, stages or writes; a call naming --manifest more than once, which read the last one named before, now refuses unless it asks for a joint part;
+- it does not show what the CI door reads in a joint part, which only CI runs;
+- a joint part's trailers are those of the first unit whose reports it carries.
+'''
+what_does_not_change = "The manifest's schema and field rule, the merge strategies, the pre-merge checks, the code landing's texts and, for a call naming one manifest, the one-manifest records form read as before, and no existing test method is removed, skipped or changed."
+checker_moves = '''
+- of the checkers, only the engine's test module changes, packages/spine/tests/test_landing_engine.py, where one class of tests is added at its end and no existing test is dropped, skipped or changed;
+- the register of checker changes takes this unit's single entry at its end, after every earlier line, and its heading holds a provisional number, kept as written, while the landing note the merge appends after the entry numbers it.
+'''
+merge_note = '''
+The register of checker changes has its own row, a register append, which holds whichever way the file merges, clean or through a conflict: the result is the other side's register, whole, with the unit's added lines after it, unchanged, no line dropped, and the landing note the merge generates numbers the entry; any other shape refuses. This paragraph says nothing of what the other side has changed.
+'''
+revert = "a reviewed reversal that restores __main__.py, carry.py and texts.py under tools/landing/, the catalogue map and the engine's test module together, and keeps the register entry with its landing note, this landed manifest, tools/landing/manifests/records-parts.toml, and every joint part already landed"

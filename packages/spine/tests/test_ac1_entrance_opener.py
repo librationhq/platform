@@ -43,9 +43,9 @@ a write the database must refuse.
   same kind of write. The story's last assertions repeat the refused write
   and re-read the checkpoint rows.
 - The chain, by its rows and by the beat's own report. In product code only
-  `store/anchor.py` inserts into `spine.checkpoints`, one row per call. The
+  `store/anchor.py` inserts into `spine.checkpoints`. The
   tenant's rows are asserted empty at leg (a) and just before the ending
-  beat, exactly the two rows derived from the card's own seqs just after
+  beat, exactly the four rows derived from the card's own seqs just after
   it, and the same rows after the stranger's export and at the story's
   end. Each beat's chain report (`worker.beat`'s `out["chain"]`) is asserted
   exactly: the first two beats anchor nothing, the ending beat anchors one
@@ -123,8 +123,8 @@ and stand-ins this file hands the product:
   outcome. Nor does the tooth confine what is done with a value an allowed
   attribute names: `os.environ` and `living.EP` can be changed in place,
   and `worker.beat` can be handed any argument but its first. Until the
-  story's final assertion, any re-anchor (the product's anchor adds a row
-  on every call), whatever path it takes, changes the checkpoint rows or
+  story's final assertion, any re-anchor, whatever path it takes,
+  changes the checkpoint rows or
   the beat's chain report, and so fails the story. The cleanup
   runs after the final assertion and is not asserted.
 - The verification is the seat's RECORDED WEAKENING, not the reporter's word.
@@ -199,7 +199,7 @@ CHAIN_BEAT_1 = {"sealed": 13, "quarantined": 0, "anchored": 0,
 CHAIN_BEAT_2 = {"sealed": 8, "quarantined": 0, "anchored": 0,
                 "anchoring": "unconfigured"}
 CHAIN_BEAT_3 = {"sealed": 6, "quarantined": 0, "anchored": 1,
-                "anchoring": "on"}
+                "anchoring": "on", "tenant_anchored": 1}
 
 
 class EntranceOpener(unittest.TestCase):
@@ -590,10 +590,10 @@ class EntranceOpener(unittest.TestCase):
         self.assertEqual(self._tuple(card),
                          ("resolved", "verified_resolved", "protect_complete"),
                          f"the ending beat did not resolve the card: {out}")
-        # The ending beat writes exactly two rows (measured), derived from
-        # this card's own seqs: both start at its first event; the chain
-        # organ's ends at the event before `card.proof_finalized`, and the
-        # terminal's ends at the card's last event.
+        # The ending beat writes four rows (measured), each starting at this
+        # card's first event: the chain organ's two end at the event before
+        # `card.proof_finalized`, and the terminal's two end at the card's
+        # last event.
         ended = self._checkpoints()
         ev = self._q("SELECT seq, literal FROM spine.events WHERE "
                      "tenant_id = %s AND card_id = %s ORDER BY seq", T, card)
@@ -602,11 +602,11 @@ class EntranceOpener(unittest.TestCase):
         self.assertEqual(len(final), 1, "not exactly one card.proof_finalized "
                                         f"event on the card: {ev}")
         self.assertEqual(
-            ended, [(ev[0][0], ev[final[0] - 1][0]), (ev[0][0], ev[-1][0])],
-            f"the ending's checkpoint rows are not the two derived from the "
+            ended, [(ev[0][0], ev[final[0] - 1][0])] * 2 + [(ev[0][0], ev[-1][0])] * 2,
+            f"the ending's checkpoint rows are not the four derived from the "
             f"card's seqs (first event to the one before "
-            f"card.proof_finalized, first event to the last): checkpoints "
-            f"{ended}, card events {ev}")
+            f"card.proof_finalized twice, first event to the last twice): "
+            f"checkpoints {ended}, card events {ev}")
 
         # ── (h) THE STRANGER: the route's export, GREEN in another process,
         # carries this card's story in order.
