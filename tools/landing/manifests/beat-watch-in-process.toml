@@ -1,0 +1,89 @@
+# The manifest of BEAT-WATCH-IN-PROCESS, for the landing engine (tools/landing, ruling 278).
+#
+# It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
+# the head of [unit].branch on origin, which the engine checks by ls-remote.
+#
+# The signing door: a banner door that reads the dry run's PACKAGE line; its report is named
+# DOOR-BEAT-WATCH-IN-PROCESS-banner[-rN]-NNNN.md ([records].door_tag). `signing_door` is absent at dry and named
+# before `run`.
+#
+# The final maker: the report of the maker whose commit heads the branch, saved by the hand after that commit, so its
+# sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`).
+
+[unit]
+id = "BEAT-WATCH-IN-PROCESS"
+title = "inside the beat watch module's timed windows the beats and the journal reads run in the test process, and the worker command still runs as a process before each watcher"
+branch = "claude/beat-watch-in-process-8125"
+tip = "self"
+base = "d7baec24739ff19233c8516f7fa805589f31a323"
+rulings = "64 288 235 286"
+
+[deps]
+# ruling 282: nothing beyond the register's state, read at the run.
+
+[merge]
+mechanics = "merge"
+
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+clean_ok = true
+
+[basis]
+kind = "founder"
+date = "2026-09-24"
+ruling = 64
+cite = "exchange/RULINGS_2026-09-24.md:78"
+statement = "the hand may change one of its own instruments once a door that did not make the change has read the old checks on those bytes beside the new ones and found none weakened and none bypassed; the register of checker changes records the change, it can be undone, and the founder later sees it among what he reviews"
+session = "https://claude.ai/code/session_01BemyGLTurcBMVsMK6kagpj"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "how a change to an instrument reaches the repository; this unit changes a test module"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 35
+opening = "**288 — "
+what = "this module's bound, kept: no number of the module moves"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 5
+opening = "**Ruling 235 — "
+what = "the maker writes the register entry on the unit's branch"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 31
+opening = "**286 — "
+what = "the register entry's number, generated when the unit is merged"
+
+[records]
+door_tag = "BEAT-WATCH-IN-PROCESS"
+globs = ["exchange/session-2026-10-11-claude/*-BEAT-WATCH-IN-PROCESS-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-BEAT-WATCH-IN-PROCESS-8125-report.md", sha256 = "at-dry" }
+lane = []
+not_carried = []
+
+[substance]
+what_it_is = '''
+In packages/spine/tests/test_beat_watch.py, the beats and the journal reads inside the timed windows run in the test process. The beats inside the watcher runs of `test_continued_real_beats_do_not_open_stale_episode` and `test_real_stopped_worker_receipt_recovery_restart_second_episode` call `worker.beat` through `beat_in_process`, on one connection made by `worker._connect` before the watcher is spawned, with the beat's default seams. `until` reads the journal through `read_journal`, which loads the configuration, opens the journal read-only, exports it and closes it, as the export command does, once for each poll; `test_unreadable_source_receiver_and_singleton_are_independent` takes that read through `until`.
+'''
+what_it_does_not_do = '''
+- it changes no product code, no other test module, no number of the module and no assertion;
+- the worker command before each watcher, the watcher, the receiver and the singleton observer stay processes, and so do the export commands outside `until`;
+- for the beats inside the two watcher runs, the module no longer starts a worker process for each beat, so it no longer witnesses there a fresh interpreter's import of the worker, its boot or its exit status; the worker command before each watcher and the other worker process tests still do.
+'''
+what_does_not_change = "Every assertion and failure call of the module stands as written, in its order, and no test is added, removed or skipped."
+checker_moves = '''
+- of the checkers, only packages/spine/tests/test_beat_watch.py changes: two helpers are added, `until` reads the journal through one of them, and the two database process tests take the other for the beats inside their watcher runs;
+- the register of checker changes takes this unit's single entry at its end, after every earlier line, and its heading holds a provisional number, kept as written, while the landing note the merge appends after the entry numbers it.
+'''
+merge_note = '''
+The register of checker changes has its own row, a register append, which holds whichever way the file merges, clean or through a conflict: the result is the other side's register, whole, with the unit's added lines after it, unchanged, no line dropped, and the landing note the merge generates numbers the entry; any other shape refuses. This paragraph says nothing of what the other side has changed.
+'''
+revert = "a reviewed reversal that restores packages/spine/tests/test_beat_watch.py, and keeps the register entry with its landing note and this landed manifest, tools/landing/manifests/beat-watch-in-process.toml"
