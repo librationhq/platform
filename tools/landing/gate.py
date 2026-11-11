@@ -1,6 +1,6 @@
 """The gate and after: the hold (another gate's oracle, Docker; no load ceiling), the disclosure scan of the push set
 by main's own scan module (`disclosure`), `scripts/land.sh` in the foreground with its capture, then CI read by the raw
-API (THE_HANDOFF §4.5) with the check-run names derived from main's workflow files, never typed — and the ruling-13
+API (THE_HANDOFF §4.5) with the check-run names derived from main's workflow files and the landing's, never typed — and the ruling-13
 state printed: the suite, the signer, the basis. It runs no `git merge`. The `scripts/land.sh` it runs is the merged
 tree's own; as main holds it, land.sh commits on a branch, pushes that branch and opens the pull request, and merges
 nothing. The hand merges the pull request.
@@ -62,7 +62,8 @@ def hold(c) -> None:
 def check_run_names(repo, rev=None) -> list:
     """Every job name of every pull-request workflow, a `${{ matrix.X }}` expanded over its list. Read line by
     line (a top-level `on:` block naming `pull_request`, then each job's own `name:` and flow-list matrix). With `rev`,
-    the workflow files are read from that commit (the gate reads main's, never the clone's staged tree)."""
+    the workflow files are read from that commit (the gate reads main's commit and the commit land.sh made, never the
+    clone's staged tree)."""
     out = []
     if rev:
         wfs = [(Path(p).name, show(repo, rev, p)) for p in git(repo, "ls-tree", "--name-only", rev, ".github/workflows/")
@@ -281,7 +282,10 @@ def gate(c, message: Path, capture: Path, digest: str, today: str, poll=60, time
     if not moved:
         delegated_capture(text, oracle_legs(c))
     head = git(c.clone, "rev-parse", "HEAD").strip()        # the commit land.sh made
-    names = check_run_names(c.clone, c.head)                 # main's workflows, never the landing's
+    # main's names at main's commit, as main's workflows list them, then each other name the landing's own workflows give
+    # at the commit land.sh made: a job the landing adds or renames is polled, and so is one it drops
+    mains = check_run_names(c.clone, c.head)
+    names = mains + [n for n in check_run_names(c.clone, head) if n not in mains]
     start = time.monotonic()
     while True:
         runs = check_runs(c.clone, pr, head)

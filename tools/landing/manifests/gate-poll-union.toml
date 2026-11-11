@@ -1,0 +1,69 @@
+# The manifest of GATE-POLL-UNION, a change to the landing engine (tools/landing, ruling 278).
+#
+# It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
+# the head of [unit].branch on origin, which the engine checks by ls-remote.
+
+[unit]
+id = "GATE-POLL-UNION"
+title = "the landing engine's gate verb polls the check-run names the base's workflows give and, after them, every other name the landing's own workflows give at the commit land.sh made"
+branch = "claude/gate-poll-union-8179"
+tip = "self"
+base = "a7da1b34d8b838444af227059b50637d62a519a5"
+rulings = "64 278 286"
+
+[deps]
+
+[merge]
+mechanics = "merge"
+
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+clean_ok = true
+
+[basis]
+kind = "founder"
+date = "2026-09-24"
+ruling = 64
+cite = "exchange/RULINGS_2026-09-24.md:78"
+statement = "the hand may alter one of its own instruments once a door other than the alteration's maker has set the old checks on those bytes beside the new ones and found no check weakened and none bypassed; the register of checker changes records the alteration, it can be undone, and the founder later sees it among what he reviews"
+session = "https://claude.ai/code/session_01BemyGLTurcBMVsMK6kagpj"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "how a change to one of the hand's instruments reaches the repository"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 7
+opening = "**278 — "
+what = "the landing engine itself, whose gate verb this unit changes"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 31
+opening = "**286 — "
+what = "the register entry's number, generated when the unit is merged"
+
+[records]
+door_tag = "GATE-POLL-UNION"
+globs = ["exchange/session-2026-10-11-claude/*-GATE-POLL-UNION-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-GATE-POLL-UNION-8179-report.md", sha256 = "at-dry" }
+
+[substance]
+what_it_is = '''
+The gate verb polls, on the commit land.sh made, the check-run names the base's workflow files give at the base commit, as that list stands, and after them every other name the landing's own workflow files give at the commit land.sh made. Every run of every name polled must read completed and success, and a name with no run refuses, so a pull-request job the landing adds is polled under its name, a job it renames under its new name and its old, and a job it drops is still polled. A landing that moves no workflow file is polled on exactly the base's list.
+'''
+what_it_does_not_do = '''
+- it edits no file under .github/, scripts/land.sh, neither oracle file and no other module of tools/landing;
+- the names on both sides come from the same line reader, unchanged, so a job it gives no name, on either side, is not polled;
+- the pull request's head binding, the listing of every attempt, the poll's interval and timeout and the printed lines' form read as before.
+'''
+checker_moves = '''
+- the one checker this unit edits is the engine's own test module, packages/spine/tests/test_landing_engine.py: it gains the poll's witnesses, two helpers and a rename variant of its gated fixture, one existing gate test's stubbed runs and assertion follow the added job it now polls, and it loses no test and marks none to skip;
+- the register of checker changes takes this unit's single entry at its end, after every earlier line, and its heading holds a provisional number, kept as written, while the landing note the merge appends after the entry numbers it.
+'''
+revert = "a reviewed reversal pull request takes back the code: it takes back this unit's hunks of tools/landing/gate.py, of the engine's test module and of the catalogue map's two rows, all together; the register entry, its landing note and every append-only line stay, with a later dated entry pointing back to that entry"
