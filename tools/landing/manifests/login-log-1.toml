@@ -10,7 +10,7 @@
 
 [unit]
 id = "LOGIN-LOG-1"
-title = "the console's password sign-in checks the password against the seat's bcrypt hash in the application, with bcrypt pinned in the sealed declarations and the section 22 seal re-measured"
+title = "the console's password sign-in checks the password against the seat's bcrypt hash in the application, with bcrypt pinned in the sealed declarations and the section twenty-two seal re-measured"
 branch = "claude/login-log-1-recut-7352"
 tip = "self"
 base = "645ff234817c9727cf4f17340fcbe53f467df12e"
@@ -41,7 +41,7 @@ kind = "founder"
 date = "2026-10-13"
 ruling = 274
 cite = "exchange/RULINGS_2026-10-13.md:43"
-statement = "the founder chose to treat his standing grant for security pins in the sealed files, with the allowlist that names bcrypt, as his own decision on this unit's bcrypt pin and on the section 22 re-seal that the pin causes, and chose that the landing name that grant as its basis"
+statement = "the founder chose to treat his standing grant for security pins in the sealed files, with the allowlist that names bcrypt, as his own decision on this unit's bcrypt pin and on the section twenty-two re-seal that the pin causes, and chose that the landing name that grant as its basis"
 session = "https://claude.ai/code/session_01BemyGLTurcBMVsMK6kagpj"
 co_author = "Claude Opus 5.5"
 
@@ -49,7 +49,7 @@ co_author = "Claude Opus 5.5"
 file = "exchange/RULINGS_2026-10-13.md"
 line = 43
 opening = "**274 — "
-what = "the founder basis this landing declares for the pin and the section 22 re-seal"
+what = "the founder basis this landing declares for the pin and the section twenty-two re-seal"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-10-13.md"
@@ -67,7 +67,7 @@ what = "the named list of libraries that bcrypt is drawn from"
 file = "exchange/RULINGS_2026-09-24.md"
 line = 78
 opening = "## 64 · "
-what = "instrument changes: the section 22 seal's checker and the CI workflow"
+what = "instrument changes: the section twenty-two seal's checker and the CI workflow"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-09-24.md"
@@ -79,13 +79,13 @@ what = "instrument changes"
 file = "exchange/RULINGS_2026-09-24.md"
 line = 355
 opening = "## 70 · "
-what = "named by the section 22 history the unit keeps"
+what = "named by the section twenty-two history the unit keeps"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-09-24.md"
 line = 1136
 opening = "## 92 · "
-what = "named by the section 22 history the unit keeps"
+what = "named by the section twenty-two history the unit keeps"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-09-24.md"
@@ -159,7 +159,7 @@ not_carried = [
 
 [substance]
 what_it_is = '''
-The console's password sign-in reads the seat's bcrypt hash by its handle and checks the password against it in the application with bcrypt, so the statement the login sends the database carries the tenant and the handle, not the password. bcrypt 5.0.0 is pinned in packages/spine/pyproject.toml, the Dockerfile, the CI workflow's install line and that line's mirror in 3_Engineering.md, and the section 22 seal is re-measured over the one block that moves.
+The console's password sign-in reads the seat's bcrypt hash by its handle and checks the password against it in the application with bcrypt, so the statement the login sends the database carries the tenant and the handle, not the password. bcrypt 5.0.0 is pinned in packages/spine/pyproject.toml, the Dockerfile, the CI workflow's install line and that line's mirror in 3_Engineering.md, and the section twenty-two seal is re-measured over the one block that moves.
 '''
 what_it_does_not_do = '''
 - it adds no migration and rewrites no stored hash;
@@ -167,7 +167,7 @@ what_it_does_not_do = '''
 - it adds no word a member reads.
 '''
 checker_moves = '''
-- evals/check_pins.py carries the re-measured section 22 manifest line for the workflow and the new seal constant, with a dated history entry;
+- evals/check_pins.py carries the re-measured section twenty-two manifest line for the workflow and the new seal constant, with a dated history entry;
 - the CI workflow's gates job installs bcrypt 5.0.0;
 - packages/spine/tests/test_health_seam.py counts five declared runtime dependencies and gains a test that CI's install line carries every declared pin;
 - packages/spine/tests/test_login_never_logs_the_password.py is new;
