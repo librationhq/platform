@@ -3444,3 +3444,24 @@ The apply harness printed:
 - **Digest:** the next digest after the landing.
 
 *Landing note, generated at landing (ruling 286): the unit's entry, from the heading "48 (provisional; the landing note numbers it) · 2026-11-10" to this note, lands as entry 52.*
+
+## 53 (provisional; the landing note numbers it) · 2026-11-11 — the landing engine admits the Codex hand: a manifest may declare `[basis].hand = "codex"`, and its landing message then carries `Codex-Session:` and Codex's own no-reply address (engine-admits-codex; rulings 64, 278 and 286)
+
+*This unit moves an instrument, so ruling 64 (`exchange/RULINGS_2026-09-24.md:78`) governs it; it changes the landing engine of ruling 278 (`exchange/RULINGS_2026-10-14.md:7`). The heading's number is provisional: the landing generates the landed number, under ruling 286 (`exchange/RULINGS_2026-10-14.md:31`).*
+
+- **What changed:**
+  - `tools/landing/manifest.py`: `[basis].hand` admits exactly `claude` and `codex`; any other value, or one that is not text, refuses at load. A manifest that names no hand is a Claude manifest: its session and co-author meet `SESSION` and `CO_AUTHOR` with the same refusals, word for word. A Codex manifest's session must be a Codex thread identifier, `codex://threads/<lowercase uuid>` or the bare lowercase uuid, matched whole, and its co-author must be exactly `Codex`; a claude.ai session URL, any other string, a model name, a version and an address each refuse.
+  - `tools/landing/texts.py`: the trailers name the manifest's hand, `Codex-Session:` for a Codex manifest and `Claude-Session:` otherwise, in the code lane, the records lane and the joint records part. The co-author's address is read from `_COMMIT_TRAILER` in the tree (`trailer_address`): for Codex, the one row at Codex's domain; for Claude, the first sorted row of the rest, so neither hand's message can carry the other's address. A table with no such row refuses before any text is written. A Claude manifest's trailers are generated as before: the same keys, session, co-author and address.
+  - `packages/spine/tests/test_fictional_register.py`: `_COMMIT_TRAILER` gains a second row, Codex's own no-reply address under `evidence/`, in the same pair shape. Its pin test runs every leg against both rows, and the set-equality guard pins exactly the two rows.
+  - `packages/spine/tests/test_check_landing.py`: the count of exemption rows the checker prints, pinned at one, is pinned at two.
+  - `packages/spine/tests/test_landing_engine.py`: tests of the hand's shapes, of each hand's trailers in the code lane and the records lane, of a table with no Codex row, and of each hand's address in this repository's own table. No test is removed, skipped or loosened.
+  - `tools/landing/CATALOGUE_MAP.md`: one row for the hand's shapes and one for the trailers.
+- **Why:** the repository's rule is that a Codex run carries Codex's own attribution, and the checker reads the session trailer by its shape (`exchange/THE_HANDOFF.md:1345-1347`; `evals/check_landing.py:256-259`). The engine admitted only a claude.ai session and wrote `Claude-Session:` with the one address.
+- **What does not change:** `evals/check_landing.py` and `scripts/land.sh`; the first row of `_COMMIT_TRAILER` and every row of the other exemption tables.
+- **Disclosed ceilings:**
+  - A Codex session is checked by its shape only, never that the thread exists or built the unit; the same holds of a Claude session.
+  - Codex's row is chosen by its domain (`CODEX_DOMAIN` in `texts.py`); the set-equality guard is what holds the table to its two rows.
+  - A joint records part carries the trailers of the first unit whose reports it carries, Claude's or Codex's.
+- **Revert:** a reviewed reversal pull request takes back `manifest.py` and `texts.py` under `tools/landing/`, the second row of `_COMMIT_TRAILER` with its pin test's legs and its set-equality guard, the pinned row count, the engine's added tests and the two catalogue rows, all together. This entry, its landing note, every landed message that carries a Codex trailer and every append-only line stay, with a later dated entry pointing back to this one.
+- **Left for the landing:** this entry's number alone, which the landing generates (ruling 286).
+- **Digest:** the next digest after the landing.
