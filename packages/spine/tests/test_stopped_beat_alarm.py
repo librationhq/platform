@@ -1348,9 +1348,7 @@ class StoppedBeatAlarmExport(AlarmFixture, unittest.TestCase):
     """F3, MEASURED AND PINNED: the alarm's card-free seals and a campus's card
     export. The alarm is driven by the real observer CLI over a stopped worker,
     then the real chain organ (`worker._seal`), a real export and both
-    verifiers. THE PIN FLIPS when the proof-tenant-checkpoint unit lands (its
-    tenant checkpoint covers card-free events): that landing moves these three
-    verdicts together, and this witness says so by going red."""
+    verifiers."""
 
     @classmethod
     def setUpClass(cls):
@@ -1396,19 +1394,34 @@ class StoppedBeatAlarmExport(AlarmFixture, unittest.TestCase):
         free = self.rows("SELECT seq, literal FROM spine.events WHERE tenant_id = %s AND card_id IS NULL ORDER BY seq")
         return res, r.returncode, r.stdout, free
 
-    def assert_red_at_coverage(self, verdict, literals):
+    def assert_green_inside_the_tenant_checkpoint(self, verdict, name, literals):
+        """Each card-free event, by seq and literal, lies inside the signed
+        range of the tenant checkpoint the verifier names as verified, in
+        process and by the CLI; that checkpoint is a row of the export with
+        that range; then the export verifies GREEN."""
         res, rc, line, free = verdict
         self.assertEqual([lit for _s, lit in free], literals)
-        self.assertEqual((res.ok, res.failed_layer, rc), (False, "coverage", 1), line)
-        self.assertTrue(line.startswith("RED [coverage]: event seq "), line)
-        self.assertIn(int(line.split("event seq ")[1].split()[0]), [s for s, _l in free])
+        tenant = [ln for ln in res.detail.splitlines() if ln.startswith("anchored: tenant chain seq ")]
+        self.assertEqual(len(tenant), 1, f"no verified tenant checkpoint covers the card-free events: {res.detail!r}")
+        span, checkpoint = tenant[0].split("tenant chain seq ")[1].split()[0], tenant[0].split("(checkpoint ")[1][:-1]
+        first, last = (int(s) for s in span.split(".."))
+        for seq, lit in free:
+            self.assertTrue(first <= seq <= last, f"{lit} at seq {seq} lies outside tenant checkpoint {first}..{last}")
+        with open(os.path.join(self.work, name)) as f:
+            rows = {c["checkpoint_id"]: (c["seq_from"], c["seq_to"]) for c in json.load(f)["checkpoints"]}
+        self.assertEqual(rows.get(checkpoint), (first, last), "the verified tenant checkpoint is not the export's row")
+        self.assertIn(tenant[0], [ln.strip() for ln in line.splitlines()[1:]],
+                      "the CLI does not name the same tenant checkpoint")
+        self.assertEqual((res.ok, res.failed_layer, rc), (True, None, 0), line)
+        self.assertTrue(line.startswith(f"GREEN: 1 anchored card(s); all {len(free) + 1} events covered and verified "),
+                        line)
 
-    def test_W_export_the_alarm_turns_a_green_campus_red_at_coverage_as_pg1s_class_does(self):
-        """The control: a campus with nothing card-free verifies GREEN, at this
-        head as at the base. The same class at the base: a delivered
-        fold-quarantine page. What the alarm adds: the same RED, by its own
-        seals, on any campus whose beats stop, including one that had no
-        quarantine page."""
+    def test_W_export_card_free_seals_lie_inside_the_tenant_checkpoint_and_each_campus_verifies_green(self):
+        """The control: a campus with nothing card-free verifies GREEN. A
+        delivered fold-quarantine page, and the alarm's page on a campus whose
+        beats stop: each writes the card-free `page.sent` and
+        `page.delivery_attempted`, each lies inside the tenant checkpoint
+        `worker._seal` signs, and the export verifies GREEN."""
         from packages.spine import page_delivery, paging
         self.campus(tenant_id(0x20))
         res, rc, line, free = self.verdicts(self.card(), "control.json")
@@ -1422,7 +1435,8 @@ class StoppedBeatAlarmExport(AlarmFixture, unittest.TestCase):
                                       contact_ref=ONCALL, channel="seam", ack_minutes=15,
                                       extra={"quarantine_reason": "fixture"}), 1)
         self.assertEqual(page_delivery.beat(conn, tenant_id=self.tenant, wire=FakeWire())["accepted"], 1)
-        self.assert_red_at_coverage(self.verdicts(card, "same_class.json"), ["page.sent", "page.delivery_attempted"])
+        self.assert_green_inside_the_tenant_checkpoint(self.verdicts(card, "same_class.json"), "same_class.json",
+                                                       ["page.sent", "page.delivery_attempted"])
         self.campus(tenant_id(0x22))
         card = self.card()
         self.observer("init")
@@ -1434,7 +1448,8 @@ class StoppedBeatAlarmExport(AlarmFixture, unittest.TestCase):
         self.finish(watcher)
         self.close_children()
         self.assertEqual(receiver.returncode, 0)
-        self.assert_red_at_coverage(self.verdicts(card, "alarm.json"), ["page.sent", "page.delivery_attempted"])
+        self.assert_green_inside_the_tenant_checkpoint(self.verdicts(card, "alarm.json"), "alarm.json",
+                                                       ["page.sent", "page.delivery_attempted"])
 
 
 if __name__ == "__main__":
