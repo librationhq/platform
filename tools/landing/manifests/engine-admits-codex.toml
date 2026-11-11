@@ -65,7 +65,7 @@ not_carried = []
 
 [substance]
 what_it_is = '''
-A landing manifest may name the hand that lands it, as `[basis].hand`: `claude` or `codex`. A manifest that names none is a Claude manifest and meets the Claude session and co-author shapes with the same refusals as before. A Codex manifest's session is a Codex thread identifier, `codex://threads/` and a lowercase uuid or the bare uuid, matched whole, and its co-author is exactly `Codex`.
+A landing manifest may name the hand that lands it, as `[basis].hand`: `claude` or `codex`. A manifest that names none is a Claude manifest and meets `SESSION` and `CO_AUTHOR` with the same refusals as before. A Codex manifest's session is a Codex thread identifier, `codex://threads/` and a lowercase uuid or the bare uuid, matched whole, and its co-author is exactly `Codex`.
 For a Codex manifest the landing message's trailers are the Landing-Basis, `Codex-Session:` with its thread, and `Co-Authored-By: Codex` with Codex's own no-reply address, in the code lane, the records lane and a joint records part that carries a Codex unit first. Each hand's address is read from `_COMMIT_TRAILER` in the tree by a rule that cannot yield the other hand's row, and that table gains Codex's address under `evidence/` as its second row.
 '''
 what_it_does_not_do = '''
