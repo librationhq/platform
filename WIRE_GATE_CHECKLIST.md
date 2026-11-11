@@ -259,8 +259,8 @@ The line numbers in 4a–4f are of commit `51288eb0f6697747e0b863a98fdacf76293cf
   STOPped number: that send is withheld and recorded `opted_out`
   (`send.py:403-415`;
   `packages/spine/notify/confession.py:563-568`, `confession.py:897-907`;
-  `packages/spine/tests/test_confession.py:2479`), and a task for a named
-  human is opened in its place (`packages/spine/notify/restore_reach.py:349`,
+  `packages/spine/tests/test_confession.py:2479`), and a task
+  is opened in its place (`packages/spine/notify/restore_reach.py:349`,
   `restore_reach.py:430-432`; `test_confession.py:2544`); a forged START
   overrides a real STOP
   (`app.py:1157-1221`); a forged inbound text files a report under a
