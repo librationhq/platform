@@ -3838,10 +3838,11 @@ class LandingEngine(unittest.TestCase):
                 t.m1 = t.fx.main
                 today = TODAY
                 if stage.startswith("dated"):        # one main: the land.sh stub is on it when the door signs
-                    t.resign(main_first=[t.green_land_sh()])
+                    t.resign(main_first=[t.green_land_sh(), ("evals/run_evals.py", STANDIN_ORACLE)])   # the gate reads its legs
                     today = NEXT
                 else:
-                    for rel, text in (("notes/elsewhere.md", "A note main adds.\n"), t.green_land_sh()):
+                    for rel, text in (("notes/elsewhere.md", "A note main adds.\n"), t.green_land_sh(),
+                                      ("evals/run_evals.py", STANDIN_ORACLE)):          # the gate reads its legs there
                         t.main_moves(rel, text)
                 res[:] = [t.carry(today=today)]
                 if stage.endswith("ran") and res[0][0] == 0:
