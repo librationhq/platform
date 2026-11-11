@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**102 modules · 528 public symbols**
+**102 modules · 531 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -633,6 +633,7 @@ The fictional register, in ONE place (D5 piece 2).
 G-22 arc step 5 — the SEALED PROOF-REPORT EXPORT (a file a skeptic runs the
 
 - `def export_card` — Read the sealed proof for `card_id`'s tenant and return a
+- `def export_card_scoped` — The CARD-SCOPED export (format version 2, the lead's D12): the
 - `def read_export` — Read an export FILE back into the bytes-bearing form `verify_export`
 - `def write_export` — Serialize an export to a FILE — sorted keys + indent so a human and a
 
@@ -760,8 +761,10 @@ The RFC-3161 anchor (arc step 3) — a REAL trusted timestamp over a
 
 - `def checkpoint_card` — Checkpoint AND anchor a card in one immutable record: compute the
 - `def checkpoint_digest` — The 32 bytes the TSA actually signs — the Merkle `root_hash` bound
+- `def checkpoint_tenant` — Checkpoint AND anchor the tenant's chain head in one immutable row of
 - `def local_tsa_signer` — A signer backed by a LOCAL test-TSA — `openssl ts -reply` with the
 - `def make_query` — Form the RFC-3161 timestamp REQUEST over `digest` — the 32 bytes to
+- `def tenant_root` — The tenant checkpoint's root: RFC 6962's tree shape (split at the
 - `def token_refusal` — Why `verify_token` refuses — `ts-verify failed`, or `imprint algorithm
 - `def verify_reply` — True iff `reply_der` answers THIS query and chains to the CA at
 - `def verify_token` — True iff `token_der` is a valid RFC-3161 token over `digest` (the
@@ -1039,7 +1042,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**177 files** (`*.py` directly under the directory; 168 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**178 files** (`*.py` directly under the directory; 169 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `beat_watch_receiver.py`
@@ -1157,6 +1160,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_proof_chain.py`
 - `test_proof_export.py`
 - `test_proof_merkle.py`
+- `test_proof_tenant_checkpoint.py`
 - `test_proof_verify.py`
 - `test_provider.py`
 - `test_provider_health.py`
