@@ -1,0 +1,85 @@
+# The manifest of GATE-TO-CI-1, a change to the landing engine (tools/landing, ruling 278).
+#
+# It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
+# the head of [unit].branch on origin, which the engine checks by ls-remote.
+
+[unit]
+id = "GATE-TO-CI-1"
+title = "the landing engine's gate verb leaves the spine-statespec row of the oracle to CI's shard jobs, requires every check run of the base's workflow names on the commit land.sh made to succeed, and scans the push set with the base's own rules before land.sh runs"
+branch = "claude/gate-to-ci-1-8077"
+tip = "self"
+base = "d7baec24739ff19233c8516f7fa805589f31a323"
+rulings = "64 278 286"
+
+[deps]
+
+[merge]
+mechanics = "merge"
+
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+clean_ok = true
+
+[basis]
+kind = "founder"
+date = "2026-09-24"
+ruling = 64
+cite = "exchange/RULINGS_2026-09-24.md:78"
+statement = "the hand may alter one of its own instruments once a door other than the alteration's maker has set the old checks on those bytes beside the new ones and found no check weakened and none bypassed; the register of checker changes records the alteration, it can be undone, and the founder later sees it among what he reviews"
+session = "https://claude.ai/code/session_01RY4PqPoUDwh1ZLNufXSH7K"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "how a change to one of the hand's instruments reaches the repository"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 7
+opening = "**278 — "
+what = "the landing engine itself, whose gate verb this unit changes"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 31
+opening = "**286 — "
+what = "the register entry's number, generated when the unit is merged"
+
+[records]
+door_tag = "GATE-TO-CI-1"
+globs = ["exchange/session-2026-10-11-claude/*-GATE-TO-CI-1-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-GATE-TO-CI-1-prep-8139-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/INV-GATE-TO-CI-1-8070.md", sha256 = "36459a4737f6d1cadb7e585fca683afa1b2f20a03dcfa8f0c89e702314e3d461"},
+  {path = "exchange/session-2026-10-11-claude/M-GATE-TO-CI-1-8077-report.md", sha256 = "25df7dea4f5c123a207ee552d6340de0d22a0617bec4e535bc6a03c042b4ba84"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GATE-TO-CI-1-ordinary-8101.md", sha256 = "dd4d5c1ae6d8cca5823065f4b412239e4666085c94037f6d9a593cc1e4cd720b", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GATE-TO-CI-1-bypass-8102.md", sha256 = "1c39935bcd43e6fa312de5368369f1b863f54f23a20d04becaa2fa118d3b9af2", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GATE-TO-CI-1-ordinary-r2-8129.md", sha256 = "6eef21d98f1b1de724529ba78cb1648cde78317801e9fe5d9905823562d3687c", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GATE-TO-CI-1-bypass-r2-8130.md", sha256 = "3e5f2547b13438a8191c2a2f6332baba2c9d913e20eed056e5788c1bb8b1497b", last = "SAFE"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/M-GATE-TO-CI-1-8086-report.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GATE-TO-CI-1-precheck-8093.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-GATE-TO-CI-1-8107-report.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GATE-TO-CI-1-precheck-r2-8120.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, and it names a path in a temporary folder, so the hand keeps it back"},
+]
+
+[substance]
+what_it_is = '''
+The gate verb leaves the spine-statespec row of the oracle to CI's shard jobs when the landing moves nothing under .github/ and none of evals/run_evals.py, evals/statespec_shards.py and tools/landing/delegate.py: it sets a switch to the stamped tree in land.sh's environment only, and land.sh, finding the switch equal to the index tree it verifies, runs tools/landing/delegate.py, which runs the tree's own oracle with that one leg printed as delegated. A landing that moves one of those paths runs the leg locally, and the gate says why.
+Before land.sh runs, the gate scans the push set with the scan module and rules of the base commit, read from an archive of its tools/landing. The scan reads every path that a commit of the push set names, and the net change, NUL-separated, against the wall and every path rule, and the content of each new blob once. A walled path, a path holding a control character and an entry that resolves to no blob refuse always; any other hit refuses unless --accept-scan names that scan's id, which binds the tree, the message's digest and the report. The gate reads the verdict from the scan's exit status and the report's lines at fixed positions. The report holds kinds, object ids, paths that match no rule and line numbers, never a matched span.
+After land.sh, the gate accepts a delegated capture only with the delegation line once, no statespec command line and every other leg passing or waived as the base's oracle declares it. It polls the commit land.sh made, refuses a pull request whose head is another commit, and requires every check run of every name the base's workflow files give to have succeeded. The generated message's sentence on the oracle's verdict says only that the verdict is not the message's.
+'''
+what_it_does_not_do = '''
+- it edits no file under .github/ and neither oracle file;
+- under delegation the statespec leg runs before the merge only in CI's shard jobs, on CI's interpreter, and not on the local one;
+- it merges nothing: land.sh's commit, push and pull request, the hold, the stamp bindings, the origin checks, the basis read, the poll's interval and timeout and the signer test read as before.
+'''
+checker_moves = '''
+- the one checker this unit edits is the engine's own test module, packages/spine/tests/test_landing_engine.py: it gains the gate's witnesses, their helpers and stand-ins, and a copy of the checkout's tools/landing modules in its fixture's base, and it loses no test and marks none to skip;
+- the register of checker changes takes this unit's single entry at its end, after every earlier line, and its heading holds a provisional number, kept as written, while the landing note the merge appends after the entry numbers it.
+'''
+revert = "a reviewed reversal pull request takes back the code: it restores the base's tools/landing/gate.py, tools/landing/__main__.py, tools/landing/texts.py and the oracle lines of scripts/land.sh, removes tools/landing/delegate.py, tools/landing/scan.py and the new witnesses with their helpers, and restores the catalogue map's rows, all together; the register entry, its landing note and every append-only line stay, with a later dated entry pointing back to that entry"

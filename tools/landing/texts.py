@@ -541,7 +541,7 @@ def message(c, f, lane, law=None) -> str:
         out += [head, *adv, ""]
     rev = " ".join(bullets(s["revert"]))
     out += [" ".join(x for x in ("What does not change.", " ".join(bullets(s["what_does_not_change"])), invariants(f)) if x), "",
-            "The full oracle's verdict is the gate capture's, not this message's.", "",
+            "The oracle's verdict is not this message's.", "",
             f"Reversal: Open a reviewed reversal PR for {u['id']}, reversing the coupled {listing(change_classes(c, f))} changes together."
             + (f" Scope, in the hand's words: {rev.rstrip('.')}." if rev else "")
             + (" Keep necessary migration effects in the same PR; migration files are immutable, so correct applied effects "
