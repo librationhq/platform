@@ -3518,7 +3518,8 @@ class LandingEngine(unittest.TestCase):
         with self.real_origin()[0], self.real_origin_prs():
             self.assertEqual(self.refuses("run", frag), line)
         self.later_register_entry()
-        rc, out = self.carry()
+        with self.real_origin()[0], self.real_origin_prs():      # `run` above took the clone's origin rewrite away
+            rc, out = self.carry()
         self.assertEqual(rc, 1, out[-900:])
         self.assertNotIn("CARRIES", out)
         self.assertIn(line, out.split("\n"))
