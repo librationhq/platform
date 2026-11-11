@@ -15,7 +15,7 @@ id = "STOPPED-BEAT-ALARM"
 title = "when beats stop, the beat observer pages the on-call seat through the page lane from its own process and delivers that page by its own pass, and the console says when, how far and who answered"
 branch = "claude/stopped-beat-alarm-recut-8124"
 tip = "self"
-base = "d7baec24739ff19233c8516f7fa805589f31a323"
+base = "a7da1b34d8b838444af227059b50637d62a519a5"
 rulings = "71 72 147 64 89 235 286 241"
 
 [deps]
@@ -93,7 +93,7 @@ what = "the screen over its prose and messages"
 [records]
 door_tag = "STOPPED-BEAT-ALARM"
 globs = ["exchange/session-2026-10-11-claude/*-STOPPED-BEAT-ALARM-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-STOPPED-BEAT-ALARM-prep-8164-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-STOPPED-BEAT-ALARM-cure-7353-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-STOPPED-BEAT-ALARM-7198-report.md", sha256 = "09eb0ca2c950af4b0a5809ef30d8e4f03963ee9cd7bd3ce9bc0370cf52f218cb"},
   {path = "exchange/session-2026-10-11-claude/DOOR-STOPPED-BEAT-ALARM-precheck-r2-7273.md", sha256 = "c91d3b6a29a46e55b4a3d1a48a4a89266358e5c85b915b3172bb14fda630364a", last = "REFUSED"},
@@ -106,6 +106,8 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-STOPPED-BEAT-ALARM-precheck-r4-8132.md", sha256 = "32aaab0d7a4ef5ba8ec427842781f03baa548707b857bb282099f2b17c16317b", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-STOPPED-BEAT-ALARM-ordinary-r3-8156.md", sha256 = "81487fdf008297ce81199a799f4d02f120122dbc2a54817cad8101bf4ba1901a", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-STOPPED-BEAT-ALARM-bypass-r3-8157.md", sha256 = "f7b65ec1417b4c05b5ba2c288ff29379937c5ca99cedab849ffbd4b51dc358ec", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-STOPPED-BEAT-ALARM-prep-8164-report.md", sha256 = "72ce09936461ded59e22ece1225e3d44b6ed694e0c1c879442750bd704fffce7"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-STOPPED-BEAT-ALARM-banner-8173.md", sha256 = "3628251950e9a8c80dd6a1265d908707b5e6906badb4266936ab5dd921958982", last = "REFUSED"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/M-STOPPED-BEAT-ALARM-7208-report.md", why = "the person-data guard refuses a line of its own as a digest claim, so the hand keeps it back"},
