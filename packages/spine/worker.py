@@ -1348,7 +1348,51 @@ def _seal(conn, *, tenant_id: str, sign) -> dict:
     is `sign`'s own when the refusal is a plain `ValueError` (worded here,
     fixed); otherwise it is the class alone, as at the boot: never
     openssl's argv (the authority's directory), never a driver's DETAIL.
+
+    **THEN THE TENANT'S HEAD**: after
+    the cards, `checkpoint_tenant` signs one checkpoint over the whole chain
+    whenever the chain's head has moved past the newest one and every row
+    it already signed still matches the chain, so a card-free event (a
+    page over a fold quarantine, an
+    emergency-handoff artifact) rides inside a green proof, and a version
+    2 verdict on an export of the campus names the tenant checkpoint it is
+    verified as of whenever one verifies (ARCHITECTURE.md, the
+    forever-compatibility paragraph), a campus without card-free events
+    included. The cadence is derived as the
+    cards' is (`_unanchored_cards`): anchor what is not yet anchored, here
+    a head not yet under a tenant checkpoint, read from the record, never
+    a number. After the cards, so its head is at or past every card anchor
+    of the beat. Cost: at most ONE more signature per `_seal` call that
+    finds the head moved, none on a call whose head is already under a
+    tenant row (an idle beat once one is: a chain no tenant row covers yet
+    owes one on its first call with a signer, as on landing, and on the
+    first call after the authority refused one), none over a chain that no
+    longer matches a row already signed, and one O(n) read of the chain's
+    `row_hash`es per call (the ponytail on `checkpoint_tenant`), plus, on a
+    call that owes a row, one pass over that read for every row of the
+    tenant, O(n + rows log n) for the rows the product writes (the ponytail
+    on `_signed_rows_still_match`).
+    A beat whose terminal seals calls
+    `_seal` twice, the chain organ's and the terminal's trailing one after
+    its seals, and the second finds the head moved by the seal it just
+    folded, so that beat may sign TWO tenant rows (measured: W22 in
+    `test_proof_tenant_checkpoint.py`). The report gains `tenant_anchored:
+    1` only from the chain organ's call that signed one: the terminal's
+    `_seal` report is discarded, as its card re-anchors already were, so
+    the beat reports one of the two. A row whose token later fails to
+    verify still counts as written; the next beat that moves the head
+    signs again. It
+    runs under the same refusal discipline: a refusal there keeps the fold
+    and the cards in the report. That includes `checkpoint_tenant`'s own
+    refusal: when a row already signed
+    no longer matches the chain the store holds (an event rewritten at
+    rest), it signs nothing and its `ValueError` lands in `errors["chain"]`
+    on every later beat that owes a row, since nothing the beat does makes
+    the row match again; a row INSERTed at the head over the rewritten root
+    defers it until the head moves.
     """
+    # local, so this unit's worker hunk stays inside `_seal`
+    from packages.spine.store.anchor import checkpoint_tenant
     report = {**fold_staging(conn, tenant_id=tenant_id), "anchored": 0,
               "anchoring": "on" if sign is not None else "unconfigured"}
     if sign is None:
@@ -1362,6 +1406,8 @@ def _seal(conn, *, tenant_id: str, sign) -> dict:
             checkpoint_card(conn, tenant_id=tenant_id, card_id=card_id,
                             sign=sign)
             report["anchored"] += 1
+        if checkpoint_tenant(conn, tenant_id=tenant_id, sign=sign):
+            report["tenant_anchored"] = 1
     except Exception as exc:  # noqa: BLE001 — what moved is still reported
         raise _Partial(report, f"ValueError: {exc}" if type(exc) is ValueError
                        else type(exc).__name__) from exc
@@ -1581,9 +1627,18 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     it (no fold here: a row folded now is unanchored and would hold the
     card), a verdict short of GREEN re-anchors nothing, and the seal names
     a checkpoint whose root IS the card's current root and whose token
-    verifies against the pin (`_checkpoint_over`). The only anchor this
-    organ causes is `_seal`'s, after a seal — `_unanchored_cards`' rule,
-    which anchors what is not yet anchored and nothing else.
+    verifies against the pin (`_checkpoint_over`). The only anchors this
+    organ causes are `_seal`'s, after a seal — `_unanchored_cards`' rule
+    for the cards and `checkpoint_tenant`'s for the head the seal moved,
+    each anchoring what is not yet anchored and nothing else (so a sealing
+    beat may sign a second tenant row; `_seal`'s cost). A card-free
+    event has no leaf, so its laundering would come from the chain organ,
+    not here: rewritten at rest, it was signed over by the beat's own
+    tenant checkpoint before this organ exported. `checkpoint_tenant`
+    refuses that now, so, within the
+    ceiling `anchor._signed_rows_still_match` names, the rewritten event
+    stays under no verified tenant checkpoint, the export stays RED and the
+    card holds.
 
     **EACH HOLD CARRIES ITS OWN LINES; A STRAY ROW IS NEVER SILENT** (door
     4481 A2). After its first line a verdict may name cards line by line
@@ -1596,8 +1651,12 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     # ponytail: every attempt exports and verifies the WHOLE tenant (one
     # openssl per card) and the gate has no per-beat bound (a bound would
     # let ten guard-blocked cards starve every younger one — organ 9's
-    # lesson); a per-tenant head checkpoint (export.py's named residual) and
-    # a skip while the chain head has not moved are the upgrades.
+    # lesson); ~~a per-tenant head checkpoint (export.py's named residual) and
+    # a skip while the chain head has not moved are the upgrades.~~ —
+    # NARROWED 2026-10-31 (proof-tenant-checkpoint round 2): the per-tenant
+    # head checkpoint exists (`anchor.checkpoint_tenant`, signed by `_seal`)
+    # and bounds none of this work; a skip while the chain head has not
+    # moved is the upgrade.
     # RULING 118 (door 4613 A3): the rail lets go of every recall first,
     # here and not in the dispatch organ, which is gated on the SMS seam — a
     # campus without one would otherwise hold its zero-audience cards on a
@@ -1725,9 +1784,13 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     out = {"resolved": resolved, "returned": returned, "held": held,
            **({"closed": closed} if closed else {}),
            **({"recalled": recalled} if recalled else {})}
+    # and one over the TENANT chain whenever the beat moves a card: every
+    # seal's proof rests on that chain (proof-tenant-checkpoint round 2,
+    # door 4481 A2's law; W2b), so a failing tenant row is never silent
     unverified = [ln for ln in lines if verdict.ok
                   and ln.startswith("unverified:")
-                  and any(c in ln for c, *_ in moves)]
+                  and (any(c in ln for c, *_ in moves)
+                       or (moves and " over the tenant chain " in ln))]
     if unverified:
         out["unverified"] = unverified
     # the seals just staged, folded and anchored

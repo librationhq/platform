@@ -379,6 +379,7 @@
 ## What activation is not
 
 **Activation is not authorization for real use.** That stays yours and the campus's. A completion claim is not readiness for examination, and neither one is authorization for real use.
+Before real use, every item of `WIRE_GATE_CHECKLIST.md` §4, its done bar, must hold.
 
 **Only one act on this sheet reaches a real person:** the SES act. It reaches only your own verified recipient, with one fictional message per rehearsal. The other acts reach no one:
 - The timestamp act sends only a fingerprint.

@@ -16,6 +16,324 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-11-11 · THE LANDING ENGINE'S GATE VERB LEAVES THE SPINE-STATESPEC
+> ROW OF THE ORACLE TO CI'S SHARD JOBS, REQUIRES EVERY CHECK RUN OF THE BASE'S
+> WORKFLOW NAMES ON THE COMMIT LAND.SH MADE TO SUCCEED, AND SCANS THE PUSH SET
+> WITH THE BASE'S OWN RULES BEFORE LAND.SH RUNS (GATE-TO-CI-1).** WHAT IT IS,
+> IN THE HAND'S WORDS. The gate verb leaves the spine-statespec row of the
+> oracle to CI's shard jobs when the landing moves nothing under .github/ and
+> none of evals/run_evals.py, evals/statespec_shards.py and
+> tools/landing/delegate.py: it sets a switch to the stamped tree in land.sh's
+> environment only, and land.sh, finding the switch equal to the index tree it
+> verifies, runs tools/landing/delegate.py, which runs the tree's own oracle
+> with that one leg printed as delegated. A landing that moves one of those
+> paths runs the leg locally, and the gate says why. Before land.sh runs, the
+> gate scans the push set with the scan module and rules of the base commit,
+> read from an archive of its tools/landing. The scan reads every path that a
+> commit of the push set names, and the net change, NUL-separated, against the
+> wall and every path rule, and the content of each new blob once. A walled
+> path, a path holding a control character and an entry that resolves to no
+> blob refuse always; any other hit refuses unless --accept-scan names that
+> scan's id, which binds the tree, the message's digest and the report. The
+> gate reads the verdict from the scan's exit status and the report's lines at
+> fixed positions. The report holds kinds, object ids, paths that match no
+> rule and line numbers, never a matched span. After land.sh, the gate accepts
+> a delegated capture only with the delegation line once, no statespec command
+> line and every other leg passing or waived as the base's oracle declares it.
+> It polls the commit land.sh made, refuses a pull request whose head is
+> another commit, and requires every check run of every name the base's
+> workflow files give to have succeeded. The generated message's sentence on
+> the oracle's verdict says only that the verdict is not the message's. WHAT
+> IT DOES NOT DO, IN THE HAND'S WORDS. It edits no file under .github/ and
+> neither oracle file; under delegation the statespec leg runs before the
+> merge only in CI's shard jobs, on CI's interpreter, and not on the local
+> one; it merges nothing: land.sh's commit, push and pull request, the hold,
+> the stamp bindings, the origin checks, the basis read, the poll's interval
+> and timeout and the signer test read as before. THE CHECKER MOVES, IN THE
+> HAND'S WORDS. The one checker this unit edits is the engine's own test
+> module, packages/spine/tests/test_landing_engine.py: it gains the gate's
+> witnesses, their helpers and stand-ins, and a copy of the checkout's
+> tools/landing modules in its fixture's base, and it loses no test and marks
+> none to skip; the register of checker changes takes this unit's single entry
+> at its end, after every earlier line, and its heading holds a provisional
+> number, kept as written, while the landing note the merge appends after the
+> entry numbers it. THE NUMBERS. The branch `claude/gate-to-ci-1-8077` at
+> `e27e12593` is 11 commits over `d7baec247`: 10 files, +1,157 −29. The
+> register entry the branch heads "48 (provisional; the landing note numbers
+> it) · 2026-11-10" lands as entry 54, the next number in main's register at
+> this base (ruling 286), after the provisional entries main reads in landing
+> order as 32 (HARDENER-1 #327), 33 (AC-10 #332), 34 (STAGING-1 #334), 35
+> (MB-1 #336), 36 (#339), 37 (LANDING-ENGINE #345), 38
+> (LIVING-LOOP-CLOCK #346), 39 (K1-NATIVE-REFUSAL #347), 40
+> (LANDING-FOLLOWUP-1 #348), 41 (EM-1-J6 #354), 42 (WEB-CURE #358), 43
+> (LANDING-FOLLOWUP-2 #359), 44 (FD1-RECUT #366), 45 (GS1-EM2 #368), 46
+> (LEDGER-FORM #369), 47 (WP0-RECUT #371), 48 (BARE-APPEAL-END #372), 49
+> (T3-TRAIL-LEDGER #373), 50 (PG-1-RECUT #374), 51 (RECORDS-PARTS #375), 52
+> (GO-LIVE-GATE-DOCS #377) and 53 (PROOF-TENANT-CHECKPOINT #380); it adds no
+> migration, so 0134 (PG-1-RECUT #374) stays main's last; the comment-stripped
+> ENABLE ALWAYS anchor is 113 (main's, unmoved) and the ENABLE ROW LEVEL
+> SECURITY anchor 66, each measured over the merged corpus by the tree's own
+> stripper; of the 14 files `tools/stranger_sources.json` binds, it touches
+> none (ruling 123); `exchange/CHECKER_CHANGES.md` keeps every earlier line as
+> written: the unit only appends; the witnesses it adds: 15 `def test_` in
+> module `packages/spine/tests/test_landing_engine.py` (15 of the
+> module's 149); it leaves the stranger-source contract and the capability
+> ledger as main has them; it moves no sealed path. A MERGED STATE. This
+> landing is main at its base merged with `claude/gate-to-ci-1-8077` at
+> `e27e12593`: 9 files at the tip's blob, 0 clean merges carrying both sides'
+> patches, and 1 resolved file: `exchange/CHECKER_CHANGES.md`, main's file
+> whole, then the unit's 13 lines over `d7baec247` whole, no line dropped; a
+> generated landing note numbers the entry. THE DOORS. 5 carried door reports
+> read it, of the 7 door reports the hand saved and this manifest names as of
+> this commit (a report written after this commit, such as the CI door's
+> review of this pull request, is not counted); of the carried, 1 ending
+> REFUSED and 4 ending SAFE; a held door report's ending is given only where
+> it is REFUSED, the one test made of its last line. Door 8102, its first
+> read, `DOOR-GATE-TO-CI-1-bypass-8102.md`, REFUSED: "**B1. The poll keeps
+> only the latest attempt of each check run, so a re-run that succeeds hides a
+> failed run of the same required name, and the gate reads GREEN.**". The
+> signing door's report, the basis's checker, and the final maker's are
+> carried in this commit under `evidence/doors/gate-to-ci-1-2026-11-11/` and
+> `evidence/makers/gate-to-ci-1-2026-11-11/`; the records lane carries 6
+> reports of the 10 other reports the hand saved and this manifest names as of
+> this commit in 1 pull request after this one (ruling 279), and
+> `M-GATE-TO-CI-1-8086-report.md`, `DOOR-GATE-TO-CI-1-precheck-8093.md`,
+> `M-GATE-TO-CI-1-8107-report.md` and `DOOR-GATE-TO-CI-1-precheck-r2-8120.md`
+> are not carried. WHAT DOES NOT CHANGE, IN THE HAND'S WORDS, THEN AS
+> MEASURED. It moves no sealed path, no migration, no stranger-source binding
+> and no capability-ledger row.
+
+> **⟢ 2026-11-11 · THE STANDALONE VERIFIER READS EXPORT FORMAT VERSION 2: A
+> TENANT CHECKPOINT COVERS A CAMPUS'S CARD-FREE EVENTS
+> (PROOF-TENANT-CHECKPOINT).** WHAT IT IS, IN THE HAND'S WORDS. The standalone
+> verifier reads export format version 2: a tenant checkpoint covers a
+> campus's card-free events, and a card-scoped bundle's gaps pass only under
+> audit paths into a verified tenant checkpoint; its contract digest moves.
+> Any other declared version is UNUSABLE, exit 2. WHAT IT DOES NOT DO, IN THE
+> HAND'S WORDS. No other bound file changes; No leaf index or tree size is
+> read. THE CHECKER MOVES, IN THE HAND'S WORDS. The contract file
+> `tools/stranger_sources.json` changes in one value only, the digest it keeps
+> for `verifier/verify_libration_export.py`; the verifier reads a declared
+> `format_version`. THE NUMBERS. The branch `claude/ptc-prep-8084` at
+> `9c6662a3b` is 34 commits over `51288eb0f`: 19 files, +3,134 −91. The
+> register entry the branch heads "40 (provisional, proof-tenant-checkpoint)
+> · 2026-10-31" lands as entry 53, the next number in main's register at this
+> base (ruling 286), after the provisional entries main reads in landing order
+> as 32 (HARDENER-1 #327), 33 (AC-10 #332), 34 (STAGING-1 #334), 35
+> (MB-1 #336), 36 (#339), 37 (LANDING-ENGINE #345), 38
+> (LIVING-LOOP-CLOCK #346), 39 (K1-NATIVE-REFUSAL #347), 40
+> (LANDING-FOLLOWUP-1 #348), 41 (EM-1-J6 #354), 42 (WEB-CURE #358), 43
+> (LANDING-FOLLOWUP-2 #359), 44 (FD1-RECUT #366), 45 (GS1-EM2 #368), 46
+> (LEDGER-FORM #369), 47 (WP0-RECUT #371), 48 (BARE-APPEAL-END #372), 49
+> (T3-TRAIL-LEDGER #373), 50 (PG-1-RECUT #374), 51 (RECORDS-PARTS #375) and 52
+> (GO-LIVE-GATE-DOCS #377); it adds no migration, so 0134 (PG-1-RECUT #374)
+> stays main's last; the comment-stripped ENABLE ALWAYS anchor is 113 (main's,
+> unmoved) and the ENABLE ROW LEVEL SECURITY anchor 66, each measured over the
+> merged corpus by the tree's own stripper; of the 14 files
+> `tools/stranger_sources.json` binds, it touches
+> `verifier/verify_libration_export.py` (ruling 123);
+> `exchange/CHECKER_CHANGES.md` keeps every earlier line as written: the unit
+> only appends; the witnesses it adds: 43 `def test_` in module
+> `packages/spine/tests/test_proof_tenant_checkpoint.py` (43 of the
+> module's 43); it changes the stranger-source contract; it does not change
+> the capability ledger; it moves no sealed path. A MERGED STATE. This landing
+> is main at its base merged with `claude/ptc-prep-8084` at `9c6662a3b`: 15
+> files at the tip's blob, 1 clean merge carrying both sides' patches, and 3
+> resolved files: `ARCHITECTURE_MAP.md`, main's side, then regenerated by the
+> tree's own `tools/archmap.py`; 4 row(s) the unit added kept;
+> `exchange/CHECKER_CHANGES.md`, main's file whole, then the unit's 18 lines
+> over `51288eb0f` whole, no line dropped; a generated landing note numbers
+> the entry; `tools/stranger_sources.json`, line by line from the side that
+> moved each binding. THE DOORS. 15 carried door reports read it, of the 15
+> door reports the hand saved and this manifest names as of this commit (a
+> report written after this commit, such as the CI door's review of this pull
+> request, is not counted); of the carried, 7 ending REFUSED and 8 ending
+> SAFE. Door 7632, round 2,
+> `DOOR-PROOF-TENANT-CHECKPOINT-precheck-r2-7632.md`, REFUSED: "**B1.
+> `test_governed_handoff` fails at the head on the 3.12 venv and passes at
+> M.**". Door 7642, round 3,
+> `DOOR-PROOF-TENANT-CHECKPOINT-precheck-r3-7642.md`, REFUSED: "**B1.
+> Entry 40's revert line takes the form root's revert-lines note
+> of 2026-11-04 13:23 IST forbids.**". Door 7647, round 4,
+> `DOOR-PROOF-TENANT-CHECKPOINT-ordinary-r4-7647.md`, REFUSED: "**B1. The
+> product re-signs a card-free event after it is rewritten at rest, and the
+> existing guard against signing laundered bytes was moved to expect it (root:
+> an instrument).**", "**B2. Entry 40 misstates what ruling 123 requires of
+> its second door (root: a sentence).**", "**B3. `_seal`'s cost bound is
+> false: one beat signs two tenant checkpoints (root: a
+> sentence).**", "**B4. "Judged as version 1, which is stricter" is false in
+> part (root: a sentence).**". Door 7648, round 4,
+> `DOOR-PROOF-TENANT-CHECKPOINT-bypass-round4-7648.md`, REFUSED: "**B1. The
+> per-beat tenant signer turns a consistent rewrite of a card-free event at
+> rest into a signed GREEN, and both verifiers pass over the contradicting row
+> in the same bundle (instrument).**", "**B2. Entry 40 misstates what
+> ruling 123 and ruling 64(b) require of the second door (sentence).**".
+> Door 7652, round 6, `DOOR-PROOF-TENANT-CHECKPOINT-ordinary-r6-7652.md`,
+> REFUSED: "**B1. The stranger-facing account of what keeps a rewrite at rest
+> from a GREEN is false on two driven routes (root: a
+> sentence).**", "**B2. "On this beat and on every later one" and "raises an
+> alarm" are false for a rewrite followed by one plain INSERT at the head
+> (root: a sentence).**", "**B3. "None on a call whose chain did not change
+> (an idle beat)" and "a chain that has not changed owes nothing" are false
+> (root: a sentence).**", "**B4. The every-row read grows with the square of
+> the campus's age and outgrows the beat (root: an instrument).**". Door 7653,
+> round 6, `DOOR-PROOF-TENANT-CHECKPOINT-bypass-round6-7653.md`,
+> REFUSED: "**B1. The signer's new refusal has a route past it: deleting the
+> chain's first event at rest, with the trigger the rewrite already needs,
+> leaves it nothing to compare, so the producer signs over a rewritten chain
+> with a clean beat, and with the card leaves deleted too a card resolves and
+> both verifiers read GREEN, no checkpoint row touched (root: an instrument,
+> with sentences that promise more).**". Door 7656, round 7,
+> `DOOR-PROOF-TENANT-CHECKPOINT-precheck-r7-7656.md`, REFUSED: "**B1. A
+> cuttable run at Z is red, and the red rule leaves it FAIL for root to
+> decide**". The signing door's report, the basis's checker, and the final
+> maker's are carried in this commit under
+> `evidence/doors/proof-tenant-checkpoint-2026-11-11/` and
+> `evidence/makers/proof-tenant-checkpoint-2026-11-11/`; the records lane
+> carries 23 reports of the 24 other reports the hand saved and this manifest
+> names as of this commit in 4 pull requests after this one (ruling 279), and
+> `M-PROOF-TENANT-CHECKPOINT-7625-report.md` is not carried. WHAT DOES NOT
+> CHANGE, IN THE HAND'S WORDS, THEN AS MEASURED. It moves no sealed path, no
+> migration and no capability-ledger row.
+
+> **⟢ 2026-11-11 · THE FOUNDER'S ANSWERS OF ONE SITTING, AS HE WAS SHOWN THEM
+> IN A SOURCE DOCUMENT AND AS NUMBERED RULINGS CITING IT
+> (RULINGS-RECORD-A56).** WHAT IT IS, IN THE HAND'S WORDS. A source document
+> holds, as written, the founder's message and what he was shown and chose in
+> one sitting, with one phrase of an option he did not choose withheld and
+> marked in place, under his answer on his own words, and its name keeps it
+> out of the rulings files the engine's wording test reads; a new file of
+> rulings cites it by line, one numbered ruling per question, and one row
+> appended to the T3 trail records the sitting. WHAT IT DOES NOT DO, IN THE
+> HAND'S WORDS. It changes no code, test, checker, register entry or earlier
+> file of rulings, and no ruling restates more of what he was shown than its
+> question's header and first sentence, his choice and the labels he did not
+> choose. THE NUMBERS. The branch `claude/rulings-record-a56-recut-8133` at
+> `ef2f0a96b` is 1 commit over `d7baec247`: 4 files, +1,065 −0. It adds no
+> migration, so 0134 (PG-1-RECUT #374) stays main's last; the comment-stripped
+> ENABLE ALWAYS anchor is 113 (main's, unmoved) and the ENABLE ROW LEVEL
+> SECURITY anchor 66, each measured over the merged corpus by the tree's own
+> stripper; of the 14 files `tools/stranger_sources.json` binds, it touches
+> none (ruling 123); it adds no test definition; it leaves the stranger-source
+> contract and the capability ledger as main has them; it moves no sealed
+> path. A MERGED STATE. This landing is main at its base merged with
+> `claude/rulings-record-a56-recut-8133` at `ef2f0a96b`: 4 files at the tip's
+> blob, 0 clean merges carrying both sides' patches, and 0 resolved files. THE
+> DOORS. 3 carried door reports read it, of the 7 door reports the hand saved
+> and this manifest names as of this commit (a report written after this
+> commit, such as the CI door's review of this pull request, is not counted);
+> of the carried, 3 ending SAFE; `DOOR-RULINGS-RECORD-A56-precheck-8092.md`,
+> not carried, ends REFUSED and is not quoted; a held door report's ending is
+> given only where it is REFUSED, the one test made of its last line. The
+> signing door's report, the basis's checker, and the final maker's are
+> carried in this commit under `evidence/doors/rulings-record-a56-2026-11-11/`
+> and `evidence/makers/rulings-record-a56-2026-11-11/`; the records lane
+> carries 3 reports of the 11 other reports the hand saved and this manifest
+> names as of this commit in 1 pull request after this one (ruling 279), and
+> `M-RULINGS-RECORD-A56-8078-report.md`,
+> `M-RULINGS-RECORD-A56-8087-report.md`,
+> `DOOR-RULINGS-RECORD-A56-precheck-8092.md`,
+> `M-RULINGS-RECORD-A56-8096-report.md`,
+> `M-RULINGS-RECORD-A56-8098-report.md`,
+> `DOOR-RULINGS-RECORD-A56-precheck-r2-8105.md`,
+> `DOOR-RULINGS-RECORD-A56-ordinary-8112.md` and
+> `DOOR-CI-376-libration-door.md` are not carried. WHAT DOES NOT CHANGE, IN
+> THE HAND'S WORDS, THEN AS MEASURED. It moves no sealed path, no migration,
+> no stranger-source binding and no capability-ledger row.
+
+> **⟢ 2026-11-11 · THE WIRE GATE'S DONE BAR LISTS SIX ITEMS THAT MUST HOLD
+> BEFORE REAL USE, THE GATE A RUNWAY AND THE ACTIVATION SHEET EACH POINT AT
+> IT, AND A WITNESS HOLDS THE THREE (GO-LIVE-GATE-DOCS).** WHAT IT IS, IN THE
+> HAND'S WORDS. The wire gate checklist's done bar, its fourth section, gains
+> six unchecked items that must hold before real use: every console read
+> behind an operator session, an end for a notice left `dispatching` past its
+> expiry, a deflection render that a bare report id cannot seal, the provider
+> signatures, the zero-width appeal on both its routes, and emergency handoffs
+> on campuses that are not synthetic. The bar's opening sentence names them
+> among what a real send needs, and one line names the commit their line
+> numbers are of. The Gate A runway in `infra/README.md` and the activation
+> sheet each gain one line pointing at that section, and the runway gains one
+> line naming items 4a, 4c and 4d as what must be closed before the service
+> answers on a host reachable from outside, unless that host is reachable only
+> from a private network. A new test module holds the six items, the two
+> pointing lines and the runway's line on those three items by their text, and
+> the register of checker changes gains the unit's entry. WHAT IT DOES NOT DO,
+> IN THE HAND'S WORDS. No product code, migration, setting or member-facing
+> word moves, and no sealed path; it builds or cures none of the six: each
+> item stays unchecked, and the sentence after the bar on moving an item to
+> checked is unchanged; the test checks that the six are listed and that the
+> two pointing lines and the runway's line on 4a, 4c and 4d stand; it does not
+> check that any item is true or met, and it reads no tick; neither pointing
+> line lists or counts the items; it decides nothing about going live, which
+> stays the founder's act. THE CHECKER MOVES, IN THE HAND'S WORDS.
+> `packages/spine/tests/test_wire_gate_done_bar.py` is new, and no test is
+> removed, skipped or loosened; the architecture map's list of test modules
+> gains its name, regenerated by `tools/archmap.py`; the register of checker
+> changes gains this unit's entry, whose number the engine writes when the
+> unit is merged. THE NUMBERS. The branch `claude/go-live-gate-docs-8085` at
+> `88aba065b` is 11 commits over `51288eb0f`: 7 files, +301 −3. The register
+> entry the branch heads "48 (provisional; the landing note numbers it)
+> · 2026-11-10" lands as entry 52, the next number in main's register at this
+> base (ruling 286), after the provisional entries main reads in landing order
+> as 32 (HARDENER-1 #327), 33 (AC-10 #332), 34 (STAGING-1 #334), 35
+> (MB-1 #336), 36 (#339), 37 (LANDING-ENGINE #345), 38
+> (LIVING-LOOP-CLOCK #346), 39 (K1-NATIVE-REFUSAL #347), 40
+> (LANDING-FOLLOWUP-1 #348), 41 (EM-1-J6 #354), 42 (WEB-CURE #358), 43
+> (LANDING-FOLLOWUP-2 #359), 44 (FD1-RECUT #366), 45 (GS1-EM2 #368), 46
+> (LEDGER-FORM #369), 47 (WP0-RECUT #371), 48 (BARE-APPEAL-END #372), 49
+> (T3-TRAIL-LEDGER #373), 50 (PG-1-RECUT #374) and 51 (RECORDS-PARTS #375); it
+> adds no migration, so 0134 (PG-1-RECUT #374) stays main's last; the
+> comment-stripped ENABLE ALWAYS anchor is 113 (main's, unmoved) and the
+> ENABLE ROW LEVEL SECURITY anchor 66, each measured over the merged corpus by
+> the tree's own stripper; of the 14 files `tools/stranger_sources.json`
+> binds, it touches none (ruling 123); `exchange/CHECKER_CHANGES.md` keeps
+> every earlier line as written: the unit only appends; the witnesses it adds:
+> four `def test_` in module `packages/spine/tests/test_wire_gate_done_bar.py`
+> (4 of the module's 4); it leaves the stranger-source contract and the
+> capability ledger as main has them; it moves no sealed path. A MERGED STATE.
+> This landing is main at its base merged with `claude/go-live-gate-docs-8085`
+> at `88aba065b`: 5 files at the tip's blob, 0 clean merges carrying both
+> sides' patches, and 2 resolved files: `ARCHITECTURE_MAP.md`, main's side,
+> then regenerated by the tree's own `tools/archmap.py`; 1 row(s) the unit
+> added kept; `exchange/CHECKER_CHANGES.md`, main's file whole, then the
+> unit's 20 lines over `51288eb0f` whole, no line dropped; a generated landing
+> note numbers the entry. THE MERGE, IN THE HAND'S WORDS. The register of
+> checker changes has its own row, a register append, which holds whichever
+> way the file merges, clean or through a conflict: the result is the other
+> side's register, whole, with the unit's added lines after it, unchanged, no
+> line dropped, and the landing note the merge generates numbers the entry;
+> any other shape refuses. The architecture map has its own row, which holds
+> whichever way the file merges: the map is regenerated by the tree's own
+> `tools/archmap.py` from the merged tree, and each row the unit added must
+> stand in the result. A conflict in any other file refuses. THE DOORS. 3
+> carried door reports read it, of the 7 door reports the hand saved and this
+> manifest names as of this commit (a report written after this commit, such
+> as the CI door's review of this pull request, is not counted); of the
+> carried, 2 ending REFUSED and 1 ending SAFE; a held door report's ending is
+> given only where it is REFUSED, the one test made of its last line.
+> Door 8110, its first read, `DOOR-GO-LIVE-GATE-DOCS-ordinary-8110.md`,
+> REFUSED: "**B1. Item 4d says a forged STOP leaves the three override classes
+> of Q-38 unsilenced; every production confession is in that band and a STOP
+> withholds its text (`WIRE_GATE_CHECKLIST.md:252-255` at HEAD, the clause
+> after its first semicolon, lines of 74, 72, 75 and 64 characters).**".
+> Door 8127, round 2, `DOOR-GO-LIVE-GATE-DOCS-ordinary-r2-8127.md`,
+> REFUSED: "**B1. `WIRE_GATE_CHECKLIST.md:262-263` at HEAD (item 4d): the
+> clause that the withheld confession's task is opened for a named human is
+> false about a safety property.**". The signing door's report, the basis's
+> checker, and the final maker's are carried in this commit under
+> `evidence/doors/go-live-gate-docs-2026-11-11/` and
+> `evidence/makers/go-live-gate-docs-2026-11-11/`; the records lane carries 3
+> reports of the 10 other reports the hand saved and this manifest names as of
+> this commit in 1 pull request after this one (ruling 279), and
+> `INV-GO-LIVE-GATE-DOCS-8082.md`, `INV-GO-LIVE-GATE-DOCS-8083.md`,
+> `DOOR-GO-LIVE-GATE-DOCS-precheck-8095.md`,
+> `DOOR-GO-LIVE-GATE-DOCS-bypass-8111.md`,
+> `M-GO-LIVE-GATE-DOCS-r2-8115-report.md`,
+> `DOOR-GO-LIVE-GATE-DOCS-precheck-r2-8121.md` and
+> `DOOR-GO-LIVE-GATE-DOCS-bypass-r2-8128.md` are not carried. WHAT DOES NOT
+> CHANGE, IN THE HAND'S WORDS, THEN AS MEASURED. It moves no sealed path, no
+> migration, no stranger-source binding and no capability-ledger row.
+
 > **⟢ 2026-11-11 · THE LANDING ENGINE'S RECORDS FORM GAINS A JOINT PART: ONE
 > RECORDS PULL REQUEST CARRYING THE OWED REPORTS OF SEVERAL LANDED UNITS,
 > UNDER THE ENGINE'S JOINT LIMIT, EACH REPORT AT ITS PIN AND IN ITS OWN UNIT'S
