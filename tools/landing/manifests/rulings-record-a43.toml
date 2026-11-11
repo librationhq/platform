@@ -1,0 +1,55 @@
+[unit]
+id = "RULINGS-RECORD-A43"
+title = "the founder's answers of one sitting, set down as numbered rulings"
+branch = "claude/rulings-record-a43-recut-8178"
+tip = "self"
+base = "645ff234817c9727cf4f17340fcbe53f467df12e"
+rulings = "275"
+
+[deps]
+
+[merge]
+mechanics = "merge"
+
+[basis]
+kind = "founder"
+date = "2026-10-13"
+ruling = 275
+cite = "exchange/RULINGS_2026-10-13.md:49"
+statement = "a file of rulings goes to the repository by itself, in a separate landing resting on what he decided and when, and only after that may another unit cite what it holds; a later choice of his, of the sixteenth of October, makes that path a standing one for every later file of rulings, and this landing follows it for the file that sets down his later choices"
+session = "https://claude.ai/code/session_01BemyGLTurcBMVsMK6kagpj"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-13.md"
+line = 49
+opening = "**275 — "
+what = "the road a rulings file takes to the repository, alone and before any landing cites it, which this landing follows"
+
+[records]
+door_tag = "RULINGS-RECORD-A43"
+globs = ["exchange/session-2026-10-11-claude/*-RULINGS-RECORD-A43-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-A43-recut-r2-8178-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-A43-7103-report.md", sha256 = "624590c6f43c824748abb50a060daf2f318891dd362aaad493cd2c0c71814eff"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-A43-ordinary-7135.md", sha256 = "41764e2ee0ecd6849ebc1486d4cea706a025799105153091be902340ae29d3e6", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-A43-bypass-7136.md", sha256 = "68f69704bdc257079c0f2f243c9148cbbd34d91c9b2abb1695f199d259385f4a", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-A43-ordinary-r2-7154.md", sha256 = "96586d523604884dee8e40604547956bf6e5a116bff3c54c9a47b911cbf9721f", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-A43-bypass-r2-7155.md", sha256 = "a8c83ab4be9bc9a226b4a7419d2479c7251ac58e8495925017f5c8add8d47edd", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-A43-ordinary-r3-7182.md", sha256 = "a8a0b75786fa1a354b79d682ae71279296f1c21e29cf7bb42daea48b623dd887", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-A43-bypass-r3-7183.md", sha256 = "14b7fb8f3de96753953bad6111e9abc97b6bae86a5dc8dfe50713b82d9439b80", last = "SAFE"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-A43-7112-report.md", why = "the person-data guard refuses a line of its own as a digest claim, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-A43-precheck-7124.md", why = "the person-data guard refuses a line of its own as a digest claim, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-A43-7143-report.md", why = "the person-data guard refuses a line of its own as a digest claim, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-A43-precheck-r2-7150.md", why = "the person-data guard refuses a line of its own as a digest claim, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-A43-7161-report.md", why = "the person-data guard reads one of its strings as a telephone number, so it stays out"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-A43-precheck-r3-7175.md", why = "the person-data guard refuses a line of its own as a digest claim, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/INV-RULINGS-RECORD-A43-8169.md", why = "its prose shares runs with the founder's rulings under the screen"},
+  {path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-A43-recut-8175-report.md", why = "one stretch of its words matches the founder's rulings under the screen"},
+]
+
+[substance]
+what_it_is = "A new file of rulings sets down the founder's answers of one sitting as numbered rulings, and one row appended to the T3 trail records the sitting; the file is the record as it was reviewed, but for its ruling numbers, one cite to lines of a checker that have since moved, and the sentence that says where its numbers came from."
+what_it_does_not_do = "It changes no code, test, checker, register entry or earlier file of rulings, and it enters none of these rulings into any other file where it acts."
