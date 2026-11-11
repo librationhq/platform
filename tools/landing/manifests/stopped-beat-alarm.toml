@@ -107,7 +107,6 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-STOPPED-BEAT-ALARM-ordinary-r3-8156.md", sha256 = "81487fdf008297ce81199a799f4d02f120122dbc2a54817cad8101bf4ba1901a", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-STOPPED-BEAT-ALARM-bypass-r3-8157.md", sha256 = "f7b65ec1417b4c05b5ba2c288ff29379937c5ca99cedab849ffbd4b51dc358ec", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/M-STOPPED-BEAT-ALARM-prep-8164-report.md", sha256 = "72ce09936461ded59e22ece1225e3d44b6ed694e0c1c879442750bd704fffce7"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-STOPPED-BEAT-ALARM-banner-8173.md", sha256 = "3628251950e9a8c80dd6a1265d908707b5e6906badb4266936ab5dd921958982", last = "REFUSED"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/M-STOPPED-BEAT-ALARM-7208-report.md", why = "the person-data guard refuses a line of its own as a digest claim, so the hand keeps it back"},
@@ -118,6 +117,7 @@ not_carried = [
   {path = "exchange/session-2026-10-11-claude/DOOR-STOPPED-BEAT-ALARM-bypass-r2-8017.md", why = "the person-data guard reads one of its strings as a telephone number, so it stays out"},
   {path = "exchange/session-2026-10-11-claude/M-STOPPED-BEAT-ALARM-8027-report.md", why = "the person-data guard reads one of its strings as a telephone number, so it stays out"},
   {path = "exchange/session-2026-10-11-claude/INV-STOPPED-BEAT-ALARM-8119.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-STOPPED-BEAT-ALARM-banner-8173.md", why = "a heading it carries quotes a name longer than the banner's wrap admits, so the hand keeps it back"},
 ]
 
 [substance]
