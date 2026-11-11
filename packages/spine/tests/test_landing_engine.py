@@ -4297,7 +4297,7 @@ class LandingEngine(unittest.TestCase):
         UTF-8 in the unit's own entry, are refused by the dry."""
         h1 = self.H1
         for shape, edit, frag in (
-                ("lone carriage return", lambda b: b.replace(h1 + b"\n", h1 + b"\r", 1),
+                ("lone carriage return", lambda b: b.replace(h1 + b"\n\n", h1 + b"\n\r", 1),
                  "the merge base's file is not a byte-prefix of the tip's"),
                 ("byte-order mark", lambda b: b"\xef\xbb\xbf" + b, "the merge base's file is not a byte-prefix of the tip's"),
                 ("no final newline", lambda b: b.replace(h1 + b"\n", h1, 1),
