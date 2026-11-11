@@ -2107,6 +2107,46 @@ class ConfessionToldFirst(unittest.TestCase):
         self.assertEqual(wire.sent.count(phone), 1,
                          "the harmed person was not told exactly once")
 
+    def test_w21e_the_refusal_lists_each_prior_with_its_STATE_and_arming(
+            self):
+        """The prior is `notice_active` and armed. On W7's road the
+        confession flies on the real send path. A second arming of the same
+        correction by a direct call is refused with its own words, and the
+        refusal's list of every notice carrying the correction names the
+        prior as `{notice} (state=notice_active, armed=True)`; one notice
+        carries the correction, and a real beat after it sends nothing more:
+        the wire carries one text to the phone. A first real beat, on a wire
+        of its own, comes before the road."""
+        self._beat(adapter=Wire())
+        (p,) = self._people("listed-prior")
+        phone = _phone(6)
+        card, _notice, cnotice, _m = self._reopened_confession(
+            {p: (phone, None)})
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT correction_event_id::text FROM spine.notices "
+                        "WHERE tenant_id=%s AND notice_id=%s", (T, cnotice))
+            (event,) = cur.fetchone()
+        wire = Wire()
+        self._fly(cnotice, wire)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.notices WHERE tenant_id=%s "
+                        "AND notice_id=%s", (T, cnotice))
+            self.assertEqual(cur.fetchone()[0], "notice_active")
+        with self.assertRaises(ValueError) as caught:
+            self._confess(card, event)
+        said = str(caught.exception)
+        self.assertIn("ALREADY been confessed", said)
+        self.assertIn(f"{cnotice} (state=notice_active, armed=True)", said)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.notices WHERE "
+                        "tenant_id=%s AND card_id=%s AND "
+                        "correction_event_id=%s", (T, card, event))
+            self.assertEqual(cur.fetchone()[0], 1,
+                             "the refused arming left a second confession")
+        self._beat(adapter=wire)
+        self.assertEqual(wire.sent.count(phone), 1,
+                         "the harmed person was not told exactly once")
+
 
 class TheFenceRuleAlone(unittest.TestCase):
     """W10 (no database): F6's unknown-route rule on its own. A public
