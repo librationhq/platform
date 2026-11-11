@@ -907,7 +907,7 @@ class CannotJudgeIsNotRefused(unittest.TestCase):
         self.assertNotIn("COULD NOT JUDGE", r.stdout)
 
 
-#: The register guard, whose `_COMMIT_TRAILER` row the checker reads.
+#: The register guard, whose `_COMMIT_TRAILER` rows the checker reads.
 WITH_REGISTER = CARRIED + ("packages/spine/tests/test_fictional_register.py",)
 
 
@@ -919,8 +919,8 @@ class TheRegistersOwnExemption(unittest.TestCase):
     Without this row the fifth check refuses a records door's report that quotes
     the commit it judged, trailer and all. With any wider row it stops seeing a
     real address. The repository already settled where that line sits —
-    `{("evidence/", b"noreply@…")}`, that address, that one prefix — so the
-    checker reads the row rather than deciding again.
+    each row one address under `evidence/` — so the checker reads the rows
+    rather than deciding again.
     """
 
     def test_the_attribution_trailer_under_evidence_IS_EXEMPT(self):
@@ -931,7 +931,7 @@ class TheRegistersOwnExemption(unittest.TestCase):
         r = b.check()
         self.assertEqual(0, r.returncode, r.stdout + r.stderr)
         self.assertIn("person-data: ✓ clean", r.stdout)
-        self.assertIn("1 row(s) from packages/spine/tests/test_fictional_register.py",
+        self.assertIn("2 row(s) from packages/spine/tests/test_fictional_register.py",
                       r.stdout)
 
     def test_THE_SAME_LINE_OUTSIDE_evidence_IS_REFUSED(self):
