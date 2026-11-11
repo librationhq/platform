@@ -3464,3 +3464,21 @@ The apply harness printed:
 - **Digest:** the next digest after the landing.
 
 *Landing note, generated at landing (ruling 286): the unit's entry, from the heading "40 (provisional, proof-tenant-checkpoint) · 2026-10-31" to this note, lands as entry 53.*
+
+## 54 (provisional, beat-clock-2) · 2026-11-11 — the named replay's contract moves with one docstring sentence of the living loop, which one send clock per beat makes false (rulings 64, 123, 235 and 286)
+
+*Entered by this unit's maker on its own branch, as rulings 123 (`exchange/RULINGS_2026-09-30.md:15`) and 235 (`exchange/RULINGS_2026-10-11.md:5`) provide. The heading's number is provisional: the landing generates the landed number, under ruling 286 (`exchange/RULINGS_2026-10-14.md:31`).*
+
+- **What moved:** the contract file `tools/stranger_sources.json` changes in one value only, the digest it keeps for `packages/spine/tests/test_living_loop.py`: `47b70b29aa3ca390ab11b3a7842b9b422bd259dd71f26b532546782940bffef4` → `6cb914906035bb1388beda2784d1d8f3c645f8cea8ed8d234ae298a73d9fce57`, the file's sha256 as this unit carries it, by `shasum -a 256` and by `stranger_capture.digest` alike. No other field of the contract moves.
+- **Why:** this unit's product change has the beat read the wall clock once, in its dispatch organ, and hand that instant to `run_send`. The docstring of `QuietWindowHoldsAtEveryCampusMinute` said `run_send` plans on its own wall clock; it now says the send plans on a wall clock read a beat later. Two lines of that docstring are the only change to the file: its syntax tree with docstrings removed is equal under Python 3.14 and 3.12, its line count is the same, and no assertion changes. `check_source` in `tools/stranger.py` compares each bound file byte for byte, so the contract moves with it. A change of this kind falls under ruling 64 (`exchange/RULINGS_2026-09-24.md:78`), and ruling 123 brings this file under it.
+- **Refused before the move:** with the new sentence and the old digest, `check_source()` raised its `Refused` error naming `packages/spine/tests/test_living_loop.py`, at 2026-11-11T16:41:50Z on the working tree and at 16:42:25Z on a commit holding both (`date -u`); with the digest moved it returned.
+- **What ruling 123 requires, item by item:**
+  1. Requirement: a signature by an ordinary door over the file's whole sha256, given above. Its evidence: that signature, in the report of this unit's ordinary door.
+  2. Requirement: a written NO from a second door to ruling 123's one question (`exchange/RULINGS_2026-09-30.md:17`). Its evidence: that door's report on this unit.
+  3. A digest for each changed bound file: one file, given above.
+  4. The refusal comes before the move: given above.
+  5. This entry, with the revert and the digest line below.
+- **Revert:** a reviewed reversal pull request takes back this unit's product change and its witness module. The re-worded sentence and the contract's digest for it stay, since the sentence holds with that change and without it and the digest names those bytes. This entry, its landing note and every append-only line stay, with a later dated entry pointing back to this one.
+- **Left for the landing:** this entry's number alone, which the landing generates (ruling 286); no landing step writes a sha, a verdict or a digest here.
+- **Ceiling:** a unit that edits the same file and moves the same digest, whichever lands second, derives the merged file again, with its digest and its refusal before the move.
+- **Digest:** the next digest after the landing.
