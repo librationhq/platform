@@ -1,0 +1,179 @@
+# The manifest of LOGIN-LOG-1, for the landing engine (tools/landing). The id, the tag and the first glob spell the queue's
+# item; the second glob reads the unit's earlier door reports, saved under a shorter tag. Both read REC's top level only.
+#
+# It sits in the unit's own tree, so `tip = "self"`, and the hand passes `--tip <sha>`, the head of [unit].branch on origin.
+#
+# The law list. [unit].rulings holds each ruling the unit's added words name whose line the engine reads as its heading,
+# and rulings 64, 89, 235, 286 and 241, under which its instrument moves, its entry and its screens were made.
+#
+# The basis is `founder`: see [basis].statement and its cites.
+
+[unit]
+id = "LOGIN-LOG-1"
+title = "the console's password sign-in checks the password against the seat's bcrypt hash in the application, with bcrypt pinned in the sealed declarations and the section 22 seal re-measured"
+branch = "claude/login-log-1-recut-7352"
+tip = "self"
+base = "645ff234817c9727cf4f17340fcbe53f467df12e"
+rulings = "274 259 270 64 89 70 92 93 98 235 286 241"
+
+[deps]
+# no migration, no settings row; the sealed paths it moves are its own five.
+
+[merge]
+mechanics = "merge"
+
+# The register and the map each have their own row. `clean_ok` admits both shapes, a clean merge and a conflict, so each
+# row reads the same whichever units land before this one, and the engine proves the result either way.
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+clean_ok = true
+
+[[merge.file]]
+path = "ARCHITECTURE_MAP.md"
+strategy = "regenerate-map"
+clean_ok = true
+
+[basis]
+kind = "founder"
+date = "2026-10-13"
+ruling = 274
+cite = "exchange/RULINGS_2026-10-13.md:43"
+statement = "the founder chose to treat his standing grant for security pins in the sealed files, with the allowlist that names bcrypt, as his own decision on this unit's bcrypt pin and on the section 22 re-seal that the pin causes, and chose that the landing name that grant as its basis"
+session = "https://claude.ai/code/session_01BemyGLTurcBMVsMK6kagpj"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-13.md"
+line = 43
+opening = "**274 — "
+what = "the founder basis this landing declares for the pin and the section 22 re-seal"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-13.md"
+line = 7
+opening = "**259 — "
+what = "class 6: a security dependency pinned in the sealed files when a door demands it, disclosed in the landing"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-13.md"
+line = 33
+opening = "**270 — "
+what = "the allowlist of security dependencies, bcrypt among them"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "instrument changes: the section 22 seal's checker and the CI workflow"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 989
+opening = "## 89 · "
+what = "instrument changes keep the bypass door"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 355
+opening = "## 70 · "
+what = "named by the section 22 history the unit keeps"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 1136
+opening = "## 92 · "
+what = "named by the section 22 history the unit keeps"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 1168
+opening = "## 93 · "
+what = "the earlier workflow seal, named by the registry row the unit keeps as history"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 1399
+opening = "## 98 · "
+what = "the earlier enacting commit, named by the registry row the unit keeps as history"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 5
+opening = "**Ruling 235 — "
+what = "the maker writes the register entry on the unit's branch"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 31
+opening = "**286 — "
+what = "the entry's number in the register, generated when the unit is merged"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 29
+opening = "**Ruling 241 — "
+what = "the screen over its prose and messages"
+
+[records]
+door_tag = "LOGIN-LOG-1"
+globs = ["exchange/session-2026-10-11-claude/*-LOGIN-LOG-1-*", "exchange/session-2026-10-11-claude/DOOR-LOGIN-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-recut-r6-7352-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/DOOR-LOGIN-LOG-1-bypass-recut-round4-6514.md", sha256 = "6c0bbf1f2c036d998ce87e5b4773810b62d041115d4400e00b0b25d378ee7d4a", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LOGIN-LOG-1-bypass-recut-round5-6536.md", sha256 = "4de950c13ce1b18b72d455decdb374c3104af0cfb545fd383e3b0c671534459a", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LOGIN-LOG-1-ordinary-recut-r4-6513.md", sha256 = "51ad2c9b6d7dc3edd7096ed5ff58eaf936d90a2f7631fc5a1f825bf47f2d8af6", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LOGIN-LOG-1-ordinary-recut-r5-6535.md", sha256 = "88697f7bcae128a3fd06d413ec1998618b45f80286cfda682fbd87a91b8c7967", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LOGIN-LOG-1-precheck-recut-r3-6505.md", sha256 = "3d660822190c5870e88772c6a136ecb94e6b723976aafe64fbf51493fab46d81", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LOGIN-LOG-1-precheck-recut-r4-6507.md", sha256 = "f064b1a3005f63b0a11c2fdb758bd84408fd0ac524369e62e614be3ee792aff4", last = "SAFE"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/DOOR-LOGIN-a-5109.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LOGIN-a-r2-5109.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LOGIN-b-5110.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LOGIN-b-r2-5110.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LOGIN-banner-5132.md", why = "it ends REFUSED, and the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LOGIN-banner-r2-5132.md", why = "it ends REFUSED, and the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LOGIN-LOG-1-precheck-recut-r1-6454.md", why = "it ends REFUSED, and the ruling-text screen classes a run in its bytes as new, and the person-data guard reads a telephone-shaped string in it, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LOGIN-LOG-1-precheck-recut-r5-6522.md", why = "the session limit stopped it before it closed and the record holds it as evidence only, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LOGIN-LOG-1-precheck-recut-r5-6525.md", why = "the person-data guard reads a telephone-shaped string in it, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/INV-LOGIN-LOG-1-5093.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-5105-report.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-5105-round2-report.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-5105-round3-report.md", why = "the ruling-text screen classes a run in its bytes as new, and the person-data guard reads an address-shaped string in it, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-5105-round3b-report.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-5105-round4-report.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-5105-round5-report.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-5105-round5b-report.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-5105-round6-report.md", why = "the ruling-text screen classes a run in its bytes as new, and the person-data guard reads an address-shaped string in it, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-5105-round6b-report.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-5105-round7-report.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-recut-r1-6448-report.md", why = "the ruling-text screen classes a run in its bytes as new, and the person-data guard refuses a line of its own as a digest claim, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-recut-r2-6469-report.md", why = "the ruling-text screen classes a run in its bytes as new, and the person-data guard reads a telephone-shaped string in it, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-recut-r3-6501-report.md", why = "the person-data guard refuses a line of its own as a digest claim, and it writes working folders as leading-tilde paths, outside the one home-path substitution the engine makes, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-recut-r4-6506-report.md", why = "it writes working folders as leading-tilde paths, outside the one home-path substitution the engine makes, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-recut-r5-6517-report.md", why = "the person-data guard reads a telephone-shaped string in it, so the hand keeps it back"},
+]
+
+[substance]
+what_it_is = '''
+The console's password sign-in reads the seat's bcrypt hash by its handle and checks the password against it in the application with bcrypt, so the statement the login sends the database carries the tenant and the handle, not the password. bcrypt 5.0.0 is pinned in packages/spine/pyproject.toml, the Dockerfile, the CI workflow's install line and that line's mirror in 3_Engineering.md, and the section 22 seal is re-measured over the one block that moves.
+'''
+what_it_does_not_do = '''
+- it adds no migration and rewrites no stored hash;
+- sign-in through a campus's identity provider is unchanged;
+- it adds no word a member reads.
+'''
+checker_moves = '''
+- evals/check_pins.py carries the re-measured section 22 manifest line for the workflow and the new seal constant, with a dated history entry;
+- the CI workflow's gates job installs bcrypt 5.0.0;
+- packages/spine/tests/test_health_seam.py counts five declared runtime dependencies and gains a test that CI's install line carries every declared pin;
+- packages/spine/tests/test_login_never_logs_the_password.py is new;
+- packages/spine/tests/test_session_oidc.py gains a dated paragraph in a test docstring;
+- the register of checker changes gains this unit's entry, whose number the engine writes when the unit is merged;
+- exchange/T3_TRAIL.md gains one row for the founder act the sealed moves rest on.
+'''
+merge_note = '''
+The register of checker changes has its own row, a register append, which holds whichever way the file merges: the result is the other side's file, whole, with the unit's added lines after it, unchanged, and the landing note the merge generates numbers the entry. The map has its own row, which regenerates it by the tree's own generator. A conflict in any other file refuses.
+'''
+revert = "a reviewed reversal of the code, test and sealed changes together, as the register entry's revert line states; the sealed changes need the same founder basis, and the entry, its landing note and every append-only line stay"
