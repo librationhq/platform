@@ -1,0 +1,138 @@
+# It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
+# the head of [unit].branch on origin, which the engine checks by ls-remote.
+#
+# The final maker: the report of the maker whose commit heads the branch, saved by the hand after that commit, so its
+# sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`). Every save opens with one italic line
+# that begins "*Saved verbatim from the report of ", names the report's writer by role and number and says nothing
+# below it is added or removed, then one empty line, then the report's bytes unchanged.
+#
+# The glob is bounded by dashes.
+
+[unit]
+id = "SUITE-SPEED"
+title = "`start_db()` builds the migrated test database once per process and clones it per class"
+branch = "claude/suite-speed-prep-8080"
+tip = "self"
+base = "fe53f429b7699325e37916e4356c1177d3b46e17"
+rulings = "64 89 123 235 286"
+
+[deps]
+
+[merge]
+mechanics = "merge"
+
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+clean_ok = true
+
+[[merge.file]]
+path = "ARCHITECTURE_MAP.md"
+strategy = "regenerate-map"
+clean_ok = true
+
+[[merge.file]]
+path = "tools/stranger_sources.json"
+strategy = "contract"
+mode = "lines"
+clean_ok = true
+
+[basis]
+kind = "founder"
+date = "2026-09-24"
+ruling = 64
+cite = "exchange/RULINGS_2026-09-24.md:78"
+statement = "an instrument the hand uses may be altered by the hand once a door other than its maker has compared the earlier checks with the altered ones and found none of those checks weakened or left open to bypass; the alteration is logged as a checker change in the hand's register, can be reversed, and reaches the founder in his later review"
+session = "https://claude.ai/code/session_01RY4PqPoUDwh1ZLNufXSH7K"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "instrument changes"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 989
+opening = "## 89 · "
+what = "instrument changes, with their bypass door"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 15
+opening = "## 123 · "
+what = "the stranger-source contract"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 5
+opening = "**Ruling 235 — "
+what = "the maker writes the register entry and the contract's new digest on the unit's branch"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 31
+opening = "**286 — "
+what = "the entry's number in the register, generated when the unit is merged"
+
+[records]
+door_tag = "SUITE-SPEED"
+globs = ["exchange/session-2026-10-11-claude/*-SUITE-SPEED-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-SUITE-SPEED-prep-8080-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/M-SUITE-SPEED-7108-report.md", sha256 = "0a87fbf83e2e6330c630a84b6d5260ac191defd947181e65d1d86178af7ea861"},
+  {path = "exchange/session-2026-10-11-claude/M-SUITE-SPEED-7152-report.md", sha256 = "1897f3b8273ceecbac9c5fbd1c9b179a706cfc04d5d8fecf66200e7d58ef6d1e"},
+  {path = "exchange/session-2026-10-11-claude/M-SUITE-SPEED-7200-report.md", sha256 = "082986b0964a7a0459ebd58ddb79980b6f7248b39d0c303dd4a1ebe3ab762512"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-SUITE-SPEED-precheck-7216.md", sha256 = "042aab25c643960271469646d2e6d900c0d5dfb1de9fb840c81cb44819d0e2ea", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-SUITE-SPEED-bypass-7228.md", sha256 = "4b7dd74c7e9e0dd39007bd4e023ec6e0862acde64976bd7f27dc09f510787d14", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-SUITE-SPEED-ordinary-7227.md", sha256 = "fe88ef766c98c61913841655605ce90d30ed68faead152f4221df316e7c5055a", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/M-SUITE-SPEED-7240-report.md", sha256 = "2105e77c7b83f004c246c98a22e630f6e38ae77d0e7e0cc0ec8f3c3d8a040274"},
+  {path = "exchange/session-2026-10-11-claude/M-SUITE-SPEED-7257-report.md", sha256 = "685974480e1a04b8635346763e5e7971b2610d54b344ae1ecd01768754e97784"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-SUITE-SPEED-precheck-r2-7259.md", sha256 = "a4a946212bc7ea7c3d571ccf38d505703d4cfbf7b4930f8b87d00489ee902b8e", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-SUITE-SPEED-bypass-r2-7261.md", sha256 = "b4a3d96265d17163fa7cff816c95edd3cedcad41bca9762d2023433d625bff22", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-SUITE-SPEED-ordinary-r2-7260.md", sha256 = "86e4818072dec5bc744a40e8483e356860bd9c79763cc15677a7809f957112d0", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-SUITE-SPEED-7270-report.md", sha256 = "beeec855bc3744a3d92fe112cb15ca2bc28e21d03b67a8063ebb4fc276fa0616"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-SUITE-SPEED-precheck-r3-7274.md", sha256 = "508d24d7903adc1c001071cc8649b3b6fede96f5575cc80a4ddcf6cdb77f8798", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-SUITE-SPEED-bypass-r3-7277.md", sha256 = "bd931b062fb56758870673af437fe9963d6beeb0a8d162f4ebc28930042f23ba", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-SUITE-SPEED-ordinary-r3-7276.md", sha256 = "d63e8aa966131150c36a7ed043b58f1213b5ebdc16a40c13800b6d5882b0a5f4", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-SUITE-SPEED-7287-report.md", sha256 = "5d1aae1cc5068f20b9c58d95036e960a9f7752f016624e62c74488056980147c"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-SUITE-SPEED-precheck-r4-7288.md", sha256 = "5b6853b10e745822aa25d3282d75f54db8da5ff434deb5f93e5aade9bfc9e47e", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-SUITE-SPEED-bypass-r4-7294.md", sha256 = "ee67b8a7aed302fd1ecdbeb354d2b9b5cb90624edcfc988f8de27db7b93405b9", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-SUITE-SPEED-ordinary-r4-7293.md", sha256 = "c717300d2626aa4aab1c2260c5aac6609137e784645a2baa2d140fe5704c2ec7", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/M-SUITE-SPEED-7297-report.md", sha256 = "bf1adb69c557d25db0929b699abf29e4d29d47f4c822682364fed0ee7ccf1742"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-SUITE-SPEED-precheck-r5-8001.md", sha256 = "5c024ab01583b1a5fab17fdc0fd886e290fbbb9aff44622053591dd9f43dea14", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-SUITE-SPEED-ordinary-r5-8012.md", sha256 = "6dd2afb7ace014af1cf713391b1c3e1f64a0937c61196cbdf6c8ea8d15f13b10", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/M-SUITE-SPEED-8022-report.md", sha256 = "7cc8d5c6b7a605e588172995054764e1503086976a35d5086900397b0680f24a"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-SUITE-SPEED-ordinary-r6-8047.md", sha256 = "c0cb421f4699043fe57e5682e1fd814cdb49ce89e033b1fc24cb6803db366d3e", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-SUITE-SPEED-bypass-r6-8048.md", sha256 = "d7cf75f0652a8ad0875ecc7ee9d414ee8344d853d34e02637a05ef041b677c05", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/M-SUITE-SPEED-8057-report.md", sha256 = "d61081a46e03b8ec40e254d88aa88978b759822e4567b81c2218a51c3515e666"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-SUITE-SPEED-ordinary-r7-8064.md", sha256 = "b66267c6984479736a2c9e955fe235c7b2c67510d19905a75eb959c6e0ac1687", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-SUITE-SPEED-bypass-r7-8065.md", sha256 = "79d09fcc61604781e79b193a9b3f11bf4ac85c4cc69e2f6490b6f56a83906d54", last = "SAFE"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/M-SUITE-SPEED-7140-report.md", why = "read against this unit's base, the ruling-text screen classes two runs in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-SUITE-SPEED-bypass-r5-8013.md", why = "its bytes fail the guard on person data, which names the kind phone"},
+  {path = "exchange/session-2026-10-11-claude/M-SUITE-SPEED-8040-report.md", why = "its bytes fail the guard on person data, which names the kind phone"},
+]
+
+[substance]
+what_it_is = '''
+Before: `start_db()` removed the worker's container, ran a new one.
+After: a process's first `start_db()` builds by that old protocol (`_fresh_container`), then freezes the database as a template (`_freeze`).
+A later `start_db()` of the same process reuses the container when the name's running container is the id this process recorded, the template's digest of the migration files' names and bytes is the current one, and the cluster fingerprint is unchanged.
+'''
+what_it_does_not_do = '''
+- No check is removed.
+- No sealed file moves.
+- No setting or option is added.
+- `CONTAINER`, `PORT`, `DSN`, `TENANT`, `IMAGE`, `MIGRATIONS`, `_run` and `_RM` keep their bytes.
+'''
+checker_moves = '''
+- `packages/spine/tests/test_migration_release.py`: its setup calls `remove_container()` where it called `stop_db()`.
+- `packages/spine/tests/test_process_export.py`: its setup calls `remove_container()` before `start_db()`.
+- `packages/spine/tests/test_suite_integrity.py`: a dated note in the docstring of the guard. No code changes; the guard's check is byte-identical.
+- `packages/spine/tests/test_db_template.py`: a new module, sixteen witnesses.
+- `tools/stranger_sources.json`: one digest, `db_util.py`'s.
+'''
+revert = "one reviewed reversal pull request takes back the code: `packages/spine/tests/db_util.py` and the digest that binds it, `tools/stranger_sources.json`, return as one, so the contract and the file stay joined; the test modules' calls, `test_suite_integrity.py`'s dated note, `test_db_template.py` and `ARCHITECTURE_MAP.md` return with them"
