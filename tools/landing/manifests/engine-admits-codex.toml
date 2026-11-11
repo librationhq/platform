@@ -11,9 +11,9 @@
 [unit]
 id = "ENGINE-ADMITS-CODEX"
 title = "a landing manifest may declare the Codex hand, and its landing message then carries Codex-Session and a co-author address the engine reads from history"
-branch = "claude/engine-admits-codex-r2-8174"
+branch = "claude/engine-admits-codex-recut-8186"
 tip = "self"
-base = "645ff234817c9727cf4f17340fcbe53f467df12e"
+base = "a7da1b34d8b838444af227059b50637d62a519a5"
 rulings = "64 278 286"
 
 [deps]
@@ -59,10 +59,13 @@ what = "the register entry's number, generated when the unit is merged"
 [records]
 door_tag = "ENGINE-ADMITS-CODEX"
 globs = ["exchange/session-2026-10-11-claude/*-ENGINE-ADMITS-CODEX-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-ENGINE-ADMITS-CODEX-8174-report.md", sha256 = "at-dry" }
-lane = []
+final_maker = { path = "exchange/session-2026-10-11-claude/M-ENGINE-ADMITS-CODEX-recut-8186-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-ADMITS-CODEX-precheck-8166.md", sha256 = "743509174147385558382966e0eaa126df2bec8b8cb93de92c31ca888824640d", last = "REFUSED"},
+]
 not_carried = [
-  {path = "exchange/session-2026-10-11-claude/M-ENGINE-ADMITS-CODEX-8160-report.md", why = "the person-data guard refuses lines of its own"},
+  {path = "exchange/session-2026-10-11-claude/M-ENGINE-ADMITS-CODEX-8160-report.md", why = "the person-data guard refuses lines of its own, and read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-ENGINE-ADMITS-CODEX-8174-report.md", why = "it names a path in a temporary folder, so the hand keeps it back"},
 ]
 
 [substance]
