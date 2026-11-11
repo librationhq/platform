@@ -1026,6 +1026,12 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
                 "endpoint = %s AND superseded_at IS NULL)",
                 (tenant_id, body.from_number))
             matched = cur.fetchone()[0]
+            # ponytail: function-local because RP-1 may edit only this
+            # handler; stream L may hoist it to the import block at re-cut.
+            from packages.spine import reply_thread
+            threads = reply_thread.thread(cur, tenant_id=tenant_id,
+                                          endpoint=body.from_number,
+                                          channel="sms")
         out = submit_report(
             conn, tenant_id=tenant_id,
             source_channel=SMS_CHANNEL,
@@ -1042,6 +1048,7 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
                         # be a false provenance.
                         "chain": "relay",
                         "endpoint_matched": bool(matched),
+                        **reply_thread.provenance(threads, channel="sms"),
                         **({"sms_keyword": "HELP"}
                            if keyword == "HELP" else {})})
     disposition = ("admitted" if out["disposition"] == "admitted"
