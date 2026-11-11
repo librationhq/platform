@@ -59,6 +59,7 @@ import os
 import re
 import shutil
 import tempfile
+import threading
 import time
 import unittest
 import uuid
@@ -2012,6 +2013,94 @@ class ConfessionToldFirst(unittest.TestCase):
         _release(self.conn, T, outbox, "hr2-claimed")
         wire = Wire()
         self._beat(adapter=wire)
+        self.assertEqual(self._shape(cnotice),
+                         [("sms", "gateway_accepted", 1)])
+        self._beat(adapter=wire)
+        self.assertEqual(wire.sent.count(phone), 1,
+                         "the harmed person was not told exactly once")
+
+    def test_w21d_an_EXECUTED_prior_still_refuses_the_same_correction(self):
+        """The prior is `approved` and armed, its rail item `executed`: a
+        real `run_send` has passed its fence (`dispatch.proceed_to_wire`)
+        and has not yet moved the notice to `dispatching`. On W7's road the
+        confession is armed; a second connection holds the notice's row
+        `FOR SHARE`, and a real `run_send` in a thread drives the rail item
+        until its move waits on that row. A second arming of the same
+        correction by a direct call is refused with its own words, naming
+        the prior and `approved`, and leaves one notice carrying the
+        correction. The row is let go, the send completes, and a real beat
+        after it sends nothing more: the send's wire carries one text to
+        the phone. A first real beat, on a wire of its own, comes before
+        the road. Seated: W7's two rows and the guidance's rail item."""
+        # `run_send` authorizes the provider call and moves the notice in
+        # one call; no entry point resumes a send between the two, so the
+        # send runs in a thread and a row lock holds it there
+        self._beat(adapter=Wire())
+        (p,) = self._people("executed-prior")
+        phone = _phone(6)
+        card, _notice, cnotice, _m = self._reopened_confession(
+            {p: (phone, None)})
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT correction_event_id::text FROM spine.notices "
+                        "WHERE tenant_id=%s AND notice_id=%s", (T, cnotice))
+            (event,) = cur.fetchone()
+        outbox = self._armed(cnotice)
+        holder = psycopg.connect(db_util.DSN)
+        self.addCleanup(holder.close)
+        with holder.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T,))
+            cur.execute("SELECT 1 FROM spine.notices WHERE tenant_id=%s AND "
+                        "notice_id=%s FOR SHARE", (T, cnotice))
+        sender = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(sender.close)
+        with sender.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T,))
+        wire, done = Wire(), {}
+
+        def send():
+            try:
+                done["sent"] = run_send(sender, tenant_id=T, outbox_id=outbox,
+                                        claimant="hr2-executed", adapter=wire)
+            except Exception as exc:  # reported by the assertion below
+                done["error"] = repr(exc)
+
+        thread = threading.Thread(target=send)
+        thread.start()
+        try:
+            for _ in range(300):
+                with self.conn.cursor() as cur:
+                    cur.execute("SELECT state FROM spine.outbox WHERE "
+                                "tenant_id=%s AND outbox_id=%s", (T, outbox))
+                    item = cur.fetchone()[0]
+                if item == "executed":
+                    break
+                time.sleep(0.2)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT state FROM spine.notices WHERE "
+                            "tenant_id=%s AND notice_id=%s", (T, cnotice))
+                self.assertEqual((cur.fetchone()[0], item),
+                                 ("approved", "executed"))
+                cur.execute("SET statement_timeout = '60s'")
+            try:
+                with self.assertRaises(ValueError) as caught:
+                    self._confess(card, event)
+            finally:
+                with self.conn.cursor() as cur:
+                    cur.execute("SET statement_timeout = 0")
+            said = str(caught.exception)
+            self.assertIn("ALREADY been confessed", said)
+            self.assertIn(f"{cnotice} (approved)", said)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT count(*) FROM spine.notices WHERE "
+                            "tenant_id=%s AND card_id=%s AND "
+                            "correction_event_id=%s", (T, card, event))
+                self.assertEqual(cur.fetchone()[0], 1,
+                                 "the refused arming left a second "
+                                 "confession")
+        finally:
+            holder.rollback()
+            thread.join(120)
+        self.assertNotIn("error", done, done.get("error"))
         self.assertEqual(self._shape(cnotice),
                          [("sms", "gateway_accepted", 1)])
         self._beat(adapter=wire)
