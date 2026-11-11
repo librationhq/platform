@@ -4354,6 +4354,7 @@ for _case in ("edited", "unit", "tip", "mains", "date"):
     for _verb in ("run", "gate"):
         setattr(LandingEngine, f"test_carry_a_proof_{_case}_is_not_accepted_by_{_verb}", _forged(_case, _verb))
 
+
 #: FX-1's split threshold in the joint form's fixture: its five reports in four parts, the first of two.
 SPLIT = 11_500
 

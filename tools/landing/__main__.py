@@ -341,6 +341,8 @@ def joint(cs, limit: int) -> int:
     print(f"READY — a joint records part of {landing.plural(len(part), 'report')} from "
           f"{landing.plural(len(readmes), 'unit')} staged in {c0.clone}; {capline}. Its message: {out / 'land-msg.txt'}")
     return 0
+
+
 def carry_verb(c, signed, m1) -> int:
     """The dry on this main, written to --out as `dry` writes it, then the proof over it and the signed folder."""
     out, folder = Path(c.out), Path(signed or "")
