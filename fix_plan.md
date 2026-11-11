@@ -16,6 +16,49 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-11-11 · THE FOUNDER'S ANSWERS OF ONE SITTING, AS HE WAS SHOWN THEM
+> IN A SOURCE DOCUMENT AND AS NUMBERED RULINGS CITING IT
+> (RULINGS-RECORD-A56).** WHAT IT IS, IN THE HAND'S WORDS. A source document
+> holds, as written, the founder's message and what he was shown and chose in
+> one sitting, under his answer on his own words, and its name keeps it out of
+> the rulings files the engine's wording test reads; a new file of rulings
+> cites it by line, one numbered ruling per question, and one row appended to
+> the T3 trail records the sitting. WHAT IT DOES NOT DO, IN THE HAND'S WORDS.
+> It changes no code, test, checker, register entry or earlier file of
+> rulings, and no ruling restates more of what he was shown than its
+> question's header and first sentence, his choice and the labels he did not
+> choose. THE NUMBERS. The branch `claude/rulings-2026-11-10-8096` at
+> `3e8b1c419` is 7 commits over `709cbb9e2`: 4 files, +1,062 −0. It adds no
+> migration, so 0134 (PG-1-RECUT #374) stays main's last; the comment-stripped
+> ENABLE ALWAYS anchor is 113 (main's, unmoved) and the ENABLE ROW LEVEL
+> SECURITY anchor 66, each measured over the merged corpus by the tree's own
+> stripper; of the 14 files `tools/stranger_sources.json` binds, it touches
+> none (ruling 123); it adds no test definition; it leaves the stranger-source
+> contract and the capability ledger as main has them; it moves no sealed
+> path. A MERGED STATE. This landing is main at its base merged with
+> `claude/rulings-2026-11-10-8096` at `3e8b1c419`: 4 files at the tip's
+> blob, 0 clean merges carrying both sides' patches, and 0 resolved files. THE
+> DOORS. 2 carried door reports read it, of the 5 door reports the hand saved
+> and this manifest names as of this commit (a report written after this
+> commit, such as the CI door's review of this pull request, is not counted);
+> of the carried, 2 ending SAFE; `DOOR-RULINGS-RECORD-A56-precheck-8092.md`,
+> not carried, ends REFUSED and is not quoted; a held door report's ending is
+> given only where it is REFUSED, the one test made of its last line. The
+> signing door's report, the basis's checker, and the final maker's are
+> carried in this commit under `evidence/doors/rulings-record-a56-2026-11-11/`
+> and `evidence/makers/rulings-record-a56-2026-11-11/`; the records lane
+> carries 1 report of the 8 other reports the hand saved and this manifest
+> names as of this commit in 1 pull request after this one (ruling 279), and
+> `M-RULINGS-RECORD-A56-8078-report.md`,
+> `M-RULINGS-RECORD-A56-8087-report.md`,
+> `DOOR-RULINGS-RECORD-A56-precheck-8092.md`,
+> `M-RULINGS-RECORD-A56-8096-report.md`,
+> `M-RULINGS-RECORD-A56-8098-report.md`,
+> `DOOR-RULINGS-RECORD-A56-precheck-r2-8105.md` and
+> `DOOR-RULINGS-RECORD-A56-ordinary-8112.md` are not carried. WHAT DOES NOT
+> CHANGE, IN THE HAND'S WORDS, THEN AS MEASURED. It moves no sealed path, no
+> migration, no stranger-source binding and no capability-ledger row.
+
 > **⟢ 2026-11-11 · THE LANDING ENGINE'S RECORDS FORM GAINS A JOINT PART: ONE
 > RECORDS PULL REQUEST CARRYING THE OWED REPORTS OF SEVERAL LANDED UNITS,
 > UNDER THE ENGINE'S JOINT LIMIT, EACH REPORT AT ITS PIN AND IN ITS OWN UNIT'S
