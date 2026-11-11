@@ -12,7 +12,7 @@
 
 [unit]
 id = "BEAT-WATCH-IN-PROCESS"
-title = "inside the beat watch module's timed windows the beats and the journal reads run in the test process, and the worker command still runs as a process before each watcher"
+title = "inside the beat watch module's timed windows the beats and the journal reads run in the test process; the worker command that runs before a watcher stays a process"
 branch = "claude/beat-watch-in-process-8125"
 tip = "self"
 base = "d7baec24739ff19233c8516f7fa805589f31a323"
@@ -75,8 +75,8 @@ In packages/spine/tests/test_beat_watch.py, the beats and the journal reads insi
 '''
 what_it_does_not_do = '''
 - it changes no product code, no other test module, no number of the module and no assertion;
-- the worker command before each watcher, the watcher, the receiver and the singleton observer stay processes, and so do the export commands outside `until`;
-- for the beats inside the two watcher runs, the module no longer starts a worker process for each beat, so it no longer witnesses there a fresh interpreter's import of the worker, its boot or its exit status; the worker command before each watcher and the other worker process tests still do.
+- the worker command that runs before a watcher, the watchers, the receivers and the singleton observer stay processes, and so do the export commands outside `until`;
+- for the beats inside the two watcher runs, the module no longer starts a worker process for each beat, so it no longer witnesses there a fresh interpreter's import of the worker, its boot or its exit status; the worker command that runs before a watcher and the other worker process tests still do.
 '''
 what_does_not_change = "Every assertion and failure call of the module stands as written, in its order, and no test is added, removed or skipped."
 checker_moves = '''
