@@ -126,7 +126,7 @@ def land(c, mode: str) -> int:
         sd = c.m["records"].get("signing_door")
         if not sd:
             refuse("the real run needs [records].signing_door: the banner door's SAFE report on the dry run's package")
-        signed = (c.hand / sd["path"]).read_text(encoding="utf-8")
+        signed = landing.read_file(c.hand / sd["path"])
         unquoted = f"the signing door's report carries no line `PACKAGE {st['package']}`: it did not quote the package it read"
         if not re.search(rf"^\W*PACKAGE {st['package']}\b", signed, re.M):
             if not (out / proof.DIR / proof.FILE).is_file():

@@ -8,7 +8,7 @@ import os
 import re
 from pathlib import Path
 
-from . import (ANCHOR, REGISTER, SLUG, git, gitrc, last_line, names, refuse,
+from . import (ANCHOR, REGISTER, SLUG, git, gitrc, last_line, names, read_file, refuse,
                run, sha256, show, show_many, show_pairs, tree_attr_at)
 from .carry import redact
 from .manifest import HEADING, RULING_REF, check_fields, digest, fields, heading_number, load, norm, rulings_at
@@ -82,7 +82,7 @@ def inputs(c: Ctx) -> None:
               + ("compared at run with the dry run's pin" if c.real else "pinned at this dry run (the manifest says at-dry)"))
     elif got != fm.get("sha256"):
         refuse(f"{fm['path']} in the hand's checkout is not the pinned bytes")
-    if fm.get("last") is not None and redact(last_line(p.read_text(encoding="utf-8")))[0] != fm["last"]:
+    if fm.get("last") is not None and redact(last_line(read_file(p)))[0] != fm["last"]:
         refuse(f"{fm['path']} does not end with its pinned last line")
     if Path(fm["path"]).name in {Path(x["path"]).name for x in r["lane"]}:
         refuse(f"{fm['path']} is the final maker's report and a records-lane row at once")
@@ -90,7 +90,7 @@ def inputs(c: Ctx) -> None:
         p = c.hand_file(x["path"])
         if sha256(p.read_bytes()) != x["sha256"]:
             refuse(f"{x['path']} in the hand's checkout is not the pinned bytes")
-        if x.get("last") is not None and redact(last_line(p.read_text(encoding="utf-8")))[0] != x["last"]:
+        if x.get("last") is not None and redact(last_line(read_file(p)))[0] != x["last"]:
             refuse(f"{x['path']} does not end with its pinned last line")      # optional, as the final maker's: sha256 binds every byte
     for x in r["not_carried"]:
         c.hand_file(x["path"])
@@ -111,7 +111,7 @@ def inputs(c: Ctx) -> None:
         if not re.match(r"^exchange/[A-Za-z0-9._/-]+/DOOR-[A-Za-z0-9-]+\.md$", sd["path"]) or ".." in sd["path"].split("/"):
             refuse(f"not a door report path under exchange/: {sd['path']}")
         p = c.hand_file(sd["path"])
-        if last_line(p.read_text(encoding="utf-8")) != "SAFE":
+        if last_line(read_file(p)) != "SAFE":
             refuse(f"the report does not end SAFE: {sd['path']}")
         if not re.fullmatch(rf"DOOR-{re.escape(c.tag)}-banner(-r\d+)?-\d{{4}}\.md", bn):
             refuse(f"the signing door's report is not named DOOR-{c.tag}-banner[-rN]-NNNN.md: {bn}")
@@ -205,7 +205,7 @@ def bound(c: Ctx) -> None:
         if f["strategy"] == "bespoke":
             rel_pin = f"{MANIFESTS}/{Path(f['pinned']).name}"
             mine = Path(c.m["_path"]).parent / Path(f["pinned"]).name
-            if not mine.is_file() or mine.read_text(encoding="utf-8") != committed_manifest(c, rel_pin):
+            if not mine.is_file() or read_file(mine) != committed_manifest(c, rel_pin):
                 refuse(f"{f['pinned']} beside --manifest is not {rel_pin} as {where} holds it")
 
 
@@ -248,7 +248,7 @@ def cites(c: Ctx) -> None:
     for x in c.m["basis"].get("cites", []):
         f, n, want = x["file"], int(x["line"]), x["opening"]
         if x.get("at") == "hand":
-            lines = c.hand_file(f).read_text(encoding="utf-8").split("\n")
+            lines = read_file(c.hand_file(f)).split("\n")
             if len(lines) < n or not lines[n - 1].lstrip(" -*").startswith(want):
                 refuse(f"{f}:{n} in the hand's checkout does not open {want!r}")
             on = (show(c.clone, "HEAD", f) or "").split("\n")
@@ -375,7 +375,7 @@ def substance(c: Ctx) -> None:
     d, r = c.clone, c.m["records"]
     corpus = [norm(t or "") for t in show_many(d, c.tip, names(d, c.mb, c.tip))]
     reports = [x["path"] for x in r["lane"]] + [r["final_maker"]["path"]] + ([r["signing_door"]["path"]] if r.get("signing_door") else [])
-    corpus += [norm(redact((c.hand / p).read_text(encoding="utf-8"))[0]) for p in reports if (c.hand / p).is_file()]
+    corpus += [norm(redact(read_file(c.hand / p))[0]) for p in reports if (c.hand / p).is_file()]
     ls = git(d, "ls-tree", "-r", "--name-only", "HEAD", "exchange").split("\n")
 
     trees = {}

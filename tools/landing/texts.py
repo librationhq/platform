@@ -9,7 +9,7 @@ The facts the sentences read are measured in `facts`; the banner's wrap and the 
 import re
 from pathlib import Path
 
-from . import fmt, last_line, listing, plural, refuse, sha256, show, tree_attr
+from . import fmt, last_line, listing, plural, read_file, refuse, sha256, show, tree_attr
 from .carry import MARKER, dest, group, guard_name, readme, saves_clause
 from .manifest import heading_number
 
@@ -164,7 +164,7 @@ def record_facts(c, lane) -> dict:
     return {"doors": by_agent(r for r in lane["code"] + lane["records"] if r["kind"] == "door"), "held": held,
             "held_doors": [n for n in held if n.startswith("DOOR-")],
             "held_refused": [Path(x["path"]).name for x in nc if (c.hand / x["path"]).is_file()
-                             and last_line((c.hand / x["path"]).read_text(encoding="utf-8")) == "REFUSED"],
+                             and last_line(read_file(c.hand / x["path"])) == "REFUSED"],
             "bare": [r["name"] for r in lane["code"] + lane["records"] if r["kind"] == "door" and r["last"] == "REFUSED"
                      and not r["b"]],
             "others": [r for r in lane["code"] + lane["records"] if r["kind"] != "door" and r["last"] == "REFUSED"]}
@@ -407,7 +407,7 @@ def advisories(c, lane) -> list:
         hold = False
         if d.get("file"):
             on_main = show(c.clone, "HEAD", d["file"])
-            in_hand = (c.hand / d["file"]).read_text(encoding="utf-8") if (c.hand / d["file"]).is_file() else None
+            in_hand = read_file(c.hand / d["file"]) if (c.hand / d["file"]).is_file() else None
             hold = d["file"] in held                     # a held report wins over every other source (decision F)
             text = in_hand if hold else on_main or in_hand
             if text is None:
@@ -425,7 +425,7 @@ def advisories(c, lane) -> list:
             text = rp["body"] if rp else None
             if rp is None:                               # the held route: found as the lane route finds a report
                 for x in held:
-                    t = (c.hand / x).read_text(encoding="utf-8")
+                    t = read_file(c.hand / x)
                     agent, rnd = door_of(Path(x).name, heading_of(t))
                     if (str(agent), rnd or "1") == (str(d["door"]), str(d["round"])):
                         text, hold = t, True

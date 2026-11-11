@@ -3485,6 +3485,136 @@ class LandingEngine(unittest.TestCase):
         self.refuses("carry", "the engine running this proof is not main's own",
                      extra=["--signed", str(self.root / "signed"), "--signed-main", self.m1])
 
+    # ---- the register's bytes: one reading for the dry, `carry` and `run` ------------------------------------
+    H1 = "## 1 · 2026-09-01 — the first".encode()
+
+    def blob(self, spec):
+        return subprocess.run(["git", "-C", str(self.clone), "cat-file", "blob", spec], capture_output=True,
+                              env=ENV, check=True).stdout
+
+    def variant_bytes(self, rel, edit):
+        """The unit moved to its own tip, the fixture's tip with `rel`'s bytes edited by `edit` (bytes to bytes)."""
+        git(self.clone, "checkout", "-q", "-b", "claude/fx1-variant", self.fx.tip)
+        (self.clone / rel).write_bytes(edit(self.blob(f"{self.fx.tip}:{rel}")))
+        git(self.clone, "add", "-A")
+        git(self.clone, "commit", "-q", "-m", "FX-1: a variant of the unit")
+        self.m["unit"].update(tip=git(self.clone, "rev-parse", "HEAD"), branch="claude/fx1-variant")
+        git(self.clone, "checkout", "-q", "main")
+
+    def later_register_entry(self):
+        reg = git(self.clone, "show", "HEAD:exchange/CHECKER_CHANGES.md") + "\n"
+        self.main_moves("exchange/CHECKER_CHANGES.md", reg + "\n## 99 · 2026-10-14 — a later landing's entry\n\nBody.\n")
+
+    def test_carry_a_carriage_return_in_the_bases_register_bytes_is_refused_by_the_dry_run_and_carry(self):
+        """A carriage return the unit writes into the register bytes the merge base holds: the dry refuses it, `run`'s
+        pass refuses it with the same line, and `carry` gives no CARRIES."""
+        rel, frag = "exchange/CHECKER_CHANGES.md", "the merge base's file is not a byte-prefix of the tip's"
+        self.carry_setup()
+        self.variant_bytes(rel, lambda b: b.replace(self.H1 + b"\n", self.H1 + b"\r\n", 1))
+        line = self.refuses("dry", frag)
+        # signed by a dry that read every file through a newline-translating decode, so `run` and `carry` reach the shape
+        with mock.patch.object(landing, "decode", lambda b: b.decode("utf-8", "surrogateescape").replace("\r\n", "\n")):
+            self.resign()
+        shutil.copytree(self.root / "signed", self.root / "out")
+        with self.real_origin()[0], self.real_origin_prs():
+            self.assertEqual(self.refuses("run", frag), line)
+        self.later_register_entry()
+        rc, out = self.carry()
+        self.assertEqual(rc, 1, out[-900:])
+        self.assertNotIn("CARRIES", out)
+        self.assertIn(line, out.split("\n"))
+
+    def test_carry_a_register_rewrite_the_dry_admits_is_overlap_every_landing(self):
+        """The proof reads both sides of a register-append row: a tip whose register is not an append of the merge
+        base's, admitted here by a dry whose register check reads through a newline-translating decode, is OVERLAP."""
+        rel = "exchange/CHECKER_CHANGES.md"
+        self.carry_setup()
+        self.variant_bytes(rel, lambda b: b.replace(self.H1 + b"\n", self.H1 + b"\r\n", 1))
+        shown = merge.show
+        lossy = lambda t: None if t is None else t.replace("\r\n", "\n")
+        with mock.patch.object(merge, "show", lambda d, rev, q: lossy(shown(d, rev, q))), \
+                mock.patch.object(merge, "read_file", lambda q: lossy(Path(q).read_bytes().decode()), create=True):
+            self.resign()
+            self.later_register_entry()
+            p = self.overlaps_now("EVERY-LANDING", rel)
+        self.assertEqual(p["every_landing"][rel], "register-append: the unit's appended bytes, NOT shown: a side is not an append")
+
+    def test_carry_a_unit_changing_fix_plan_or_the_log_is_overlap_every_landing(self):
+        """The proof carries no unit that changes fix_plan.md or the log over a landing that changed it (reached here
+        with the proof told the unit changes the file, and the file under a register-append row)."""
+        from tools.landing import proof
+        for rel in ("fix_plan.md", "session/HANDOFF_LOG.md"):
+            with self.subTest(path=rel):
+                self.carry_setup()
+                self.m["merge"]["file"].append({"path": rel, "strategy": "register-append", "clean_ok": True})
+                self.resign()
+                self.main_moves(rel, git(self.clone, "show", f"HEAD:{rel}") + "\nA line a later landing adds.\n")
+                kept = proof.clean
+                told = lambda paths, where: kept(paths, where) + ([rel] if where == "the unit's change" else [])
+                with mock.patch.object(proof, "clean", told):
+                    p = self.overlaps_now("EVERY-LANDING", rel)
+                self.assertIn("not shown", p["every_landing"][rel])
+
+    def test_the_read_layer_gives_one_image_of_the_bytes_whichever_reader_fills_the_cache(self):
+        """`show` and `show_pairs` give one text for a blob, whichever fills the cache first, and it encodes back to the
+        blob's bytes; so the dry gives one verdict for a register carriage return whichever reader comes first."""
+        data = b"\xef\xbb\xbfa\r\nb\rc\xff\n"
+        d = self.root / "bytes"
+        d.mkdir()
+        git(d, "init", "-q")
+        (d / "f.md").write_bytes(data)
+        git(d, "add", "-A")
+        git(d, "commit", "-q", "-m", "bytes")
+
+        def got(fn):
+            try:
+                return fn().encode("utf-8", "surrogateescape")
+            except Exception as e:          # a reader that cannot give the bytes back gives its exception
+                return repr(e)
+        for order in ("show", "show_pairs"):
+            with self.subTest(first=order):
+                landing.show.cache_clear()
+                one = lambda: landing.show(d, "HEAD", "f.md")
+                many = lambda: landing.show_pairs(d, [("HEAD", "f.md")])[0]
+                a, b = (got(one), got(many)) if order == "show" else (got(many), got(one))
+                self.assertEqual((a, b), (data, data))
+        landing.show.cache_clear()
+        self.carry_setup()
+        self.variant_bytes("exchange/CHECKER_CHANGES.md", lambda b: b.replace(self.H1 + b"\n", self.H1 + b"\r\n", 1))
+        verdicts = [self.engine("dry")]
+        ra = merge.register_append
+
+        def pairs_first(c, w, p, t):
+            landing.show_pairs(w, [(c.mb, p), ("HEAD", p), (c.tip, p)])
+            return ra(c, w, p, t)
+        with mock.patch.object(merge, "register_append", pairs_first):
+            verdicts.append(self.engine("dry"))
+        refusal = lambda out: [ln for ln in out.split("\n") if ln.startswith("REFUSE: ")]
+        self.assertEqual([(rc, refusal(out)) for rc, out in verdicts][0], [(rc, refusal(out)) for rc, out in verdicts][1])
+        self.assertEqual(verdicts[0][0], 1)
+
+    def test_the_dry_refuses_a_register_byte_shape_the_tip_writes_into_the_bases_bytes(self):
+        """A lone carriage return, a byte-order mark, a line without its newline and a byte that is not UTF-8, each
+        written by the unit into the register bytes the merge base holds, and a carriage return or a byte that is not
+        UTF-8 in the unit's own entry, are refused by the dry."""
+        h1 = self.H1
+        for shape, edit, frag in (
+                ("lone carriage return", lambda b: b.replace(h1 + b"\n", h1 + b"\r", 1),
+                 "the merge base's file is not a byte-prefix of the tip's"),
+                ("byte-order mark", lambda b: b"\xef\xbb\xbf" + b, "the merge base's file is not a byte-prefix of the tip's"),
+                ("no final newline", lambda b: b.replace(h1 + b"\n", h1, 1),
+                 "the merge base's file is not a byte-prefix of the tip's"),
+                ("not UTF-8", lambda b: b.replace(h1 + b"\n", h1 + b"\xff\n", 1),
+                 "the merge base's file is not a byte-prefix of the tip's"),
+                ("a carriage return in the unit's entry", lambda b: b.replace(b"The unit's entry.\n", b"The unit's entry.\r\n", 1),
+                 "the tip's addition holds a carriage return or a byte that is not UTF-8"),
+                ("not UTF-8 in the unit's entry", lambda b: b.replace(b"The unit's entry.\n", b"The unit's entry.\xff\n", 1),
+                 "the tip's addition holds a carriage return or a byte that is not UTF-8")):
+            with self.subTest(shape=shape):
+                self.carry_setup()
+                self.variant_bytes("exchange/CHECKER_CHANGES.md", edit)
+                self.refuses("dry", frag)
+
 
 NEXT = "2026-10-15"                   # the fixture's day after TODAY: one main, the date moved
 

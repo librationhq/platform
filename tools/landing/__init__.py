@@ -58,9 +58,29 @@ def refuse(reason) -> None:
     raise Refused(" ".join(str(reason).split()))     # always one line
 
 
+def decode(data: bytes) -> str:
+    """Bytes as text with nothing lost: no newline translated, a byte-order mark kept, and a byte that is not UTF-8 kept
+    as a lone surrogate, so `encode` gives the same bytes back. Every read of file bytes in the engine decodes here."""
+    return data.decode("utf-8", errors="surrogateescape")
+
+
+def encode(text: str) -> bytes:
+    return text.encode("utf-8", errors="surrogateescape")
+
+
+def read_file(path) -> str:
+    return decode(Path(path).read_bytes())
+
+
+def write_file(path, text: str) -> None:
+    Path(path).write_bytes(encode(text))
+
+
 def run(argv, cwd=None, input=None, env=None) -> subprocess.CompletedProcess:
-    return subprocess.run([str(a) for a in argv], cwd=cwd, input=input, env=env,
-                          capture_output=True, text=True)
+    p = subprocess.run([str(a) for a in argv], cwd=cwd, input=None if input is None else encode(input), env=env,
+                       capture_output=True)
+    p.stdout, p.stderr = decode(p.stdout), decode(p.stderr)
+    return p
 
 
 def git(repo, *args, input=None, ok=(0,)) -> str:
@@ -80,7 +100,7 @@ _BLOBS = {}
 
 
 def show(repo, rev, path):
-    """The blob at rev:path as text, or None where it does not exist. Cached for one command: the engine never
+    """The blob at rev:path as text (`decode`), or None where it does not exist. Cached for one command: the engine never
     moves HEAD, and `__main__` clears the cache at every command's start."""
     key = (str(repo), rev, path)
     if key not in _BLOBS:
@@ -97,14 +117,14 @@ def show_pairs(repo, pairs) -> list:
     want = [rq for rq in dict.fromkeys(pairs) if (str(repo), *rq) not in _BLOBS]
     if want:
         out = subprocess.run(["git", "-C", str(repo), "cat-file", "--batch"], capture_output=True,
-                             input="".join(f"{rev}:{q}\n" for rev, q in want).encode("utf-8")).stdout
+                             input=encode("".join(f"{rev}:{q}\n" for rev, q in want))).stdout
         i = 0
         for rev, q in want:
             j = out.index(b"\n", i)
             head = out[i:j].split()
             if len(head) == 3 and head[1] == b"blob":
                 n = int(head[2])
-                _BLOBS[(str(repo), rev, q)] = out[j + 1:j + 1 + n].decode("utf-8", errors="replace")
+                _BLOBS[(str(repo), rev, q)] = decode(out[j + 1:j + 1 + n])
                 i = j + 1 + n + 1
             else:                                   # "<spec> missing", or not a blob: what `show` returns
                 _BLOBS[(str(repo), rev, q)] = None
@@ -152,7 +172,7 @@ def names(repo, a, b, *opts) -> list:
 
 
 def sha256(data) -> str:
-    return hashlib.sha256(data if isinstance(data, bytes) else data.encode("utf-8")).hexdigest()
+    return hashlib.sha256(data if isinstance(data, bytes) else encode(data)).hexdigest()
 
 
 def last_line(text: str) -> str:
@@ -188,7 +208,7 @@ def literal_of(src: str, name: str, where: str):
 
 def tree_attr(repo: Path, rel: str, name: str):
     """A module-level literal of a file in the working tree."""
-    return literal_of((Path(repo) / rel).read_text(encoding="utf-8"), name, rel)
+    return literal_of(read_file(Path(repo) / rel), name, rel)
 
 
 def tree_attr_at(repo, rev, rel: str, name: str):

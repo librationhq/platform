@@ -29,7 +29,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from . import FIX_PLAN, LOG, REGISTER, WALLED, Refused, git, last_line, refuse, run, sha256, show, show_many
+from . import FIX_PLAN, LOG, REGISTER, WALLED, Refused, git, last_line, read_file, refuse, run, sha256, show, show_many
 from . import carry, checks, facts, texts, write
 from .manifest import HEX40, digest
 
@@ -152,7 +152,7 @@ def closure(d, m2, tip, starts, unit, files) -> set:
 def signed_texts(folder: Path) -> dict:
     if not folder.is_dir():
         refuse(f"no signed package folder: {folder}")
-    t = {p.name: p.read_text(encoding="utf-8") for p in sorted(folder.iterdir()) if p.is_file() and TEXT.fullmatch(p.name)}
+    t = {p.name: read_file(p) for p in sorted(folder.iterdir()) if p.is_file() and TEXT.fullmatch(p.name)}
     if "land-msg.txt" not in t or "banner.txt" not in t or "README-makers.md" not in t:
         refuse(f"{folder} holds no dry's texts (land-msg.txt, banner.txt and README-makers.md at least)")
     return t
@@ -174,7 +174,7 @@ def authenticate(c, folder: Path, m1: str, m2: str) -> dict:
     sd = c.m["records"].get("signing_door")
     if not sd:
         refuse("carry needs [records].signing_door: the report that signed the package on the earlier main")
-    rep = c.hand_file(sd["path"]).read_text(encoding="utf-8")
+    rep = read_file(c.hand_file(sd["path"]))
     if last_line(rep) != "SAFE":
         refuse(f"the signing door's report does not end SAFE: {sd['path']}")
     if not re.search(rf"^\W*PACKAGE {pkg1}\b", rep, re.M):
@@ -187,7 +187,7 @@ def authenticate(c, folder: Path, m1: str, m2: str) -> dict:
     st_path = folder / "DRY-STAMP.json"
     if not st_path.is_file():
         refuse(f"the signed folder holds no DRY-STAMP.json: {folder}")
-    st = json.loads(st_path.read_text(encoding="utf-8"))
+    st = json.loads(read_file(st_path))
     if (st.get("package"), st.get("tip"), st.get("manifest"), str(st.get("base"))[:9], st.get("date")) != \
             (pkg1, s["tip"], s["manifest"], s["base9"], s["date"]) or st.get("base") != m1:
         refuse("the signed folder's DRY-STAMP.json names another package, tip, manifest, base or date than its hashed "
@@ -348,9 +348,12 @@ def classify(c, m1, m2, root) -> dict:
             hit.add((p, "SCREEN-CORPUS"))
     for p in sorted(set(pl) & set(unit) & set(EVERY) - {CONTRACT}):
         mode = rows.get(p, {}).get("strategy")
-        if mode == "register-append":    # the tip's side is an append, or the dry refused (merge.register_append)
-            ok = (show(d, m2, p) or "").startswith(show(d, m1, p) or "")
-            every[p] = "register-append: the unit's appended bytes" + ("" if ok else ", NOT shown: main's side is not an append")
+        if p in (FIX_PLAN, LOG):
+            ok, every[p] = False, "written after the merge as generated insertions, and the unit changes it: not shown"
+        elif mode == "register-append":    # both sides an append, each compared on `show`'s lossless text of the bytes
+            ok = ((show(d, c.tip, p) or "").startswith(show(d, c.mb, p) or "")
+                  and (show(d, m2, p) or "").startswith(show(d, m1, p) or ""))
+            every[p] = "register-append: the unit's appended bytes" + ("" if ok else ", NOT shown: a side is not an append")
         elif mode in ("regenerate-map", "line-for-line"):
             ok, every[p] = True, f"{mode}: the dry on this main ran its check"
         else:
@@ -397,7 +400,7 @@ def classify(c, m1, m2, root) -> dict:
         here = Path(__file__).resolve().parent
         mine = sorted(p.name for p in here.glob("*.py"))
         main_py = sorted(Path(p).name for p in tree(d, m2) if re.fullmatch(r"tools/landing/[^/]+\.py", p))
-        same = mine == main_py and all((here / n).read_text(encoding="utf-8") == show(d, m2, f"tools/landing/{n}")
+        same = mine == main_py and all(read_file(here / n) == show(d, m2, f"tools/landing/{n}")
                                        for n in mine)
         if not same and any(re.fullmatch(r"tools/landing/[^/]+\.py", p) for p in eng):
             refuse(f"the landings moved the engine ({', '.join(eng)}), and the engine running this proof is not main's "
@@ -461,7 +464,7 @@ def recheck(c, out: Path, ph2: dict) -> dict:
     f = out / DIR / FILE
     if not f.is_file():
         refuse(f"no carry proof in {out / DIR}")
-    kept = f.read_text(encoding="utf-8")
+    kept = read_file(f)
     try:
         m1 = json.loads(kept)["signed"]["main"]
     except (ValueError, KeyError, TypeError) as e:

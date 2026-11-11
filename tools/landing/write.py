@@ -6,7 +6,7 @@ import re
 import textwrap
 from pathlib import Path
 
-from . import FIX_PLAN, LOG, NOW_ANCHOR, git, refuse
+from . import FIX_PLAN, LOG, NOW_ANCHOR, git, read_file, refuse, write_file
 from .carry import guard, guard_name
 from .manifest import QUOTED
 
@@ -81,7 +81,7 @@ def wrap_banner(text: str) -> str:
 # ---- the write: the banner under the Now anchor, the entry at the log's end (catalogue §1.W) ------
 def write(c, d, banner: str, ent: str, pii) -> dict:
     d = Path(d)
-    s = (d / FIX_PLAN).read_text(encoding="utf-8")
+    s = read_file(d / FIX_PLAN)
     if s.count(NOW_ANCHOR) != 1:
         refuse("the Now anchor does not stand exactly once in fix_plan.md")
     head = banner.split(".**")[0]
@@ -102,8 +102,8 @@ def write(c, d, banner: str, ent: str, pii) -> dict:
     if pii(b) or pii(ent):
         refuse("the person-data guard finds a kind in the banner or the entry")
     guard_name(b + ent, "the banner or the entry")
-    (d / FIX_PLAN).write_text(new, encoding="utf-8")
-    (d / LOG).write_text(L + ent, encoding="utf-8")
+    write_file(d / FIX_PLAN, new)
+    write_file(d / LOG, L + ent)
     dels = sum(int(x.split("\t")[1]) for x in git(d, "diff", "--numstat", "--", FIX_PLAN, LOG).split("\n") if x)
     if dels:
         refuse("a line was removed; discard the clone's edits")
@@ -119,7 +119,7 @@ def write(c, d, banner: str, ent: str, pii) -> dict:
 
 def entry_fits(d, ent: str) -> str:
     """The log as it stands, once the entry is shown to append to it whole (catalogue W3, W4, J6)."""
-    L = (Path(d) / LOG).read_text(encoding="utf-8")
+    L = read_file(Path(d) / LOG)
     if not (L.endswith("\n") and ent.startswith("\n## ") and ent.count("\n") == 6):
         refuse("the entry is not six lines appended after a blank line")
     if ent.split("\n")[1] in L.split("\n"):
@@ -136,4 +136,4 @@ def append_entry(c, d, ent: str) -> None:
     write. Every records entry passes here, before its write."""
     L = entry_fits(d, ent)
     guard(c, d, [], {LOG: ent})
-    (Path(d) / LOG).write_text(L + ent, encoding="utf-8")
+    write_file(Path(d) / LOG, L + ent)

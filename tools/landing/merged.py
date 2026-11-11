@@ -10,7 +10,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from . import WALLED, git, names, refuse, run, show, tree_attr, tree_attr_at
+from . import WALLED, git, names, read_file, refuse, run, show, tree_attr, tree_attr_at
 from .checks import MIGRATION
 from .merge import ALWAYS, MARKER, RLS, TEST_MIGRATIONS
 
@@ -64,7 +64,7 @@ def after(c, w, records) -> dict:
     if git(w, "diff", "--name-only").strip():
         refuse("the working tree differs from the index after staging")
     for q in sorted(side - deleted):
-        t = (w / q).read_text(encoding="utf-8", errors="replace")
+        t = read_file(w / q)
         if MARKER.search(t) and not any(MARKER.search(show(w, r, q) or "") for r in ("HEAD", c.tip)):
             refuse(f"a conflict marker is left in {q}")
     sealed = set(tree_attr(w, "tools/session.py", "SEALED"))
@@ -120,7 +120,7 @@ def migrations(c, w):
     tm = w / TEST_MIGRATIONS
     if not tm.is_file() or not (w / "packages/spine/tests/sqltext.py").is_file():
         return
-    src = tm.read_text(encoding="utf-8")
+    src = read_file(tm)
     p = run(["python3", "-I", "-B", "-c", "import sys, re, importlib.util as u; s = u.spec_from_file_location('q', sys.argv[1]);"
              " m = u.module_from_spec(s); s.loader.exec_module(m); t = [m.strip_comments(open(f).read()) for f in sys.argv[2:]];"
              " print(sum(len(re.findall(r'ENABLE\\s+ALWAYS\\s+TRIGGER', x, re.I)) for x in t),"

@@ -12,7 +12,7 @@ import json
 import re
 from pathlib import Path
 
-from . import REGISTER, git, names, refuse, run, sha256, show
+from . import REGISTER, git, names, read_file, refuse, run, sha256, show, write_file
 from .checks import MIGRATION
 
 HUNK = re.compile(r"^<<<<<<< [^\n]*\n(.*?)^=======\n(.*?)^>>>>>>> [^\n]*\n", re.S | re.M)
@@ -47,6 +47,8 @@ def register_append(c, w, p, t):
     if not c.pred and not rh.startswith(rb):
         refuse(f"{p}: the merge base's file is not a byte-prefix of main's")
     x = rt[len(rb):]
+    if "\r" in x or any("\udc80" <= ch <= "\udcff" for ch in x):
+        refuse(f"{p}: the tip's addition holds a carriage return or a byte that is not UTF-8")
     if t is not None:
         hs = hunks(t, p)
         if len(hs) != 1 or t[hs[0].end():]:
@@ -56,7 +58,7 @@ def register_append(c, w, p, t):
         th = hs[0].group(2)
         if not (x.endswith(th) and set(x[:len(x) - len(th)]) <= {"\n"}):
             refuse(f"{p}: the hunk's tip side is not the tip's addition over the merge base")
-    elif (w / p).read_text(encoding="utf-8") != rh + x:
+    elif read_file(w / p) != rh + x:
         refuse(f"{p} merged clean, but not to main's file whole then the tip's addition byte for byte")
     res = rh + x
     if p == REGISTER:
@@ -73,7 +75,7 @@ def register_append(c, w, p, t):
         c.facts["entry_heading"] = entry[3:]
         res += (f"\n*Landing note, generated at landing (ruling 286): the unit's entry, from the heading "
                 f"\"{entry[3:].split(' — ')[0]}\" to this note, lands as entry {c.facts['entry']}.*\n")
-    (w / p).write_text(res, encoding="utf-8")
+    write_file(w / p, res)
     c.facts.setdefault("appended", {})[p] = (x.count("\n"), len(x.encode()))
     return (f"main's file whole, then the unit's {x.count(chr(10)):,} lines over `{c.mb[:9]}` whole, "
             f"no line dropped" + ("; a generated landing note numbers the entry" if p == REGISTER else ""))
@@ -82,11 +84,11 @@ def register_append(c, w, p, t):
 def regenerate_map(c, w, p, t):
     sides = [(h.group(1), h.group(2)) for h in hunks(t, p)] if t is not None else []
     if t is not None:
-        (w / p).write_text(HUNK.sub(lambda h: h.group(1), t), encoding="utf-8")
+        write_file(w / p, HUNK.sub(lambda h: h.group(1), t))
     g = run(["python3", "-I", "-B", w / "tools/archmap.py"], cwd=w)
     if g.returncode:
         refuse(f"tools/archmap.py exited {g.returncode}: {g.stderr.strip()[:160]}")
-    (w / p).write_text(g.stdout, encoding="utf-8")
+    write_file(w / p, g.stdout)
     have = set(g.stdout.split("\n"))
     norm_have = {digits(ln) for ln in have}
     for i, (o, th) in enumerate(sides, 1):
@@ -135,7 +137,7 @@ def always_anchor(c, w, p, t, f):
     if joins:
         refuse(f"{p}: the manifest declares {len(joins)} join(s) more than the file's hunks")
     it = iter(out)
-    (w / p).write_text(HUNK.sub(lambda h: next(it), t), encoding="utf-8")
+    write_file(w / p, HUNK.sub(lambda h: next(it), t))
     return ("both sides whole, main's first, over one ENABLE ALWAYS assertion carrying the count measured on the "
             "merged corpus" if f["mode"] == "literal" else "both sides whole, the anchors moved by the unit's delta over main's")
 
@@ -159,7 +161,7 @@ def function_block(c, w, p, t):
         for name in re.findall(r"^def (\w+)", h.group(1) + h.group(2), re.M):
             if top[name] != 1:
                 refuse(f"{p}: {name} is defined {top[name]} times at top level, not once")
-    (w / p).write_text(res, encoding="utf-8")
+    write_file(w / p, res)
     return "both sides' whole top-level blocks, main's first, each defined once"
 
 
@@ -180,8 +182,8 @@ def contract(c, w, p, t, f):
                 k = ko.group(1)
                 out.append(lt if tp.get("files", {}).get(k) != mb.get("files", {}).get(k) else lo)
             return "".join(out)
-        (w / p).write_text(HUNK.sub(pick, t), encoding="utf-8")
-    got = json.loads((w / p).read_text(encoding="utf-8"))
+        write_file(w / p, HUNK.sub(pick, t))
+    got = json.loads(read_file(w / p))
     for k in (set(mb) | set(hd) | set(tp)) - {"files"}:
         if (tp.get(k) != mb.get(k) or got.get(k) != hd.get(k)):
             refuse(f"{p}: the contract's {k} is moved by the tip or is not main's")
@@ -196,13 +198,13 @@ def contract(c, w, p, t, f):
         from .merged import stranger
         if stranger(w) is None:
             refuse(f"{p}: check_source passes before the re-binding, so there is nothing to re-bind")
-        text = (w / p).read_text(encoding="utf-8")
+        text = read_file(w / p)
         for k in f["rebind"]:
             new = run(["python3", "-I", "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); from packages.spine."
                        "tests import stranger_capture as s; print(s.digest(open(sys.argv[2], 'rb').read()))",
                        w, w / k]).stdout.strip()
             text = re.sub(rf'("{re.escape(k)}":\s*")[^"]*(")', lambda m: m.group(1) + new + m.group(2), text)
-        (w / p).write_text(text, encoding="utf-8")
+        write_file(w / p, text)
     return {"clean": "merged clean, key by key from the side that moved it",
             "lines": "line by line from the side that moved each binding",
             "rebind": f"re-bound for {', '.join(f.get('rebind', []))} by the tree's own digest"}[f["mode"]]
@@ -220,14 +222,14 @@ def migration_rekey(c, w, p, t):
             refuse(f"{q} names migration {old} by number; a re-key that rewrites references is the maker's, on the branch")
     git(w, "rm", "-q", "--cached", "--", p)
     (w / p).unlink()
-    (w / new).write_text(body, encoding="utf-8")
+    write_file(w / new, body)
     git(w, "add", "--", new)
     c.facts["rekey"] = (p, new)
     return f"re-keyed to `{new}`, the next free number, bytes unchanged"
 
 
 def bespoke(c, w, p, t, f):
-    pin = json.loads((Path(c.m["_path"]).parent / Path(f["pinned"]).name).read_text(encoding="utf-8"))
+    pin = json.loads(read_file(Path(c.m["_path"]).parent / Path(f["pinned"]).name))
     hs = hunks(t, p)
     if [(h.group(1), h.group(2)) for h in hs] != [(x["ours"], x["theirs"]) for x in pin["hunks"]]:
         refuse(f"{p}'s conflict hunks are not the {len(pin['hunks'])} the pinned file names, side for side")
@@ -235,7 +237,7 @@ def bespoke(c, w, p, t, f):
     res = HUNK.sub(lambda h: next(it), t)
     if sha256(res) != pin["result_sha256"]:
         refuse(f"the pinned resolution wrote {p} at {sha256(res)[:16]}, not the pinned {pin['result_sha256'][:16]}")
-    (w / p).write_text(res, encoding="utf-8")
+    write_file(w / p, res)
     return f"{len(hs)} hunk(s) by the pinned resolution, its output at sha256 `{pin['result_sha256'][:16]}`"
 
 
@@ -268,7 +270,7 @@ def merge(c, w) -> None:
         f = rows[q]
         if f["strategy"] == "line-for-line":
             continue
-        t = (w / q).read_text(encoding="utf-8") if q in conflicted else None
+        t = read_file(w / q) if q in conflicted else None
         if t is not None and f.get("hunks") is not None and len(HUNK.findall(t)) != f["hunks"]:
             refuse(f"{q} has {len(HUNK.findall(t))} conflict hunks, not {f['hunks']}")
         s = f["strategy"]
