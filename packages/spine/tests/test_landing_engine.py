@@ -3453,15 +3453,21 @@ class LandingEngine(unittest.TestCase):
 
     def test_carry_a_unit_changing_fix_plan_or_the_log_or_rewriting_its_register_refuses_at_the_dry(self):
         """The proof keeps no branch for these: the dry refuses each first (write.py's residue, merge.py's append)."""
-        for rel, edit, fragment in (
+        for rel, edit, fragment, *clean in (
                 ("fix_plan.md", lambda t: t + "A line the unit adds.\n", "extra ['MM fix_plan.md']"),
                 ("session/HANDOFF_LOG.md", lambda t: t + "A line the unit adds.\n", "extra ['MM session/HANDOFF_LOG.md']"),
                 ("exchange/CHECKER_CHANGES.md", lambda t: t.replace("## 1 · 2026-09-01 — the first", "## 1 · rewritten"),
-                 "the merge base's file is not a byte-prefix of the tip's")):
-            with self.subTest(path=rel):
-                self.setUp(src="signed")
+                 "the merge base's file is not a byte-prefix of the tip's"),
+                # the rewrite alone, no entry appended: it merges clean with main's appended entries, under a clean_ok row
+                ("exchange/CHECKER_CHANGES.md",
+                 lambda t: t[:t.index("\n## 32")].replace("## 1 · 2026-09-01 — the first", "## 1 · rewritten"),
+                 "the merge base's file is not a byte-prefix of the tip's", True)):
+            with self.subTest(path=rel, clean_ok=bool(clean)):
+                self.carry_setup()
                 text = git(self.clone, "show", f"{self.fx.tip}:{rel}") + "\n"
                 self.variant([(rel, edit(text))])
+                if clean:
+                    next(f for f in self.m["merge"]["file"] if f["path"] == rel)["clean_ok"] = True
                 self.refuses("dry", fragment)
 
     def test_carry_a_landing_binding_a_unit_path_in_the_contract_is_overlap_stranger_key(self):
