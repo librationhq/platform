@@ -11,7 +11,7 @@ from pathlib import Path
 
 from . import fmt, last_line, listing, plural, refuse, sha256, show, tree_attr
 from .carry import MARKER, dest, group, guard_name, readme, saves_clause
-from .manifest import heading_number
+from .manifest import hand, heading_number
 
 #: The ceremony's own cites, made by every landing (rule 36 checks each on main at the base).
 TEMPLATE_CITES = (("exchange/STANDING_AUTHORITY.md", 143, "**36 · "),
@@ -344,10 +344,25 @@ def basis_value(c, f, records=False) -> str:
     return s + " · " + cond
 
 
+#: The domain of Codex's row in the one exemption table; the address itself is read from that table, never typed here.
+CODEX_DOMAIN = "@openai.com"
+
+
+def trailer_address(c) -> str:
+    """The co-author address of the manifest's hand, read from `_COMMIT_TRAILER` in the tree: for `codex`, the one
+    address at CODEX_DOMAIN; for `claude`, the first sorted address of the rest, so neither can be the other's."""
+    addrs = sorted(a.decode() for _, a in tree_attr(c.clone, "packages/spine/tests/test_fictional_register.py", "_COMMIT_TRAILER"))
+    codex = [a for a in addrs if a.endswith(CODEX_DOMAIN)]
+    got = codex if hand(c.m) == "codex" else [a for a in addrs if a not in codex][:1]
+    if len(got) != 1:
+        refuse(f"`_COMMIT_TRAILER` holds {len(got)} address(es) for the {hand(c.m)} hand's trailer, not one")
+    return got[0]
+
+
 def trailers(c, f, records=False) -> str:
-    addr = sorted(a.decode() for _, a in tree_attr(c.clone, "packages/spine/tests/test_fictional_register.py", "_COMMIT_TRAILER"))[0]
-    return (f"Landing-Basis: {basis_value(c, f, records)}\nClaude-Session: {c.m['basis']['session']}\n"
-            f"Co-Authored-By: {c.m['basis']['co_author']} <{addr}>\n")
+    session = "Codex-Session" if hand(c.m) == "codex" else "Claude-Session"
+    return (f"Landing-Basis: {basis_value(c, f, records)}\n{session}: {c.m['basis']['session']}\n"
+            f"Co-Authored-By: {c.m['basis']['co_author']} <{trailer_address(c)}>\n")
 
 
 def bullets(text) -> list:

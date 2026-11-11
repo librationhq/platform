@@ -1695,6 +1695,112 @@ class LandingEngine(unittest.TestCase):
                     manifest.load(self.write_manifest())
         self.m = keep
 
+    # ---- the hand that lands: [basis].hand, claude (or absent) or codex -------------------------------------------
+    #: A fictional Codex thread and the fixture's fictional Codex row; the engine's selection rule reads the row by its
+    #: domain, so the tests that land a Codex manifest on the fixture set that domain to the fixture's.
+    CODEX_THREAD = "codex://threads/00000000-0000-4000-8000-000000000001"
+    CODEX_ROW = "codex-bot@example.net"
+
+    def codex(self, m=None):
+        m = m or self.m
+        m["basis"].update(hand="codex", session=self.CODEX_THREAD, co_author="Codex")
+        return m
+
+    def codex_row_on_main(self):
+        self.main_moves("packages/spine/tests/test_fictional_register.py",
+                        '_COMMIT_TRAILER = {("evidence/", b"landing-bot@example.org"), '
+                        f'("evidence/", b"{self.CODEX_ROW}")}}\n', msg="main pins the fixture's Codex row")
+        return mock.patch.object(texts, "CODEX_DOMAIN", "@example.net")
+
+    def final_paragraph(self, msg):
+        return msg.rstrip("\n").split("\n\n")[-1].split("\n")
+
+    def test_a_codex_manifest_lands_with_codex_trailers_and_a_claude_manifest_keeps_its_own(self):
+        """A Codex manifest passes check and dry, and its message ends, in one unbroken final paragraph, with the
+        Landing-Basis, `Codex-Session: <its thread>` and `Co-Authored-By: Codex <the table's Codex row>`, in the code
+        lane and the records lane; with both rows in the table, a Claude manifest's message carries the Claude row and
+        no Codex trailer, and a Codex message carries neither the Claude row nor `Claude-Session`."""
+        with self.codex_row_on_main():
+            self.passes("dry")
+            claude_msg = (self.root / "out/land-msg.txt").read_text()
+            self.codex()
+            self.passes("check")
+            with mock.patch.object(texts, "generate", wraps=texts.generate) as generated:
+                self.passes("dry")
+            c, f, lane = generated.call_args_list[0].args
+            msg = (self.root / "out/land-msg.txt").read_text()
+            records = texts.records_message(c, lane, 1, carry.size_line(1000, lane, 1))
+        for text in (msg, records):
+            last = self.final_paragraph(text)
+            self.assertTrue(last[-3].startswith("Landing-Basis: "), last)
+            self.assertEqual(last[-2:], [f"Codex-Session: {self.CODEX_THREAD}", f"Co-Authored-By: Codex <{self.CODEX_ROW}>"])
+            self.assertNotIn("Claude-Session", text)
+            self.assertNotIn("landing-bot@example.org", text)
+        self.assertEqual(self.final_paragraph(claude_msg)[-2:], ["Claude-Session: https://claude.ai/code/session_fixture",
+                                                                 "Co-Authored-By: Claude Fable 5.1 <landing-bot@example.org>"])
+        self.assertNotIn("Codex-Session", claude_msg)
+        self.assertNotIn(self.CODEX_ROW, claude_msg)
+
+    def test_a_codex_manifest_refuses_when_the_table_holds_no_codex_row(self):
+        """The Codex trailer's address is read from the tree's table, never made up: with no row at the Codex domain,
+        dry refuses before any text is written."""
+        self.codex()
+        self.passes("check")
+        self.refuses("dry", "`_COMMIT_TRAILER` holds 0 address(es) for the codex hand's trailer, not one")
+
+    def test_each_hands_trailer_address_is_one_row_of_the_trees_own_table(self):
+        """On this repository's own table: the Codex hand's address is its one row at CODEX_DOMAIN, the Claude hand's the
+        first sorted row of the rest, and the two differ."""
+        rows = sorted(a.decode() for _, a in landing.tree_attr(REPO, "packages/spine/tests/test_fictional_register.py",
+                                                              "_COMMIT_TRAILER"))
+        at = lambda h: texts.trailer_address(mock.Mock(clone=REPO, m={"basis": {"hand": h}}))
+        self.assertIn(at("codex"), rows)
+        self.assertTrue(at("codex").endswith(texts.CODEX_DOMAIN))
+        self.assertEqual(at("claude"), [a for a in rows if not a.endswith(texts.CODEX_DOMAIN)][0])
+        self.assertNotEqual(at("claude"), at("codex"))
+
+    def test_the_hand_is_claude_or_codex_and_a_codex_manifest_has_codex_shapes(self):
+        """`[basis].hand` admits exactly `claude` and `codex`; a Codex manifest admits a Codex thread identifier and the
+        co-author `Codex` only; a manifest that names no hand, or `claude`, meets the Claude shapes as before."""
+        uuid = self.CODEX_THREAD.removeprefix("codex://threads/")
+        hand_no = "[basis].hand is neither claude nor codex"
+        sess_no = "[basis].session of a Codex manifest is not a Codex thread identifier"
+        co_no = "[basis].co_author of a Codex manifest is not Codex"
+        cases = [("a made-up hand", {"hand": "gpt"}, hand_no), ("a hand in capitals", {"hand": "Codex"}, hand_no),
+                 ("a number for a hand", {"hand": 1}, hand_no), ("a list for a hand", {"hand": ["codex"]}, hand_no),
+                 ("codex, a claude.ai session", {"hand": "codex", "co_author": "Codex"}, sess_no),
+                 ("codex, an agent id", {"hand": "codex", "co_author": "Codex", "session": "agent-7"}, sess_no),
+                 ("codex, capitals in the uuid", {"hand": "codex", "co_author": "Codex",
+                                                  "session": self.CODEX_THREAD.upper()}, sess_no),
+                 ("codex, a line after the thread", {"hand": "codex", "co_author": "Codex",
+                                                     "session": self.CODEX_THREAD + "\n"}, sess_no),
+                 ("codex, a model name", {"hand": "codex", "session": self.CODEX_THREAD, "co_author": "GPT-6 Astra"}, co_no),
+                 ("codex, Codex and a model name", {"hand": "codex", "session": self.CODEX_THREAD,
+                                                    "co_author": "Codex GPT-6 Astra"}, co_no),
+                 ("codex, Codex and a version", {"hand": "codex", "session": self.CODEX_THREAD, "co_author": "Codex 5.1"}, co_no),
+                 ("codex, Codex with an address", {"hand": "codex", "session": self.CODEX_THREAD,
+                                                   "co_author": "Codex <bot@example.org>"}, co_no),
+                 # guards: refusals the Claude shapes made before a hand existed, unchanged
+                 ("no hand, a Codex session", {"session": self.CODEX_THREAD}, "[basis].session is not a session URL"),
+                 ("claude, a Codex session", {"hand": "claude", "session": self.CODEX_THREAD},
+                  "[basis].session is not a session URL"),
+                 ("no hand, co-author Codex", {"co_author": "Codex"}, "[basis].co_author is not a name and a version")]
+        keep = self.m
+        for row, basis, want in cases:
+            with self.subTest(row=row):
+                self.m = json.loads(json.dumps(keep))
+                self.m["basis"].update(basis)
+                with self.assertRaisesRegex(landing.Refused, re.escape(want)):
+                    manifest.load(self.write_manifest())
+        for row, basis in (("codex, a thread", {"hand": "codex", "co_author": "Codex", "session": self.CODEX_THREAD}),
+                           ("codex, a bare uuid", {"hand": "codex", "co_author": "Codex", "session": uuid}),
+                           ("claude, named", {"hand": "claude"})):
+            with self.subTest(row=row):
+                self.m = json.loads(json.dumps(keep))
+                self.m["basis"].update(basis)
+                self.assertEqual(manifest.hand(manifest.load(self.write_manifest())), basis.get("hand"))
+        self.m = keep
+
     def test_a_signing_door_that_never_read_the_package_refuses(self):
         self.setUp(src="dried")
         with self.real_origin()[0], self.real_origin_prs():

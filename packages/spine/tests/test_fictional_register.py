@@ -200,9 +200,9 @@ _SEALED_FOREIGN = {("exchange/sealed-lane/EXAM2_HORIZON.md",
 #: in the register: a human read is what the machine check exists to
 #: outlast.
 #:
-#: **THE PIN IS ONE ADDRESS AND ONE TREE, AND IT IS DELIBERATELY BLIND TO
-#: EVERYTHING ELSE.** *Not the domain* — any other local part at
-#: `anthropic.com`, anywhere, still fires. *Not the directory* — any other
+#: **EACH ROW IS ONE ADDRESS AND ONE TREE, AND IT IS DELIBERATELY BLIND TO
+#: EVERYTHING ELSE.** *Not the domain* — any other local part at a row's
+#: domain, anywhere, still fires. *Not the directory* — any other
 #: address under `evidence/` still fires. *Not the address at large* — this
 #: exact address at any path outside `evidence/` still fires, and that is
 #: not a hypothetical: it is the one refusal this pin was written knowing
@@ -218,13 +218,21 @@ _SEALED_FOREIGN = {("exchange/sealed-lane/EXAM2_HORIZON.md",
 #: telephone number into a second file would COMMIT the leak it is pinning.
 #: There is nothing to leak here, and a pin a door cannot read is a pin a
 #: door cannot falsify.
-_COMMIT_TRAILER = {("evidence/", b"noreply@anthropic.com")}
+#:
+#: **THE SECOND ROW** is Codex's own no-reply address: the one address every
+#: `Codex-Session` commit on main carries in its `Co-Authored-By` line, which
+#: the landing engine reads from this table for a Codex manifest's trailer
+#: (`trailer_address` in `tools/landing/texts.py`). It is pinned as the first
+#: is, by its exact bytes and under `evidence/` only, and the test named above
+#: drives each widening against both rows.
+_COMMIT_TRAILER = {("evidence/", b"noreply@anthropic.com"),
+                   ("evidence/", b"noreply@openai.com")}
 
 
 def _exempt_email(rel: str, hit: bytes) -> bool:
     """**THE EMAIL SCAN'S NAMED EXCEPTIONS, IN ONE PLACE** — so the witness
     can drive the rule the scan actually applies instead of a copy of it.
-    Both rows are pins and neither is a rule: one address at one path, one
+    Every row is a pin and none is a rule: one address at one path, or one
     address under one tree. Every other address on this tree, in every other
     file, answers to `registered_email` alone.
 
@@ -1402,15 +1410,21 @@ class FictionalRegisterTest(unittest.TestCase):
             hit == addr (drop the tree)          -> RED on `fix_plan.md`
             rel.startswith(tree) (drop the addr) -> RED on the planted one
             hit.endswith(b"@anthropic.com")      -> RED on the other local
+            hit.endswith(b"@openai.com")         -> RED on the other local
             return True                          -> RED on all three
 
         The FIRST leg is the only one that dies on the old file, and it is
         here because without it the three refusals are all satisfied by an
-        exemption that does nothing at all."""
-        pinned = b"noreply@anthropic.com"
-        # A local part that could not be anybody, at the same real domain.
-        other = b"not-the-pinned-address@anthropic.com"
+        exemption that does nothing at all. Every leg runs once per row."""
         inside = "evidence/captures/land-capture-arc1.txt"
+        for pinned in (b"noreply@anthropic.com", b"noreply@openai.com"):
+            with self.subTest(pinned=pinned.decode()):
+                self._one_address_in_one_tree(pinned, inside)
+
+    def _one_address_in_one_tree(self, pinned, inside):
+        local, _, domain = pinned.partition(b"@")
+        # A local part that could not be anybody, at the same real domain.
+        other = b"not-the-pinned-address@" + domain
 
         self.assertTrue(
             _exempt_email(inside, pinned),
@@ -1419,7 +1433,7 @@ class FictionalRegisterTest(unittest.TestCase):
             "nothing — and the transcripts under `evidence/` red the gate")
         self.assertFalse(
             _exempt_email(inside, other),
-            "NOT THE DOMAIN. A different local part at `anthropic.com` is "
+            "NOT THE DOMAIN. A different local part at the pinned domain is "
             "exempt under `evidence/`, so the pin has become a domain and "
             "every address that domain can mint travels with it")
         self.assertFalse(
@@ -1439,8 +1453,8 @@ class FictionalRegisterTest(unittest.TestCase):
         # passed — the report had claimed "the exact bytes" as a property no
         # leg held, which is this file's first recorded defect wearing a
         # different hat.
-        for variant in (b"NoReply@anthropic.com", b"noreply@Anthropic.com",
-                        b"NOREPLY@ANTHROPIC.COM"):
+        for variant in (b"NoReply@" + domain, local + b"@" + domain.capitalize(),
+                        pinned.upper()):
             with self.subTest(variant=variant.decode()):
                 self.assertFalse(
                     _exempt_email(inside, variant),
@@ -1466,7 +1480,7 @@ class FictionalRegisterTest(unittest.TestCase):
         self.assertFalse(
             _registered_email(other) or _exempt_email(inside, other),
             "the scan's whole decision — the register OR the pins — admits "
-            "a non-register address under `evidence/`. If `anthropic.com` "
+            "a non-register address under `evidence/`. If the pinned domain "
             "was added to the register, that is a widening of the whole "
             "repo wearing this pin's clothes")
 
@@ -1540,9 +1554,11 @@ class FictionalRegisterTest(unittest.TestCase):
             "added it, in the comment above it, and change this assertion "
             "in the same commit")
         self.assertEqual(
-            _COMMIT_TRAILER, {("evidence/", b"noreply@anthropic.com")},
-            "`_COMMIT_TRAILER` no longer holds exactly the one row the "
-            "founder ruled on 2026-09-05 — ONE address under ONE tree. A "
+            _COMMIT_TRAILER, {("evidence/", b"noreply@anthropic.com"),
+                              ("evidence/", b"noreply@openai.com")},
+            "`_COMMIT_TRAILER` no longer holds exactly its two rows, the one "
+            "the founder ruled on 2026-09-05 and Codex's — each ONE address "
+            "under ONE tree. A "
             "row here exempts a person-shaped string from the whole "
             "person-data scan under whatever prefix it names; it is his to "
             "rule, and it must show in the diff twice")
