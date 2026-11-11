@@ -1080,7 +1080,17 @@ one seal per delivery attempt of a page to the named primary seat of a
 fictional campus's on-call roster over the adapter's declared wire; an
 attempt and its outcome, never proof that a human was told, ruling 302.
 Card-scoped beside the page's card; system-scoped, payload `scope`, for
-a fold-quarantine page)*. **A literal not in this table does not exist; adding
+a fold-quarantine page)* · **manual_fallback_recorded**
+*(Provenance: the substitute founder settled this under A41,
+provisionally; the founder may overrule it at any time.
+Minted by PG-2's migration: a HUMAN act, by the witnessed seat that
+records the outcome of the campus's own manual path after the page
+remained unacknowledged; a person's claim about an act outside the system,
+never proof that anyone was reached. From PG-2 an unanswered page goes
+to the roster's named backup when one is named, and then to the
+campus's manual path, so the one on-call human above is the first of
+up to two named seats. Card-scoped beside the page's card;
+system-scoped, payload `scope`, for a fold-quarantine page)*. **A literal not in this table does not exist; adding
 one is a versioned schema act.**
 
 #### Appeals + the door
@@ -1592,8 +1602,9 @@ barred them from carrying one; (2) six named literals, `access.member_view`,
 `appeal.routed` and `appeal.answered` — 0003, whose F-3 narrowed 0002's
 whole card-free `access` namespace to three literals and whose F-4 seated
 the un-anchored appeal; (3) `page.sent`, `page.acknowledged`,
-`page.stale_escalated` and `page.delivery_attempted` — 0120 for the
-first three and PG-1's migration for the fourth, for a page with no
+`page.stale_escalated`, `page.delivery_attempted` and
+`page.manual_fallback_recorded` — 0120 for the first three, PG-1's
+migration for the fourth and PG-2's for the fifth, for a page with no
 card, as a
 fold-quarantine page has none, whose seal the page lane gives `scope`
 `system`; (4) an arm of its own for exactly

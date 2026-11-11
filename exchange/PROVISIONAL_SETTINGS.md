@@ -232,3 +232,11 @@ T0, ordinary registration by maker 4956 under rulings 72 and 209, for the founde
 | # | value | where it lives (at the commit named) | set by · date | reason / derivation | what would change it | brought? | ratified? |
 |---|---|---|---|---|---|---|---|
 | PS-117 | `LEASE = timedelta(seconds=60)`: a page-delivery attempt still `submitting` this long after its intent, on the database clock, is declared `unknown` and sealed; and `TRIES = 2`: an `unknown` first try is re-sent once with the same `client_ref`, never a third time (the schema holds the same bound, `try_no IN (1, 2)`) | `packages/spine/page_delivery.py` (`LEASE`, `TRIES`), read by `deliver_due` @ `claude/c-pg1-recut-6794` (PG-1) | the hand (PG-1's brief) · 2026-10-25 | `LEASE` borrows the send organ's claim lease (`notify/send.py:565`, `lease_seconds=60`); `TRIES` is the PG-1 design's one re-send on unknown, at-least-once on purpose (a duplicate page costs a second buzz, a missed page costs a person) | the pilot's measured carrier latency (the lease must exceed the slowest send); a carrier's own idempotency on `client_ref` in Phase 2 (which would make a re-send safe to repeat); PG-2's escalation clock (the backup's deadline bounds how long a primary may wait) | no | no |
+
+## PG-2 setting — 2026-11-11 (unit F-2; provisional identifier)
+
+*Provisional for fictional campuses under ruling 72. This row records the old PG-2 clock choice as a candidate for the recut. The interaction with a send freeze is pending a ruling; this row grants no clock behavior for that case.*
+
+| # | value | where it lives | set by · date | reason / derivation | what would change it | brought? | ratified? |
+|---|---|---|---|---|---|---|---|
+| PS-118 (provisional) | `oncall_backup_ack` version 1, `{"minutes": 30}`: backup deadline is escalation time plus 30 minutes for an unanswered page | `db/migrations/0136_nobody_answers_the_backup_then_the_manual_path.sql` and `packages/spine/page_delivery.py` (`_backup_clock`); 0136 is a local provisional filename, not a reserved migration number | PG-2's prior hand choice, carried as a candidate by F-2 · 2026-11-11 | Borrowed from PS-24's primary on-call clock; no backup number has been ratified | Founder or substitute ruling on the freeze interaction and measured backup response time | no | no |

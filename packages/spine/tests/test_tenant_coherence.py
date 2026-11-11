@@ -282,8 +282,15 @@ class TenantCoherenceTest(unittest.TestCase):
         # Pinned exactly, like the access matrix's totals: a lawful
         # migration moves this number and says so in the same commit.
         self.assertEqual(
-            governed, 55,
-            f"the governed foreign-key count moved to {governed} (53 → 55 "
+            governed, 58,
+            f"the governed foreign-key count moved to {governed} (55 → 58 "
+            "on 2026-10-27, measured for PG-2: three tenancy-carrying "
+            "edges, each composite (tenant_id, …) per the law — "
+            "spine.page_deliveries→pages (tenant_id, page_id), "
+            "→oncall_roster (tenant_id, roster_revision, backup_slot), and "
+            "spine.page_manual_fallbacks→page_deliveries (tenant_id, "
+            "page_id). Its two tenant_id→tenants edges are the registry's "
+            "own and are not counted here. Before: 53 → 55 "
             "on 2026-10-25, measured by maker 6630: PG-1's two "
             "tenancy-carrying edges, each composite (tenant_id, …) per the "
             "law — spine.page_delivery_attempts→pages (tenant_id, page_id) "
@@ -390,9 +397,13 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 472,
+            len(triggers), 492,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(456 → 472 on 2026-10-25, measured by maker 6622: PG-1's "
+            "(472 → 492 on 2026-10-27, measured for PG-2: five FKs "
+            "(page_deliveries→tenants, →pages, →oncall_roster; "
+            "page_manual_fallbacks→tenants, →page_deliveries) ×4 each = "
+            "+20, each RI ENABLE ALWAYS like all. Before: "
+            "456 → 472 on 2026-10-25, measured by maker 6622: PG-1's "
             "four FKs (oncall_roster→tenants; page_delivery_attempts→"
             "tenants, →pages, →oncall_roster) ×4 each = +16, each RI "
             "ENABLE ALWAYS like all. Before: "

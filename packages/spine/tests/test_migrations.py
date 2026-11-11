@@ -1473,6 +1473,10 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # scope is admitted. The number is provisional: the hand re-keys this
     # entry, with this block, at landing.
     "0134": ["DROP CONSTRAINT"],
+    # PG-2 restates card_scope with the human word and the typed send-policy
+    # allowlist with the provisional backup clock. Re-witnessed by
+    # probe_page_escalation_word in db/apply_harness.py. Number provisional.
+    "0136": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
@@ -1959,6 +1963,10 @@ class TestMigrationCorpus(unittest.TestCase):
         1 and 2: one ALWAYS statement naming
         the roster's insert-only trigger (`oncall_roster_insert_only`), and
         two RLS tables (`spine.oncall_roster`, `spine.page_delivery_attempts`).
+
+        PG-2's provisional 0136 adds one ALWAYS trigger and two RLS tables:
+        the manual record is insert-only; escalation and manual records are
+        tenant scoped. The local corpus therefore carries 114 and 68.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -1991,13 +1999,13 @@ class TestMigrationCorpus(unittest.TestCase):
         # roster's insert-only trigger; ENABLE RLS 66 = 64 plus PG-1's two.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 113,
+                for s in stripped), 114,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ROW\s+LEVEL\s+SECURITY", s,
-                               re.IGNORECASE)) for s in stripped), 66,
+                               re.IGNORECASE)) for s in stripped), 68,
             "the ENABLE ROW LEVEL SECURITY anchor moved — same rule, same "
             "two places")
 

@@ -281,6 +281,33 @@ class Dispatch(unittest.TestCase):
                              "the stale mark did not travel — the surface's "
                              "amber rides on exactly this field")
 
+    def test_manual_required_is_visible_until_a_witnessed_record_exists(self):
+        """PG-2's unanswered manual obligation travels on the same gated
+        dispatch read. The read never calls an ordinary or already-recorded
+        page a pending manual act, and the POST's recorded result removes
+        the obligation without removing the still-unacknowledged page."""
+        card = self._card()
+        waiting = self._page(card_id=card, stale=True)
+        ordinary = self._page(card_id=card)
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.page_deliveries (tenant_id, page_id, "
+                "sealed_cascade, phase, escalated_at, manual_required_at) "
+                "VALUES (%s, %s, 'none_configured', 'manual_required', "
+                "now(), now())", (TENANT, waiting))
+        self._sign_in()
+        rows = {p["page_id"]: p for p in self._read()["pages"]}
+        self.assertIsNotNone(rows[waiting]["manual_required_at"])
+        self.assertIsNone(rows[ordinary]["manual_required_at"])
+        recorded = self.client.post(
+            f"/api/console/pages/{waiting}/manual-fallback",
+            json={"outcome": "attempted"})
+        self.assertEqual(recorded.status_code, 200, recorded.text)
+        rows = {p["page_id"]: p for p in self._read()["pages"]}
+        self.assertIn(waiting, rows, "manual record must not acknowledge page")
+        self.assertIsNone(rows[waiting]["manual_required_at"],
+                          "already-recorded manual work still looks owed")
+
     def test_the_PAGE_ack_seals_the_SESSIONS_human_and_FOLDS_clean(self):
         """**THE FIRST PRODUCTION CALL `acknowledge_page` EVER HAD.** The
         row takes `acked_at`/`acked_by` together (0120's both-or-neither
@@ -648,7 +675,14 @@ class Dispatch(unittest.TestCase):
         on this campus's lane."""
         rival_card = self._card(conn=self.rival, tenant=RIVAL)
         rival_page = self._page(conn=self.rival, tenant=RIVAL,
-                                card_id=rival_card, sent_ago_minutes=999)
+                                card_id=rival_card, sent_ago_minutes=999,
+                                stale=True)
+        with self.rival.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.page_deliveries (tenant_id, page_id, "
+                "sealed_cascade, phase, escalated_at, manual_required_at) "
+                "VALUES (%s, %s, 'none_configured', 'manual_required', "
+                "now(), now())", (RIVAL, rival_page))
         self._sign_in()
         got = self._read()
         self.assertNotIn(rival_page,
