@@ -662,7 +662,7 @@ describe("MB-1 — the web receipt opens her report's status", () => {
 
   it('W1b: the deflection carries the same link at its foot', async () => {
     const { read } = await send({ disposition: 'admitted', card_id: CARD, report_id: REPORT,
-      emergency_redirect: true, receipt: 'RCPT' })
+      emergency_redirect: true, receipt: 'RCPT', render_token: 'fictional-render-capability' })
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 })
       .textContent).toContain('call 911'))
     const link = screen.queryByRole('link', { name: STATUS })
@@ -713,7 +713,7 @@ const W_REPORT = '20000000-0000-4000-8000-000000000042'
 const reportOut = (extra: Record<string, unknown> = {}) => ({
   disposition: 'admitted', card_id: W_CARD, report_id: W_REPORT, appeal_id: null,
   words: null, mark: null, emergency_redirect: false, safety_line_elevated: false,
-  receipt: RCPT, ...extra })
+  receipt: RCPT, render_token: 'fictional-render-capability', ...extra })
 const QUEUED = { disposition: 'queued', card_id: null, report_id: null, receipt: null }
 const APPEALED = { disposition: 'appealed', appeal_id: '20000000-0000-4000-8000-000000000043',
   words: 'You said this was wrong.', mark: 'DRAFT, not locked', receipt: null }

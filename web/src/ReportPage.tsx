@@ -28,6 +28,9 @@ type Result = {
   // state, never in storage or a cookie; it rides only her status link and
   // the contest's body.
   receipt: string | null
+  // Render authority stays in this page's state; never in its status link,
+  // storage, cookie, or contest body.
+  render_token: string | null
   safety_line_elevated?: unknown
 }
 
@@ -191,7 +194,7 @@ export function ReportPage() {
   if (state === 'done' && result?.report_id && contest
       && typeof contest === 'object' && contest.emergency_redirect) {
     return <Deflection reportId={result.report_id} queued={false}
-                       receipt={result.receipt} />
+                       receipt={result.receipt} renderToken={result.render_token} />
   }
 
   if (state === 'done' && result?.emergency_redirect) {
@@ -205,6 +208,7 @@ export function ReportPage() {
         reportId={result.report_id}
         queued={result.disposition === 'queued'}
         receipt={result.receipt}
+        renderToken={result.render_token}
       />
     )
   }
@@ -360,10 +364,12 @@ function Deflection({
   reportId,
   queued,
   receipt,
+  renderToken,
 }: {
   reportId: string | null
   queued: boolean
   receipt: string | null
+  renderToken: string | null
 }) {
   // §5.8: the deflection RENDERED — confirm that render. The seal
   // fires from the render effect, never from the submit path: a seal for
@@ -388,7 +394,7 @@ function Deflection({
   }, [])
 
   async function confirmRender(retry = false) {
-    if (reportId === null) return
+    if (reportId === null || typeof renderToken !== 'string' || !renderToken) return
     if (request.current?.reportId === reportId
         && (request.current.pending || request.current.confirmed)) return
     const attempt = { reportId, pending: true, confirmed: false }
@@ -401,6 +407,8 @@ function Deflection({
       const response = await fetch(`/api/reports/${reportId}/deflection-rendered`, {
         method: 'POST',
         signal: controller.signal,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ render_token: renderToken }),
       })
       if (!response.ok) throw new Error('Render confirmation refused')
       const body: unknown = await response.json()
@@ -427,11 +435,12 @@ function Deflection({
     // No reportId means the submission is QUEUED: the guidance below is
     // shown regardless (it is for the person, not the record), but there
     // is no report to seal against yet. Sealing anyway would attest a
-    // deflection on a record that does not exist.
+    // deflection on a record that does not exist. Without the page's capability
+    // there is no authority to seal either; help still renders below.
     activeReport.current = reportId
     void confirmRender()
     return () => { activeReport.current = null }
-  }, [reportId])
+  }, [reportId, renderToken])
 
   const confirmationState = confirmation.reportId === reportId
     ? confirmation.state : 'pending'
@@ -462,7 +471,8 @@ function Deflection({
       )}
       {/* R201: the server mints this receipt only on a fictional campus.
           Until words are seated, a receiptless reply gets no new prose. */}
-      {reportId !== null && typeof receipt === 'string' && receipt.length > 0 && (
+      {reportId !== null && typeof receipt === 'string' && receipt.length > 0
+        && typeof renderToken === 'string' && renderToken.length > 0 && (
         <div role="status" aria-live="polite">
           {confirmationState === 'confirmed' && <p>This guidance was recorded.</p>}
           {(confirmationState === 'failed' || confirmationState === 'retrying') && (
