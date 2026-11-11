@@ -325,6 +325,9 @@ SMS_HELP_REPLY = (SMS_SAFETY_LINE + " Campus notices: reply STOP to opt "
 # ruling 127 (2026-09-30) the word is judged by `intake.engages` (a text
 # made only of EMERGENCY/911/URGENT/SOS, or with 911 or SOS standing apart
 # in it), and intake HOLDS it as it holds a tripwire text.
+# (2026-10-31: the same rule now also holds a text made only of HELP, the
+# carrier keyword; that text keeps the HELP reply below, after intake, with
+# its `emergency_redirect` set from the same answer.)
 
 
 class SmsInboundIn(BaseModel):
@@ -968,6 +971,9 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
     INFO remains reply-only. HELP takes the damped intake path and
     retains its keyword in provenance for human intake; the HELP reply
     follows durable admission or queueing (ruling 19).
+    (2026-10-31: a text whose every word is HELP is also HELD, laned and
+    paged as a bare reserved word is; the HELP keyword still gets the HELP
+    reply, byte for byte, and its `emergency_redirect` reads `engages`.)
 
     Nothing here SENDS: the reply is returned text; the outbound seam
     carries it at the wire gate.
@@ -1006,6 +1012,9 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
     # to intake so the report is recorded (a bare "911" is a person, not
     # only a redirect; "no report is ever silently lost"); intake holds it
     # (ruling 127), and the reply leads with the redirect below.
+    # (2026-10-31: a bare HELP is now held too, so its card files in the
+    # emergency lane, not the normal one; the keyword mark still rides
+    # provenance, and the HELP reply is still the one returned for it.)
 
     with _conn() as conn:
         with conn.cursor() as cur:
@@ -1049,7 +1058,11 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
     if keyword == "HELP":
         # Only return after durable intake, and never call queued intent
         # an admitted card. Storage failures propagate as for any report.
-        return SmsInboundOut(reply=SMS_HELP_REPLY, disposition=disposition)
+        # (2026-10-31) its flag is the hold's own answer, as below: a bare
+        # HELP is held, so the reply says the message named an emergency.
+        return SmsInboundOut(reply=SMS_HELP_REPLY, disposition=disposition,
+                             emergency_redirect=engages(body.body,
+                                                        SMS_CHANNEL))
     elevated = _safety_line_elevated()
     received = ("Your report was received."
                 if disposition == "admitted" else

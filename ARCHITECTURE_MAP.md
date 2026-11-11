@@ -378,7 +378,7 @@ E5.3 FLOOR 4's ENGINE — the clock over waiting (Movement 2 of THE
 
 —
 
-- `def reserved_word_hit` — Every word reserved, or 911 or SOS standing apart (ruling 127).
+- `def reserved_word_hit` — Every word reserved, every word HELP, or 911 or SOS standing apart.
 - `def tripwire_hit` — —
 
 ### `packages/spine/intake/worker.py`
