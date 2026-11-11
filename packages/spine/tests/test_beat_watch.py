@@ -89,10 +89,19 @@ class ProcessFixture:
     def exported(self):
         return json.loads(self.observer('export').stdout)
 
+    def read_journal(self):
+        # `beat_watch export`'s own sequence, in this process: a fresh read-only journal per call.
+        from packages.spine.operations import beat_watch
+        journal = beat_watch.Journal(beat_watch.load_config(self.config_path), readonly=True)
+        try:
+            return json.loads(beat_watch.canonical(journal.export()))
+        finally:
+            journal.close()
+
     def until(self, predicate, seconds=8):
         deadline = time.monotonic() + seconds
         while time.monotonic() < deadline:
-            value = self.exported()
+            value = self.read_journal()
             if predicate(value):
                 return value
             time.sleep(0.1)
@@ -131,6 +140,13 @@ class BeatWatchProcesses(ProcessFixture, unittest.TestCase):
         return dict(tenant_id=row[0], mark=row[1].isoformat() if row[1] else None,
                     db_time=row[2].isoformat())
 
+    def beat_in_process(self):
+        # A `worker --once` beat in this process: run_forever's connection, beat's default seams.
+        from packages.spine import worker
+        conn = worker._connect(db_util.DSN, db_util.TENANT)
+        self.addCleanup(conn.close)
+        return lambda: worker.beat(conn, tenant_id=db_util.TENANT)
+
     def test_real_stopped_worker_receipt_recovery_restart_second_episode(self):
         # Explicit margin: the first finite run ends after recovery but before
         # a second stale interval; the new episode must arise after restart.
@@ -142,13 +158,14 @@ class BeatWatchProcesses(ProcessFixture, unittest.TestCase):
         self.run_child('packages.spine.worker', '--once')
         first = self.sample()
         self.assertIsNotNone(first['mark'])
+        beat = self.beat_in_process()
         watcher = self.spawn(ENTRY, 'run', '--config', self.config_path, '--run-budget', 6)
         opened = self.until(lambda a: len(a['episodes']) == 1 and a['messages'][0]['status'] == 'accepted')
         self.assertEqual(opened['episodes'][0]['opening_mark'], first['mark'])
         self.assertGreaterEqual(len(opened['attempts']), 2)
         self.assertEqual(opened['attempts'][0]['outcome'], 'refused')
         opening_id = opened['messages'][0]['message_id']
-        self.run_child('packages.spine.worker', '--once')
+        beat()
         fresh = self.sample()
         self.assertGreater(fresh['mark'], first['mark'])
         recovered = self.until(lambda a: any(m['kind'] == 'recovery' and m['status'] == 'accepted' for m in a['messages']))
@@ -182,9 +199,10 @@ class BeatWatchProcesses(ProcessFixture, unittest.TestCase):
         self.observer('init')
         self.run_child('packages.spine.worker', '--once')
         marks = [self.sample()]
+        beat = self.beat_in_process()
         watcher = self.spawn(ENTRY, 'run', '--config', self.config_path, '--run-budget', 5)
         for _ in range(7):
-            self.run_child('packages.spine.worker', '--once')
+            beat()
             marks.append(self.sample())
             time.sleep(0.35)
         watcher.wait(timeout=8)
