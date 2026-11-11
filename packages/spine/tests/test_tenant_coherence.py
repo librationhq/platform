@@ -282,8 +282,11 @@ class TenantCoherenceTest(unittest.TestCase):
         # Pinned exactly, like the access matrix's totals: a lawful
         # migration moves this number and says so in the same commit.
         self.assertEqual(
-            governed, 55,
-            f"the governed foreign-key count moved to {governed} (53 → 55 "
+            governed, 56,
+            f"the governed foreign-key count moved to {governed} (55 → 56 "
+            "on 2026-11-12 for REG-1's 0135: operator_roles adds one "
+            "tenant-carrying composite edge (tenant_id, handle) into "
+            "operators; the older PG-1 move was 53 → 55 "
             "on 2026-10-25, measured by maker 6630: PG-1's two "
             "tenancy-carrying edges, each composite (tenant_id, …) per the "
             "law — spine.page_delivery_attempts→pages (tenant_id, page_id) "
@@ -390,9 +393,11 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 472,
+            len(triggers), 476,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(456 → 472 on 2026-10-25, measured by maker 6622: PG-1's "
+            "(472 → 476 on 2026-11-12 for REG-1's 0135: one composite "
+            "FK to operators adds four RI triggers. Before: 456 → 472 "
+            "on 2026-10-25, measured by maker 6622: PG-1's "
             "four FKs (oncall_roster→tenants; page_delivery_attempts→"
             "tenants, →pages, →oncall_roster) ×4 each = +16, each RI "
             "ENABLE ALWAYS like all. Before: "
