@@ -8,7 +8,7 @@ id = "GATE-TO-CI-1"
 title = "the landing engine's gate verb leaves the spine-statespec row of the oracle to CI's shard jobs, requires every check run of the base's workflow names on the commit land.sh made to succeed, and scans the push set with the base's own rules before land.sh runs"
 branch = "claude/gate-to-ci-1-8077"
 tip = "self"
-base = "51288eb0f6697747e0b863a98fdacf76293cf41c"
+base = "d7baec24739ff19233c8516f7fa805589f31a323"
 rulings = "64 278 286"
 
 [deps]
@@ -51,9 +51,21 @@ what = "the register entry's number, generated when the unit is merged"
 [records]
 door_tag = "GATE-TO-CI-1"
 globs = ["exchange/session-2026-10-11-claude/*-GATE-TO-CI-1-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-GATE-TO-CI-1-8107-report.md", sha256 = "at-dry" }
-lane = []
-not_carried = []
+final_maker = { path = "exchange/session-2026-10-11-claude/M-GATE-TO-CI-1-prep-8139-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/INV-GATE-TO-CI-1-8070.md", sha256 = "36459a4737f6d1cadb7e585fca683afa1b2f20a03dcfa8f0c89e702314e3d461"},
+  {path = "exchange/session-2026-10-11-claude/M-GATE-TO-CI-1-8077-report.md", sha256 = "25df7dea4f5c123a207ee552d6340de0d22a0617bec4e535bc6a03c042b4ba84"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GATE-TO-CI-1-ordinary-8101.md", sha256 = "dd4d5c1ae6d8cca5823065f4b412239e4666085c94037f6d9a593cc1e4cd720b", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GATE-TO-CI-1-bypass-8102.md", sha256 = "1c39935bcd43e6fa312de5368369f1b863f54f23a20d04becaa2fa118d3b9af2", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GATE-TO-CI-1-ordinary-r2-8129.md", sha256 = "6eef21d98f1b1de724529ba78cb1648cde78317801e9fe5d9905823562d3687c", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GATE-TO-CI-1-bypass-r2-8130.md", sha256 = "3e5f2547b13438a8191c2a2f6332baba2c9d913e20eed056e5788c1bb8b1497b", last = "SAFE"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/M-GATE-TO-CI-1-8086-report.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GATE-TO-CI-1-precheck-8093.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-GATE-TO-CI-1-8107-report.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GATE-TO-CI-1-precheck-r2-8120.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, and it names a path in a temporary folder, so the hand keeps it back"},
+]
 
 [substance]
 what_it_is = '''
