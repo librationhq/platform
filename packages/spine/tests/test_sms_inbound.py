@@ -611,15 +611,15 @@ _RESERVED_WORD_CASES = (
     ("member_sms", "S\nOS", False),
     ("member_sms", "SO\nS", False),
     ("member_sms", "9\n11", False),
-    # NOT HELD — no emoji, no look-alike script, no other number, no word
+    # NOT HELD — no emoji, no look-alike script, no other number
     ("member_sms", "\U0001f198", False),
     ("member_sms", "ЅОЅ", False),
     ("member_sms", "411", False),
-    ("member_sms", "HELP", True),
     ("member_sms", "!!!", False),
     ("member_sms", "", False),
     # HELD (2026-10-31) — a body whose every word is HELP, by the same token
     # reading: case, space, punctuation, a repeat, a compatibility form, `_`
+    ("member_sms", "HELP", True),
     ("member_sms", " help ", True),
     ("member_sms", "Help!", True),
     ("member_sms", "help.", True),
