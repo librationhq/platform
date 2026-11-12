@@ -11,7 +11,7 @@
 [unit]
 id = "LOGIN-LOG-1"
 title = "the console's password sign-in checks the password against the seat's bcrypt hash in the application, with bcrypt pinned in the sealed declarations and the section twenty-two seal re-measured"
-branch = "claude/login-log-1-recut-7376"
+branch = "claude/login-log-1-recut-7388"
 tip = "self"
 base = "35041a28b5212fe436c6e97336a378472e3c6539"
 rulings = "274 259 270 64 89 70 92 93 98 235 286 241"
@@ -120,7 +120,7 @@ what = "the screen over its prose and messages"
 [records]
 door_tag = "LOGIN-LOG-1"
 globs = ["exchange/session-2026-10-11-claude/*-LOGIN-LOG-1-*", "exchange/session-2026-10-11-claude/DOOR-LOGIN-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-recut-r8-7376-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-recut-r9-7388-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-LOGIN-LOG-1-bypass-recut-round4-6514.md", sha256 = "6c0bbf1f2c036d998ce87e5b4773810b62d041115d4400e00b0b25d378ee7d4a", last = "REFUSED"},
   {path = "exchange/session-2026-10-11-claude/DOOR-LOGIN-LOG-1-bypass-recut-round5-6536.md", sha256 = "4de950c13ce1b18b72d455decdb374c3104af0cfb545fd383e3b0c671534459a", last = "SAFE"},
@@ -129,6 +129,7 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-LOGIN-LOG-1-precheck-recut-r3-6505.md", sha256 = "3d660822190c5870e88772c6a136ecb94e6b723976aafe64fbf51493fab46d81", last = "REFUSED"},
   {path = "exchange/session-2026-10-11-claude/DOOR-LOGIN-LOG-1-precheck-recut-r4-6507.md", sha256 = "f064b1a3005f63b0a11c2fdb758bd84408fd0ac524369e62e614be3ee792aff4", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-recut-r7-7355-report.md", sha256 = "303c6cbc14556fc3d2e8c5bad0172116e2656630c811853d52d3b9df335b43f9"},
+  {path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-recut-r8-7376-report.md", sha256 = "f972cf6e16cf2fc34c8079ee9de60ecab031d7b6acce703f07c710a4a337a11d"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/DOOR-LOGIN-a-5109.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
