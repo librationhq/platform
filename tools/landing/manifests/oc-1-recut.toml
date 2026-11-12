@@ -3,8 +3,8 @@
 #
 # It sits in the unit's own tree, so `tip = "self"`, and the hand passes `--tip <sha>`, the head of [unit].branch on origin.
 #
-# The branch is the unit's own commits made again, in order, on this manifest's base, each re-keyed to the migration
-# number and the working settings id the branch holds; its last commit adds this manifest and changes no other path.
+# The branch holds the unit's own commits made again, in order, on this manifest's base, each re-keyed to the migration
+# number and the working settings id the branch holds.
 #
 # The lane names the reports whose carried bytes the ruling-241 screen, read at this unit's base, reads with no new run in
 # file mode, with no home or temporary path and a passing person-data guard. Each report under not_carried gives its own
@@ -26,7 +26,7 @@
 [unit]
 id = "OC-1-RECUT"
 title = "six console acts run as commands keyed by tenant and command id on a campus marked synthetic, each acting once per command id; on any other campus both routes answer that the command is unavailable"
-branch = "claude/oc-1-recut-7379"
+branch = "claude/oc-1-recut-7389"
 tip = "self"
 base = "c6663adb0052e9f73a803e6d7faa188678e1d136"
 rulings = "64 89 235 286 72 241"
@@ -98,7 +98,7 @@ what = "the screen over its prose and messages"
 [records]
 door_tag = "OC-1-RECUT"
 globs = ["exchange/session-2026-10-11-claude/*-OC-1-RECUT-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-OC-1-RECUT-prep-7379-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-OC-1-RECUT-prep-r2-7389-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-OC-1-RECUT-ordinary-r3-6682.md", sha256 = "7be4bcb1e72df10672eb145794b6f93a003bf086b506eafcf057b8d3356ce898", last = "REFUSED"},
   {path = "exchange/session-2026-10-11-claude/DOOR-OC-1-RECUT-bypass-r3-6683.md", sha256 = "f0e5b663460f7626caf485a5867de75c490c3730c2e43f46cce3704547dfbecf", last = "REFUSED"},
@@ -119,6 +119,7 @@ not_carried = [
   {path = "exchange/session-2026-10-11-claude/DOOR-OC-1-RECUT-precheck-r4-6696.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back for now"},
   {path = "exchange/session-2026-10-11-claude/M-OC-1-RECUT-r5-6708-report.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back for now"},
   {path = "exchange/session-2026-10-11-claude/DOOR-OC-1-RECUT-precheck-r5-6710.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/M-OC-1-RECUT-prep-7379-report.md", why = "it writes working folders as leading-tilde paths, outside the one home-path substitution the engine makes, so the hand keeps it back for now"},
 ]
 
 [substance]
