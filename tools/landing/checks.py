@@ -458,10 +458,12 @@ def ledger_places(m, text: str) -> list:
     lines, at, table, seen, i = text.split("\n"), {}, (), {}, 0
     while i < len(lines):
         s = lines[i].strip()
-        h = re.match(r"^(\[\[?)\s*([\w.-]+)\s*\]\]?\s*(?:#.*)?$", s)
-        if h:                                   # a table header; an array of tables counts its entries
-            table = tuple(h.group(2).split("."))
-            if h.group(1) == "[[":
+        if s.startswith("["):                   # a table header, read by TOML; an array of tables counts its entries
+            table, v = (), parses(lines[i]) or {}
+            while isinstance(v, dict) and len(v) == 1:
+                k, v = next(iter(v.items()))
+                table += (k,)
+            if isinstance(v, list):
                 seen[table] = seen.get(table, -1) + 1
                 table += (seen[table],)
             i += 1
@@ -509,8 +511,8 @@ def ledger_places(m, text: str) -> list:
                              "[[decisions]]": (("decisions", n, "disposition"), f"[[decisions]][{n}].disposition")}[kind]
         else:
             path, indexed = tuple(kind[1:].replace("]", "").split(".")), kind
-        # ponytail: a field `at` lacks is one `bound` already refused (c.m is the committed manifest, digest for
-        # digest); the indexed name stands in for it
+        # ponytail: `at` lacks a field only where c.m is not the committed manifest, which `bound` refuses first; the
+        # indexed name stands in there
         out.append(str(at[path]) if at.get(path) else indexed)
     return out
 
