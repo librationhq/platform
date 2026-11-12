@@ -3876,8 +3876,8 @@ class LandingEngine(unittest.TestCase):
     def gate_passes(self, today=TODAY):
         names = gate.check_run_names(self.clone)
         with self.host("/bin/zsh\n"), self.real_origin()[0], self.real_origin_prs(), \
-                mock.patch.object(gate, "check_runs", lambda d, pr: {n: "completed|success" for n in names}):
-            return self.engine("gate", today=today)
+                mock.patch.object(gate, "check_runs", lambda d, pr, head: {n: ["completed|success"] for n in names}):
+            return self.engine("gate", today=today)        # main's gate reads every attempt of a run, on the head
 
     def test_carry_a_disjoint_landing_carries_and_run_and_gate_accept_it(self):
         out, run_out = self.carried_run()
