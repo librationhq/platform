@@ -16,6 +16,74 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-11-12 · THE FOUNDER'S ANSWERS OF ONE SITTING, SET DOWN AS NUMBERED
+> RULINGS (RULINGS-RECORD-A43).** WHAT IT IS, IN THE HAND'S WORDS. A new file
+> of rulings sets down the founder's answers of one sitting as numbered
+> rulings, and one row appended to the T3 trail records the sitting; the file
+> is the record as it was reviewed, but for its ruling numbers, one cite to
+> lines of a checker that have since moved, and the sentence that says where
+> its numbers came from. WHAT IT DOES NOT DO, IN THE HAND'S WORDS. It changes
+> no code, test, checker, register entry or earlier file of rulings, and it
+> enters none of these rulings into any other file where it acts. THE NUMBERS.
+> The branch `claude/rulings-record-a43-recut-8178` at `62e3edd80` is 2
+> commits over `645ff2348`: 3 files, +246 −0. It adds no migration, so 0134
+> (PG-1-RECUT #374) stays main's last; the comment-stripped ENABLE ALWAYS
+> anchor is 113 (main's, unmoved) and the ENABLE ROW LEVEL SECURITY anchor 66,
+> each measured over the merged corpus by the tree's own stripper; of the 14
+> files `tools/stranger_sources.json` binds, it touches none (ruling 123); it
+> adds no test definition; it leaves the stranger-source contract and the
+> capability ledger as main has them; it moves no sealed path. A MERGED STATE.
+> This landing is main at its base merged with
+> `claude/rulings-record-a43-recut-8178` at `62e3edd80`: 3 files at the tip's
+> blob, 0 clean merges carrying both sides' patches, and 0 resolved files. THE
+> DOORS. 7 carried door reports read it, of the 10 door reports the hand saved
+> and this manifest names as of this commit (a report written after this
+> commit, such as the CI door's review of this pull request, is not counted);
+> of the carried, 4 ending REFUSED and 3 ending SAFE; a held door report's
+> ending is given only where it is REFUSED, the one test made of its last
+> line. Door 7135, its first read, `DOOR-RULINGS-RECORD-A43-ordinary-7135.md`,
+> REFUSED: "**B1. RF:55 (ruling 332, item (iii)) is wider than what he
+> selected.**", "**B2. RF:39's last sentence, repeated by RF:185's list and
+> SA:424-427, is false: other earlier rulings are narrowed.**", "**B3. HO:1200
+> and HO:1234 cite ruling 330 from the very landing that first records it;
+> RF:3's last sentence and rule 36 (SA:143-146) are false of this unit as
+> cut.**", "**B4. RF:145-147 leaves out a binding limit of the option he
+> selected for ruling 346.**", "**B5. SA:416-419 leaves out the last duties of
+> the block the option says stays as he wrote it.**", "**B6. RF:127
+> (ruling 343) resolves an ambiguity of his option in the wider direction,
+> unmarked.**", "**B7. RF:81 (ruling 336) adds a limit his option lacks,
+> unmarked, and presents it as his decision.**", "**B8. RF:15 (ruling 327) has
+> two defects.**", "**B9. SA:430 calls rulings 339 and 349 RULED; by SA:12's
+> definition they are not.**". Door 7136, its first read,
+> `DOOR-RULINGS-RECORD-A43-bypass-7136.md`, REFUSED: "**B1. A door that judged
+> and refused can carry every mark of a could-not-judge, and the amendment
+> then reads it as not blocking.**", "**B2. The amendment’s marks admit a
+> could-not-judge the pull request itself caused by breaking the door’s
+> rubric, which he did not plainly choose.**", "**B3. A later marked COMMENT
+> can sit over an earlier judged refusal.**", "**B4. RF:55 reads as his
+> approval of a merge queue.**". Door 7154, round 2,
+> `DOOR-RULINGS-RECORD-A43-ordinary-r2-7154.md`, REFUSED: "**B1. CC:2267: the
+> revert the register entry gives is not a revert this register or main's
+> required checker admits, and the sentence is false at stage 2.**".
+> Door 7155, round 2, `DOOR-RULINGS-RECORD-A43-bypass-r2-7155.md`,
+> REFUSED: "**B1. HO's list admits, on the printed words alone, a
+> could-not-judge the pull request itself caused.**". The signing door's
+> report, the basis's checker, and the final maker's are carried in this
+> commit under `evidence/doors/rulings-record-a43-2026-11-12/` and
+> `evidence/makers/rulings-record-a43-2026-11-12/`; the records lane carries 8
+> reports of the 16 other reports the hand saved and this manifest names as of
+> this commit in 2 pull requests after this one (ruling 279), and
+> `M-RULINGS-RECORD-A43-7112-report.md`,
+> `DOOR-RULINGS-RECORD-A43-precheck-7124.md`,
+> `M-RULINGS-RECORD-A43-7143-report.md`,
+> `DOOR-RULINGS-RECORD-A43-precheck-r2-7150.md`,
+> `M-RULINGS-RECORD-A43-7161-report.md`,
+> `DOOR-RULINGS-RECORD-A43-precheck-r3-7175.md`,
+> `INV-RULINGS-RECORD-A43-8169.md` and
+> `M-RULINGS-RECORD-A43-recut-8175-report.md` are not carried. WHAT DOES NOT
+> CHANGE, IN THE HAND'S WORDS, THEN AS MEASURED. It moves no sealed path, no
+> migration, no stranger-source binding and no capability-ledger row.
+
 > **⟢ 2026-11-12 · `START_DB()` BUILDS THE MIGRATED TEST DATABASE ONCE PER
 > PROCESS AND CLONES IT PER CLASS (SUITE-SPEED).** WHAT IT IS, IN THE HAND'S
 > WORDS. Before: `start_db()` removed the worker's container, ran a new one.
