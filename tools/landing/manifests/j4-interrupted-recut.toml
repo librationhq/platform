@@ -1,0 +1,95 @@
+# It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
+# the head of [unit].branch on origin, which the engine checks by ls-remote.
+#
+# The final maker: the report of the maker whose commit heads the branch, saved by the hand after that commit, so its
+# sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`). Every save opens with one italic line
+# that begins "*Saved verbatim from the report of ", names the report's writer by role and number and says nothing
+# below it is added or removed, then one empty line, then the report's bytes unchanged.
+#
+# The glob is bounded by dashes. A save of this unit's history whose name lacks the tag stands in its own row.
+#
+# The lane holds the saves whose carried form the ruling-text screen, read against this unit's base, finds with no new
+# run, whose bytes pass the guard on person data, and whose text gives no working folder as a leading-tilde path; the
+# saves under not_carried stay out, each for the reason its row gives.
+
+[unit]
+id = "J4-INTERRUPTED"
+title = "a standing worker whose database restarts under it takes a report filed after the restart to a GREEN export"
+branch = "claude/j4-interrupted-recut-7361"
+tip = "self"
+base = "ee6dc5920ca41ce9c4236c26bcf76e5783ea3b33"
+rulings = "64 241"
+
+[deps]
+
+[merge]
+mechanics = "merge"
+
+[[merge.file]]
+path = "ARCHITECTURE_MAP.md"
+strategy = "regenerate-map"
+clean_ok = true
+
+[basis]
+kind = "unattended"
+gloss = "the founder's directives this witness was built under are lettered rulings kept in his own campaign record, while the engine admits a founder basis only from a numbered ruling's heading in a rulings file"
+session = "https://claude.ai/code/session_01BemyGLTurcBMVsMK6kagpj"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "the written answer the unit's bypass doors gave, on a witness that moves no checker"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 29
+opening = "**Ruling 241 — "
+what = "the screen the doored head's maker answered in one docstring line, and that head's precheck ran over the module and its commit messages"
+
+[records]
+door_tag = "J4-INTERRUPTED"
+globs = ["exchange/session-2026-10-11-claude/*-J4-INTERRUPTED-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-J4-INTERRUPTED-prep-r4-7361-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/M-J4-INTERRUPTED-r3-6943-report.md", sha256 = "298bca4bd983108899ce702724aded40783a177d0f9924f46ee6eccf7de78eeb"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J4-INTERRUPTED-ordinary-r3-6977.md", sha256 = "592d22e44faa30a3cb7c18db27eed8352a372a3b6e3fe5bf9e061975b006b6da", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J4-INTERRUPTED-bypass-r3-6978.md", sha256 = "5c6ff7a957d54408c2dea77d32f6bc201e4debc3078dfe9ccf00bc3c4eb95caa", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-J4-INTERRUPTED-prep-7119-report.md", sha256 = "0030ef4991b57da41625aaeec935295279e158a583e27c5380af9aee98e2384c"},
+  {path = "exchange/session-2026-10-11-claude/M-J4-prep-r2-7132-report.md", sha256 = "9ad5f5afdf00a997557094cd0299201fb6b2b1264e5093fb5c9a6649416d1864"},
+  {path = "exchange/session-2026-10-11-claude/INV-J4-INTERRUPTED-sweep-7160.md", sha256 = "7ae2ffdfe9e1110d5033807903781ea2ac1746f04f617fdff009b8658a8b8aa4"},
+  {path = "exchange/session-2026-10-11-claude/M-J4-prep-r3-7194-report.md", sha256 = "0881a161c23b22614f96c2a18f35ac5b1a72a71987374fa939c81c09d249dccf"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J4-INTERRUPTED-precheck-r3-7201.md", sha256 = "996d3af63dc6883cf46eca81a401617676229b67e6f984f5038db41454c572f0", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J4-INTERRUPTED-banner-7207.md", sha256 = "135e1fa308aef6db1b09cbf008efebcd78737489f472804fa438a760f9ebd36c", last = "SAFE"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/M-J4-INTERRUPTED-6805-report.md", why = "read against this unit's base, the ruling-text screen classes three runs in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J4-INTERRUPTED-precheck-6817.md", why = "read against this unit's base, the ruling-text screen classes one run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J4-INTERRUPTED-ordinary-6818.md", why = "its text gives working folders as leading-tilde paths, outside the one home-path substitution the engine makes, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J4-INTERRUPTED-bypass-6819.md", why = "its bytes fail the guard on person data, which names the kind phone, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-J4-INTERRUPTED-r2-6824-report.md", why = "read against this unit's base, the ruling-text screen classes one run in its bytes as new, and its bytes fail the guard on person data, which names the kind phone, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J4-INTERRUPTED-precheck-r2-6829.md", why = "read against this unit's base, the ruling-text screen classes one run in its bytes as new, its bytes fail the guard on person data, which names the kind phone, and its text gives working folders as leading-tilde paths, outside the one home-path substitution the engine makes, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J4-INTERRUPTED-ordinary-r2-6830.md", why = "its bytes fail the guard on person data, which names the kind phone, and its text gives working folders as leading-tilde paths, outside the one home-path substitution the engine makes, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J4-INTERRUPTED-bypass-r2-6831.md", why = "read against this unit's base, the ruling-text screen classes three runs in its bytes as new, and its bytes fail the guard on person data, which names the kind phone, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J4-INTERRUPTED-precheck-r3-6970.md", why = "its bytes fail the guard on person data, and its text gives working folders as leading-tilde paths, outside the one home-path substitution the engine makes, so the hand keeps it back"},
+]
+
+[substance]
+what_it_is = '''
+One new test module walks a database restart under a standing worker. One real worker process, started by its production entry, beats on the test class's own campus, and a report filed through the route is folded and anchored by that process. The class's own Postgres container is then restarted, and a second report is filed through the route. The same process reconnects, which the operator reads as the health route's last beat, and it folds and anchors the second report. With the worker gone, the route's export of that card is GREEN in the published command-line verifier's own process, with the certificate authority and the chain's head pinned, and that export's events hold both reports' received events.
+The architecture map gains the module's row and its count.
+'''
+what_it_does_not_do = '''
+- it changes no product code, no migration, no setting, no existing test and no gate's code: it adds a witness of what the product already does;
+- no model reads either report: the worker runs with no provider key in its environment and its mind stays unconfigured, and a model outage under a beat is another leg of journey four;
+- it does not decide whether the second report is filed while the worker holds its dead connection or while it sleeps in its backoff;
+- it does not walk later beats: the module shows that the worker's beats after the reconnect fold and anchor the second report, and not that later beats keep doing so;
+- it does not walk a half-open socket the database driver has not noticed, or a database that is down at the worker's boot;
+- the routes are crossed through a test client in the test's own process, so no long-lived connection of a real API process crosses the restart;
+- nothing here holds the reconnect delay to a number: the module's bound moves with the worker's own backoff constant;
+- it moves no capability-ledger row and admits nothing to the testing doctrine's end-to-end set.
+'''
+what_does_not_change = "This unit edits neither the worker nor any route nor the published verifier, and no capability-ledger row; any later move of a row has its own door."
+checker_moves = "none: the unit adds one witness module and the map's row for it and its count, changes no existing test, gate or checker, and adds no register entry."
+revert = "one reviewed reversal pull request takes back the code: it removes `packages/spine/tests/test_journey_4_failure_interrupted_sessions.py` and regenerates `ARCHITECTURE_MAP.md` with the tree's own tool; the register entry, its landing note and every append-only line stay, and a later dated entry points back to them"
