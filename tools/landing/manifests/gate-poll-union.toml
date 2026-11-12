@@ -51,7 +51,15 @@ what = "the register entry's number, generated when the unit is merged"
 [records]
 door_tag = "GATE-POLL-UNION"
 globs = ["exchange/session-2026-10-11-claude/*-GATE-POLL-UNION-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-GATE-POLL-UNION-8179-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-GATE-POLL-UNION-prep-8201-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/DOOR-GATE-POLL-UNION-bypass-8192.md", sha256 = "b26d3fadcb3772c533033d9bb2a5d44d6a3f0709be31250067cd2f98576ad880", last = "REFUSED"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/M-GATE-POLL-UNION-8179-report.md", why = "the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GATE-POLL-UNION-precheck-8185.md", why = "the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GATE-POLL-UNION-ordinary-8191.md", why = "the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
+]
 
 [substance]
 what_it_is = '''
