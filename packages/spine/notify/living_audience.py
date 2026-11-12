@@ -25,8 +25,8 @@ is held to the guard alone against |B|; at |B| = 0 every newcomer parks.
     beat's `now`. It seals nothing.
   * `added = C − B`, `dropped = B − C`. Either direction beyond row 6 against
     n = |B| parks: a task of `PARK_KIND` on the card, opened in the same
-    transaction as the seal, answered through the existing stale-task route;
-    while it is open the card reaches no terminal (0115). The seal
+    transaction as the seal if none is open, answered through the existing
+    stale-task route; while it is open the card reaches no terminal (0115). The seal
     (`impact.reassessed`) records an UNAPPLIED OBSERVATION — counts, never a
     person — so canon's `ratified_by` (mandatory on a removal) is not reached:
     no one is removed.
