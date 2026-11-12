@@ -579,8 +579,8 @@ def carried_readmes(lane) -> int:
     return (1 if any(r["kind"] == "door" for r in lane["code"]) else 0) + 1
 
 
-#: What the banner says in place of a report's heading that its wrap cannot hold; the landing message's doors list
-#: quotes that heading (`door_line`), and `write.write`'s guards read it whole (`c.banner_whole`).
+#: What the banner says in place of a report's heading that its wrap cannot hold; the landing message quotes that
+#: heading (`door_line`), and `write.write`'s guards read it whole (`c.banner_whole`).
 WIDE = "a heading with a token wider than this banner's lines, quoted in the landing message"
 
 
