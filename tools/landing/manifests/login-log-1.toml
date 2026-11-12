@@ -11,9 +11,9 @@
 [unit]
 id = "LOGIN-LOG-1"
 title = "the console's password sign-in checks the password against the seat's bcrypt hash in the application, with bcrypt pinned in the sealed declarations and the section twenty-two seal re-measured"
-branch = "claude/login-log-1-recut-7352"
+branch = "claude/login-log-1-recut-7376"
 tip = "self"
-base = "645ff234817c9727cf4f17340fcbe53f467df12e"
+base = "35041a28b5212fe436c6e97336a378472e3c6539"
 rulings = "274 259 270 64 89 70 92 93 98 235 286 241"
 
 [deps]
@@ -120,7 +120,7 @@ what = "the screen over its prose and messages"
 [records]
 door_tag = "LOGIN-LOG-1"
 globs = ["exchange/session-2026-10-11-claude/*-LOGIN-LOG-1-*", "exchange/session-2026-10-11-claude/DOOR-LOGIN-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-recut-r7-7355-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-recut-r8-7376-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-LOGIN-LOG-1-bypass-recut-round4-6514.md", sha256 = "6c0bbf1f2c036d998ce87e5b4773810b62d041115d4400e00b0b25d378ee7d4a", last = "REFUSED"},
   {path = "exchange/session-2026-10-11-claude/DOOR-LOGIN-LOG-1-bypass-recut-round5-6536.md", sha256 = "4de950c13ce1b18b72d455decdb374c3104af0cfb545fd383e3b0c671534459a", last = "SAFE"},
@@ -128,6 +128,7 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-LOGIN-LOG-1-ordinary-recut-r5-6535.md", sha256 = "88697f7bcae128a3fd06d413ec1998618b45f80286cfda682fbd87a91b8c7967", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-LOGIN-LOG-1-precheck-recut-r3-6505.md", sha256 = "3d660822190c5870e88772c6a136ecb94e6b723976aafe64fbf51493fab46d81", last = "REFUSED"},
   {path = "exchange/session-2026-10-11-claude/DOOR-LOGIN-LOG-1-precheck-recut-r4-6507.md", sha256 = "f064b1a3005f63b0a11c2fdb758bd84408fd0ac524369e62e614be3ee792aff4", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-recut-r7-7355-report.md", sha256 = "303c6cbc14556fc3d2e8c5bad0172116e2656630c811853d52d3b9df335b43f9"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/DOOR-LOGIN-a-5109.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
@@ -156,6 +157,7 @@ not_carried = [
   {path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-recut-r4-6506-report.md", why = "it writes working folders as leading-tilde paths, outside the one home-path substitution the engine makes, so the hand keeps it back"},
   {path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-recut-r5-6517-report.md", why = "the person-data guard reads a telephone-shaped string in it, so the hand keeps it back"},
   {path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-recut-r6-7352-report.md", why = "the person-data guard refuses a line of its own as a digest claim, and it writes working folders as leading-tilde paths, outside the one home-path substitution the engine makes, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LOGIN-LOG-1-precheck-recut-r7-7366.md", why = "a sign-in stopped it before it returned and the record holds it as evidence only, so the hand keeps it back"},
 ]
 
 [substance]
