@@ -250,6 +250,25 @@ class ReporterRefIsNotRewritten(unittest.TestCase):
                 self._refused(self._app(), _SET_REF, (new, T, report))
                 self.assertEqual(self._row(report), stored)
 
+    def test_W12_a_change_of_dots_a_tag_or_inner_spaces_alone_is_refused(self):
+        # The stored reference changed only by the dot before its `@` removed,
+        # by a `+tag` added before the `@`, or by an inner space doubled, is
+        # refused; the seeded value is read back first, and after the refusal.
+        for seed, new, removed in (
+                (OLD, "almareporter@example.edu", "."),
+                (OLD, "alma.reporter+tag@example.edu", "+tag"),
+                ("alma reporter@example.edu", "alma  reporter@example.edu",
+                 " ")):
+            with self.subTest(seed=seed, new=new):
+                report = self._seed(seed)["report_id"]
+                stored = self._row(report)
+                self.assertEqual(stored, seed)
+                self.assertNotEqual(new, stored)
+                self.assertEqual(new.replace(removed, ""),
+                                 stored.replace(removed, ""))
+                self._refused(self._app(), _SET_REF, (new, T, report))
+                self.assertEqual(self._row(report), stored)
+
     # ── the controls: lawful writes still pass ──────────────────────────
 
     def test_W7a_the_shield_level_moves_the_column_0006_names(self):
