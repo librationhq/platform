@@ -2543,15 +2543,15 @@ class LandingEngine(unittest.TestCase):
         return {cls.WF: wf, cls.NOTES: notes, cls.ACTION: action, cls.PY: py}
 
     def restage(self, files: dict) -> None:
-        """The staged landing with each of `files` written (a (mode, text) pair also sets the mode; None removes the
-        path), staged, and the run stamp's tree set to the index tree, as `run` stamps the landing it stages."""
+        """The staged landing with each of `files` written (text, or bytes as they stand; a (mode, text) pair also sets
+        the mode; None removes the path), staged, and the run stamp's tree set to the index tree, as `run` stamps the landing it stages."""
         for rel, val in files.items():
             if val is None:
                 git(self.clone, "rm", "-q", rel)
                 continue
             mode, text = val if isinstance(val, tuple) else ("100644", val)
             (self.clone / rel).parent.mkdir(parents=True, exist_ok=True)
-            (self.clone / rel).write_bytes(text.encode("utf-8"))
+            (self.clone / rel).write_bytes(text if isinstance(text, bytes) else text.encode("utf-8"))
             os.chmod(self.clone / rel, 0o755 if mode == "100755" else 0o644)
         git(self.clone, "add", "-A")
         st_path = self.root / "out/run/RUN-STAMP.json"
@@ -2600,6 +2600,10 @@ class LandingEngine(unittest.TestCase):
             ("L5 a mode change", {self.WF: ("100755", added), self.PY: twin}, self.WF),
             ("L6 a carriage return", {self.WF: added.replace(f"{d} {b} {c}\n", f"{d} {b} {c}\r\n"), self.PY: twin}, self.WF),
             ("L6 a tab", {self.WF: wf.replace(line2, tab_line), self.PY: twin}, self.WF),
+            ("L6 a NUL", {self.WF: added.replace(f"{d} {b} {c}\n", f"{d} {b} {c}\0\n"), self.PY: twin}, self.WF),
+            ("L6 bytes that are not UTF-8", {self.WF: added.encode("utf-8").replace(b"# the fixture", b"# the \xff fixture"),
+                                             self.PY: twin}, self.WF),
+            ("L6 a line added", {self.WF: added + "\n", self.PY: twin}, self.WF),
             ("L6 a changed indentation", {self.WF: on_added(f"            {d}", f"              {d}"), self.PY: twin}, self.WF),
             ("L7 a token after a trailing backslash",
              {self.WF: wf.replace("==1.2.3" + '" \\\n', "==1.2.3" + f'" \\ {d}\n'), self.PY: twin}, self.WF),
