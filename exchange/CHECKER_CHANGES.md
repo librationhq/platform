@@ -3620,3 +3620,14 @@ message. Only that expected message is corrected; SQLSTATE42501, guard identity,
 the attempted grant and pre/post catalog census remain. The original RED stays
 in the evidence. Both83-module affected runs and final independent SAFE readings
 remain pending; this correction claims neither READY nor a landing.
+
+*Fixture correction, 2026-11-12:* role cleanup now restores the captured LOGIN
+and password through the surviving template1 admin connection after class DB
+teardown. AC10 still executes the staging tamper and checks the second-resend
+refusal and rolled-back state; the owner must meet the named guard, while the
+app must meet SQLSTATE42501 from its narrower ACL. An independent source reader
+found no weakened witness. The same two previously failing methods passed on
+Python3.14. The wrapper exited1 because it failed to recognize Docker's lowercase
+absence response; independent resource checks confirmed cleanup. The original
+Python3.14 broad run is incomplete and Python3.12 remains running. Neither this
+two-method result nor the source reading establishes full-unit SAFE or READY.

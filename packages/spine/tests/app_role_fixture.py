@@ -26,7 +26,10 @@ def _install_login(case_owner, role: str, password: str, dsn: str) -> str:
 
     def restore():
         login, password = original
-        with psycopg.connect(db_util.DSN, autocommit=True) as owner:
+        # Class cleanups run after tearDownClass, which may drop `postgres`.
+        # Roles are cluster-wide; the fixture's template1 admin connection
+        # survives that database reset and preserves the original posture.
+        with db_util._admin() as owner:
             owner.execute(sql.SQL("ALTER ROLE {} {} PASSWORD {}")
                           .format(sql.Identifier(role),
                                   sql.SQL("LOGIN" if login else "NOLOGIN"),
