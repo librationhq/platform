@@ -202,6 +202,54 @@ class ReporterRefIsNotRewritten(unittest.TestCase):
                 self.assertIn("reporter_ref", e.diag.message_primary)
                 self.assertIn(TRIGGER, e.diag.message_primary)
 
+    def test_W9_a_change_of_case_alone_is_refused(self):
+        # A reference seeded in one case and changed to the same reference
+        # in another case is refused, lower to mixed and mixed to lower;
+        # the seeded case is read back first, and after the refusal.
+        for seed, new in ((OLD, "Alma.Reporter@example.edu"),
+                          ("Alma.Reporter@example.edu", OLD)):
+            with self.subTest(seed=seed, new=new):
+                report = self._seed(seed)["report_id"]
+                stored = self._row(report)
+                self.assertEqual(stored, seed)
+                self.assertNotEqual(new, stored)
+                self.assertEqual(new.lower(), stored.lower())
+                self._refused(self._app(), _SET_REF, (new, T, report))
+                self.assertEqual(self._row(report), stored)
+
+    def test_W10_a_change_of_surrounding_spaces_alone_is_refused(self):
+        # The stored reference changed only by a leading space, or only by
+        # a trailing space, is refused; the stored value is read back first,
+        # without surrounding spaces, and after the refusal.
+        for new in (" " + OLD, OLD + " "):
+            with self.subTest(new=new):
+                report = self._seed(OLD)["report_id"]
+                stored = self._row(report)
+                self.assertEqual(stored, OLD)
+                self.assertEqual(stored, stored.strip())
+                self.assertNotEqual(new, stored)
+                self.assertEqual(new.strip(), stored)
+                self._refused(self._app(), _SET_REF, (new, T, report))
+                self.assertEqual(self._row(report), stored)
+
+    def test_W11_a_change_of_unicode_normal_form_alone_is_refused(self):
+        # The same reference written with a composed accented letter and
+        # with the letter and its combining accent: either changed to the
+        # other is refused; the seeded code points are read back first, and
+        # after the refusal.
+        composed = "chlo\u00e9.reporter@example.edu"
+        decomposed = "chloe\u0301.reporter@example.edu"
+        for seed, new in ((composed, decomposed), (decomposed, composed)):
+            with self.subTest(seed=seed, new=new):
+                report = self._seed(seed)["report_id"]
+                stored = self._row(report)
+                self.assertEqual(stored, seed)
+                self.assertNotEqual(new, stored)
+                self.assertEqual(new.replace("e\u0301", "\u00e9"),
+                                 stored.replace("e\u0301", "\u00e9"))
+                self._refused(self._app(), _SET_REF, (new, T, report))
+                self.assertEqual(self._row(report), stored)
+
     # ── the controls: lawful writes still pass ──────────────────────────
 
     def test_W7a_the_shield_level_moves_the_column_0006_names(self):
