@@ -74,7 +74,7 @@ not_carried = [
   {path = "exchange/session-2026-10-11-claude/M-ENGINE-ADMITS-CODEX-8174-report.md", why = "it names a path in a temporary folder, so the hand keeps it back"},
   {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-ADMITS-CODEX-bypass-8188.md", why = "the guard refuses its bytes, as they hold receipt-shaped strings that name nothing in the tree's code, and it names a path in a temporary folder, so the hand keeps it back"},
   {path = "exchange/session-2026-10-11-claude/M-ENGINE-ADMITS-CODEX-recut-8186-report.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
-  {path = "exchange/session-2026-10-11-claude/INV-ENGINE-ADMITS-CODEX-walkers-8208-report.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, and it names a path in a temporary folder, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/INV-ENGINE-ADMITS-CODEX-walkers-8208.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, and it names a path in a temporary folder, so the hand keeps it back"},
   {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-ADMITS-CODEX-precheck-r3-8217.md", why = "the guard refuses its bytes, as they hold a receipt-shaped string that names nothing in the tree's code, so the hand keeps it back"},
 ]
 
