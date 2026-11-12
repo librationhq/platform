@@ -80,3 +80,27 @@ class FictionalLocalPort:
             return validate_receipt(reply, message, self.receiver_id)
         except (OSError, ValueError, TimeoutError):
             return Outcome('unknown', 'local_boundary_unavailable_or_invalid')
+
+
+class FictionalSmsSeam:
+    """The SMS seam's shape (`notify/sms.py`: a `wire` name and
+    `send(*, endpoint, body, client_ref)`) over the same fictional Unix
+    socket. A fake by its declared name (ruling 71), never a provider's.
+    The receiver records the exact frame; `accepted` returns its receipt id
+    as the ref, `refused` raises SendRefused, `unknown` SendAmbiguous, so
+    `page_delivery._attempt` settles each as it settles any seam."""
+    wire = 'fake_local_receiver'
+
+    def __init__(self, port):
+        self.port = port
+
+    def send(self, *, endpoint, body, client_ref):
+        # ponytail: local, so this typed port needs the seam's two exceptions only when a page is sent.
+        from packages.spine.notify.provider import SendAmbiguous, SendRefused
+        result = self.port.submit(dict(boundary=BOUNDARY, kind='page', message_id=client_ref,
+                                       episode_id=None, endpoint=endpoint, body=body))
+        if result.kind == 'accepted':
+            return result.receipt['receipt_id']
+        if result.kind == 'refused':
+            raise SendRefused(result.reason)
+        raise SendAmbiguous(result.reason)

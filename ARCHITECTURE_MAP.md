@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**102 modules · 531 public symbols**
+**102 modules · 540 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -94,6 +94,7 @@ The operator console's OWN read edge.
 - `def console_assign_card` — **A NAMED HUMAN ASSIGNS A CARD'S WORK TO A DUTY SEAT** (§5.4, the
 - `def console_attest_verification` — **A NAMED OPERATOR ATTESTS THE WORK, AND THE CARD REACHES
 - `def console_authorize_confession` — **THE APOLOGY IS AUTHORIZED — C1a·C1b·C1c through one door.**
+- `def console_beat_alarm` — The rail's stopped-beat alarm (0135): the standing `stopped_beat` page,
 - `def console_card_export` — The sealed bundle a skeptic verifies OFFLINE — §5.7's export, exposed.
 - `def console_card_handoff` — —
 - `def console_card_holds` — **WHY THIS CARD WILL NOT CLOSE** — the four clauses of
@@ -287,7 +288,9 @@ A card's NOTICES, and what the wire can honestly say about each one.
 
 The console's SEND POSTURE — the rail's `Sends` row, read honestly.
 
+- `class BeatAlarm` — The stopped-beat alarm, as the rail may say it (0135). FACTS ONLY,
 - `class SendPosture` — What the rail's `Sends` row may truthfully say.
+- `def read_beat_alarm` — The standing stopped-beat page, its newest attempt, and the observer's
 - `def read_send_posture` — The `Sends` row's whole truth. Read-only; opens no transaction.
 
 ### `packages/spine/console/quarantine_read.py`
@@ -568,6 +571,7 @@ Independent operational observations; no production transport.
 Typed fictional Unix-socket acceptance only; no real provider is present.
 
 - `class FictionalLocalPort` — Only AF_UNIX. Never consult proxies, URLs or ambient sender credentials.
+- `class FictionalSmsSeam` — The SMS seam's shape (`notify/sms.py`: a `wire` name and
 - `class Outcome` — —
 - `def canonical` — —
 - `def payload_digest` — —
@@ -584,12 +588,15 @@ Independent, explicitly configured observation of recorded beat completion.
 - `class Policy` — —
 - `class ReadDeadlineConnection` — Bound libpq's nonblocking query waits, including ordinary read stalls.
 - `class Refusal` — —
+- `def alarm` — After an observation: stamp the mark; while the open episode's current
 - `def dispatch_pending` — —
+- `def end_mark` — A run that ends on its own clears its deadline: a declared stop, not
 - `def evaluate` — Pure inputs; continuity only within this run, conservative read brackets.
 - `def initialize` — —
 - `def label` — —
 - `def lifetime_lock` — —
 - `def load_config` — —
+- `def look_again_seconds` — The deadline the observer sets itself: the stale bound it holds the
 - `def main` — —
 - `def materialize` — —
 - `def message_event` — —
@@ -599,6 +606,7 @@ Independent, explicitly configured observation of recorded beat completion.
 - `def source_connection` — —
 - `def timestamp` — —
 - `def utc_now` — —
+- `def write_connection` — The observer's own idle autocommit connection for its writes: the
 
 ### `packages/spine/page_delivery.py`
 
@@ -612,6 +620,7 @@ PAGE DELIVERY (PG-1) — a page row reaches the named on-call seat.
 THE PAGE LANE — the law runs and records; no page reaches anyone yet.
 
 - `def acknowledge_page` — `page.acknowledged` — the on-call human answers, by name.
+- `def page_stopped_beat` — The stopped-beat alarm's page row: written by the beat observer
 - `def sweep_pages` — One pass of the page lane. Returns counts:
 
 ### `packages/spine/pii.py`
@@ -1042,7 +1051,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**181 files** (`*.py` directly under the directory; 172 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**182 files** (`*.py` directly under the directory; 173 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `beat_watch_receiver.py`
@@ -1197,6 +1206,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_stale_clock.py`
 - `test_statespec.py`
 - `test_stop_during_hold.py`
+- `test_stopped_beat_alarm.py`
 - `test_store_hold_api.py`
 - `test_store_hold_upgrade.py`
 - `test_store_terminal_holds.py`
@@ -1230,7 +1240,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Each count is `len(re.findall(REGEX, code, re.IGNORECASE))` over the file's code: the file with every `--` comment and every single-quoted literal removed by `'(?:[^']|'')*'|--[^\n]*`, left to right. The regexes: `CREATE POLICY` = `\bCREATE\s+POLICY\b`; `CREATE TRIGGER` = `\bCREATE\s+TRIGGER\b`; `CHECK (` = `\bCHECK\s*\(`; `FORCE ROW LEVEL SECURITY` = `\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b`; `GRANT` = `\bGRANT\b`.*
 
-**134 migrations**
+**135 migrations**
 
 | Migration | CREATE POLICY | CREATE TRIGGER | CHECK ( | FORCE ROW LEVEL SECURITY | GRANT |
 |---|---:|---:|---:|---:|---:|
@@ -1368,7 +1378,8 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0132_the_appeal_count_has_an_index.sql` | 0 | 0 | 0 | 0 | 0 |
 | `0133_native_refusal_reaches_triage.sql` | 0 | 0 | 0 | 0 | 0 |
 | `0134_a_page_reaches_the_named_seat.sql` | 2 | 1 | 15 | 2 | 0 |
-| **Total** | **67** | **98** | **249** | **66** | **52** |
+| `0135_a_stopped_beat_pages_the_seat.sql` | 0 | 0 | 1 | 0 | 0 |
+| **Total** | **67** | **98** | **250** | **66** | **52** |
 
 ## 3 · The state model — `packages/spine/statespec/`
 
@@ -1418,7 +1429,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Read by `ast` over the route decorators — `@<receiver>.<verb>("<path>")` on any function in `packages/spine/` — never by importing the app: `api/app.py` imports psycopg and FastAPI and registers its SPA catch-all only when a console build exists on disk, so an import would make this list depend on the machine. A receiver bound once at module level to `APIRouter(prefix=…)` has its literal prefix prepended; a parameter annotated `FastAPI` is an app, with none; `include_router` is read as prefix-free. The shapes the header names as listed go under *Could not read*; a shape this reader does not recognise is not seen at all (the header says which are which). Sorted by path, then method.*
 
-**69 routes** — `api/app.py::app` 14 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 47 · `api/oncall_roster.py::router` 2 · `api/session.py::router` 5
+**70 routes** — `api/app.py::app` 14 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 48 · `api/oncall_roster.py::router` 2 · `api/session.py::router` 5
 
 | Method | Path | Router | Handler |
 |---|---|---|---|
@@ -1427,6 +1438,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | POST | `/api/console/assignments/{assignment_id}/acknowledge` | `api/console_api.py::router` | `console_acknowledge_assignment` |
 | POST | `/api/console/assignments/{assignment_id}/acknowledge-on-behalf` | `api/console_api.py::router` | `console_acknowledge_on_behalf` |
 | POST | `/api/console/assignments/{assignment_id}/reassign` | `api/console_api.py::router` | `console_reassign_assignment` |
+| GET | `/api/console/beat-alarm` | `api/console_api.py::router` | `console_beat_alarm` |
 | POST | `/api/console/cards/{card_id}/assign` | `api/console_api.py::router` | `console_assign_card` |
 | POST | `/api/console/cards/{card_id}/attest-verification` | `api/console_api.py::router` | `console_attest_verification` |
 | POST | `/api/console/cards/{card_id}/audiences/{audience_idx}/discharge` | `api/console_api.py::router` | `console_discharge_audience` |
@@ -1591,10 +1603,11 @@ already refused to default, and the refusals are not mine:
 
 *Every class in a module of §1 that declares or assigns an attribute named `wire`, as its source reads. A seam without one is refused before any row moves (`notify/send.py::_declared_wires`).*
 
-**3 declarations**
+**4 declarations**
 
 - `packages/spine/notify/email.py::EmailAdapter` — `wire: str`
 - `packages/spine/notify/sms.py::SmsAdapter` — `wire: str`
+- `packages/spine/operations/alert_port.py::FictionalSmsSeam` — `wire = 'fake_local_receiver'`
 - `packages/spine/triage/handoff_fake.py::GovernedHandoffFake` — `wire = 'governed_handoff_fake'`
 
 ### Modules whose docstring's first line names a seam, an adapter or a stub

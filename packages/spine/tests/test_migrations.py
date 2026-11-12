@@ -1473,6 +1473,14 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # scope is admitted. The number is provisional: the hand re-keys this
     # entry, with this block, at landing.
     "0134": ["DROP CONSTRAINT"],
+    # 0135 (the stopped-beat alarm) restates `pages_subject_kind_check`
+    # whole from its newest statement (0127): the four incumbent kinds
+    # byte-identical, two added ('stopped_beat', 'observer_silent'), so the
+    # observer's page and the silent-observer page can be written while
+    # every other subject still refuses. Re-witnessed live in
+    # db/apply_harness.py (`probe_stopped_beat_pages`). The number is
+    # provisional: the hand re-keys this entry, with this block, at landing.
+    "0135": ["DROP CONSTRAINT"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
@@ -1639,6 +1647,10 @@ KNOWN_WIDENINGS = {
     # last-inch reason joins 0094's three.
     ("0130", "spine.restore_reach_tasks.reason", "0094",
      ("outcome_unknown",)),
+    # 0135 (the stopped-beat alarm; the number is provisional, re-keyed with
+    # its ALLOWED_WEAKENINGS entry at landing): two page subjects join 0127's.
+    ("0135", "spine.pages.subject_kind", "0127",
+     ("observer_silent", "stopped_beat")),
 }
 
 
