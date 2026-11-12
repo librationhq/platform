@@ -251,9 +251,11 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 87,
+            len(self.surfaces), 88,
             f"the surface count moved to {len(self.surfaces)}. A table or "
-            "view entered or left the system. (85→87 on 2026-10-25, "
+            "view entered or left the system. (87→88 is spine.operator_commands, the owned "
+            "command path's proof table: tenant-scoped, RLS-ENABLED and "
+            "RLS-FORCED, no GRANT written. 85→87 on 2026-10-25, "
             "measured by maker 6622, is PG-1's spine.oncall_roster and "
             "spine.page_delivery_attempts, tenant-scoped, RLS-ENABLED and "
             "RLS-FORCED, no grant to any matrix role: PG-1 writes no GRANT. "

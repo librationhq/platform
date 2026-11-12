@@ -294,6 +294,63 @@ def probe_0127_governed_handoff():
     print('• 0127: real complete artifact proofs satisfy the card-free predicates; missing/wrong scope and card attachment refuse by their named guards. Four page subjects admit real rows and bogus_kind refuses. Global settings remain typed and immutable. Predicate evidence only, no canonical/export or delivery claim.')
 
 
+def probe_operator_commands_kept():
+    """The owned command path's proof table, `spine.operator_commands`, is
+    append-only and tenant-isolated. Each probe is one psql session that
+    inserts its own rows and ends rolled back, so nothing it writes survives
+    it: a row inserts; UPDATE, DELETE and TRUNCATE each refuse by the house
+    function `forbid_release_mutation`; and as `spine_app`, under one
+    tenant's context, another tenant's row is invisible while its own is
+    seen.
+
+    Called before `probe_0131_staged_event_is_kept`: it stages no event and
+    touches no table that probe reads, so the order is free; it sits with
+    the other kept-row probe.
+    """
+    other = "00000000-0000-4000-8000-0000000000c9"
+    mine_id = "00000000-0000-4000-8000-00000000c0a1"
+    theirs_id = "00000000-0000-4000-8000-00000000c0a2"
+
+    def row(tenant, command_id, handle):
+        return (
+            "WITH o AS (INSERT INTO spine.operators (tenant_id, handle, "
+            "display_name, password_hash) VALUES "
+            f"('{tenant}', '{handle}', 'Harness Commands', "
+            "crypt('harness', gen_salt('bf'))) RETURNING operator_id) "
+            "INSERT INTO spine.operator_commands (tenant_id, command_id, "
+            "operator_id, operation, subject_kind, request_sha256, state, "
+            f"result) SELECT '{tenant}', '{command_id}', operator_id, "
+            "'ratify', 'campus', repeat('0', 64), 'done', "
+            "'{\"status\": 200}' FROM o; ")
+    seed = "BEGIN; " + row(TENANT, mine_id, "harness-commands")
+    mine = f"tenant_id = '{TENANT}' AND command_id = '{mine_id}'"
+    got = psql(seed + f"SELECT count(*) FROM spine.operator_commands WHERE "
+               f"{mine}; ROLLBACK;", tenant=TENANT)
+    assert got == "1", f"operator_commands: the row did not insert ({got!r})"
+    for verb in (f"UPDATE spine.operator_commands SET state = 'refused' "
+                 f"WHERE {mine}; ",
+                 f"DELETE FROM spine.operator_commands WHERE {mine}; ",
+                 "TRUNCATE spine.operator_commands; "):
+        psql(seed + verb + "ROLLBACK;", tenant=TENANT, expect_fail=True,
+             named="forbid_release_mutation")
+    both = ("BEGIN; INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+            f"synthetic) VALUES ('{other}', 'harness-commands-other', "
+            "'Harness Commands Other', true); "
+            + row(TENANT, mine_id, "harness-commands")
+            + row(other, theirs_id, "harness-commands-other")
+            + "SET ROLE spine_app; ")
+    seen = psql(both + f"SET app.tenant_id = '{TENANT}'; SELECT "
+                "count(*) FILTER (WHERE command_id = "
+                f"'{theirs_id}') || ',' || count(*) FILTER (WHERE command_id "
+                f"= '{mine_id}') FROM spine.operator_commands; ROLLBACK;")
+    assert seen == "0,1", \
+        f"operator_commands: as spine_app another tenant's row reads {seen!r}"
+    print("• the owned command path's proof table: a row inserts; UPDATE, "
+          "DELETE and TRUNCATE each refused BY NAME (forbid_release_mutation); "
+          "as spine_app under one tenant's context, another tenant's row is "
+          "invisible and its own is seen. Every probe rolled back.")
+
+
 def probe_0131_staged_event_is_kept():
     """0131's re-witness (STAGING-1): every staged event is kept, for the
     app role and the owner alike. Each probe is one psql session that
@@ -2917,6 +2974,7 @@ def main() -> int:
               "its ruling and its `seq`-not-`event_id` pointer law, and "
               "REFUSED a card-free seal by card_scope.")
 
+        probe_operator_commands_kept()
         probe_0131_staged_event_is_kept()  # before 0127's: see its docstring
         probe_0127_governed_handoff()
         probe_page_delivery_word()  # PG-1: card_scope's newest widening
