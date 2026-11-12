@@ -99,7 +99,7 @@ what = "the entry's number in the register, generated when the unit is merged"
 [records]
 door_tag = "AC5-MD"
 globs = ["exchange/session-2026-10-11-claude/*-AC5-MD-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-AC5-MD-prep-8200-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-AC5-MD-prep-8215-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-AC5-MD-r3-6529-report.md", sha256 = "48eecebad432bef9b20557d2f3a5a568601a37802035f226a1be74a490820b3b"},
 ]
@@ -123,6 +123,7 @@ not_carried = [
   {path = "exchange/session-2026-10-11-claude/DOOR-AC5-MD-precheck-r3-6541.md", why = "its bytes hold a home or temporary path"},
   {path = "exchange/session-2026-10-11-claude/M-AC5-MD-6403-report.md", why = "read against this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back"},
   {path = "exchange/session-2026-10-11-claude/M-AC5-MD-r2-6453-report.md", why = "read against this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-AC5-MD-prep-8200-report.md", why = "the person-data guard reads a telephone-shaped string in its bytes, so the hand keeps it back"},
 ]
 
 [substance]
