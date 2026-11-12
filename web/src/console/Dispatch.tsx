@@ -191,9 +191,8 @@ function HoldToSign(
         onBlur={stop}
       >
         {label}
-        {/* the accountability line, never optional — Round 1's unification:
-            undrawn acts take `<past-participle> by {name}`, and it names the
-            human whose act this is at the console. ⚑ build-authored. */}
+        {/* The pre-submission accountability line names the acting account;
+            it does not establish that the act completed. ⚑ build-authored. */}
         <small>{small}</small>
         {/* THE INK RING. `data-safety-motion` is §11-A10's hook: the
             reduced-motion block does not reach it, so the 900ms stands for
@@ -376,7 +375,7 @@ function ManualFallbackAct(
             key={`${outcome}:${reachedRef}`}
             ready={ready}
             label="Hold to record manual path"
-            small={`recorded by ${seat.display_name} · outcome sealed`}
+            small={`Record as ${seat.display_name}`}
             weightId={`manual-weight-${p.page_id}`}
             onCommit={commit}
           >

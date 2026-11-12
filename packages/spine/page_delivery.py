@@ -74,17 +74,19 @@ has passed its read does not recall that one send, and the next page holds
 (`notify/send.py`'s `_move` states the same boundary for the current
 person). A lift sends nothing itself; the next pass is the delivery
 opportunity for held pages, with an unanswered page still checked at the
-intent. The backup deadline case remains unresolved below. Two questions are not decided here: whether a page should
-ride a freeze once a real wire exists, and who is woken while sends are
-stopped, and over what channel.
+intent. The backup deadline uses the reversible DRAFT below. Two questions
+are not decided here: whether a page should ride a freeze once a real wire
+exists, and who is woken while sends are stopped, and over what channel.
 
 PG-2 reads the stale seal, binds the newest roster's backup revision,
 and records a backup or manual-required phase. Backup tries use the same
 freeze-aware one-try arbiter. A witnessed operator may record the campus
 manual path once. The record is a human claim, never proof of contact.
 Without an SMS seam, deadlines and phases still advance with honest counts.
-The backup deadline during a send freeze remains an open integration choice;
-Q-011's held-page obligation needs a specific decision before READY.
+The DRAFT keeps the original backup deadline and manual obligation, while a
+still-owed bound backup first try or eligible unknown retry survives manual
+phase until page ACK. A manual claim is not ACK. This is not a founder policy
+choice or READY decision.
 The short page lock ends when the intent commits. A send admitted before a
 phase change can physically finish after it; the same boundary already
 applies to an acknowledgement between intent and wire.
@@ -97,8 +99,8 @@ stands (not decided here, above).
 ponytail: the first beat after a roster is set, no freeze standing, delivers
 every older unanswered page at once (a burst); cap per pass if a campus ever
 needs it.
-ponytail: the first pass after a lift may burst with held pages; the
-backup's expired-deadline case is pending a ruling.
+ponytail: the first pass after a lift may burst with held pages, including
+bound backups still owed after their manual deadline under this DRAFT.
 ponytail: a page answered between the intent and the send is still sent;
 the seal stays true (an attempt was made). Re-read `acked_at` before the
 send if the second buzz ever matters.
@@ -494,7 +496,9 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None) -> dict:
             "    OR (a.slot = 'backup' AND EXISTS ("
             "    SELECT 1 FROM spine.page_deliveries d WHERE "
             "    d.tenant_id = a.tenant_id AND d.page_id = a.page_id "
-            "    AND d.phase = 'backup'))) "
+            # DRAFT (ruling 339): manual phase does not cancel the bound
+            # backup's one eligible unknown retry.
+            "    AND d.phase IN ('backup', 'manual_required')))) "
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts b "
             "    WHERE b.tenant_id = %s AND b.page_id = a.page_id "
             "      AND b.slot = a.slot AND b.try_no = 2)",
@@ -520,7 +524,10 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None) -> dict:
             "JOIN spine.oncall_roster r ON r.tenant_id = d.tenant_id "
             "  AND r.revision = d.roster_revision AND r.slot = 'backup' "
             "WHERE d.tenant_id = %s AND p.tenant_id = %s "
-            "  AND r.tenant_id = %s AND d.phase = 'backup' "
+            # DRAFT (ruling 339): the fixed deadline starts manual work
+            # without cancelling an unanswered bound backup first try.
+            "  AND r.tenant_id = %s "
+            "  AND d.phase IN ('backup', 'manual_required') "
             "  AND p.acked_at IS NULL "
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
             "    WHERE a.tenant_id = %s AND a.page_id = d.page_id "
@@ -598,7 +605,10 @@ def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
                 "    OR (%s = 'backup' AND EXISTS ("
                 "    SELECT 1 FROM spine.page_deliveries d WHERE "
                 "    d.tenant_id = p.tenant_id AND d.page_id = p.page_id "
-                "    AND d.phase = 'backup' AND d.roster_revision = %s))) "
+                # DRAFT (ruling 339): ACK and the page lock govern late
+                # intent; a recorded manual claim does not count as ACK.
+                "    AND d.phase IN ('backup', 'manual_required') "
+                "    AND d.roster_revision = %s))) "
                 "ON CONFLICT ON CONSTRAINT page_delivery_one_try DO NOTHING "
                 "RETURNING attempt_id",
                 (attempt_id, slot, try_no, revision, client_ref, wire_name,

@@ -1278,6 +1278,12 @@ class Escalation(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         return [p["page_id"] for p in r.json()["pages"]]
 
+    def _dispatch_manual_at(self, page):
+        r = self.client.get("/api/console/dispatch")
+        self.assertEqual(r.status_code, 200, r.text)
+        return next(p["manual_required_at"] for p in r.json()["pages"]
+                    if p["page_id"] == page)
+
     def _manual(self, roster=NO_BACKUP):
         """A page that reached `manual_required` with no backup named."""
         self._roster(roster)
@@ -2578,9 +2584,9 @@ class Escalation(unittest.TestCase):
     # (page_delivery.py:454-456, :460-462, :488-490). W36a and W36b drive
     # one through the product's own beats: one send per page per pass, the
     # primary's try 2 before the backup's try 1, the backup paged once.
-    # W36c and W36d hold two selection filters on a page that beats without
-    # a wire moved (page_delivery.py:479, :506-508): a serial order, not the
-    # race at the intent, which reads no phase (:530-541).
+    # W36c and W36d hold the backup and primary selection filters on a
+    # page that beat without a wire. The intent has its own phase fence;
+    # W38 and W39 exercise the concurrent admission order.
     def _swept_past_the_deadline(self, page):
         with self.conn.cursor() as cur:
             cur.execute("UPDATE spine.pages SET ack_deadline = now() - "
@@ -2661,14 +2667,26 @@ class Escalation(unittest.TestCase):
                        "the pass that declared its try")
         self._try_2_then_the_backup(page, first, {})
 
-    def test_w36c_a_page_WIRELESS_beats_moved_to_MANUAL_never_pages_the_BACKUP(self):  # noqa: E501
+    def test_w36c_a_page_WIRELESS_beats_moved_to_MANUAL_still_pages_the_BACKUP(self):  # noqa: E501
         page = self._backup_due()
+        [(cascade, revision, phase, _, deadline, _, _, _)] = self._escalation(page)
+        self.assertEqual((cascade, phase), ("backup", "backup"))
         self._backdate_backup(page)
         self.assertEqual(self._beat(None), {**GATE, "escalated": 0,
                                             "manual": 1, "failed": {}})
-        self._one_pass(QUIET, [],
-                       "the backup was paged after manual_required")
-        self.assertEqual(self._tries(page), [])
+        self.assertIn(page, self._listed(), "manual work was lost")
+        self.assertEqual(self._escalation(page)[0][4],
+                         deadline - timedelta(hours=2))
+        self._one_pass({**QUIET, "sent": 1, "accepted": 1},
+                       [(EP_BACKUP, page_delivery.BACKUP_BODY.format(
+                           page_id=page))],
+                       "the late adapter did not deliver the bound backup")
+        self.assertEqual([t[1:3] for t in self._tries(page)], [(1, "accepted")])
+        self.assertEqual(self._tries(page)[0][4], revision)
+        self.assertIn(page, self._listed(),
+                      "a late backup erased the unrecorded manual obligation")
+        self.assertIsNotNone(self._dispatch_manual_at(page))
+        self._one_pass(QUIET, [], "a late backup was sent twice")
 
     def test_w36d_a_page_whose_FIRST_try_went_to_the_BACKUP_never_pages_the_PRIMARY(self):  # noqa: E501
         self._roster(WITH_BACKUP)
@@ -2703,6 +2721,147 @@ class Escalation(unittest.TestCase):
                          {**QUIET, "sent": 1, "accepted": 1})
         self.assertEqual([e for e, _, _ in released.sent], [EP_BACKUP])
 
+    def test_w37b_FREEZE_across_BACKUP_deadline_keeps_manual_and_bound_send(self):
+        revision = self._roster(WITH_BACKUP)
+        page, _ = self._overdue()
+        set_freeze(self.conn, actor_ref=SEAT, reason="pg2 deadline hold",
+                   frozen=True, tenant_id=A)
+        self.addCleanup(Delivery._lift, self, A)
+        held = FakeWire()
+        self.assertEqual(self._beat(held),
+                         {**QUIET, "escalated": 1,
+                          "frozen": "campus", "held": 1})
+        self.assertEqual(held.sent, [])
+        self.assertEqual(self._tries(page), [])
+        [(cascade, bound, phase, _, _, _, _, _)] = self._escalation(page)
+        self.assertEqual((cascade, bound, phase),
+                         ("backup", revision, "backup"))
+        self._backdate_backup(page)
+        deadline = self._escalation(page)[0][4]
+        self.assertEqual(self._beat(held),
+                         {**QUIET, "manual": 1,
+                          "frozen": "campus", "held": 1})
+        self.assertEqual(held.sent, [])
+        self.assertEqual(self._tries(page), [])
+        self.assertIn(page, self._listed())
+        self.assertIsNotNone(self._dispatch_manual_at(page))
+        manual_at = self._escalation(page)[0][5]
+        self.assertIsNotNone(manual_at)
+        recorded = self.client.post(_fallback(page),
+                                    json={"outcome": "attempted"})
+        self.assertEqual(recorded.status_code, 200, recorded.text)
+        self.assertEqual(self._records(page), [(SEAT, "attempted")])
+        self.assertNotIn(page, self._listed())
+        self.assertIsNone(self._dispatch_manual_at(page))
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT acked_at FROM spine.pages WHERE tenant_id = %s "
+                        "AND page_id = %s", (A, page))
+            self.assertIsNone(cur.fetchone()[0])
+        set_freeze(self.conn, actor_ref=SEAT, reason="pg2 deadline lift",
+                   frozen=False, tenant_id=A)
+        released = FakeWire()
+        self.assertEqual(self._beat(released),
+                         {**QUIET, "sent": 1, "accepted": 1})
+        self.assertEqual([e for e, _, _ in released.sent], [EP_BACKUP])
+        self.assertEqual([t[1:3] for t in self._tries(page)], [(1, "accepted")])
+        self.assertEqual(self._records(page), [(SEAT, "attempted")])
+        self.assertEqual(self._escalation(page)[0][2], "manual_required")
+        self.assertEqual((self._escalation(page)[0][4],
+                          self._escalation(page)[0][5]),
+                         (deadline, manual_at),
+                         "late backup moved the human deadline or stamp")
+        self.assertEqual(len(self._seal(WORD, "page_id", page)), 1)
+        [sent] = [payload for _, payload in self._seal(
+            "page.delivery_attempted", "page_id", page)
+            if payload["slot"] == "backup"]
+        self.assertEqual((sent["slot"], sent["try_no"], sent["outcome"]),
+                         ("backup", 1, "accepted"))
+        self.assertIsNone(self._dispatch_manual_at(page))
+        self.assertEqual(self._beat(FakeWire()), QUIET)
+
+    def test_w37c_ACK_during_FREEZE_suppresses_late_BACKUP_admission(self):
+        self._roster(WITH_BACKUP)
+        page, _ = self._overdue()
+        set_freeze(self.conn, actor_ref=SEAT, reason="pg2 ack hold",
+                   frozen=True, tenant_id=A)
+        self.addCleanup(Delivery._lift, self, A)
+        self.assertEqual(self._beat(FakeWire())["held"], 1)
+        self._backdate_backup(page)
+        self.assertEqual(self._beat(FakeWire())["manual"], 1)
+        acknowledge_page(self.conn, tenant_id=A, page_id=page,
+                         actor_ref=SEAT)
+        set_freeze(self.conn, actor_ref=SEAT, reason="pg2 ack lift",
+                   frozen=False, tenant_id=A)
+        wire = FakeWire()
+        self.assertEqual(self._beat(wire), QUIET)
+        self.assertEqual(wire.sent, [])
+        self.assertEqual(self._tries(page), [])
+
+    def test_w37d_UNKNOWN_backup_try_survives_manual_once_only(self):
+        self._roster(WITH_BACKUP)
+        page, _ = self._overdue()
+        self.assertEqual(self._beat(FakeWire(ambiguous=True)),
+                         {**QUIET, "escalated": 1,
+                          "sent": 1, "unknown": 1})
+        [(first, try_no, state, _, _)] = self._tries(page)
+        self.assertEqual((try_no, state), (1, "unknown"))
+        set_freeze(self.conn, actor_ref=SEAT, reason="pg2 retry hold",
+                   frozen=True, tenant_id=A)
+        self.addCleanup(Delivery._lift, self, A)
+        self._backdate_backup(page)
+        held = FakeWire()
+        self.assertEqual(self._beat(held),
+                         {**QUIET, "manual": 1,
+                          "frozen": "campus", "held": 1})
+        self.assertEqual(held.sent, [])
+        self.assertEqual([t[1:3] for t in self._tries(page)],
+                         [(1, "unknown")])
+        set_freeze(self.conn, actor_ref=SEAT, reason="pg2 retry lift",
+                   frozen=False, tenant_id=A)
+        wire = FakeWire()
+        self.assertEqual(self._beat(wire),
+                         {**QUIET, "sent": 1, "accepted": 1})
+        self.assertEqual([c for _, _, c in wire.sent], [first])
+        self.assertEqual([t[1:3] for t in self._tries(page)],
+                         [(1, "unknown"), (2, "accepted")])
+        self.assertIn(page, self._listed())
+        self.assertEqual(self._beat(FakeWire()), QUIET)
+
+    def test_w37e_finished_backup_try_one_has_no_late_extra_try(self):
+        for outcome, wire in (("accepted", FakeWire()),
+                              ("refused", FakeWire(refuse={EP_BACKUP}))):
+            with self.subTest(outcome=outcome):
+                self._roster(WITH_BACKUP)
+                page, _ = self._overdue()
+                self.assertEqual(self._beat(wire)[outcome], 1)
+                self._backdate_backup(page)
+                later = FakeWire()
+                self.assertEqual(self._beat(later), {**QUIET, "manual": 1})
+                self.assertEqual(later.sent, [])
+                self.assertEqual([t[1:3] for t in self._tries(page)],
+                                 [(1, outcome)])
+
+    def test_w37f_REACHED_manual_claim_is_not_ACK_or_backup_cancellation(self):
+        page = self._backup_due()
+        self._backdate_backup(page)
+        self.assertEqual(self._beat(None)["manual"], 1)
+        recorded = self.client.post(
+            _fallback(page),
+            json={"outcome": "reached", "reached_ref": "fictional-desk-2026"})
+        self.assertEqual(recorded.status_code, 200, recorded.text)
+        self.assertEqual(self._records(page), [(SEAT, "reached")])
+        self.assertIsNone(self._dispatch_manual_at(page))
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT acked_at FROM spine.pages WHERE tenant_id = %s "
+                        "AND page_id = %s", (A, page))
+            self.assertIsNone(cur.fetchone()[0])
+        wire = FakeWire()
+        self.assertEqual(self._beat(wire),
+                         {**QUIET, "sent": 1, "accepted": 1})
+        self.assertEqual([e for e, _, _ in wire.sent], [EP_BACKUP])
+        self.assertEqual([t[1:3] for t in self._tries(page)], [(1, "accepted")])
+        self.assertEqual(self._records(page), [(SEAT, "reached")])
+
     def test_w38_BACKUP_INTENT_waits_for_a_concurrent_MANUAL_TRANSITION(self):
         self._roster(WITH_BACKUP)
         page, _ = self._overdue()
@@ -2717,10 +2876,30 @@ class Escalation(unittest.TestCase):
                 conn, tenant_id=tenant_id, wire=wire))
         self.assertTrue(waited, "backup admission did not wait for the phase")
         self.assertNotIn("exc", got)
-        self.assertEqual(got["out"], QUIET)
-        self.assertEqual(wire.sent, [])
-        self.assertEqual(self._tries(page), [])
+        self.assertEqual(got["out"], {**QUIET, "sent": 1, "accepted": 1})
+        self.assertEqual([e for e, _, _ in wire.sent], [EP_BACKUP])
+        self.assertEqual([t[1:3] for t in self._tries(page)], [(1, "accepted")])
         self.assertEqual(self._escalation(page)[0][2], "manual_required")
+
+    def test_w38b_BACKUP_INTENT_commits_before_MANUAL_transition(self):
+        self._roster(WITH_BACKUP)
+        page, _ = self._overdue()
+        self.assertEqual(self._beat(None)["escalated"], 1)
+        self._backdate_backup(page)
+        other = _session(A)
+        self.addCleanup(other.close)
+
+        def expire_in_flight():
+            self.assertEqual(page_delivery.expire_backups(other, tenant_id=A),
+                             {**QUIET, "manual": 1})
+        wire = ThrowingWire(expire_in_flight)
+        self.assertEqual(page_delivery.deliver_due(
+            self.conn, tenant_id=A, wire=wire),
+            {**QUIET, "sent": 1, "accepted": 1})
+        self.assertEqual([e for e, _, _ in wire.sent], [EP_BACKUP])
+        self.assertEqual([t[1:3] for t in self._tries(page)], [(1, "accepted")])
+        self.assertEqual(self._escalation(page)[0][2], "manual_required")
+        self.assertEqual(self._beat(FakeWire()), QUIET)
 
     def test_w39_PRIMARY_FIRST_INTENT_waits_for_concurrent_ESCALATION(self):
         self._roster(WITH_BACKUP)
