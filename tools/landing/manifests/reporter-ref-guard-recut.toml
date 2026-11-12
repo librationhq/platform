@@ -15,7 +15,7 @@
 [unit]
 id = "REPORTER-REF-GUARD"
 title = "a report keeps who reported it: the database refuses an UPDATE that changes a report's reporter reference, and a new witness holds it"
-branch = "claude/reporter-ref-guard-recut-7380"
+branch = "claude/reporter-ref-guard-recut-7394"
 tip = "self"
 base = "c6663adb0052e9f73a803e6d7faa188678e1d136"
 rulings = "64 235 286 241"
@@ -71,7 +71,7 @@ what = "the screen over its prose and messages"
 [records]
 door_tag = "REPORTER-REF-GUARD"
 globs = ["exchange/session-2026-10-11-claude/*-REPORTER-REF-GUARD-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-REPORTER-REF-GUARD-recut-7380-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-REPORTER-REF-GUARD-recut-r2-7394-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-REPORTER-REF-GUARD-bypass-7317.md", sha256 = "9b17a93c4e87d48de2a34f8f94b33aaf82f650489d0be739e9c5101de1deb664", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-REPORTER-REF-GUARD-ordinary-7316.md", sha256 = "ecd3fa4a70f19a65dcd49edfb6e61f11712bb9dd6aa650b0c4affcf6f6bacc4c", last = "SAFE"},
@@ -79,6 +79,7 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/M-REPORTER-REF-GUARD-6788-report.md", sha256 = "d400797606f118abb7a1e5153c301e6cf0eb9cb1dcf8d3edc662845471219748"},
   {path = "exchange/session-2026-10-11-claude/M-REPORTER-REF-GUARD-r2-6795-report.md", sha256 = "1f86fef8e3e8d80ce8b302bf79a6b4418c9c75cc766cb9aca9a547b1d8d43c52"},
   {path = "exchange/session-2026-10-11-claude/M-REPORTER-REF-GUARD-r3-7300-report.md", sha256 = "0f757e3db76c064d40cd4021f0ff707bc3b6c5a5f225d1f3422a6f31dea8a574"},
+  {path = "exchange/session-2026-10-11-claude/M-REPORTER-REF-GUARD-recut-7380-report.md", sha256 = "c06f031b03a6a9a8b90345d58e6e165216e650dcefd1dce4da32df083ff87b8e"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/DOOR-REPORTER-REF-GUARD-precheck-7310.md", why = "it holds strings shaped as receipts, which the person-data guard refuses, so the hand keeps it back for now"},
