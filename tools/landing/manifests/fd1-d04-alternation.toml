@@ -1,0 +1,123 @@
+# The manifest of FD1-D04-ALTERNATION, for the landing engine (tools/landing, ruling 278).
+#
+# It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
+# the head of [unit].branch on origin, which the engine checks by ls-remote.
+#
+# The rulings: 196 and 212 are the rulings the unit's own added lines name, each headed on its subject (the front
+# door's arcs; its claim order under a flood); 64 and 89 govern the register entry for the two edits to an existing
+# test module; 235 has the maker write that entry on the unit's branch; 286 numbers it at landing; 241 governs what the
+# records may carry.
+#
+# The final maker: the report of the maker whose commit heads the branch, saved by the hand after that commit, so its
+# sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`). Every save opens with one italic line
+# that begins "*Saved verbatim from the report of ", names the report's writer by role and number and says nothing
+# below it is added or removed, then one empty line, then the report's bytes unchanged.
+#
+# The glob is bounded by dashes.
+
+[unit]
+id = "FD1-D04-ALTERNATION"
+title = "each process's overflow claims for one tenant and channel alternate between the law's order and the claimable report queued earliest among those older than the age bound, while one such report is queued"
+branch = "claude/fd1-d04-alternation-recut-7377"
+tip = "self"
+base = "c6663adb0052e9f73a803e6d7faa188678e1d136"
+rulings = "64 89 196 212 235 241 286"
+
+[deps]
+
+[merge]
+mechanics = "merge"
+
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+clean_ok = true
+
+[[merge.file]]
+path = "ARCHITECTURE_MAP.md"
+strategy = "regenerate-map"
+clean_ok = true
+
+[basis]
+kind = "founder"
+date = "2026-09-30"
+ruling = 212
+cite = "exchange/RULINGS_2026-09-30.md:498"
+statement = "for the front door's claim order under a flood, the founder chose a guaranteed share: every other claim goes to the overdue report that has waited longest, built now as an alternation held in each claiming process's memory with a witness run on several processes, and a stored turn follows as its own migration"
+session = "https://claude.ai/code/session_01BemyGLTurcBMVsMK6kagpj"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 498
+opening = "**Ruling 212 — "
+what = "the front door's claim order under a flood: the share, the alternation held in each process's memory, its witness on several processes, its limits named beside the damper's note"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 452
+opening = "**Ruling 196 — "
+what = "the front door's arcs, which put the queue's age bound in this work"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "instrument changes"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 989
+opening = "## 89 · "
+what = "instrument changes, with their bypass door"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 5
+opening = "**Ruling 235 — "
+what = "the maker writes the register entry on the unit's branch"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 29
+opening = "**Ruling 241 — "
+what = "what the public records may carry"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 31
+opening = "**286 — "
+what = "the entry's number in the register, generated when the unit is merged"
+
+[records]
+door_tag = "FD1-D04-ALTERNATION"
+globs = ["exchange/session-2026-10-11-claude/*-FD1-D04-ALTERNATION-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-FD1-D04-ALTERNATION-prep-7377-report.md", sha256 = "at-dry" }
+lane = [
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/M-FD1-D04-ALTERNATION-6765-report.md", why = "read against this unit's base, the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-FD1-D04-ALTERNATION-precheck-6771.md", why = "read against this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-FD1-D04-ALTERNATION-precheck-6781.md", why = "read against this unit's base, the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+]
+
+[substance]
+what_it_is = '''
+`packages/spine/intake/damper.py` gains a second claim statement, `_CLAIM_OVERDUE_SQL`: among one tenant and channel's claimable queued rows older than the age bound, it takes the row queued earliest, by one index probe per lane. `_CLAIM_TURN`, a dictionary in the claiming process's memory keyed by tenant and channel, picks the statement for each claim: after a claim by the overdue statement, the next claim takes `_CLAIM_SQL`, the law's order; otherwise the claim tries the overdue statement first and takes `_CLAIM_SQL` when no claimable row is overdue. The turn is written only after a claimed row's block closed or its dead-letter committed. Its limits are written beside it: per process, lost on restart, unshared.
+The bound is `CLAIM_AGE_BOUND_SECONDS = 600`, marked provisional.
+A new test module, `packages/spine/tests/test_claim_share.py`, holds six witnesses; two of them claim from three child processes of the test's own interpreter.
+`ARCHITECTURE_MAP.md` gains the module's row, as `tools/archmap.py` writes it.
+'''
+what_it_does_not_do = '''
+- it keeps no turn in the database and adds no migration; no process reads another process's turn;
+- it does not change `_CLAIM_SQL`, which reports are emergency-worded, the admission cap or the burst throttle;
+- it changes no reply, notice or other word a member reads.
+'''
+what_does_not_change = "No reply, notice or other word a member reads changes, and no migration, setting, sealed file or contract digest moves."
+checker_moves = '''
+- `packages/spine/tests/test_damper.py`, `DamperTest.setUp`: each test starts with `damper._CLAIM_TURN.clear()`.
+- `packages/spine/tests/test_damper.py`, `test_same_priority_drains_oldest_first`: the EARLIER row is aged half of `damper.CLAIM_AGE_BOUND_SECONDS` where it was aged one hour, and one assertion is added before that update, that the bound is at least two seconds. The test's own assertion and its message are unchanged.
+- `packages/spine/tests/test_claim_share.py`: a new module, six witnesses.
+'''
+merge_note = "The register entry is appended to the register whole and numbered by the engine; the architecture map is regenerated by `tools/archmap.py`."
+revert = "one reviewed reversal pull request takes back the code: `packages/spine/intake/damper.py`'s overdue statement, turn and bound, `packages/spine/tests/test_claim_share.py` and the two edits to `packages/spine/tests/test_damper.py` return together, and `ARCHITECTURE_MAP.md` with them, regenerated by `tools/archmap.py`; the register entry and every append-only line stay"
