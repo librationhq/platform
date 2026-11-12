@@ -21,7 +21,7 @@
 [unit]
 id = "RA-1"
 title = "on each beat a standing notice's audience is compared by identity with the audience its approval bound, and a change beyond the guard parks one task for a named human while nothing is applied or sent"
-branch = "claude/ra-1-recut-7378"
+branch = "claude/ra-1-recut-7392"
 tip = "self"
 base = "c6663adb0052e9f73a803e6d7faa188678e1d136"
 rulings = "164 175 178 71 241"
@@ -79,7 +79,7 @@ what = "the screen over its prose and messages"
 [records]
 door_tag = "RA-1"
 globs = ["exchange/session-2026-10-11-claude/*-RA-1-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-RA-1-recut-r2-7378-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-RA-1-recut-r3-7392-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-RA-1-precheck-6460.md", sha256 = "bb0ced152daee01217c4b9702669fac65fadb70d8a60107c409e617ff26894b7", last = "REFUSED"},
   {path = "exchange/session-2026-10-11-claude/M-RA-1-r3-6489-report.md", sha256 = "38b4c2a7ad53bdc4e1aade6cf29280e47d4bfc11e760bdf84d8ba2e305d728e5"},
@@ -98,6 +98,7 @@ not_carried = [
   {path = "exchange/session-2026-10-11-claude/DOOR-RA-1-bypass-r2-6483.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back for now"},
   {path = "exchange/session-2026-10-11-claude/DOOR-RA-1-precheck-r3-6492.md", why = "the person-data guard refuses a string in its bytes, so the hand keeps it back for now"},
   {path = "exchange/session-2026-10-11-claude/DOOR-RA-1-bypass-r3-6496.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/M-RA-1-recut-r2-7378-report.md", why = "it writes a path in the system's temporary folder, so the hand keeps it back for now"},
 ]
 
 [substance]
