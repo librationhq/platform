@@ -1,0 +1,73 @@
+# The manifest of BANNER-WRAP, a change to the landing engine (tools/landing, ruling 278).
+#
+# It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
+# the head of [unit].branch on origin, which the engine checks by ls-remote.
+
+[unit]
+id = "BANNER-WRAP"
+title = "the banner names a carried refused report's quoted heading that holds a token wider than its wrap in fixed words, the landing message quotes that heading, and the writer's guards read it whole"
+branch = "claude/banner-wrap-8198"
+tip = "self"
+base = "c6663adb0052e9f73a803e6d7faa188678e1d136"
+rulings = "64 278 286"
+
+[deps]
+
+[merge]
+mechanics = "merge"
+
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+clean_ok = true
+
+[basis]
+kind = "founder"
+date = "2026-09-24"
+ruling = 64
+cite = "exchange/RULINGS_2026-09-24.md:78"
+statement = "the hand may alter one of its own instruments once a door other than the alteration's maker has set the old checks on those bytes beside the new ones and found no check weakened and none bypassed; the register of checker changes records the alteration, it can be undone, and the founder later sees it among what he reviews"
+session = "https://claude.ai/code/session_01BemyGLTurcBMVsMK6kagpj"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "how a change to one of the hand's instruments reaches the repository"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 7
+opening = "**278 — "
+what = "the landing engine itself, whose banner writer this unit changes"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 31
+opening = "**286 — "
+what = "the register entry's number, generated when the unit is merged"
+
+[records]
+door_tag = "BANNER-WRAP"
+globs = ["exchange/session-2026-10-11-claude/*-BANNER-WRAP-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-BANNER-WRAP-8198-report.md", sha256 = "at-dry" }
+lane = [
+]
+not_carried = [
+]
+
+[substance]
+what_it_is = '''
+The banner retells each carried report that ends REFUSED, quoting the headings the engine reads from it. Where such a heading holds a token wider than the banner's lines, the banner names it in fixed words instead, a heading with a token wider than this banner's lines, quoted in the landing message; the landing message's doors list quotes it as it quotes every carried report's headings, and every written banner line stays within the wrap.
+The writer's at-sign test, person-data guard and account-name guard read each heading the banner names this way, whole, beside the wrapped banner, so such a heading meets the same three guards as a heading the banner quotes.
+'''
+what_it_does_not_do = '''
+- the hand's words take no new form: a token wider than the wrap in the title or in a substance field refuses as before, and so does a carried report's file name;
+- it splits no token, and it changes no generated text but the banner's retelling of such a heading.
+'''
+checker_moves = '''
+- the one checker this unit edits is the engine's own test module, packages/spine/tests/test_landing_engine.py: it gains the witnesses of this change and their helpers, and it loses no test, changes no existing test and marks none to skip;
+- the register of checker changes takes this unit's single entry at its end, after every earlier line, and its heading holds a provisional number, kept as written, while the landing note the merge appends after the entry numbers it.
+'''
+revert = "a reviewed reversal pull request takes back the code: it restores the base's tools/landing/texts.py and tools/landing/write.py, removes the new witnesses with their helpers, and restores the catalogue map's rows, all together; the register entry, its landing note and every append-only line stay, with a later dated entry pointing back to that entry"
