@@ -3513,3 +3513,15 @@ The apply harness printed:
 - **Digest:** the next digest after the landing.
 
 *Landing note, generated at landing (ruling 286): the unit's entry, from the heading "42 (provisional; the landing note numbers it) · 2026-11-03" to this note, lands as entry 55.*
+
+## 56 (provisional; the landing note numbers it) · 2026-11-12 — two edits to `test_damper.py` keep its claim-order witnesses reading `_CLAIM_SQL` beside the overflow claim's per-process turn (fd1-d04-alternation; stream C; rulings 64, 89, 212 and 286)
+
+*Carried by stream C at landing. The entry number is provisional until the landing note numbers it. Where a commit is meant below, it is the squash commit that lands this unit. What this entry says has or has not run, or is or is not landed, it says as of this entry's writing.*
+
+- **What changed:**
+  - `packages/spine/tests/test_damper.py`, `DamperTest.setUp`: each test starts with the claim's turn cleared (`damper._CLAIM_TURN.clear()`). The turn lives in the process's memory, so a turn one test left would choose the next test's first claim statement.
+  - `packages/spine/tests/test_damper.py`, `test_same_priority_drains_oldest_first`: its input changes. The EARLIER row is aged half of `damper.CLAIM_AGE_BOUND_SECONDS` where it was aged one hour, and one assertion is added before that update: the bound is at least 2 seconds. Aged one hour, the row is older than the bound, the overdue statement claims it whatever `_CLAIM_SQL` orders, and the test no longer reads `_CLAIM_SQL`'s oldest-first order. The test's own assertion and its message are unchanged.
+- **Why:** the unit adds a second claim statement, which takes the oldest overdue row on every other claim of a tenant and channel; these two edits keep the module's existing witnesses reading what they read before.
+- **No check is removed.** No assertion of the module is removed, weakened or skipped; one is added. No sealed file moves.
+- **Revert:** this unit is unlanded. After landing, one reviewed reversal pull request, reconciled against then-current main, takes back the code: `packages/spine/intake/damper.py`'s overdue statement, turn and bound, `packages/spine/tests/test_claim_share.py`, the two edits to `packages/spine/tests/test_damper.py` and `ARCHITECTURE_MAP.md` return together. It keeps this entry, its landing note and every append-only line, and a later dated entry points back here. No revert has been run.
+- **Digest:** the next digest after the landing.
