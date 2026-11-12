@@ -68,6 +68,12 @@ what = "the timed floors run on the pinned small box"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-09-30.md"
+line = 468
+opening = "**Ruling 200 — "
+what = "how the floors' lists reach the build"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
 line = 15
 opening = "## 123 · "
 what = "the stranger-source contract"
@@ -77,6 +83,12 @@ file = "exchange/RULINGS_2026-10-11.md"
 line = 5
 opening = "**Ruling 235 — "
 what = "the maker writes the register entry and the contract's new digest on the unit's branch"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 29
+opening = "**Ruling 241 — "
+what = "what the public records may carry of the founder's words"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-10-14.md"
