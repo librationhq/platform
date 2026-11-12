@@ -1373,7 +1373,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0132_the_appeal_count_has_an_index.sql` | 0 | 0 | 0 | 0 | 0 |
 | `0133_native_refusal_reaches_triage.sql` | 0 | 0 | 0 | 0 | 0 |
 | `0134_a_page_reaches_the_named_seat.sql` | 2 | 1 | 15 | 2 | 0 |
-| `0136_nobody_answers_the_backup_then_the_manual_path.sql` | 2 | 1 | 17 | 2 | 0 |
+| `0135_nobody_answers_the_backup_then_the_manual_path.sql` | 2 | 1 | 17 | 2 | 0 |
 | **Total** | **69** | **99** | **266** | **68** | **52** |
 
 ## 3 · The state model — `packages/spine/statespec/`

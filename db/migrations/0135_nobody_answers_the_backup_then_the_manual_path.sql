@@ -1,4 +1,4 @@
--- 0136_nobody_answers_the_backup_then_the_manual_path.sql — PG-2: when nobody
+-- 0135_nobody_answers_the_backup_then_the_manual_path.sql — PG-2: when nobody
 -- answers a page by its deadline, the roster's named backup is paged over the
 -- same SMS seam, and when no backup is named, or the backup does not answer
 -- by its own deadline, the campus's manual path is asked for and a witnessed
@@ -261,6 +261,6 @@ CREATE POLICY tenant_isolation ON spine.page_manual_fallbacks
     WITH CHECK (tenant_id = spine.current_tenant());
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
-VALUES ('0136', '(computed by the apply harness at apply time)');
+VALUES ('0135', '(computed by the apply harness at apply time)');
 
 COMMIT;

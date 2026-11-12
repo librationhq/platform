@@ -1476,7 +1476,7 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # PG-2 restates card_scope with the human word and the typed send-policy
     # allowlist with the provisional backup clock. Re-witnessed by
     # probe_page_escalation_word in db/apply_harness.py. Number provisional.
-    "0136": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
+    "0135": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
@@ -1964,7 +1964,7 @@ class TestMigrationCorpus(unittest.TestCase):
         the roster's insert-only trigger (`oncall_roster_insert_only`), and
         two RLS tables (`spine.oncall_roster`, `spine.page_delivery_attempts`).
 
-        PG-2's provisional 0136 adds one ALWAYS trigger and two RLS tables:
+        PG-2's provisional 0135 adds one ALWAYS trigger and two RLS tables:
         the manual record is insert-only; escalation and manual records are
         tenant scoped. The local corpus therefore carries 114 and 68.
         """

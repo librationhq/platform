@@ -3532,3 +3532,13 @@ The apply harness printed:
 - On the integrated `ee6dc59` base, the complete `test_page_delivery` module passed 72 tests on Python 3.12 and 3.14; complete `test_console_dispatch` plus `test_page_delivery_journeys` passed 28 on each. Dispatch's 32 web tests and `tsc -b && vite build` passed. Both page-delivery test children exited zero, but the 3.14 driver's immediate port postflight refused after its container had gone; a later independent observation found the port free. The original driver failure is retained, with no established cause. The later four-leg UI/companion batch ended with zero exits, unchanged source pins and clean owned-resource postflight.
 - A separate source reader found that the manual-path button claimed a completed outcome before submission. Its draft accountability line now names the acting seat without asserting completion; the reader confirmed that narrow cure. No member words were seated. The tested product/test/UI bytes are unchanged by this dated register addition.
 - These are targeted draft results, not a full migration, oracle or final unit verdict. The provisional migration gap, actual-main reconciliation, remaining schema/worker checks and final independent readings remain owed. The earlier refusal history and policy question remain open; this unit is not READY or landed.
+
+
+**Migration reconciliation, 2026-11-12:** F-2's unlanded migration is now
+`0135_nobody_answers_the_backup_then_the_manual_path.sql`, contiguous after
+this candidate base's0134. Only its filename/header/self-record and the matching
+lint key, provisional-settings pointer and generated map change; SQL behavior
+and the draft policy are unchanged. The earlier0136 references above remain
+historical. This local number is not reserved on future main. The previous
+behavioral results remain tied to their exact inputs; final-corpus migration,
+template and full-apply evidence is still required.
