@@ -16,6 +16,82 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-11-12 · THE LANDING ENGINE'S GATE VERB POLLS THE CHECK-RUN NAMES
+> THE BASE'S WORKFLOWS GIVE AND, AFTER THEM, EVERY OTHER NAME THE LANDING'S
+> OWN WORKFLOWS GIVE AT THE COMMIT LAND.SH MADE (GATE-POLL-UNION).** WHAT IT
+> IS, IN THE HAND'S WORDS. The gate verb polls, on the commit land.sh made,
+> the check-run names the base's workflow files give at the base commit, as
+> that list stands, and after them every other name the landing's own workflow
+> files give at the commit land.sh made. Every run of every name polled must
+> read completed and success, and a name with no run refuses, so a
+> pull-request job the landing adds is polled under its name, a job it renames
+> under its new name and its old, and a job it drops is still polled. A
+> landing that moves no workflow file is polled on exactly the base's list.
+> WHAT IT DOES NOT DO, IN THE HAND'S WORDS. It edits no file under .github/,
+> scripts/land.sh, neither oracle file and no other module of tools/landing;
+> the names on both sides come from the same line reader, unchanged, so a job
+> it gives no name, on either side, is not polled; the pull request's head
+> binding, the listing of every attempt, the poll's interval and timeout and
+> the printed lines' form read as before. THE CHECKER MOVES, IN THE HAND'S
+> WORDS. The one checker this unit edits is the engine's own test module,
+> packages/spine/tests/test_landing_engine.py: it gains the poll's witnesses,
+> two helpers and a rename variant of its gated fixture, one existing gate
+> test's stubbed runs and assertion follow the added job it now polls, and it
+> loses no test and marks none to skip; the register of checker changes takes
+> this unit's single entry at its end, after every earlier line, and its
+> heading holds a provisional number, kept as written, while the landing note
+> the merge appends after the entry numbers it. THE NUMBERS. The branch
+> `claude/gate-poll-union-8179` at `ee997c888` is 3 commits over `a7da1b34d`:
+> five files, +175 −9. The register entry the branch heads "55 (provisional;
+> the landing note numbers it) · 2026-11-11" lands as entry 56, the next
+> number in main's register at this base (ruling 286), after the provisional
+> entries main reads in landing order as 32 (HARDENER-1 #327), 33
+> (AC-10 #332), 34 (STAGING-1 #334), 35 (MB-1 #336), 36 (#339), 37
+> (LANDING-ENGINE #345), 38 (LIVING-LOOP-CLOCK #346), 39
+> (K1-NATIVE-REFUSAL #347), 40 (LANDING-FOLLOWUP-1 #348), 41
+> (EM-1-J6 #354), 42 (WEB-CURE #358), 43 (LANDING-FOLLOWUP-2 #359), 44
+> (FD1-RECUT #366), 45 (GS1-EM2 #368), 46 (LEDGER-FORM #369), 47
+> (WP0-RECUT #371), 48 (BARE-APPEAL-END #372), 49 (T3-TRAIL-LEDGER #373), 50
+> (PG-1-RECUT #374), 51 (RECORDS-PARTS #375), 52 (GO-LIVE-GATE-DOCS #377), 53
+> (PROOF-TENANT-CHECKPOINT #380), 54 (GATE-TO-CI-1 #381) and 55
+> (SUITE-SPEED #383); it adds no migration, so 0134 (PG-1-RECUT #374) stays
+> main's last; the comment-stripped ENABLE ALWAYS anchor is 113 (main's,
+> unmoved) and the ENABLE ROW LEVEL SECURITY anchor 66, each measured over the
+> merged corpus by the tree's own stripper; of the 14 files
+> `tools/stranger_sources.json` binds, it touches none (ruling 123);
+> `exchange/CHECKER_CHANGES.md` keeps every earlier line as written: the unit
+> only appends; the witnesses it adds: 4 `def test_` in module
+> `packages/spine/tests/test_landing_engine.py` (4 of the module's 153); it
+> leaves the stranger-source contract and the capability ledger as main has
+> them; it moves no sealed path. A MERGED STATE. This landing is main at its
+> base merged with `claude/gate-poll-union-8179` at `ee997c888`: 4 files at
+> the tip's blob, 0 clean merges carrying both sides' patches, and 1 resolved
+> file: `exchange/CHECKER_CHANGES.md`, main's file whole, then the unit's 11
+> lines over `a7da1b34d` whole, no line dropped; a generated landing note
+> numbers the entry. THE DOORS. 2 carried door reports read it, of the 4 door
+> reports the hand saved and this manifest names as of this commit (a report
+> written after this commit, such as the CI door's review of this pull
+> request, is not counted); of the carried, 1 ending REFUSED and 1 ending
+> SAFE; a held door report's ending is given only where it is REFUSED, the one
+> test made of its last line; `DOOR-GATE-POLL-UNION-bypass-8192.md` ends
+> REFUSED with no `**B<n>.` or `**B<n> — <words>.` heading, retold by heading
+> and last line. Door 8192, its first read,
+> `DOOR-GATE-POLL-UNION-bypass-8192.md`, which opens "8192 — DOOR (bypass
+> vantage, fresh; the unit's first doors): GATE-POLL-UNION round 1 at
+> claude/gate-poll-union-8179 dbe2cd8d5 over a7da1b34d — ruling 64(b) NO; the
+> union EXACT; door 8172's A2 class PARTLY CLOSED (the line reader's …":
+> REFUSED, and it holds no `**B<n>.` or `**B<n> — <words>.` heading for the
+> engine to quote. The signing door's report, the basis's checker, and the
+> final maker's are carried in this commit under
+> `evidence/doors/gate-poll-union-2026-11-12/` and
+> `evidence/makers/gate-poll-union-2026-11-12/`; the records lane carries 1
+> report of the 4 other reports the hand saved and this manifest names as of
+> this commit in 1 pull request after this one (ruling 279), and
+> `M-GATE-POLL-UNION-8179-report.md`, `DOOR-GATE-POLL-UNION-precheck-8185.md`
+> and `DOOR-GATE-POLL-UNION-ordinary-8191.md` are not carried. WHAT DOES NOT
+> CHANGE, IN THE HAND'S WORDS, THEN AS MEASURED. It moves no sealed path, no
+> migration, no stranger-source binding and no capability-ledger row.
+
 > **⟢ 2026-11-12 · A STANDING WORKER WHOSE DATABASE RESTARTS UNDER IT TAKES A
 > REPORT FILED AFTER THE RESTART TO A GREEN EXPORT (J4-INTERRUPTED).** WHAT IT
 > IS, IN THE HAND'S WORDS. One new test module walks a database restart under

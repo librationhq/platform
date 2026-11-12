@@ -1887,6 +1887,7 @@ class LandingEngine(unittest.TestCase):
         """A fixture landing run to its gate, made once per variant and kept (as `dried`): main holds the real
         scripts/land.sh and the stand-in oracle, and `run` has staged the landing. `plain` is the standard unit; `github`
         is the unit with one more commit that drops a shard from gates.yml, adds a workflow job and plants a key shape;
+        `rename` is the unit with one more commit that renames the checker job in gates.yml;
         `delegate` is the unit with one more commit that edits tools/landing/delegate.py to skip canon-pins and print its
         pass."""
         key = f"_gated_{variant}"
@@ -1925,6 +1926,11 @@ class LandingEngine(unittest.TestCase):
                 put(self.clone, ".github/workflows/extra.yml", "name: extra\non:\n  pull_request:\njobs:\n  extra:\n"
                                                               "    name: an added job\n")
                 put(self.clone, "notes/planted.txt", f"a key shape: {self.KEY}\n")
+            elif variant == "rename":
+                wf = (self.clone / ".github/workflows/gates.yml").read_text()
+                self.assertEqual(wf.count("name: the deterministic checker\n"), 1)
+                put(self.clone, ".github/workflows/gates.yml", wf.replace("name: the deterministic checker\n",
+                                                                          "name: the renamed checker\n"))
             else:
                 src = (self.clone / "tools/landing/delegate.py").read_text()
                 skip = "            if row == ROW:\n                print(LINE)\n                continue\n"
@@ -2096,8 +2102,8 @@ class LandingEngine(unittest.TestCase):
 
     def test_a_landing_that_moves_what_defines_cis_shard_jobs_runs_the_leg_here_and_the_scan_binds_its_hits(self):
         """The github variant moves two workflow files, so the leg runs here; its planted key shape makes the scan refuse
-        without its id and pass with it; the check-run names stay main's (the dropped shard is still polled, the added
-        job is not); a capture that holds the delegation line when the gate did not delegate refuses."""
+        without its id and pass with it; the check-run names are main's and the landing's (the dropped shard and the added
+        job are both polled); a capture that holds the delegation line when the gate did not delegate refuses."""
         from tools.landing import delegate
         rc, out = self.gate_on("github")
         self.assertEqual(rc, 1, out[-1200:])
@@ -2107,7 +2113,7 @@ class LandingEngine(unittest.TestCase):
         self.assertIn("key-shape: 1 at ['notes/planted.txt:1']", report)
         self.assertNotIn(self.KEY, report + out, "the report and the console hold no matched span")
         self.assertFalse((self.root / "out/run/land-capture-fx-1.txt").exists(), "land.sh never ran")
-        rc, out = self.gate_on("github", extra=["--accept-scan", sid])
+        rc, out = self.gate_on("github", runs=SUCCESS + "an added job|completed|success\n", extra=["--accept-scan", sid])
         self.assertEqual(rc, 0, out[-1500:])
         self.assertIn("spine-statespec: runs here, not delegated: the landing moves .github/workflows/extra.yml, "
                       ".github/workflows/gates.yml", out)
@@ -2115,7 +2121,7 @@ class LandingEngine(unittest.TestCase):
         self.assertNotIn(delegate.LINE, cap)
         self.assertIn(f"• gate: {delegate.ROW[0]:<22} $ {delegate.ROW[1]}\n  ✓ pass\n", cap)
         self.assertIn("check run: shard 2 of 2 — completed|success", out)
-        self.assertNotIn("an added job", out)
+        self.assertIn("check run: an added job — completed|success\n", out)
         rc, out = self.gate_on("github", extra=["--accept-scan", sid],
                                edit=lambda t: t.replace("== RESULT:", delegate.LINE + "\n== RESULT:"))
         self.assertEqual(rc, 1, out[-1200:])
@@ -2126,6 +2132,74 @@ class LandingEngine(unittest.TestCase):
             with self.subTest(moves=rel):
                 self.assertEqual(gate.ci_defined_moves(c, self.tree_with(st["tree"], {rel: "moved\n"})), [rel])
         self.assertEqual(gate.ci_defined_moves(c, self.tree_with(st["tree"], {"notes/other.txt": "x\n"})), [])
+
+    @staticmethod
+    def polled(out) -> list:
+        """The names the gate polled, in its order, read from its `check run: <name> — …` lines."""
+        return [ln.split("check run: ", 1)[1].rsplit(" — ", 1)[0] for ln in out.split("\n") if ln.startswith("  check run: ")]
+
+    def github_scan_id(self) -> list:
+        """`--accept-scan` with the github variant's scan id, read from a gate that refuses on its planted key."""
+        rc, out = self.gate_on("github")
+        return ["--accept-scan", re.search(r"the disclosure scan is not clean \(scan id ([0-9a-f]{16})\)", out).group(1)]
+
+    def test_a_job_the_landing_adds_is_polled_and_refuses_unless_every_run_of_it_succeeded(self):
+        """The github variant adds the pull-request job `an added job`, which main's workflows do not define: a failed or
+        a skipped run of it, or no run at all, refuses on its name; a successful one passes with its line, main's names
+        polled before it and the ruling-13 line counting all four."""
+        accept = self.github_scan_id()
+        mains = ["shard 1 of 2", "shard 2 of 2", "the deterministic checker"]
+        for row, runs, want in (("failure", SUCCESS + "an added job|completed|failure\n", 1),
+                                ("skipped", SUCCESS + "an added job|completed|skipped\n", 1),
+                                ("absent", SUCCESS, 1),
+                                ("success", SUCCESS + "an added job|completed|success\n", 0)):
+            with self.subTest(row=row):
+                rc, out = self.gate_on("github", runs=runs, extra=accept)
+                self.assertEqual(rc, want, out[-1200:])
+                self.assertIn(f"check run: an added job — {'absent' if row == 'absent' else 'completed|' + row}\n", out)
+                self.assertEqual(self.polled(out), mains + ["an added job"])
+                self.assertIn(f"RULING 13 — suite: {'GREEN' if want == 0 else 'NOT GREEN'} (4 check runs from the "
+                              "workflows", out)
+
+    def test_a_job_the_landing_drops_is_still_polled_and_refuses_as_absent(self):
+        """The github variant drops `shard 2 of 2` from its workflows; main's give it, so with no run of it the gate
+        refuses on its name, every other name succeeding."""
+        runs = SUCCESS.replace("shard 2 of 2|completed|success\n", "") + "an added job|completed|success\n"
+        rc, out = self.gate_on("github", runs=runs, extra=self.github_scan_id())
+        self.assertEqual(rc, 1, out[-1200:])
+        self.assertIn("check run: shard 2 of 2 — absent\n", out)
+        self.assertIn("REFUSE: ruling 13's three conditions do not all read as held", out)
+
+    def test_a_job_the_landing_renames_is_polled_under_its_old_name_and_its_new(self):
+        """The rename variant renames `the deterministic checker` to `the renamed checker`: with runs under the new name
+        only, the gate refuses on the old, which main's workflows give; with successful runs under both it passes with
+        both lines; a failed run under the new name refuses on it."""
+        old, new = "the deterministic checker", "the renamed checker"
+        rc, out = self.gate_on("rename", runs=SUCCESS.replace(old, new))
+        self.assertEqual(rc, 1, out[-1200:])
+        self.assertIn(f"check run: {old} — absent\n", out)
+        rc, out = self.gate_on("rename", runs=SUCCESS + f"{new}|completed|success\n")
+        self.assertEqual(rc, 0, out[-1500:])
+        self.assertIn(f"check run: {old} — completed|success\n", out)
+        self.assertIn(f"check run: {new} — completed|success\n", out)
+        rc, out = self.gate_on("rename", runs=SUCCESS + f"{new}|completed|failure\n")
+        self.assertEqual(rc, 1, out[-1200:])
+        self.assertIn(f"check run: {new} — completed|failure\n", out)
+
+    def test_a_landing_that_moves_no_workflow_polls_exactly_mains_names(self):
+        """The plain variant moves no workflow file: the gate polls the list main's workflows give, in its order, which
+        the commit land.sh made gives too; a name two jobs give is polled as main's list holds it, twice."""
+        rc, out = self.gate_on("plain")
+        self.assertEqual(rc, 0, out[-1500:])
+        mains = gate.check_run_names(self.clone, json.loads((self.root / "out/run/RUN-STAMP.json").read_text())["base"])
+        self.assertEqual(self.polled(out), mains)
+        self.assertEqual(gate.check_run_names(self.clone, "HEAD"), mains)
+        self.assertIn(f"({len(mains)} check runs from the workflows", out)
+        real = gate.check_run_names
+        with mock.patch.object(gate, "check_run_names", lambda repo, rev=None: real(repo, rev) + ["shard 1 of 2"]):
+            rc, out = self.gate_on("plain")
+        self.assertEqual(rc, 0, out[-1500:])
+        self.assertEqual(self.polled(out), mains + ["shard 1 of 2"])
 
     def tree_with(self, tree, files: dict) -> str:
         """`tree` with each file of `files` written, by a temporary index (the clone's own index untouched); a value that
