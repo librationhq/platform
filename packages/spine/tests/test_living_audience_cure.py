@@ -391,7 +391,16 @@ class DecisionTransition(_Fixture, unittest.TestCase):
         for out in results:
             self.assertEqual(out["observed"], 1,
                              "SETUP: concurrent counter oracle is not isolated")
-            self.assertEqual(out["errors"], [], "SETUP/PRODUCT: failed concurrent record")
+            # Either outcome of the record lock race: no error, or this observer
+            # yielded the lock (LockNotAvailable) and recorded and parked nothing.
+            self.assertIn(out["errors"], ([], [{"notice_id": f["notice"], "error": "LockNotAvailable"}]),
+                          "SETUP/PRODUCT: failed concurrent record")
+            if out["errors"]:
+                self.assertEqual((out["recorded"], out["parked"]), (0, 0),
+                                 "PRODUCT: a yielding observer wrote")
+            if (len(results) == 2 and out is results[1]
+                    and not any(o["recorded"] for o in results)):
+                results.append(self._observe(f))  # both yielded: a later pass records it
             self._clean(f, out)
             self._no_leak(f, out)
         second = self._seal(f, 2, "parked", 1, 0, 19, 20)
