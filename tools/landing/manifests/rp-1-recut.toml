@@ -21,7 +21,7 @@
 [unit]
 id = "RP-1"
 title = "an inbound SMS is threaded, in sealed provenance only, to this campus's SMS deliveries recently accepted to its sender's number"
-branch = "claude/rp-1-recut-7356"
+branch = "claude/rp-1-recut-7365"
 tip = "self"
 base = "645ff234817c9727cf4f17340fcbe53f467df12e"
 rulings = "64 72 89 123 144 145 209 235 286 241"
@@ -123,10 +123,11 @@ what = "the screen over its prose and messages"
 [records]
 door_tag = "RP-1"
 globs = ["exchange/session-2026-10-11-claude/*-RP-1-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-RP-1-prep-r3-7356-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-RP-1-prep-r4-7365-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-RP-1-prep-7006-report.md", sha256 = "87dbb9103ff4ca41513b2f551f913ef694b0c410a55688fd7527499c30b0e05b"},
   {path = "exchange/session-2026-10-11-claude/M-RP-1-prep-r2-7351-report.md", sha256 = "93eab4ce81248c1932e30a97ffdca81f1fd33547cc186aaf9af9ff2d7de80b32"},
+  {path = "exchange/session-2026-10-11-claude/M-RP-1-prep-r3-7356-report.md", sha256 = "a1a4cc15eba2af73464f9021aaeee4f200049baed97a715e1b7ee9721008c45a"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/INV-RP-1-design-6601-report.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back for now"},
