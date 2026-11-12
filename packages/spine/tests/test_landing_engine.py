@@ -1888,7 +1888,7 @@ class LandingEngine(unittest.TestCase):
         scripts/land.sh and the stand-in oracle, and `run` has staged the landing. `plain` is the standard unit; `github`
         is the unit with one more commit that drops a shard from gates.yml, adds a workflow job and plants a key shape;
         `delegate` is the unit with one more commit that edits tools/landing/delegate.py to skip canon-pins and print its
-        pass."""
+        pass; `pins` is the standard unit on a main that also holds `pins_main`'s install steps and pyproject."""
         key = f"_gated_{variant}"
         if not hasattr(cls, key):
             t = cls("test_the_gate_delegates_statespec_scans_and_polls_on_the_real_land_sh")
@@ -1914,10 +1914,13 @@ class LandingEngine(unittest.TestCase):
         os.chmod(self.clone / "scripts/land.sh", 0o755)
         put(self.clone, "evals/run_evals.py", STANDIN_ORACLE)
         put(self.clone, "evals/statespec_shards.py", "print('the stand-in statespec ran')\n")
+        if variant == "pins":
+            for rel, text in self.pins_main().items():
+                put(self.clone, rel, text)
         git(self.clone, "add", "-A")
         git(self.clone, "commit", "-q", "-m", "main takes the real land.sh and a stand-in oracle")
         git(self.clone, "push", "-q", str(self.root / "remote.git"), "main")
-        if variant != "plain":
+        if variant not in ("plain", "pins"):
             git(self.clone, "checkout", "-q", "-b", f"claude/fx1-{variant}", self.fx.tip)
             if variant == "github":
                 wf = (self.clone / ".github/workflows/gates.yml").read_text()
@@ -1965,12 +1968,15 @@ class LandingEngine(unittest.TestCase):
         return {**{k: v for k, v in ENV.items() if k.startswith("GIT_")}, "GH_STUB": str(state),
                 "PATH": f"{bins}{os.pathsep}{os.environ['PATH']}"}
 
-    def gate_on(self, variant, runs=SUCCESS, extra=(), head=None, edit=None, environ=None):
+    def gate_on(self, variant, runs=SUCCESS, extra=(), head=None, edit=None, environ=None, stage=None):
         """The gate verb through the driver on a fresh copy of a `gated` landing: the hold's two host reads answered, the
-        stand-in origin, the stubs, a clock that advances a minute per poll; `edit` rewrites the capture land.sh wrote."""
+        stand-in origin, the stubs, a clock that advances a minute per poll; `edit` rewrites the capture land.sh wrote;
+        `stage` ({path: text, (mode, text) or None to remove}) changes the staged landing first (`restage`)."""
         self.gated(variant)
         self.setUp(src=f"gated-{variant}")
         self.m = json.loads((self.root / "gate-manifest.json").read_text())
+        if stage:
+            self.restage(stage)
         clock = itertools.count(0, 61)
         with contextlib.ExitStack() as stack:
             for p in (self.host("/bin/zsh\n"), self.standin(),
@@ -2499,6 +2505,173 @@ class LandingEngine(unittest.TestCase):
         for rel in (quoted, "tools/landing/delegate.py"):
             with self.subTest(moves=rel):
                 self.assertEqual(gate.ci_defined_moves(c, self.tree_with(st["tree"], {rel: "moved\n"})), [rel])
+
+    # ---- a declared pin: the one workflow change the gate leaves to CI ---------------------------------------------
+    WF = ".github/workflows/gates.yml"
+    PY = "packages/spine/pyproject.toml"
+    ACTION = ".github/actions/pins/action.yml"
+    NOTES = ".github/workflows/notes.yml"
+
+    @staticmethod
+    def pin(name, version):
+        """A pin token of a workflow line, built at run time: fictional package names and versions only."""
+        return '"' + f"fixturepkg-{name}=={version}" + '"'
+
+    @classmethod
+    def pins_main(cls):
+        """The pins variant's main: the fixture's gates workflow with an install step of each shape the witnesses need,
+        a second workflow and an action file of the same shape, and a pyproject declaring the install step's pins."""
+        p = cls.pin
+        steps = ("    steps:\n      - name: Install toolchain\n        run: |\n"
+                 "          # the fixture's pins mirror its pyproject\n"
+                 f"          python -m pip install --quiet {p('a[extra]', '1.2.3')} \\\n"
+                 f"            {p('b', '2.0.0')} {p('c', '3.0.0')}\n")
+        wf = ("name: gates\non:\n  pull_request:\npermissions:\n  contents: read\njobs:\n  gates:\n"
+              "    name: shard ${{ matrix.shard }} of 2\n    if: github.event_name == 'pull_request'\n"
+              "    strategy:\n      matrix:\n        shard: [1, 2]\n    env:\n      MODE: fixture\n" + steps
+              + f"      - name: Install by folding\n        run: >\n          python -m pip install {p('f', '1.0.0')}\n"
+              + f"      - name: Install plain\n        run: python -m pip install {p('p', '1.0.0')}\n"
+              + f"      - name: Note\n        run: |\n          echo {p('n', '1.0.0')}\n"
+              + "      - name: Run\n        run: python -c pass\n"
+              + "  checker:\n    name: the deterministic checker\n    needs: gates\n")
+        action = "name: pins\njobs:\n  pins:\n" + steps
+        deps = [p("a[extra]", "1.2.3"), p("b", "2.0.0")]
+        py = ('[project]\nname = "fixture-spine"\nversion = "0.1.0"\ndependencies = [\n'
+              + "".join(f"    {d},\n" for d in deps) + "]\n\n[project.optional-dependencies]\ntest = [\n"
+              + f"    {p('c', '3.0.0')},\n]\n\n[build-system]\nrequires = [{p('s', '1.0.0')}]\n")
+        notes = "name: notes\non:\n  push:\njobs:\n  notes:\n" + steps
+        return {cls.WF: wf, cls.NOTES: notes, cls.ACTION: action, cls.PY: py}
+
+    def restage(self, files: dict) -> None:
+        """The staged landing with each of `files` written (a (mode, text) pair also sets the mode; None removes the
+        path), staged, and the run stamp's tree set to the index tree, as `run` stamps the landing it stages."""
+        for rel, val in files.items():
+            if val is None:
+                git(self.clone, "rm", "-q", rel)
+                continue
+            mode, text = val if isinstance(val, tuple) else ("100644", val)
+            (self.clone / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.clone / rel).write_bytes(text.encode("utf-8"))
+            os.chmod(self.clone / rel, 0o755 if mode == "100755" else 0o644)
+        git(self.clone, "add", "-A")
+        st_path = self.root / "out/run/RUN-STAMP.json"
+        st = json.loads(st_path.read_text())
+        st["tree"] = git(self.clone, "write-tree")
+        st_path.write_text(json.dumps(st, indent=1))
+
+    def pin_cases(self):
+        """The witnesses' tips over the pins main: (label, staged files, the paths the gate names among those it lists,
+        or None to delegate)."""
+        p, main = self.pin, self.pins_main()
+        wf, py = main[self.WF], main[self.PY]
+        b, c, d = p("b", "2.0.0"), p("c", "3.0.0"), p("d", "4.0.0")
+        line2 = f"            {b} {c}\n"
+        added = wf.replace(line2, f"            {d} {b} {c}\n")             # one token added in the install command
+        twin = py.replace(f"    {b},\n", f"    {b},\n    {d},\n")             # and its pyproject twin
+        assert added != wf and twin != py
+
+        def on_added(old, new):
+            assert old in added
+            return added.replace(old, new)
+        flags = {"--index-url": "--index-url https://example.edu/simple",
+                 "--extra-index-url": "--extra-index-url https://example.edu/simple", "-r": "-r requirements.txt",
+                 "-c": "-c constraints.txt", "-e": "-e .", "name @ url": '"fixturepkg-e @ https://example.edu/e.whl"',
+                 "file:": "file:vendor/e.whl", "git+": "git+https://example.edu/e.git"}
+        tab_line = f"            {d}\t{b} {c}\n"
+        return [
+            ("D1 a pin added, with its pyproject twin", {self.WF: added, self.PY: twin}, None),
+            ("D2 a pin changed, in both", {self.WF: wf.replace(b, p("b", "2.1.0")), self.PY: py.replace(b, p("b", "2.1.0"))}, None),
+            ("L1 a pin with no pyproject twin", {self.WF: added}, self.WF),
+            ("L2 a pyproject pin of another version", {self.WF: added, self.PY: twin.replace(d, p("d", "4.0.1"))}, self.WF),
+            ("L3 a second changed line outside the install block",
+             {self.WF: on_added("run: python -c pass", 'run: python -c "pass"'), self.PY: twin}, self.WF),
+            *((f"L4 {k}", {self.WF: on_added(old, new), self.PY: twin}, self.WF) for k, old, new in (
+                ("a job name", "of 2\n", "of two\n"),
+                ("if:", "== 'pull_request'", "!= 'pull_request'"),
+                ("needs:", "    needs: gates\n", "    needs: []\n"),
+                ("matrix", "shard: [1, 2]", "shard: [1]"),
+                ("env:", "MODE: fixture", "MODE: other"),
+                ("permissions:", "contents: read", "contents: write"),
+                ("trigger", "  pull_request:\n", "  pull_request_target:\n"))),
+            ("L5 an added workflow file", {".github/workflows/added.yml": added}, ".github/workflows/added.yml"),
+            ("L5 a removed workflow file", {self.NOTES: None}, self.NOTES),
+            ("L5 a renamed workflow file", {self.WF: None, ".github/workflows/renamed.yml": wf},
+             f"{self.WF}, .github/workflows/renamed.yml"),
+            ("L5 a mode change", {self.WF: ("100755", added), self.PY: twin}, self.WF),
+            ("L6 a carriage return", {self.WF: added.replace(f"{d} {b} {c}\n", f"{d} {b} {c}\r\n"), self.PY: twin}, self.WF),
+            ("L6 a tab", {self.WF: wf.replace(line2, tab_line), self.PY: twin}, self.WF),
+            ("L6 a changed indentation", {self.WF: on_added(f"            {d}", f"              {d}"), self.PY: twin}, self.WF),
+            ("L7 a token after a trailing backslash",
+             {self.WF: wf.replace("==1.2.3" + '" \\\n', "==1.2.3" + f'" \\ {d}\n'), self.PY: twin}, self.WF),
+            *((f"L8 {k}", {self.WF: on_added(f"{b} {c}\n", f"{b} {c} {v}\n"), self.PY: twin}, self.WF)
+              for k, v in flags.items()),
+            ("L9 a quote lookalike", {self.WF: wf.replace(line2, f"            {b} {c} “fixturepkg-d==4.0.0”\n")}, self.WF),
+            ("L10 an extras spec carrying a shell character",
+             {self.WF: wf.replace(line2, f'            {b} {c} "fixturepkg-x[a;b]==1.0.0"\n')}, self.WF),
+            ("L11 a name that normalises to another pin's",
+             {self.WF: wf.replace(line2, f'            {b} "FixturePkg_B==2.1.0" {c}\n'),
+              self.PY: py.replace(f"    {b},\n", f'    {b},\n    "FixturePkg_B==2.1.0",\n')}, self.WF),
+            ("L12 a pin only in another pyproject table",
+             {self.WF: added, self.PY: py.replace(f"[{p('s', '1.0.0')}]", f"[{p('s', '1.0.0')}, {d}]")}, self.WF),
+            ("L13 an install step in the tree and not at main",
+             {self.WF: wf.replace(f"echo {p('n', '1.0.0')}", f"python -m pip install {p('n', '1.0.0')}")}, self.WF),
+            ("L14 a plain run:", {self.WF: wf.replace(f"install {p('p', '1.0.0')}\n", f"install {p('p', '1.0.0')} {d}\n"),
+                                  self.PY: twin}, self.WF),
+            ("L14 a folded run:", {self.WF: wf.replace(f"install {p('f', '1.0.0')}\n", f"install {p('f', '1.0.0')} {d}\n"),
+                                   self.PY: twin}, self.WF),
+            ("L15 a token added to a comment line of the install block",
+             {self.WF: wf.replace("its pyproject\n", f"its pyproject {d}\n"), self.PY: twin}, self.WF),
+            ("L16 a pyproject requirement that is not an exact pin",
+             {self.WF: added, self.PY: twin.replace(f"    {d},\n", f'    {d},\n    "fixturepkg-r>=2",\n')}, self.WF),
+            ("L16 an unparsable pyproject", {self.WF: added, self.PY: twin.replace("]\n\n[project.optional", "\n\n[project.optional")},
+             self.WF),
+            ("L17 a declared pin with a delegation-defining move",
+             {self.WF: added, self.PY: twin, "evals/statespec_shards.py": "print('the stand-in statespec ran, moved')\n"},
+             "evals/statespec_shards.py"),
+            ("L18 a declared pin with another changed path under .github/",
+             {self.WF: added, self.PY: twin, self.ACTION: main[self.ACTION].replace(line2, f"            {d} {b} {c}\n")},
+             self.ACTION),
+            ("L19 a token removed with no pyproject change", {self.WF: wf.replace(line2, f"            {b}\n")}, self.WF),
+        ]
+
+    def test_a_declared_pin_leaves_the_leg_to_ci_and_the_poll_reads_mains_names(self):
+        """D1 and D2 over the pins main, through the gate verb on the real land.sh: a token added to the install command
+        with its pyproject twin, and a pin changed in both, delegate the statespec leg, the capture is delegated, and the
+        poll reads exactly main's check-run names on the commit land.sh made."""
+        from tools.landing import delegate
+        for label, files, moved in self.pin_cases()[:2]:
+            with self.subTest(label):
+                self.assertIsNone(moved)
+                rc, out = self.gate_on("pins", stage=files)
+                self.assertEqual(rc, 0, out[-1500:])
+                self.assertIn("spine-statespec: delegated to CI's shard jobs", out)
+                cap = self.capture()
+                self.assertEqual(cap.split("\n").count(delegate.LINE), 1, cap[-1500:])
+                self.assertNotIn(f"$ {delegate.ROW[1]}", cap)
+                st = json.loads((self.root / "out/run/RUN-STAMP.json").read_text())
+                self.assertEqual(git(self.clone, "rev-parse", "HEAD^{tree}"), st["tree"], "land.sh committed the staged pin")
+                names = gate.check_run_names(self.clone, st["base"])
+                self.assertEqual([ln.split("check run: ", 1)[1].rsplit(" — ", 1)[0] for ln in out.split("\n")
+                                  if ln.startswith("  check run: ")], names)
+                head = git(self.clone, "rev-parse", "HEAD")
+                polled = [ln.split("\t")[:-1] for ln in (self.root / "ghstate/polled").read_text().splitlines()]
+                self.assertTrue(polled and all(a[1].startswith(f"repos/librationhq/platform/commits/{head}/check-runs")
+                                               for a in polled), polled)
+
+    def test_a_workflow_change_beyond_a_declared_pin_runs_the_leg_here(self):
+        """Every other change over the pins main, through the gate verb on the real land.sh: the gate does not delegate,
+        names the path that keeps the leg here, and land.sh runs the statespec leg in the capture (the verdict on the
+        poll that follows is not this test's)."""
+        from tools.landing import delegate
+        for label, files, moved in self.pin_cases()[2:]:
+            with self.subTest(label):
+                _, out = self.gate_on("pins", stage=files)
+                line = re.search(r"spine-statespec: runs here, not delegated: the landing moves (.*), which define", out)
+                self.assertTrue(line, out[-1500:])
+                self.assertTrue(set(moved.split(", ")) <= set(line.group(1).split(", ")), line.group(0))
+                cap = self.capture()
+                self.assertNotIn(delegate.LINE, cap)
+                self.assertIn(f"• gate: {delegate.ROW[0]:<22} $ {delegate.ROW[1]}\n  ✓ pass\n", cap)
 
     def test_the_generated_message_states_no_oracle_verdict_of_its_own(self):
         """The generated message says only that the oracle's verdict is not its own, which holds whether the gate runs

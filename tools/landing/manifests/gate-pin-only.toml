@@ -1,0 +1,75 @@
+# The manifest of GATE-PIN-ONLY, a change to the landing engine (tools/landing, ruling 278).
+#
+# It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
+# the head of [unit].branch on origin, which the engine checks by ls-remote.
+
+[unit]
+id = "GATE-PIN-ONLY"
+title = "the landing engine's gate verb leaves the spine-statespec leg to CI's shard jobs for a landing whose only change under .github/ is a declared pin, proved by a program that reads the workflow's job, step and block from the base's copy alone"
+branch = "claude/gate-pin-only-8203"
+tip = "self"
+base = "c6663adb0052e9f73a803e6d7faa188678e1d136"
+rulings = "64 278 286"
+
+[deps]
+
+[merge]
+mechanics = "merge"
+
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+clean_ok = true
+
+[basis]
+kind = "founder"
+date = "2026-09-24"
+ruling = 64
+cite = "exchange/RULINGS_2026-09-24.md:78"
+statement = "the hand may alter one of its own instruments once a door other than the alteration's maker has set the old checks on those bytes beside the new ones and found no check weakened and none bypassed; the register of checker changes records the alteration, it can be undone, and the founder later sees it among what he reviews"
+session = "https://claude.ai/code/session_01BemyGLTurcBMVsMK6kagpj"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "how a change to one of the hand's instruments reaches the repository"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 7
+opening = "**278 — "
+what = "the landing engine itself, whose gate verb this unit changes"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 31
+opening = "**286 — "
+what = "the register entry's number, generated when the unit is merged"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-11-10.md"
+line = 56
+opening = "## 330 · "
+what = "the gate the delegated statespec leg rests on"
+
+[records]
+door_tag = "GATE-PIN-ONLY"
+globs = ["exchange/session-2026-10-11-claude/*-GATE-PIN-ONLY-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-GATE-PIN-ONLY-8203-report.md", sha256 = "at-dry" }
+
+[substance]
+what_it_is = '''
+The gate verb leaves the spine-statespec leg to CI's shard jobs for a landing whose only change under .github/ is a workflow file whose whole change is declared pins, and that moves none of evals/run_evals.py, evals/statespec_shards.py and tools/landing/delegate.py. A program admits such a file only when it is a regular, non-executable file at both ends under one name; both blobs decode as UTF-8, hold no carriage return, tab or NUL, and have as many lines; every changed line is a line of an install command it finds in the base's blob, a step's run: block scalar whose first line that is neither blank nor a comment begins python -m pip install, with that line's backslash continuations; each changed line keeps its indentation and its other words in order, with its pin tokens in one run at the same place and no backslash before the last; no two pins of the install lines share a name once each is lower-cased and each run of hyphens, underscores and dots is read as one hyphen; and the pins the file adds and removes equal exactly the exact-pin requirement strings packages/spine/pyproject.toml adds and removes in its dependencies and optional dependencies, a removal only as the old version of a name it adds. Every other change under .github/, every move of those three files, and any doubt or exception keep the leg on this host.
+'''
+what_it_does_not_do = '''
+- it edits no file under .github/, no oracle file, no sealed file and not scripts/land.sh;
+- the poll, the check-run names it reads, the disclosure scan, the delegated capture's test and the switch read as before;
+- it admits no other kind of workflow line, such as an interpreter version.
+'''
+checker_moves = '''
+- the one checker this unit edits is the engine's own test module, packages/spine/tests/test_landing_engine.py: it gains two tests, a pins variant of its gated fixture with its helpers and a stage argument of gate_on, and it loses no test, marks none to skip and changes no existing test's body;
+- the register of checker changes takes this unit's single entry at its end, after every earlier line, and its heading holds a provisional number, kept as written, while the landing note the merge appends after the entry numbers it.
+'''
+revert = "a reviewed reversal pull request takes back the code: it takes back this unit's hunks of tools/landing/gate.py, of the engine's test module and of the catalogue map's two rows, all together; the register entry, its landing note and every append-only line stay, with a later dated entry pointing back to that entry"
