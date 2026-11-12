@@ -51,8 +51,9 @@ what = "the register entry's number, generated when the unit is merged"
 [records]
 door_tag = "BANNER-WRAP"
 globs = ["exchange/session-2026-10-11-claude/*-BANNER-WRAP-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-BANNER-WRAP-8198-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-BANNER-WRAP-8213-report.md", sha256 = "at-dry" }
 lane = [
+  {path = "exchange/session-2026-10-11-claude/M-BANNER-WRAP-8198-report.md", sha256 = "a3a6d19e1b24921d81a4aba2c110cb373194ff58148c958833aa6bd811713368"},
 ]
 not_carried = [
 ]
