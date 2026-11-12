@@ -6,7 +6,10 @@ before the body, operator isolation, input refusals, the enumerated but
 unbuilt operation, and the whitespace belts against legacy.
 W44-W46 are here too: a deeply nested body answers 422 before any
 connection on any campus; the routes answer true around a press in flight;
-and every answer the API module builds carries no-store.
+and every answer the API module builds carries no-store. W49 is here too:
+around a press that holds or awaits its command, a failed first POST answers
+its twin's 200 and a GET made while a POST waits on its seat answers that
+POST's 200, never 503 not done and never 404.
 """
 import json
 import os
@@ -499,6 +502,90 @@ class OwnedRoutes(OwnedDb):
                                  answer.text)
                 self.assertEqual(answer.headers.get("cache-control"),
                                  "no-store")
+
+    def test_routes_answer_true_around_a_press_that_holds_or_awaits_its_command(self):  # noqa: E501
+        """W49: through the real app. (a) A first POST claims and its writer
+        waits past `oc.LOCK_TIMEOUT` on a card a side holds, while a second
+        POST of the same body waits for the command; the side releases
+        once the second POST's own writer waits on the card: both answer
+        200 with one body, never 503 not done, and a GET after answers it.
+        (b) A POST waits on its seat row, which a side holds, and a GET of
+        its command id is made meanwhile: the GET answers 200 with the
+        POST's body, never 404. Each answer carries no-store; one row and
+        one seal each."""
+        from packages.spine.tests.test_owned_commands import (
+            _join, _release, _started, _until)
+        path = "/api/console/commands/ratify"
+        avery = self.ops["ops-avery"].operator_id
+        for arm, lock_sql, params in (
+                ("a", "SELECT 1 FROM spine.cards WHERE tenant_id = %s AND "
+                 "card_id = %s FOR UPDATE", "card"),
+                ("b", "SELECT 1 FROM spine.operators WHERE tenant_id = %s "
+                 "AND operator_id = %s FOR UPDATE", "seat")):
+            with self.subTest(arm=arm):
+                body = self.scenario("ratify")
+                raw = json.dumps(body).encode()
+                read = f"/api/console/commands/{body['command_id']}"
+                clients = [self.client() for _ in range(3)]
+                watch = psycopg.connect(db_util.DSN, autocommit=True)
+                side = psycopg.connect(db_util.DSN, autocommit=True)
+                side.execute("BEGIN")
+                side.execute(lock_sql, (TENANT, body["card_id"] if
+                                        params == "card" else avery))
+                threads = []
+                try:
+                    t1, first = _started(
+                        lambda: clients[0].post(path, content=raw))
+                    threads.append(t1)
+                    if arm == "a":
+                        _until(watch, "SELECT pid FROM pg_locks WHERE "
+                               "locktype IN ('transactionid', 'tuple') AND "
+                               "NOT granted")
+                        t2, second = _started(
+                            lambda: clients[1].post(path, content=raw))
+                        threads.append(t2)
+                        (p2,) = _until(
+                            watch, "SELECT pid FROM pg_locks WHERE locktype "
+                            "= 'advisory' AND mode = 'ExclusiveLock' AND NOT "
+                            "granted")
+                        _until(watch, "SELECT pid FROM pg_locks WHERE pid = "
+                               "%s AND locktype <> 'advisory' AND NOT "
+                               "granted", (p2,))
+                    else:
+                        _until(watch, "SELECT pid FROM pg_stat_activity "
+                               "WHERE wait_event_type = 'Lock' AND query "
+                               "LIKE %s", ("%FOR SHARE OF o%",))
+                        t2, second = _started(lambda: clients[1].get(read))
+                        threads.append(t2)
+                        _until(watch, "SELECT pid FROM pg_locks WHERE "
+                               "locktype = 'advisory' AND mode = 'ShareLock' "
+                               "AND NOT granted", unless=t2)
+                    side.execute("ROLLBACK")
+                    _join(self, t1, t2)
+                finally:
+                    _release(side)
+                    for thread in threads:
+                        thread.join(30)
+                    watch.close()
+                r1, r2 = first.get("value"), second.get("value")
+                after = clients[2].get(read)
+                self.assertIsNotNone(r1, first)
+                self.assertIsNotNone(r2, second)
+                for answer in (r1, r2, after):
+                    self.assertEqual(answer.headers.get("cache-control"),
+                                     "no-store")
+                self.assertEqual(r1.status_code, 200, r1.text)
+                self.assertEqual(r1.json()["state"], "done")
+                self.assertEqual((r2.status_code, r2.json()),
+                                 (200, r1.json()))
+                self.assertEqual((after.status_code, after.json()),
+                                 (200, r1.json()))
+                self.assertEqual(
+                    len(self.commands(command_id=body["command_id"])), 1)
+                literals = [x[0] for x in self.staged(body["card_id"])]
+                self.assertEqual((literals.count("claim.ratified"),
+                                  literals.count("claim.reratified")),
+                                 (1, 0), literals)
 
 
 if __name__ == "__main__":

@@ -849,7 +849,7 @@ The owned command path's core. `parse`, `submit` and `outcome` serve the two
 - `class HandoffCommand` — —
 - `class InvalidInput` — 422 "Invalid command input." (root ruling F2).
 - `class NotCampusCommand` — —
-- `class NotDone` — 503: not done, and nothing changed; this press knows it.
+- `class NotDone` — 503: not done; nothing is stored and no press of the id awaits its lock.
 - `class NoticeResolveCommand` — —
 - `class Operation` — —
 - `class Outcome` — —
