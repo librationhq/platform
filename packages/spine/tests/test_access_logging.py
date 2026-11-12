@@ -448,8 +448,9 @@ class AccessLogging(unittest.TestCase):
             cur.execute("SELECT set_config('app.tenant_id',%s,false)", (TX,))
         self.assertEqual(fold_staging(conn, tenant_id=TX),
                          {"sealed": 2, "quarantined": 0})
-        checkpoint_card(conn, tenant_id=TX, card_id=card,
-                        sign=local_tsa_signer(self.tsa_dir))
+        # the beat's own chain organ: the card's anchor, then the tenant's
+        from packages.spine.worker import _seal
+        _seal(conn, tenant_id=TX, sign=local_tsa_signer(self.tsa_dir))
         r = self.client.get(f"/api/console/cards/{card}/export")
         self.assertEqual(r.status_code, 200, r.text)
         bundle = r.json()
