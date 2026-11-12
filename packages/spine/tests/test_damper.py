@@ -83,6 +83,10 @@ class DamperTest(unittest.TestCase):
                     cur.execute("DELETE FROM spine.cards WHERE tenant_id=%s", (tenant,))
             finally:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T,))
+        # 2026-11-02 (FD-1's D-04): the claim's turn lives in this
+        # process's memory, so a turn one test left would pick the next
+        # test's first claim statement. Each test starts with none.
+        damper._CLAIM_TURN.clear()
 
     def _q(self, sql, *params):
         with self.conn.cursor() as cur:
@@ -195,11 +199,22 @@ class DamperTest(unittest.TestCase):
         # exactly what makes this a witness rather than a formality.
         self._submit("The LATER queued report.")
         self._submit("The EARLIER queued report.")
+        # 2026-11-02 (FD-1's D-04): the older row stays YOUNGER than the
+        # claim's age bound. Aged an hour it was overdue, the overdue
+        # statement took it whatever `_CLAIM_SQL` ordered, and this witness
+        # of `_CLAIM_SQL`'s oldest-first half went blind. Half the bound
+        # keeps it older than LATER and not yet overdue.
+        self.assertGreaterEqual(
+            damper.CLAIM_AGE_BOUND_SECONDS, 2,
+            "the bound leaves no room for an older row that is not yet "
+            "overdue; this witness of _CLAIM_SQL's oldest-first half would "
+            "go blind")
         with self.conn.cursor() as cur:
             cur.execute(
                 "UPDATE spine.intake_overflow SET enqueued_at = "
-                "enqueued_at - interval '1 hour' "
-                "WHERE payload->>'content_text' LIKE %s", ("%EARLIER%",))
+                "enqueued_at - make_interval(secs => %s) "
+                "WHERE payload->>'content_text' LIKE %s",
+                (damper.CLAIM_AGE_BOUND_SECONDS // 2, "%EARLIER%"))
             cur.execute("SET enable_indexscan = off; "
                         "SET enable_bitmapscan = off; "
                         "SET enable_indexonlyscan = off")
