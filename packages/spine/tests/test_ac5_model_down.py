@@ -55,7 +55,7 @@ verdict is computed, printed, and not asserted.
 needs a git checkout, because the record's code SHA is read with
 `git rev-parse HEAD`; in a tree with no HEAD it fails with a plain message
 saying so. *And when AC5-FLOOR-1 lands* and mechanism 1 is cured, the reason
-above no longer fits the floor's maximum: the smoke then begins asserting it.
+above no longer fits the floor's maximum.
 No code changes for that now.
 """
 import atexit

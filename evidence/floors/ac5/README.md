@@ -36,14 +36,7 @@ not queue in the same way; that pace was not measured.
 
 *Where the instrument's words come from (door 5089 A2, 2026-10-12):* the
 instrument's docstring cites the founder lane through
-`exchange/FLOOR-ENUMERATIONS.md`. That file belongs to the hand and can
-land only once the founder adopts it; until he adopts or strikes it, it
-stays with the hand. This is how the hand reads ruling 257. This paragraph
-formerly pointed to `exchange/RULINGS_2026-10-11.md` for that ruling, yet
-main's copy of that file opens no ruling 257; main names the ruling beside
-this file in its record (`exchange/RULINGS_2026-10-14.md:45`). So this unit
-lands after that file; should the founder strike it, the lane words the
-instrument cites would have no basis.
+`exchange/FLOOR-ENUMERATIONS.md`.
 
 *The record does not stand alone (door 5089 A1, 2026-10-12).* Five
 departures from the floor as written are disclosed in the instrument's
@@ -89,8 +82,7 @@ code, configuration and seed that produced its rows.
 | `ac5-full-20261011T191605.submissions.jsonl` | 360,224 | `870e32f782c89082b89621488d2b2a5fa314f6a170a75c638761c3680fbfd0a9` | `fb632aefbba44bf2d9f3db724a00fd713afc69c6` |
 
 Both blobs stand unchanged at `74144a0c5` (`claude/ac5-model-down-recut-6453`)
-and at `ffa1b9009` (`claude/ac5-model-down-5025`), and in this branch's own
-history up to the commit that removes them. The tool's inversion grade line
+and at `ffa1b9009` (`claude/ac5-model-down-5025`). The tool's inversion grade line
 is re-worded in the same cure, so the next record it writes no longer
 carries that phrase; a fresh full campaign on a quiet host is a separate
 unit. The paragraphs above that describe the 2026-10-11 run describe these
