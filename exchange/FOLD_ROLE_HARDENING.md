@@ -62,11 +62,15 @@ non-bypass Fold role, but still violates the required posture. The function
 body and the events CHECK binding are also attested. Socket admission checks
 its relevant source, privilege and isolation dependencies.
 
-Acceptance must show both artifact literals sealing through the actual Fold,
-missing or wrong-tenant evidence refusing, and direct snapshot reads denied.
-The broader unit checks must cover the same final source. Earlier focused
-results and the first successful restore predate this correction and do not
-establish it.
+The final database source passed the full migration apply and a same-cluster
+restore rehearsal. The focused Python 3.12 run witnessed both artifact literals
+sealing through the actual Fold, missing or wrong-tenant evidence refusing,
+and direct snapshot reads denied. That run completed 79 tests with one stale
+error-message assertion: the newer exact ACL guard refused a forbidden tenant
+column grant before the older helper-specific guard. The assertion now names
+the observed guard and column, retaining the SQLSTATE and catalog checks.
+The corrected source still requires the broader affected-module runs on both
+Python versions and independent final review; the focused run is not GREEN.
 
 ## Additive correction to contract 4650
 

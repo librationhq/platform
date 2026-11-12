@@ -872,7 +872,8 @@ class FoldRoleBoundary(unittest.TestCase):
              "spine_guard.lock_handoff_tenants(uuid) TO spine_app "
              "WITH GRANT OPTION", "role/privilege"),
             ("tenant column read", "GRANT SELECT(synthetic) ON "
-             "spine.tenants TO spine_handoff_lock", "tenant column"),
+             "spine.tenants TO spine_handoff_lock",
+             "protected column ACL drift: spine.tenants.synthetic"),
         ):
             with self.subTest(name=name):
                 assert_guard_census(self.conn)

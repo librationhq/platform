@@ -3608,3 +3608,15 @@ work. Current fullapply, restore and the83-module affected selection on both
 Python versions remain owed. This push preserves a reviewable candidate, not
 READY or integration. Role-administrator powers, including unenumerated inbound
 membership delegation, remain above this unit's stated threat boundary.
+
+*Verification correction, 2026-11-12:* full apply R6 passed all136 migrations
+and the harness's behavioral probes. RestoreR5 passed the protected-catalog
+reconstruction and negative controls in the same local cluster, with global
+roles retained. Root verified137 and138 respective post-run source hashes and
+owned-resource cleanup. The focused Python3.12 run completed79 tests with one
+failure: the forbidden tenant-column grant was correctly refused by the new
+exact ACL guard, while its assertion expected the later helper guard's older
+message. Only that expected message is corrected; SQLSTATE42501, guard identity,
+the attempted grant and pre/post catalog census remain. The original RED stays
+in the evidence. Both83-module affected runs and final independent SAFE readings
+remain pending; this correction claims neither READY nor a landing.
