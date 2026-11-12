@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**103 modules · 533 public symbols**
+**104 modules · 538 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -713,6 +713,15 @@ Who holds a role on a campus: the one reader of `spine.operator_roles`.
 - `def resolve` — Resolve ownership, or refuse with the path so far.
 - `def routing_edge_types` — The edge types routing may traverse, DERIVED from the ratified
 
+### `packages/spine/runtime_identity.py`
+
+Admission for the tenant-bound application credential at every socket open.
+
+- `class AppConnectionRefused` — The configured socket did not authenticate as the bounded app role.
+- `def attest_app_connection` — Check the authenticated principal, tenant and effective write rights.
+- `def attest_narrowed_rights` — Require the complete effective SELECT/INSERT/UPDATE sets for 0136.
+- `def open_app_connection` — Return an admitted autocommit app connection, closing on any refusal.
+
 ### `packages/spine/statespec/__init__.py`
 
 —
@@ -1002,6 +1011,7 @@ The campus window's CLOCK — the seam `window_at` waited for.
 
 THE HEARTBEAT — one process, one campus, the loop driving ITSELF.
 
+- `class FoldConnectionRefused` — The chain has no authenticated, tenant-bound fold authority.
 - `def assemble_signer` — `(sign, None)` or `(None, the-honest-reason)` — the TSA seam (D-8:
 - `def assemble_understanding` — The mind, or `None` and the reason — founder ruling C3-1a, THE THIRD
 - `def beat` — ONE beat. Returns what moved, per organ, plus what refused.
@@ -1049,13 +1059,15 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**180 files** (`*.py` directly under the directory; 171 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**185 files** (`*.py` directly under the directory; 174 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
+- `app_role_fixture.py`
 - `beat_watch_receiver.py`
 - `corpus_harness.py`
 - `db_util.py`
 - `delivery_receipt_model.py`
+- `fold_guard_util.py`
 - `local_tsa.py`
 - `oidc_expiry_rsa.py`
 - `sqltext.py`
@@ -1118,12 +1130,15 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_drain_worker.py`
 - `test_epoch_hold.py`
 - `test_fictional_register.py`
+- `test_fold_connection.py`
+- `test_fold_role_boundary.py`
 - `test_freeze.py`
 - `test_full_loop_rehearsal.py`
 - `test_gate_shards.py`
 - `test_governed_handoff.py`
 - `test_governed_handoff_races.py`
 - `test_graph_release.py`
+- `test_handoff_lock_runtime.py`
 - `test_hardener_names_its_catalogs.py`
 - `test_health_seam.py`
 - `test_human_act_actor.py`
@@ -1236,7 +1251,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Each count is `len(re.findall(REGEX, code, re.IGNORECASE))` over the file's code: the file with every `--` comment and every single-quoted literal removed by `'(?:[^']|'')*'|--[^\n]*`, left to right. The regexes: `CREATE POLICY` = `\bCREATE\s+POLICY\b`; `CREATE TRIGGER` = `\bCREATE\s+TRIGGER\b`; `CHECK (` = `\bCHECK\s*\(`; `FORCE ROW LEVEL SECURITY` = `\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b`; `GRANT` = `\bGRANT\b`.*
 
-**135 migrations**
+**136 migrations**
 
 | Migration | CREATE POLICY | CREATE TRIGGER | CHECK ( | FORCE ROW LEVEL SECURITY | GRANT |
 |---|---:|---:|---:|---:|---:|
@@ -1375,7 +1390,8 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0133_native_refusal_reaches_triage.sql` | 0 | 0 | 0 | 0 | 0 |
 | `0134_a_page_reaches_the_named_seat.sql` | 2 | 1 | 15 | 2 | 0 |
 | `0135_the_campus_seats_its_roles.sql` | 1 | 1 | 4 | 1 | 0 |
-| **Total** | **68** | **99** | **253** | **67** | **52** |
+| `0136_the_fold_holds_its_own_key.sql` | 0 | 1 | 0 | 0 | 28 |
+| **Total** | **68** | **100** | **253** | **67** | **80** |
 
 ## 3 · The state model — `packages/spine/statespec/`
 

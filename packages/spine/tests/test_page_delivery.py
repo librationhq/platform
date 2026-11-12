@@ -33,6 +33,7 @@ from packages.spine.notify.provider import (  # noqa: E402
 from packages.spine.paging import sweep_pages  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import install_app_login
 
 A = db_util.TENANT                                  # synthetic (0001 seed)
 B = "00000000-0000-4000-8000-0000000006b2"          # synthetic, minted here
@@ -156,7 +157,7 @@ class Delivery(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = A
         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
         from fastapi.testclient import TestClient
@@ -607,7 +608,7 @@ class Delivery(unittest.TestCase):
             def beat(raises):
                 page, _, _ = _breach_page(self.conn, A)
                 wire = CarrierWire(raises)
-                out = worker.beat(self.conn, tenant_id=A, adapter=wire)
+                out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=A, adapter=wire)
                 worker._log_beat(out)
                 self.assertTrue(wire.sent, "the wire was never driven")
                 self.assertEqual(_carried(json.dumps(out, default=str)), [],
@@ -974,7 +975,7 @@ class Enclosure(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = C
         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
         from fastapi.testclient import TestClient

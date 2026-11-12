@@ -3521,3 +3521,90 @@ The apply harness printed:
 - **Limits:** The application role can flip a tenant's synthetic flag before seating a shield role and flip it back; the trigger does not close that route. FOLD-ROLE-1 remains necessary before a real campus or AC-16's consumer. A zoned grant answers only for that exact node, not descendants. No real person is seated and no member-facing sentence changes. Migration 0135 and this heading are provisional on main `a7da1b34`; re-key and re-measure if another unit lands first.
 - **Landing basis and doors, pending:** the landing basis is `unattended` under the repository's ruling 13: a green oracle, a named independent checker who built none of this cut, and a basis declared in the landing commit. The external 2026-11-11 build directive authorizes this work but is not a numbered founder ruling in this tree. The current-main ordinary security report is to be saved in the hand record clone at `exchange/session-2026-11-11-codex/DOOR-F-3-security-9018.md`; the independent bypass report at `exchange/session-2026-11-11-codex/DOOR-F-3-bypass-9011.md` answers ruling 64's before/after bypass question under ruling 89. The earlier source reports by doors 9016 and 9017 remain preserved under their original identities and paths; they are not attributed to the current readers. These paths name required records, not issued verdicts: neither SAFE nor a green gate is claimed here. The generated evidence README at carry will identify the reports it actually carries.
 - **Revert path:** a reviewed reversal pull request removes `packages/spine/roles.py`, `db/fixtures/FICTIONAL_CAMPUS_REGISTRY.md` and `packages/spine/tests/test_operator_roles.py`, removes the REG-1 probe from `db/apply_harness.py`, re-measures the pins in `test_access_matrix.py`, `test_migrations.py` and `test_tenant_coherence.py` against the then-current schema, and regenerates `ARCHITECTURE_MAP.md` together. Once migration 0135 has landed, its SQL history is not deleted or edited: a new forward migration retires the table, seed and trigger. This entry, its landing note, evidence records and append-only histories remain, with a later dated correction pointing here. The reversal gets its own checks and independent review.
+
+## 56 (provisional; the landing note numbers it) · 2026-11-12 — FOLD-ROLE-1 separates app production from sealing and audits the retained handoff lock
+
+*Candidate entry by the accountable Codex owner. No independent SAFE, completed
+gate, or landing is asserted. Migration 0136 and this number remain provisional
+until integration after REG-1 on actual main.*
+
+- **What changed:** the access matrix and runtime admission require the narrowed
+  app and fold grants. Staging and sealed-store probes distinguish an app's
+  permission refusal from a keeper trigger's named refusal under a disclosed
+  privileged fixture, and exercise the fold's permitted write separately.
+  Existing API and worker fixtures use explicit fictional app/fold connections;
+  production has no owner fallback. New boundary, connection and handoff-lock
+  modules cover authenticated identities, effective privileges, wrong-database
+  pairing, connection failure/recovery, tenant classification and protected-owner
+  DDL. The migration lint enrolls the exact new DDL forms and source counts;
+  its strict SELECT-INTO scanner remains unchanged. The architecture map is
+  regenerated from the resulting tree.
+- **The definer exception:** `db/apply_harness.py` now admits only the exact,
+  source-attested `spine_guard.lock_handoff_tenants(uuid)` helper, after checking
+  the trusted catalog assertion's body, owner and configuration. Every other
+  non-system definer remains refused; a rollback-only unrelated public function
+  must still be enumerated. The helper reasserts the caller's tenant and takes
+  the existing fixed tenants SHARE lock. App receives EXECUTE, not MAINTAIN or
+  broader tenant writes. [FOLD_ROLE_HARDENING.md](FOLD_ROLE_HARDENING.md) is the
+  ARCHITECTURE section 7.2 audit and the additive correction to contract 4650's
+  returned privilege-failure scope. Historical migrations and that contract
+  remain unchanged.
+- **Before and after evidence, still bounded:** the old-base regression exposed
+  app tenant construction/classification, a false-tenant shield grant, prefolded
+  staging, direct event insertion and ordinary-owner trigger disabling. The
+  current focused helper and 37-method runtime selections passed on Python
+  3.12. The first complete boundary/static/staging selection passed 30 of 33
+  methods with three fixture errors; the ten static and seven staging methods
+  passed. Full-apply attempts and restore exposed further fixture/rearm failures
+  and remain separately recorded. These observations do not establish the
+  complete module matrix, Python 3.14, full apply, restore or unit acceptance.
+  Exact inputs, original failures and subsequent dispositions must accompany
+  the carried evidence; no pending result is a signature.
+- **Preserved questions:** named immutability guards still receive executable
+  privileged counterexamples rather than becoming accidental early-permission
+  successes. Actual ordinary table-owner disabling and binding attacks remain
+  distinct from administrator sabotage. The scoped definer control does not
+  exempt an entire namespace or owner. No test is skipped or substituted by an
+  owner-backed production connection.
+- **Limits:** the event-trigger administrator can remove the guard. Role and
+  membership DDL is outside that trigger's coverage; explicit catalog checks and
+  socket admission/reconnect detect drift, not each operation on an existing
+  socket. Same-cluster restore preserves global roles. Local PostgreSQL proves
+  neither managed RDS provisioning nor real pooler behavior. The fold's four
+  whole-table proof INSERT grants also cover future columns and require review
+  when those schemas change. Real credentials, activation and member words are
+  unchanged.
+- **Independent disposition and landing:** makers 9023 and 9026 implemented the
+  database and runtime changes; root authored the audit and evidence wrappers.
+  Maker-distinct final ordinary and bypass readings remain required. The basis
+  for an eventual landing is unattended under ruling 13, with the actual Codex
+  session declared truthfully, a green oracle and independent signature. Main's
+  engine must admit that identity before any landing step. A generated carry
+  index will identify only the reports actually carried.
+- **Revert:** a reviewed reversal reconciles runtime connection assembly,
+  infrastructure references, affected fixtures and harness checks together, and
+  regenerates the map. Once landed, migration 0136 is not edited or deleted;
+  any schema/role reversal uses a new forward migration with its own security
+  review and explicit acceptance of the privileges it changes. This entry,
+  original evidence and subsequent corrections remain. No reversal has run.
+
+*Dated verification correction, 2026-11-12: the corrected complete boundary/static/staging selection passed all 34 methods on Python 3.12. Its exact raw log and 145-input manifest remain in the unit evidence; the earlier 33-method failure is retained. Full apply, restore, the broader two-version run and final independent readings are still pending.*
+
+
+*Candidate correction before the first source push, 2026-11-12:* the final
+candidate also projects only four artifact and six revocation proof columns
+through an additive invoker-function replacement. Snapshot reads remain denied;
+function/CHECK, column grants and tenant policies are attested. The protected
+ACL census rejects third-party writers and grant delegation while preserving
+migration0018's four console-owner read columns. The terminal retains its
+trailing seal counts under `terminal.sealing`, on success and partial failure,
+without changing the earlier chain organ's report. Separate ordinary9031 and
+bypass9030 source readings found the reported routes cured; neither is SAFE.
+The earlier37 and34 GREEN results and restoreR2 precede these final corrections.
+FullapplyR5 applied136 migrations and then refused a stale harness function
+hash; that independent pin is now reconciled with the reviewed source. The next
+restore attempt was refused by the active shared-gate preflight before any DB
+work. Current fullapply, restore and the83-module affected selection on both
+Python versions remain owed. This push preserves a reviewable candidate, not
+READY or integration. Role-administrator powers, including unenumerated inbound
+membership delegation, remain above this unit's stated threat boundary.

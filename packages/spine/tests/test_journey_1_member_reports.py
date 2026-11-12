@@ -211,6 +211,7 @@ import psycopg  # noqa: E402
 from packages.spine import appeal, ride_back, worker  # noqa: E402
 from packages.spine.ride_back import DRAFT_MARK  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import install_app_login
 from packages.spine.tests import test_living_loop as living  # noqa: E402
 from packages.spine.tests.test_console_route_guard import (  # noqa: E402
     _is_gated, _resolved)
@@ -422,7 +423,7 @@ class JourneyOne(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = T1
         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
         from fastapi.testclient import TestClient
@@ -525,7 +526,7 @@ class JourneyOne(unittest.TestCase):
             taxonomy_release="issue-taxonomy/v0", window_at=WINDOW,
             health=DbProviderHealth(
                 lambda: psycopg.connect(db_util.DSN, autocommit=True)))
-        out = worker.beat(self.conn, tenant_id=T1,
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T1,
                           adapter=living.FakeWire(), understanding=mind,
                           sign=self.sign, window_at=WINDOW, now=NOW,
                           trusted_ca_pem=ca)
@@ -952,7 +953,9 @@ class JourneyOne(unittest.TestCase):
         shown("before her card is back in triage",
               page(drafted(door.DRAFTS["reopened"]), still, private))
         b6 = self._beat(ca=ca)
-        self.assertEqual(b6["terminal"],
+        self.assertEqual(b6["terminal"]["sealing"]["sealed"], 1)
+        self.assertEqual({k: v for k, v in b6["terminal"].items()
+                          if k != "sealing"},
                          {"resolved": 0, "returned": 1, "held": []})
         self.assertEqual(self._card(fire), ("triaged", "handoff_confirmed"),
                          "a reopened not-campus card with no dispatched "

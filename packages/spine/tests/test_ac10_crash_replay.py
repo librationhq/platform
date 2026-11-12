@@ -1293,7 +1293,7 @@ class AmbiguityReconciles(unittest.TestCase):
         # one seam per channel carries both providers' message lists, as
         # one real provider account would.
         lost_sms.log, lost_email.log = sms.log, email.log
-        out = worker.beat(self.conn, tenant_id=T1, adapter=lost_sms,
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T1, adapter=lost_sms,
                           email_adapter=lost_email)
         self.assertNotIn("dispatch", out["errors"], out["errors"])
         self.assertNotIn("chain", out["errors"], out["errors"])

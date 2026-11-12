@@ -43,7 +43,8 @@ class Interstitial(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        from packages.spine.tests.app_role_fixture import install_app_login
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = db_util.TENANT
         from fastapi.testclient import TestClient
         from packages.spine.api.app import app

@@ -40,6 +40,7 @@ from packages.spine.understand.health_store import (  # noqa: E402
     DbProviderHealth, health_provider)
 from packages.spine.understand.pipeline import BREAKER  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import install_app_login
 
 T1 = db_util.TENANT
 #: A business-hours moment; `calendar_window` is passed explicitly (the
@@ -94,7 +95,7 @@ class FrontSeam(unittest.TestCase):
             cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
         # the piece-2 surface, for the fires-test: the walk records into the
         # DURABLE breaker and THIS endpoint is what a member's browser reads.
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = T1
         from fastapi.testclient import TestClient
         from packages.spine.api.app import app

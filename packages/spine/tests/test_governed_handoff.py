@@ -17,6 +17,7 @@ import psycopg
 from fastapi.testclient import TestClient
 
 from packages.spine.tests import db_util
+from packages.spine.tests.app_role_fixture import install_app_login
 
 
 class GovernedHandoffProducer(unittest.TestCase):
@@ -27,7 +28,8 @@ class GovernedHandoffProducer(unittest.TestCase):
         cls.api = importlib.import_module("packages.spine.api.app")
 
     def setUp(self):
-        env = patch.dict(os.environ, SPINE_DATABASE_URL=db_util.DSN,
+        self.app_dsn = install_app_login(self)
+        env = patch.dict(os.environ, SPINE_DATABASE_URL=self.app_dsn,
                          SPINE_TENANT_ID=db_util.TENANT,
                          SPINE_SESSION_SECRET="fictional-handoff-cut-a-key")
         env.start()
@@ -134,7 +136,8 @@ def handoff_fixture(case):
     deletion, trigger disablement or inherited seed work from another class.
     Seed Meridian graph/operator are real migration seeds, not ratification SQL.
     """
-    env = patch.dict(os.environ, SPINE_DATABASE_URL=db_util.DSN,
+    case.app_dsn = install_app_login(case)
+    env = patch.dict(os.environ, SPINE_DATABASE_URL=case.app_dsn,
                      SPINE_TENANT_ID=db_util.TENANT,
                      SPINE_SESSION_SECRET='fictional-cut-b-secret')
     env.start()
@@ -430,17 +433,15 @@ class GovernedHandoffCutBProducer(unittest.TestCase):
             self.assertEqual(self.conn.info.transaction_status,psycopg.pq.TransactionStatus.INTRANS)
 
     def test_z_actual_app_role_can_commit_route_artifact_and_read_its_pending_proof(self):
-        from psycopg.conninfo import make_conninfo
-        restricted = make_conninfo(db_util.DSN, options='-c role=spine_app')
-        with patch.dict(os.environ, SPINE_DATABASE_URL=restricted):
+        with patch.dict(os.environ, SPINE_DATABASE_URL=self.app_dsn):
             body,result=self._ratify_handoff()
             read=self.client.get('/api/console/emergency-handoff/artifacts/'+result['artifact_id'])
             self.assertEqual(read.status_code,200,read.text)
             self.assertEqual(read.json()['proof_status'],'pending')
-        with psycopg.connect(restricted,autocommit=True) as observer:
+        with psycopg.connect(self.app_dsn,autocommit=True) as observer:
             observer.execute("SELECT set_config('app.tenant_id',%s,false)",(db_util.TENANT,))
-            role=observer.execute('SELECT current_user').fetchone()[0]
-            self.assertEqual(role,'spine_app')
+            identities=observer.execute('SELECT session_user,current_user').fetchone()
+            self.assertEqual(identities,('spine_app','spine_app'))
             count=observer.execute('SELECT count(*) FROM spine.emergency_handoff_artifacts WHERE tenant_id=%s AND artifact_id=%s',(db_util.TENANT,result['artifact_id'])).fetchone()[0]
             self.assertEqual(count,1)
             observer.execute("SELECT set_config('app.tenant_id',%s,false)",(str(uuid4()),))
@@ -751,7 +752,7 @@ class GovernedHandoffCutBWalking(unittest.TestCase):
         with closing(sqlite3.Connection(path)) as observer:
             self.assertEqual(observer.execute('SELECT count(*) FROM receipts').fetchone()[0], 0)
             self.assertEqual(observer.execute('SELECT count(*) FROM calls').fetchone()[0], 0)
-        result = beat(self.conn, tenant_id=db_util.TENANT, adapter=fake,
+        result = beat(self.conn, fold_conn=self.conn, tenant_id=db_util.TENANT, adapter=fake,
                       claimant='fictional-handoff-walking')
         self.assertEqual(result['errors'], {}, result)
         self.assertIn('unconfigured', result['understanding'])
@@ -1599,18 +1600,24 @@ class GovernedHandoffCutBFence(unittest.TestCase):
         with handoff_named(self,'eh_entry_authority'):self._entry(attempt,permit['permit_id'])
         self.assertEqual(self._row('emergency_handoff_attempts','attempt_id',attempt)['outcome'],None)
 
-    def test_direct_app_locks_include_absent_freeze_table_and_do_not_need_grant(self):
-        # This is actual app permission/locking shape, not the timed two-actor race.
+    def test_app_authority_locks_include_absent_freeze_and_tenant_wrapper(self):
+        # Effective app permission/locking shape, not the timed two-actor race.
+        # A separate direct-login witness covers session_user as well.
         with self.conn.transaction():
             self.conn.execute('SET LOCAL ROLE spine_app')
             self.assertEqual(self.conn.execute('SELECT current_user').fetchone()[0],'spine_app')
             for name in ['emergency_handoff_settings','send_policy','tenant_send_freeze',
-                         'releases','graph_releases','operators','tenants',
-                         'emergency_handoff_heads','emergency_handoff_revocations']:
+                         'releases','graph_releases','operators']:
+                self.conn.execute('LOCK TABLE spine.'+name+' IN SHARE MODE')
+            self.conn.execute('SELECT spine_guard.lock_handoff_tenants(%s::uuid)',
+                              (db_util.TENANT,))
+            for name in ['emergency_handoff_heads','emergency_handoff_revocations']:
                 self.conn.execute('LOCK TABLE spine.'+name+' IN SHARE MODE')
             locks=self.conn.execute("SELECT c.relname,l.mode FROM pg_locks l JOIN pg_class c ON c.oid=l.relation "
-                "WHERE l.pid=pg_backend_pid() AND l.granted AND c.relname='tenant_send_freeze'").fetchall()
+                "WHERE l.pid=pg_backend_pid() AND l.granted AND "
+                "c.relname IN ('tenant_send_freeze','tenants')").fetchall()
             self.assertIn(('tenant_send_freeze','ShareLock'),locks)
+            self.assertIn(('tenants','ShareLock'),locks)
         # Actual first-freeze INSERT contender and converse serialized outcome
         # stay in the future C concurrency schedule, with bounded lock timeout.
 
@@ -3385,7 +3392,7 @@ def cutc_counting(fake):
 
 def cutc_beat(case, adapter, claimant, **kwargs):
     from packages.spine.worker import beat
-    return beat(case.conn, tenant_id=db_util.TENANT, adapter=adapter, claimant=claimant, **kwargs)
+    return beat(case.conn, fold_conn=case.conn, tenant_id=db_util.TENANT, adapter=adapter, claimant=claimant, **kwargs)
 
 
 class GovernedHandoffCutCDiscoveryAndLadder(unittest.TestCase):
@@ -3649,10 +3656,10 @@ class GovernedHandoffCutCOrganBoundaries(unittest.TestCase):
                 status = None
                 if name == 'intrans':
                     with conn.transaction():
-                        out = beat(conn, tenant_id=db_util.TENANT, adapter=fake, claimant='fictional-cutc-w13')
+                        out = beat(conn, fold_conn=conn, tenant_id=db_util.TENANT, adapter=fake, claimant='fictional-cutc-w13')
                         status = conn.info.transaction_status
                 else:
-                    out = beat(conn, tenant_id=db_util.TENANT, adapter=fake, claimant='fictional-cutc-w13')
+                    out = beat(conn, fold_conn=conn, tenant_id=db_util.TENANT, adapter=fake, claimant='fictional-cutc-w13')
                 self.assertEqual(out['errors'].get('emergency_handoff'), expected, out)
                 if name == 'intrans':
                     self.assertEqual(status, psycopg.pq.TransactionStatus.INTRANS)

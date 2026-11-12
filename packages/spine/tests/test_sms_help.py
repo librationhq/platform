@@ -17,6 +17,7 @@ from packages.spine.api.app import SMS_HELP_REPLY, app
 from packages.spine.intake import damper
 from packages.spine.intake.worker import drain_tick
 from packages.spine.tests import db_util
+from packages.spine.tests.app_role_fixture import install_app_login
 
 
 class SmsHelp(unittest.TestCase):
@@ -24,8 +25,9 @@ class SmsHelp(unittest.TestCase):
     def setUpClass(cls):
         cls.addClassCleanup(db_util.stop_db)
         db_util.start_db()
+        cls.app_dsn = install_app_login(cls)
         cls.environment = mock.patch.dict(os.environ, {
-            "SPINE_DATABASE_URL": db_util.DSN,
+            "SPINE_DATABASE_URL": cls.app_dsn,
             "SPINE_TENANT_ID": db_util.TENANT,
         })
         cls.environment.start()

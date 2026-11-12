@@ -152,7 +152,7 @@ class VerifierEstablishes(unittest.TestCase):
         waiting = {"resolved": 0, "returned": 0, "held": []}
 
         def beat(wire=None):
-            out = worker.beat(self.conn, tenant_id=loop.T1,
+            out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=loop.T1,
                               adapter=wire or loop.FakeWire(), sign=sign,
                               trusted_ca_pem=ca, now=loop.NOW)
             self.assertEqual(out["errors"], {})

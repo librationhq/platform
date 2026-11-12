@@ -5,7 +5,7 @@
 # Spec: 1_Truth/decisions/2026-08-20-SPEC-gate-a-scaffold.md (vault abdadc5).
 # ─────────────────────────────────────────────────────────────────────────────
 #
-# NAMES ONLY — the spec's exact five (§A.2): "Secrets Manager entries NAMES
+# NAMES ONLY — the spec's original five (§A.2): "Secrets Manager entries NAMES
 # ONLY (SPINE_SESSION_SECRET · FIREWORKS_API_KEY · SPINE_DATABASE_URL ·
 # SPINE_TENANT_ID · SPINE_PAGE_BASE_URL; values by his hand, §II.3)".
 #
@@ -46,6 +46,12 @@ resource "aws_secretsmanager_secret" "database_url" {
   recovery_window_in_days = local.secret_recovery_days
 }
 
+resource "aws_secretsmanager_secret" "fold_database_url" {
+  name                    = "SPINE_FOLD_DATABASE_URL"
+  description             = "Worker-only fold connection. The founder provisions the direct spine_fold LOGIN and its secret value separately; neither API nor migration credential is a fallback."
+  recovery_window_in_days = local.secret_recovery_days
+}
+
 resource "aws_secretsmanager_secret" "tenant_id" {
   name                    = "SPINE_TENANT_ID"
   description             = "The campus id - config-class value seated beside the secrets so the env contract has one home (II.3)."
@@ -59,14 +65,16 @@ resource "aws_secretsmanager_secret" "page_base_url" {
 }
 
 locals {
-  # The one env contract, used verbatim by BOTH runtimes (App Runner and the
-  # heartbeat task definition): env-var name -> secret ARN, by resource
-  # reference only - no literal ARN exists anywhere in this tree.
-  spine_env_secrets = {
+  # Shared names are explicit; the fold authority is added only to the
+  # heartbeat's map. Values are resource references, never source text.
+  spine_api_env_secrets = {
     SPINE_SESSION_SECRET = aws_secretsmanager_secret.session_secret.arn
     FIREWORKS_API_KEY    = aws_secretsmanager_secret.fireworks_api_key.arn
     SPINE_DATABASE_URL   = aws_secretsmanager_secret.database_url.arn
     SPINE_TENANT_ID      = aws_secretsmanager_secret.tenant_id.arn
     SPINE_PAGE_BASE_URL  = aws_secretsmanager_secret.page_base_url.arn
   }
+  spine_worker_env_secrets = merge(local.spine_api_env_secrets, {
+    SPINE_FOLD_DATABASE_URL = aws_secretsmanager_secret.fold_database_url.arn
+  })
 }

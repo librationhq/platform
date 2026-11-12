@@ -1473,6 +1473,31 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # scope is admitted. The number is provisional: the hand re-keys this
     # entry, with this block, at landing.
     "0134": ["DROP CONSTRAINT"],
+    # FOLD-ROLE-1 (0136): three NOLOGIN/non-bypass principals separate the
+    # fold, protected ownership and handoff's fixed table-lock capability.
+    # The GRANT spellings are reviewed individually in 0136's source:
+    # app four-column staging/heartbeat/mutable quarantine, fold proof
+    # writes/reads, protected-owner temporary schema CREATE while ownership
+    # is moved, and one app DELETE on the RLS-bound mutable intake_overflow.
+    # The latter is necessary for the existing claim-and-delete/poison
+    # drain and crypto-shred behavior; actual app RED is recorded in
+    # unit9004 runtime evidence and GREEN is still required. Ten ALTER
+    # FUNCTION spellings move keeper ownership to the protected non-login
+    # role and the handoff helper to an inert limited owner. Two OR REPLACE
+    # statements strengthen shield-seat serialization and preserve the
+    # 0127 handoff lock's position through the bounded audited wrapper.
+    # Transient schema CREATE and installer SET access for non-superuser
+    # ownership transfer are revoked in the same migration transaction.
+    # The wrapper's definer body/owner/ACL and role privileges are checked
+    # independently after apply and restore; an unrelated definer refuses.
+    # Named role/owner/column/guard refusals and source body hashes are
+    # re-witnessed by test_fold_role_boundary and the full apply harness.
+    # This list is ordered exactly as the comment-stripped migration text.
+    "0136": (["CREATE ROLE"] * 3 + ["GRANT"] * 15
+             + ["CREATE OR REPLACE FUNCTION"] + ["GRANT"] * 3
+             + ["ALTER FUNCTION"] * 10 + ["GRANT"] * 6
+             + ["ALTER FUNCTION", "CREATE OR REPLACE FUNCTION"]
+             + ["GRANT"] * 5),
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
@@ -1965,6 +1990,12 @@ class TestMigrationCorpus(unittest.TestCase):
         occurrences and 66 ENABLE RLS. This migration adds one
         `operator_roles_shield_enclosure` ALWAYS trigger and one RLS table,
         so the 135-file corpus carries 114 and 67. Re-measure if main moves.
+
+        **FOLD-ROLE-1 provisional 0136:** one new named
+        `tenants_synthetic_shield_guard` ALWAYS row trigger raises the
+        comment-stripped count to 115; the event trigger's `ENABLE ALWAYS`
+        spelling is different and does not enter this row-trigger count.
+        No new table or ENABLE RLS statement: 67 remains.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -2000,7 +2031,7 @@ class TestMigrationCorpus(unittest.TestCase):
         # spine.operator_roles. Re-measure on a moved main.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 114,
+                for s in stripped), 115,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")

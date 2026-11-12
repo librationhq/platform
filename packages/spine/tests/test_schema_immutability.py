@@ -526,9 +526,10 @@ class ImmutableAtRest(unittest.TestCase):
         """0131 (STAGING-1): a staged event — the fold's input and, after
         the fold, the product's read model — admits one write, the fold's
         flip of `folded` false → true, and refuses every other UPDATE,
-        every DELETE and every TRUNCATE BY NAME. Here, as the owner (this
-        connection; `test_staging_kept` drives `spine_app` and every
-        column): the class pinned by name, and each refusal driven in
+        every DELETE and every TRUNCATE BY NAME. Here, as the privileged
+        owner fixture (the separate `test_staging_kept` checks the app
+        producer refusal and the fold-role flip): the class pinned by name,
+        and each refusal driven in
         ordinary mode AND under `session_replication_role = replica`, the
         no-DDL superuser path `ENABLE ALWAYS` exists for (door F-2).
 

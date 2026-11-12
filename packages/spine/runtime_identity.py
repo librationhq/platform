@@ -1,0 +1,471 @@
+"""Admission for the tenant-bound application credential at every socket open."""
+
+import psycopg
+
+
+class AppConnectionRefused(RuntimeError):
+    """The configured socket did not authenticate as the bounded app role."""
+
+
+# Independent source pin for the one audited handoff table-lock helper.
+# Update only after the migration and catalog census freeze together.
+_HANDOFF_LOCK_BODY_MD5 = "66f09574a9edd3fa9cb28836f449be5f"
+# Reviewed additive replacement of the events artifact-shape CHECK caller.
+# Keep this independent of the database guard's mutable expected body.
+_ARTIFACT_SHAPE_BODY_MD5 = "134808868b50c1e210ae8e33b6b52196"
+
+
+# Effective checks include PUBLIC, column grants and inherited grants. The
+# selected relations are the constructor/update boundary 0136 narrows, plus
+# the fold's two column-limited inputs to the events artifact-shape check. Full
+# fold INSERT is deliberately enumerated from the relation's live columns;
+# 0136 grants those four whole-table INSERT rights to the fold role.
+_NARROWED = {
+    "spine_app": {
+        "tenants": (set(), {"last_beat_at"}),
+        "operator_roles": (None, None),
+        "event_staging": ({"tenant_id", "card_id", "literal", "payload"},
+                          set()),
+        "staging_quarantine": ({"tenant_id", "staging_row", "reason"},
+                               {"paged_at", "reconciled_at",
+                                "reconciled_by", "reconciled_reason"}),
+        "events": (set(), set()),
+        "chain_state": (set(), set()),
+        "card_merkle": (set(), set()),
+        "checkpoints": (set(), set()),
+    },
+    "spine_fold": {
+        "tenants": (set(), set()),
+        "operator_roles": (set(), set()),
+        "event_staging": (set(), {"folded"}),
+        "staging_quarantine": ({"tenant_id", "staging_row", "reason"},
+                               set()),
+        "events": (None, set()),
+        "chain_state": (None, {"head_seq", "head_hash"}),
+        "card_merkle": (None, set()),
+        "checkpoints": (None, set()),
+        "emergency_handoff_artifacts": (set(), set()),
+        "emergency_handoff_revocations": (set(), set()),
+    },
+}
+_READ_ALL = {
+    "spine_app": set(_NARROWED["spine_app"]),
+    "spine_fold": {"event_staging", "events", "chain_state",
+                   "card_merkle", "checkpoints"},
+}
+_FOLD_PROOF_READS = {
+    "emergency_handoff_artifacts": {
+        "tenant_id", "artifact_id", "artifact_sha256", "ratification_proof"},
+    "emergency_handoff_revocations": {
+        "tenant_id", "artifact_id", "request_id", "replacement_artifact_id",
+        "revoked_at", "reason"},
+}
+
+
+def attest_narrowed_rights(conn, role: str, refusal: type[RuntimeError]) -> None:
+    """Require the complete effective SELECT/INSERT/UPDATE sets for 0136.
+
+    This is an independent socket admission, not a call into the mutable
+    database guard. Any extra or missing grant refuses before work starts.
+    """
+    expected = _NARROWED[role]
+    with conn.cursor() as cur:
+        cur.execute("""
+            SELECT pg_catalog.has_schema_privilege(
+                       current_user, 'spine', 'CREATE')
+                    OR pg_catalog.has_schema_privilege(
+                       current_user, 'spine_guard', 'CREATE')
+                    OR pg_catalog.has_parameter_privilege(
+                       current_user, 'session_replication_role', 'SET')
+                    OR pg_catalog.has_parameter_privilege(
+                       current_user, 'event_triggers', 'SET')
+                    OR EXISTS (
+                        SELECT 1 FROM pg_catalog.pg_class c
+                        JOIN pg_catalog.pg_namespace n
+                          ON n.oid = c.relnamespace
+                        WHERE n.nspname = 'spine'
+                          AND c.relname = ANY(%s)
+                          AND pg_catalog.has_table_privilege(
+                              current_user, c.oid,
+                              'DELETE,TRUNCATE,TRIGGER,REFERENCES'))
+        """, (list(expected),))
+        if cur.fetchone()[0] is not False:
+            raise refusal("connection refused: privileged schema, parameter "
+                          "or table rights differ from the narrowed role")
+        # The mutable intake queue is the one lawful DELETE exception: the
+        # app's standing drain removes claimed rows, including poison and
+        # unchanneled rows. The fold login has no queue authority. All eight
+        # sealed/protected relations above still require DELETE=false.
+        cur.execute("SELECT pg_catalog.has_table_privilege("
+                    "current_user, 'spine.intake_overflow', 'DELETE')")
+        if cur.fetchone()[0] is not (role == "spine_app"):
+            raise refusal("connection refused: intake queue DELETE right "
+                          "differs from the narrowed role")
+        # The app can execute one tenant-checked helper, but cannot assume
+        # its inert owner or exercise MAINTAIN directly. The fold can do
+        # neither. Pin the helper's actual body/config/owner on each socket;
+        # the independent catalog guard also checks its exact ACL on apply
+        # and restore.
+        cur.execute("""
+            SELECT o.rolcanlogin AS owner_login,
+                   o.rolinherit AS owner_inherit,
+                   o.rolsuper AS owner_super,
+                   o.rolbypassrls AS owner_bypass,
+                   o.rolcreatedb AS owner_createdb,
+                   o.rolcreaterole AS owner_createrole,
+                   o.rolreplication AS owner_replication,
+                   pg_catalog.pg_has_role(current_user, o.oid, 'MEMBER')
+                       AS runtime_member,
+                   pg_catalog.has_table_privilege(
+                       current_user, 'spine.tenants', 'MAINTAIN')
+                       AS runtime_maintain,
+                   pg_catalog.has_function_privilege(
+                       current_user, p.oid, 'EXECUTE') AS runtime_execute,
+                   pg_catalog.has_table_privilege(
+                       o.oid, 'spine.tenants', 'MAINTAIN') AS owner_maintain,
+                   pg_catalog.has_table_privilege(
+                       o.oid, 'spine.tenants',
+                       'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,TRIGGER,REFERENCES')
+                       AS owner_table_dml,
+                   pg_catalog.has_any_column_privilege(
+                       o.oid, 'spine.tenants',
+                       'SELECT,INSERT,UPDATE,REFERENCES') AS owner_column_dml,
+                   pg_catalog.has_schema_privilege(o.oid, 'spine', 'CREATE')
+                       OR pg_catalog.has_schema_privilege(
+                           o.oid, 'spine_guard', 'CREATE') AS owner_schema_create,
+                   c.relowner = o.oid AS owner_owns_tenants,
+                   p.proowner = o.oid AS helper_owned_by_lock_role,
+                   p.prosecdef AS helper_definer,
+                   NOT p.proisstrict AS helper_null_reaches_refusal,
+                   p.provolatile = 'v' AS helper_volatile,
+                   p.prokind = 'f' AS helper_function,
+                   p.prolang = (SELECT oid FROM pg_catalog.pg_language
+                                 WHERE lanname = 'plpgsql') AS helper_plpgsql,
+                   p.pronargs = 1 AS helper_one_argument,
+                   p.pronargdefaults = 0 AS helper_no_defaults,
+                   p.proargtypes[0] = 'pg_catalog.uuid'::regtype::oid
+                       AND p.proallargtypes IS NULL
+                       AND p.proargmodes IS NULL
+                       AND p.provariadic = 0 AS helper_exact_uuid_argument,
+                   p.prorettype = 'pg_catalog.void'::regtype AS helper_void,
+                   p.proconfig = ARRAY['search_path=pg_catalog, pg_temp']::text[]
+                       AS helper_search_path,
+                   NOT EXISTS (
+                       SELECT 1 FROM pg_catalog.aclexplode(p.proacl) a
+                       WHERE a.privilege_type = 'EXECUTE'
+                         AND (a.grantee = 0
+                           OR (a.grantee =
+                               (SELECT oid FROM pg_catalog.pg_roles
+                                 WHERE rolname = 'spine_app')
+                               AND a.is_grantable)))
+                       AS helper_no_public_or_app_grant_option,
+                   pg_catalog.md5(p.prosrc) = %s AS helper_body
+              FROM pg_catalog.pg_roles o
+              JOIN pg_catalog.pg_proc p ON p.oid = pg_catalog.to_regprocedure(
+                   'spine_guard.lock_handoff_tenants(uuid)')
+              JOIN pg_catalog.pg_class c ON c.oid = 'spine.tenants'::regclass
+             WHERE o.rolname = 'spine_handoff_lock'
+        """, (_HANDOFF_LOCK_BODY_MD5,))
+        row = cur.fetchone()
+        if row is None:
+            raise refusal("connection refused: handoff lock helper is absent")
+        observed = {column.name: value
+                    for column, value in zip(cur.description, row)}
+        expected_helper = {
+            "owner_login": False, "owner_inherit": False,
+            "owner_super": False, "owner_bypass": False,
+            "owner_createdb": False, "owner_createrole": False,
+            "owner_replication": False, "runtime_member": False,
+            "runtime_maintain": False,
+            "runtime_execute": role == "spine_app",
+            "owner_maintain": True, "owner_table_dml": False,
+            "owner_column_dml": False, "owner_schema_create": False,
+            "owner_owns_tenants": False,
+            "helper_owned_by_lock_role": True, "helper_definer": True,
+            "helper_null_reaches_refusal": True,
+            "helper_volatile": True, "helper_function": True,
+            "helper_plpgsql": True, "helper_one_argument": True,
+            "helper_no_defaults": True, "helper_exact_uuid_argument": True,
+            "helper_void": True, "helper_search_path": True,
+            "helper_no_public_or_app_grant_option": True,
+            "helper_body": True,
+        }
+        if observed != expected_helper:
+            raise refusal("connection refused: handoff lock helper or "
+                          "owner posture differs from audited source")
+        cur.execute("""
+            SELECT c.relname, a.attname,
+                   pg_catalog.has_column_privilege(
+                       current_user, c.oid, a.attname, 'SELECT'),
+                   pg_catalog.has_column_privilege(
+                       current_user, c.oid, a.attname, 'INSERT'),
+                   pg_catalog.has_column_privilege(
+                       current_user, c.oid, a.attname, 'UPDATE'),
+                   pg_catalog.has_column_privilege(
+                       current_user, c.oid, a.attname, 'REFERENCES')
+              FROM pg_catalog.pg_class c
+              JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+              JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid
+             WHERE n.nspname = 'spine' AND c.relname = ANY(%s)
+               AND a.attnum > 0 AND NOT a.attisdropped
+             ORDER BY c.relname, a.attnum
+        """, (list(expected),))
+        rows = cur.fetchall()
+    actual = {name: (set(), set(), set(), set()) for name in expected}
+    for table, column, select, insert, update, references in rows:
+        if table not in actual:
+            raise refusal("connection refused: narrowed relation changed")
+        if (select is None or insert is None or update is None
+                or references is not False):
+            raise refusal("connection refused: effective grant unreadable")
+        columns, selected, inserted, updated = actual[table]
+        columns.add(column)
+        if select:
+            selected.add(column)
+        if insert:
+            inserted.add(column)
+        if update:
+            updated.add(column)
+    for table, (allowed_insert, allowed_update) in expected.items():
+        columns, selected, inserted, updated = actual[table]
+        allowed_select = (_FOLD_PROOF_READS[table]
+                          if role == "spine_fold" and table in _FOLD_PROOF_READS
+                          else columns if table in _READ_ALL[role] else set())
+        if (not columns or selected != allowed_select
+                or inserted != (columns if allowed_insert is None
+                                        else allowed_insert)
+                or updated != (columns if allowed_update is None
+                               else allowed_update)):
+            raise refusal("connection refused: effective column grants "
+                          "differ from the narrowed role")
+
+    if role == "spine_fold":
+        # The events artifact-shape CHECK reads only enumerated columns from
+        # these two relations as the fold login. Their tenant policy and
+        # independent installer ownership must also remain exact.
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT c.relname,
+                       c.relkind = 'r',
+                       c.relrowsecurity,
+                       c.relforcerowsecurity,
+                       c.relowner = (
+                           SELECT n.nspowner FROM pg_catalog.pg_namespace n
+                           WHERE n.nspname = 'spine_guard'),
+                       (SELECT count(*) FROM pg_catalog.pg_policy p
+                        WHERE p.polrelid = c.oid) = 1,
+                       (SELECT count(*) FROM pg_catalog.pg_policy p
+                        WHERE p.polrelid = c.oid
+                          AND p.polname = 'tenant_isolation'
+                          AND p.polcmd = '*'
+                          AND p.polpermissive
+                          AND p.polroles = ARRAY[0::oid]
+                          AND pg_catalog.pg_get_expr(p.polqual, p.polrelid)
+                              = '(tenant_id = spine.current_tenant())'
+                          AND pg_catalog.pg_get_expr(
+                              p.polwithcheck, p.polrelid)
+                              = '(tenant_id = spine.current_tenant())') = 1
+                  FROM pg_catalog.pg_class c
+                  JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+                 WHERE n.nspname = 'spine' AND c.relname = ANY(%s)
+                 ORDER BY c.relname
+            """, (list(_FOLD_PROOF_READS),))
+            posture = cur.fetchall()
+        if (len(posture) != len(_FOLD_PROOF_READS)
+                or [row[0] for row in posture] != sorted(_FOLD_PROOF_READS)
+                or any(row[1:] != (True, True, True, True, True, True)
+                       for row in posture)):
+            raise refusal("connection refused: fold proof read source "
+                          "ownership or tenant policy differs")
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT pg_catalog.md5(p.prosrc) = %s,
+                       NOT p.prosecdef,
+                       p.proconfig IS NULL,
+                       p.provolatile = 'v',
+                       p.proparallel = 'u',
+                       p.pronargs = 4,
+                       p.pronargdefaults = 0,
+                       NOT p.proisstrict,
+                       p.prorettype = 'pg_catalog.bool'::regtype,
+                       p.prolang = (SELECT oid FROM pg_catalog.pg_language
+                                     WHERE lanname = 'plpgsql'),
+                       p.proowner = (SELECT nspowner
+                                       FROM pg_catalog.pg_namespace
+                                      WHERE nspname = 'spine_guard'),
+                       pg_catalog.has_function_privilege(
+                           current_user, p.oid, 'EXECUTE'),
+                       (SELECT count(*) FROM pg_catalog.pg_proc q
+                        JOIN pg_catalog.pg_namespace n
+                          ON n.oid = q.pronamespace
+                        WHERE n.nspname = 'spine'
+                          AND q.proname = 'eh_artifact_shape') = 1,
+                       (SELECT count(*) FROM pg_catalog.pg_constraint c
+                        WHERE c.conrelid = 'spine.events'::regclass
+                          AND c.conname = 'eh_artifact_event_shape') = 1,
+                       (SELECT count(*) FROM pg_catalog.pg_constraint c
+                        WHERE c.conrelid = 'spine.events'::regclass
+                          AND c.conname = 'eh_artifact_event_shape'
+                          AND c.contype = 'c'
+                          AND c.convalidated
+                          AND NOT c.connoinherit
+                          AND pg_catalog.pg_get_expr(c.conbin, c.conrelid)
+                              = 'spine.eh_artifact_shape(tenant_id, card_id, literal, payload)') = 1
+                  FROM pg_catalog.pg_proc p
+                 WHERE p.oid = pg_catalog.to_regprocedure(
+                     'spine.eh_artifact_shape(uuid,uuid,text,jsonb)')
+            """, (_ARTIFACT_SHAPE_BODY_MD5,))
+            binding = cur.fetchone()
+        if binding is None or any(value is not True for value in binding):
+            raise refusal("connection refused: fold artifact-shape caller "
+                          "body or events CHECK binding differs")
+
+    # Neither production role may delegate its narrowed rights, and no
+    # third principal may receive a protected write grant. Effective checks
+    # above see only this socket's own rights; direct ACL entries catch the
+    # owner granting an attacker INSERT while app/fold remain unchanged.
+    with conn.cursor() as cur:
+        cur.execute("""
+            WITH protected AS (
+                SELECT c.oid, c.relowner, c.relacl
+                  FROM pg_catalog.pg_class c
+                  JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+                 WHERE n.nspname = 'spine' AND c.relname = ANY(%s)
+            ), entries AS (
+                SELECT c.relowner, a.grantee, a.privilege_type,
+                       a.is_grantable
+                  FROM protected c
+                  CROSS JOIN LATERAL pg_catalog.aclexplode(c.relacl) a
+                UNION ALL
+                SELECT c.relowner, a.grantee, a.privilege_type,
+                       a.is_grantable
+                  FROM protected c
+                  JOIN pg_catalog.pg_attribute at ON at.attrelid = c.oid
+                   AND at.attnum > 0 AND NOT at.attisdropped
+                  CROSS JOIN LATERAL pg_catalog.aclexplode(at.attacl) a
+            )
+            SELECT EXISTS (
+                SELECT 1 FROM entries e
+                LEFT JOIN pg_catalog.pg_roles gr ON gr.oid = e.grantee
+                WHERE (e.grantee <> e.relowner
+                       AND e.privilege_type = ANY(ARRAY[
+                           'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE',
+                           'TRIGGER', 'REFERENCES'])
+                       AND COALESCE(gr.rolname, 'PUBLIC')
+                           NOT IN ('spine_app', 'spine_fold'))
+                   OR (COALESCE(gr.rolname, 'PUBLIC')
+                           IN ('spine_app', 'spine_fold')
+                       AND e.is_grantable))
+        """, (list(_NARROWED["spine_fold"]),))
+        unauthorized_grant = cur.fetchone()[0]
+    if unauthorized_grant is not False:
+        raise refusal("connection refused: protected ACL grants or "
+                      "delegation differ from the narrowed roles")
+
+
+_APP_IDENTITY = """
+SELECT session_user, current_user,
+       pg_catalog.current_setting('app.tenant_id', true),
+       spine.current_tenant()::text,
+       r.rolcanlogin, r.rolsuper, r.rolbypassrls, r.rolcreaterole,
+       r.rolcreatedb, r.rolreplication,
+       EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members m
+               WHERE m.member = r.oid),
+       EXISTS (SELECT 1 FROM pg_catalog.pg_roles p
+               WHERE (p.rolsuper OR p.rolbypassrls OR p.rolcreaterole
+                      OR p.rolcreatedb OR p.rolreplication
+                      OR pg_catalog.left(p.rolname, 3) = 'pg_')
+                 AND pg_catalog.pg_has_role(r.oid, p.oid, 'MEMBER')),
+       EXISTS (SELECT 1 FROM pg_catalog.pg_class c
+               JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+               WHERE n.nspname IN ('spine', 'console', 'graph', 'intake_meta')
+                 AND pg_catalog.pg_has_role(r.oid, c.relowner, 'MEMBER')),
+       EXISTS (SELECT 1 FROM pg_catalog.pg_namespace n
+               WHERE n.nspname IN ('spine', 'console', 'graph', 'intake_meta',
+                                   'spine_guard')
+                 AND pg_catalog.pg_has_role(r.oid, n.nspowner, 'MEMBER')),
+       EXISTS (SELECT 1 FROM pg_catalog.pg_proc p
+               JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname IN ('spine', 'spine_guard')
+                 AND pg_catalog.pg_has_role(r.oid, p.proowner, 'MEMBER')),
+       EXISTS (SELECT 1 FROM pg_catalog.pg_event_trigger e
+               WHERE pg_catalog.pg_has_role(r.oid, e.evtowner, 'MEMBER')),
+       (SELECT pg_catalog.pg_has_role(r.oid, p.oid, 'MEMBER')
+          FROM pg_catalog.pg_roles p
+         WHERE p.rolname = 'spine_protected_owner'),
+       EXISTS (SELECT 1 FROM (VALUES
+                   ('spine.events'::regclass),
+                   ('spine.chain_state'::regclass),
+                   ('spine.card_merkle'::regclass),
+                   ('spine.checkpoints'::regclass)) AS protected(rel)
+               WHERE pg_catalog.has_any_column_privilege(
+                         current_user, rel, 'INSERT,UPDATE')
+                  OR pg_catalog.has_table_privilege(
+                         current_user, rel, 'DELETE,TRUNCATE,TRIGGER')),
+       pg_catalog.has_column_privilege(current_user,
+                                      'spine.event_staging', 'folded', 'UPDATE'),
+       pg_catalog.has_column_privilege(current_user,
+                                      'spine.event_staging', 'folded', 'INSERT'),
+       pg_catalog.has_column_privilege(current_user,
+                                      'spine.event_staging', 'created_at', 'INSERT'),
+       pg_catalog.has_column_privilege(current_user,
+                                      'spine.event_staging', 'staging_id', 'INSERT'),
+       pg_catalog.has_column_privilege(current_user,
+                                      'spine.event_staging', 'staging_seq', 'INSERT'),
+       pg_catalog.has_any_column_privilege(current_user,
+                                          'spine.event_staging', 'UPDATE'),
+       pg_catalog.has_column_privilege(current_user,
+                                      'spine.tenants', 'synthetic', 'UPDATE'),
+       pg_catalog.has_any_column_privilege(current_user,
+                                          'spine.tenants', 'INSERT'),
+       pg_catalog.has_table_privilege(current_user, 'spine.tenants',
+                                      'DELETE,TRUNCATE,TRIGGER'),
+       pg_catalog.has_schema_privilege(current_user, 'spine', 'CREATE'),
+       pg_catalog.has_schema_privilege(current_user, 'spine_guard', 'CREATE'),
+       pg_catalog.has_parameter_privilege(current_user,
+                                          'session_replication_role', 'SET'),
+       pg_catalog.has_parameter_privilege(current_user,
+                                          'event_triggers', 'SET')
+  FROM pg_catalog.pg_roles r WHERE r.rolname = current_user
+"""
+
+
+def attest_app_connection(conn, tenant_id: str) -> None:
+    """Check the authenticated principal, tenant and effective write rights.
+
+    Called after binding the tenant on *each* physical connection, including
+    the short sockets used by provider health. A DSN's text proves nothing.
+    """
+    with conn.cursor() as cur:
+        cur.execute(_APP_IDENTITY)
+        row = cur.fetchone()
+    if (row is None or row[:2] != ('spine_app', 'spine_app')
+            or row[2:4] != (tenant_id, tenant_id)
+            or row[4] is not True or row[16] is not False
+            or any(value is not False for value in row[5:16])
+            or any(value is not False for value in row[17:])):
+        raise AppConnectionRefused(
+            "app connection refused: authenticated role, tenant context "
+            "or effective privilege posture differs from spine_app")
+    attest_narrowed_rights(conn, "spine_app", AppConnectionRefused)
+
+
+def open_app_connection(dsn: str, tenant_id: str):
+    """Return an admitted autocommit app connection, closing on any refusal."""
+    try:
+        conn = psycopg.connect(dsn, autocommit=True)
+    except psycopg.OperationalError as exc:
+        if (exc.sqlstate or "").startswith("28") or exc.sqlstate == "3D000":
+            raise AppConnectionRefused(
+                "app connection refused: authentication or database "
+                "configuration failed") from None
+        raise
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT pg_catalog.set_config('app.tenant_id', %s, false)",
+                        (tenant_id,))
+        attest_app_connection(conn, tenant_id)
+    except Exception:
+        conn.close()
+        raise
+    return conn

@@ -324,10 +324,12 @@ class MemberDoor(unittest.TestCase):
         # ── THE ENDING: the terminal organ, under the pinned authority.
         sign, ca, _ = self._authority()
         self._one_authority(sign)
-        out = worker.beat(self.conn, tenant_id=T1, adapter=living.FakeWire(),
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T1, adapter=living.FakeWire(),
                           sign=sign, trusted_ca_pem=ca, now=living.NOW)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"],
+        self.assertEqual(out["terminal"]["sealing"]["sealed"], 1)
+        self.assertEqual({k: v for k, v in out["terminal"].items()
+                          if k != "sealing"},
                          {"resolved": 1, "returned": 0, "held": []})
         last = says(_page(hall(door.SEATED["closed_verified"]), private),
                     "once the fix was proven")

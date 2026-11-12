@@ -94,6 +94,7 @@ from packages.spine.route.apply import (  # noqa: E402
 from packages.spine.route.resolve import Assignment  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import install_app_login
 from packages.spine.triage.ratify import (  # noqa: E402
     dispose_not_campus, ratify)
 from packages.spine.understand.runs import record_step  # noqa: E402
@@ -143,7 +144,7 @@ class Attestation(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = T
         # A FIXED signing secret (the test_console_approve.py protocol).
         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
@@ -1299,7 +1300,7 @@ class RideBack(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = T
         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
         from fastapi.testclient import TestClient
@@ -1461,7 +1462,7 @@ class RideBack(unittest.TestCase):
         (N3's after-hours beat alone) configures the page organ."""
         from packages.spine import worker
         sign, ca, _path = self._authority() if proof else (None, None, None)
-        return worker.beat(self.conn, tenant_id=T, adapter=adapter,
+        return worker.beat(self.conn, fold_conn=self.conn, tenant_id=T, adapter=adapter,
                            understanding=self._mind() if mind else None,
                            sign=sign, trusted_ca_pem=ca, window_at=window_at,
                            now=self.STORY)

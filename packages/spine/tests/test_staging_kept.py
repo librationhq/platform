@@ -41,11 +41,13 @@ a savepoint, so the database the class built is the one the migrations
 built.
 
 ponytail: the hide — a writer's own `folded` flip before the fold — is the
-fold's own write and this guard admits it; closing it needs an
-`events.staging_id` link (a later unit). A forged or backdated INSERT,
-`spine_app`'s direct INSERT into `spine.events` and `chain_state`, the
-owner's `DISABLE TRIGGER` and a superuser are not probed here: 0131's header
-names each.
+fold's own write and this guard admits it. 0136 gives that flip only to
+`spine_fold`; the app producer can construct four staging columns but
+cannot pre-mark or flip `folded`. The named keeper guards still run under
+the privileged rollback-only fixture, while direct app/fold grants and an
+actual ordinary-owner trigger-disable refusal are checked in
+`test_fold_role_boundary`. A forged or backdated producer INSERT remains a
+separate provenance question.
 """
 import contextlib
 import json
@@ -65,7 +67,10 @@ T1 = db_util.TENANT
 KEPT = "staging_rows_are_kept"           # 0131's row trigger
 NEVER_TRUNCATED = "staging_never_truncated"  # 0131's statement trigger
 EH = "eh_proof_immutable"                # 0127's, which fires first
-ROLES = ("spine_app", "owner")
+# 0136 makes a producer's arbitrary UPDATE fail at the privilege boundary.
+# The keeper's own named refusal is therefore driven as the privileged
+# fixture; the deployed fold is separately driven on its one-column grant.
+ROLES = ("owner",)
 ACTOR = {"type": "system_job", "ref": "staging-kept-witness"}
 
 #: Every column but `folded`, each with one rewrite (5099's rows 1-8). Each
@@ -101,19 +106,32 @@ class StagingKept(unittest.TestCase):
     # ── fixtures ─────────────────────────────────────────────────────────
     @contextlib.contextmanager
     def _txn(self, role):
-        """One transaction as `role`, tenant T1 set, ALWAYS rolled back."""
+        """Privileged fixture assumes `role`; every transaction rolls back.
+
+        `SET ROLE` here asks row guards and column grants. It is not a
+        separate authenticated fold or ordinary-owner session; those are
+        witnessed by the boundary/runtime modules.
+        """
         with psycopg.connect(db_util.DSN) as c:
             try:
                 with c.cursor() as cur:
                     cur.execute("SELECT set_config('app.tenant_id', %s, true)",
                                 (T1,))
-                    if role == "spine_app":
-                        cur.execute("SET LOCAL ROLE spine_app")
+                    if role in ("spine_app", "spine_fold"):
+                        cur.execute(f"SET LOCAL ROLE {role}")
                     yield cur
             finally:
                 c.rollback()
 
     def _stage(self, cur, literal="notice.drafted", payload=None):
+        # A fold principal cannot construct the producer's staged fact.
+        # In this rollback-only superuser fixture, switch to the app for
+        # the lawful four-column constructor, then back to the fold for
+        # the operation under test. Direct-login separation is witnessed
+        # in test_fold_role_boundary and worker integration.
+        as_fold = cur.execute("SELECT current_user").fetchone()[0] == "spine_fold"
+        if as_fold:
+            cur.execute("SET LOCAL ROLE spine_app")
         cur.execute(
             "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
             "payload) VALUES (%s, gen_random_uuid(), %s, %s) "
@@ -122,7 +140,10 @@ class StagingKept(unittest.TestCase):
                 "notice_id": "n-kept", "audience_idx": 1.0,
                 "_actor": ACTOR})))
         self.assertEqual(cur.rowcount, 1, "a lawful INSERT was not admitted")
-        return cur.fetchone()[0]
+        sid = cur.fetchone()[0]
+        if as_fold:
+            cur.execute("SET LOCAL ROLE spine_fold")
+        return sid
 
     def _flip(self, cur, sid):
         """The fold's own write, byte for byte (`store/fold.py`)."""
@@ -198,7 +219,12 @@ class StagingKept(unittest.TestCase):
 
     # ── 3, 4 · the one write a staged event admits ───────────────────────
     def test_the_FOLDS_FLIP_is_the_ONE_write_and_it_carries_nothing(self):
-        for role in ROLES:
+        """Drive the fold grant under a privileged role-switching fixture.
+
+        Actual authenticated app/fold separation is tested in the worker
+        journey; actual ordinary-owner DDL refusal is in the boundary module.
+        """
+        for role in ("spine_fold", "owner"):
             with self.subTest(role=role), self._txn(role) as cur:
                 sid = self._stage(cur)
                 self.assertEqual(self._flip(cur, sid), 1,
@@ -220,14 +246,18 @@ class StagingKept(unittest.TestCase):
                 other = self._stage(cur)
                 self._refused(cur, self._update(
                     "folded = true, payload = jsonb_set(payload, "
-                    "'{audience_idx}', '1.00')"), (T1, other))
+                    "'{audience_idx}', '1.00')"), (T1, other),
+                    name=None if role == "spine_fold" else KEPT,
+                    state="42501" if role == "spine_fold" else "23514")
                 # …and a CASE-ONLY rewrite beside it ("n-kept" -> "N-KEPT"),
                 # a true change under jsonb's own `=` (round 4; door 5102's
                 # round-2 A1: a case-folded comparison, D11, passed before)
                 cased = self._stage(cur)
                 self._refused(cur, self._update(
                     "folded = true, payload = jsonb_set(payload, "
-                    "'{notice_id}', '\"N-KEPT\"')"), (T1, cased))
+                    "'{notice_id}', '\"N-KEPT\"')"), (T1, cased),
+                    name=None if role == "spine_fold" else KEPT,
+                    state="42501" if role == "spine_fold" else "23514")
             # THE FLIP CARRYING A REWRITE, every column, each on a FRESH
             # unfolded row (round 3; door 5102's B1). Driven alone, a
             # rewrite is refused by `NOT OLD.folded AND NEW.folded` whatever
@@ -239,7 +269,15 @@ class StagingKept(unittest.TestCase):
                     with self.subTest(role=role, flip_with=column):
                         fresh = self._stage(cur)
                         self._refused(cur, self._update(
-                            "folded = true, " + clause), (T1, fresh))
+                            "folded = true, " + clause), (T1, fresh),
+                            name=None if role == "spine_fold" else KEPT,
+                            state="42501" if role == "spine_fold" else "23514")
+
+    def test_the_APP_PRODUCER_cannot_flip_a_staged_fact(self):
+        with self._txn("spine_app") as cur:
+            sid = self._stage(cur)
+            self._refused(cur, self._update("folded = true"), (T1, sid),
+                          name=None, state="42501")
 
     # ── 5 · delete and truncate ──────────────────────────────────────────
     def test_DELETE_is_REFUSED_for_the_owner_BY_NAME_and_by_PRIVILEGE_for_the_app(
@@ -297,10 +335,13 @@ class StagingKept(unittest.TestCase):
                                  "0127's row lost the fold's flip")
 
     def test_a_lawful_INSERT_is_admitted_and_BOTH_of_the_folds_flips_run(self):
-        """The fold as the deployed role: one row seals (`fold.py`'s seal
-        flip) and one human-act row with no human is quarantined (its
-        quarantine flip); both end folded."""
-        with self._txn("spine_app") as cur:
+        """The fixture assumes fold's database role for its two writes.
+
+        One row seals (`fold.py`'s seal flip), one human-act row without a
+        human is quarantined, and both end folded. This is a grant/keeper
+        test, not an authenticated-connection separation test.
+        """
+        with self._txn("spine_fold") as cur:
             cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
                         "tenant_id = %s AND NOT folded", (T1,))
             self.assertEqual(cur.fetchone()[0], 0,

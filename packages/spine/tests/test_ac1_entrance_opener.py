@@ -155,6 +155,7 @@ import psycopg
 
 from packages.spine import worker
 from packages.spine.tests import db_util
+from packages.spine.tests.app_role_fixture import install_app_login
 from packages.spine.tests import test_living_loop as living
 from packages.spine.understand.health_store import DbProviderHealth
 
@@ -217,7 +218,7 @@ class EntranceOpener(unittest.TestCase):
         cls.addClassCleanup(db_util.stop_db)
         cls.addClassCleanup(cls._restore, {k: os.environ.get(k) for k in (
             "SPINE_DATABASE_URL", "SPINE_TENANT_ID", "SPINE_SESSION_SECRET")})
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = T
         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
         from fastapi.testclient import TestClient
@@ -359,7 +360,7 @@ class EntranceOpener(unittest.TestCase):
 
     def _beat(self, mind=None, sign=None, ca=None):
         wire = living.FakeWire()
-        out = worker.beat(self.machine, tenant_id=T, adapter=wire,
+        out = worker.beat(self.machine, fold_conn=self.machine, tenant_id=T, adapter=wire,
                           understanding=mind, sign=sign, trusted_ca_pem=ca,
                           window_at=None, now=living.NOW)
         return out, wire
@@ -584,7 +585,9 @@ class EntranceOpener(unittest.TestCase):
         self.assertEqual(out["chain"], CHAIN_BEAT_3,
                          "the ending beat's chain report is not the measured "
                          "one (its chain organ anchors this one card)")
-        self.assertEqual(out["terminal"],
+        self.assertEqual(out["terminal"]["sealing"]["sealed"], 1)
+        self.assertEqual({k: v for k, v in out["terminal"].items()
+                          if k != "sealing"},
                          {"resolved": 1, "returned": 0, "held": []},
                          "the ending beat did not resolve exactly this card")
         self.assertEqual(self._tuple(card),

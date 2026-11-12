@@ -79,7 +79,8 @@ class RejectRoute(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        from packages.spine.tests.app_role_fixture import install_app_login
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = T1
         # A FIXED signing secret so sign-in is deterministic (test_session.py's
         # reason: unset, the module signs with an ephemeral per-run key).

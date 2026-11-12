@@ -18,6 +18,7 @@ import psycopg
 from fastapi.testclient import TestClient
 
 from packages.spine.tests import db_util
+from packages.spine.tests.app_role_fixture import install_app_login
 
 NONWEB = ("member_sms", "operator_console", "coordinator_relay", "campus_email",
           "outage_page", "perception_self_report")
@@ -34,13 +35,14 @@ class DeflectionChannel(unittest.TestCase):
     def setUpClass(cls):
         cls.addClassCleanup(db_util.stop_db)
         db_util.start_db()
+        cls.app_dsn = install_app_login(cls)
         cls.api = importlib.import_module("packages.spine.api.app")
 
     def setUp(self):
         self.conn = psycopg.connect(db_util.DSN, autocommit=True)
         self.addCleanup(self.conn.close)
         self.tenant = self._tenant()
-        env = patch.dict(os.environ, SPINE_DATABASE_URL=db_util.DSN,
+        env = patch.dict(os.environ, SPINE_DATABASE_URL=self.app_dsn,
                          SPINE_TENANT_ID=self.tenant)
         env.start()
         self.addCleanup(env.stop)

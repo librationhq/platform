@@ -62,6 +62,7 @@ from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.send import (  # noqa: E402
     release_deferred, run_send)
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import install_app_login
 
 T1 = db_util.TENANT
 RELEASE = "notice-page-graph/v1"
@@ -141,7 +142,7 @@ class NoticePage(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = T1
         os.environ["SPINE_PAGE_BASE_URL"] = "https://notice.example.edu"
         # THE PREFETCH WINDOW IS PINNED TO 0 FOR THIS MODULE: these
@@ -897,7 +898,7 @@ class EmailStopLink(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = T1
         os.environ["SPINE_PAGE_BASE_URL"] = cls.BASE
         from fastapi.testclient import TestClient

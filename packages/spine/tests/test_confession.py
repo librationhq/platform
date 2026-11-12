@@ -1720,7 +1720,7 @@ class Confession(unittest.TestCase):
 
         # ── THE HEARTBEAT NEVER ARMS A CONFESSION (the ARC-ε door's R1) ──
         sweep = SmsAdapter()
-        beaten = worker.beat(self.conn, tenant_id=T, adapter=sweep)
+        beaten = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T, adapter=sweep)
         self.assertEqual(beaten["errors"], {}, f"the beat failed: {beaten}")
         self.assertEqual(
             self._rail_items(orphan), 0,
