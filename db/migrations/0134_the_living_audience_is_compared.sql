@@ -1,7 +1,6 @@
 -- 0134 — THE LIVING AUDIENCE IS COMPARED (RA-1; ledger row G-A14-a).
 --
--- 0134 follows 0133_native_refusal_reaches_triage.sql, the last migration
--- before it; migrations are numbered in landing order, so if main takes
+-- migrations are numbered in landing order, so if main takes
 -- 0134 first, a maker re-keys this file on its branch.
 --
 -- ── WHY ──────────────────────────────────────────────────────────────────
