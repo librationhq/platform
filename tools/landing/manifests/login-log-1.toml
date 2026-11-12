@@ -120,7 +120,7 @@ what = "the screen over its prose and messages"
 [records]
 door_tag = "LOGIN-LOG-1"
 globs = ["exchange/session-2026-10-11-claude/*-LOGIN-LOG-1-*", "exchange/session-2026-10-11-claude/DOOR-LOGIN-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-recut-r6-7352-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-recut-r7-7355-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-LOGIN-LOG-1-bypass-recut-round4-6514.md", sha256 = "6c0bbf1f2c036d998ce87e5b4773810b62d041115d4400e00b0b25d378ee7d4a", last = "REFUSED"},
   {path = "exchange/session-2026-10-11-claude/DOOR-LOGIN-LOG-1-bypass-recut-round5-6536.md", sha256 = "4de950c13ce1b18b72d455decdb374c3104af0cfb545fd383e3b0c671534459a", last = "SAFE"},
@@ -155,6 +155,7 @@ not_carried = [
   {path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-recut-r3-6501-report.md", why = "the person-data guard refuses a line of its own as a digest claim, and it writes working folders as leading-tilde paths, outside the one home-path substitution the engine makes, so the hand keeps it back"},
   {path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-recut-r4-6506-report.md", why = "it writes working folders as leading-tilde paths, outside the one home-path substitution the engine makes, so the hand keeps it back"},
   {path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-recut-r5-6517-report.md", why = "the person-data guard reads a telephone-shaped string in it, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-LOGIN-LOG-1-recut-r6-7352-report.md", why = "the person-data guard refuses a line of its own as a digest claim, and it writes working folders as leading-tilde paths, outside the one home-path substitution the engine makes, so the hand keeps it back"},
 ]
 
 [substance]
