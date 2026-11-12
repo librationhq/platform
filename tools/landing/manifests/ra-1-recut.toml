@@ -20,8 +20,8 @@
 
 [unit]
 id = "RA-1"
-title = "on each beat a standing notice's audience is compared by identity with the audience its approval bound, and a change beyond the guard parks one task for a named human while nothing is applied or sent"
-branch = "claude/ra-1-recut-7378"
+title = "on each beat a standing notice's audience is compared by identity with the audience its approval bound, and a change beyond the guard parks for a named human while nothing is applied or sent"
+branch = "claude/ra-1-cure-7409"
 tip = "self"
 base = "c6663adb0052e9f73a803e6d7faa188678e1d136"
 rulings = "164 175 178 71 241"
@@ -79,7 +79,7 @@ what = "the screen over its prose and messages"
 [records]
 door_tag = "RA-1"
 globs = ["exchange/session-2026-10-11-claude/*-RA-1-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-RA-1-recut-r2-7378-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-RA-1-cure-7409-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-RA-1-precheck-6460.md", sha256 = "bb0ced152daee01217c4b9702669fac65fadb70d8a60107c409e617ff26894b7", last = "REFUSED"},
   {path = "exchange/session-2026-10-11-claude/M-RA-1-r3-6489-report.md", sha256 = "38b4c2a7ad53bdc4e1aade6cf29280e47d4bfc11e760bdf84d8ba2e305d728e5"},
@@ -89,6 +89,10 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-RA-1-precheck-r4-7009.md", sha256 = "c30f4246a4d9368e0acf4707c65cab51c86eb862f4ed60e6ff1337f1ddbeb390", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-RA-1-ordinary-r4-7010.md", sha256 = "865675c7de0c9ad2afc40e79e4dfb48a9467a28062c83eb794d9bc5ddb8e6018", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-RA-1-bypass-r4-7011.md", sha256 = "9eb71812188f8ce452b8ba40e7f5e2fedc3c205175f62bdb8bdcc6a05108f1d1", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-RA-1-recut-r2-7378-report.md", sha256 = "a9efb1a8de0966fdfe544bade87b02d0d838a267335989957467baa5ad371567"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RA-1-precheck-r5-7396.md", sha256 = "14753a527edb232eca8b68b29d586e000c00ab96ce3cc2eb8ebe5810083e78ff", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RA-1-bypass-r5-7406.md", sha256 = "8de1967a5475ba1cfa673588d74eac16936151959f5ba0fb2df66ed06df4feb2", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RA-1-ordinary-r5-7405.md", sha256 = "f47df43875248471a78debf21aa962f510f21282441ad63e1e59f7ed6298d89f", last = "SAFE"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/M-RA-1-6449-report.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back for now"},
@@ -102,7 +106,7 @@ not_carried = [
 
 [substance]
 what_it_is = '''
-`packages/spine/notify/living_audience.py` runs inside the worker's last-inch organ, in its own catch, before the restore-reach sweep. On a fictional campus it compares each standing notice's audience as the mirror now reaches it, by member identity, with the audience its approval bound and still owes, both read in one repeatable-read, read-only snapshot. A change beyond the guard of GROUNDWORK §7d row six, in either direction, opens one task of kind `living_audience_parked` on the card and seals an observation that carries counts only; a change inside the guard is sealed and nothing goes out to it. The migration adds the snapshot's recorded seeds and the notice's last recorded delta and its handled bit. The beat's report carries the pass's counts and notice ids under `living_audience` when something was recorded, parked, unobservable, errored or enclosed.
+`packages/spine/notify/living_audience.py` runs inside the worker's last-inch organ, in its own catch, before the restore-reach sweep. On a fictional campus it compares each standing notice's audience as the mirror now reaches it, by member identity, with the audience its approval bound and still owes, both read in one repeatable-read, read-only snapshot. A change beyond the guard of GROUNDWORK §7d row six, in either direction, opens one task of kind `living_audience_parked` on the card if none is open, and seals an observation that carries counts only; a change inside the guard is sealed and nothing goes out to it. The migration adds the snapshot's recorded seeds and the notice's last recorded delta and its handled bit. The beat's report carries the pass's counts and notice ids under `living_audience` when something was recorded, parked, unobservable, errored or enclosed.
 '''
 what_it_does_not_do = '''
 - it sends nothing, removes no one, moves no notice, seals no assessment and calls no reassessment: a park waits for a named human, who answers it through the existing stale-task route;
