@@ -19,6 +19,9 @@ import re
 import sys
 import tempfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from db import bootstrap
+
 PLACEHOLDER = '(computed by the apply harness at apply time)'
 # Stable, database-local, two-int advisory key; every release uses this key.
 LOCK = '1279873618, 1296648018'
@@ -182,6 +185,8 @@ END IF;
 
 
 def script(migrations: list[Migration]) -> bytes:
+    captured = bootstrap.from_sources(tuple(bootstrap.Source(m.name,m.version,m.source,m.sha)
+                                            for m in migrations), ledger_mode='reconciled')
     count = len(migrations)
     rows = ',\n'.join(f"({i},'{m.version}','{m.sha}')" for i,m in enumerate(migrations,1))
     out = [f"""SET client_encoding = 'UTF8';
@@ -221,8 +226,15 @@ SELECT applied AS release_applied FROM pg_temp.release_state \\gset
 """.encode()]
     for i,m in enumerate(migrations,1):
         out.append(f"SELECT :release_applied < {i} AS release_pending \\gset\n\\if :release_pending\n".encode())
-        # The only source transformation is an INSERTION; concatenating the
-        # two source slices still reconstructs the exact hashed source bytes.
+        if m.version == '0046' and captured.bridge is not None:
+            bridge = captured.bridge
+            out.append(f"\\echo migrate: bootstrap captured {bridge.identity} sql_sha {bridge.sha}\n".encode())
+            out.append(bridge.source)
+            out.append(b'-- RELEASE_AFTER_BRIDGE 0046\n')
+        if m.version == '0047':
+            out.append(bootstrap.PRE47)
+        # Historical source slices still reconstruct exact original bytes.
+        # The separate bridge is emitted only inside pending0046's branch.
         out.append(m.source[:m.commit_start])
         out.append(f"""
 SET LOCAL app.tenant_id = '';
@@ -235,6 +247,9 @@ DO $release$ DECLARE changed int; BEGIN
 END $release$;
 -- RELEASE_BEFORE_COMMIT {m.version}
 """.encode())
+        if m.version == '0046' and captured.bridge is not None:
+            # Compare original45 rows separately while0046 can still roll back.
+            out.append(bootstrap.ledger_guard())
         out.append(m.source[m.commit_start:])
         out.append(f"\n-- RELEASE_AFTER_COMMIT {m.version}\n\\echo migrate: applied {m.name} sha {m.sha}\n\\endif\n".encode())
     out.append(f"""-- RELEASE_FINAL_VERIFY
