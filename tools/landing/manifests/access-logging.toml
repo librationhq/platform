@@ -12,7 +12,7 @@
 [unit]
 id = "ACCESS-LOGGING"
 title = "a console read of a served person's data, and her own receipt page, seals one access row naming who read it, the route's scope and purpose, and the ids it served"
-branch = "claude/access-logging-recut-7381"
+branch = "claude/access-logging-recut-7393"
 tip = "self"
 base = "c6663adb0052e9f73a803e6d7faa188678e1d136"
 rulings = "64"
@@ -42,9 +42,10 @@ what = "the written question on the checks this unit moves: the fold's human-act
 [records]
 door_tag = "ACCESS-LOGGING"
 globs = ["exchange/session-2026-10-11-claude/*-ACCESS-LOGGING-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-ACCESS-LOGGING-recut-7381-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-ACCESS-LOGGING-recut-r2-7393-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-ACCESS-LOGGING-6743-report.md", sha256 = "e4cf1eae592a3f05bfc5b844827b47899cfd73644a20ebb8897ede9dfe813e50"},
+  {path = "exchange/session-2026-10-11-claude/M-ACCESS-LOGGING-recut-7381-report.md", sha256 = "b984b1edc66c84e1e062e997a133ba900d9c8b04f104cd60a925d2f5f54b5df6"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/INV-ACCESS-LOGGING-disposition-8170.md", why = "read against this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back"},
