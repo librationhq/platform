@@ -4,8 +4,9 @@ Witnesses W1-W14 of unit OC-1: the request digest, the claim under
 concurrency, the writer's own compare-and-swap, the row's content, the six
 operations against their legacy routes, the seat inside the transaction, the
 subject model, the closed request models, the refusal map, strict input, a
-failure at COMMIT, and the isolation level. `OwnedDb` is the shared fixture
-the HTTP and process modules import; it carries no test of its own.
+failure at COMMIT, and the isolation level. `OwnedDb` (the builders) and
+`seed` (the shared rows) are the fixture the HTTP and process modules import;
+each test class builds its own database with `db_util.start_db()`, then seeds.
 """
 import dataclasses
 import json
@@ -48,30 +49,39 @@ LEGACY = {
 }
 
 
-class OwnedDb(unittest.TestCase):
-    """Shared fixture: three tenants, four seats, and the subject builders."""
+def seed(cls):
+    """The shared rows, written on the database the calling class has just
+    built with `db_util.start_db()`: three tenants and four seats."""
+    os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+    os.environ["SPINE_TENANT_ID"] = TENANT
+    os.environ["SPINE_SESSION_SECRET"] = "owned-commands-test-secret"
+    cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+    cls.ops = {}
+    with cls.conn.cursor() as cur:
+        for tid, slug, synthetic in (
+                (TENANT, "owned-open", True),
+                (CLOSED, "owned-closed", False),
+                (RIVAL, "owned-rival", True)):
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, "
+                "display_name, synthetic) VALUES (%s,%s,%s,%s)",
+                (tid, slug, slug.replace("-", " ").title(), synthetic))
+        for handle, tid in SEATS.items():
+            cls.ops[handle] = cls.seat(handle, tid)
+        cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                    (TENANT,))
 
-    @classmethod
-    def setUpClass(cls):
-        db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
-        os.environ["SPINE_TENANT_ID"] = TENANT
-        os.environ["SPINE_SESSION_SECRET"] = "owned-commands-test-secret"
-        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
-        cls.ops = {}
-        with cls.conn.cursor() as cur:
-            for tid, slug, synthetic in (
-                    (TENANT, "owned-open", True),
-                    (CLOSED, "owned-closed", False),
-                    (RIVAL, "owned-rival", True)):
-                cur.execute(
-                    "INSERT INTO spine.tenants (tenant_id, slug, "
-                    "display_name, synthetic) VALUES (%s,%s,%s,%s)",
-                    (tid, slug, slug.replace("-", " ").title(), synthetic))
-            for handle, tid in SEATS.items():
-                cls.ops[handle] = cls.seat(handle, tid)
-            cur.execute("SELECT set_config('app.tenant_id',%s,false)",
-                        (TENANT,))
+
+def connect(tenant=TENANT):
+    """A fresh autocommit connection whose session tenant is `tenant`."""
+    c = psycopg.connect(db_util.DSN, autocommit=True)
+    c.execute("SELECT set_config('app.tenant_id',%s,false)", (tenant,))
+    return c
+
+
+class OwnedDb(unittest.TestCase):
+    """Shared fixture: the seat and subject builders over the rows `seed`
+    writes. It builds no database and carries no test."""
 
     @classmethod
     def tearDownClass(cls):
@@ -185,9 +195,7 @@ class OwnedDb(unittest.TestCase):
 
     # ── acting ───────────────────────────────────────────────────────────
     def open_conn(self, tenant=TENANT):
-        c = psycopg.connect(db_util.DSN, autocommit=True)
-        c.execute("SELECT set_config('app.tenant_id',%s,false)", (tenant,))
-        return c
+        return connect(tenant)
 
     def submit(self, operation, body, handle="ops-avery", tenant=TENANT,
                operator=None):
@@ -279,6 +287,11 @@ def _replace(name, **changes):
 
 
 class OwnedCommands(OwnedDb):
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        seed(cls)
 
     def test_request_hash_equivalent_escapes_equal_real_difference_mismatch(
             self):

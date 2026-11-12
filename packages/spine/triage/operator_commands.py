@@ -119,7 +119,7 @@ def log_cause(kind: str, exc: BaseException) -> None:
 @dataclass(frozen=True)
 class CommandRequest:
     operation: str
-    body: BaseModel
+    fields: BaseModel
 
 
 @dataclass(frozen=True)
@@ -336,7 +336,7 @@ def parse(operation: str, raw: bytes) -> CommandRequest:
 def request_digest(op: Operation, request: CommandRequest) -> str:
     """sha256 over the canonical JSON of what `op.bound` keeps (C-3)."""
     dump = {"operation": request.operation,
-            **request.body.model_dump(mode="json")}
+            **request.fields.model_dump(mode="json")}
     text = json.dumps(op.bound(dump), sort_keys=True, separators=(",", ":"),
                       ensure_ascii=False)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
@@ -351,9 +351,10 @@ def _gate(cur, tenant_id: str) -> None:
         raise CommandUnavailable(UNAVAILABLE)
 
 
-_COLUMNS = ("SELECT c.command_id, c.operation, c.state, c.result, "
-            "c.decided_at, c.operator_id, c.request_sha256 "
-            "FROM spine.operator_commands c ")
+_COMMAND_ROW = ("SELECT c.command_id, c.operation, c.state, c.result, "
+                "c.decided_at, c.operator_id, c.request_sha256 "
+                "FROM spine.operator_commands c "
+                "WHERE c.tenant_id = %s AND c.command_id = %s")
 
 
 def _outcome(row) -> Outcome:
@@ -387,7 +388,7 @@ def submit(conn, *, tenant_id: str, operator: WitnessedOperator,
         raise ValueError("submit() owns its transaction: it refuses a "
                          "connection that is already inside one")
     op = _DISPATCH[request.operation]
-    body = request.body
+    body = request.fields
     digest = request_digest(op, request)
     command_id = str(body.command_id)
     committing = False
@@ -405,8 +406,7 @@ def submit(conn, *, tenant_id: str, operator: WitnessedOperator,
                 raise _UNWITNESSED
             cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
                         (f"operator-command:{tenant_id}:{command_id}",))
-            cur.execute(_COLUMNS + "WHERE c.tenant_id = %s "
-                        "AND c.command_id = %s", (tenant_id, command_id))
+            cur.execute(_COMMAND_ROW, (tenant_id, command_id))
             existing = cur.fetchone()
             if existing is not None:
                 if str(existing[5]) != operator.operator_id:
@@ -472,8 +472,7 @@ def outcome(conn, *, tenant_id: str, operator_id: str,
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         _gate(cur, tenant_id)
-        cur.execute(_COLUMNS + "WHERE c.tenant_id = %s AND c.command_id = %s "
-                    "AND c.operator_id = %s",
+        cur.execute(_COMMAND_ROW + " AND c.operator_id = %s",
                     (tenant_id, command_id, operator_id))
         row = cur.fetchone()
     return None if row is None else _outcome(row)

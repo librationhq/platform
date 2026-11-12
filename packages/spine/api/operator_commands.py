@@ -74,7 +74,7 @@ def _post(operation: str, raw: bytes,
     except oc.InvalidInput:
         return _answer(422, {"detail": INVALID})
     belt = _BELTS.get(operation)
-    if belt is not None and not has_visible_character(request.body.reason):
+    if belt is not None and not has_visible_character(request.fields.reason):
         return _answer(422, {"detail": belt})
     tenant_id = os.environ["SPINE_TENANT_ID"]
     try:
@@ -107,11 +107,11 @@ def _stored(outcome: oc.Outcome) -> JSONResponse:
 
 @router.post("/{operation}")
 async def post_command(
-    operation: str, request: Request,
+    operation: str, http: Request,
     operator: WitnessedOperator = Depends(require_operator),
 ) -> JSONResponse:
     """One owned command. The guard runs before the body is read."""
-    raw = await request.body()
+    raw = await http.body()
     try:
         return await run_in_threadpool(_post, operation, raw, operator)
     except oc.NotDone:
