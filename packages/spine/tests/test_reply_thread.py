@@ -263,6 +263,54 @@ class ReplyThread(_Helpers, unittest.TestCase):
                 self.assertEqual(r.status_code, 200, r.text)
                 self.assertNotIn("notice_thread",
                                  self._reports(sender)[-1][1])
+        # At the bound itself: the inserts and the read share one
+        # transaction, so `now()` is one instant for all of them. A
+        # delivery accepted exactly `WINDOW` before is outside, one a
+        # microsecond later is inside; the rollback leaves no row.
+        tick = timedelta(microseconds=1)
+        with psycopg.connect(db_util.DSN) as conn:
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id',%s,"
+                                "false)", (T1,))
+                    cur.execute("SELECT now(), now() - %s",
+                                (reply_thread.WINDOW,))
+                    start, bound = cur.fetchone()
+                    made = []
+                    for ref, later in (("rp1-win-edge", timedelta(0)),
+                                       ("rp1-win-tick", tick)):
+                        cur.execute(
+                            "INSERT INTO spine.delivery_projections "
+                            "(tenant_id, notice_id, recipient_ref, channel, "
+                            "endpoint, state, accepted_at) VALUES "
+                            "(%s,%s,%s,'sms',%s,'gateway_accepted',"
+                            "now() - %s + %s) "
+                            "RETURNING delivery_id::text, accepted_at",
+                            (T1, notice, ref, "+15550190",
+                             reply_thread.WINDOW, later))
+                        made.append(cur.fetchone())
+                    (edge, edge_at), (inside, inside_at) = made
+                    cur.execute(
+                        "SELECT accepted_at = now() - %s FROM "
+                        "spine.delivery_projections WHERE tenant_id = %s "
+                        "AND delivery_id = %s",
+                        (reply_thread.WINDOW, T1, edge))
+                    self.assertIs(cur.fetchone()[0], True)
+                    self.assertEqual((edge_at, inside_at),
+                                     (bound, bound + tick))
+                    got = reply_thread.thread(cur, tenant_id=T1,
+                                              endpoint="+15550190",
+                                              channel="sms")
+                    self.assertEqual([d["delivery_id"] for d in got],
+                                     [inside])
+                    cur.execute("SELECT now()")
+                    self.assertEqual(cur.fetchone()[0], start)
+                    raise psycopg.Rollback()
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.delivery_projections "
+                        "WHERE tenant_id = %s AND endpoint = %s",
+                        (T1, "+15550190"))
+            self.assertEqual(cur.fetchone()[0], 0)
 
     # ── W3 ───────────────────────────────────────────────────────────
     def test_W3_every_delivery_is_listed_most_recent_accept_first(self):
