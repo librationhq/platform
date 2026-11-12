@@ -1,7 +1,7 @@
 [unit]
 id = "RULINGS-RECORD-A59"
-title = "the founder's answers and typed messages of two days as numbered rulings, beside a source document of what he was shown and the text one answer rules on"
-branch = "claude/rulings-record-a59-8211"
+title = "the founder's answers and typed messages of two days as numbered rulings, beside what he was shown and the text one answer rules on"
+branch = "claude/rulings-record-a59-8222"
 tip = "self"
 base = "c6663adb0052e9f73a803e6d7faa188678e1d136"
 rulings = "275"
@@ -29,10 +29,12 @@ what = "the road a rulings file takes to the repository, alone and before any la
 [records]
 door_tag = "RULINGS-RECORD-A59"
 globs = ["exchange/session-2026-10-11-claude/*-RULINGS-RECORD-A59-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-A59-8211-report.md", sha256 = "at-dry" }
-lane = []
+final_maker = { path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-A59-8222-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-A59-8211-report.md", sha256 = "5cefa2af122f5c7ea2efe662fe3076120b66a6fd09d2fa19f0f2bad7bdd4c02d"},
+]
 not_carried = []
 
 [substance]
-what_it_is = "A source document holds what the founder was shown and what he selected, one answer in his own words, with the withheld spans marked in place, and its name keeps it out of the rulings files the engine's wording test reads; a new file of numbered rulings cites it by line for each answer, and that file and a second one hold the messages he typed, as he sent them, as rulings of their own; the text one of his answers rules on is set down as its own file; and rows appended to the T3 trail record each day's rulings."
+what_it_is = "Source documents hold what the founder was shown and what he selected, with the withheld spans marked in place, and their names keep them out of the rulings files the engine's wording test reads; new files of numbered rulings cite them by line for each answer and hold the messages he typed, as he sent them, as rulings of their own; the text one of his answers rules on is set down as its own file; and rows appended to the T3 trail record each day's rulings."
 what_it_does_not_do = "It changes no code, test, checker, register entry or earlier file of rulings, and no ruling restates more of what he was shown than its question's header and first sentence, his choice and the labels he did not choose."
