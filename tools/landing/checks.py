@@ -431,6 +431,88 @@ def register_entry(c: Ctx) -> None:
 
 #: A wording-ledger row's class, by the rule that matched (`lint`).
 LEDGER_CLASS = {"S": "sha", "R36": "ruling", "P": "cite", "U": "universal"}
+#: A wording-ledger row's field 2, as `lint`'s docstring defines it.
+LEDGER_FIELD = re.compile(r"[1-9]\d*|\[(?:unit|basis|substance)\]\.\w+|\[\[basis\.cites\]\]\[(?:0|[1-9]\d*)\]\.what"
+                          r"|\[records\]\.not_carried\[(?:0|[1-9]\d*)\]\.why|\[\[decisions\]\]\[(?:0|[1-9]\d*)\]\.disposition")
+
+
+def ledger_places(m, text: str) -> list:
+    """Field 2 of a ledger row for each field `fields(m)` names, in its order, placed in the committed manifest's
+    `text` by its table, its key and its entry's position in the parsed array, never by its value's text: the number
+    of the line that, read alone as TOML or as one element of an array, holds the value whole, or, where the value
+    spans lines, the indexed name."""
+    import tomllib
+
+    def parses(s):
+        try:
+            return tomllib.loads(s)
+        except tomllib.TOMLDecodeError:
+            return None
+
+    def leaves(v, p):
+        if isinstance(v, dict):
+            return [q for k, x in v.items() for q in leaves(x, p + (k,))]
+        if isinstance(v, list):
+            return [q for j, x in enumerate(v) for q in leaves(x, p + (j,))]
+        return [p]
+    lines, at, table, seen, i = text.split("\n"), {}, (), {}, 0
+    while i < len(lines):
+        s = lines[i].strip()
+        h = re.match(r"^(\[\[?)\s*([\w.-]+)\s*\]\]?\s*(?:#.*)?$", s)
+        if h:                                   # a table header; an array of tables counts its entries
+            table = tuple(h.group(2).split("."))
+            if h.group(1) == "[[":
+                seen[table] = seen.get(table, -1) + 1
+                table += (seen[table],)
+            i += 1
+            continue
+        if not s or s.startswith("#"):
+            i += 1
+            continue
+        j = i
+        while parses("\n".join(lines[i:j + 1])) is None and j + 1 < len(lines):
+            j += 1
+        d = parses("\n".join(lines[i:j + 1])) or {}
+        key, v = (), d
+        while isinstance(v, dict) and len(v) == 1:
+            k, v = next(iter(v.items()))
+            key += (k,)
+        if j > i and isinstance(v, list):       # an array over lines: each element by the line or lines it is on
+            segs = [lines[i][lines[i].index("[", lines[i].index("=")) + 1:]] + lines[i + 1:j]
+            segs.append(lines[j][:lines[j].rindex("]")])        # segs[b] is line i + b
+            start, n = (0, 0), 0                # an element ends at a comma or a line's end where its text parses
+            for b, seg in enumerate(segs):
+                for e in [x for x, ch in enumerate(seg) if ch == ","] + [len(seg)]:
+                    a, col = start
+                    if b == a and e < col:
+                        continue
+                    chunk = seg[col:e] if b == a else "\n".join([segs[a][col:]] + segs[a + 1:b] + [seg[:e]])
+                    got = parses("v = [\n" + chunk + "\n]")
+                    if got is None or (not got["v"] and e < len(seg) and chunk.strip()):
+                        continue
+                    for x in got["v"]:
+                        for p in leaves(x, ()):
+                            at[table + key + (n,) + p] = i + a + 1 if a == b else 0
+                        n += 1
+                    start = (b, e + 1) if e < len(seg) else (b + 1, 0)
+        else:
+            for p in leaves(d, ()):
+                at[table + p] = i + 1 if j == i else 0
+        i = j + 1
+    out, k = [], {}
+    for name, *_ in fields(m):
+        kind = name.split(" ")[0]
+        if kind in ("[[basis.cites]]", "[records].not_carried", "[[decisions]]"):
+            n = k[kind] = k.get(kind, -1) + 1
+            path, indexed = {"[[basis.cites]]": (("basis", "cites", n, "what"), f"[[basis.cites]][{n}].what"),
+                             "[records].not_carried": (("records", "not_carried", n, "why"), f"[records].not_carried[{n}].why"),
+                             "[[decisions]]": (("decisions", n, "disposition"), f"[[decisions]][{n}].disposition")}[kind]
+        else:
+            path, indexed = tuple(kind[1:].replace("]", "").split(".")), kind
+        # ponytail: a field `at` lacks is one `bound` already refused (c.m is the committed manifest, digest for
+        # digest); the indexed name stands in for it
+        out.append(str(at[path]) if at.get(path) else indexed)
+    return out
 
 
 def lint(c: Ctx) -> list:
@@ -440,16 +522,21 @@ def lint(c: Ctx) -> list:
     (double-quoted ones only, for S), it finds `NARRATION` (N1-N9), a sha's shape (S), a ruling no rulings file on main
     heads (R36), a `path:line` that does not resolve (P), and a universal or absence word (`UNIVERSAL`) with no witness
     resolving at the tip (a `test_` name defined there, or a resolving `path:line`; U). No finding refuses: it returns one
-    wording-ledger row per finding, `path`, `line`, `class` and `rule` tab-separated (a manifest field's `line` is the
-    field's name), which `texts.generate` writes to the package as `wording-ledger.tsv`."""
+    wording-ledger row per finding, `path`, `line`, `class` and `rule` tab-separated, which `texts.generate` writes to
+    the package as `wording-ledger.tsv`. Field 2 of a row for a manifest field is the number of the committed manifest's
+    line that, read alone as TOML or as one element of an array, holds the field's value whole; only where the value
+    spans lines is it the field's name, one of `[unit].<key>`, `[basis].<key>`, `[substance].<key>`,
+    `[[basis.cites]][<i>].what`, `[records].not_carried[<i>].why` and `[[decisions]][<i>].disposition`, `<i>` the
+    entry's 0-based position in its array; every field 2 matches `checks.LEDGER_FIELD`."""
     from .manifest import DOUBLE_QUOTED, NARRATION, PATH_LINE, QUOTED, SHA_SHAPE, UNIVERSAL
     from .texts import mechanical
     from .facts import rulings
     exists, ruled, d = resolver(c), rulings(c), c.clone
     rel = f"{MANIFESTS}/{Path(c.m['_path']).name}"
-    units = [[((rel, name), text)] for name, text, *_ in fields(c.m)]
+    committed = committed_manifest(c, rel) or ""
+    units = [[((rel, place), text)] for place, (_, text, *_) in zip(ledger_places(c.m, committed), fields(c.m))]
     block = []
-    for n, ln in enumerate((committed_manifest(c, rel) or "").split("\n") + [""], 1):
+    for n, ln in enumerate(committed.split("\n") + [""], 1):
         if re.match(r"^\s*#", ln):
             block.append(((rel, n), re.sub(r"^\s*#+\s?", "", ln)))
         elif block:
