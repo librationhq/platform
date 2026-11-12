@@ -5,8 +5,8 @@
 
 [unit]
 id = "BEAT-CLOCK-2"
-title = "the worker's beat reads one send clock, and its send paths compare and stamp with that instant, not with a clock of their own"
-branch = "claude/beat-clock-2-recut-7349"
+title = "the worker's beat reads one send clock, and `run_send`, `resume_send`, `release_deferred`, `mark_ambiguous` and `reconcile_ambiguous` compare and stamp with that instant, not with a clock of their own"
+branch = "claude/beat-clock-2-cure-7382"
 tip = "self"
 base = "645ff234817c9727cf4f17340fcbe53f467df12e"
 rulings = "64 123 235 286"
@@ -66,7 +66,7 @@ what = "the entry's number, generated when the unit is merged"
 [records]
 door_tag = "BEAT-CLOCK-2"
 globs = ["exchange/session-2026-10-11-claude/*-BEAT-CLOCK-2-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-prep-r4-7349-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-prep-r5-7382-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-6689-report.md", sha256 = "358dd5676ce9682cfccac4077044a35e92df68c56a0903d7773f8e8ad1bf9bc9"},
   {path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-r2-6694-report.md", sha256 = "49f30ecf0154ed831907bf1c58d8da7cc09dfb266559340d9b07985f827a529d"},
@@ -79,6 +79,10 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-prep-7115-report.md", sha256 = "b2aee9da4219e775adaf94c428d5534cf9f13054ab88fa690d4a3efc41f67efb"},
   {path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-prep-r2-7128-report.md", sha256 = "56b7a69fb88b150a993a5c0d1fe90b7115b2b5b0acc4413b582d9b847a6beef2"},
   {path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-prep-r3-7195-report.md", sha256 = "dc02c1f2f9d134224c7b7de8d2f07af7f36efa64b280ea91421014a5b744fe78"},
+  {path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-prep-r4-7349-report.md", sha256 = "f705e79d4505397cfd28e07674079385c3d2181433dfe9253f83b667739b8a4f"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BEAT-CLOCK-2-precheck-r2-7357.md", sha256 = "7aac68050ac6d306051028339155bfcbc7f30a1dd64379b86007a473587b3ca6", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BEAT-CLOCK-2-bypass-r2-7374.md", sha256 = "f449220b4d4a364af7811589678e7ef9f0bb84bd4a1acb45e31a6b99a0ad5702", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BEAT-CLOCK-2-ordinary-r2-7373.md", sha256 = "06a24fe1a2fec6cf5d5156d5581d6c58c63eba44268d5dd26d796c149efb5d1e", last = "REFUSED"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-r3-6700-report.md", why = "one stretch of its words matches the founder's rulings under the screen"},
@@ -92,7 +96,7 @@ A new test module holds the witnesses: an invariant over the walked functions th
 Sentences that said a send path stamps with the database's `now()`, or plans on its own wall clock, are re-worded to name the dispatch's clock, the row's first stamp, or a wall clock read a beat later: a comment in `packages/spine/api/app.py`, docstrings in `packages/spine/notify/confession.py`, `packages/spine/tests/test_notice_page.py`, `packages/spine/tests/test_restore_reach.py` and `packages/spine/tests/test_living_loop.py`. Each is a comment or a docstring, and no code token changes.
 '''
 what_it_does_not_do = '''
-- The page delivery organ, the fence, the chain's record clock, `record_dlr` and the lifecycle sweeper keep the clocks they read before; the beat's domain `now` reaches no send path.
+- The page delivery organ, the fence, the chain's record clock, `record_dlr` and the lifecycle sweeper keep the clocks they read before.
 - It adds no migration and no settings row, and it moves no sealed path.
 - Line cites in other files whose cited lines this unit moves, and whose sentences stay true, are left as they were.
 '''
