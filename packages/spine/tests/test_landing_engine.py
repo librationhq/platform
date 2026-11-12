@@ -3252,9 +3252,11 @@ class RegisterLinesAndTheTextLint(unittest.TestCase):
         real = toml
 
         def laid(mm):
-            """The fixture's TOML with the not-carried rows one to a line and each value over lines written over lines."""
+            """The fixture's TOML with the not-carried rows one to a line, each value over lines written over lines, and
+            the basis's header in quotes (a table header as TOML reads it, not as one spelling)."""
             out = []
             for ln in real(mm).split("\n"):
+                ln = '[ "basis" ]' if ln == "[basis]" else ln
                 if ln.startswith("not_carried = [") and ln != "not_carried = []":
                     ln = "not_carried = [\n" + "".join("  {" + ", ".join(f"{json.dumps(k)} = {json.dumps(v)}" for k, v in
                                                                     r.items()) + "},\n" for r in tomllib.loads(ln)["not_carried"]) + "]"
