@@ -6,9 +6,9 @@
 [unit]
 id = "BANNER-WRAP"
 title = "the banner names a refused report's quoted heading that holds a token wider than its wrap in fixed words, the landing message quotes that heading, and the writer's guards read it whole"
-branch = "claude/banner-wrap-8198"
+branch = "claude/banner-wrap-recut-8213"
 tip = "self"
-base = "c6663adb0052e9f73a803e6d7faa188678e1d136"
+base = "f12f9f05b9a7434fd88d871be35e5e61111ab777"
 rulings = "64 278 286"
 
 [deps]
