@@ -416,8 +416,8 @@ class NoticePage(unittest.TestCase):
     def test_a_notice_CLOSED_BY_STATE_is_over_even_with_a_LIVE_CLOCK(self):
         """**THE REACHABLE INSTANCE THE FIRST CURE MISSED.** A notice ends
         two ways: its STATE ends it, or its CLOCK runs out. The first
-        version read the clock alone — and `run_send` seeds `expiry` at the
-        dispatch's clock + 7 days on every dispatch, so a
+        version read the clock alone — and `run_send` seeds a NULL `expiry`
+        at the dispatch's clock + 7 days, so a
         notice RESOLVED on day one still had six days on it.
 
         The person who feels it: ops resolves the incident, a resident

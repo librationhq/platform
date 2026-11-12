@@ -1337,8 +1337,8 @@ def notice_page(token: uuid.UUID) -> HTMLResponse:
          approver_ref, approved_at, card_id) = row
         # **A NOTICE ENDS TWO WAYS, AND THE CLOCK IS THE RARER ONE.** The
         # first version of this read `expiry < now()` alone — and
-        # `run_send` seeds `expiry` at the dispatch's clock + 7 days on
-        # every dispatch, so a notice RESOLVED on day one still had six
+        # `run_send` seeds a NULL `expiry` at the dispatch's clock + 7
+        # days, so a notice RESOLVED on day one still had six
         # days on its clock. A resident forwarding the link would have been
         # shown "This notice is valid until <six days out>" with no banner
         # — the institution's own page asserting a closed notice is live —
@@ -1497,8 +1497,8 @@ def _notice_html(owner_ref, expiry, approver_ref, approved_at,
     # A notice ends two ways and they are not the same fact. Its STATE
     # ending it (resolved, withdrawn, rejected, expired) is what actually
     # happened; its CLOCK running out is a different thing, and a notice
-    # closed early still carries a future expiry (`run_send` stamps one on
-    # every dispatch). Say which, never blend them.
+    # closed early still carries a future expiry (`run_send` seeds a NULL
+    # `expiry` on dispatch). Say which, never blend them.
     if over_by_state == UNKNOWN_STATE:
         # No ending to report and none invented — the "shown so the record
         # does not vanish" line below would imply an ending happened.
