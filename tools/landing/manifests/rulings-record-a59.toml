@@ -1,7 +1,7 @@
 [unit]
 id = "RULINGS-RECORD-A59"
 title = "the founder's answers and typed messages of two days as numbered rulings, beside what he was shown and the text one answer rules on"
-branch = "claude/rulings-record-a59-8222"
+branch = "claude/rulings-record-a59-headline-8246"
 tip = "self"
 base = "c6663adb0052e9f73a803e6d7faa188678e1d136"
 rulings = "275"
@@ -29,9 +29,12 @@ what = "the road a rulings file takes to the repository, alone and before any la
 [records]
 door_tag = "RULINGS-RECORD-A59"
 globs = ["exchange/session-2026-10-11-claude/*-RULINGS-RECORD-A59-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-A59-8222-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-A59-headline-8246-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-A59-8211-report.md", sha256 = "5cefa2af122f5c7ea2efe662fe3076120b66a6fd09d2fa19f0f2bad7bdd4c02d"},
+  {path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-A59-8222-report.md", sha256 = "9d79b02ac3ac464ab926522f1a532547d071b693ef58f5929c1aac347e7a2ccd"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-A59-precheck-8228.md", sha256 = "9c9f2f2a9bb8fd0e66027340de8ea1afa6dd5bbe9793b94822d4350d884efc16", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-A59-banner-8238.md", sha256 = "6bf6da87f87347f084241adbc27afd0844a3ab6bdf6becacd7a9ae5612b5c14c", last = "REFUSED"},
 ]
 not_carried = []
 
