@@ -1,0 +1,71 @@
+# The manifest of ACCESS-LOGGING, for the landing engine (tools/landing). The id, the tag and the glob spell the queue's
+# item, and the glob reads REC's top level only.
+#
+# It sits in the unit's own tree, so `tip = "self"`, and the hand passes `--tip <sha>`, the head of [unit].branch on origin.
+#
+# The lane names the reports whose carried bytes the ruling-241 screen, read at this unit's base, reads with no new run in
+# file mode, with no home or temporary path and a passing person-data guard. Each report under not_carried gives its own
+# reason. A report is kept back for what its bytes hold, never for its verdict.
+#
+# The basis is `unattended`: see [basis].gloss.
+
+[unit]
+id = "ACCESS-LOGGING"
+title = "a console read of a served person's data, and her own receipt page, seals one access row naming who read it, the route's scope and purpose, and the ids it served"
+branch = "claude/access-logging-recut-7381"
+tip = "self"
+base = "c6663adb0052e9f73a803e6d7faa188678e1d136"
+rulings = "64"
+
+[deps]
+
+[merge]
+mechanics = "merge"
+
+[[merge.file]]
+path = "ARCHITECTURE_MAP.md"
+strategy = "regenerate-map"
+clean_ok = true
+
+[basis]
+kind = "unattended"
+gloss = "the duty this unit meets is the engineering constitution's access record, and the decisions it was built under are the stream lead's, kept in the campaign's own record; the engine admits a founder basis only from a numbered ruling's heading in a rulings file, so none is typed"
+session = "https://claude.ai/code/session_01BemyGLTurcBMVsMK6kagpj"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "the written question on the checks this unit moves: the fold's human-act literals, the actor census and a new route census"
+
+[records]
+door_tag = "ACCESS-LOGGING"
+globs = ["exchange/session-2026-10-11-claude/*-ACCESS-LOGGING-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-ACCESS-LOGGING-recut-7381-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/M-ACCESS-LOGGING-6743-report.md", sha256 = "e4cf1eae592a3f05bfc5b844827b47899cfd73644a20ebb8897ede9dfe813e50"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/INV-ACCESS-LOGGING-disposition-8170.md", why = "read against this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back"},
+]
+
+[substance]
+what_it_is = '''
+A new module, `packages/spine/access.py`, is the one writer of access seals. A console route that serves a served person's data stages one registered access row on the route's own autocommit connection after its read and before it returns, so the row is committed before the body leaves. The card export stages `access.export_generated` tied to its card; every other sealed read stages a card-free `access.member_view`. A witnessed seat seals as a human by its handle; an unwitnessed reader seals as `system_job` with the route's scope and a null seat. A member's own receipt page seals on its own connection. The payload holds refs only: scope, route, purpose, seat, the served ids by kind, their count and the time, and for the export its tenant, event count and checkpoint.
+The test module `packages/spine/tests/test_access_logging.py` holds the witnesses: the writer refuses a non-id subject, a payload outside its keys and any person data before it writes; the export answers an error and serves nothing when its seal fails; a refused request seals nothing; her page renders the same bytes when its seal fails; a census over the served route table classifies every route in exactly one of three tables and refuses an unclassified route, a stale entry and a person-data route that does not seal exactly once. The end-to-end witness reads a card's ledger and exports it, folds, runs the chain organ the beat runs, exports again and verifies the export with both access rows in it.
+`packages/spine/store/fold.py` adds `access.export_generated` to its human-act literals; `packages/spine/tests/test_human_act_actor.py` classes `access.member_view` as a mixed-actor literal and `access.py` as a human-actor site.
+`ARCHITECTURE_MAP.md` gains the module's and the witness's rows, as `tools/archmap.py` writes them.
+'''
+what_it_does_not_do = '''
+- it adds no migration, no literal and no word a member reads: the literals it seals with are registered already;
+- it adds no review surface for access rows and no gate: the open console reads `GET /api/console/queue` and `GET /api/console/cards/{card_id}/evidence` stay open and seal as an unwitnessed reader;
+- `access.audience_viewed` has no writer, since no route renders a full recipient list;
+- the census reads the routes the app serves; a reader outside a route, such as a command-line entry point, is not in it.
+'''
+checker_moves = '''
+- `HUMAN_ACT_LITERALS` in `packages/spine/store/fold.py` gains `access.export_generated`, so the fold refuses that literal staged with no actor or with a human actor naming nobody.
+- in `packages/spine/tests/test_human_act_actor.py`, `MIXED_ACTOR_LITERALS` gains `access.member_view`, `HUMAN_ACTOR_SITES` gains `access.py` and `_HUMAN_ACT_PAYLOADS` gains a payload for `access.export_generated`.
+- a new census in `packages/spine/tests/test_access_logging.py` refuses a served route that `access.ROUTES` does not classify.
+'''
+revert = "one reviewed reversal pull request takes back the code: `packages/spine/access.py` and `packages/spine/tests/test_access_logging.py` go, the seal calls leave `packages/spine/api/app.py` and `packages/spine/api/console_api.py`, the literal leaves `packages/spine/store/fold.py`, the entries leave `packages/spine/tests/test_human_act_actor.py`, and `ARCHITECTURE_MAP.md` returns with it, regenerated by `tools/archmap.py`"
