@@ -149,6 +149,13 @@ _NONE = {
         f"delivery counts; no recipient ({_C}:977)",
     "POST /api/console/cards/{card_id}/handoff-confirmed":
         f"card id and the seat ({_C}:1123)",
+    "POST /api/console/cards/{card_id}/contact-attempted":
+        f"card id, overlay and the seat ({_C}:1240)",
+    "GET /api/console/oncall/roster":
+        "a revision and staff seat refs, each with its endpoint's last two "
+        "characters (api/oncall_roster.py:110-126)",
+    "PUT /api/console/oncall/roster":
+        "the roster, as the read (api/oncall_roster.py:110-126)",
     "POST /api/console/cards/{card_id}/ratify": f"card id ({_C}:1214)",
     "POST /api/console/cards/{card_id}/route":
         f"card id and a staff owner ref ({_C}:1260)",
