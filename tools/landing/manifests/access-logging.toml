@@ -12,9 +12,9 @@
 [unit]
 id = "ACCESS-LOGGING"
 title = "a console read of a served person's data, and her own receipt page, seals one access row naming who read it, the route's scope and purpose, and the ids it served"
-branch = "claude/access-logging-recut-7393"
+branch = "claude/access-logging-recut-7393-b"
 tip = "self"
-base = "c6663adb0052e9f73a803e6d7faa188678e1d136"
+base = "ba43394a4a63f9331cbb3c36ef23b7b0de0ace7b"
 rulings = "64"
 
 [deps]
