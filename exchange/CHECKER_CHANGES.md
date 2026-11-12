@@ -3491,7 +3491,7 @@ The apply harness printed:
   - `packages/spine/tests/test_landing_engine.py`: tests of the hand's shapes; of the address read from history, its refusals and a replace ref; of a Claude manifest that never reads history; of the Codex trailers in the code lane, the records lane and a joint part; and of what the message guard reads. No test is removed, skipped or loosened.
   - `tools/landing/CATALOGUE_MAP.md`: three rows, for the hand, the trailers and the message guard.
 - **What does not change:** `evals/check_landing.py`, `scripts/land.sh`, `packages/spine/pii.py` and every exemption table, `_COMMIT_TRAILER` included; the guard over each carried file, the banner, the code entry and the records log entry. The Codex co-author's address is written into no file of the tree.
-- **A limit on the record, not on landing:** a report that quotes the Codex co-author's address is refused by the person-data guard when a lane would carry it, as any report holding an address is, and is named not carried instead.
+- **A limit on the record, not on landing:** a report that quotes the Codex co-author's address is refused by the person-data guard when a lane would carry it, and is named not carried instead.
 - **Disclosed ceilings:**
   - A Codex session is checked by its shape only, never that the thread exists or built the unit; the same holds of a Claude session.
   - The address is whatever main's Codex-Session commits carry: once a commit with a Codex-Session trailer and a second address is in main's history, every Codex manifest refuses at `check`.

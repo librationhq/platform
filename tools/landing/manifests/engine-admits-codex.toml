@@ -77,7 +77,7 @@ The person-data guard reads a Codex landing message without its last line when t
 what_it_does_not_do = '''
 - no product code, migration, setting or member-facing word moves, and no sealed path;
 - `evals/check_landing.py`, `scripts/land.sh`, `packages/spine/pii.py` and every exemption table are unchanged, and the Codex co-author's address is written into no file of the tree;
-- the guard over each file a lane takes, the banner, the code entry and the records log entry reads as before, so a report that quotes the Codex address is refused like any report that holds an address;
+- the guard over each file a lane takes, the banner, the code entry and the records log entry reads as before, so a report that quotes the Codex address is refused;
 - a Claude manifest's trailers and the guard's reading of its message are as before, and it never reads history for its co-author;
 - it checks a Codex session's shape only, never that the thread exists or built the unit, as for a Claude session;
 - this manifest names no hand, so it lands as a Claude manifest.

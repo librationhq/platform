@@ -356,7 +356,7 @@ def history_address(repo, head) -> str:
     as git's parser reads them (keys compared lowercased, as evals/check_landing.py compares them), include a
     `Codex-Session` key, the address inside each Co-Authored-By value; exactly one distinct address, or a refusal.
     Replace refs are ignored (`--no-replace-objects`); a shallow clone, a graft file, an unreadable `head`, a git
-    error, history that is not UTF-8 and a value that is not one address refuse. No refusal names the value."""
+    error and a value that is not one address refuse. No refusal names the value."""
     def read(*args) -> bytes:
         p = subprocess.run(["git", "--no-replace-objects", "-C", str(repo), *args], capture_output=True)
         if p.returncode:
