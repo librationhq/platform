@@ -734,6 +734,57 @@ class InvalidHandledState(_Fixture, unittest.TestCase):
         self.assertIs(self._bit(f), False)
         self._no_leak(f, out)
 
+    def test_a_fault_inside_the_record_leaves_nothing(self):
+        # Each leg lets one write of the record reach the database, then raises.
+        legs = (("seal", "INSERT INTO spine.event_staging"),
+                ("task", "INSERT INTO spine.escalation_tasks"),
+                ("digest", "UPDATE spine.notices SET living_delta_digest"))
+        for leg, statement in legs:
+            with self.subTest(leg=leg):
+                f = self._fresh("record-fault-" + leg, 4)
+                self._add(f, "y")
+                before, bit = self._history(f), self._bit(f)
+                cls = self.conn.cursor_factory
+                real, seen = cls.execute, []
+
+                def fault(cur, query, params=None, *args, **kwargs):
+                    result = real(cur, query, params, *args, **kwargs)
+                    if (str(query).startswith(statement) and not seen
+                            and {f["notice"], f["card"]} & {str(p) for p in params or ()}):
+                        seen.append(leg)
+                        raise RuntimeError("planted fault after the statement")
+                    return result
+
+                with mock.patch.object(cls, "execute", fault):
+                    out = living_audience.observe_standing_notices(
+                        self.conn, tenant_id=incumbent.T1, now=incumbent.NOW)
+                self.assertEqual(seen, [leg], "SETUP: the record's statement was not reached")
+                self.assertEqual([e for e in out["errors"] if e["notice_id"] == f["notice"]],
+                                 [{"notice_id": f["notice"], "error": "RuntimeError"}],
+                                 "SETUP: the faulted record was not reported under errors")
+                self.assertEqual(self._parks(f["card"]), before["parks"],
+                                 "BEHAVIOR: a park task stands from a faulted record")
+                self.assertIs(self._axis(f), before["axis"],
+                              "BEHAVIOR: the card is held by a faulted record")
+                self.assertEqual(self._seals(f["notice"]), [],
+                                 "BEHAVIOR: a seal stands from a faulted record")
+                self.assertEqual(self._history(f)["digest"], before["digest"],
+                                 "BEHAVIOR: the digest stands from a faulted record")
+                self.assertIs(self._bit(f), bit, "BEHAVIOR: the bit stands from a faulted record")
+                self.assertTrue(self._history(f) == before,
+                                "BEHAVIOR: a faulted record wrote history")
+                out = self._observe(f)
+                self._clean(f, out)
+                seal = self._seal(f, 1, "parked", 1, 0, 4, 5)
+                self.assertIsNotNone(seal["task_id"], "BEHAVIOR: the next pass opened no task")
+                self.assertEqual(self._parks(f["card"]), [(seal["task_id"], True)])
+                self.assertIs(self._axis(f), True)
+                self.assertIs(self._bit(f), True)
+                stable = self._history(f)
+                self._clean(f, self._observe(f))
+                self.assertTrue(self._history(f) == stable,
+                                "BEHAVIOR: a third pass recorded again")
+
 
 if __name__ == "__main__":
     unittest.main()
