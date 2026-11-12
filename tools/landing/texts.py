@@ -540,7 +540,7 @@ def message(c, f, lane, law=None) -> str:
                    f"{'its' if h == 1 else 'each'} door's report being held from the record"]) + ":"
         out += [head, *adv, ""]
     out += [" ".join(x for x in ("What does not change.", " ".join(bullets(s["what_does_not_change"])), invariants(f)) if x), "",
-            "The full oracle's verdict is the gate capture's, not this message's.", "",
+            "The oracle's verdict is not this message's.", "",
             f"Reversal: {reversal(c, f)}", "",
             trailers(c, f).rstrip("\n")]
     return "\n".join(out) + "\n"
@@ -776,6 +776,59 @@ def records_message(c, lane, k: int, capline: str) -> str:
                      "independent review behind it. Keep the original reports, their README records and the session-log history "
                      "in session/HANDOFF_LOG.md, the evidence that is no longer current included.", "",
                      trailers(c, {}, records=True).rstrip("\n")]) + "\n"
+    if DESCRIPTOR.search(msg):
+        refuse("the records message carries a round descriptor")
+    guard_name(msg, "the records message")
+    return tidy(msg)
+
+
+# ---- a joint records part's texts (`records --joint`): one log entry and one message for the part ----------------
+def joint_units(part) -> list:
+    return [u for i, (u, _) in enumerate(part) if not any(u is x for x, _ in part[:i])]
+
+
+def joint_entry(part, readmes) -> str:
+    """The six-line log entry of a joint part (`carry.joint_plan`), with the redaction, substitution and basis sentences
+    a part's entry uses."""
+    c0, us, rps = part[0][0]["c"], joint_units(part), [rp for _, rp in part]
+    lane = {"code": [], "records": rps}
+    head = (f"## {c0.today} — records landing: a joint records part, {plural(len(part), 'report')} of "
+            f"{plural(len(us), 'unit')} after their code landings ({listing(u['c'].u['id'] for u in us)}, ruling 279)")
+    ent = (f"\n{head}\n\n" + listing(f"{plural(len(rows), 'report')} on {u['c'].u['id']}" for u, rows, _, _ in readmes)
+           + "; each directory written gets its own generated README: " + listing(p for _, _, rd, _ in readmes for p in rd)
+           + f"; this part is none of the numbered parts of any one unit's records lane, so from {c0.today} the count of records "
+           "pull requests each unit's code landing gave no longer counts every one, as each README here says. "
+           f"{redaction_sentence(lane)} {substitution_sentence(c0, lane)}\n\nIts basis: {basis_value(c0, {}, records=True)}.\n")
+    guard_name(ent, "the records entry")
+    return tidy(ent)
+
+
+def joint_message(part, readmes, capline: str) -> str:
+    """The message of a joint part: every unit and report it carries, each unit's dated correction, and the
+    trailers of the first unit whose reports it carries (its manifest's session and co-author)."""
+    c0, us, rps = part[0][0]["c"], joint_units(part), [rp for _, rp in part]
+    lane = {"code": [], "records": rps}
+    f279, l279 = ruling_line(c0, 279)
+    f290, l290 = ruling_line(c0, 290)
+    files = [f"- {dest(u['c'], r)} ({r['kind']}{' ' + r['agent'] if r['agent'] else ''}"
+             + (f", round {r['round']}" if r["round"] else "") + f", last line {r['last'][:60]!r})" for u, r in part]
+    # ponytail: the first carried unit's trailers stand for the part; a trailer per unit if a reader ever needs each
+    msg = "\n".join([f"records: a joint records part — {plural(len(part), 'report')} of {listing(u['c'].u['id'] for u in us)} "
+                     "(rulings 279 290; rule 38)", "",
+                     f"A joint records part (ruling 279, {f279}:{l279}): {plural(len(part), 'report')} the hand saved for "
+                     f"{plural(len(us), 'unit')}, carried under rule 38 (exchange/STANDING_AUTHORITY.md:158) once each unit's "
+                     "code landing had brought the reports its basis rests on; it is none of the numbered parts of any one unit's "
+                     "records lane. "
+                     "Each directory written here gets its own generated README: "
+                     + listing(p for _, _, rd, _ in readmes for p in rd) + ". The files:", *files, "",
+                     " ".join(note.replace("**", "") for _, _, _, note in readmes), "",
+                     f"{redaction_sentence(lane)} {substitution_sentence(c0, lane)} Under ruling 290 ({f290}:{l290}), "
+                     f"{capline}. The door that reads this pull request is recorded at the merge, in the hand's state file.", "",
+                     "Correction: to correct this joint part, append a dated correction or a superseding record that points "
+                     "back to this records landing, names the reports it touches, and records its scope, its reason, its "
+                     "authority and the independent review behind it. Keep the original reports, their README records and the "
+                     "session-log history in session/HANDOFF_LOG.md, the evidence that is no longer current included.", "",
+                     trailers(c0, {}, records=True).rstrip("\n")]) + "\n"
     if DESCRIPTOR.search(msg):
         refuse("the records message carries a round descriptor")
     guard_name(msg, "the records message")

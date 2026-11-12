@@ -54,8 +54,11 @@ from packages.spine.tests.test_proof_export import (  # noqa: E402
 
 TENANT = "00000000-0000-4000-8000-0000000000d2"
 #: The export witness's OWN campus — one card, one checkpoint. See that
-#: test's docstring: the reason is `proof/export.py`'s inherited residual,
-#: measured through the route rather than assumed away.
+#: test's docstring: ~~the reason is `proof/export.py`'s inherited residual,
+#: measured through the route rather than assumed away.~~ — NARROWED
+#: 2026-10-31 (proof-tenant-checkpoint): that residual is retired there; the
+#: reason that stands is that every card in the chain needs its own verified
+#: checkpoint, measured through the route rather than assumed away.
 EXPORT_TENANT = "00000000-0000-4000-8000-0000000000d3"
 #: **C2-3's LEAK WITNESS gets a THIRD campus, and the isolation is the
 #: point.** It stages TEN named people into one card's sealed payloads, and
@@ -457,9 +460,13 @@ class ConsoleLedgerTest(unittest.TestCase):
         `merkle: card <other card>: a card_merkle leaf does not match` —
         because the export carries the tenant's WHOLE genesis-rooted chain
         and `verify_export` then demands every card in it be anchored.
-        `proof/export.py` names exactly this as its inherited residual ("a
+        ~~`proof/export.py` names exactly this as its inherited residual ("a
         tenant carrying other cards' … events … needs per-tenant anchoring /
-        a Merkle consistency proof that does not exist yet"). Serving it over
+        a Merkle consistency proof that does not exist yet").~~ — NARROWED
+        2026-10-31 (proof-tenant-checkpoint): per-tenant anchoring exists
+        now (a tenant checkpoint covers card-free events only, never another
+        card's), so every card in the chain still needs its own verified
+        checkpoint. Serving it over
         HTTP does not fix it: **a campus with two cards and one checkpoint
         gets a bundle that fails honestly rather than one that verifies.**
         Raised in the phase report; not curable from this arc's files.

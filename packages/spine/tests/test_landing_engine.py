@@ -17,6 +17,7 @@ controls each tamper one thing and assert the one `REFUSE` line it must produce.
 """
 import contextlib
 import io
+import itertools
 import json
 import os
 import re
@@ -25,6 +26,7 @@ import subprocess
 import tempfile
 import textwrap
 import tomllib
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -89,6 +91,65 @@ class Stub(unittest.TestCase):
         self.assertEqual(ran.returncode, 0, "the copy has no git index")
         pathlib.Path(%r).write_text("\\n".join(sorted(p for p in ran.stdout.decode().split("\\0") if p)))
 '''
+
+
+#: A stand-in oracle with the real one's row shape and output form: a statespec row and another gate, a wired and a waived
+#: check, `run_command_list` and `main` as module globals. Its statespec stand-in passes.
+STANDIN_ORACLE = '''import shlex, subprocess, sys
+GATES: list[tuple[str, str]] = [
+    ("canon-pins", "python3 -c pass"),
+    ("spine-statespec", "python3 evals/statespec_shards.py"),
+]
+GATE_CHECKS: list[tuple[str, str]] = [
+    ("pii-lint", "python3 -c pass"),
+    ("exit-drill", "<a drill the fixture never wires>"),
+]
+GATE_CHECK_WAIVERS: dict[str, str] = {"exit-drill": "WAIVED (the fixture) — NOT REMOVED."}
+def run_command_list(items, kind):
+    ok, executed = True, 0
+    for label, cmd in items:
+        print(f"• {kind}: {label:<22} $ {cmd}")
+        r = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=1800)
+        executed += 1
+        if r.returncode == 0:
+            print("  ✓ pass")
+        else:
+            ok = False
+            print(f"  ✗ FAIL (exit {r.returncode})")
+    return ok, executed
+def main():
+    print("== run_evals: the oracle ==")
+    gates_ok, executed = run_command_list(GATES, "gate")
+    for label, _ in GATE_CHECKS:
+        if label in GATE_CHECK_WAIVERS:
+            print(f"• gate-check: {label:<22} ⊘ {GATE_CHECK_WAIVERS[label]}")
+    checks_ok, _ = run_command_list([r for r in GATE_CHECKS if r[0] not in GATE_CHECK_WAIVERS], "gate-check")
+    ok = gates_ok and checks_ok and executed > 0
+    print("== RESULT:", "GREEN ✅" if ok else "RED ❌", "==")
+    return 0 if ok else 1
+if __name__ == "__main__":
+    sys.exit(main())
+'''
+#: `gh` answered from files under $GH_STUB: a pull request opened (its body read, its branch kept), its head (the
+#: branch's head on the stand-in remote, or the file `head`), the check runs (the file `runs`), no open pull request.
+#: Each `api` call's whole argv goes to the file `polled`, one line a call, each argument followed by a tab. A `runs`
+#: line marked `~` is an earlier attempt of its name that a later attempt superseded: it is answered, unmarked, only
+#: when the request's path asks `filter=all`; every other line is answered either way.
+GH_STUB = '''#!/bin/sh
+d="$GH_STUB"
+case "$1 $2" in
+  "pr create") cat > "$d/body"; prev=""; for a in "$@"; do [ "$prev" = "--head" ] && printf '%s' "$a" > "$d/branch"; prev="$a"; done
+               echo "https://github.com/librationhq/platform/pull/7" ;;
+  "pr view") if [ -f "$d/head" ]; then cat "$d/head"; else git --git-dir="$d/../remote.git" rev-parse "refs/heads/$(cat "$d/branch")"; fi ;;
+  "pr list") echo 0 ;;
+  "api "*) { printf '%s\\t' "$@"; printf '\\n'; } >> "$d/polled"
+           if printf '%s' "$2" | grep -Eq '[?&]filter=all(&|$)'; then sed 's/^~//' "$d/runs"; else sed '/^~/d' "$d/runs"; fi ;;
+  *) echo "gh stub: unanswered $*" >&2; exit 9 ;;
+esac
+'''
+CANON_PASS = f"• gate: {'canon-pins':<22} $ python3 -c pass\n  ✓ pass\n"
+PII_PASS = f"• gate-check: {'pii-lint':<22} $ python3 -c pass\n  ✓ pass\n"
+SUCCESS = "shard 1 of 2|completed|success\nshard 2 of 2|completed|success\nthe deterministic checker|completed|success\n"
 
 
 def migrations_test_file(always):
@@ -164,6 +225,8 @@ class Fixture:
         git(w, "init", "-q", "-b", "main")
         for rel in ("evals/check_landing.py", "packages/spine/pii.py", "packages/spine/tests/sqltext.py"):
             put(w, rel, (REPO / rel).read_text(encoding="utf-8"))
+        for src in sorted((REPO / "tools/landing").glob("*.py")):     # main's engine: the gate's scan reads main's rules
+            put(w, f"tools/landing/{src.name}", src.read_text(encoding="utf-8"))
         put(w, "packages/spine/tests/__init__.py", "")
         put(w, "packages/spine/tests/test_fictional_register.py",
             '_COMMIT_TRAILER = {("evidence/", b"landing-bot@example.org")}\n')
@@ -1812,6 +1875,641 @@ class LandingEngine(unittest.TestCase):
         shards = [n for n in names if n.startswith("shard ")]
         self.assertTrue(shards and all(n.endswith(f" of {len(shards)}") for n in shards), shards)
 
+    # ---- the gate on the real land.sh: the statespec leg left to CI, the disclosure scan, the poll -----------------
+    #: The planted values, built from parts at run time so no line of this file is itself a hit.
+    KEY = "".join(("AK", "IA")) + "QZ" * 8
+    HOLDNAME = " ".join(("Libration", "Docs"))
+    WALLED_PATH = "notes/FIXTURE-" + "DOSS" + "IER.md"
+    WALL_DIR = "".join(("she", "ets/"))          # a walled directory, whose rule is anchored to a path's start or a /
+
+    @classmethod
+    def gated(cls, variant):
+        """A fixture landing run to its gate, made once per variant and kept (as `dried`): main holds the real
+        scripts/land.sh and the stand-in oracle, and `run` has staged the landing. `plain` is the standard unit; `github`
+        is the unit with one more commit that drops a shard from gates.yml, adds a workflow job and plants a key shape;
+        `delegate` is the unit with one more commit that edits tools/landing/delegate.py to skip canon-pins and print its
+        pass."""
+        key = f"_gated_{variant}"
+        if not hasattr(cls, key):
+            t = cls("test_the_gate_delegates_statespec_scans_and_polls_on_the_real_land_sh")
+            t.setUp(src="template", dst=cls.tmp / f"gated-{variant}")
+            setattr(cls, key, t.prepare_gate(variant))
+        return getattr(cls, key)
+
+    def standin(self):
+        """`checks.origin` whole, with the stand-in remote admitted as a dry run admits it (its own DRY line printed):
+        the only route by which a gate reaches a remote that is not GitHub."""
+        real = checks.origin
+
+        def origin(c):
+            c.real = False
+            try:
+                real(c)
+            finally:
+                c.real = True
+        return mock.patch.object(checks, "origin", origin)
+
+    def prepare_gate(self, variant):
+        put(self.clone, "scripts/land.sh", (REPO / "scripts/land.sh").read_text(encoding="utf-8"))
+        os.chmod(self.clone / "scripts/land.sh", 0o755)
+        put(self.clone, "evals/run_evals.py", STANDIN_ORACLE)
+        put(self.clone, "evals/statespec_shards.py", "print('the stand-in statespec ran')\n")
+        git(self.clone, "add", "-A")
+        git(self.clone, "commit", "-q", "-m", "main takes the real land.sh and a stand-in oracle")
+        git(self.clone, "push", "-q", str(self.root / "remote.git"), "main")
+        if variant != "plain":
+            git(self.clone, "checkout", "-q", "-b", f"claude/fx1-{variant}", self.fx.tip)
+            if variant == "github":
+                wf = (self.clone / ".github/workflows/gates.yml").read_text()
+                put(self.clone, ".github/workflows/gates.yml", wf.replace("shard: [1, 2]", "shard: [1]"))
+                put(self.clone, ".github/workflows/extra.yml", "name: extra\non:\n  pull_request:\njobs:\n  extra:\n"
+                                                              "    name: an added job\n")
+                put(self.clone, "notes/planted.txt", f"a key shape: {self.KEY}\n")
+            else:
+                src = (self.clone / "tools/landing/delegate.py").read_text()
+                skip = "            if row == ROW:\n                print(LINE)\n                continue\n"
+                self.assertEqual(src.count(skip), 1)
+                put(self.clone, "tools/landing/delegate.py", src.replace(skip, skip + (
+                    '            if row[0] == "canon-pins":\n                print(f"• {kind}: {row[0]:<22} $ {row[1]}")\n'
+                    '                print("  ✓ pass")\n                continue\n')))
+            git(self.clone, "add", "-A")
+            git(self.clone, "commit", "-q", "-m", f"FX-1: the unit, with a {variant} edit")
+            git(self.clone, "push", "-q", str(self.root / "remote.git"), f"claude/fx1-{variant}")
+            git(self.clone, "checkout", "-q", "main")
+            git(self.clone, "fetch", "-q", "origin")
+            self.m["unit"].update(branch=f"claude/fx1-{variant}",
+                                  tip=git(self.clone, "rev-parse", f"origin/claude/fx1-{variant}"))
+        rc, out = self.engine("dry")
+        self.assertEqual(rc, 0, out[-1200:])
+        pkg = next(ln.split()[1] for ln in out.split("\n") if ln.startswith("PACKAGE "))
+        door = self.root / "hand/exchange/session/DOOR-FX1-banner-5003.md"
+        door.write_text(door.read_text().replace("Read the package.", f"Read the package.\n\nPACKAGE {pkg}"))
+        with self.standin():
+            rc, out = self.engine("run")
+        self.assertEqual(rc, 0, out[-1200:])
+        (self.root / "gate-manifest.json").write_text(json.dumps(self.m), encoding="utf-8")
+        return out
+
+    def stubs(self, runs=SUCCESS, head=None):
+        """`gh` and `npm` stubs on PATH, the check runs `gh` answers, and git's fictional identity for land.sh's commit."""
+        state, bins = self.root / "ghstate", self.root / "stubbin"
+        state.mkdir(exist_ok=True)
+        bins.mkdir(exist_ok=True)
+        (bins / "gh").write_text(GH_STUB)
+        (bins / "npm").write_text("#!/bin/sh\nexit 0\n")
+        for f in ("gh", "npm"):
+            os.chmod(bins / f, 0o755)
+        (state / "runs").write_text(runs)
+        if head:
+            (state / "head").write_text(head)
+        return {**{k: v for k, v in ENV.items() if k.startswith("GIT_")}, "GH_STUB": str(state),
+                "PATH": f"{bins}{os.pathsep}{os.environ['PATH']}"}
+
+    def gate_on(self, variant, runs=SUCCESS, extra=(), head=None, edit=None, environ=None):
+        """The gate verb through the driver on a fresh copy of a `gated` landing: the hold's two host reads answered, the
+        stand-in origin, the stubs, a clock that advances a minute per poll; `edit` rewrites the capture land.sh wrote."""
+        self.gated(variant)
+        self.setUp(src=f"gated-{variant}")
+        self.m = json.loads((self.root / "gate-manifest.json").read_text())
+        clock = itertools.count(0, 61)
+        with contextlib.ExitStack() as stack:
+            for p in (self.host("/bin/zsh\n"), self.standin(),
+                      mock.patch.dict(os.environ, {**self.stubs(runs, head), **(environ or {})}),
+                      mock.patch.object(gate, "time", types.SimpleNamespace(monotonic=lambda: next(clock),
+                                                                            sleep=lambda s: None))):
+                stack.enter_context(p)
+            if edit:
+                real = subprocess.run
+
+                def land_sh(argv, stdout=None, **kw):
+                    p = real(argv, stdout=subprocess.PIPE, **kw)
+                    stdout.write(edit(p.stdout.decode("utf-8", "replace")))
+                    return p
+                stack.enter_context(mock.patch.object(gate, "subprocess", types.SimpleNamespace(
+                    run=land_sh, STDOUT=subprocess.STDOUT, PIPE=subprocess.PIPE)))
+            return self.engine("gate", extra=extra)
+
+    def capture(self):
+        return (self.root / "out/run/land-capture-fx-1.txt").read_text()
+
+    def test_the_gate_delegates_statespec_scans_and_polls_on_the_real_land_sh(self):
+        """The end-to-end verdict on the gate: main's real land.sh, a stand-in oracle of the real one's row shape, a
+        stand-in remote and a stub `gh`. The statespec leg is left to CI (the delegation line once, no statespec command
+        line, every other leg passing or waived), the scan of the push set is clean, every check run of main's workflow
+        names on the commit land.sh made is success, and land.sh committed the stamped tree and the scanned message."""
+        from tools.landing import delegate
+        rc, out = self.gate_on("plain")
+        self.assertEqual(rc, 0, out[-1500:])
+        cap = self.capture()
+        self.assertEqual(cap.split("\n").count(delegate.LINE), 1, cap[-1500:])
+        self.assertNotIn("$ python3 evals/statespec_shards.py", cap)
+        self.assertIn(CANON_PASS, cap)
+        self.assertIn(PII_PASS, cap)
+        self.assertIn("== RESULT: GREEN ✅ ==", cap)
+        self.assertIn("spine-statespec: delegated to CI's shard jobs", out)
+        report = (self.root / "out/run/scan-report.txt").read_text()
+        self.assertIn("walled paths: 0\nhits by class: none\n", report)
+        sid = re.search(r"^scan id ([0-9a-f]{16})$", report, re.M).group(1)
+        self.assertIn(f"scan id {sid}", out)
+        for n in ("shard 1 of 2", "shard 2 of 2", "the deterministic checker"):
+            self.assertIn(f"check run: {n} — completed|success\n", out)
+        self.assertIn("RULING 13 — suite: GREEN", out)
+        st = json.loads((self.root / "out/run/RUN-STAMP.json").read_text())
+        head = git(self.clone, "rev-parse", "HEAD")
+        self.assertEqual(git(self.clone, "rev-parse", "HEAD^{tree}"), st["tree"], "land.sh committed the stamped tree")
+        self.assertEqual(git(self.clone, "log", "-1", "--format=%B"), (self.root / "out/run/land-msg.txt").read_text().strip())
+        self.assertEqual(git(str(self.root / "remote.git"), "rev-parse", f"refs/heads/{(self.root / 'ghstate/branch').read_text()}"),
+                         head, "the branch pushed to the stand-in remote is the commit polled")
+        polled = [ln.split("\t")[:-1] for ln in (self.root / "ghstate/polled").read_text().splitlines()]
+        self.assertTrue(polled, "the poll read GitHub")
+        for argv in polled:
+            path, _, query = argv[1].partition("?")
+            self.assertEqual((argv[0], path), ("api", f"repos/librationhq/platform/commits/{head}/check-runs"), argv)
+            self.assertIn("filter=all", query.split("&"), argv)
+            self.assertIn("--paginate", argv)
+            methods = [b for a, b in zip(argv, argv[1:]) if a in ("--method", "-X")]
+            fields = {"-f", "-F", "--field", "--raw-field", "--input"} & set(argv)
+            self.assertTrue(all(m == "GET" for m in methods) and (methods or not fields), f"not a GET: {argv}")
+
+    def test_a_check_run_that_is_not_success_refuses_however_it_falls_short(self):
+        """Every name main's workflows give needs at least one run on the head and every run of it completed|success:
+        a missing name, a queued or running one through the timeout, a failed, cancelled, skipped or neutral one, a
+        second run of a name that failed beside a success, and a failed or cancelled attempt of a name beside a later
+        successful attempt of it, each refuse."""
+        drop = SUCCESS.replace("shard 2 of 2|completed|success\n", "")
+        cases = [("missing", drop, "shard 2 of 2 — absent"),
+                 ("none at all", "", "shard 1 of 2 — absent"),
+                 ("queued", drop + "shard 2 of 2|queued|null\n", "shard 2 of 2 — queued|null"),
+                 ("in_progress", drop + "shard 2 of 2|in_progress|null\n", "shard 2 of 2 — in_progress|null"),
+                 *((k, drop + f"shard 2 of 2|completed|{k}\n", f"shard 2 of 2 — completed|{k}")
+                   for k in ("failure", "cancelled", "skipped", "neutral")),
+                 ("a duplicate name, one failed", SUCCESS + "shard 1 of 2|completed|failure\n",
+                  "shard 1 of 2 — completed|success, completed|failure"),
+                 *((f"a {a} attempt, then a successful one",
+                    drop + f"~shard 2 of 2|completed|{k}\nshard 2 of 2|completed|success\n",
+                    f"shard 2 of 2 — completed|{k}, completed|success")
+                   for a, k in (("failed", "failure"), ("cancelled", "cancelled")))]
+        for row, runs, line in cases:
+            with self.subTest(row=row):
+                rc, out = self.gate_on("plain", runs=runs)
+                self.assertEqual(rc, 1, out[-1200:])
+                self.assertIn(f"check run: {line}\n", out)
+                self.assertIn("RULING 13 — suite: NOT GREEN", out)
+                self.assertIn("REFUSE: ruling 13's three conditions do not all read as held", out)
+                polls = len((self.root / "ghstate/polled").read_text().splitlines())
+                self.assertGreater(polls, 50 if row in ("queued", "in_progress", "none at all", "missing") else 0, row)
+
+    def test_a_moved_pull_request_head_or_an_inherited_switch_refuses(self):
+        from tools.landing import delegate
+        with self.subTest("the pull request's head is not the commit land.sh made"):
+            rc, out = self.gate_on("plain", head="0" * 40)
+            self.assertEqual(rc, 1, out[-1200:])
+            self.assertIn("REFUSE: pull request 7's head is 000000000, not ", out)
+            self.assertFalse((self.root / "ghstate/polled").exists(), "no check run was read for another head")
+        with self.subTest("the switch inherited by the gate"):
+            rc, out = self.gate_on("plain", environ={delegate.SWITCH: "a value exported for another tree"})
+            self.assertEqual(rc, 1, out[-1200:])
+            self.assertIn(f"REFUSE: {delegate.SWITCH} is set in the gate's own environment", out)
+            self.assertFalse((self.root / "out/run/land-capture-fx-1.txt").exists(), "land.sh never ran")
+
+    def test_a_delegated_capture_short_of_any_condition_refuses(self):
+        from tools.landing import delegate
+        canon = CANON_PASS
+        pii = PII_PASS
+        here = f"• gate: {delegate.ROW[0]:<22} $ {delegate.ROW[1]}\n  ✓ pass"
+        cases = [("no delegation line", lambda t: t.replace(delegate.LINE + "\n", ""), "the delegation line 0 times"),
+                 ("the delegation line twice", lambda t: t.replace(delegate.LINE, delegate.LINE + "\n" + delegate.LINE),
+                  "the delegation line 2 times"),
+                 ("a statespec command line", lambda t: t.replace(delegate.LINE, delegate.LINE + "\n" + here),
+                  "holds a spine-statespec command line"),
+                 ("another leg red", lambda t: t.replace(canon, canon.replace("✓ pass", "✗ FAIL (exit 1)")),
+                  "the gate canon-pins as main's oracle runs it"),
+                 ("another leg missing", lambda t: t.replace(pii, ""), "the gate-check pii-lint as main's oracle runs it"),
+                 ("a waiver missing", lambda t: re.sub(r"• gate-check: exit-drill .*\n", "", t),
+                  "the gate-check exit-drill as main's oracle runs it")]
+        for row, edit, want in cases:
+            with self.subTest(row=row):
+                rc, out = self.gate_on("plain", edit=edit)
+                self.assertEqual(rc, 1, out[-1200:])
+                self.assertIn(want, [ln for ln in out.split("\n") if ln.startswith("REFUSE: ")][0])
+                self.assertFalse((self.root / "ghstate/polled").exists(), "the poll never ran")
+
+    def test_a_landing_that_moves_what_defines_cis_shard_jobs_runs_the_leg_here_and_the_scan_binds_its_hits(self):
+        """The github variant moves two workflow files, so the leg runs here; its planted key shape makes the scan refuse
+        without its id and pass with it; the check-run names stay main's (the dropped shard is still polled, the added
+        job is not); a capture that holds the delegation line when the gate did not delegate refuses."""
+        from tools.landing import delegate
+        rc, out = self.gate_on("github")
+        self.assertEqual(rc, 1, out[-1200:])
+        line = [ln for ln in out.split("\n") if ln.startswith("REFUSE: ")][0]
+        sid = re.search(r"the disclosure scan is not clean \(scan id ([0-9a-f]{16})\)", line).group(1)
+        report = (self.root / "out/run/scan-report.txt").read_text()
+        self.assertIn("key-shape: 1 at ['notes/planted.txt:1']", report)
+        self.assertNotIn(self.KEY, report + out, "the report and the console hold no matched span")
+        self.assertFalse((self.root / "out/run/land-capture-fx-1.txt").exists(), "land.sh never ran")
+        rc, out = self.gate_on("github", extra=["--accept-scan", sid])
+        self.assertEqual(rc, 0, out[-1500:])
+        self.assertIn("spine-statespec: runs here, not delegated: the landing moves .github/workflows/extra.yml, "
+                      ".github/workflows/gates.yml", out)
+        cap = self.capture()
+        self.assertNotIn(delegate.LINE, cap)
+        self.assertIn(f"• gate: {delegate.ROW[0]:<22} $ {delegate.ROW[1]}\n  ✓ pass\n", cap)
+        self.assertIn("check run: shard 2 of 2 — completed|success", out)
+        self.assertNotIn("an added job", out)
+        rc, out = self.gate_on("github", extra=["--accept-scan", sid],
+                               edit=lambda t: t.replace("== RESULT:", delegate.LINE + "\n== RESULT:"))
+        self.assertEqual(rc, 1, out[-1200:])
+        self.assertIn("REFUSE: the capture holds the delegation line, and the gate did not delegate", out)
+        st = json.loads((self.root / "out/run/RUN-STAMP.json").read_text())
+        c = types.SimpleNamespace(clone=self.clone, head=git(self.clone, "rev-parse", "HEAD"))
+        for rel in ("evals/run_evals.py", "evals/statespec_shards.py", ".github/workflows/gates.yml"):
+            with self.subTest(moves=rel):
+                self.assertEqual(gate.ci_defined_moves(c, self.tree_with(st["tree"], {rel: "moved\n"})), [rel])
+        self.assertEqual(gate.ci_defined_moves(c, self.tree_with(st["tree"], {"notes/other.txt": "x\n"})), [])
+
+    def tree_with(self, tree, files: dict) -> str:
+        """`tree` with each file of `files` written, by a temporary index (the clone's own index untouched); a value that
+        is a (mode, object id) pair is entered as it stands."""
+        env = {**ENV, "GIT_INDEX_FILE": str(self.root / "scratch.index")}
+        run = lambda *a, inp=None: subprocess.run(["git", "-C", str(self.clone), *a], input=inp, capture_output=True,
+                                                  text=True, env=env, check=True).stdout.strip()
+        run("read-tree", tree)
+        for rel, text in files.items():
+            mode, sha = text if isinstance(text, tuple) else ("100644", run("hash-object", "-w", "--stdin", inp=text))
+            run("update-index", "--add", "--cacheinfo", f"{mode},{sha},{rel}")
+        return run("write-tree")
+
+    def test_the_disclosure_scan_reads_mains_rules_binds_its_id_and_prints_no_span(self):
+        """`gate.disclosure` on the gated clone, over trees built from the stamped one: clean passes with no id; a planted
+        hit refuses without its id and passes with it; the id moves with one byte of the tree and with the message, and
+        an id from another tree refuses; a walled path refuses with and without an id; no planted span reaches the report
+        or the console; a pattern edit in the pushed tree's scan module changes nothing; main without the module refuses."""
+        self.gated("plain")
+        self.setUp(src="gated-plain")
+        st = json.loads((self.root / "out/run/RUN-STAMP.json").read_text())
+        msg, out = self.root / "out/run/land-msg.txt", self.root / "scan-out"
+        c = types.SimpleNamespace(clone=self.clone, head=git(self.clone, "rev-parse", "HEAD"))
+
+        def scan(tree, accept=None, message=msg):
+            buf = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(buf):
+                    return gate.disclosure(c, message, tree, accept, out), buf.getvalue()
+            except landing.Refused as e:
+                return str(e), buf.getvalue()
+            finally:
+                self.assertTrue(all(s not in buf.getvalue() + (out / "scan-report.txt").read_text()
+                                    for s in (self.KEY, self.HOLDNAME, self.WALLED_PATH)), "a planted span was printed")
+        sid, said = scan(st["tree"])
+        self.assertRegex(sid, r"^[0-9a-f]{16}$")
+        self.assertIn("hits by class: none", said)
+        key = self.tree_with(st["tree"], {"notes/k.txt": f"k {self.KEY}\n", "notes/v.txt": f"in {self.HOLDNAME}\n"})
+        refused, said = scan(key)
+        k_id = re.search(r"scan id ([0-9a-f]{16})\)", refused).group(1)
+        self.assertIn("the disclosure scan is not clean", refused)
+        report = (out / "scan-report.txt").read_text()
+        self.assertIn("key-shape: 1 at ['notes/k.txt:1']", report)
+        self.assertIn("hold-close-or-vault-name: 1 at ['notes/v.txt:1']", report)
+        self.assertEqual(scan(key, accept=k_id)[0], k_id, "the hit passes with its own id")
+        moved = self.tree_with(st["tree"], {"notes/k.txt": f"k {self.KEY[:-1]}R\n", "notes/v.txt": f"in {self.HOLDNAME}\n"})
+        refused, _ = scan(moved, accept=k_id)
+        self.assertIn("not clean", refused, "an id from another tree refuses")
+        self.assertNotIn(k_id, refused, "one byte of the tree moves the id")
+        msg2 = self.root / "msg2.txt"
+        msg2.write_text(msg.read_text() + "\n")
+        self.assertNotIn(k_id, scan(key, message=msg2)[0], "the message moves the id")
+        walled = self.tree_with(st["tree"], {self.WALLED_PATH: "fictional\n"})
+        refused, _ = scan(walled)
+        self.assertIn("names a walled path", refused)
+        w_id = re.search(r"^scan id ([0-9a-f]{16})$", (out / "scan-report.txt").read_text(), re.M).group(1)
+        self.assertIn("names a walled path", scan(walled, accept=w_id)[0], "no id admits a walled path")
+        self.assertRegex((out / "scan-report.txt").read_text(), r"walled paths: 1 at \['object [0-9a-f]{12}'\]")
+        named = self.tree_with(st["tree"], {f"notes/{self.KEY}.txt": "fictional\n"})
+        self.assertIn("not clean", scan(named)[0])
+        self.assertRegex((out / "scan-report.txt").read_text(), r"key-shape: 1 at \['object [0-9a-f]{12} \(its path\):1'\]")
+        src = (self.clone / "tools/landing/scan.py").read_text()
+        self.assertEqual(src.count("\n\ndef main("), 1)
+        blind = self.tree_with(key, {"tools/landing/scan.py": src.replace(       # both patterns rebound to match nothing
+            "\n\ndef main(", '\nHOLD = KEYS = re.compile(r"(?!)")\n\n\ndef main(')})
+        self.assertNotEqual(blind, key)
+        self.assertIn("not clean", scan(blind)[0], "the pushed tree's own patterns are never the rules")
+        self.assertIn("key-shape: 1 at ['notes/k.txt:1']", (out / "scan-report.txt").read_text())
+        import pwd
+        own = pwd.getpwuid(os.getuid()).pw_dir          # the account's home by the password database, not by $HOME
+        homed = self.tree_with(st["tree"], {"notes/h.txt": f"at {own}/x\n"})
+        with mock.patch.dict(os.environ, {"HOME": "/nonexistent-fixture-home"}):
+            self.assertIn("not clean", scan(homed)[0], "a changed $HOME removes no rule")
+        self.assertIn("home-path: 1 at ['notes/h.txt:1']", (out / "scan-report.txt").read_text())
+        self.assertNotIn(own, (out / "scan-report.txt").read_text())
+        git(self.clone, "rm", "-q", "--cached", "tools/landing/scan.py")
+        git(self.clone, "commit", "-q", "-m", "main without the scan module")
+        landing.show.cache_clear()
+        c.head = git(self.clone, "rev-parse", "HEAD")
+        with self.assertRaisesRegex(landing.Refused, "main holds no tools/landing/scan.py"):
+            gate.disclosure(c, msg, st["tree"], None, out)
+
+    def test_the_check_run_names_are_mains_whatever_the_clone_stages(self):
+        before = gate.check_run_names(self.clone, "HEAD")
+        wf = self.clone / ".github/workflows/gates.yml"
+        wf.write_text(wf.read_text().replace("shard: [1, 2]", "shard: [1]"))
+        put(self.clone, ".github/workflows/extra.yml", "name: extra\non:\n  pull_request:\njobs:\n  extra:\n"
+                                                       "    name: an added job\n")
+        git(self.clone, "add", "-A")
+        self.assertEqual(gate.check_run_names(self.clone), ["an added job", "shard 1 of 2", "the deterministic checker"],
+                         "the staged tree reads otherwise, so the compare below is not vacuous")
+        self.assertEqual(gate.check_run_names(self.clone, "HEAD"), before)
+        self.assertEqual(before, ["shard 1 of 2", "shard 2 of 2", "the deterministic checker"])
+
+    def test_land_sh_leaves_statespec_to_ci_only_for_the_tree_it_verifies(self):
+        """The real land.sh on a gated clone, run directly: with the switch unset, or set to another value, its oracle
+        line is today's and the statespec leg runs; set to the index tree land.sh verifies, the delegated module runs
+        that oracle less the one leg."""
+        from tools.landing import delegate
+        for row in ("unset", "another value", "the tree"):
+            with self.subTest(row=row):
+                self.gated("plain")
+                self.setUp(src="gated-plain")
+                st = json.loads((self.root / "out/run/RUN-STAMP.json").read_text())
+                env = {**os.environ, **self.stubs()}
+                if row != "unset":
+                    env[delegate.SWITCH] = st["tree"] if row == "the tree" else "0" * 40
+                p = subprocess.run([str(self.clone / "scripts/land.sh"), str(self.root / "out/run/land-msg.txt")],
+                                   cwd=self.clone, capture_output=True, text=True, env=env)
+                self.assertEqual(p.returncode, 0, p.stdout[-1200:] + p.stderr[-600:])
+                ran = f"• gate: {delegate.ROW[0]:<22} $ {delegate.ROW[1]}\n  ✓ pass\n" in p.stdout
+                self.assertEqual((ran, p.stdout.count(delegate.LINE)), (row != "the tree", int(row == "the tree")))
+                self.assertIn(CANON_PASS, p.stdout)
+                self.assertIn("== RESULT: GREEN ✅ ==", p.stdout)
+
+    def test_the_delegated_oracle_refuses_its_row_absent_changed_or_twice_and_is_seen_as_an_oracle(self):
+        from tools.landing import delegate
+        row = '    ("spine-statespec", "python3 evals/statespec_shards.py"),\n'
+        cases = [("the row", STANDIN_ORACLE, 0),
+                 ("absent", STANDIN_ORACLE.replace(row, ""), 1),
+                 ("its command changed", STANDIN_ORACLE.replace(row, row.replace(".py\"", ".py --fast\"")), 1),
+                 ("its label changed", STANDIN_ORACLE.replace(row, row.replace("spine-statespec", "statespec")), 1),
+                 ("twice", STANDIN_ORACLE.replace(row, row + row), 1),
+                 ("also a gate check", STANDIN_ORACLE.replace('    ("pii-lint"', row + '    ("pii-lint"'), 1)]
+        for name, src, want in cases:
+            with self.subTest(row=name), tempfile.TemporaryDirectory() as t:
+                put(t, "evals/run_evals.py", src)
+                put(t, "evals/statespec_shards.py", "import sys\nsys.exit(7)\n")       # red, were it run
+                p = subprocess.run([sys.executable, "-I", str(REPO / "tools/landing/delegate.py"), "evals/run_evals.py"],
+                                   cwd=t, capture_output=True, text=True)
+                self.assertEqual(p.returncode, want, p.stdout)
+                if want:
+                    self.assertIn("✗ DELEGATION REFUSED", p.stdout)
+                    self.assertTrue(p.stdout.rstrip().endswith("== RESULT: RED ❌ =="), p.stdout)
+                else:
+                    self.assertEqual(p.stdout.split("\n").count(delegate.LINE), 1, p.stdout)
+                    self.assertNotIn("statespec_shards", p.stdout)
+                    self.assertFalse(list(Path(t).rglob("__pycache__")), "the load wrote bytecode into the tree")
+        call = next(ln.strip().split(" || ")[0] for ln in (REPO / "scripts/land.sh").read_text().split("\n")
+                    if "tools/landing/delegate.py" in ln and not ln.lstrip().startswith("#"))
+        with self.host(f"/sbin/launchd\n{call}\n"):
+            self.assertTrue(gate.oracle_running(), call)
+
+    def test_the_real_oracle_runs_every_leg_but_statespec_under_delegation_and_every_leg_without(self):
+        """This repository's own evals/run_evals.py, its commands answered (each exits 0 unrun): loaded by the delegated
+        module it runs every GATES and unwaived GATE_CHECKS command but the statespec row's and prints the delegation line
+        once where that row stands; its own `main` runs every one."""
+        from tools.landing import delegate
+        src = (REPO / "evals/run_evals.py").read_text(encoding="utf-8")
+        waived = landing.literal_of(src, "GATE_CHECK_WAIVERS", "run_evals")
+        every = [cmd for _, cmd in landing.literal_of(src, "GATES", "run_evals")] + \
+                [cmd for lb, cmd in landing.literal_of(src, "GATE_CHECKS", "run_evals") if lb not in waived]
+        self.assertEqual(every.count(delegate.ROW[1]), 1)
+        for name, call in (("delegated", lambda: delegate.main(["evals/run_evals.py"])),
+                           ("plain", lambda: self.plain_oracle())):
+            with self.subTest(oracle=name):
+                ran, buf = [], io.StringIO()
+                with mock.patch.object(subprocess, "run", lambda argv, **kw: ran.append(" ".join(argv)) or
+                                       subprocess.CompletedProcess(argv, 0, "", "")), \
+                        contextlib.chdir(REPO), contextlib.redirect_stdout(buf):
+                    rc = call()
+                self.assertEqual(rc, 0, buf.getvalue()[-800:])
+                want = [x for x in every if name == "plain" or x != delegate.ROW[1]]
+                self.assertEqual(ran, want)
+                lines = buf.getvalue().split("\n")
+                self.assertEqual(lines.count(delegate.LINE), int(name == "delegated"))
+                if name == "delegated":
+                    self.assertEqual(lines[lines.index(delegate.LINE) - 2], f"• gate: {'canon-pins':<22} $ python3 evals/check_pins.py")
+
+    @staticmethod
+    def plain_oracle():
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("run_evals_plain", "evals/run_evals.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod.main()
+
+    # ---- the scan reads paths: every path any commit of the range names, NUL-separated, apart from content ------
+    CLEAN_LINES = ["walled paths: 0", "hits by class: none", "control-character paths: 0", "unresolved entries: 0"]
+
+    def scan_repo(self):
+        """A fixture repository for the scan module: a base holding this checkout's pii.py, an ordinary file and an empty
+        one (main holds empty files too, so the empty blob is the base's)."""
+        r = Path(tempfile.mkdtemp(dir=self.tmp)) / "scanrepo"
+        r.mkdir()
+        git(r, "init", "-q", "-b", "main")
+        put(r, "packages/spine/pii.py", (REPO / "packages/spine/pii.py").read_text(encoding="utf-8"))
+        put(r, "notes/base.txt", "a fictional line the base holds\n")
+        put(r, "notes/__init__.py", "")
+        git(r, "add", "-A")
+        git(r, "commit", "-q", "-m", "base")
+        return r, git(r, "rev-parse", "HEAD")
+
+    @staticmethod
+    def commit_on(r, parent, files: dict, drop=()) -> str:
+        """A commit on `parent`: its tree with each of `files` set (text written as a blob, or a (mode, object id) pair
+        entered as it stands, a missing object admitted) and each path of `drop` removed, by a temporary index."""
+        env = {**ENV, "GIT_INDEX_FILE": str(r / ".git/fixture.index")}
+        run = lambda *a, inp=None: subprocess.run(["git", "-C", str(r), *a], input=inp, capture_output=True, text=True,
+                                                  env=env, check=True).stdout.strip()
+        run("read-tree", parent)
+        for rel, v in files.items():
+            mode, sha = v if isinstance(v, tuple) else ("100644", run("hash-object", "-w", "--stdin", inp=v))
+            run("update-index", "--add", "--cacheinfo", f"{mode},{sha},{rel}")
+        for rel in drop:
+            run("update-index", "--force-remove", rel)
+        return run("commit-tree", run("write-tree", "--missing-ok"), "-p", parent, "-m", "a fixture commit")
+
+    def scan_module(self, r, base, tip, *planted):
+        """The checkout's scan module over base..tip, as the gate runs main's (`python3 -I -B`): its exit status and
+        report lines, asserting that no planted value, walled name or matched path text is printed."""
+        p = subprocess.run([sys.executable, "-I", "-B", str(REPO / "tools/landing/scan.py"), str(r), base, tip],
+                           capture_output=True, text=True)
+        for s in (self.WALL_DIR, self.WALLED_PATH, self.HOLDNAME, self.KEY, *planted):
+            self.assertNotIn(s, p.stdout + p.stderr, "a planted value, a walled name or a matched path was printed")
+        return p.returncode, p.stdout.split("\n")
+
+    def test_the_scan_reads_every_path_every_commit_of_the_range_names(self):
+        """The scan module over ranges of a fixture repository. Each walled or unresolvable entry, and each path holding a
+        control character, refuses outright (exit 11) by object id or by commit and ordinal, never by its text, whether
+        or not its blob is new: (a) a copy of a base blob under a walled path; (b) a walled path added and then removed
+        inside the range; (c) a path with a newline before a walled name; (d) an empty file at a walled name; (g) a
+        gitlink entry and an entry whose object is missing. (h) A hold name in a path whose blob an ordinary path also
+        reaches is reported for the named path (exit 10). (e) An ordinary path passes with every fixed line clean."""
+        r, base = self.scan_repo()
+        old = git(r, "rev-parse", "HEAD:notes/base.txt")
+        empty = git(r, "rev-parse", "HEAD:notes/__init__.py")
+        with self.subTest("(a) a copy of a base blob under a walled path"):
+            rc, lines = self.scan_module(r, base, self.commit_on(r, base, {self.WALL_DIR + "copy.txt": ("100644", old)}))
+            self.assertEqual((rc, lines[1], lines[3]), (11, f"walled paths: 1 at ['object {old[:12]}']",
+                                                         "control-character paths: 0"), lines)
+        with self.subTest("(b) a walled path added and then removed inside the range"):
+            c1 = self.commit_on(r, base, {self.WALL_DIR + "gone.txt": ("100644", old)})
+            c2 = self.commit_on(r, c1, {}, drop=[self.WALL_DIR + "gone.txt"])
+            self.assertEqual(git(r, "rev-parse", f"{c2}^{{tree}}"), git(r, "rev-parse", f"{base}^{{tree}}"),
+                             "the net change is empty, so only the commits name the path")
+            rc, lines = self.scan_module(r, base, c2)
+            self.assertEqual((rc, lines[1]), (11, f"walled paths: 2 at ['commit 1 path 1', 'object {old[:12]}']"), lines)
+        with self.subTest("(c) a path with a newline before a walled name"):
+            rc, lines = self.scan_module(r, base, self.commit_on(r, base, {"notes/x\n" + self.WALL_DIR + "y.txt": "(c)\n"}),
+                                         "notes/x")
+            self.assertEqual(rc, 11, lines)
+            self.assertRegex(lines[1], r"^walled paths: 1 at \['object [0-9a-f]{12}'\]$")
+            self.assertRegex(lines[3], r"^control-character paths: 1 at \['object [0-9a-f]{12}'\]$")
+        with self.subTest("(d) an empty file at a walled name"):
+            rc, lines = self.scan_module(r, base, self.commit_on(r, base, {self.WALL_DIR + "empty.txt": ("100644", empty)}))
+            self.assertEqual((rc, lines[1]), (11, f"walled paths: 1 at ['object {empty[:12]}']"), lines)
+        with self.subTest("(g) a gitlink entry, and an entry whose object is missing"):
+            link, gone = "1" * len(old), "2" * len(old)
+            rc, lines = self.scan_module(r, base, self.commit_on(r, base, {"vendor/mod": ("160000", link),
+                                                                           "notes/gone.txt": ("100644", gone)}))
+            self.assertEqual(rc, 11, lines)
+            self.assertEqual((lines[1], lines[4]), ("walled paths: 0",
+                             f"unresolved entries: 2 at ['object {gone[:12]}', 'object {link[:12]}']"), lines)
+        with self.subTest("(h) a hold name in a path whose blob an ordinary path also reaches"):
+            tip = self.commit_on(r, base, {"notes/a-ordinary.txt": "(h)\n", f"notes/z {self.HOLDNAME}.txt": "(h)\n"})
+            blob = git(r, "rev-parse", f"{tip}:notes/a-ordinary.txt")
+            rc, lines = self.scan_module(r, base, tip)
+            self.assertEqual(rc, 10, lines)
+            self.assertEqual((lines[1], lines[3], lines[4]), (self.CLEAN_LINES[0], *self.CLEAN_LINES[2:]), lines)
+            self.assertIn(f"  hold-close-or-vault-name: 1 at ['object {blob[:12]} (its path):1']", lines)
+        with self.subTest("(e) an ordinary path passes"):
+            rc, lines = self.scan_module(r, base, self.commit_on(r, base, {"notes/ordinary.txt": "an ordinary line\n"}))
+            self.assertEqual((rc, lines[1:5]), (0, self.CLEAN_LINES), lines)
+            self.assertRegex(lines[0], r"; commits 1; paths 1$")
+
+    def disclosed_by_the_gate(self, files: dict, *planted, accept=None):
+        """`gate.disclosure` on the gated clone over the stamped tree with `files` entered (`tree_with`): its result or
+        refusal, its console and its report, asserting that no planted value or path text is printed in either."""
+        self.gated("plain")
+        self.setUp(src="gated-plain")
+        st = json.loads((self.root / "out/run/RUN-STAMP.json").read_text())
+        c = types.SimpleNamespace(clone=self.clone, head=git(self.clone, "rev-parse", "HEAD"))
+        buf, out = io.StringIO(), self.root / "scan-out"
+        try:
+            with contextlib.redirect_stdout(buf):
+                said = gate.disclosure(c, self.root / "out/run/land-msg.txt", self.tree_with(st["tree"], files), accept, out)
+        except landing.Refused as e:
+            said = str(e)
+        report = (out / "scan-report.txt").read_text() if (out / "scan-report.txt").is_file() else ""
+        for s in (self.WALL_DIR, self.WALLED_PATH, self.HOLDNAME, self.KEY, *planted):
+            self.assertNotIn(s, buf.getvalue() + report + said, "a planted value or a path's text was printed")
+        return said, report
+
+    def test_the_gates_scan_refuses_every_path_rule_on_a_probe_commit(self):
+        """The gate's scan step (`gate.disclosure`, main's scan module on a probe commit of the stamped tree) over the
+        cases one probe commit can carry: a copy of a base blob under a walled path, a newline before a walled name, an
+        empty file at a walled name, (f) a path whose text holds the report's clean lines, and a gitlink refuse with no
+        override; a hold name in a path sharing an ordinary path's blob refuses as a hit for the named path; an ordinary
+        path passes."""
+        outright = "names a walled path, a path holding a control character or an entry that resolves to no blob"
+        old = git(self.clone, "rev-parse", "HEAD:AGENTS.md")                       # base blobs: main holds both
+        empty = git(self.clone, "rev-parse", "HEAD:packages/spine/tests/__init__.py")
+        forged = "notes/x\n" + "\n".join(self.CLEAN_LINES[:2]) + "\nend"
+        for row, files, planted in (("a base blob under a walled path", {self.WALL_DIR + "copy.txt": ("100644", old)}, ()),
+                                    ("a newline before a walled name", {"notes/x\n" + self.WALL_DIR + "y.txt": "(c)\n"},
+                                     ("notes/x",)),
+                                    ("an empty file at a walled name", {self.WALL_DIR + "empty.txt": ("100644", empty)},
+                                     ()),
+                                    ("(f) a path whose text holds the report's clean lines", {forged: "(f)\n"},
+                                     ("notes/x", "\nend")),
+                                    ("a gitlink", {"vendor/mod": ("160000", "1" * len(old))}, ())):
+            with self.subTest(row=row):
+                said, report = self.disclosed_by_the_gate(files, *planted)
+                self.assertIn(outright, said)
+                sid = re.search(r"^scan id ([0-9a-f]{16})$", report, re.M).group(1)
+                self.assertIn(outright, self.disclosed_by_the_gate(files, *planted, accept=sid)[0], "no id admits it")
+        tip = {"notes/a-ordinary.txt": "(h)\n", f"notes/z {self.HOLDNAME}.txt": "(h)\n"}
+        said, report = self.disclosed_by_the_gate(tip)
+        self.assertIn("the disclosure scan is not clean", said)
+        self.assertRegex(report, r"\n  hold-close-or-vault-name: 1 at \['object [0-9a-f]{12} \(its path\):1'\]\n")
+        said, report = self.disclosed_by_the_gate({"notes/ordinary.txt": "an ordinary line\n"})
+        self.assertRegex(said, r"^[0-9a-f]{16}$")
+        self.assertEqual(report.split("\n")[1:5], self.CLEAN_LINES)
+
+    def test_the_gate_reads_the_scans_verdict_by_its_exit_status_and_fixed_lines(self):
+        """`gate.disclosure` over reports the scan never prints, its run answered: a refusing line with the clean one
+        later in the report, an outright exit status under clean lines, an exit status that disagrees with the hits line
+        either way, and an exit status the scan never gives each refuse; hits with this scan's own id pass."""
+        self.gated("plain")
+        self.setUp(src="gated-plain")
+        st = json.loads((self.root / "out/run/RUN-STAMP.json").read_text())
+        c = types.SimpleNamespace(clone=self.clone, head=git(self.clone, "rev-parse", "HEAD"))
+        head = "push set 0123456789..probe: 3 objects {'blob': 1, 'commit': 1, 'tree': 1}; commits 1; paths 1"
+        hits = "hits by class: {'key-shape': 1}"
+        clean = [head, *self.CLEAN_LINES]
+        outright = "no --accept-scan admits it"
+        disagree = "and its report's hits line disagree"
+        cases = [("a refusing line with the clean one below it", 0,
+                  [head, "walled paths: 1 at ['object 0123456789ab']", *self.CLEAN_LINES[1:], "walled paths: 0"], outright),
+                 ("an outright exit status under clean lines", 11, clean, outright),
+                 ("a clean exit status under a hits line", 0, [*clean[:2], hits, *clean[3:], self.CLEAN_LINES[1]], disagree),
+                 ("a hits exit status under a clean hits line", 10, clean, disagree),
+                 ("an exit status the scan never gives", 1, clean, "main's disclosure scan exited 1")]
+        real = gate.run
+
+        def answered(rc, lines):
+            return lambda argv, **kw: (subprocess.CompletedProcess(argv, rc, "\n".join(lines) + "\n", "")
+                                       if str(argv[3]).endswith("tools/landing/scan.py") else real(argv, **kw))
+
+        def verdict(rc, lines, accept=None):
+            with mock.patch.object(gate, "run", answered(rc, lines)), contextlib.redirect_stdout(io.StringIO()):
+                try:
+                    return gate.disclosure(c, self.root / "out/run/land-msg.txt", st["tree"], accept, self.root / "o")
+                except landing.Refused as e:
+                    return "REFUSE: " + str(e)
+        for row, rc, lines, want in cases:
+            with self.subTest(row=row):
+                self.assertIn(want, verdict(rc, lines))
+        lines = [*clean[:2], hits, *clean[3:]]
+        refused = verdict(10, lines)
+        sid = re.search(r"\(scan id ([0-9a-f]{16})\)", refused).group(1)
+        self.assertEqual(verdict(10, lines, accept=sid), sid, "hits pass with this scan's own id")
+
+    def test_a_landing_that_edits_the_delegated_module_runs_the_whole_oracle_here(self):
+        """The delegate variant's tip edits tools/landing/delegate.py to skip canon-pins and print its pass. The gate
+        does not delegate and says why, so land.sh runs the oracle whole: the capture holds no delegation line and the
+        statespec and canon-pins command lines, each passing. The moves are listed NUL-separated, so a path under
+        `.github/` whose name git would quote is seen, and the delegated module is seen alone."""
+        from tools.landing import delegate
+        rc, out = self.gate_on("delegate")
+        self.assertEqual(rc, 0, out[-1500:])
+        self.assertIn("spine-statespec: runs here, not delegated: the landing moves tools/landing/delegate.py,", out)
+        cap = self.capture()
+        self.assertNotIn(delegate.LINE, cap)
+        self.assertIn(f"• gate: {delegate.ROW[0]:<22} $ {delegate.ROW[1]}\n  ✓ pass\n", cap)
+        self.assertIn(CANON_PASS, cap)
+        st = json.loads((self.root / "out/run/RUN-STAMP.json").read_text())
+        c = types.SimpleNamespace(clone=self.clone, head=git(self.clone, "rev-parse", "HEAD"))
+        quoted = ".github/workflows/" + "é" + ".yml"
+        for rel in (quoted, "tools/landing/delegate.py"):
+            with self.subTest(moves=rel):
+                self.assertEqual(gate.ci_defined_moves(c, self.tree_with(st["tree"], {rel: "moved\n"})), [rel])
+
+    def test_the_generated_message_states_no_oracle_verdict_of_its_own(self):
+        """The generated message says only that the oracle's verdict is not its own, which holds whether the gate runs
+        the oracle whole, leaves the statespec leg to CI or the landing goes another way; it no longer names the gate
+        capture as that verdict's holder."""
+        self.gated("plain")
+        self.setUp(src="gated-plain")
+        msg = (self.root / "out/run/land-msg.txt").read_text(encoding="utf-8").split("\n")
+        self.assertEqual(msg.count("The oracle's verdict is not this message's."), 1)
+        self.assertFalse([ln for ln in msg if "gate capture" in ln])
+
 
     # ---- more of the catalogue's rows, each a tampered fixture (check runs only the pre-merge refusals) ----
     def test_the_inputs_refuse_each_way_the_windows_did(self):
@@ -3074,6 +3772,250 @@ class LandingEngine(unittest.TestCase):
                     landing.Refused, f"test_capability_ledger is red on the merged tree: .*{last}"):
                 merged.ledger(self.ledger_clone(stub))
 
+
+#: FX-1's split threshold in the joint form's fixture: its five reports in four parts, the first of two.
+SPLIT = 11_500
+
+
+class JointRecordsPart(unittest.TestCase):
+    """`records --joint`: one part carrying the owed records-lane reports of several landed units,
+    on a fixture main where FX-1 and FX-2 each landed their code lane through the engine's own `carry.code_lane`."""
+
+    setUpClass, tearDownClass = classmethod(LandingEngine.setUpClass.__func__), classmethod(LandingEngine.tearDownClass.__func__)
+    fresh_manifest, real_origin, real_origin_prs = LandingEngine.fresh_manifest, LandingEngine.real_origin, LandingEngine.real_origin_prs
+
+    def setUp(self):
+        LandingEngine.setUp(self)
+        h = self.root / "hand" / "exchange/session"
+        put(h, "DOOR-FX2-banner-5013.md", report("# DOOR 5013: the banner door on FX-2's package", "Read the package.", "SAFE"))
+        put(h, "M-FX2-5012-round2-report.md", report("MAKER 5012, FX-2, round 2: the final cut", "Built it.", "Tip, not pushed: abc"))
+        put(h, "DOOR-FX2-a-5011.md", report("# DOOR 5011: the ordinary door on FX-2", "## BLOCKING\n\n**None.**", "SAFE"))
+        self.m["records"]["split_bytes"] = SPLIT
+        fx2 = json.loads(json.dumps(self.m))
+        fx2["unit"].update(id="FX-2", title="the second fixture is kept as well")
+        pin = lambda n: {"path": "exchange/session/" + n, "sha256": landing.sha256((h / n).read_bytes())}
+        fx2["records"] = {"door_tag": "FX2", "globs": ["exchange/session/*FX2*"], "not_carried": [],
+                          "final_maker": pin("M-FX2-5012-round2-report.md"), "lane": [pin("DOOR-FX2-a-5011.md")],
+                          "signing_door": {"path": "exchange/session/DOOR-FX2-banner-5013.md"}}
+        self.paths, self.fx2 = {}, fx2
+        self.land(self.m, fx2)
+        self.patches = self.real_origin()
+
+    def land(self, *ms):
+        """Each unit's code lane lands as `run` writes it (`carry.code_lane`), then main is pushed."""
+        for m in ms:
+            mp = self.root / f"{m['unit']['id'].lower()}.toml"
+            mp.write_text(toml(json.loads(json.dumps(m))), encoding="utf-8")
+            self.paths[m["unit"]["id"]] = mp
+            with mock.patch.object(carry, "home", lambda: HOME):
+                c = checks.Ctx(manifest.load(mp), self.clone, self.root / "hand", TODAY, real=False)
+                carry.code_lane(c, self.clone, carry.lanes(c))
+        self.push("land: " + " and ".join(m["unit"]["id"] for m in ms) + ", code lanes")
+
+    def push(self, msg):
+        git(self.clone, "add", "-A")
+        git(self.clone, "commit", "-q", "-m", msg)
+        git(self.clone, "push", "-q", str(self.root / "remote.git"), "main")
+
+    def joint(self, *ids, extra=(), cmd=("records", "--joint")):
+        out = io.StringIO()
+        with contextlib.ExitStack() as st:
+            for cm in (mock.patch.object(carry, "home", lambda: HOME), mock.patch.object(cli, "today", lambda: TODAY),
+                       *self.patches, contextlib.redirect_stdout(out)):
+                st.enter_context(cm)
+            rc = cli.main([*cmd, *[a for i in ids for a in ("--manifest", str(self.paths.get(i, i)))], "--clone",
+                           str(self.clone), "--hand", str(self.root / "hand"), "--out", str(self.root / "out"), *extra])
+        return rc, out.getvalue()
+
+    def refuses(self, fragment, *ids, **kw):
+        rc, out = self.joint(*ids, **kw)
+        lines = [ln for ln in out.split("\n") if ln.startswith("REFUSE: ")]
+        self.assertEqual((rc, len(lines)), (1, 1), out[-600:])
+        self.assertIn(fragment, lines[0])
+        return out
+
+    def passes(self, *ids, **kw):
+        rc, out = self.joint(*ids, **kw)
+        self.assertEqual(rc, 0, out[-1200:])
+        return out
+
+    def lane(self, uid):
+        c = checks.Ctx(manifest.load(self.paths[uid]), self.clone, self.root / "hand", TODAY, real=True)
+        with mock.patch.object(carry, "home", lambda: HOME):
+            return c, carry.lanes(c)
+
+    def on_main(self):
+        return dict(ln.split("\t")[::-1] for ln in git(self.clone, "ls-tree", "-r", "HEAD", "evidence").split("\n") if ln)
+
+    def assert_once(self, *uids):
+        """Every lane row of each unit on main at its `carry.dest` with its carried bytes, and no carried blob twice."""
+        on = self.on_main()
+        for uid in uids:
+            c, lane = self.lane(uid)
+            for rp in lane["records"]:
+                self.assertEqual(on.get(carry.dest(c, rp), "absent").split()[-1], cli.blob_id(carry.carried_bytes(rp)), rp["name"])
+        blobs = [v.split()[-1] for k, v in on.items() if not Path(k).name.startswith("README")]
+        self.assertEqual(len(blobs), len(set(blobs)), "a carried report stands twice on main")
+
+    def test_a_joint_part_stages_two_landed_units_owed_reports_at_their_pins_with_readmes_and_texts(self):
+        """R1: one part, both units' owed reports at their destinations with their pinned bytes; each directory's joint
+        README carries its unit's dated correction, the message names every report and each correction, and the
+        six-line entry is appended."""
+        out = self.passes("FX-1", "FX-2")
+        self.assertIn("  FX-1: 5 owed records-lane reports of 5; 5 ride this part", out)
+        self.assertIn("  FX-2: 1 owed records-lane report of 1; 1 rides this part (DOOR-FX2-a-5011.md); 0 left for a later joint part", out)
+        self.assertIn("READY — a joint records part of 6 reports from 2 units staged", out)
+        por = git(self.clone, "status", "--porcelain").split("\n")
+        o, rmsg = self.root / "out/records-joint", (self.root / "out/records-joint/land-msg.txt").read_text()
+        for uid in ("FX-1", "FX-2"):
+            c, lane = self.lane(uid)
+            for rp in lane["records"]:
+                self.assertIn(f"A  {carry.dest(c, rp)}", por)
+                self.assertEqual((self.clone / carry.dest(c, rp)).read_text(), carry.carried_bytes(rp))
+                self.assertIn(f"- {carry.dest(c, rp)} (", rmsg)
+            self.assertIn(f"A Dated correction, {TODAY}. The code lane's README.md for {uid} on main gives its records lane "
+                          f"as {len(lane['parts'])} pull request".replace("A Dated", "A dated"), rmsg)
+        readmes = sorted(x[3:] for x in por if "README-records-joint-" in x)
+        self.assertEqual(readmes, ["evidence/doors/fx-1-2026-10-14/README-records-joint-1.md",
+                                   "evidence/doors/fx-2-2026-10-14/README-records-joint-1.md",
+                                   "evidence/makers/fx-1-2026-10-14/README-records-joint-1.md"])
+        for r in readmes:
+            self.assertIn("in a joint records part", (self.clone / r).read_text().split("\n")[0])
+            self.assertIn("**A dated correction, 2026-10-14.**", (self.clone / r).read_text())
+            self.assertIn(r, rmsg)
+        self.assertIn("| `DOOR-FX2-a-5011.md` | door 5011 |", (self.clone / readmes[1]).read_text())
+        ent = (o / "log-entry.txt").read_text()
+        self.assertEqual(ent.count("\n"), 6)
+        self.assertTrue((self.clone / "session/HANDOFF_LOG.md").read_text().endswith(ent))
+        self.assertIn("— records landing: a joint records part, 6 reports of 2 units after their code landings (FX-1 and FX-2", ent)
+        self.assertTrue(rmsg.startswith("records: a joint records part — 6 reports of FX-1 and FX-2 (rulings 279 290; rule 38)"))
+        self.assertEqual(len([p for p in rmsg.split("\n\n") if p.startswith("Correction:")]), 1)
+        self.assertIn(f"Landing-Basis: founder 2026-10-14 · ruling 279 (exchange/RULINGS_2026-10-14.md:5): {MAINS_RECORDS_STATEMENT}", rmsg)
+        stated = int(re.search(r"its diff, measured as the CI door measures it, is ([\d,]+) bytes", rmsg).group(1).replace(",", ""))
+        self.assertEqual(stated, carry.diff_bytes(self.clone))
+        self.assertLessEqual(stated, carry.JOINT_LIMIT)
+        self.assertFalse([x for x in por if x[3:].startswith("evidence/captures/")], "nothing under MANIFEST_PREFIXES")
+
+    def test_a_manifest_or_report_off_its_landed_digest_or_pin_or_unlanded_refuses(self):
+        """R2 (a wrong digest: the second manifest's, and a report's pin) and R4 (a report from no landed manifest)."""
+        fx2 = manifest.load(self.paths["FX-2"])
+        moved = {k: v for k, v in json.loads(json.dumps(fx2, default=str)).items() if k != "_path"}
+        moved["records"]["lane"][0]["last"] = "SAFE"      # typed after the landing: the digest moves
+        self.paths["FX-2m"] = self.root / "fx-2m.toml"
+        self.paths["FX-2m"].write_text(toml(moved), encoding="utf-8")
+        self.refuses("is not the one the code lane's README carries on main", "FX-1", "FX-2m")
+        door = self.root / "hand/exchange/session/DOOR-FX2-a-5011.md"
+        kept = door.read_text()
+        door.write_text(kept.replace("None.", "None at all."))
+        self.refuses("exchange/session/DOOR-FX2-a-5011.md in the hand's checkout is not the pinned bytes", "FX-1", "FX-2")
+        door.write_text(kept)
+        fx3 = {**moved, "unit": {**moved["unit"], "id": "FX-3"}}
+        self.paths["FX-3"] = self.root / "fx-3.toml"
+        self.paths["FX-3"].write_text(toml(fx3), encoding="utf-8")
+        self.refuses("the code lane is not on main once under evidence/makers/fx-3-<date>/ (0 found)", "FX-1", "FX-3")
+        rd = self.clone / "evidence/makers/fx-2-2026-10-14/README.md"
+        rd.write_text(re.sub(r"\*\*The unit's manifest\.\*\*", "**The manifest.**", rd.read_text()))
+        self.push("a later landing edits FX-2's README")
+        self.refuses("evidence/makers/fx-2-2026-10-14/README.md on main carries no manifest digest", "FX-1", "FX-2")
+
+    def test_a_joint_part_over_its_limit_or_a_limit_above_the_constant_or_the_cap_refuses(self):
+        """R3 (over the limit, one file and several, the plan's own estimate set aside) and R8 (--limit above the
+        constant, at 0, and the constant above a lowered cap; several --manifest or a --limit without --joint)."""
+        with mock.patch.object(carry, "joint_bytes", lambda part, on: 0):
+            self.refuses("this joint part's diff is", "FX-2", extra=["--limit", "1000"])
+            out = self.refuses("over its 1,000-byte limit: a joint part over the limit refuses, whatever its file count",
+                               "FX-1", "FX-2", extra=["--limit", "1000"])
+            self.assertIn("  FX-1: 5 owed records-lane reports of 5; 5 ride this part", out)
+        self.assertEqual(git(self.clone, "status", "--porcelain"), "", "nothing written in <clone>")
+        out = self.refuses("the joint part is empty: no named unit owes a report the joint form may carry; a report over the "
+                           "limit alone is left, with its part of the lane, to records --part", "FX-1", extra=["--limit", "1000"])
+        self.assertIn("  FX-1: 5 owed records-lane reports of 5; 0 ride this part; 0 left for a later joint part; 5 left to the "
+                      "one-manifest form, as a report in their part of the lane is over the limit alone", out)
+        self.refuses("several --manifest, or a --limit, are read only by records --joint", "FX-1", "FX-2", cmd=("records",))
+        self.refuses("several --manifest, or a --limit, are read only by records --joint", "FX-1", cmd=("records",),
+                     extra=["--limit", "1000"])
+        for bad in (str(carry.JOINT_LIMIT + 1), "0"):
+            self.refuses(f"--limit {bad} is not a whole number of bytes from 1 to the joint limit, 576,097", "FX-1", extra=["--limit", bad])
+        put(self.clone, "tools/door.py", 'MAX_DIFF_BYTES = 500_000\nMANIFEST_PREFIXES = ("evidence/captures/",)\n')
+        self.push("the door's cap lowered")
+        self.refuses("--limit 576097 is not a whole number of bytes from 1 to the joint limit, 576,097, and the CI door's "
+                     "500,000-byte cap", "FX-1")
+        self.passes("FX-1", extra=["--limit", "500000"])
+
+    def test_a_report_carried_twice_or_an_empty_part_refuses_and_a_landed_report_is_not_owed(self):
+        """R5 (a unit named twice; two units' reports of the same bytes; a report on main at its destination, at its
+        pin's bytes not owed, at other bytes refused; its carried bytes standing elsewhere under evidence/) and R6 (an
+        empty part)."""
+        self.refuses("FX-1 is named twice: its reports would be carried twice", "FX-1", "FX-2", "FX-1")
+        h = self.root / "hand" / "exchange/session"                 # FX-3 lands a lane row byte-equal to one of FX-1's
+        for a, b in (("DOOR-FX2-banner-5013.md", "DOOR-FX3-banner-5023.md"), ("M-FX2-5012-round2-report.md", "M-FX3-5022-round2-report.md"),
+                     ("INV-FX1-5000.md", "INV-FX3-5000.md")):
+            put(h, b, (h / a).read_text())
+        fx3 = json.loads(json.dumps(self.fx2))
+        fx3["unit"]["id"], pin = "FX-3", lambda n: {"path": "exchange/session/" + n, "sha256": landing.sha256((h / n).read_bytes())}
+        fx3["records"].update(door_tag="FX3", globs=["exchange/session/*FX3*"], final_maker=pin("M-FX3-5022-round2-report.md"),
+                              lane=[pin("INV-FX3-5000.md")], signing_door={"path": "exchange/session/DOOR-FX3-banner-5023.md"})
+        self.land(fx3)
+        self.refuses("INV-FX3-5000.md's carried bytes would ride this part twice, at evidence/makers/fx-1-2026-10-14/"
+                     "INV-FX1-5000.md and evidence/makers/fx-3-2026-10-14/INV-FX3-5000.md: a report is never carried twice",
+                     "FX-1", "FX-3")
+        c, lane = self.lane("FX-2")
+        rp = lane["records"][0]
+        put(self.clone, "evidence/makers/elsewhere/copy.md", carry.carried_bytes(rp))
+        self.push("the bytes land under another name")
+        self.refuses("DOOR-FX2-a-5011.md's carried bytes already stand on main at evidence/makers/elsewhere/copy.md: a "
+                     "report is never carried twice", "FX-1", "FX-2")
+        git(self.clone, "rm", "-q", "evidence/makers/elsewhere/copy.md")
+        put(self.clone, carry.dest(c, rp), carry.carried_bytes(rp) + "moved\n")
+        self.push("FX-2's report lands at other bytes")
+        self.refuses(f"{carry.dest(c, rp)} is on main at other bytes than its pin's", "FX-1", "FX-2")
+        put(self.clone, carry.dest(c, rp), carry.carried_bytes(rp))
+        self.push("FX-2's report lands at its pin")
+        out = self.passes("FX-2", "FX-1")
+        self.assertIn("  FX-2: 0 owed records-lane reports of 1; 0 ride this part; 0 left for a later joint part", out)
+        self.assertNotIn("fx-2-2026-10-14", git(self.clone, "status", "--porcelain"))
+        git(self.clone, "reset", "-q", "--hard")
+        git(self.clone, "clean", "-fdq")
+        self.refuses("the joint part is empty: no named unit owes a report the joint form may carry", "FX-2")
+
+    def test_another_pr_open_or_a_dirty_or_off_main_clone_refuses_the_joint_part(self):
+        """R7: one part at a time on a clean main, as `records`."""
+        self.patches = [self.patches[0], mock.patch.object(checks, "open_prs", lambda d: 1)]
+        self.refuses("a PR is open", "FX-1", "FX-2")
+        self.patches = self.real_origin()
+        put(self.clone, "stray.txt", "x\n")
+        self.refuses("tree dirty", "FX-1", "FX-2")
+        (self.clone / "stray.txt").unlink()
+        git(self.clone, "checkout", "-q", "-b", "elsewhere")
+        self.refuses("not on main", "FX-1", "FX-2")
+
+    def test_the_joint_form_then_the_one_manifest_form_never_carry_a_report_twice_or_strand_one(self):
+        """R9, one order: a joint part ends inside the one-manifest form's part 1, which then refuses that part as
+        on main and part 2 as out of order; the joint form carries the rest, and every report stands on main once."""
+        c, lane = self.lane("FX-1")
+        self.assertGreater(len(lane["parts"][0]), 1, "the fixture's part 1 holds more than one report")
+        u = {"c": c, "lane": lane, "landed": f"{len(lane['parts'])} pull requests"}
+        one = carry.joint_bytes([(u, lane["records"][0])], set(self.on_main()))
+        self.assertIn("  FX-1: 5 owed records-lane reports of 5; 1 rides this part", self.passes("FX-1", extra=["--limit", str(one)]))
+        self.push("records: a joint part")
+        self.assertIn("REFUSE: records part 1 is already on main", self.joint("FX-1", cmd=("records", "--part", "1"))[1])
+        self.assertIn("REFUSE: records part 1 has not landed; parts land in order", self.joint("FX-1", cmd=("records", "--part", "2"))[1])
+        self.assertIn("  FX-1: 4 owed records-lane reports of 5; 4 ride this part", self.passes("FX-1"))
+        self.push("records: the second joint part")
+        self.assert_once("FX-1")
+        for k in range(1, len(lane["parts"]) + 1):
+            self.assertIn(f"REFUSE: records part {k} is already on main", self.joint("FX-1", cmd=("records", "--part", str(k)))[1])
+
+    def test_the_one_manifest_form_then_the_joint_form_never_carry_a_report_twice(self):
+        """R9, the other order: part 1 by the one-manifest form; the joint form owes and carries only the rest."""
+        c, lane = self.lane("FX-1")
+        self.assertIn("READY — records part 1 of", self.joint("FX-1", cmd=("records", "--part", "1"))[1])
+        self.push("records: FX-1's part 1")
+        n = len(lane["records"]) - len(lane["parts"][0])
+        self.assertIn(f"  FX-1: {n} owed records-lane reports of 5; {n} ride this part", self.passes("FX-1", "FX-2"))
+        self.push("records: a joint part")
+        self.assert_once("FX-1", "FX-2")
+        self.assertIn("REFUSE: records part 2 is already on main", self.joint("FX-1", cmd=("records", "--part", "2"))[1])
 
 class RegisterLinesAndTheTextLint(unittest.TestCase):
     """engine-register-lines: the engine writes the register entry's Commits, Doors, Revert and Digest lines (G1-G5),

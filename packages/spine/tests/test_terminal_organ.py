@@ -124,13 +124,14 @@ from packages.spine.store.anchor import checkpoint_card  # noqa: E402
 # The producer's own canonical form and leaf, IMPORTED: a launder built on
 # re-typed copies would prove a test-local claim (the CA ceremony's rule).
 from packages.spine.store.fold import _canonical  # noqa: E402
-from packages.spine.store.merkle import leaf_hash  # noqa: E402
+from packages.spine.store.merkle import leaf_hash, merkle_root  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 # The CA ceremony IMPORTED, never re-typed (`test_worker_seams.py`'s rule).
 from packages.spine.tests.test_proof_export import (  # noqa: E402
     _generate_local_tsa)
 # The SMS seam's fake the rehearsal already drives — no provider, no network.
 from packages.spine.tests.test_living_loop import FakeWire  # noqa: E402
+from packages.spine.tests.test_proof_tenant_checkpoint import _cli, _cli_layer  # noqa: E402,E501
 
 
 class TheTerminalHolds(unittest.TestCase):
@@ -213,6 +214,34 @@ class TheTerminalHolds(unittest.TestCase):
             return cur.fetchone()[0]
 
     @staticmethod
+    def _own(cur, tenant, card, rows):
+        """Of `rows` (checkpoint_id first, root_hash and seq_to last), the
+        card's OWN: its root IS the card's Merkle root over its events up
+        to the row's seq_to. Since the tenant checkpoint (D11, round 2) a
+        row over the whole chain also starts at the first card's seq."""
+        cur.execute("SELECT seq, row_hash FROM spine.events WHERE "
+                    "tenant_id = %s AND card_id = %s ORDER BY seq",
+                    (tenant, card))
+        events = [(s, bytes(h)) for s, h in cur.fetchall()]
+        return [r[:-2] for r in rows if bytes(r[-2]) == merkle_root(
+            [leaf_hash(h) for s, h in events if s <= r[-1]] or [b""])]
+
+    @staticmethod
+    def _tenant_rows(conn, tenant):
+        """How many rows are the TENANT's: from the chain's first seq, over
+        the tenant root of the chain as the store holds it (D11)."""
+        from packages.spine.store.anchor import tenant_root
+        with conn.cursor() as cur:
+            cur.execute("SELECT seq, row_hash FROM spine.events WHERE "
+                        "tenant_id = %s ORDER BY seq", (tenant,))
+            chain = [(s, bytes(h)) for s, h in cur.fetchall()]
+            cur.execute("SELECT seq_from, seq_to, root_hash FROM "
+                        "spine.checkpoints WHERE tenant_id = %s", (tenant,))
+            return sum(1 for f, t, r in cur.fetchall() if f == chain[0][0]
+                       and bytes(r) == tenant_root(
+                           [h for s, h in chain if s <= t]))
+
+    @staticmethod
     def _named(conn, tenant):
         """The checkpoint each staged seal names."""
         with conn.cursor() as cur:
@@ -223,15 +252,17 @@ class TheTerminalHolds(unittest.TestCase):
 
     @staticmethod
     def _over(conn, tenant, card):
-        """`card`'s checkpoints, oldest first."""
+        """`card`'s checkpoints, oldest first (its own: `_own`)."""
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT c.checkpoint_id::text FROM spine.checkpoints c "
+                "SELECT c.checkpoint_id::text, c.root_hash, c.seq_to "
+                "FROM spine.checkpoints c "
                 "JOIN spine.events e ON e.tenant_id = c.tenant_id "
                 "AND e.seq = c.seq_from WHERE c.tenant_id = %s "
                 "AND e.card_id = %s ORDER BY c.issued_at, c.checkpoint_id",
                 (tenant, card))
-            return [c for (c,) in cur.fetchall()]
+            return [c for (c,) in TheTerminalHolds._own(
+                cur, tenant, card, cur.fetchall())]
 
     @staticmethod
     def _flip(conn, tenant, card, checkpoint=None):
@@ -239,13 +270,14 @@ class TheTerminalHolds(unittest.TestCase):
         `checkpoint` named, where its root carries two."""
         with conn.transaction(), conn.cursor() as cur:
             cur.execute(
-                "SELECT c.checkpoint_id::text, c.tsa1_ref "
-                "FROM spine.checkpoints c "
+                "SELECT c.checkpoint_id::text, c.tsa1_ref, c.root_hash, "
+                "c.seq_to FROM spine.checkpoints c "
                 "JOIN spine.events e ON e.tenant_id = c.tenant_id "
                 "AND e.seq = c.seq_from WHERE c.tenant_id = %s "
                 "AND e.card_id = %s", (tenant, card))
-            [(checkpoint, token)] = [row for row in cur.fetchall()
-                                     if checkpoint in (None, row[0])]
+            [(checkpoint, token)] = [row for row in TheTerminalHolds._own(
+                cur, tenant, card, cur.fetchall())
+                if checkpoint in (None, row[0])]
             der = bytearray(base64.b64decode(token))
             der[-1] ^= 0x01  # the signature's last byte
             cur.execute("ALTER TABLE spine.checkpoints "
@@ -317,7 +349,8 @@ class TheTerminalHolds(unittest.TestCase):
         conn, _, card = self._gate(tenant, "terminal-own-token")
         worker.beat(conn, tenant_id=tenant, sign=self.sign)
         anchored = self._checkpoints(conn, tenant)
-        self.assertEqual(anchored, 2)
+        # the two cards' rows and the tenant's over the head (D11)
+        self.assertEqual((anchored, self._tenant_rows(conn, tenant)), (3, 1))
 
         self._flip(conn, tenant, card)
         out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
@@ -377,7 +410,6 @@ class TheTerminalHolds(unittest.TestCase):
 
         out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
-        self.assertEqual(out["errors"], {})
         self.assertEqual(out["terminal"]["resolved"], 0,
                          "the card resolved over a laundered root")
         [held] = out["terminal"]["held"]
@@ -387,8 +419,35 @@ class TheTerminalHolds(unittest.TestCase):
         self.assertEqual(self._base(conn, tenant, card),
                          "resolved_pending_proof")
         self.assertEqual(self._sealed(conn, tenant), 0)
+        # The rewrite is in place: the head keeps its seq and changes its
+        # bytes, so the tenant row signed over 1..2 no longer matches the
+        # chain. The chain organ refuses to sign over it (round 5, doors
+        # 7647 and 7648 B1) and says why; NO row of any kind is signed
+        # after the rewrite, which is what this guards
         self.assertEqual(self._checkpoints(conn, tenant), anchored,
                          "the terminal signed the laundered root")
+        self.assertEqual(self._tenant_rows(conn, tenant), 0)
+        self.assertEqual(self._over(conn, tenant, card), [],
+                         "the terminal signed the laundered root")
+        self.assertEqual(set(out["errors"]), {"chain"}, out["errors"])
+        for words in ("ValueError: the chain no longer matches checkpoint ",
+                      " over seq 1..2, a row already signed"):
+            self.assertIn(words, out["errors"]["chain"])
+        # round 6 (D38): the card's export through BOTH verifiers, in
+        # process and the standalone CLI, each holding at `merkle`
+        d = tempfile.mkdtemp(prefix="libration-terminal-launder-")
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
+        path = pathlib.Path(d) / "launder.json"
+        write_export(path, export_card(conn, tenant_id=tenant, card_id=card))
+        res = verify_export(read_export(path), trusted_ca_pem=self.ca)
+        rc, cli = _cli(path, pathlib.Path(self.tsa) / "ca.crt")
+        said = (f"in-process {res.failed_layer}: {res.detail!r}; "
+                f"CLI {rc}: {cli!r}")
+        print(f"\nlaunder verdicts — {said}", file=sys.stderr)
+        self.assertEqual(res.failed_layer, _cli_layer(rc, cli), said)
+        self.assertEqual(rc, {None: 0, "unusable": 2}.get(res.failed_layer,
+                                                           1), said)
+        self.assertEqual(res.failed_layer, "merkle", said)
 
     def test_a_HELD_card_is_NOT_RE_ANCHORED_beat_after_beat(self):
         """Door 4470 A3: a card held at the terminal earned a new permanent
@@ -411,7 +470,8 @@ class TheTerminalHolds(unittest.TestCase):
             self.assertEqual(out["terminal"], {"resolved": 0, "returned": 0, "held": [
                 {"card_id": card, "layer": "guard", "detail": "seal_proof"}]})
             counts.append(self._checkpoints(conn, tenant))
-        self.assertEqual(counts, [2, 2, 2],
+        # two cards' rows and the tenant's, from the first beat (D11)
+        self.assertEqual(counts, [3, 3, 3],
                          "a held card was re-anchored on a beat that "
                          "brought it nothing new")
 
@@ -671,7 +731,8 @@ class TheTerminalHolds(unittest.TestCase):
         sign, _ = worker.assemble_signer({"SPINE_LOCAL_TSA_DIR": str(tsa)})
         worker.beat(conn, tenant_id=tenant, sign=sign)  # both anchored
         anchored = self._checkpoints(conn, tenant)
-        self.assertEqual(anchored, 2)
+        # and the tenant's row over the head (D11)
+        self.assertEqual((anchored, self._tenant_rows(conn, tenant)), (3, 1))
 
         (tsa / "tsa.key").unlink()
         out = worker.beat(conn, tenant_id=tenant, sign=sign,
@@ -685,9 +746,11 @@ class TheTerminalHolds(unittest.TestCase):
         out = worker.beat(conn, tenant_id=tenant, sign=sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
+        # the card's row, and the tenant's over the head the seal moved
         self.assertEqual(out["chain"], {"sealed": 0, "quarantined": 0,
-                                        "anchored": 1, "anchoring": "on"})
-        self.assertEqual(self._checkpoints(conn, tenant), anchored + 1)
+                                        "anchored": 1, "anchoring": "on",
+                                        "tenant_anchored": 1})
+        self.assertEqual(self._checkpoints(conn, tenant), anchored + 2)
 
 
     # ── U11i · the return from a correction (door 4471 A4) ──────────────

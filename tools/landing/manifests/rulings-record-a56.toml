@@ -1,0 +1,51 @@
+[unit]
+id = "RULINGS-RECORD-A56"
+title = "the founder's answers of one sitting, as he was shown them in a source document and as numbered rulings citing it"
+branch = "claude/rulings-record-a56-recut-8133"
+tip = "self"
+base = "d7baec24739ff19233c8516f7fa805589f31a323"
+rulings = "275"
+
+[deps]
+
+[merge]
+mechanics = "merge"
+
+[basis]
+kind = "founder"
+date = "2026-10-13"
+ruling = 275
+cite = "exchange/RULINGS_2026-10-13.md:49"
+statement = "a file of rulings goes to the repository by itself, in a separate landing resting on what he decided and when, and only after that may another unit cite what it holds; a later choice of his, of the sixteenth of October, makes that path a standing one for every later file of rulings, and this landing follows it for the file that sets down his later choices"
+session = "https://claude.ai/code/session_01RY4PqPoUDwh1ZLNufXSH7K"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-13.md"
+line = 49
+opening = "**275 — "
+what = "the road a rulings file takes to the repository, alone and before any landing cites it, which this landing follows"
+
+[records]
+door_tag = "RULINGS-RECORD-A56"
+globs = ["exchange/session-2026-10-11-claude/*-RULINGS-RECORD-A56-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-A56-recut-8133-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-A56-bypass-8113.md", sha256 = "1124bd02822bd51237c8cf609a4ec64cf462e68cc4864a9f2f90319ae6ae8916", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-A56-prep-8117-report.md", sha256 = "2d9d185a66dfe15b5e9ea4574d3317f8cb7525d2f1d76a521f4c2ca8be548eaa"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-A56-banner-8123.md", sha256 = "d8044748234f3782bb955568c1a74aad4e8d4d5641f1d71ac056b2edbb77e245", last = "SAFE"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-A56-8078-report.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, and the person-data guard refuses a receipt-shaped string in it that names nothing in the tree's code, so the hand keeps it back on each count"},
+  {path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-A56-8087-report.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-A56-precheck-8092.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-A56-8096-report.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-A56-8098-report.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-A56-precheck-r2-8105.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-A56-ordinary-8112.md", why = "the person-data guard refuses a receipt-shaped string in it that names nothing in the tree's code, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-CI-376-libration-door.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
+]
+
+[substance]
+what_it_is = "A source document holds, as written, the founder's message and what he was shown and chose in one sitting, with one phrase of an option he did not choose withheld and marked in place, under his answer on his own words, and its name keeps it out of the rulings files the engine's wording test reads; a new file of rulings cites it by line, one numbered ruling per question, and one row appended to the T3 trail records the sitting."
+what_it_does_not_do = "It changes no code, test, checker, register entry or earlier file of rulings, and no ruling restates more of what he was shown than its question's header and first sentence, his choice and the labels he did not choose."

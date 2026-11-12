@@ -4,6 +4,11 @@ After hours a breach is to reach one on-call human (the ruled arc under
 SEAM). Until a provider is wired behind that seam (below), a page is a
 row, a seal and a live ack clock, and nothing is sent; the capability
 ledger's page-lane rows (I-10, J-2.unavailable) carry that state.
+*(Corrected 2026-10-25, PG-1: from PG-1, `page_delivery` also delivers each
+page row to the named primary seat of a fictional campus's on-call roster
+over the SMS seam when one is configured, fakes only in this repository,
+and seals each attempt as `page.delivery_attempted`; this module itself
+still sends nothing.)*
 
 The charter, from the ruling itself: after hours the machine does ALL
 the work and holds NONE of the authority; urgent breaches page the

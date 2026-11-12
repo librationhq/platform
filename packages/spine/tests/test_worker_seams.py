@@ -320,7 +320,10 @@ class ProcessEntryAnchors(unittest.TestCase):
             cur.execute("SELECT root_hash, seq_from, seq_to, tsa1_ref FROM "
                         "spine.checkpoints WHERE tenant_id = %s", (TENANT,))
             rows = cur.fetchall()
-        self.assertEqual(len(rows), out["chain"]["anchored"])
+        # each card's row, and the tenant's over the moved head (D11,
+        # proof-tenant-checkpoint round 2): every token verifies below
+        self.assertEqual(out["chain"]["tenant_anchored"], 1)
+        self.assertEqual(len(rows), out["chain"]["anchored"] + 1)
         for root, seq_from, seq_to, token in rows:
             self.assertTrue(verify_token(
                 base64.b64decode(token),
@@ -395,13 +398,16 @@ class ProcessEntryAnchors(unittest.TestCase):
         # Nothing new was folded: the card was RETRIED, not re-triggered.
         self.assertEqual(out["chain"]["sealed"], 0)
         self.assertEqual(out["chain"]["anchored"], 1)
+        # the card's row and the tenant's over the moved head (D11): both
+        # are the restored authority's, and both verify
+        self.assertEqual(out["chain"]["tenant_anchored"], 1)
         rows = self._stored(conn, tenant)
-        self.assertEqual(len(rows), 1)
-        root, seq_from, seq_to, token = rows[0]
-        self.assertTrue(verify_token(
-            base64.b64decode(token),
-            checkpoint_digest(bytes(root), seq_from, seq_to),
-            os.path.join(tsa, "ca.crt")))
+        self.assertEqual(len(rows), 2)
+        for root, seq_from, seq_to, token in rows:
+            self.assertTrue(verify_token(
+                base64.b64decode(token),
+                checkpoint_digest(bytes(root), seq_from, seq_to),
+                os.path.join(tsa, "ca.crt")))
 
     def test_ANOTHER_signer_after_boot_stores_NOTHING_until_restored(self):
         self._swapped_after_boot("00000000-0000-4000-8000-0000000000a6",
@@ -453,9 +459,11 @@ class ProcessEntryAnchors(unittest.TestCase):
             shutil.copy(os.path.join(self.tsa_dir, name), tsa)
         out = worker.beat(conn, tenant_id=tenant, sign=sign)
         self.assertEqual(out["errors"], {})
+        # and the tenant's row over the head, now owed (D11)
         self.assertEqual(out["chain"], {"sealed": 0, "quarantined": 0,
-                                        "anchored": 1, "anchoring": "on"})
-        self.assertEqual(len(self._stored(conn, tenant)), 2)
+                                        "anchored": 1, "anchoring": "on",
+                                        "tenant_anchored": 1})
+        self.assertEqual(len(self._stored(conn, tenant)), 3)
 
     def test_ANOTHER_ca_alone_after_boot_is_NOT_trusted_the_PIN_is(self):
         """~~"another CA after boot stores NOTHING until restored"~~ — true
@@ -470,13 +478,18 @@ class ProcessEntryAnchors(unittest.TestCase):
         out = worker.beat(conn, tenant_id=tenant, sign=sign)
         self.assertEqual(out["errors"], {})
         self.assertEqual(out["chain"]["anchored"], 1)
-        [(root, seq_from, seq_to, token)] = self._stored(conn, tenant)
-        token = base64.b64decode(token)
-        digest = checkpoint_digest(bytes(root), seq_from, seq_to)
-        self.assertTrue(verify_token(token, digest,
-                                     os.path.join(self.tsa_dir, "ca.crt")))
-        self.assertFalse(verify_token(token, digest,
-                                      os.path.join(tsa, "ca.crt")))
+        # the card's row and the tenant's over the moved head (D11): each
+        # verifies against the PIN and not against the swapped-in file
+        self.assertEqual(out["chain"]["tenant_anchored"], 1)
+        rows = self._stored(conn, tenant)
+        self.assertEqual(len(rows), 2)
+        for root, seq_from, seq_to, token in rows:
+            token = base64.b64decode(token)
+            digest = checkpoint_digest(bytes(root), seq_from, seq_to)
+            self.assertTrue(verify_token(
+                token, digest, os.path.join(self.tsa_dir, "ca.crt")))
+            self.assertFalse(verify_token(token, digest,
+                                          os.path.join(tsa, "ca.crt")))
 
     def test_the_BOOT_says_WHICH_authority_is_PINNED(self):
         """Door 4470 A5: the pin, said aloud in these lines exactly — on a

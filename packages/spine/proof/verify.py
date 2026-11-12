@@ -27,6 +27,11 @@ COVERAGE floor so nothing rides unanchored:
       `prev_hash` the prior `row_hash`. The export must be GENESIS-ROOTED
       (the first event's `prev_hash` NULL) — a window that starts
       mid-chain cannot prove its own prefix and fails here honestly.
+      — NARROWED 2026-10-31 (the lead's D12), old words kept: under
+      format version 2 an event whose predecessor the bundle omits passes
+      only under an audit path into a verified tenant checkpoint
+      (`_scoped_anchor`), and the verdict then says SCOPED and that it
+      proves neither the omitted events nor the prefix.
   (b′) HEAD (D-141) — genesis-rooting binds the chain's PREFIX; nothing in
       a self-contained bundle binds its HEAD, so a whole TRAILING card can
       be deleted and the remainder still verifies as a complete record (the
@@ -41,11 +46,43 @@ COVERAGE floor so nothing rides unanchored:
   (e) COVERAGE — at least one checkpoint verified, and EVERY event belongs
       to a card whose checkpoint verified. A fabricated unanchored event
       (or a system-scoped `card_id=NULL` event) is reported UNCOVERED,
-      never blessed. **LIMITATION (named):** anchoring is per-card; a
+      never blessed. ~~**LIMITATION (named):** anchoring is per-card; a
       tenant carrying `card_id=NULL` system events would need a
       per-tenant checkpoint over the chain head to cover them — until that
       exists, such an export fails COVERAGE rather than passing a partial
-      proof as whole.
+      proof as whole.~~ — RETIRED 2026-10-31 (proof-tenant-checkpoint):
+      under format version 2 (below) a `card_id=NULL` event is also
+      covered when its seq lies inside the signed range of a VERIFIED
+      tenant checkpoint; under version 1 it is never covered, as before.
+
+**FORMAT VERSION 2 AND THE TENANT CHECKPOINT (proof-tenant-checkpoint,
+2026-10-31; the forever-compatibility law, ARCHITECTURE.md).** A bundle that
+declares no `format_version` is version 1, every bundle shipped before this
+date, and is judged exactly as it was: same layer, same `detail`. One that
+declares `2` (`type` int, so `2.0`, `"2"` and `true` are not 2) is judged
+by the same layers plus ONE new route to (e): a checkpoint row whose
+`seq_from` is the chain's first seq and whose `root_hash` IS the tenant
+root this verifier recomputes over the bundle's own events from that seq
+to its `seq_to` (leaf `sha256(0x02 ‖ row_hash)`, node `sha256(0x03 ‖ l ‖
+r)`, RFC 6962's shape; domain-separated from every card leaf and node, so
+no card checkpoint is read as one, nor the reverse), and whose token
+verifies over `_checkpoint_digest(root, seq_from, seq_to)` against the
+pinned CA by `_token_refusal`, the card's own path, covers every
+`card_id=NULL` event in that range. Nothing it declares unsigned is
+trusted: the row's kind is re-derived from its root, never read; the
+version chooses which rule applies. Version 1 is the stricter for
+card-free events, which it never covers, but it ignores `tenant_path`s
+and judges the carried events as an ordinary genesis-rooted prefix, so a
+gapless card-scoped bundle whose path fails can pass as version 1 where
+version 2 refuses it at CHAIN; the wider rule still demands a signature
+over a recomputed root. Of the rows that qualify
+the one with the highest `seq_to` is read first, then lower ones only if it
+fails; the one that verifies is the verdict's as-of checkpoint, an
+`anchored: tenant chain seq A..B at GENTIME (checkpoint K)` line, and one
+that fails is an `unverified: checkpoint K [timestamp] over the tenant
+chain through seq B` line. A card-free event after B, or under no verified
+tenant checkpoint, still fails (e). Any other declared version is
+`unusable`, in the CLI's words, never read as 1.
 
 **ANY CHECKPOINT OVER THE ROOT (P-1, door 4470 §7 + A2, 2026-09-24).** A
 card's root may be carried by several checkpoints — a card re-anchored with
@@ -123,6 +160,14 @@ from datetime import datetime, timezone
 
 _TIMEOUT = 30
 
+#: the newest export format this verifier reads (and the producer writes);
+#: a bundle declaring none is version 1 (the module header says why)
+FORMAT_VERSION = 2
+_UNKNOWN_VERSION = (
+    "the bundle declares a format_version this verifier does not know (it "
+    "reads version 2, and a bundle that declares none as version 1) — it is "
+    "not read as any other version")
+
 
 @dataclass(frozen=True)
 class VerifyResult:
@@ -179,6 +224,22 @@ def _merkle_root(leaves: list[bytes]) -> bytes:
     return _node(_merkle_root(leaves[:k]), _merkle_root(leaves[k:]))
 
 
+def _tenant_root(row_hashes: list[bytes]) -> bytes:
+    # MUST match store/anchor.py.tenant_root byte-for-byte, re-stated here:
+    # the tenant tree's own domain bytes, 0x02 leaf and 0x03 node, so it is
+    # never a card's (0x00, 0x01) — one-event tenant included.
+    def tree(leaves):
+        n = len(leaves)
+        if n == 1:
+            return leaves[0]
+        k = 1
+        while k * 2 < n:
+            k *= 2
+        return hashlib.sha256(b"\x03" + tree(leaves[:k])
+                              + tree(leaves[k:])).digest()
+    return tree([hashlib.sha256(b"\x02" + h).digest() for h in row_hashes])
+
+
 def _checkpoint_digest(root: bytes, seq_from: int, seq_to: int) -> bytes:
     # MUST match store/anchor.py.checkpoint_digest byte-for-byte, re-stated
     # here so the verifier trusts no producer (D-141). The token signs the
@@ -186,6 +247,74 @@ def _checkpoint_digest(root: bytes, seq_from: int, seq_to: int) -> bytes:
     # claims a head it does not carry — makes the token refuse.
     return hashlib.sha256(
         root + seq_from.to_bytes(8, "big") + seq_to.to_bytes(8, "big")).digest()
+
+
+_GAP = ("event seq {seq!r} carries a tenant_path, and {why} — a gap passes "
+        "only under an audit path into a verified tenant checkpoint (format "
+        "version 2's card-scoped route)")
+
+
+def _path_root(row_hash: bytes, path) -> bytes | None:
+    """The root an audit path reaches from `row_hash`'s TENANT leaf
+    (`sha256(0x02 ‖ row_hash)`), each step `["L"|"R", 64 lowercase hex]`
+    naming the side its sibling sits on, hashed with the tenant node byte
+    (0x03); None when the path cannot be read. It is the CLI's
+    `path_root`, in the same order. No leaf index and no tree size is read:
+    the verdict rests on neither (the lead's D12(f))."""
+    if not isinstance(path, list):
+        return None
+    h = hashlib.sha256(b"\x02" + row_hash).digest()
+    for step in path:
+        if not (isinstance(step, list) and len(step) == 2
+                and step[0] in ("L", "R") and isinstance(step[1], str)
+                and len(step[1]) == 64
+                and all(c in "0123456789abcdef" for c in step[1])):
+            return None
+        sib = bytes.fromhex(step[1])
+        h = hashlib.sha256(b"\x03" + (sib + h if step[0] == "L"
+                                       else h + sib)).digest()
+    return h
+
+
+def _scoped_anchor(gapped, tenant, rows, trusted_ca_pem):
+    """((name, seq_from, seq_to, when), None) for the ONE tenant checkpoint
+    that every event carrying a `tenant_path` (`gapped`; every gap is one)
+    reaches by its audit path, whose token verifies against the pin over
+    `checkpoint_digest(root, seq_from, seq_to)` (the card's path and
+    imprint rule) and whose signed range holds each of their seqs; else
+    (None, why). Such an event of another tenant than the bundle's first
+    event never passes. The root's kind is re-derived from the path's
+    domain bytes, never declared."""
+    root = None
+    for e in gapped:
+        if e["tenant_id"] != tenant:
+            return None, _GAP.format(seq=e["seq"], why="it is another "
+                                     "tenant's event than the bundle's first")
+        got = _path_root(e["row_hash"], e["tenant_path"])
+        if got is None:
+            return None, _GAP.format(seq=e["seq"], why="its audit path "
+                                     "cannot be read")
+        if root is not None and got != root:
+            return None, _GAP.format(seq=e["seq"], why="its audit path "
+                                     "reaches another root than the gap "
+                                     "before it")
+        root = got
+    for name, cp, _ in sorted((o for o in rows if not o[2]
+                               and o[1]["root_hash"] == root),
+                              key=lambda o: o[0]):
+        if not all(type(e["seq"]) is int and cp["seq_from"] <= e["seq"]
+                   <= cp["seq_to"] for e in gapped):
+            continue
+        token = base64.b64decode(cp["tsa1_ref"])
+        if _token_refusal(token, _checkpoint_digest(
+                root, cp["seq_from"], cp["seq_to"]), trusted_ca_pem) is None:
+            at = _gen_time(token)
+            return (name, cp["seq_from"], cp["seq_to"],
+                    at.isoformat().replace("+00:00", "Z") if at
+                    else "an unreadable genTime"), None
+    return None, _GAP.format(seq=gapped[0]["seq"], why="its audit path "
+                             "reaches no checkpoint whose token verifies "
+                             "against the pinned CA over a range holding it")
 
 
 def _defect(cp) -> str | None:
@@ -337,6 +466,12 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
     unpinned, because a self-contained bundle cannot prove its own head."""
     if _too_deep(export):  # before any layer reads it (door 4624's A1)
         return _fail("unusable", _TOO_DEEP)
+    # the version (2026-10-31): none is version 1, judged exactly as before;
+    # 2 widens (e) by the tenant checkpoint; anything else is never read
+    v2 = isinstance(export, dict) and "format_version" in export
+    if v2 and not (type(export["format_version"]) is int
+                   and export["format_version"] == FORMAT_VERSION):
+        return _fail("unusable", _UNKNOWN_VERSION)
     try:  # a seq the sort cannot order is the CLI's UNUSABLE (door 4624's
         # A4): it raised here
         events = sorted(export["events"], key=lambda e: e["seq"])
@@ -402,17 +537,34 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
 
     # (b) CHAIN — row_hash = sha256(prev ‖ canonical), prev linkage,
     #     genesis-rooted.
-    prev = b""
+    #     Version 2's card-scoped route (2026-10-31, the lead's D12): an
+    #     event whose predecessor the bundle does not carry passes only
+    #     when it carries a `tenant_path` reaching a verified tenant
+    #     checkpoint (`_scoped_anchor`), and every path a bundle carries
+    #     must verify; a bundle carrying one never gets the full-chain
+    #     verdict. Version 1 never gets the route.
+    prev, gapped = b"", []
     for e in events:
         got_prev = e["prev_hash"] if e["prev_hash"] is not None else b""
         if got_prev != prev:
-            return _fail("chain", f"event seq {e['seq']!r}: prev_hash is not "
-                         "the prior row's row_hash (export must be "
-                         "genesis-rooted)")
-        if hashlib.sha256(prev + e["canonical_bytes"]).digest() != e["row_hash"]:
+            if not (v2 and "tenant_path" in e):
+                return _fail("chain", f"event seq {e['seq']!r}: prev_hash is "
+                             "not the prior row's row_hash (export must be "
+                             "genesis-rooted)")
+            gapped.append(e)
+        # got_prev is prev on every linked event, so this is the check as
+        # it was; on a gapped one it binds the bytes the path is over
+        if hashlib.sha256(got_prev + e["canonical_bytes"]).digest() != e["row_hash"]:
             return _fail("chain", f"event seq {e['seq']!r}: row_hash is not "
                          "sha256(prev ‖ canonical)")
         prev = e["row_hash"]
+    scoped = None
+    pathed = [e for e in events if v2 and "tenant_path" in e]
+    if pathed:  # every gap is among them (above)
+        scoped, why = _scoped_anchor(pathed, events[0]["tenant_id"], rows,
+                                     trusted_ca_pem)
+        if scoped is None:
+            return _fail("chain", why)
 
     # (b′) HEAD — the chain proves its prefix (genesis-rooted) but not its
     #     head. A caller who pinned the true head out of band closes the
@@ -535,11 +687,45 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
                 "range (D-141) — its head is unbound"))
         verified_cards.add(card_id)
 
+    # the TENANT checkpoint (version 2 only; the header says how): the
+    # qualifying row with the highest seq_to first, its root recomputed
+    # from the bundle's own events, its token by the card's path
+    first, tenant_to = events[0]["seq"], None
+    if v2 and type(first) is int:
+        roots = {}
+        for name, cp, _ in sorted(
+                (o for o in rows if not o[2] and o[1]["seq_from"] == first),
+                key=lambda o: (-o[1]["seq_to"], o[0])):
+            to = cp["seq_to"]
+            if to not in roots:
+                inside = [e["row_hash"] for e in events
+                          if type(e["seq"]) is int and e["seq"] <= to]
+                roots[to] = _tenant_root(inside) if inside else None
+            if roots[to] is None or roots[to] != cp["root_hash"]:
+                continue  # not a tenant checkpoint over this bundle's chain
+            token = base64.b64decode(cp["tsa1_ref"])
+            if _token_refusal(token, _checkpoint_digest(roots[to], first, to),
+                              trusted_ca_pem) is None:
+                at = _gen_time(token)
+                when = (at.isoformat().replace("+00:00", "Z") if at
+                        else "an unreadable genTime")
+                lines.append(f"anchored: tenant chain seq {first}..{to} at "
+                             f"{when} (checkpoint {name})")
+                tenant_to = to
+                break
+            lines.append(f"unverified: checkpoint {name} [timestamp] over "
+                         f"the tenant chain through seq {to}")
+
     # (e) COVERAGE — nothing rides unanchored, and something WAS anchored.
-    if not verified_cards:
+    #     A card-free event is also covered inside the verified tenant
+    #     checkpoint's range (version 2); nothing else is new.
+    if not verified_cards and tenant_to is None:
         return _fail("coverage", "no checkpoint verified — the export "
                      "anchors nothing, so it proves nothing")
     for e in events:
+        if e["card_id"] is None and tenant_to is not None and type(
+                e["seq"]) is int and e["seq"] <= tenant_to:
+            continue
         if e["card_id"] not in verified_cards:
             return _fail("coverage", said(
                 f"event seq {e['seq']!r} (card {e['card_id']!r}) is covered "
@@ -549,6 +735,16 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
     head_note = ("head pinned and reached" if expected_head is not None else
                  "HEAD NOT PINNED — a deleted trailing card is undetectable; "
                  "pin the head out of band to close it")
+    if scoped is not None:
+        name, a, b, when = scoped
+        return VerifyResult(ok=True, failed_layer=None, detail=said(
+            f"SCOPED proof, as of tenant checkpoint {name} (tenant chain "
+            f"seq {a}..{b} at {when}): {len(verified_cards)} anchored "
+            f"card(s); all {len(events)} carried events covered and "
+            "verified, each gap placed by an audit path into that "
+            "checkpoint; the events it omits are committed by its signed "
+            "root, never shown, so this proves neither their contents nor "
+            f"that the signed tree is the whole chain ({head_note})"))
     return VerifyResult(
         ok=True, failed_layer=None,
         detail=said(f"{len(verified_cards)} anchored card(s); all "
