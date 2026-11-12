@@ -1,0 +1,119 @@
+# The manifest of RA-1, for the landing engine (tools/landing). The id, the tag and the glob spell the queue's item, and
+# the glob reads REC's top level only.
+#
+# It sits in the unit's own tree, so `tip = "self"`, and the hand passes `--tip <sha>`, the head of [unit].branch on origin.
+#
+# The lane names the reports whose carried bytes the ruling-241 screen, read at this unit's base, reads with no new run in
+# file mode, with no home or temporary path and a passing person-data guard. Each report under not_carried gives its own
+# reason. A report is kept back for what its bytes hold, never for its verdict.
+#
+# The law list. [unit].rulings holds each ruling the unit's added words name or cite whose line the engine reads as its
+# heading, and ruling 241, under which its screens were made.
+#
+# The migration. The unit adds one migration under its own number; the engine's contiguity rule (tools/landing/checks.py,
+# `deps`) admits it only when the number follows the last migration of the main it lands on. No migration-rekey row is
+# typed: that strategy keeps the file's bytes, and this file records its own version, so a renumber is made on the branch.
+#
+# The merge rows. The map has its own row, which regenerates it whichever units land first. No line-for-line row is typed
+# for packages/spine/worker.py: on the base this branch is built on, no path is changed on both sides, and the engine
+# refuses a line-for-line row for a path that is not (tools/landing/merged.py, `after`).
+
+[unit]
+id = "RA-1"
+title = "on each beat a standing notice's audience is compared by identity with the audience its approval bound, and a change beyond the guard parks one task for a named human while nothing is applied or sent"
+branch = "claude/ra-1-recut-7378"
+tip = "self"
+base = "c6663adb0052e9f73a803e6d7faa188678e1d136"
+rulings = "164 175 178 71 241"
+
+[deps]
+# nothing beyond the migration sequence, which the engine reads at the run.
+
+[merge]
+mechanics = "merge"
+
+[[merge.file]]
+path = "ARCHITECTURE_MAP.md"
+strategy = "regenerate-map"
+clean_ok = true
+
+[basis]
+kind = "founder"
+date = "2026-09-30"
+ruling = 164
+cite = "exchange/RULINGS_2026-09-30.md:317"
+statement = "the living-audience comparison is planned afresh, and this unit is that plan built: each standing notice's audience is compared with the one its approval bound, and a change beyond the guard is parked for a named human"
+session = "https://claude.ai/code/session_01BemyGLTurcBMVsMK6kagpj"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 317
+opening = "## 164 · "
+what = "the comparison planned afresh, which the unit builds"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 388
+opening = "**Ruling 175 — "
+what = "an addition inside the guard is recorded and nothing goes out to it"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 402
+opening = "**Ruling 178 — "
+what = "how the guard is computed, each direction against the owed count"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 390
+opening = "## 71 · "
+what = "named in a witness's docstring on fakes that send nothing"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 29
+opening = "**Ruling 241 — "
+what = "the screen over its prose and messages"
+
+[records]
+door_tag = "RA-1"
+globs = ["exchange/session-2026-10-11-claude/*-RA-1-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-RA-1-recut-r2-7378-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/DOOR-RA-1-precheck-6460.md", sha256 = "bb0ced152daee01217c4b9702669fac65fadb70d8a60107c409e617ff26894b7", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/M-RA-1-r3-6489-report.md", sha256 = "38b4c2a7ad53bdc4e1aade6cf29280e47d4bfc11e760bdf84d8ba2e305d728e5"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RA-1-ordinary-r3-6495.md", sha256 = "6ef1a2b2058eaeff3f2a96719c2321d9b591b34fb0a341d0783bd48e102d7b8a", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-RA-1-prep-7005-report.md", sha256 = "642dbdb09cd78b85bdc973c6872402b279bf40addc4ba1d1dfb7d3f80ed47dea"},
+  {path = "exchange/session-2026-10-11-claude/M-RA-1-recut-7007-report.md", sha256 = "d83190ee17ea17144cdc1733ed08ee15788e9ded401404a9d1b18dfffaec1617"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RA-1-precheck-r4-7009.md", sha256 = "c30f4246a4d9368e0acf4707c65cab51c86eb862f4ed60e6ff1337f1ddbeb390", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RA-1-ordinary-r4-7010.md", sha256 = "865675c7de0c9ad2afc40e79e4dfb48a9467a28062c83eb794d9bc5ddb8e6018", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RA-1-bypass-r4-7011.md", sha256 = "9eb71812188f8ce452b8ba40e7f5e2fedc3c205175f62bdb8bdcc6a05108f1d1", last = "SAFE"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/M-RA-1-6449-report.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/M-RA-1-r2-6462-report.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RA-1-precheck-r2-6477.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, and the person-data guard refuses a string in its bytes, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RA-1-ordinary-r2-6482.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RA-1-bypass-r2-6483.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RA-1-precheck-r3-6492.md", why = "the person-data guard refuses a string in its bytes, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RA-1-bypass-r3-6496.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back for now"},
+]
+
+[substance]
+what_it_is = '''
+`packages/spine/notify/living_audience.py` runs inside the worker's last-inch organ, in its own catch, before the restore-reach sweep. On a fictional campus it compares each standing notice's audience as the mirror now reaches it, by member identity, with the audience its approval bound and still owes, both read in one repeatable-read, read-only snapshot. A change beyond the guard of GROUNDWORK §7d row six, in either direction, opens one task of kind `living_audience_parked` on the card and seals an observation that carries counts only; a change inside the guard is sealed and nothing goes out to it. The migration adds the snapshot's recorded seeds and the notice's last recorded delta and its handled bit. The beat's report carries the pass's counts and notice ids under `living_audience` when something was recorded, parked, unobservable, errored or enclosed.
+'''
+what_it_does_not_do = '''
+- it sends nothing, removes no one, moves no notice, seals no assessment and calls no reassessment: a park waits for a named human, who answers it through the existing stale-task route;
+- a notice whose snapshot has no recorded seeds is counted as unobservable and is never parked, so every notice standing before the migration applies is reported and never compared;
+- on a campus that is not fictional it reads no membership and returns `{"enclosed": "not_fictional"}`;
+- it adds no route, no setting and no word a member reads, and moves no sealed path.
+'''
+checker_moves = '''
+- `packages/spine/tests/test_living_audience.py` and `packages/spine/tests/test_living_audience_cure.py` are new; no existing test or instrument changes.
+'''
+merge_note = '''
+The map has its own row, which regenerates it by the tree's own generator whichever way the file merges. A conflict in any other file refuses.
+'''
+revert = "a reviewed pull request takes back the unit's code, tests and migration file; the schema goes only forward, so the columns the migration added are retired by a later migration, and every append-only line stays"
