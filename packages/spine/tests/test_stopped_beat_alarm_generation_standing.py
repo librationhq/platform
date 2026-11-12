@@ -13,7 +13,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.stopped_beat_alarm_fixture import (  # noqa: E402
-    FakeWire, StoppedBeatAlarmFixture, tenant_id)
+    FakeWire, SEAT, StoppedBeatAlarmFixture, tenant_id)
 
 
 class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):

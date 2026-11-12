@@ -11,7 +11,8 @@ import unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 from packages.spine.tests.stopped_beat_alarm_fixture import (  # noqa: E402
-    FakeWire, StoppedBeatAlarmEndToEndFixture, StoppedBeatAlarmExportFixture, WORKER, tenant_id)
+    EP, FakeWire, ONCALL, SEAT, StoppedBeatAlarmEndToEndFixture, StoppedBeatAlarmExportFixture,
+    WORKER, tenant_id)
 
 
 class StoppedBeatAlarmEndToEnd(StoppedBeatAlarmEndToEndFixture, unittest.TestCase):

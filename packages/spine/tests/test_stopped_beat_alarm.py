@@ -64,7 +64,7 @@ import psycopg  # noqa: E402
 
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.stopped_beat_alarm_fixture import (  # noqa: E402
-    DB_DOWN_STATUS, FakeWire, STOPPED_OVER_A_MARK, StoppedBeatAlarmEndToEndFixture,
+    DB_DOWN_STATUS, EP, FakeWire, ONCALL, STOPPED_OVER_A_MARK, StoppedBeatAlarmEndToEndFixture,
     StoppedBeatAlarmFixture, UNAVAILABLE_LOCAL_DSN, WIRE, WORKER, tenant_id)
 
 
