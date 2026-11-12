@@ -15,7 +15,7 @@
 [unit]
 id = "J4-INTERRUPTED"
 title = "a standing worker whose database restarts under it takes a report filed after the restart to a GREEN export"
-branch = "claude/j4-interrupted-recut-7361"
+branch = "claude/j4-interrupted-recut-7370"
 tip = "self"
 base = "ee6dc5920ca41ce9c4236c26bcf76e5783ea3b33"
 rulings = "64 241"
@@ -51,7 +51,7 @@ what = "the screen the doored head's maker answered in one docstring line, and t
 [records]
 door_tag = "J4-INTERRUPTED"
 globs = ["exchange/session-2026-10-11-claude/*-J4-INTERRUPTED-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-J4-INTERRUPTED-prep-r4-7361-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-J4-INTERRUPTED-prep-r5-7370-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-J4-INTERRUPTED-r3-6943-report.md", sha256 = "298bca4bd983108899ce702724aded40783a177d0f9924f46ee6eccf7de78eeb"},
   {path = "exchange/session-2026-10-11-claude/DOOR-J4-INTERRUPTED-ordinary-r3-6977.md", sha256 = "592d22e44faa30a3cb7c18db27eed8352a372a3b6e3fe5bf9e061975b006b6da", last = "SAFE"},
@@ -73,6 +73,7 @@ not_carried = [
   {path = "exchange/session-2026-10-11-claude/DOOR-J4-INTERRUPTED-ordinary-r2-6830.md", why = "its bytes fail the guard on person data, which names the kind phone, and its text gives working folders as leading-tilde paths, outside the one home-path substitution the engine makes, so the hand keeps it back"},
   {path = "exchange/session-2026-10-11-claude/DOOR-J4-INTERRUPTED-bypass-r2-6831.md", why = "read against this unit's base, the ruling-text screen classes three runs in its bytes as new, and its bytes fail the guard on person data, which names the kind phone, so the hand keeps it back"},
   {path = "exchange/session-2026-10-11-claude/DOOR-J4-INTERRUPTED-precheck-r3-6970.md", why = "its bytes fail the guard on person data, and its text gives working folders as leading-tilde paths, outside the one home-path substitution the engine makes, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-J4-INTERRUPTED-prep-r4-7361-report.md", why = "read against this unit's base, the ruling-text screen classes four runs in its bytes as new, so the hand keeps it back"},
 ]
 
 [substance]
