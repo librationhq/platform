@@ -398,6 +398,108 @@ class FoldRoleBoundary(unittest.TestCase):
                              "graph_ri_stays_always did not finish first")
         self.assertEqual(self._protected_state(), before)
 
+    def test_actual_app_can_downshift_to_only_the_tenant_console_views(self):
+        own = str(uuid4())
+        foreign = str(uuid4())
+        with self.conn.cursor() as cur:
+            for tenant in (own, foreign):
+                cur.execute(
+                    "INSERT INTO spine.tenants (tenant_id, slug, "
+                    "display_name, synthetic) VALUES "
+                    "(%s, %s, 'Fictional Console Campus', true)",
+                    (tenant, f"fold-console-{tenant[:8]}"))
+            cards = []
+            for tenant in (own, foreign):
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (tenant,))
+                card = cur.execute(
+                    "INSERT INTO spine.cards (tenant_id) VALUES (%s) "
+                    "RETURNING card_id", (tenant,)).fetchone()[0]
+                cur.execute(
+                    "INSERT INTO spine.reports (tenant_id, card_id, "
+                    "source_channel, verification_tier, shield_level, "
+                    "content_text, provenance, intake_priority) VALUES "
+                    "(%s, %s, 'member_web', 'unverified', 'default', "
+                    "'Fictional console boundary report', '{}', 'normal')",
+                    (tenant, card))
+                cards.append(card)
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (T1,))
+
+        edge = self.conn.execute(
+            "SELECT roleid::regrole::text, admin_option, inherit_option, "
+            "set_option FROM pg_auth_members "
+            "WHERE member = 'spine_app'::regrole").fetchall()
+        self.assertEqual(edge, [("spine_console_reader", False, False, True)])
+        self.assertEqual(self.conn.execute(
+            "SELECT pg_has_role('spine_app', 'spine_console_reader', 'SET'), "
+            "pg_has_role('spine_app', 'spine_console_reader', 'USAGE')"
+            ).fetchone(), (True, False))
+        self.assertEqual(self.conn.execute(
+            "SELECT rolcanlogin, rolsuper, rolbypassrls, rolcreaterole, "
+            "rolcreatedb, rolreplication FROM pg_roles "
+            "WHERE rolname = 'spine_console_reader'").fetchone(),
+            (False, False, False, False, False, False))
+        self.assertEqual(self.conn.execute(
+            "SELECT count(*) FROM pg_auth_members "
+            "WHERE member = 'spine_console_reader'::regrole").fetchone()[0], 0)
+
+        dsn = self._app_login()
+        try:
+            with psycopg.connect(dsn, autocommit=True) as app_conn:
+                self.assertEqual(app_conn.execute(
+                    "SELECT session_user, current_user").fetchone(),
+                    ("spine_app", "spine_app"))
+                for role in ("spine_fold", "spine_protected_owner",
+                             "spine_handoff_lock", "spine_console_owner"):
+                    with self.subTest(role=role):
+                        self.assertFalse(app_conn.execute(
+                            "SELECT pg_has_role('spine_app', %s, 'SET')",
+                            (role,)).fetchone()[0])
+                        with self.assertRaises(psycopg.Error) as refused:
+                            with app_conn.transaction(force_rollback=True):
+                                app_conn.execute(f"SET LOCAL ROLE {role}")
+                        self._permission_refusal(refused.exception)
+                with self.assertRaises(psycopg.Error) as refused:
+                    with app_conn.transaction(force_rollback=True):
+                        app_conn.execute(
+                            "GRANT spine_console_reader TO spine_fold")
+                self.assertEqual(refused.exception.sqlstate, "42501")
+
+                with app_conn.transaction(force_rollback=True):
+                    app_conn.execute("SET LOCAL ROLE spine_console_reader")
+                    self.assertEqual(app_conn.execute(
+                        "SELECT session_user, current_user").fetchone(),
+                        ("spine_app", "spine_console_reader"))
+                    app_conn.execute(
+                        "SELECT set_config('app.tenant_id', %s, true)",
+                        (own,))
+                    for view in ("queue", "intake_backlog", "card_evidence"):
+                        app_conn.execute(f"SELECT * FROM console.{view} LIMIT 0")
+                    visible = app_conn.execute(
+                        "SELECT card_id FROM console.queue "
+                        "WHERE card_id IN (%s, %s)", tuple(cards)).fetchall()
+                    self.assertEqual(visible, [(cards[0],)])
+                    self.assertEqual(app_conn.execute(
+                        "SELECT has_table_privilege(current_user, "
+                        "'spine.reports', 'SELECT'), "
+                        "has_table_privilege(current_user, "
+                        "'spine.events', 'INSERT')").fetchone(),
+                        (False, False))
+                    for statement in (
+                            "SELECT report_id FROM spine.reports LIMIT 1",
+                            "DELETE FROM spine.events WHERE false"):
+                        with self.subTest(statement=statement):
+                            with self.assertRaises(psycopg.Error) as refused:
+                                with app_conn.transaction():
+                                    app_conn.execute(statement)
+                            self._permission_refusal(refused.exception)
+                self.assertEqual(app_conn.execute(
+                    "SELECT session_user, current_user").fetchone(),
+                    ("spine_app", "spine_app"))
+        finally:
+            self._app_logout()
+
     def test_actual_role_privileges_and_future_defaults(self):
         with self.conn.transaction(force_rollback=True):
             self.conn.execute("SET LOCAL ROLE spine_app")
@@ -897,6 +999,80 @@ class FoldRoleBoundary(unittest.TestCase):
             self.assertEqual(refused.exception.sqlstate, "42501")
             self.assertIn("handoff lock role/privilege drift",
                           str(refused.exception))
+        assert_guard_census(self.conn)
+
+    def test_console_membership_requires_explicit_post_ddl_census(self):
+        assert_guard_census(self.conn)
+        mutations = (
+            ("missing edge",
+             ("REVOKE spine_console_reader FROM spine_app",),
+             "app console reader membership drift"),
+            ("SET removed",
+             ("REVOKE SET OPTION FOR spine_console_reader FROM spine_app",),
+             "app console reader membership drift"),
+            ("INHERIT added",
+             ("REVOKE spine_console_reader FROM spine_app",
+              "GRANT spine_console_reader TO spine_app "
+              "WITH ADMIN FALSE, INHERIT TRUE, SET TRUE"),
+             "app console reader membership drift"),
+            ("ADMIN added",
+             ("REVOKE spine_console_reader FROM spine_app",
+              "GRANT spine_console_reader TO spine_app "
+              "WITH ADMIN TRUE, INHERIT FALSE, SET TRUE"),
+             "app console reader membership drift"),
+            ("extra app edge",
+             ("GRANT spine_console_owner TO spine_app WITH SET TRUE",),
+             "app console reader membership drift"),
+            ("reader outbound edge",
+             ("GRANT spine_fold TO spine_console_reader WITH SET TRUE",),
+             "console reader authority drift"),
+        )
+        for label, statements, refusal in mutations:
+            with self.subTest(mutation=label):
+                with self.conn.transaction(force_rollback=True):
+                    for statement in statements:
+                        self.conn.execute(statement)
+                    with self.assertRaisesRegex(AssertionError, refusal):
+                        assert_guard_census(self.conn)
+        assert_guard_census(self.conn)
+
+    def test_console_reader_extra_relation_and_sequence_rights_fail_census(self):
+        assert_guard_census(self.conn)
+        sequence = self.conn.execute(
+            "SELECT n.nspname, c.relname FROM pg_class c "
+            "JOIN pg_namespace n ON n.oid=c.relnamespace "
+            "WHERE n.nspname='spine' AND c.relkind='S' "
+            "ORDER BY c.relname LIMIT 1").fetchone()
+        self.assertIsNotNone(sequence, "no spine sequence for reader drift probe")
+        cases = (
+            ("base table", "GRANT SELECT ON spine.reports "
+             "TO spine_console_reader",
+             "SELECT has_table_privilege('spine_console_reader',"
+             "'spine.reports','SELECT')", "console reader relation rights drift"),
+            ("base column", "GRANT SELECT (content_text) ON spine.reports "
+             "TO spine_console_reader",
+             "SELECT has_any_column_privilege('spine_console_reader',"
+             "'spine.reports','SELECT') AND NOT "
+             "has_table_privilege('spine_console_reader',"
+             "'spine.reports','SELECT')", "console reader relation rights drift"),
+            ("base write", "GRANT UPDATE (content_text) ON spine.reports "
+             "TO spine_console_reader",
+             "SELECT has_any_column_privilege('spine_console_reader',"
+             "'spine.reports','UPDATE')", "console reader relation rights drift"),
+            ("sequence", sql.SQL("GRANT USAGE ON SEQUENCE {} "
+             "TO spine_console_reader").format(sql.Identifier(*sequence)),
+             sql.SQL("SELECT has_sequence_privilege("
+                     "'spine_console_reader', {}, 'USAGE')").format(
+                         sql.Literal(".".join(sequence))),
+             "console reader sequence rights drift"),
+        )
+        for label, mutation, planted, refusal in cases:
+            with self.subTest(grant=label):
+                with self.conn.transaction(force_rollback=True):
+                    self.conn.execute(mutation)
+                    self.assertTrue(self.conn.execute(planted).fetchone()[0])
+                    with self.assertRaisesRegex(AssertionError, refusal):
+                        assert_guard_census(self.conn)
         assert_guard_census(self.conn)
 
     def test_non_superuser_owner_transfer_pattern_clears_transient_set(self):

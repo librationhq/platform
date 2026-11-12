@@ -369,8 +369,16 @@ SELECT session_user, current_user,
        spine.current_tenant()::text,
        r.rolcanlogin, r.rolsuper, r.rolbypassrls, r.rolcreaterole,
        r.rolcreatedb, r.rolreplication,
-       EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members m
-               WHERE m.member = r.oid),
+       NOT (
+           (SELECT count(*) FROM pg_catalog.pg_auth_members m
+             WHERE m.member = r.oid) = 1
+           AND EXISTS (
+               SELECT 1 FROM pg_catalog.pg_auth_members m
+               JOIN pg_catalog.pg_roles target ON target.oid = m.roleid
+               WHERE m.member = r.oid
+                 AND target.rolname = 'spine_console_reader'
+                 AND NOT m.admin_option AND NOT m.inherit_option
+                 AND m.set_option)),
        EXISTS (SELECT 1 FROM pg_catalog.pg_roles p
                WHERE (p.rolsuper OR p.rolbypassrls OR p.rolcreaterole
                       OR p.rolcreatedb OR p.rolreplication
@@ -430,6 +438,99 @@ SELECT session_user, current_user,
 """
 
 
+def _attest_console_reader(conn) -> None:
+    """Pin the reduced role the app may enter for its two console reads."""
+    with conn.cursor() as cur:
+        cur.execute("""
+            SELECT r.rolcanlogin, NOT r.rolinherit,
+                   r.rolsuper, r.rolbypassrls,
+                   r.rolcreatedb, r.rolcreaterole, r.rolreplication,
+                   EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members m
+                            WHERE m.member = r.oid),
+                   EXISTS (
+                       SELECT 1 FROM pg_catalog.pg_class c
+                       JOIN pg_catalog.pg_namespace n
+                         ON n.oid = c.relnamespace
+                       WHERE n.nspname = ANY(ARRAY[
+                           'spine','console','graph','intake_meta','spine_guard'])
+                         AND c.relowner = r.oid),
+                   EXISTS (
+                       SELECT 1 FROM pg_catalog.pg_namespace n
+                       WHERE n.nspname = ANY(ARRAY[
+                           'spine','console','graph','intake_meta','spine_guard'])
+                         AND n.nspowner = r.oid),
+                   EXISTS (
+                       SELECT 1 FROM pg_catalog.pg_proc p
+                       JOIN pg_catalog.pg_namespace n
+                         ON n.oid = p.pronamespace
+                       WHERE n.nspname = ANY(ARRAY[
+                           'spine','console','graph','intake_meta','spine_guard'])
+                         AND p.proowner = r.oid),
+                   pg_catalog.has_schema_privilege(r.oid, 'spine', 'CREATE')
+                       OR pg_catalog.has_schema_privilege(
+                           r.oid, 'console', 'CREATE')
+                       OR pg_catalog.has_schema_privilege(
+                           r.oid, 'graph', 'CREATE')
+                       OR pg_catalog.has_schema_privilege(
+                           r.oid, 'intake_meta', 'CREATE')
+                       OR pg_catalog.has_schema_privilege(
+                           r.oid, 'spine_guard', 'CREATE'),
+                   pg_catalog.has_parameter_privilege(
+                       r.oid, 'session_replication_role', 'SET')
+                       OR pg_catalog.has_parameter_privilege(
+                           r.oid, 'event_triggers', 'SET')
+              FROM pg_catalog.pg_roles r
+             WHERE r.rolname = 'spine_console_reader'
+        """)
+        posture = cur.fetchone()
+        if posture is None or any(value is not False for value in posture):
+            raise AppConnectionRefused(
+                "app connection refused: console reader role posture drift")
+        cur.execute("""
+            SELECT n.nspname || '.' || c.relname,
+                   pg_catalog.has_any_column_privilege(
+                       'spine_console_reader', c.oid, 'SELECT'),
+                   pg_catalog.has_table_privilege(
+                       'spine_console_reader', c.oid, 'SELECT'),
+                   pg_catalog.has_any_column_privilege(
+                       'spine_console_reader', c.oid,
+                       'INSERT,UPDATE,REFERENCES')
+                       OR pg_catalog.has_table_privilege(
+                           'spine_console_reader', c.oid,
+                           'DELETE,TRUNCATE,TRIGGER,MAINTAIN')
+              FROM pg_catalog.pg_class c
+              JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+             WHERE n.nspname = ANY(ARRAY[
+                 'spine','console','graph','intake_meta'])
+               AND c.relkind IN ('r','p','v','m','f')
+             ORDER BY 1
+        """)
+        relations = cur.fetchall()
+        allowed_views = {'console.card_evidence', 'console.intake_backlog',
+                         'console.queue'}
+        if ([(name, whole) for name, readable, whole, _ in relations
+             if readable]
+                != [(name, True) for name in sorted(allowed_views)]
+                or any(writable for _, _, _, writable in relations)):
+            raise AppConnectionRefused(
+                "app connection refused: console reader relation rights drift")
+        cur.execute("""
+            SELECT EXISTS (
+                SELECT 1 FROM pg_catalog.pg_class c
+                JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = ANY(ARRAY[
+                    'spine','console','graph','intake_meta'])
+                  AND CASE WHEN c.relkind = 'S' THEN
+                      pg_catalog.has_sequence_privilege(
+                          'spine_console_reader', c.oid,
+                          'USAGE,SELECT,UPDATE')
+                      ELSE false END)
+        """)
+        if cur.fetchone()[0] is not False:
+            raise AppConnectionRefused(
+                "app connection refused: console reader sequence rights drift")
+
+
 def attest_app_connection(conn, tenant_id: str) -> None:
     """Check the authenticated principal, tenant and effective write rights.
 
@@ -447,6 +548,7 @@ def attest_app_connection(conn, tenant_id: str) -> None:
         raise AppConnectionRefused(
             "app connection refused: authenticated role, tenant context "
             "or effective privilege posture differs from spine_app")
+    _attest_console_reader(conn)
     attest_narrowed_rights(conn, "spine_app", AppConnectionRefused)
 
 

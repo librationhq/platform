@@ -57,6 +57,84 @@ class FoldIdentity(unittest.TestCase):
                 "spine.current_tenant()::text").fetchone(),
                 ("spine_app", "spine_app", db_util.TENANT))
 
+    def test_app_enters_only_the_reduced_console_reader_for_queue_reads(self):
+        with worker._connect(self.app_dsn, db_util.TENANT) as app:
+            with app.transaction():
+                with app.cursor() as cur:
+                    cur.execute("SET LOCAL ROLE spine_console_reader")
+                    cur.execute("SELECT session_user, current_user")
+                    self.assertEqual(cur.fetchone(),
+                                     ("spine_app", "spine_console_reader"))
+                    cur.execute("SELECT 1 FROM console.queue LIMIT 1")
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                with app.transaction():
+                    app.execute("SET LOCAL ROLE spine_console_reader")
+                    app.execute("SELECT reporter_ref FROM spine.reports "
+                                "LIMIT 1")
+            self.assertEqual(app.execute(
+                "SELECT session_user, current_user").fetchone(),
+                ("spine_app", "spine_app"))
+
+    def test_app_socket_refuses_missing_or_inherited_reader_membership(self):
+        def restore():
+            with psycopg.connect(db_util.DSN, autocommit=True) as owner:
+                owner.execute("REVOKE spine_console_reader FROM spine_app")
+                owner.execute("GRANT spine_console_reader TO spine_app "
+                              "WITH ADMIN FALSE, INHERIT FALSE, SET TRUE")
+
+        self.addCleanup(restore)
+        with psycopg.connect(db_util.DSN, autocommit=True) as owner:
+            owner.execute("REVOKE spine_console_reader FROM spine_app")
+        with self.assertRaisesRegex(AppConnectionRefused,
+                                    "effective privilege posture"):
+            worker._connect(self.app_dsn, db_util.TENANT)
+        with psycopg.connect(db_util.DSN, autocommit=True) as owner:
+            owner.execute("GRANT spine_console_reader TO spine_app "
+                          "WITH ADMIN FALSE, INHERIT TRUE, SET TRUE")
+        with self.assertRaisesRegex(AppConnectionRefused,
+                                    "effective privilege posture"):
+            worker._connect(self.app_dsn, db_util.TENANT)
+
+    def test_app_socket_refuses_reader_base_table_right(self):
+        def restore():
+            with psycopg.connect(db_util.DSN, autocommit=True) as owner:
+                owner.execute("REVOKE SELECT ON spine.reports "
+                              "FROM spine_console_reader")
+
+        self.addCleanup(restore)
+        with psycopg.connect(db_util.DSN, autocommit=True) as owner:
+            owner.execute("GRANT SELECT ON spine.reports "
+                          "TO spine_console_reader")
+        with self.assertRaisesRegex(AppConnectionRefused,
+                                    "console reader relation rights drift"):
+            worker._connect(self.app_dsn, db_util.TENANT)
+
+    def test_app_socket_refuses_reader_role_membership(self):
+        def restore():
+            with psycopg.connect(db_util.DSN, autocommit=True) as owner:
+                owner.execute("REVOKE spine_console_owner "
+                              "FROM spine_console_reader")
+
+        self.addCleanup(restore)
+        with psycopg.connect(db_util.DSN, autocommit=True) as owner:
+            owner.execute("GRANT spine_console_owner TO spine_console_reader "
+                          "WITH ADMIN FALSE, INHERIT FALSE, SET TRUE")
+        with self.assertRaisesRegex(AppConnectionRefused,
+                                    "app connection refused"):
+            worker._connect(self.app_dsn, db_util.TENANT)
+
+    def test_app_socket_refuses_reader_login_posture(self):
+        def restore():
+            with psycopg.connect(db_util.DSN, autocommit=True) as owner:
+                owner.execute("ALTER ROLE spine_console_reader NOLOGIN")
+
+        self.addCleanup(restore)
+        with psycopg.connect(db_util.DSN, autocommit=True) as owner:
+            owner.execute("ALTER ROLE spine_console_reader LOGIN")
+        with self.assertRaisesRegex(AppConnectionRefused,
+                                    "console reader role posture drift"):
+            worker._connect(self.app_dsn, db_util.TENANT)
+
     def test_set_role_on_owner_socket_is_not_direct_app_login(self):
         from psycopg.conninfo import make_conninfo
         owner_set_role = make_conninfo(db_util.DSN,

@@ -2623,7 +2623,7 @@ class LivingLoop(unittest.TestCase):
         for other in campus:
             checkpoint_card(self.conn, tenant_id=T1, card_id=other, sign=sign)
 
-    def _skeptic(self, card, ca_path):
+    def _skeptic(self, card, ca_path, *, proof_conn=None):
         """The route's export of `card`, verified by the standalone verifier
         in its own process with the CA and the head pinned. Returns the
         verified events in seal order."""
@@ -2633,7 +2633,7 @@ class LivingLoop(unittest.TestCase):
 
         from packages.spine.tests.test_third_party_verifier import VERIFIER
 
-        with self.conn.cursor() as cur:
+        with (proof_conn if proof_conn is not None else self.conn).cursor() as cur:
             cur.execute("SELECT head_seq, head_hash FROM spine.chain_state "
                         "WHERE tenant_id = %s", (T1,))
             head_seq, head_hash = cur.fetchone()

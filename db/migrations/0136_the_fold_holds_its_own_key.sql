@@ -34,6 +34,12 @@ CREATE ROLE spine_protected_owner NOLOGIN NOSUPERUSER NOBYPASSRLS
 CREATE ROLE spine_handoff_lock NOLOGIN NOSUPERUSER NOBYPASSRLS
     NOCREATEDB NOCREATEROLE NOREPLICATION NOINHERIT;
 
+-- 0015 granted the reader only to its applying role. The actual app
+-- connection must be able to downshift for console reads, without inheriting
+-- reader privileges before SET LOCAL ROLE or delegating the reader role.
+GRANT spine_console_reader TO spine_app
+    WITH ADMIN FALSE, INHERIT FALSE, SET TRUE;
+
 -- 0116's table-wide and future grants predate the app/fold separation.
 -- This migration runs under the same applying grantor as 0116. Future
 -- spine tables/sequences/functions need an explicit product-specific grant.

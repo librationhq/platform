@@ -1390,8 +1390,8 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0133_native_refusal_reaches_triage.sql` | 0 | 0 | 0 | 0 | 0 |
 | `0134_a_page_reaches_the_named_seat.sql` | 2 | 1 | 15 | 2 | 0 |
 | `0135_the_campus_seats_its_roles.sql` | 1 | 1 | 4 | 1 | 0 |
-| `0136_the_fold_holds_its_own_key.sql` | 0 | 1 | 0 | 0 | 28 |
-| **Total** | **68** | **100** | **253** | **67** | **80** |
+| `0136_the_fold_holds_its_own_key.sql` | 0 | 1 | 0 | 0 | 29 |
+| **Total** | **68** | **100** | **253** | **67** | **81** |
 
 ## 3 · The state model — `packages/spine/statespec/`
 

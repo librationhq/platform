@@ -3631,3 +3631,26 @@ Python3.14. The wrapper exited1 because it failed to recognize Docker's lowercas
 absence response; independent resource checks confirmed cleanup. The original
 Python3.14 broad run is incomplete and Python3.12 remains running. Neither this
 two-method result nor the source reading establishes full-unit SAFE or READY.
+
+
+*Console-reader correction, 2026-11-12:* the complete two-module diagnostic
+reproduced the real app's inability to assume the queue reader and the entrance
+fixture's forbidden broad grant. Migration 0136 now grants the app only
+SET membership in the existing console reader, without ADMIN or INHERIT.
+Socket admission and an independent restore census pin the reader's role
+posture, exactly three whole console views, no other relation/column rights,
+no sequence rights and no privileged delegation. Actual app sockets witness
+the transaction-scoped downshift and tenant isolation. The fictional story
+reader uses narrow ordinary columns and separate admitted proof reads; its
+closed AST and named grant refusals remain. Independent reader 9056 identified
+column-write and sequence-SELECT omissions in that story's assertions; both
+are corrected. A first focused run stopped red at a sequence privilege query
+evaluation defect. The exact CASE correction preserves all privilege tests.
+The subsequent complete 20-method Python 3.14 focus passed, including the
+entrance story, all nine console-ledger methods, actual app role boundaries
+and planted catalog drift controls. Root independently checked full output,
+2,195 source pins and owned cleanup. Both earlier broad runs remain incomplete
+and their raw evidence stands. Because the migration changed, the earlier
+full-apply and restore results are historical; fresh apply, restore, the full
+affected selection on both interpreters and final independent SAFE readings
+are still owed. This checkpoint is not READY or a landing.

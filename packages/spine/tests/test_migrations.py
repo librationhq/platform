@@ -1475,6 +1475,8 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     "0134": ["DROP CONSTRAINT"],
     # FOLD-ROLE-1 (0136): three NOLOGIN/non-bypass principals separate the
     # fold, protected ownership and handoff's fixed table-lock capability.
+    # The new app-to-reader edge permits SET only; the exact membership
+    # options are pinned below and by the actual-app socket witness.
     # The GRANT spellings are reviewed individually in 0136's source:
     # app four-column staging/heartbeat/mutable quarantine, fold proof
     # writes/reads, protected-owner temporary schema CREATE while ownership
@@ -1493,7 +1495,7 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # Named role/owner/column/guard refusals and source body hashes are
     # re-witnessed by test_fold_role_boundary and the full apply harness.
     # This list is ordered exactly as the comment-stripped migration text.
-    "0136": (["CREATE ROLE"] * 3 + ["GRANT"] * 15
+    "0136": (["CREATE ROLE"] * 3 + ["GRANT"] * 16
              + ["CREATE OR REPLACE FUNCTION"] + ["GRANT"] * 3
              + ["ALTER FUNCTION"] * 10 + ["GRANT"] * 6
              + ["ALTER FUNCTION", "CREATE OR REPLACE FUNCTION"]
@@ -1692,6 +1694,19 @@ def _authorization_comments() -> dict[str, str]:
 
 
 class TestMigrationCorpus(unittest.TestCase):
+    def test_fold_console_membership_is_set_only(self):
+        migration = next(p for p in MIGRATIONS if p.name.startswith("0136_"))
+        sql = strip_comments(migration.read_text())
+        statements = [" ".join(part.split()).upper()
+                      for part in sql.split(";")]
+        edges = [statement for statement in statements
+                 if statement.startswith("GRANT SPINE_CONSOLE_READER TO ")]
+        self.assertEqual(
+            edges,
+            ["GRANT SPINE_CONSOLE_READER TO SPINE_APP "
+             "WITH ADMIN FALSE, INHERIT FALSE, SET TRUE"],
+            "0136 must grant the actual app only SET on the console reader")
+
     def test_migrations_exist_and_gapless(self):
         self.assertTrue(MIGRATIONS, "db/migrations is empty")
         numbers = [int(p.name.split("_")[0]) for p in MIGRATIONS]

@@ -113,6 +113,79 @@ def assert_guard_census(conn, *, installer="postgres",
     if builtin != ("internal",):
         raise AssertionError(f"tenant helper builtin resolution drift: {builtin!r}")
 
+    reader = conn.execute(
+        "SELECT rolcanlogin, rolinherit, rolsuper, rolbypassrls, "
+        "rolcreatedb, rolcreaterole, rolreplication FROM pg_roles "
+        "WHERE rolname='spine_console_reader'"
+    ).fetchone()
+    if reader != (False, True, False, False, False, False, False):
+        raise AssertionError(f"console reader role posture drift: {reader!r}")
+    app_edges = conn.execute(
+        "SELECT target.rolname, m.admin_option, m.inherit_option, "
+        "m.set_option FROM pg_auth_members m "
+        "JOIN pg_roles target ON target.oid=m.roleid "
+        "WHERE m.member='spine_app'::regrole"
+    ).fetchall()
+    if app_edges != [("spine_console_reader", False, False, True)]:
+        raise AssertionError(f"app console reader membership drift: "
+                             f"{app_edges!r}")
+    reader_escape = conn.execute(
+        "SELECT EXISTS (SELECT 1 FROM pg_auth_members "
+        "WHERE member='spine_console_reader'::regrole), "
+        "EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n "
+        "ON n.oid=c.relnamespace WHERE n.nspname IN "
+        "('spine','console','graph','intake_meta','spine_guard') "
+        "AND c.relowner='spine_console_reader'::regrole), "
+        "EXISTS (SELECT 1 FROM pg_namespace n WHERE n.nspname IN "
+        "('spine','console','graph','intake_meta','spine_guard') "
+        "AND n.nspowner='spine_console_reader'::regrole), "
+        "EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n "
+        "ON n.oid=p.pronamespace WHERE n.nspname IN "
+        "('spine','console','graph','intake_meta','spine_guard') "
+        "AND p.proowner='spine_console_reader'::regrole), "
+        "EXISTS (SELECT 1 FROM pg_namespace n WHERE n.nspname IN "
+        "('spine','console','graph','intake_meta','spine_guard') "
+        "AND has_schema_privilege('spine_console_reader',n.oid,'CREATE')), "
+        "has_parameter_privilege('spine_console_reader', "
+        "'session_replication_role', 'SET'), "
+        "has_parameter_privilege('spine_console_reader', "
+        "'event_triggers', 'SET')"
+    ).fetchone()
+    if reader_escape != (False,) * 7:
+        raise AssertionError(f"console reader authority drift: "
+                             f"{reader_escape!r}")
+    reader_relations = conn.execute(
+        "SELECT n.nspname || '.' || c.relname, "
+        "has_any_column_privilege('spine_console_reader',c.oid,'SELECT'), "
+        "has_table_privilege('spine_console_reader',c.oid,'SELECT'), "
+        "has_any_column_privilege('spine_console_reader',c.oid,"
+        "'INSERT,UPDATE,REFERENCES') OR "
+        "has_table_privilege('spine_console_reader',c.oid,"
+        "'DELETE,TRUNCATE,TRIGGER,MAINTAIN') "
+        "FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
+        "WHERE n.nspname IN ('spine','console','graph','intake_meta') "
+        "AND c.relkind IN ('r','p','v','m','f') ORDER BY 1"
+    ).fetchall()
+    readable = [(name, whole) for name, any_column, whole, _
+                in reader_relations if any_column]
+    expected_views = [(name, True) for name in (
+        "console.card_evidence", "console.intake_backlog", "console.queue")]
+    if readable != expected_views or any(row[3] for row in reader_relations):
+        raise AssertionError(f"console reader relation rights drift: "
+                             f"{[row for row in reader_relations if row[1] or row[3]]!r}")
+    reader_sequences = conn.execute(
+        "SELECT n.nspname || '.' || c.relname FROM pg_class c "
+        "JOIN pg_namespace n ON n.oid=c.relnamespace "
+        "WHERE n.nspname IN ('spine','console','graph','intake_meta') "
+        "AND CASE WHEN c.relkind='S' THEN has_sequence_privilege("
+        "'spine_console_reader',c.oid,'USAGE,SELECT,UPDATE') "
+        "ELSE false END "
+        "ORDER BY 1"
+    ).fetchall()
+    if reader_sequences:
+        raise AssertionError(f"console reader sequence rights drift: "
+                             f"{reader_sequences!r}")
+
     protected_owner = conn.execute(
         "SELECT oid, rolcanlogin, rolsuper, rolbypassrls, rolcreatedb, "
         "rolcreaterole, rolreplication FROM pg_roles "
