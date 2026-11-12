@@ -92,4 +92,4 @@ what_it_does_not_do = '''
 '''
 what_does_not_change = "This unit edits neither the worker nor any route nor the published verifier, and no capability-ledger row; any later move of a row has its own door."
 checker_moves = "none: the unit adds one witness module and the map's row for it and its count, changes no existing test, gate or checker, and adds no register entry."
-revert = "one reviewed reversal pull request takes back the code: it removes `packages/spine/tests/test_journey_4_failure_interrupted_sessions.py` and regenerates `ARCHITECTURE_MAP.md` with the tree's own tool; the register entry, its landing note and every append-only line stay, and a later dated entry points back to them"
+revert = "one reviewed reversal pull request takes back the code: it removes `packages/spine/tests/test_journey_4_failure_interrupted_sessions.py` and regenerates `ARCHITECTURE_MAP.md` with the tree's own tool"
