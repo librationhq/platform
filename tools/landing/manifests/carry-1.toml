@@ -59,7 +59,7 @@ what = "the register entry's number, generated when the unit is merged"
 [records]
 door_tag = "CARRY-1"
 globs = ["exchange/session-2026-10-11-claude/*-CARRY-1-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-CARRY-1-8202-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-CARRY-1-8212-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-CARRY-1-8081-report.md", sha256 = "e6974985f4bcf2ff9568c9f08abbe53b63f699a66123fac01a066a10e9b78804"},
   {path = "exchange/session-2026-10-11-claude/DOOR-CARRY-1-precheck-8097.md", sha256 = "d8f402a8979fd993655be60297b7fddf4c43e9d2be41d6aac9bee003d4b2761c", last = "REFUSED"},
@@ -74,6 +74,7 @@ not_carried = [
   {path = "exchange/session-2026-10-11-claude/M-CARRY-1-8140-report.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
   {path = "exchange/session-2026-10-11-claude/DOOR-CARRY-1-precheck-r3-8143.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back, and the tree's person-data guard refuses it"},
   {path = "exchange/session-2026-10-11-claude/M-CARRY-1-8183-report.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-CARRY-1-8202-report.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back, and the tree's person-data guard refuses it"},
 ]
 
 [substance]
