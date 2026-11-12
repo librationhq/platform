@@ -3217,6 +3217,113 @@ class RegisterLinesAndTheTextLint(unittest.TestCase):
         self.assertEqual({r[2] for r in rows if r[3] == "U"}, {"universal"})
         self.assertNotIn("every other write", out + "\n".join(self.ledger()))
 
+    #: The kinds of field `manifest.fields` names, each planted with a universal in a one-line value (L6).
+    KINDS = ("[unit].title", "[unit].rulings", "[unit].ruling_tag", "[basis].gloss", "[basis].statement", "[basis].under",
+             "[basis].co_author", *(f"[substance].{k}" for k in manifest.SUBSTANCE), "[[basis.cites]]",
+             "[records].not_carried", "[[decisions]]")
+
+    def test_L6_a_manifest_field_row_gives_the_line_that_holds_its_value_or_its_indexed_name(self):
+        """Field 2 of a manifest field's row, as `checks.lint`'s docstring defines it: a universal planted in a one-line
+        value of each kind `manifest.fields` names is a row at that value's line, an array's entry after one of equal
+        text included; a value over lines is a row at its indexed name; every row has four fields, and its field 2
+        matches `checks.LEDGER_FIELD`, holds no manifest value and, as an integer, numbers a line that holds a field's
+        value or a comment. The definition is one text in the docstring and in the catalogue's lint row."""
+        rel, x, word, span = "tools/landing/manifests/fx.toml", "exchange/session/", "the fixture keeps every row", \
+            "the fixture keeps\nevery row"
+        for n in (5006, 5007, 5008):
+            put(self.root / "hand", f"{x}M-FX1-{n}-report.md", report(f"MAKER {n}: FX-1", "Built.", "Tip, not pushed: abc"))
+        cite = lambda line, opening, what: {"file": "exchange/RULINGS_2026-10-14.md", "line": line, "opening": opening,
+                                            "what": what}
+        plant = {"[unit].rulings": ("unit", "rulings", "300 for every row"), "[unit].ruling_tag": ("unit", "ruling_tag", word),
+                 "[basis].gloss": ("basis", "gloss", word), "[basis].statement": ("basis", "statement", word),
+                 "[basis].under": ("basis", "under", word), "[basis].co_author": ("basis", "co_author", "Claude Every 5.1"),
+                 **{f"[substance].{k}": ("substance", k, word) for k in manifest.SUBSTANCE}}
+        m = self.m
+        for kind, (sect, key, text) in plant.items():
+            m[sect][key] = text
+        m["basis_cites"] = [cite(15, "**300 — ", word), cite(3, "**278 — ", word), cite(9, "**286 — ", span)]
+        m["records"]["not_carried"] = [{"path": f"{x}M-FX1-{n}-report.md", "why": w}
+                                       for n, w in ((5006, word), (5007, word), (5008, span))]
+        m["decisions"] = [dict(m["decisions"][0], disposition=w) for w in (word, word, span)]
+        # the [substance] control over lines: every key holds a one-line plant in the dry, so this one is read by
+        # `checks.lint` on the fixture's context after the dry, its manifest the dry's with one key over lines
+        direct = json.loads(json.dumps(m))
+        direct["substance"]["merge_note"] = span
+        real = toml
+
+        def laid(mm):
+            """The fixture's TOML with the not-carried rows one to a line and each value over lines written over lines."""
+            out = []
+            for ln in real(mm).split("\n"):
+                if ln.startswith("not_carried = [") and ln != "not_carried = []":
+                    ln = "not_carried = [\n" + "".join("  {" + ", ".join(f"{json.dumps(k)} = {json.dumps(v)}" for k, v in
+                                                                    r.items()) + "},\n" for r in tomllib.loads(ln)["not_carried"]) + "]"
+                out.append(ln.replace(json.dumps(span), '"""' + span + '"""'))
+            return "\n".join(out)
+        with mock.patch.object(sys.modules[__name__], "toml", laid):
+            text = laid(json.loads(json.dumps(m)))
+            out = self.passes("check") + self.passes("dry")
+            rows = [r.split("\t") for r in self.ledger()]
+            dtext = laid(json.loads(json.dumps(direct)))
+            mp = self.root / "direct/fx.toml"
+            mp.parent.mkdir(exist_ok=True)
+            mp.write_text(dtext, encoding="utf-8")
+            c = checks.Ctx(manifest.load(mp, dtext), self.clone, self.root / "hand", TODAY, False)
+            with mock.patch.object(checks, "committed_manifest", lambda c_, r_: dtext):
+                drows = [r.split("\t") for r in checks.lint(c)]
+        lines, dlines = text.split("\n"), dtext.split("\n")
+        at = lambda ls, head: [i for i, ln in enumerate(ls, 1) if ln.startswith(head)]
+        mine = lambda rs: {(r[1], r[2], r[3]) for r in rs if r[0] == rel}
+        for kind in self.KINDS:                        # (a) one subtest per kind: its row at its value's line
+            with self.subTest(kind=kind):
+                ls, rs = lines, rows
+                if kind in ("[[basis.cites]]", "[[decisions]]", "[records].not_carried"):
+                    head = {"[[basis.cites]]": f"what = {json.dumps(word)}", "[[decisions]]": f"disposition = {json.dumps(word)}",
+                            "[records].not_carried": "  {"}[kind]
+                    want = [n for n in at(ls, head) if kind != "[records].not_carried" or json.dumps(word) in ls[n - 1]]
+                    self.assertEqual(len(want), 2, "two entries of equal text, at positions 0 and 1")
+                else:
+                    want = at(ls, kind.split(".")[1] + " = ")
+                    self.assertEqual(len(want), 1)
+                for n in want:
+                    self.assertIn((str(n), "universal", "U"), mine(rs), f"{kind} at line {n}")
+        for kind, name, rs in (("[[basis.cites]]", "[[basis.cites]][2].what", rows),      # (b) values over lines
+                               ("[records].not_carried", "[records].not_carried[2].why", rows),
+                               ("[[decisions]]", "[[decisions]][2].disposition", rows),
+                               ("[substance] (a control: the earlier form too)", "[substance].merge_note", drows)):
+            with self.subTest(spanning=kind):
+                self.assertIn((name, "universal", "U"), mine(rs))
+        fieldrx = getattr(checks, "LEDGER_FIELD", None)
+        values = {v for _, v, *_ in manifest.fields(manifest.load(mp, dtext))} | \
+                 {v for _, v, *_ in manifest.fields(manifest.load(self.root / "fx.toml", text))}
+        for r, ls in [(r, lines) for r in rows] + [(r, dlines) for r in drows]:      # (c) every row of both
+            with self.subTest(row=r[:2]):
+                self.assertEqual(len(r), 4)
+                self.assertIsNotNone(fieldrx, "checks.LEDGER_FIELD")
+                self.assertTrue(fieldrx.fullmatch(r[1]), r[1])
+                if r[0] == rel:
+                    self.assertFalse(re.search(r"5001|A1|exchange/|RULINGS|\.md|\s", r[1]), r[1])
+                if r[0] == rel and r[1].isdigit():
+                    ln = ls[int(r[1]) - 1]
+                    got = []
+                    for t in (ln, "v = [\n" + ln + "\n]"):
+                        with contextlib.suppress(tomllib.TOMLDecodeError):
+                            got.append(json.dumps(tomllib.loads(t), ensure_ascii=False))
+                    self.assertTrue(ln.startswith("#") or any(json.dumps(v, ensure_ascii=False) in g
+                                                              for v in values if v for g in got), ln)
+        flat = lambda s: " ".join(s.split())          # (d) the definition, one text, held to the code
+        form = r"Field 2 of a row for a manifest field .*?`checks\.\w+`\."
+        row = next(ln for ln in (REPO / "tools/landing/CATALOGUE_MAP.md").read_text(encoding="utf-8").split("\n")
+                   if ln.startswith("| the text lint over"))
+        with self.subTest(definition="lint's docstring and the catalogue's lint row"):
+            doc = re.search(form, flat(checks.lint.__doc__))
+            self.assertIsNotNone(doc)
+            self.assertEqual(getattr(re.search(form, flat(row)), "group", lambda: None)(), doc.group(0))
+            named = getattr(checks, re.search(r"`checks\.(\w+)`\.$", doc.group(0)).group(1))
+            for tpl in re.findall(r"`(\[[^`]+)`", doc.group(0)):
+                self.assertTrue(named.fullmatch(tpl.replace("<key>", "what_it_is").replace("<i>", "1")), tpl)
+            self.assertTrue(all(named.fullmatch(r[1]) for r in rows + drows))
+
 
 if __name__ == "__main__":
     unittest.main()
