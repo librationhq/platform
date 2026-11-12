@@ -1152,7 +1152,7 @@ def environment() -> dict:
 
 
 def run_campaign(cfg: dict, scratch: Path, seed: int) -> dict:
-    """`cfg["runs"]` independent runs; the worst complete run is graded."""
+    """`cfg["runs"]` runs; the worst complete run is graded."""
     runs, env = [], None
     t0 = datetime.now(timezone.utc)
     for i in range(cfg["runs"]):

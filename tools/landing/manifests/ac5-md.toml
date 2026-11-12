@@ -133,7 +133,7 @@ what_it_is = '''
 '''
 what_it_does_not_do = '''
 - The smoke does not assert the floor's verdict.
-- A start of the test database that asks no pin keeps its `docker run` arguments and its reuse rule.
+- A start of the test database that asks no pin keeps its `docker run` arguments.
 - No sealed file moves.
 '''
 checker_moves = '''
