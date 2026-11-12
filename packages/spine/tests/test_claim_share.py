@@ -9,8 +9,8 @@
 # limits are written beside it in `damper.py`.
 #
 # What these witnesses refuse: an ordinary report queued behind a flood
-# of fresh emergency-worded reports was never claimed at all, because the
-# law's order always serves the newest flood row first (0 of 12 windows,
+# of fresh emergency-worded reports was never claimed at all
+# (0 of 12 windows,
 # measured by the FD-1 planner and by door 4803).
 #
 # THE CLOCK. The planner drove these at a 2-second window, sleeping each
