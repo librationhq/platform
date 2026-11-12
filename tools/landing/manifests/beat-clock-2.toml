@@ -6,7 +6,7 @@
 [unit]
 id = "BEAT-CLOCK-2"
 title = "the worker's beat reads one send clock, and `run_send`, `resume_send`, `release_deferred`, `mark_ambiguous` and `reconcile_ambiguous` compare and stamp with that instant, not with a clock of their own"
-branch = "claude/beat-clock-2-cure-7382"
+branch = "claude/beat-clock-2-cure-7397"
 tip = "self"
 base = "645ff234817c9727cf4f17340fcbe53f467df12e"
 rulings = "64 123 235 286"
@@ -66,7 +66,7 @@ what = "the entry's number, generated when the unit is merged"
 [records]
 door_tag = "BEAT-CLOCK-2"
 globs = ["exchange/session-2026-10-11-claude/*-BEAT-CLOCK-2-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-prep-r5-7382-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-prep-r6-7397-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-6689-report.md", sha256 = "358dd5676ce9682cfccac4077044a35e92df68c56a0903d7773f8e8ad1bf9bc9"},
   {path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-r2-6694-report.md", sha256 = "49f30ecf0154ed831907bf1c58d8da7cc09dfb266559340d9b07985f827a529d"},
@@ -86,6 +86,7 @@ lane = [
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-r3-6700-report.md", why = "one stretch of its words matches the founder's rulings under the screen"},
+  {path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-prep-r5-7382-report.md", why = "one stretch of its words matches the founder's rulings under the screen"},
 ]
 
 [substance]
