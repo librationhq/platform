@@ -97,11 +97,12 @@ def write(c, d, banner: str, ent: str, pii) -> dict:
     if new.replace(b, "", 1) != s or new.count(NOW_ANCHOR) != 1:
         refuse("the banner would not be an insertion only")
     L = entry_fits(d, ent)
-    if "@" in b:
+    b_ = b + "".join(q + "\n" for q in vars(c).get("banner_whole", ()))   # each heading texts.WIDE stands for, whole
+    if "@" in b_:
         refuse("an at-sign in the banner or the entry")
-    if pii(b) or pii(ent):
+    if pii(b_) or pii(ent):
         refuse("the person-data guard finds a kind in the banner or the entry")
-    guard_name(b + ent, "the banner or the entry")
+    guard_name(b_ + ent, "the banner or the entry")
     (d / FIX_PLAN).write_text(new, encoding="utf-8")
     (d / LOG).write_text(L + ent, encoding="utf-8")
     dels = sum(int(x.split("\t")[1]) for x in git(d, "diff", "--numstat", "--", FIX_PLAN, LOG).split("\n") if x)
