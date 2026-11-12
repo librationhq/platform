@@ -4,6 +4,9 @@ Witnesses W15-W28 of unit OC-1: the closed readiness, legacy serving beside
 it, the lost response, the replay, tenancy, the failure answers, the guard
 before the body, operator isolation, input refusals, the enumerated but
 unbuilt operation, and the whitespace belts against legacy.
+W44-W46 are here too: a deeply nested body answers 422 before any
+connection on any campus; the routes answer true around a press in flight;
+and every answer the API module builds carries no-store.
 """
 import json
 import os
@@ -173,9 +176,11 @@ class OwnedRoutes(OwnedDb):
         self.assertEqual((row[3], str(row[4]), row[5]),
                          ("notice", mine["card_id"], mine["notice_id"]))
 
-    def test_db_unavailable_503_not_done_cause_logged(self):
-        """W21: a database that cannot be reached is 503 not done, never a
-        500; the cause is chained and logged by class, no row value."""
+    def test_db_unavailable_503_outcome_unknown_cause_logged(self):
+        """W21: a database that cannot be reached is 503 outcome unknown,
+        by POST and by GET, never a 500 and never not done (no press held
+        its command); the cause is chained and logged by class, no row
+        value."""
         body = self.scenario("ratify", reason="Zq6648-w21-reason")
 
         @contextmanager
@@ -184,15 +189,25 @@ class OwnedRoutes(OwnedDb):
                 yield c
         with mock.patch.object(api, "_conn", unreachable):
             r = self.post(self.client(), "ratify", body)
+            g = self.client().get(
+                f"/api/console/commands/{body['command_id']}")
             request = oc.parse("ratify", json.dumps(body).encode())
             with self.assertLogs("packages.spine.triage.operator_commands",
                                  "WARNING") as logs:
-                with self.assertRaises(oc.NotDone) as caught:
+                with self.assertRaises(oc.OutcomeUnknown) as caught:
                     api._post("ratify", json.dumps(body).encode(),
                               self.ops["ops-avery"])
+                with self.assertRaises(oc.OutcomeUnknown) as caught_get:
+                    api._get(body["command_id"], self.ops["ops-avery"])
         self.assertIsNotNone(request)
         self.assertEqual((r.status_code, r.json()),
-                         (503, {"detail": api.NOT_DONE}))
+                         (503, {"detail": api.UNKNOWN}))
+        self.assertEqual((g.status_code, g.json()),
+                         (503, {"detail": api.UNKNOWN}))
+        for answer in (r, g):
+            self.assertEqual(answer.headers.get("cache-control"), "no-store")
+        self.assertIsInstance(caught_get.exception.__cause__,
+                              psycopg.OperationalError)
         self.assertIsInstance(caught.exception.__cause__,
                               psycopg.OperationalError)
         text = "\n".join(logs.output)
@@ -337,6 +352,153 @@ class OwnedRoutes(OwnedDb):
                              (422, legacy.json()), operation)
             self.assertEqual(self.commands(command_id=body["command_id"]),
                              [])
+
+    def test_deeply_nested_body_is_422_before_any_connection_on_any_campus(
+            self):
+        """W44: a body nested 200,000 deep, as arrays and as objects, is
+        invalid input: `oc.parse` raises `oc.InvalidInput` from the
+        `RecursionError`, and the route answers 422 "Invalid command
+        input." with no-store before any connection (the database URL
+        points nowhere), on the open campus and on a closed one."""
+        from fastapi.testclient import TestClient
+
+        from packages.spine.api.app import app
+        depth = 200_000
+        bodies = {"array": b"[" * depth + b"]" * depth,
+                  "object": b'{"a":' * depth + b"1" + b"}" * depth}
+        app.dependency_overrides[require_operator] = \
+            lambda: self.ops["ops-avery"]
+        before = os.environ["SPINE_DATABASE_URL"]
+        os.environ["SPINE_DATABASE_URL"] = NOWHERE
+        try:
+            client = TestClient(app, raise_server_exceptions=False)
+            for kind, raw in bodies.items():
+                for operation in ("ratify", "notice-resolve"):
+                    with self.subTest(kind=kind, operation=operation):
+                        with self.assertRaises(oc.InvalidInput) as caught:
+                            oc.parse(operation, raw)
+                        self.assertIsInstance(caught.exception.__cause__,
+                                              RecursionError)
+                    for tenant in (TENANT, CLOSED):
+                        with self.subTest(kind=kind, operation=operation,
+                                          tenant=tenant), tenant_env(tenant):
+                            r = client.post(
+                                f"/api/console/commands/{operation}",
+                                content=raw)
+                            self.assertEqual(r.status_code, 422, r.text[:80])
+                            self.assertEqual(r.json(),
+                                             {"detail": api.INVALID})
+                            self.assertEqual(r.headers.get("cache-control"),
+                                             "no-store")
+        finally:
+            os.environ["SPINE_DATABASE_URL"] = before
+            app.dependency_overrides.clear()
+
+    def test_routes_answer_true_around_a_press_in_flight(self):
+        """W45: through the real app, while a first POST holds its command
+        (a) past `oc.LOCK_TIMEOUT`, a second POST of the same body answers
+        200 with the first's body and a GET answers 200 done; (b) past
+        `oc.STATEMENT_TIMEOUT`, both answer 503 outcome unknown, the first
+        POST answers 200 and a GET after it answers 200 done. No answer is
+        not done; each carries no-store; one row and one seal."""
+        from packages.spine.tests.test_owned_commands import (
+            _in_flight, _join, _slowed_ratify, _started)
+        path = "/api/console/commands/ratify"
+        for arm, sleeps in (("a", (1.0,)), ("b", (1.2, 1.2, 1.2))):
+            with self.subTest(arm=arm):
+                body = self.scenario("ratify")
+                raw = json.dumps(body).encode()
+                read = f"/api/console/commands/{body['command_id']}"
+                clients = [self.client() for _ in range(3)]
+                side = psycopg.connect(db_util.DSN, autocommit=True)
+                restore = _slowed_ratify(*sleeps)
+                try:
+                    t1, first = _started(
+                        lambda: clients[0].post(path, content=raw))
+                    _in_flight(side)
+                    t2, second = _started(
+                        lambda: clients[1].post(path, content=raw))
+                    t3, during = _started(lambda: clients[2].get(read))
+                    _join(self, t1, t2, t3)
+                finally:
+                    restore()
+                    side.close()
+                r1, r2, g = (box["value"] for box in (first, second, during))
+                after = self.client().get(read)
+                for answer in (r1, r2, g, after):
+                    self.assertNotEqual(answer.json().get("detail"),
+                                        api.NOT_DONE)
+                    self.assertEqual(answer.headers.get("cache-control"),
+                                     "no-store")
+                self.assertEqual(r1.status_code, 200, r1.text)
+                if arm == "a":
+                    expected = (200, r1.json())
+                else:
+                    expected = (503, {"detail": api.UNKNOWN})
+                self.assertEqual((r2.status_code, r2.json()), expected)
+                self.assertEqual((g.status_code, g.json()), expected)
+                self.assertEqual((after.status_code, after.json()),
+                                 (200, r1.json()))
+                self.assertEqual(r1.json()["state"], "done")
+                self.assertEqual(
+                    len(self.commands(command_id=body["command_id"])), 1)
+                literals = [x[0] for x in self.staged(body["card_id"])]
+                self.assertEqual((literals.count("claim.ratified"),
+                                  literals.count("claim.reratified")),
+                                 (1, 0), literals)
+
+    def test_every_answer_the_module_builds_carries_no_store(self):
+        """W46: every answer the API module builds carries `Cache-Control:
+        no-store`: 200 done and its replay; 404 on a closed campus, a flat
+        miss and another operator's id; 409 a stored refusal and a
+        mismatch; 422 invalid input and a belt; 503 not done (a held card)
+        and 503 outcome unknown (an unreachable database)."""
+        client = self.client()
+        done = self.scenario("notice-resolve")
+        answers = {"200 done": self.post(client, "notice-resolve", done),
+                   "200 replay": self.post(client, "notice-resolve", done)}
+        with tenant_env(CLOSED):
+            answers["404 closed campus"] = self.post(
+                self.client("ops-casey"), "ratify",
+                self.scenario("ratify", tenant=CLOSED))
+        answers["404 flat miss"] = self.post(
+            client, "ratify",
+            self.scenario("ratify") | {"card_id": str(uuid.uuid4())})
+        answers["404 another operator"] = self.client("ops-blake").get(
+            f"/api/console/commands/{done['command_id']}")
+        answers["409 stored refusal"] = self.post(
+            client, "ratify", self.scenario("ratify", refused=True))
+        answers["409 mismatch"] = self.post(
+            client, "notice-resolve", dict(done, reason="other words"))
+        answers["422 invalid input"] = client.post(
+            "/api/console/commands/ratify", content=b"{")
+        answers["422 belt"] = self.post(
+            client, "notice-resolve",
+            self.scenario("notice-resolve", reason="   "))
+        held = self.scenario("ratify")
+        side = psycopg.connect(db_util.DSN, autocommit=True)
+        side.execute("BEGIN")
+        side.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s AND "
+                     "card_id = %s FOR UPDATE", (TENANT, held["card_id"]))
+        try:
+            answers["503 not done"] = self.post(client, "ratify", held)
+        finally:
+            side.execute("ROLLBACK")
+            side.close()
+
+        @contextmanager
+        def unreachable():
+            with psycopg.connect(NOWHERE, connect_timeout=2) as c:
+                yield c
+        with mock.patch.object(api, "_conn", unreachable):
+            answers["503 outcome unknown"] = self.post(
+                client, "ratify", self.scenario("ratify"))
+        for name, answer in answers.items():
+            with self.subTest(answer=name):
+                self.assertEqual(answer.status_code, int(name[:3]),
+                                 answer.text)
+                self.assertEqual(answer.headers.get("cache-control"),
+                                 "no-store")
 
 
 if __name__ == "__main__":

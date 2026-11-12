@@ -16,8 +16,10 @@
 --
 -- CONTENT. A row holds ids, a request digest (sha256 over the canonical
 -- request, `operator_commands.request_digest`) and state words. It never
--- holds a reason: the reason lives where the domain writer stores it, and
--- `result` is each operation's projection to ids and state words.
+-- holds a reason: the reason lives where the domain writer stores it. A done
+-- row's `result` holds the HTTP status and the operation's projection to ids
+-- and state words; a refused row's holds its status and the refusal sentence
+-- the legacy route answers for the same refusal.
 --
 -- APPEND-ONLY by the house refusal function `spine.forbid_release_mutation()`
 -- (0005), one statement-level trigger, ENABLE ALWAYS, as 0005 does. No new

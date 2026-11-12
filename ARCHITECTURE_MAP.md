@@ -849,15 +849,15 @@ The owned command path's core. `parse`, `submit` and `outcome` serve the two
 - `class HandoffCommand` — —
 - `class InvalidInput` — 422 "Invalid command input." (root ruling F2).
 - `class NotCampusCommand` — —
-- `class NotDone` — 503: the transaction did not commit; nothing changed.
+- `class NotDone` — 503: not done, and nothing changed; this press knows it.
 - `class NoticeResolveCommand` — —
 - `class Operation` — —
 - `class Outcome` — —
-- `class OutcomeUnknown` — 503: the connection failed while COMMIT was in flight; GET resolves.
+- `class OutcomeUnknown` — 503: whether the command is done is unknown; GET resolves.
 - `class RatifyCommand` — —
 - `class StaleResolveCommand` — —
 - `def log_cause` — Logs a failure by class and SQLSTATE only, never by row values.
-- `def outcome` — The stored outcome of this operator's command, or None.
+- `def outcome` — The stored outcome of this operator's command, or None if none is.
 - `def parse` — The operation and body, validated strictly before any connection.
 - `def request_digest` — sha256 over the canonical JSON of what `op.bound` keeps (C-3).
 - `def submit` — One command, one transaction this function owns, begun and committed

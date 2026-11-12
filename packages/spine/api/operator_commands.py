@@ -4,7 +4,8 @@ module holds only the HTTP mapping; `packages/spine/triage/operator_commands.py`
 holds `parse`, `submit`, `outcome` and the six operations performed at this
 head. On a tenant that is not synthetic both routes answer 404
 "Command unavailable." (founder ruling F1) before any read of
-`spine.operator_commands`. The legacy console routes serve unchanged (A5).
+`spine.operator_commands`; a POST's body is checked first, so a malformed body
+answers 422 on any campus. The legacy console routes serve unchanged (A5).
 
 The answers: 200 the stored outcome (a first POST, its replay and the GET read
 one stored row through `_body`); 401 the session guard's own refusal, before
@@ -12,9 +13,15 @@ the body is read; 404 "Command unavailable." or the legacy flat miss for a
 subject this tenant cannot see; 409 a stored refusal (the writer's own
 sentence, replayed), a reused command id with a different request, or the
 console's conflict words (not stored); 422 "Invalid command input." (root
-ruling F2) or the legacy whitespace belt; 503 not done, or outcome unknown
-when the connection failed while COMMIT was in flight. Every answer carries
-`Cache-Control: no-store`.
+ruling F2) or the legacy whitespace belt; 503 not done only when the press
+held its command, read that no outcome is stored, and its transaction ended
+without committing; 503 outcome unknown for every other failure: the
+connection, the session tenant, the gate's statement, the seat row, the wait
+for another press of the same command id, the row read, a connection lost
+while COMMIT is in flight, and a GET that cannot finish its read (a GET waits
+for a press of that command id in flight, and never answers not done). Every
+answer this module builds carries `Cache-Control: no-store`; the session
+guard's 401 is built in `packages/spine/api/session.py` and does not.
 """
 from __future__ import annotations
 
@@ -92,9 +99,10 @@ def _post(operation: str, raw: bytes,
     except HTTPException as exc:
         return _answer(exc.status_code, {"detail": exc.detail})
     except psycopg.Error as exc:
-        # The connection itself (connect, or the session GUC before submit).
-        oc.log_cause("not done", exc)
-        raise oc.NotDone(exc) from exc
+        # The connection itself (connect, or the session GUC before submit):
+        # no press held its command, so whether it is done is unknown.
+        oc.log_cause("outcome unknown", exc)
+        raise oc.OutcomeUnknown(exc) from exc
     return _stored(outcome)
 
 
@@ -114,8 +122,8 @@ async def post_command(
     raw = await http.body()
     try:
         return await run_in_threadpool(_post, operation, raw, operator)
-    except oc.NotDone:
-        return _answer(503, {"detail": NOT_DONE})
+    except oc.OutcomeUnknown:
+        return _answer(503, {"detail": UNKNOWN})
 
 
 def _get(command_id: str, operator: WitnessedOperator) -> JSONResponse:
@@ -132,8 +140,8 @@ def _get(command_id: str, operator: WitnessedOperator) -> JSONResponse:
     except oc.CommandUnavailable:
         return _answer(404, {"detail": oc.UNAVAILABLE})
     except psycopg.Error as exc:
-        oc.log_cause("not done", exc)
-        raise oc.NotDone(exc) from exc
+        oc.log_cause("outcome unknown", exc)
+        raise oc.OutcomeUnknown(exc) from exc
     if outcome is None:
         return _answer(404, {"detail": oc.UNAVAILABLE})
     return _answer(200, _body(outcome))
@@ -147,5 +155,5 @@ async def get_command(
     """This operator's stored outcome for one command id."""
     try:
         return await run_in_threadpool(_get, command_id, operator)
-    except oc.NotDone:
-        return _answer(503, {"detail": NOT_DONE})
+    except oc.OutcomeUnknown:
+        return _answer(503, {"detail": UNKNOWN})
