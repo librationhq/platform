@@ -4142,6 +4142,51 @@ class JointRecordsPart(unittest.TestCase):
                 self.assertNotIn("Claude-Session", text)
                 self.assertNotIn("landing-bot@example.org", text)
 
+    def hands(self, fx1, fx2):
+        land, claude = self.land, dict(self.m["basis"])
+
+        def landed(*ms):
+            for m, h in zip(ms, (fx1, fx2)):
+                if h == "claude":
+                    m["basis"] = dict(claude)
+            land(*ms)
+        with mock.patch.object(self, "land", landed):
+            self.setUp(codex=True)
+
+    def owes_nothing(self, uid):
+        c, lane = self.lane(uid)
+        for rp in lane["records"]:
+            put(self.clone, carry.dest(c, rp), carry.carried_bytes(rp))
+        self.push(f"{uid}'s reports land at their pins")
+
+    def guard_calls(self, *ids):
+        real, calls = texts.guarded, []
+
+        def spy(c, msg):
+            kept = real(c, msg)
+            calls.append((manifest.hand(c.m), msg[len(kept):] if msg.startswith(kept) else None))
+            return kept
+        with mock.patch.object(texts, "guarded", spy):
+            out = self.passes(*ids)
+        return out, calls, (self.root / "out/records-joint/land-msg.txt").read_text()
+
+    def test_a_joint_part_a_codex_unit_leads_is_guarded_as_codex_when_a_claude_unit_owing_nothing_is_named_first(self):
+        self.hands("codex", "claude")
+        self.owes_nothing("FX-2")
+        out, calls, text = self.guard_calls("FX-2", "FX-1")
+        self.assertIn("READY — a joint records part of ", out)
+        self.assertEqual(LandingEngine.final_paragraph(text)[-2:], [f"Codex-Session: {CODEX_THREAD}", CODEX_LINE])
+        self.assertEqual(calls, [("codex", CODEX_LINE + "\n")] * 2)
+
+    def test_a_joint_part_a_claude_unit_leads_is_guarded_as_claude_when_a_codex_unit_owing_nothing_is_named_first(self):
+        self.hands("claude", "codex")
+        self.owes_nothing("FX-2")
+        out, calls, text = self.guard_calls("FX-2", "FX-1")
+        self.assertIn("READY — a joint records part of ", out)
+        self.assertTrue(LandingEngine.final_paragraph(text)[-2].startswith("Claude-Session: "))
+        self.assertNotIn(CODEX_ADDR, text)
+        self.assertEqual(calls, [("claude", "")] * 2)
+
     def test_a_manifest_or_report_off_its_landed_digest_or_pin_or_unlanded_refuses(self):
         """R2 (a wrong digest: the second manifest's, and a report's pin) and R4 (a report from no landed manifest)."""
         fx2 = manifest.load(self.paths["FX-2"])
