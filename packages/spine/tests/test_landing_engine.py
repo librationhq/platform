@@ -3451,7 +3451,7 @@ class LandingEngine(unittest.TestCase):
             banner = f"**⟢ 2026-10-14 · EVERY FIXTURE IS KEPT (FX-1).** Door 5001, REFUSED: {texts.WIDE}."
             ent = "\n## 2026-10-14 — product landing: every fixture is kept (FX-1, ruling 300)\n\nIt lands.\n\nBasis: b.\n"
             with mock.patch.object(carry, "home", lambda: HOME), \
-                    self.assertRaisesRegex(landing.Refused, re.escape("the banner or the entry carries the account name")):
+                    self.assertRaisesRegex(landing.Refused, re.escape("carries the account name (ruling 287)")):
                 write.write(c, d, banner, ent, lambda t: [])
 
     def test_no_written_banner_line_opens_with_a_number_or_a_marker_beside_a_wide_heading(self):
