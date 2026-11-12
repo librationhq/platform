@@ -12,6 +12,7 @@ from pathlib import Path
 from . import fmt, last_line, listing, plural, refuse, sha256, show, tree_attr
 from .carry import MARKER, dest, group, guard_name, readme, saves_clause
 from .manifest import heading_number
+from .write import fill
 
 #: The ceremony's own cites, made by every landing (rule 36 checks each on main at the base).
 TEMPLATE_CITES = (("exchange/STANDING_AUTHORITY.md", 143, "**36 · "),
@@ -578,12 +579,24 @@ def carried_readmes(lane) -> int:
     return (1 if any(r["kind"] == "door" for r in lane["code"]) else 0) + 1
 
 
+#: What the banner says in place of a report's heading that its wrap cannot hold; the landing message's doors list
+#: quotes that heading (`door_line`), and `write.write`'s guards read it whole (`c.banner_whole`).
+WIDE = "a heading with a token wider than this banner's lines, quoted in the landing message"
+
+
+def too_wide(q) -> bool:
+    """A quotation `write.wrap_banner` would refuse: a line of its fill, with its quotation marks and a comma, over 78."""
+    # ponytail: decided on the quotation alone; a token the opener rule glues to its neighbour past 78 still refuses
+    return max(map(len, fill(f'"{q}",').split("\n"))) > 78
+
+
 def banner_text(c, f, lane) -> str:
     """The banner: the unit in the hand's words, the numbers, the merged state, the doors counted against the door
     reports the hand saved and the manifest names (`door_count`), each carried report that ends REFUSED retold, a door's
     or any other's (`others`), and the two lanes counted. It names a file only to retell a carried report ending
     REFUSED or to say a held report is not carried, never the signing door's report, so it is the same bytes at `dry`
-    and at `run` (its wrap enters the PACKAGE digest)."""
+    and at `run` (its wrap enters the PACKAGE digest). A quoted heading the wrap cannot hold (`too_wide`) is given as
+    `WIDE` and kept whole in `c.banner_whole` for the writer's guards; the hand's words are never given so."""
     u, s = c.u, c.m["substance"]
     tag = f"{u['id']}, {u['ruling_tag']}" if u.get("ruling_tag") else u["id"]
     fx = record_facts(c, lane)
@@ -604,7 +617,7 @@ def banner_text(c, f, lane) -> str:
     if s["merge_note"].strip():
         t += ["THE MERGE, IN THE HAND'S WORDS.", inline(s["merge_note"])]
     t += ["THE DOORS.", f"{door_count(fx, banner=True)}."]
-    quoted = []
+    quoted, whole = [], []
     for r in refused:
         if r is next(iter(fx["others"]), None):
             t.append("THE OTHER CARRIED REPORTS THAT END REFUSED.")
@@ -612,12 +625,18 @@ def banner_text(c, f, lane) -> str:
         who = (f"{(kind + ' ' + r['agent'] + ', ') if r['agent'] else '' if kind == 'Door' else kind + ', '}"
                f"{('round ' + r['round']) if r['round'] else 'its first read'}, `{r['name']}`")
         if r["b"]:
-            t.append(f"{who}, REFUSED: " + ", ".join(f'"{b}"' for b in r["b"]) + ".")
-            quoted += r["b"]
+            t.append(f"{who}, REFUSED: " + ", ".join(WIDE if too_wide(b) else f'"{b}"' for b in r["b"]) + ".")
+            quoted += [b for b in r["b"] if not too_wide(b)]
+            whole += [b for b in r["b"] if too_wide(b)]
         else:                                     # 6459 R6: its heading and its last line, as door_line quotes them
             h = r["heading"] if len(r["heading"]) <= 240 else r["heading"][:240].rsplit(" ", 1)[0] + " …"
-            t.append(f"{who}, which opens \"{h}\": REFUSED{NO_B}.")
-            quoted.append(r["heading"])           # G3: decided over the uncut heading, so a cut inside a marker keeps the clause
+            if too_wide(h):
+                t.append(f"{who}, which opens with {WIDE}: REFUSED{NO_B}.")
+                whole.append(h)
+            else:
+                t.append(f"{who}, which opens \"{h}\": REFUSED{NO_B}.")
+                quoted.append(r["heading"])       # G3: decided over the uncut heading, so a cut inside a marker keeps the clause
+    c.banner_whole = whole                        # read by write.write's guards with the wrapped banner
     if any(MARKER.search(q) for q in quoted):     # E4c: the message's closing clause, once, where a quotation holds one
         t.append("A marker in a quoted heading stands where a span was withheld.")
     t += [f"The signing door's report, the basis's checker, and the final maker's are carried in "

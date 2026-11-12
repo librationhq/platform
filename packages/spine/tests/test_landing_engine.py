@@ -3287,6 +3287,147 @@ class LandingEngine(unittest.TestCase):
             line = self.refuses("check", "the engine raised ValueError: a fixture's surprise")
         self.assertNotIn("Traceback", line)
 
+    # ---- a quoted heading wider than the banner's wrap (texts.WIDE, texts.too_wide) -----------------------------
+    @staticmethod
+    def wide_token(lead="f"):
+        """A dotted test name in backticks, built here, wider than the banner's 78 columns; it opens with `lead`."""
+        name = lead + "ixture." + ".".join(["packages", "spine", "tests", "test_fixture_module", "FixtureClass"])
+        return f"`{name}.test_{'a_long_fixture_name_' * 3}`"
+
+    def door_5001_says(self, body, heading=None):
+        """Door 5001's REFUSED report (records part 1) with `body` in place of its B1 heading, and `heading` in place of
+        its opening heading when given; the hand re-pinned."""
+        p = self.root / "hand/exchange/session/DOOR-FX1-a-5001.md"
+        t = p.read_text().replace("**B1. The fixture's first finding\nwraps onto a second line.**", body)
+        if heading:
+            t = t.replace("# DOOR 5001: the ordinary door on FX-1, first read", heading)
+        p.write_text(t)
+        self.pin_hand()
+
+    def dried_texts(self):
+        o = self.root / "out"
+        return [(o / n).read_text(encoding="utf-8") for n in ("land-msg.txt", "banner.txt", "banner-wrapped.txt")]
+
+    def test_a_refused_reports_B_heading_wider_than_the_wrap_is_named_and_quoted_whole_in_the_message(self):
+        """Before: a carried REFUSED report whose B heading holds a token wider than the wrap refused the whole dry run
+        ("a banner token is longer than the wrap admits"). Now the banner names that heading in `texts.WIDE`'s words,
+        every written line is at most 78 characters, and the landing message quotes the heading whole."""
+        tok = self.wide_token()
+        self.assertGreater(len(tok), 76)
+        b1 = f"**B1. The fixture's finding names {tok} once.**"
+        self.door_5001_says(b1.replace(" once", "\nonce"))
+        out = self.passes("dry")
+        msg, banner, wrapped = self.dried_texts()
+        self.assertIn(f"`DOOR-FX1-a-5001.md` (door 5001, its first read), which opens \"DOOR 5001: the ordinary door on FX-1, "
+                      f"first read\": REFUSED, \"{b1}\" — in the records lane, part 1;", msg)
+        self.assertIn(f"Door 5001, its first read, `DOOR-FX1-a-5001.md`, REFUSED: {texts.WIDE}.", banner)
+        lines = wrapped.rstrip("\n").split("\n")
+        self.assertLessEqual(max(map(len, lines)), 78)
+        self.assertNotIn(tok[1:-1], wrapped)
+        self.assertIn(" ".join(texts.WIDE.split()), " ".join(wrapped.replace("> ", " ").split()))
+        self.assertIn(f"(longest line {max(map(len, lines))})", out)
+
+    def test_a_refused_report_with_no_B_heading_whose_opening_heading_is_wider_than_the_wrap_is_named(self):
+        """The same with no B heading: the opening heading the banner retells (cut at 240 characters) holds the wide
+        token. Before: the dry run refused on the wrap. Now the banner names it in `texts.WIDE`'s words and the message's
+        doors list quotes it."""
+        tok = self.wide_token()
+        head = f"DOOR 5001: the ordinary door on FX-1 reads {tok}"
+        self.door_5001_says("Nothing bold.", heading="# " + head)
+        self.passes("dry")
+        msg, banner, wrapped = self.dried_texts()
+        self.assertIn(f"`DOOR-FX1-a-5001.md` (door 5001, its first read), which opens \"{head}\": REFUSED{texts.NO_B}", msg)
+        self.assertIn(f"Door 5001, its first read, `DOOR-FX1-a-5001.md`, which opens with {texts.WIDE}: REFUSED{texts.NO_B}.",
+                      banner)
+        self.assertLessEqual(max(map(len, wrapped.rstrip("\n").split("\n"))), 78)
+        self.assertNotIn(tok[1:-1], wrapped)
+
+    def test_a_token_wider_than_the_wrap_in_the_hands_words_still_refuses(self):
+        """Only a heading the engine quotes from a carried report takes `texts.WIDE`: a token over the wrap in the hand's
+        own words, a substance field or the title, refuses with the wrap's own line."""
+        for field, put_ in (("what_it_is", lambda m, x: m["substance"].update(what_it_is=f"It keeps {x} whole.")),
+                            ("title", lambda m, x: m["unit"].update(title=f"every fixture is kept by {x}"))):
+            with self.subTest(field=field):
+                self.setUp()
+                put_(self.m, "fixture_" * 12)
+                self.refuses("dry", "a banner token is longer than the wrap admits")
+
+    def test_the_writers_guards_read_a_heading_the_banner_names_as_wide_whole(self):
+        """The writer's at-sign test, person-data guard and account-name guard read each heading `texts.WIDE` stands for,
+        whole, as they read the wrapped banner. Before: each such heading refused on the wrap, not on the guard. The
+        account name in a report is refused by the records lane's guard first, so its writer's read is driven directly."""
+        tok = self.wide_token()
+        for case, body, spy, want in (
+                ("at-sign", f"**B1. The fixture's finding names {tok} at fixture@ once.**", None,
+                 "an at-sign in the banner or the entry"),
+                ("person data", f"**B1. The fixture's QZWRAP\nMARKQZ finding names {tok} once.**",
+                 lambda t: "QZWRAP MARKQZ" in t, "the person-data guard finds a kind in the banner or the entry")):
+            with self.subTest(case=case):
+                self.setUp()
+                self.door_5001_says(body)
+                with contextlib.ExitStack() as stack:
+                    if spy:
+                        stack.enter_context(mock.patch.object(carry, "tree_pii_module", guard_spy(spy)))
+                    self.refuses("dry", want)
+        with self.subTest(case="account name"):
+            d = Path(tempfile.mkdtemp(dir=self.tmp))
+            put(d, "fix_plan.md", (self.clone / "fix_plan.md").read_text())
+            put(d, "session/HANDOFF_LOG.md", (self.clone / "session/HANDOFF_LOG.md").read_text())
+            c = types.SimpleNamespace(real=False, banner_whole=[f"**B1. {Path(HOME).name} names {tok}.**"])
+            banner = f"**⟢ 2026-10-14 · EVERY FIXTURE IS KEPT (FX-1).** Door 5001, REFUSED: {texts.WIDE}."
+            ent = "\n## 2026-10-14 — product landing: every fixture is kept (FX-1, ruling 300)\n\nIt lands.\n\nBasis: b.\n"
+            with mock.patch.object(carry, "home", lambda: HOME), \
+                    self.assertRaisesRegex(landing.Refused, re.escape("the banner or the entry carries the account name")):
+                write.write(c, d, banner, ent, lambda t: [])
+
+    def test_no_written_banner_line_opens_with_a_number_or_a_marker_beside_a_wide_heading(self):
+        """T13 beside `texts.WIDE`: a wide token opening with a digit, `#`, `>`, `|` or a fence never reaches a written
+        line, and the opener rule still holds on every line of a generated banner that names a wide heading, at every
+        alignment against the wrap."""
+        for lead in ("7", "#", ">", "|", "```", "~~~"):
+            with self.subTest(lead=lead):
+                self.setUp()
+                tok = self.wide_token(lead)[1:-1]
+                self.door_5001_says(f"**B1. A short finding.**\n\n**B2. The fixture's finding names {tok} once.**")
+                self.passes("dry")
+                _, banner, wrapped = self.dried_texts()
+                self.assertNotIn(tok, wrapped)
+                for ln in wrapped.rstrip("\n").split("\n"):
+                    self.assertFalse(write.BAD_OPENER.match(ln), ln)
+                    self.assertLessEqual(len(ln), 78)
+        raw_bad = False
+        for k in range(40):                           # the generated banner shifted against the wrap
+            t = "w " * k + banner
+            raw_bad |= any(write.BAD_OPENER.match(ln) for ln in write.fill(t).split("\n")[1:])
+            for ln in write.wrap_banner(t).rstrip("\n").split("\n"):
+                self.assertFalse(write.BAD_OPENER.match(ln), (k, ln))
+        self.assertTrue(raw_bad, "the raw fill does open a line badly, so the opener rule is exercised")
+
+    def test_a_banner_naming_a_wide_heading_already_in_fix_plan_refuses_a_second_insert(self):
+        """The "already present" test (T10) over a banner that names a wide heading: a first dry run's written banner
+        under main's Now anchor, a second dry run refuses."""
+        self.door_5001_says(f"**B1. The fixture's finding names {self.wide_token()} once.**")
+        self.passes("dry")
+        _, _, wrapped = self.dried_texts()
+        plan = (self.clone / "fix_plan.md").read_text()
+        i = plan.index(landing.NOW_ANCHOR) + len(landing.NOW_ANCHOR)
+        self.main_moves("fix_plan.md", plan[:i] + wrapped + plan[i:])
+        self.refuses("dry", "the banner is already present in fix_plan.md")
+
+    def test_a_banner_naming_a_wide_heading_is_the_same_bytes_twice_and_its_longest_line_is_measured(self):
+        """Determinism: two dry runs of the same unit write byte-equal wrapped banners and the same PACKAGE, and the dry
+        line's longest line is the longest written line."""
+        self.door_5001_says(f"**B1. The fixture's finding names {self.wide_token()} once.**")
+        outs, wraps = [], []
+        for _ in range(2):
+            outs.append(self.passes("dry"))
+            wraps.append((self.root / "out/banner-wrapped.txt").read_bytes())
+        self.assertEqual(wraps[0], wraps[1])
+        pkg = [next(ln for ln in o.split("\n") if ln.startswith("PACKAGE ")).split()[1] for o in outs]
+        self.assertEqual(pkg[0], pkg[1])
+        longest = max(map(len, wraps[0].decode("utf-8").rstrip("\n").split("\n")))
+        self.assertEqual(re.search(r"\(longest line (\d+)\)", outs[0]).group(1), str(longest))
+
     def test_ids_are_glued_never_spelled(self):
         self.assertTrue(write.BAD_OPENER.match(write.fill("w " * 35 + "ruling 262 commits").split("\n")[1]), "262 opens line 2")
         b = write.wrap_banner("w " * 35 + "ruling 262 commits")
