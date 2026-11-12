@@ -9,13 +9,13 @@ seal.
 
 **THE LITERALS ARE THE REGISTERED ONES, AND NO WORD IS MINTED HERE (the
 lead's D2).** `db/migrations/0002_sealed_store.sql:99-104` registers them and
-`statespec/model.py:769-770` mirrors them. The reading taken, from the
+`statespec/model.py` mirrors them. The reading taken, from the
 design: `access.member_view` is E10.2's who/what/when seal
-(`ARCHITECTURE.md:1136-1142`), card-free by card_scope's second arm
+(`ARCHITECTURE.md`), card-free by card_scope's second arm
 (`db/migrations/0127_governed_emergency_handoff.sql:1878-1894`); the export
-is itself an event, `access.export_generated` (`ARCHITECTURE.md:1258-1275`),
+is itself an event, `access.export_generated` (`ARCHITECTURE.md`),
 card-tied because card_scope refuses it card-free
-(`db/apply_harness.py:1049-1059`); `access.audience_viewed` is the
+(`db/apply_harness.py`); `access.audience_viewed` is the
 full-recipient-list render seal (`ARCHITECTURE.md:729-736`) and no route
 renders such a list today, so nothing seals it yet. The literal for a route
 lives in `ROUTES` alone: a later ratified operator word is a one-line change
@@ -33,7 +33,7 @@ committed before the body leaves; a staging failure raises, the route answers
 the framework's 500 (the same answer a database outage gives those routes) and
 serves nothing. A member page is never withheld for its seal: `seal_page`
 logs the failure by exception class and route template only, the receipt
-door's posture (`api/app.py:699-706`). A refused request seals nothing.
+door's posture (`api/app.py`). A refused request seals nothing.
 
 **REFS ONLY (D8).** The payload is `scope`, `route`, `purpose`, `seat`,
 `subjects`, `count`, `at` (the export adds `tenant`, `events`, `as_of`), and
