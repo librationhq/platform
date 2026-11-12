@@ -1,0 +1,109 @@
+# The manifest of REPORTER-REF-GUARD, for the landing engine (tools/landing). The id, the tag and the glob spell the
+# queue's item, and the glob reads REC's top level only.
+#
+# It sits in the unit's own tree, so `tip = "self"`, and the hand passes `--tip <sha>`, the head of [unit].branch on origin.
+#
+# The lane names the reports whose saved bytes the ruling-241 screen, read at this unit's base, reads with no new run in
+# file mode, with no home or temporary path and a passing person-data guard. Each report under not_carried gives its own
+# reason. A report is kept back for what its bytes hold, never for its verdict.
+#
+# The law list. [unit].rulings holds each ruling the unit's added words name or cite whose line the engine reads as its
+# heading (64, 235 and 286, in the register entry), and ruling 241, under which its screens were made.
+#
+# The basis is `unattended`: see [basis].gloss.
+
+[unit]
+id = "REPORTER-REF-GUARD"
+title = "a report keeps who reported it: the database refuses an UPDATE that changes a report's reporter reference, and a new witness holds it"
+branch = "claude/reporter-ref-guard-recut-7380"
+tip = "self"
+base = "c6663adb0052e9f73a803e6d7faa188678e1d136"
+rulings = "64 235 286 241"
+
+[deps]
+# nothing beyond the migration sequence, which the engine reads at the run.
+
+[merge]
+mechanics = "merge"
+
+# The register and the map each have their own row. `clean_ok` admits both shapes, a clean merge and a conflict, so
+# each row reads the same whichever units land before this one, and the engine proves the result either way.
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+clean_ok = true
+
+[[merge.file]]
+path = "ARCHITECTURE_MAP.md"
+strategy = "regenerate-map"
+clean_ok = true
+
+[basis]
+kind = "unattended"
+gloss = "the guard closes a gap a stand-in found while the founder was away, and the engine admits a founder basis only from a numbered ruling's heading in a rulings file, so none is typed"
+session = "https://claude.ai/code/session_01BemyGLTurcBMVsMK6kagpj"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "instrument changes: the anchor of `ENABLE ALWAYS TRIGGER` statements moves by the one statement the migration adds"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 5
+opening = "**Ruling 235 — "
+what = "the maker writes the register entry on the unit's branch"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 31
+opening = "**286 — "
+what = "the entry's number in the register, generated when the unit is merged"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 29
+opening = "**Ruling 241 — "
+what = "the screen over its prose and messages"
+
+[records]
+door_tag = "REPORTER-REF-GUARD"
+globs = ["exchange/session-2026-10-11-claude/*-REPORTER-REF-GUARD-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-REPORTER-REF-GUARD-recut-7380-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/DOOR-REPORTER-REF-GUARD-bypass-7317.md", sha256 = "9b17a93c4e87d48de2a34f8f94b33aaf82f650489d0be739e9c5101de1deb664", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-REPORTER-REF-GUARD-ordinary-7316.md", sha256 = "ecd3fa4a70f19a65dcd49edfb6e61f11712bb9dd6aa650b0c4affcf6f6bacc4c", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-REPORTER-REF-GUARD-precheck-r2-7314.md", sha256 = "320ba58f2c041f87e4f81bb4e53b872470f8392dd2a9d20dc28c7bee03f183cf", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-REPORTER-REF-GUARD-6788-report.md", sha256 = "d400797606f118abb7a1e5153c301e6cf0eb9cb1dcf8d3edc662845471219748"},
+  {path = "exchange/session-2026-10-11-claude/M-REPORTER-REF-GUARD-r2-6795-report.md", sha256 = "1f86fef8e3e8d80ce8b302bf79a6b4418c9c75cc766cb9aca9a547b1d8d43c52"},
+  {path = "exchange/session-2026-10-11-claude/M-REPORTER-REF-GUARD-r3-7300-report.md", sha256 = "0f757e3db76c064d40cd4021f0ff707bc3b6c5a5f225d1f3422a6f31dea8a574"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/DOOR-REPORTER-REF-GUARD-precheck-7310.md", why = "it holds strings shaped as receipts, which the person-data guard refuses, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/INV-REPORTER-REF-GUARD-disposition-8170.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back for now"},
+]
+
+[substance]
+what_it_is = '''
+A new migration adds the function `spine.a_reports_reporter_is_not_rewritten()`, with a pinned search path, and the row-level BEFORE UPDATE trigger `reports_reporter_ref_is_not_rewritten` on `spine.reports`, set `ENABLE ALWAYS`. Any UPDATE that changes `reporter_ref`, value to value, value to NULL or NULL to value, the upsert included, fails whole with "SQLSTATE 23514", and the refusal carries no value of the column. Every other column of the row moves as it did.
+A new test module, `packages/spine/tests/test_reporter_ref_guard.py`, drives the runtime role and the superuser against a real database seeded through the real `intake_report`: the refusals, the lawful writes that still pass, and what the catalog says of the trigger.
+`packages/spine/tests/test_migrations.py` moves its count of `ENABLE ALWAYS TRIGGER` statements by the one statement the migration adds, with a dated line in each of the three places its message names. The register of checker changes gains the unit's entry, and `ARCHITECTURE_MAP.md` is regenerated by `tools/archmap.py`.
+'''
+what_it_does_not_do = '''
+- it does not judge an INSERT, a DELETE or a TRUNCATE, so an INSERT naming the wrong reporter passes as before;
+- it does not stop a role holding DDL on the table, which can drop or disable the trigger;
+- it guards this one column: every other column of `spine.reports` stays as it was;
+- it changes no product code, no route and no word a member reads, and no setting.
+'''
+what_does_not_change = "No route, organ or existing test's assertion changes, but the one count of `ENABLE ALWAYS TRIGGER` statements; the product's lawful writes to a report pass as before."
+checker_moves = '''
+- `packages/spine/tests/test_migrations.py`: the `ENABLE ALWAYS TRIGGER` count moves by one, and one dated re-measure is added in each of the three places its message names; no other assertion moves and `ALLOWED_WEAKENINGS` gains no key;
+- `packages/spine/tests/test_reporter_ref_guard.py` is new;
+- the register of checker changes gains this unit's entry, whose number the engine writes when the unit is merged.
+'''
+merge_note = '''
+The register of checker changes has its own row, a register append, which holds whichever way the file merges: the result is the other side's file, whole, with the unit's added lines after it, unchanged, and the landing note the merge generates numbers the entry. The map has its own row, which regenerates it by the tree's own generator.
+'''
+revert = "a reviewed reversal pull request takes back the guard in the form the register entry's revert line states: a new migration drops the trigger and its function under an `ALLOWED_WEAKENINGS` key, the witness module goes with it, the schema only goes forward, and the entry and every append-only line stay"
