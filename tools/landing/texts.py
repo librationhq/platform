@@ -368,7 +368,7 @@ def history_address(repo, head) -> str:
     if Path(repo, read("rev-parse", "--git-path", "info/grafts").decode().strip()).exists():
         refuse("the Codex co-author is read from main's history as committed, and this clone carries a graft file; "
                "0 distinct addresses read")
-    if not head or subprocess.run(["git", "-C", str(repo), "rev-parse", "--verify", "--quiet", f"{head}^{{commit}}"],
+    if not head or subprocess.run(["git", "--no-replace-objects", "-C", str(repo), "rev-parse", "--verify", "--quiet", f"{head}^{{commit}}"],
                                   capture_output=True).returncode:
         refuse("the Codex co-author is read from main's history, and main's head is not a commit in this clone; "
                "0 distinct addresses read")

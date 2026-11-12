@@ -1943,6 +1943,11 @@ class LandingEngine(unittest.TestCase):
                 self.assertIn(want, str(got.exception))
                 self.assertNotIn("example.net", str(got.exception))
                 self.assertIn("0 distinct addresses read", str(got.exception))
+        unreplaced = texts.history_address(r, main)
+        blob = subprocess.run(["git", "-C", str(r), "hash-object", "-w", "--stdin"], input=b"not a commit\n",
+                              capture_output=True, check=True, env=ENV).stdout.decode().strip()
+        git(r, "replace", "-f", main, blob)
+        self.assertEqual(texts.history_address(r, main), unreplaced)
 
     def test_the_message_guard_sets_aside_only_the_co_author_line_this_pass_wrote(self):
         """With the tree's own guard reading the Codex address's domain as person data, a Codex manifest's dry passes:
