@@ -5,7 +5,7 @@
 
 [unit]
 id = "BANNER-WRAP"
-title = "the banner names a carried refused report's quoted heading that holds a token wider than its wrap in fixed words, the landing message quotes that heading, and the writer's guards read it whole"
+title = "the banner names a refused report's quoted heading that holds a token wider than its wrap in fixed words, the landing message quotes that heading, and the writer's guards read it whole"
 branch = "claude/banner-wrap-8198"
 tip = "self"
 base = "c6663adb0052e9f73a803e6d7faa188678e1d136"
@@ -59,11 +59,11 @@ not_carried = [
 
 [substance]
 what_it_is = '''
-The banner retells each carried report that ends REFUSED, quoting the headings the engine reads from it. Where such a heading holds a token wider than the banner's lines, the banner names it in fixed words instead, a heading with a token wider than this banner's lines, quoted in the landing message; the landing message quotes it as it quotes the headings of every carried report the banner retells, and every written banner line stays within the wrap.
+The banner retells each report of the landing that ends REFUSED, quoting the headings the engine reads from it. Where such a heading holds a token wider than the banner's lines, the banner names it in fixed words instead, a heading with a token wider than this banner's lines, quoted in the landing message; the landing message quotes it as it quotes the headings of every report the banner retells, and every written banner line stays within the wrap.
 The writer's at-sign test, person-data guard and account-name guard read each heading the banner names this way, whole, beside the wrapped banner, so such a heading meets the same three guards as a heading the banner quotes.
 '''
 what_it_does_not_do = '''
-- the hand's words take no new form: a token wider than the wrap in the title or in a substance field refuses as before, and so does a carried report's file name;
+- the hand's words take no new form: a token wider than the wrap in the title or in a substance field refuses as before, and so does a report's file name;
 - it splits no token, and it changes no generated text but the banner's retelling of such a heading.
 '''
 checker_moves = '''
