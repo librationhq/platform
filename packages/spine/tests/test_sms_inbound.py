@@ -1244,7 +1244,7 @@ class ReservedWordTextIsHeldAndPaged(unittest.TestCase):
             "AND card_id = %s AND literal = 'page.sent'",
             (db_util.TENANT, card)).fetchone()[0], 1, beat["errors"])
 
-    def test_a_TEXT_that_is_ONLY_HELP_gets_the_HELP_REPLY_and_is_HELD_LANED_SEALED_and_PAGED(self):
+    def test_the_HELP_KEYWORD_keeps_its_REPLY_and_a_TEXT_that_is_ONLY_HELP_is_HELD_LANED_SEALED_and_PAGED(self):
         """W8 — the bare-HELP clause end to end (2026-10-31).
 
         Failure modes: a person who texts only HELP gets the carrier's menu

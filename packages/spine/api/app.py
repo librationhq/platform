@@ -325,8 +325,8 @@ SMS_HELP_REPLY = (SMS_SAFETY_LINE + " Campus notices: reply STOP to opt "
 # ruling 127 (2026-09-30) the word is judged by `intake.engages` (a text
 # made only of EMERGENCY/911/URGENT/SOS, or with 911 or SOS standing apart
 # in it), and intake HOLDS it as it holds a tripwire text.
-# (2026-10-31: the same rule now also holds a text made only of HELP, the
-# carrier keyword; that text keeps the HELP reply below, after intake, with
+# (2026-10-31: the same rule now also holds a text made only of HELP; the
+# carrier keyword keeps the HELP reply below, after intake, with
 # its `emergency_redirect` set from the same answer.)
 
 
