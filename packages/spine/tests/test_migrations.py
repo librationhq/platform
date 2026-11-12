@@ -1540,6 +1540,10 @@ _WEAKENING = re.compile(
     # the stripped ALWAYS anchor is 112 and ENABLE RLS stays 64. On this
     # branch alone (0001-0128 and 0131) it counts 108 and the assertion is
     # red by construction, as L3 is.
+    # Re-measured 2026-11-12 (reporter-ref-guard, 0136): the stripped
+    # ALWAYS anchor is 114 (the unit's one trigger on spine.reports,
+    # `reports_reporter_ref_is_not_rewritten`); ENABLE RLS stays 66; 113
+    # is history.
     # **NOT WIDENED BEYOND HIS WORDS:** bare `ALTER TABLE … ENABLE
     # TRIGGER` also downgrades an ALWAYS trigger to origin-only and is
     # the same harm; he ruled REPLICA, the corpus carries the bare form
@@ -1959,6 +1963,14 @@ class TestMigrationCorpus(unittest.TestCase):
         1 and 2: one ALWAYS statement naming
         the roster's insert-only trigger (`oncall_roster_insert_only`), and
         two RLS tables (`spine.oncall_roster`, `spine.page_delivery_attempts`).
+
+        **Re-measured 2026-11-12 (reporter-ref-guard, 0136):** with this
+        unit, the corpus carries 114 comment-stripped ALWAYS occurrences
+        and 66 ENABLE RLS. The unit's migration alone gives 1 and 0: one
+        ALWAYS statement naming one pair (`spine.reports`:
+        `reports_reporter_ref_is_not_rewritten`, the row trigger) and no
+        RLS table. 113 above is history; the other counts were not
+        re-measured here.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -1989,9 +2001,11 @@ class TestMigrationCorpus(unittest.TestCase):
         # merged corpus; ENABLE RLS stays 64.
         # Re-measured 2026-10-25 (maker 6622, PG-1): 113 = 112 plus the
         # roster's insert-only trigger; ENABLE RLS 66 = 64 plus PG-1's two.
+        # Re-measured 2026-11-12 (reporter-ref-guard, 0136): 114 = 113 plus
+        # the one ALWAYS statement of the reporter guard; ENABLE RLS stays 66.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 113,
+                for s in stripped), 114,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")

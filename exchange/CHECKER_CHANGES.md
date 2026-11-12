@@ -3513,3 +3513,19 @@ The apply harness printed:
 - **Digest:** the next digest after the landing.
 
 *Landing note, generated at landing (ruling 286): the unit's entry, from the heading "42 (provisional; the landing note numbers it) · 2026-11-03" to this note, lands as entry 55.*
+
+## 56 (provisional; the landing note numbers it) · 2026-11-12 — a report keeps who reported it: the database refuses an UPDATE that changes `spine.reports.reporter_ref`, the ENABLE ALWAYS anchor reads 114, and a new witness holds both (reporter-ref-guard; rulings 64, 235 and 286)
+
+*This unit moves an instrument, so ruling 64 (`exchange/RULINGS_2026-09-24.md:78`) governs it; the entry is written by this unit's maker on its branch, as ruling 235 (`exchange/RULINGS_2026-10-11.md:5`) provides. The heading's number is provisional: the landing generates the landed number, under ruling 286 (`exchange/RULINGS_2026-10-14.md:31`).*
+
+- **What changed:**
+  - Migration 0136, new: the function `spine.a_reports_reporter_is_not_rewritten()`, with a pinned search path, and the row-level BEFORE UPDATE trigger `reports_reporter_ref_is_not_rewritten` on `spine.reports`, set `ENABLE ALWAYS`. An UPDATE that changes `reporter_ref` (value to value, value to NULL, NULL to value, the upsert included) is refused whole with SQLSTATE 23514, and the refusal carries no value of the column.
+  - `packages/spine/tests/test_migrations.py`: the `ENABLE ALWAYS TRIGGER` anchor moves from 113 to 114, and one dated re-measure is added in each of the three places its message names (the docstring, the comment above the assertion, `_WEAKENING`'s note). Earlier dated lines stay, no other assertion moves, the `ENABLE ROW LEVEL SECURITY` anchor stays 66, and `ALLOWED_WEAKENINGS` gains no key.
+  - `packages/spine/tests/test_reporter_ref_guard.py`, new: 14 tests in one class against a real database, seeded through the real `intake_report`.
+  - `ARCHITECTURE_MAP.md`: regenerated.
+  - No test, assertion or check is removed, skipped or loosened.
+- **Why:** migration 0136 adds one `ENABLE ALWAYS TRIGGER` statement, so the anchor moves by one; the move admits that one statement and nothing beyond it. The witness exists because the runtime role holds UPDATE on `reporter_ref`, and before this unit nothing refused a change of it in place.
+- **What the witness can and cannot see:** a refusal counts only with SQLSTATE 23514, the trigger as the constraint name and the function in the context; a control written as its own UPDATE counts only with a rowcount of 1. It reads the refusal the client receives, not the server's log. The guard does not judge an INSERT, a DELETE or a TRUNCATE, and it does not stop a role holding DDL on the table.
+- **Collision:** if another migration takes 0136 before this one lands, a re-key on the branch moves this unit to the next free number in one step: the file name, its header's first line, the version in its `INSERT`, the file name in the witness's header comment, the three dated re-measures in `test_migrations.py`, this entry, and the map by its generator. If that migration also adds an `ENABLE ALWAYS TRIGGER`, the anchor is measured again over the merged tree, not added by hand.
+- **No data moves:** migration 0136 adds one function and one trigger and records itself; it writes, moves or deletes no other row.
+- **Revert:** a reviewed reversal pull request takes back the guard: a new migration drops the trigger and its function, under the `ALLOWED_WEAKENINGS` key `test_migrations` asks of a `DROP TRIGGER`, and the witness module goes with it, together. Migration 0136 stays, because the schema only goes forward, and so the anchor and its dated lines stay with it. This entry, its landing note and every append-only line stay, with a later dated entry pointing back to this one.
