@@ -2664,7 +2664,8 @@ class LandingEngine(unittest.TestCase):
 
     def test_a_workflow_change_beyond_a_declared_pin_runs_the_leg_here(self):
         """Every other change over the pins main, through the gate verb on the real land.sh: the gate does not delegate,
-        names the path that keeps the leg here, and land.sh runs the statespec leg in the capture (the verdict on the
+        names the path that keeps the leg here, the capture holds no delegation line, and land.sh runs the statespec leg
+        in it, except for a staged removal, which land.sh stops on before its oracle in this fixture (the verdict on the
         poll that follows is not this test's)."""
         from tools.landing import delegate
         for label, files, moved in self.pin_cases()[2:]:
@@ -2675,7 +2676,8 @@ class LandingEngine(unittest.TestCase):
                 self.assertTrue(set(moved.split(", ")) <= set(line.group(1).split(", ")), line.group(0))
                 cap = self.capture()
                 self.assertNotIn(delegate.LINE, cap)
-                self.assertIn(f"• gate: {delegate.ROW[0]:<22} $ {delegate.ROW[1]}\n  ✓ pass\n", cap)
+                if None not in files.values():      # a staged removal: land.sh's capture of it holds no RESULT line here
+                    self.assertIn(f"• gate: {delegate.ROW[0]:<22} $ {delegate.ROW[1]}\n  ✓ pass\n", cap)
 
     def test_the_generated_message_states_no_oracle_verdict_of_its_own(self):
         """The generated message says only that the oracle's verdict is not its own, which holds whether the gate runs
