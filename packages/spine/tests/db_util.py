@@ -52,6 +52,10 @@ def _run(*args: str, stdin: bytes | None = None, timeout: int = 120):
 
 _RM = ("docker", "rm", "-f", "-v")
 
+#: Ruling 96's pinned small box (AC-5, AC-12, AC-15 for Phase 1). Asked for
+#: by `start_db(limits=True)` only; every other start is unpinned, as before.
+PINNED_BOX = ("--cpus", "2", "--memory", "8g")
+
 
 def _digest() -> str:
     """The migration set's identity. Read at CALL time, so a test that
@@ -163,6 +167,8 @@ SELECT md5(coalesce(string_agg(x, E'\\n' ORDER BY x), '')) FROM (
 _last_caller: str | None = None
 _started_id: str | None = None
 _started_pid: int | None = None
+#: The docker flags that container was started with: `PINNED_BOX` or ().
+_started_box: tuple[str, ...] | None = None
 #: The template: (digest, the cluster's fingerprint when it was frozen,
 #: `postgres`'s own description). None until this container's `_freeze` ends.
 _frozen: tuple[str, str, str | None] | None = None
@@ -202,13 +208,14 @@ def _remove_started() -> None:
         print(f"{who} not removed at exit: {failed}", file=sys.stderr, flush=True)
 
 
-def _fresh_container() -> None:
+def _fresh_container(box: tuple[str, ...] = ()) -> None:
     """The pre-template protocol: a new container, readiness."""
-    global _started_id, _started_pid, _frozen
+    global _started_id, _started_pid, _started_box, _frozen
     _frozen = None
     _run(*_RM, CONTAINER)
     # timeout 600: a cold CI runner's first image pull rides this call.
     r = _run("docker", "run", "-d", "--name", CONTAINER,
+             *box,
              "-e", "POSTGRES_PASSWORD=test", "-p", f"{PORT}:5432", IMAGE,
              *SERVER_ARGS,
              timeout=600)
@@ -217,6 +224,7 @@ def _fresh_container() -> None:
     if _started_pid is None:
         atexit.register(_remove_started)
     _started_id, _started_pid = r.stdout.decode().strip(), os.getpid()
+    _started_box = box
     for _ in range(60):
         if _run("docker", "exec", CONTAINER, "pg_isready", "-U",
                 "postgres").returncode == 0:
@@ -232,8 +240,8 @@ def _fresh_container() -> None:
             raise RuntimeError(f"{Path(mig).name} failed: {r.stderr.decode()}")
 
 
-def _build(digest: str) -> None:
-    _fresh_container()
+def _build(digest: str, box: tuple[str, ...] = ()) -> None:
+    _fresh_container(box)
     _freeze(digest)
 
 
@@ -270,12 +278,12 @@ def _end_connections_on_postgres(conn) -> None:
         "WHERE pid <> pg_backend_pid() AND datname = 'postgres'")
 
 
-def _reuse(digest: str) -> str | None:
-    """Clone if the name's running container is the one this process started,
-    its template is for these migrations, and the cluster is unchanged (the
-    fingerprint's `database` term sees the template dropped or its attributes
-    altered, and not its contents). Returns None on success, else the reason
-    the container must be rebuilt."""
+def _reuse(digest: str, box: tuple[str, ...] = ()) -> str | None:
+    """Clone if the name's running container is the one this process started
+    with `box`, its template is for these migrations, and the cluster is
+    unchanged (the fingerprint's `database` term sees the template dropped or
+    its attributes altered, and not its contents). Returns None on success,
+    else the reason the container must be rebuilt."""
     import psycopg
     if _started_pid != os.getpid():
         return "this process has started no container"
@@ -283,6 +291,8 @@ def _reuse(digest: str) -> str | None:
                 CONTAINER)
     if seen.stdout.decode().split() != [_started_id, "true"]:
         return "the name's container is not the running one this process started"
+    if _started_box != box:
+        return "the running container was started with another box"
     if _frozen is None or _frozen[0] != digest:
         return "no template for these migration files"
     try:
@@ -296,7 +306,7 @@ def _reuse(digest: str) -> str | None:
     return None
 
 
-def start_db() -> None:
+def start_db(limits: bool = False) -> None:
     """Give the calling class a fresh `postgres`, as the full migration run
     leaves it within the limits named above `_CLUSTER`, on the container this
     process started."""
@@ -304,14 +314,15 @@ def start_db() -> None:
     caller = sys._getframe(1)
     module = caller.f_globals.get("__name__")
     name = f"{module}:{caller.f_code.co_qualname}"
+    box = PINNED_BOX if limits else ()
     digest = _digest()
-    why = _reuse(digest)
+    why = _reuse(digest, box)
     if why is not None:
         if _last_caller is not None:
             why = f"db_util: worker {WORKER}: {why}, after {_last_caller}"
             print(f"{why}; rebuilding {CONTAINER} for {name}",
                   file=sys.stderr, flush=True)
-        _build(digest)
+        _build(digest, box)
     _last_caller = name
 
 
