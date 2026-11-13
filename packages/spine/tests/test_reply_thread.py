@@ -353,7 +353,7 @@ class ReplyThread(_Helpers, unittest.TestCase):
         r = self._post("+15550179", " help ")
         self.assertEqual(r.json(), {"reply": SMS_HELP_REPLY,
                                     "disposition": "admitted",
-                                    "emergency_redirect": False})
+                                    "emergency_redirect": True})
         self.assertEqual(len(self._reports("+15550179")), 1)
         _, prov = self._assert_threaded("+15550179", rows[0][0])
         self.assertEqual(prov["sms_keyword"], "HELP")
