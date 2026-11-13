@@ -208,11 +208,6 @@ def _long_lived_tsa(d, days, name="Alarm Fixture TSA"):
 
 
 class StoppedBeatAlarmFixture(AlarmFixture):
-    @classmethod
-    def setUpClass(cls):
-        db_util.start_db()
-        cls.addClassCleanup(db_util.stop_db)
-        cls.open_conn()
 
     def _frozen_leg(self, n, scope):
         from packages.spine.notify.freeze import set_freeze
