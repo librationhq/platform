@@ -11,7 +11,7 @@
 [unit]
 id = "BANNER-COPIES-ENDINGS"
 title = "the landing banner gives each door report's last line that is not a verdict word inside quotation marks, as the report gives it, and refuses one it cannot give unaltered"
-branch = "claude/banner-copies-endings-8280"
+branch = "claude/banner-copies-endings-cure-8290"
 tip = "self"
 base = "4f1b81572e5e10cb492abbdc722f722e8a2d0bd7"
 rulings = "64 278 286"
@@ -68,7 +68,7 @@ not_carried = []
 [substance]
 what_it_is = '''
 The landing banner's doors count gives each distinct last line of the door reports it counts that is not `SAFE` or `REFUSED` inside quotation marks, as the report gives it. The banner's wrap never alters a quotation, so the banner's lines, each with the blockquote mark that opens it taken off and joined by one space, hold that line character for character, and no count in it is spelled in words.
-A last line the banner cannot give so refuses the dry, naming the report: one holding a quotation mark, an empty one, one holding a control character or whitespace other than single spaces between words, one holding a word longer than the room on a banner line, and one before which a quotation mark or a backtick in the banner stands unpaired.
+A last line the banner cannot give so refuses the dry, naming the report: one holding a quotation mark, an empty one, one holding an ASCII control character or whitespace other than single spaces between words, one holding a word longer than the room on a banner line, and one before which a quotation mark or a backtick in the banner stands unpaired.
 '''
 what_it_does_not_do = '''
 - the landing message, the log entry and the READMEs are unchanged, and the message's doors count and doors list give each last line as before;
@@ -80,9 +80,9 @@ what_does_not_change = '''
 The guards the write runs over the banner, the person-data guard, the at-sign test and the account-name test, read it whole, the quoted last lines included.
 '''
 checker_moves = '''
-- `packages/spine/tests/test_landing_engine.py` gains five tests, a helper method, the helper `ending_lane` and the constant `ENDING_399`, and no test is removed or skipped;
+- `packages/spine/tests/test_landing_engine.py` gains seven tests, a helper method, the helper `ending_lane` and the constant `ENDING_399`, and no test is removed or skipped;
 - the register of checker changes gains this unit's entry, whose number the engine writes when the unit is merged;
-- the catalogue map's row `T13` says what the banner now does and names the five tests.
+- the catalogue map's row `T13` says what the banner now does and names the seven tests.
 '''
 merge_note = '''
 The register of checker changes has its own row, a register append, which holds whichever way the file merges, clean or through a conflict: the result is the other side's register, whole, with the unit's added lines after it, unchanged, no line dropped, and the landing note the merge generates numbers the entry; any other shape refuses. A conflict in any other file refuses.

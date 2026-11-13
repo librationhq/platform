@@ -3745,7 +3745,7 @@ class LandingEngine(unittest.TestCase):
                 self.assertIn(f'ending "{ENDING_399}"', joined.split("THE DOORS.", 1)[1])
 
     def test_an_ending_holding_a_control_character_refuses_naming_the_report(self):
-        """A carried door report's last line holding a control character, the NUL the wrap uses as its glue or a DEL:
+        """A carried door report's last line holding an ASCII control character, the NUL the wrap uses as its glue or a DEL:
         `banner_text` refuses, naming the report, before the wrap."""
         rc, out = self.dried()
         self.assertEqual(rc, 0, "the class's shared dry run refused: " + out[-600:])
