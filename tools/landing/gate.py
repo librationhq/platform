@@ -10,6 +10,11 @@ or `tools/landing/delegate.py`, the gate sets `delegate.SWITCH` to the stamped t
 runs the oracle with that one leg left to CI's shard jobs (`delegate`), and the gate accepts the capture only as
 `delegated_capture` reads it; the poll then requires every check run of every name, on the commit land.sh made, to have
 succeeded.
+
+A records part (`records`, `records --joint`) is gated by the same function: its stamp states what it is a stamp of (`of`:
+part K of a unit, or a joint part of units in their order, with each manifest's digest and tip), the gate requires
+exactly that, and every other binding and every step after them is the code run's. A stamp `run` wrote names the kind
+`run`, or, written before records parts had stamps, no kind; either is a code run's.
 """
 import json
 import os
@@ -230,7 +235,20 @@ def base_check_landing(c, message: Path) -> subprocess.CompletedProcess:
         return run(["python3", "-I", "-B", Path(t) / "evals/check_landing.py", "--message", message])
 
 
-def gate(c, message: Path, capture: Path, digest: str, today: str, poll=60, timeout=3600, accept=None) -> int:
+def stamp_of(st: dict) -> str:
+    """What a stamp says it is a stamp of, in words."""
+    kind = st.get("kind", "run")
+    if kind == "run":
+        return "a code run"
+    if kind == "records":
+        return f"records part {st.get('part')} of {', '.join(map(str, st.get('units') or []))}"
+    return f"a {kind} part of {', '.join(map(str, st.get('units') or []))}"
+
+
+def gate(c, message: Path, capture: Path, digest: str, today: str, poll=60, timeout=3600, accept=None, of=None,
+         signers=None) -> int:
+    """`of`: None for a code run; for a records part, what its stamp must say it is a stamp of (`__main__.part_of`).
+    `signers`: the contexts whose signing doors ruling 13's reading requires (a joint part's every unit); `[c]` if None."""
     hold(c)
     if not message.is_file():
         refuse(f"no generated message: {message}; run the engine first")
@@ -238,17 +256,24 @@ def gate(c, message: Path, capture: Path, digest: str, today: str, poll=60, time
     if not stamp.is_file():
         refuse("no run stamp beside the message: run the engine first")
     st = json.loads(stamp.read_text(encoding="utf-8"))
+    want = of or {"kind": "run"}
+    if st.get("kind", "run") != want["kind"] or any(st.get(k) != want[k] for k in ("units", "part") if k in want):
+        refuse(f"the stamp beside the message is of {stamp_of(st)}, and this gate is of {stamp_of(want)}")
     c.head = run(["git", "-C", c.clone, "rev-parse", "HEAD"]).stdout.strip()
     if st["base"] != c.head:
         refuse(f"main moved since the run ({st['base'][:9]} then, {c.head[:9]} now)")
     if st["date"] != today:
         refuse(f"the date changed since the run ({st['date']} then, {today} now): dry and run again")
-    if st["manifest"] != digest:
+    if of is None and st["manifest"] != digest:
         refuse("the manifest changed since the run")
+    if of is not None and st.get("manifests") != of["manifests"]:
+        refuse("a manifest changed since records staged the part")
     if sha256(message.read_text(encoding="utf-8")) != st["message"]:
         refuse("the message moved since the run wrote it")
-    if st.get("tip") != c.tip:
+    if of is None and st.get("tip") != c.tip:
         refuse(f"the tip changed since the run ({str(st.get('tip'))[:9]} then, {c.tip[:9]} now): pass the run's --tip")
+    if of is not None and st.get("tips") != of["tips"]:
+        refuse("a tip changed since records staged the part: pass the --tip the records call was given")
     if os.environ.get("FOUNDER_HELD"):         # land.sh would hold those paths, so its commit is not the stamped tree
         refuse("FOUNDER_HELD is set: the gate's commit would differ from the stamped tree")
     if delegate.SWITCH in os.environ:          # in land.sh's environment only
@@ -296,10 +321,10 @@ def gate(c, message: Path, capture: Path, digest: str, today: str, poll=60, time
     green = all(runs.get(n) and all(r == "completed|success" for r in runs[n]) for n in names)
     for n in names:
         print(f"  check run: {n} — {', '.join(runs.get(n, [])) or 'absent'}")
-    sd = c.m["records"].get("signing_door", {}).get("path")
-    signed = bool(sd) and last_line((c.hand / sd).read_text(encoding="utf-8")) == "SAFE"
+    sds = [x.m["records"].get("signing_door", {}).get("path") for x in (signers or [c])]
+    signed = all(sd and last_line((c.hand / sd).read_text(encoding="utf-8")) == "SAFE" for sd in sds)
     print(f"  RULING 13 — suite: {'GREEN' if green else 'NOT GREEN'} ({len(names)} check runs from the workflows; "
-          f"informational: a could-not-judge door does not block under the standing rule); signer: {sd if signed else 'NONE'}; "
+          f"informational: a could-not-judge door does not block under the standing rule); signer: {', '.join(sds) if signed else 'NONE'}; "
           f"basis: {b.stdout.strip() or 'UNREADABLE'}")
     print("  The gate runs no `git merge`; the land.sh it ran is the merged tree's own, which as main holds it merges "
           "nothing: the hand merges the pull request, under THE_HANDOFF §4.6 and ruling 28, or does not.")

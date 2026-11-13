@@ -13,10 +13,14 @@ gate     the hold (another gate's oracle, Docker), the disclosure scan by main's
          CI by the raw API, the ruling-13 state printed. It runs no `git merge`; the land.sh it runs is the merged
          tree's own, which, as main holds it, commits on a branch, pushes that branch, opens a pull request for
          it and merges nothing; the hand merges the pull request.
-records  after the code PR merged: records-lane part K built in <clone>, its message to --out.
+records  after the code PR merged: records-lane part K built in <clone>, its message and RUN-STAMP.json to
+         --out/records-K.
 records --joint --manifest A [--manifest B ...] [--limit N]
          after the code PRs merged: one joint part built in <clone> from the owed reports of the landed units named,
-         in that order, under carry.JOINT_LIMIT (N may lower it); its message to --out/records-joint.
+         in that order, under carry.JOINT_LIMIT (N may lower it); its message and RUN-STAMP.json to --out/records-joint.
+gate --part K, gate --joint --manifest A [--manifest B ...]
+         the gate of a records part, given the options that named the part: it reads the part's message and stamp
+         and binds them as it binds a code run's, then runs every step after the binding as for a code run.
 """
 import argparse
 import hashlib
@@ -42,6 +46,21 @@ manifest_digest = manifest.digest
 
 def package_digest(texts_: dict) -> str:
     return sha256("".join(k + "\0" + texts_[k] for k in sorted(texts_)))[:16]
+
+
+def part_of(cs, k) -> dict:
+    """What a records stamp is a stamp of, and what its gate requires it to be: part K of one unit (`k`), or a joint
+    part (`k` None) of the units named, in their order; each manifest's digest and tip in that order."""
+    return {"kind": "records" if k else "joint", "units": [c.u["id"] for c in cs], "part": k,
+            "manifests": [manifest_digest(c.m) for c in cs], "tips": [c.tip for c in cs]}
+
+
+def records_stamp(cs, k, out: Path, msg: str) -> None:
+    """The last act of a `records` or `records --joint` call that staged its part: the stamp its gate binds, beside the
+    part's message (the date, main, what it is a stamp of, the message's sha256 and the tree land.sh would commit)."""
+    (out / "RUN-STAMP.json").write_text(json.dumps({**part_of(cs, k), "date": cs[0].today, "base": cs[0].head,
+                                                    "message": sha256(msg), "tree": landing_tree(cs[0].clone)}, indent=1),
+                                        encoding="utf-8")
 
 
 def capture_path(c, out) -> Path:
@@ -175,7 +194,8 @@ def land(c, mode: str) -> int:
                "git clean -fd) before the next run, which refuses a dirty tree")
     for k, v in res["real"].items():
         (out / "run" / k).write_text(v, encoding="utf-8")
-    (out / "run" / "RUN-STAMP.json").write_text(json.dumps({"date": c.today, "base": c.head, "tip": c.tip, "manifest": manifest_digest(c.m),
+    (out / "run" / "RUN-STAMP.json").write_text(json.dumps({"kind": "run", "date": c.today, "base": c.head, "tip": c.tip,
+                                                            "manifest": manifest_digest(c.m),
                                                             "message": sha256(res["real"]["land-msg.txt"]),
                                                             "tree": landing_tree(c.clone)}, indent=1),
                                                 encoding="utf-8")
@@ -210,6 +230,8 @@ def code_landed(c, lane) -> None:
 
 
 def records(c, k: int) -> int:
+    out = Path(c.out) / f"records-{k}"
+    (out / "RUN-STAMP.json").unlink(missing_ok=True)         # a call that refuses leaves no stamp of this part
     lane = admit(c)
     if not 1 <= k <= len(lane["parts"]):
         refuse(f"there is no records part {k}; the lane has {len(lane['parts'])}")
@@ -220,7 +242,6 @@ def records(c, k: int) -> int:
             refuse(f"records part {j} has not landed; parts land in order")
         if j == k and any(on):
             refuse(f"records part {k} is already on main")
-    out = Path(c.out) / f"records-{k}"
     for w in (None, c.clone):
         out.mkdir(parents=True, exist_ok=True)
         root = Path(tempfile.mkdtemp(prefix="records.", dir=out)) if w is None else None
@@ -240,7 +261,9 @@ def records(c, k: int) -> int:
         finally:
             if root:
                 shutil.rmtree(root, ignore_errors=True)
-    print(f"READY — records part {k} of {len(lane['parts'])} staged in {c.clone}; {capline}. Its message: {out / 'land-msg.txt'}")
+    records_stamp([c], k, out, t["land-msg.txt"])
+    print(f"READY — records part {k} of {len(lane['parts'])} staged in {c.clone}; {capline}. Its message: {out / 'land-msg.txt'}. "
+          f"Its gate: gate --part {k}, with the options that named it")
     return 0
 
 
@@ -252,6 +275,7 @@ def blob_id(text: str) -> str:
 def joint(cs, limit: int) -> int:
     """records --joint: each manifest admitted as `records` admits it, then one part of their owed reports
     (`carry.joint_plan`), carried, measured and texted as a part is, under the limit."""
+    (Path(cs[0].out) / "records-joint" / "RUN-STAMP.json").unlink(missing_ok=True)    # a call that refuses leaves no stamp
     ids = [c.u["id"] for c in cs]
     for i in sorted({i for i in ids if ids.count(i) > 1}):
         refuse(f"{i} is named twice: its reports would be carried twice")
@@ -326,8 +350,10 @@ def joint(cs, limit: int) -> int:
         finally:
             if root:
                 shutil.rmtree(root, ignore_errors=True)
+    records_stamp(cs, None, out, t["land-msg.txt"])
     print(f"READY — a joint records part of {landing.plural(len(part), 'report')} from "
-          f"{landing.plural(len(readmes), 'unit')} staged in {c0.clone}; {capline}. Its message: {out / 'land-msg.txt'}")
+          f"{landing.plural(len(readmes), 'unit')} staged in {c0.clone}; {capline}. Its message: {out / 'land-msg.txt'}. "
+          "Its gate: gate --joint, with the same --manifest options in the same order")
     return 0
 
 
@@ -338,8 +364,8 @@ def main(argv=None) -> int:
     ap.add_argument("--clone", required=True, help="a fresh clone of main, on main")
     ap.add_argument("--hand", required=True, help="the hand's checkout, where the unit's reports are saved")
     ap.add_argument("--out", help="where the generated texts are written (dry, run, gate, records)")
-    ap.add_argument("--part", type=int, help="records: which part of the records lane (1 if not given)")
-    ap.add_argument("--joint", action="store_true", help="records: one joint part from several landed units' owed reports")
+    ap.add_argument("--part", type=int, help="records: which part of the records lane (1 if not given); gate: that part's gate")
+    ap.add_argument("--joint", action="store_true", help="records, gate: one joint part from several landed units' owed reports")
     ap.add_argument("--limit", type=int, help="records --joint: a limit below carry.JOINT_LIMIT")
     ap.add_argument("--tip", help='the unit\'s tip, for a manifest whose [unit].tip is "self": the branch\'s head on origin')
     ap.add_argument("--accept-scan", help="gate: the id of a disclosure scan whose every hit the hand judged benign")
@@ -350,11 +376,17 @@ def main(argv=None) -> int:
         if a.command != "check" and not a.out:
             refuse(f"{a.command} needs --out")
         if a.joint:
-            if a.command != "records" or a.part is not None or a.tip:
-                refuse("--joint is a form of records, which reads no --part and no --tip")
+            if a.command not in ("records", "gate") or a.part is not None or a.tip:
+                refuse("--joint is a form of records and of its gate, which read no --part and no --tip")
             day = today()
             cs = [checks.Ctx(manifest.load(p), Path(a.clone).resolve(), Path(a.hand).resolve(), day, real=True, out=a.out)
                   for p in a.manifest]
+            if a.command == "gate":
+                if a.limit is not None:
+                    refuse("--limit is read only by records --joint")
+                msg = Path(a.out) / "records-joint" / "land-msg.txt"
+                return gate.gate(cs[0], msg, msg.parent / capture_path(cs[0], a.out).name, None, day,
+                                 accept=a.accept_scan, of=part_of(cs, None), signers=cs)
             return joint(cs, carry.JOINT_LIMIT if a.limit is None else a.limit)
         if len(a.manifest) > 1 or a.limit is not None:
             refuse("several --manifest, or a --limit, are read only by records --joint")
@@ -367,6 +399,10 @@ def main(argv=None) -> int:
             m["unit"]["_tip"] = a.tip            # stamped and printed as the tip; the typed "self" stays the manifest's
         c = checks.Ctx(m, Path(a.clone).resolve(), Path(a.hand).resolve(), today(),
                        real=a.command in ("run", "gate", "records"), out=a.out)
+        if a.command == "gate" and a.part is not None:       # a records part's gate: its own message and stamp
+            msg = Path(a.out) / f"records-{a.part}" / "land-msg.txt"
+            return gate.gate(c, msg, msg.parent / capture_path(c, a.out).name, manifest_digest(c.m), today(),
+                             accept=a.accept_scan, of=part_of([c], a.part))
         if a.command == "gate":
             return gate.gate(c, Path(a.out) / "run" / "land-msg.txt", capture_path(c, a.out), manifest_digest(c.m), today(),
                              accept=a.accept_scan)
