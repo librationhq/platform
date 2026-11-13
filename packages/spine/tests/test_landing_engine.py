@@ -3757,7 +3757,7 @@ class LandingEngine(unittest.TestCase):
 
     def banners_over_offsets(self, last):
         """The banner of the class's dry run with door 5004's report ending in `last`, before and after the wrap, for
-        each of 160 lengths of door 5001's round-2 ending, which sorts just before it in the doors count ("Read", then
+        each of 160 lengths of door 5001's round-2 ending, which sorts before it in the doors count ("Read", then
         `"w"` k times and `"ww"` or not), so the ending's words fall at many columns; with the engine's own path:
         `banner_text`, the generator's `tidy`, `write.wrap_banner`."""
         rc, out = self.dried()
@@ -3842,8 +3842,8 @@ class LandingEngine(unittest.TestCase):
         cc.m["substance"]["what_it_is"] += ' The fold reads "one mark.'
         lane = ending_lane(lane, "DOOR-FX1-b-r2-5004.md", ENDING_399)
         with mock.patch.object(carry, "home", lambda: HOME), self.assertRaisesRegex(landing.Refused, re.escape(
-                "the banner cannot quote the last line of `DOOR-FX1-b-r2-5004.md` unaltered: a quotation mark before it in "
-                "the banner stands unpaired")):
+                "the banner cannot quote the last line of `DOOR-FX1-b-r2-5004.md` unaltered: a quotation mark or a "
+                "backtick before it in the banner stands unpaired")):
             write.wrap_banner(texts.tidy(texts.banner_text(cc, f, lane)))
         with mock.patch.object(carry, "home", lambda: HOME):
             wrapped = write.wrap_banner(texts.tidy(texts.banner_text(c, f, lane)))

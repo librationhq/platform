@@ -738,8 +738,8 @@ def banner_text(c, f, lane) -> str:
     for v in sorted({r["last"] for r in doors} - set(VERDICT_WORDS)):
         if f'"{v}"' not in spans:
             names = listing(f"`{r['name']}`" for r in doors if r["last"] == v)
-            refuse(f"the banner cannot quote the last line of {names} unaltered: a quotation mark before it in the banner "
-                   "stands unpaired")
+            refuse(f"the banner cannot quote the last line of {names} unaltered: a quotation mark or a backtick before it "
+                   "in the banner stands unpaired")
     return out
 
 
