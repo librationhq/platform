@@ -13,7 +13,8 @@ succeeded.
 
 A records part (`records`, `records --joint`) is gated by the same function: its stamp states what it is a stamp of (`of`:
 part K of a unit, or a joint part of units in their order, with each manifest's digest and tip), the gate requires
-exactly that, and every other binding and every step after them is the code run's. A stamp `run` wrote names the kind
+exactly that, and every other binding and every step after them is the code run's, ruling 13's reading requiring the
+signing door of every unit a joint part names. A stamp `run` wrote names the kind
 `run`, or, written before records parts had stamps, no kind; either is a code run's.
 """
 import json
