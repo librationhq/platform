@@ -188,7 +188,7 @@ def placed(ds, v) -> str:
     inside quotation marks, which the wrap never alters (`write.wrap_banner`), so the banner's lines, each with its "> "
     taken off and joined by one space, hold the ending character for character. An ending the banner cannot place so
     refuses, naming its reports: one holding a quotation mark, one that is empty or holds whitespace other than single
-    spaces between words or a control character, and one holding a word longer than a banner line."""
+    spaces between words or an ASCII control character, and one holding a word longer than a banner line."""
     if v in VERDICT_WORDS:
         return v
     names = listing(f"`{r['name']}`" for r in ds if r["last"] == v)
