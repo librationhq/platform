@@ -408,6 +408,9 @@ _TYPOGRAPHIC = str.maketrans({
 # with and the digits 1 and 9 of the same 8 scripts, listed at the
 # matching note in `tripwire.py`. Beside the word CI's 3.12 holds more;
 # for these the shipping 3.14 does.
+# **APPENDED 2026-10-31:** with label v1.15 the rule also holds a text of
+# HELP alone; its three probes re-driven with "HELP" (three outlined
+# capitals more, held on 16.0.0 only) are at the same note in `tripwire.py`.
 def _script_evidence(text: str) -> bool:
     t = text.translate(_TYPOGRAPHIC)
     t = "".join(c for c in t
