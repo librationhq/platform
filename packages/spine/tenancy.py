@@ -63,6 +63,21 @@ records is that the class needs a mechanism that bounds it.
 from __future__ import annotations
 
 
+# Connection admission reads these two columns alongside the authenticated
+# role in one statement. Keep the projection and its strict comparison here.
+SESSION_TENANT_COLUMNS = (
+    "pg_catalog.current_setting('app.tenant_id', true), "
+    "spine.current_tenant()::text"
+)
+TENANT_POLICY_EXPRESSION = "(tenant_id = spine.current_tenant())"
+
+
+def matches_session_tenant(observed, expected: str) -> bool:
+    """Require the declared and resolved context to equal the intended tenant."""
+    return (isinstance(expected, str) and bool(expected)
+            and observed == (expected, expected))
+
+
 def _canonical(value) -> str:
     """Compare tenants as UUIDs, not as strings a caller happened to
     type. A door passed an upper-case UUID and got a SPURIOUS refusal

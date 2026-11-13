@@ -2,6 +2,10 @@
 
 import psycopg
 
+from packages.spine.tenancy import (SESSION_TENANT_COLUMNS,
+                                   TENANT_POLICY_EXPRESSION,
+                                   matches_session_tenant)
+
 
 class AppConnectionRefused(RuntimeError):
     """The configured socket did not authenticate as the bounded app role."""
@@ -261,15 +265,16 @@ def attest_narrowed_rights(conn, role: str, refusal: type[RuntimeError]) -> None
                           AND p.polpermissive
                           AND p.polroles = ARRAY[0::oid]
                           AND pg_catalog.pg_get_expr(p.polqual, p.polrelid)
-                              = '(tenant_id = spine.current_tenant())'
+                              = %s
                           AND pg_catalog.pg_get_expr(
                               p.polwithcheck, p.polrelid)
-                              = '(tenant_id = spine.current_tenant())') = 1
+                              = %s) = 1
                   FROM pg_catalog.pg_class c
                   JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
                  WHERE n.nspname = 'spine' AND c.relname = ANY(%s)
                  ORDER BY c.relname
-            """, (list(_FOLD_PROOF_READS),))
+            """, (TENANT_POLICY_EXPRESSION, TENANT_POLICY_EXPRESSION,
+                  list(_FOLD_PROOF_READS)))
             posture = cur.fetchall()
         if (len(posture) != len(_FOLD_PROOF_READS)
                 or [row[0] for row in posture] != sorted(_FOLD_PROOF_READS)
@@ -365,8 +370,7 @@ def attest_narrowed_rights(conn, role: str, refusal: type[RuntimeError]) -> None
 
 _APP_IDENTITY = """
 SELECT session_user, current_user,
-       pg_catalog.current_setting('app.tenant_id', true),
-       spine.current_tenant()::text,
+       """ + SESSION_TENANT_COLUMNS + """,
        r.rolcanlogin, r.rolsuper, r.rolbypassrls, r.rolcreaterole,
        r.rolcreatedb, r.rolreplication,
        NOT (
@@ -538,10 +542,14 @@ def attest_app_connection(conn, tenant_id: str) -> None:
     the short sockets used by provider health. A DSN's text proves nothing.
     """
     with conn.cursor() as cur:
-        cur.execute(_APP_IDENTITY)
+        try:
+            cur.execute(_APP_IDENTITY)
+        except psycopg.errors.InvalidTextRepresentation:
+            raise AppConnectionRefused(
+                "app connection refused: unreadable tenant context") from None
         row = cur.fetchone()
     if (row is None or row[:2] != ('spine_app', 'spine_app')
-            or row[2:4] != (tenant_id, tenant_id)
+            or not matches_session_tenant(row[2:4], tenant_id)
             or row[4] is not True or row[16] is not False
             or any(value is not False for value in row[5:16])
             or any(value is not False for value in row[17:])):

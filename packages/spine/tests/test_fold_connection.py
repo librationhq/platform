@@ -57,6 +57,71 @@ class FoldIdentity(unittest.TestCase):
                 "spine.current_tenant()::text").fetchone(),
                 ("spine_app", "spine_app", db_util.TENANT))
 
+    def test_changed_tenant_context_refuses_and_closes_each_real_socket(self):
+        real_connect = psycopg.connect
+        setters = "SELECT pg_catalog.set_config('app.tenant_id', %s, false)"
+        for connector, dsn, refusal in (
+                (worker._connect, self.app_dsn, AppConnectionRefused),
+                (worker._connect_fold, self.fold_dsn,
+                 worker.FoldConnectionRefused)):
+            contexts = [(db_util.TENANT, value) for value in (
+                None, "", "unreadable-tenant",
+                "00000000-0000-4000-8000-000000000002")]
+            # The parsed value matches here, but the raw declaration does
+            # not. A resolved-only check must not admit this connection.
+            contexts.append(("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                             "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA"))
+            for intended, replacement in contexts:
+                with self.subTest(role=refusal.__name__, context=replacement):
+                    opened = []
+
+                    class ChangedContext(psycopg.Cursor):
+                        def execute(cursor, query, params=None, **kwargs):
+                            # Change the actual database session setting at
+                            # the bind seam; identity results remain real.
+                            if query == setters:
+                                params = (replacement,)
+                            return super().execute(query, params, **kwargs)
+
+                    def connect(*args, **kwargs):
+                        conn = real_connect(*args, cursor_factory=ChangedContext,
+                                            **kwargs)
+                        self.addCleanup(conn.close)
+                        opened.append(conn)
+                        return conn
+
+                    with mock.patch.object(psycopg, "connect",
+                                           side_effect=connect):
+                        with self.assertRaisesRegex(refusal, "tenant context"):
+                            connector(dsn, intended)
+                    self.assertEqual(len(opened), 1)
+                    self.assertTrue(opened[0].closed,
+                                    "refused credential socket stayed open")
+
+    def test_raw_and_resolved_tenant_must_both_match_on_each_real_socket(self):
+        # PostgreSQL resolves this valid UUID to lower case. The raw setting
+        # alone matches the requested spelling; it cannot admit the socket.
+        requested = "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA"
+        real_connect = psycopg.connect
+        for connector, dsn, refusal in (
+                (worker._connect, self.app_dsn, AppConnectionRefused),
+                (worker._connect_fold, self.fold_dsn,
+                 worker.FoldConnectionRefused)):
+            with self.subTest(role=refusal.__name__):
+                opened = []
+
+                def connect(*args, **kwargs):
+                    conn = real_connect(*args, **kwargs)
+                    self.addCleanup(conn.close)
+                    opened.append(conn)
+                    return conn
+
+                with mock.patch.object(psycopg, "connect", side_effect=connect):
+                    with self.assertRaisesRegex(refusal, "tenant context"):
+                        connector(dsn, requested)
+                self.assertEqual(len(opened), 1)
+                self.assertTrue(opened[0].closed)
+
     def test_app_enters_only_the_reduced_console_reader_for_queue_reads(self):
         with worker._connect(self.app_dsn, db_util.TENANT) as app:
             with app.transaction():

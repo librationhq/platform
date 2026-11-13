@@ -1414,15 +1414,26 @@ class GovernedHandoffCutBProofShapes(unittest.TestCase):
         class Rollback(Exception):pass
         try:
             with self.conn.transaction():
-                self.conn.execute('SET LOCAL ROLE spine_app')
+                self.conn.execute('SET LOCAL ROLE spine_fold')
                 eid=insert(None,payload)
                 self.assertIsNotNone(eid)
                 raise Rollback
         except Rollback:pass
+        with self.conn.transaction():
+            self.conn.execute('SET LOCAL ROLE spine_app')
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege) as refused:
+                with self.conn.transaction():
+                    insert(None,payload)
+            self.assertEqual(refused.exception.sqlstate,'42501')
         for cid,body,name in [(None,{k:v for k,v in payload.items() if k!='scope'},'card_scope'),
                               (None,{**payload,'scope':'system'},'eh_artifact_event_shape'),
                               (card,payload,'eh_artifact_event_shape')]:
-            with handoff_named(self,name):insert(cid,body)
+            with self.conn.transaction():
+                self.conn.execute('SET LOCAL ROLE spine_fold')
+                with handoff_named(self,name):insert(cid,body)
+        self.assertEqual(self.conn.execute(
+            'SELECT count(*) FROM spine.events WHERE tenant_id=%s AND seq=127999',
+            (db_util.TENANT,)).fetchone()[0],0)
         # Direct predicate probes, explicitly no chain/export claim for dummy bytes.
 
     def test_page_link_and_ack_use_existing_real_page_writes_without_confirmation(self):
@@ -2941,7 +2952,14 @@ class GovernedHandoffCutBFinalCases(unittest.TestCase):
         before=self._tenant_rows(db_util.TENANT)
         with self.conn.transaction():
             self._app()
-            self.assertIs(self.conn.execute("SELECT has_table_privilege(current_user,'spine.staging_quarantine','INSERT')").fetchone()[0],True)
+            self.assertIs(self.conn.execute("SELECT has_table_privilege(current_user,'spine.staging_quarantine','INSERT')").fetchone()[0],False)
+            columns=self.conn.execute("SELECT a.attname,has_column_privilege(current_user,a.attrelid,a.attnum,'INSERT') "
+                "FROM pg_attribute a WHERE a.attrelid='spine.staging_quarantine'::regclass "
+                "AND a.attnum>0 AND NOT a.attisdropped ORDER BY a.attnum").fetchall()
+            self.assertEqual({name for name,allowed in columns if allowed},
+                             {'tenant_id','staging_row','reason'})
+            self.assertTrue(all(allowed is False for name,allowed in columns
+                                if name not in {'tenant_id','staging_row','reason'}))
             version=self.conn.execute('SHOW server_version').fetchone()[0]
             triggers=self.conn.execute("SELECT count(*) FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid "
                 "JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='spine' AND NOT t.tgisinternal AND t.tgenabled='A'").fetchone()[0]

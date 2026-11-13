@@ -44,6 +44,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.enclosure_fixture import leave_fictional_enclosure
 from packages.spine.tests.app_role_fixture import install_app_login
 from packages.spine.tests.test_journey_1_member_reports import (  # noqa: E402
     _page_headers, _page_html, _page_texts)
@@ -379,8 +380,7 @@ class Appeals(unittest.TestCase):
         mine = self._report("flag-off@example.edu")
         self.assertIsNotNone(mine["receipt"])
         nowhere = self.client.get("/r/" + "A" * 43)
-        self._q("UPDATE spine.tenants SET synthetic = false WHERE "
-                "tenant_id = %s RETURNING tenant_id", T1)
+        restore_enclosure = leave_fictional_enclosure(self, self.conn, T1)
         try:
             before = self._q("SELECT count(*) FROM spine.appeals WHERE "
                              "tenant_id = %s", T1)
@@ -390,8 +390,7 @@ class Appeals(unittest.TestCase):
             after = self._q("SELECT count(*) FROM spine.appeals WHERE "
                             "tenant_id = %s", T1)
         finally:
-            self._q("UPDATE spine.tenants SET synthetic = true WHERE "
-                    "tenant_id = %s RETURNING tenant_id", T1)
+            restore_enclosure()
         self.assertEqual([(r.status_code, r.content) for r in refused],
                          [(404, nowhere.content)] * 2,
                          "a campus that is not fictional took a contest")
@@ -412,13 +411,11 @@ class Appeals(unittest.TestCase):
         self.assertEqual(self.client.get(f"/r/{r['receipt']}").status_code,
                          200)
         nowhere = self.client.get("/r/" + "A" * 43)
-        self._q("UPDATE spine.tenants SET synthetic = false WHERE "
-                "tenant_id = %s RETURNING tenant_id", T1)
+        restore_enclosure = leave_fictional_enclosure(self, self.conn, T1)
         try:
             closed = self.client.get(f"/r/{r['receipt']}")
         finally:
-            self._q("UPDATE spine.tenants SET synthetic = true WHERE "
-                    "tenant_id = %s RETURNING tenant_id", T1)
+            restore_enclosure()
         self.assertEqual((closed.status_code, closed.content),
                          (404, nowhere.content),
                          "a campus that is not fictional opened an appeal's "
@@ -435,15 +432,13 @@ class Appeals(unittest.TestCase):
         drafted member words leave the system for a real campus. Its reply
         carries the disposition, its ids and the 911 flags, and nothing
         drafted: no words, no mark, no receipt."""
-        self._q("UPDATE spine.tenants SET synthetic = false WHERE "
-                "tenant_id = %s RETURNING tenant_id", T1)
+        restore_enclosure = leave_fictional_enclosure(self, self.conn, T1)
         try:
             r = self._appeal("real-campus@example.edu", "Nobody told me Real "
                              "Hall was shut.", where="Real Hall",
                              when="Monday")
         finally:
-            self._q("UPDATE spine.tenants SET synthetic = true WHERE "
-                    "tenant_id = %s RETURNING tenant_id", T1)
+            restore_enclosure()
         self.assertEqual(r.status_code, 200, r.text)
         body = r.json()
         self.assertEqual((body["disposition"], body["words"], body["mark"]),
@@ -514,14 +509,12 @@ class Appeals(unittest.TestCase):
                          "tenant_id = %s", T1)
         unsigned = self.client.post("/r/" + "A" * 43, data={
             "why": "A guess at someone's receipt."})
-        self._q("UPDATE spine.tenants SET synthetic = false WHERE "
-                "tenant_id = %s RETURNING tenant_id", T1)
+        restore_enclosure = leave_fictional_enclosure(self, self.conn, T1)
         try:
             off = self.client.post(f"/r/{mine['receipt']}", data={
                 "why": "The flag is off and this was wrong."})
         finally:
-            self._q("UPDATE spine.tenants SET synthetic = true WHERE "
-                    "tenant_id = %s RETURNING tenant_id", T1)
+            restore_enclosure()
         self.assertEqual([(r.status_code, r.content) for r in (unsigned, off)],
                          [(404, nowhere.content)] * 2,
                          "a receipt page's contest opened where the receipt "
@@ -760,13 +753,11 @@ class Appeals(unittest.TestCase):
             self.assertTrue(mine["receipt"], "her report was handed none")
             before = self._q("SELECT count(*) FROM spine.intake_overflow "
                              "WHERE tenant_id = %s", T9, tenant=T9)
-            self._q("UPDATE spine.tenants SET synthetic = false WHERE "
-                    "tenant_id = %s RETURNING tenant_id", T9, tenant=T9)
+            restore_enclosure = leave_fictional_enclosure(self, self.conn, T9)
             try:
                 alarm = self._contest(mine, "Someone is trapped in Nine Hall.")
             finally:
-                self._q("UPDATE spine.tenants SET synthetic = true WHERE "
-                        "tenant_id = %s RETURNING tenant_id", T9, tenant=T9)
+                restore_enclosure()
         self.assertEqual((alarm.status_code, alarm.content),
                          (404, nowhere.content),
                          "an unproved alarm was answered as queued")

@@ -298,7 +298,9 @@ from packages.spine.store.anchor import (checkpoint_card, checkpoint_digest,
                                          verify_reply, verify_token)
 from packages.spine.store.fold import fold_staging
 from packages.spine.store.merkle import leaf_hash, merkle_root
-from packages.spine.tenancy import assert_session_tenant
+from packages.spine.tenancy import (SESSION_TENANT_COLUMNS,
+                                   assert_session_tenant,
+                                   matches_session_tenant, session_tenant)
 from packages.spine.triage.handoff import sweep
 from packages.spine.triage.handoff_fake import GovernedHandoffFake
 from packages.spine.triage.ratify import RATIFICATION_LITERALS
@@ -422,8 +424,7 @@ def _connect_fold(dsn: str | None, tenant_id: str):
         with conn.cursor() as cur:
             cur.execute("""
                 SELECT session_user, current_user,
-                       pg_catalog.current_setting('app.tenant_id', true),
-                       spine.current_tenant()::text,
+                       """ + SESSION_TENANT_COLUMNS + """,
                        r.rolcanlogin, r.rolsuper, r.rolbypassrls,
                        r.rolcreaterole, r.rolcreatedb, r.rolreplication,
                        EXISTS (
@@ -468,7 +469,7 @@ def _connect_fold(dsn: str | None, tenant_id: str):
             """)
             identity = cur.fetchone()
         if (identity is None or identity[:2] != ('spine_fold', 'spine_fold')
-                or identity[2:4] != (tenant_id, tenant_id)
+                or not matches_session_tenant(identity[2:4], tenant_id)
                 or identity[4] is not True
                 or any(value is not False for value in identity[5:-1])
                 or identity[-1] is not False):
@@ -476,6 +477,10 @@ def _connect_fold(dsn: str | None, tenant_id: str):
                 "fold connection refused: identity, tenant context or "
                 "privilege posture differs from spine_fold")
         attest_narrowed_rights(conn, "spine_fold", FoldConnectionRefused)
+    except psycopg.errors.InvalidTextRepresentation:
+        conn.close()
+        raise FoldConnectionRefused(
+            "fold connection refused: unreadable tenant context") from None
     except Exception:
         conn.close()
         raise
@@ -2231,8 +2236,7 @@ def durable_health(dsn: str, conn):
     `test_pipeline.py::walk_known` still enumerates rather than type-checks,
     and that honest limit is why that witness exists."""
     with conn.cursor() as cur:
-        cur.execute("SELECT spine.current_tenant()::text")
-        tenant_id = cur.fetchone()[0]
+        tenant_id = session_tenant(cur)
     return DbProviderHealth(lambda: open_app_connection(dsn, tenant_id),
                             provider=health_provider(conn))
 

@@ -56,6 +56,7 @@ from packages.spine.api import session
 from packages.spine.notify import send
 from packages.spine.statespec import model
 from packages.spine.tests import db_util
+from packages.spine.tests.enclosure_fixture import leave_fictional_enclosure
 from packages.spine.tests import test_living_loop as living
 from packages.spine.tests.test_journey_1_member_reports import (
     _page_headers, _page_html, _page_texts)
@@ -435,10 +436,7 @@ class MemberDoor(unittest.TestCase):
             "The Loop Hall laundry room door will not latch.")
         from packages.spine.api import receipt_door as door
         self.assertEqual(self._get(f"/r/{receipt}").status_code, 200)
-        with self.conn.cursor() as cur:
-            cur.execute("UPDATE spine.tenants SET synthetic = false "
-                        "WHERE tenant_id = %s", (T1,))
-        self.addCleanup(self._fictional_again)
+        leave_fictional_enclosure(self, self.conn, T1)
         closed = self._get(f"/r/{receipt}")
         nowhere = self._get(NOWHERE)
         self.assertEqual((closed.status_code, closed.content),

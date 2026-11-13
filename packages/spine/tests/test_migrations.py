@@ -1485,21 +1485,29 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # drain and crypto-shred behavior; actual app RED is recorded in
     # unit9004 runtime evidence and GREEN is still required. Ten ALTER
     # FUNCTION spellings move keeper ownership to the protected non-login
-    # role and the handoff helper to an inert limited owner. Two OR REPLACE
-    # statements strengthen shield-seat serialization and preserve the
-    # 0127 handoff lock's position through the bounded audited wrapper.
+    # role; an eleventh moves the handoff helper to its inert limited owner.
+    # Three OR REPLACE statements narrow artifact-proof reads to the four
+    # and six columns actually compared, strengthen shield serialization,
+    # and preserve the 0127 handoff lock's position through that wrapper.
     # Transient schema CREATE and installer SET access for non-superuser
     # ownership transfer are revoked in the same migration transaction.
     # The wrapper's definer body/owner/ACL and role privileges are checked
     # independently after apply and restore; an unrelated definer refuses.
     # Named role/owner/column/guard refusals and source body hashes are
     # re-witnessed by test_fold_role_boundary and the full apply harness.
-    # This list is ordered exactly as the comment-stripped migration text.
-    "0136": (["CREATE ROLE"] * 3 + ["GRANT"] * 16
-             + ["CREATE OR REPLACE FUNCTION"] + ["GRANT"] * 3
+    # The real acts are three role creations, 29 grants, three replacements
+    # and eleven ownership alterations. The scanner also retains nine
+    # inert "grant " occurrences inside assert_protected_catalog's dollar
+    # body (comments and refusal messages); they confer no privilege. Keep
+    # them explicit in this conservative lexical inventory, without changing
+    # the scanner or the guard's tested refusal messages/body attestations.
+    # The final eleven lexical GRANTs are those nine followed by the two
+    # real PUBLIC EXECUTEs on the read-only invoker guard functions.
+    "0136": (["CREATE ROLE"] * 3 + ["GRANT"] * 18
+             + ["CREATE OR REPLACE FUNCTION"] * 2 + ["GRANT"] * 3
              + ["ALTER FUNCTION"] * 10 + ["GRANT"] * 6
              + ["ALTER FUNCTION", "CREATE OR REPLACE FUNCTION"]
-             + ["GRANT"] * 5),
+             + ["GRANT"] * 11),
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,

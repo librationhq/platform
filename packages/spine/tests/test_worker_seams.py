@@ -624,6 +624,41 @@ class StandingWorkerReconnects(unittest.TestCase):
         self.assertIsNotNone(self._moved(first, 30),
                              "the standing worker never beat twice")
 
+        def said():
+            return os.pread(err.fileno(), os.fstat(err.fileno()).st_size, 0).decode(
+                errors='replace')
+
+        def sockets():
+            with psycopg.connect(db_util.DSN, autocommit=True) as c:
+                rows = c.execute(
+                    "SELECT usename,pid,backend_start FROM pg_stat_activity "
+                    "WHERE backend_type='client backend' AND usename IN ('spine_app','spine_fold')"
+                ).fetchall()
+            return {role: {(pid, started) for name, pid, started in rows if name == role}
+                    for role in ('spine_app', 'spine_fold')}
+
+        def reconnected(since, old_sockets, offset):
+            # One original timing bound covers mark, pair replacement and log
+            # adoption together; the mark can commit just before its log line.
+            deadline = time.monotonic() + bound
+            while time.monotonic() < deadline:
+                mark, current, phase_log = self._mark(), sockets(), said()[offset:]
+                if (mark is not None and (since is None or mark > since)
+                        and all(current[role] and old_sockets[role].isdisjoint(current[role])
+                                for role in old_sockets)
+                        and 'the world failed (_WorldFailure) — reconnecting' in phase_log):
+                    reports = [json.loads(line.split('beat: ', 1)[1])
+                               for line in phase_log.splitlines() if line.startswith('beat: {')]
+                    self.assertTrue(any(report.get('errors', {}).get('world')
+                                        for report in reports), phase_log)
+                    self.assertIsNone(standing.poll())
+                    return current
+                time.sleep(0.5)
+            self.fail(f'no mark + replacement pair + world report within {bound}s: {said()[offset:]}')
+
+        original_sockets = sockets()
+        self.assertTrue(all(original_sockets.values()), original_sockets)
+        first_log = len(said())
         # F1. Only the fold backend is terminated. The app connection stays
         # live; the worker must still close and reopen the pair.
         with psycopg.connect(db_util.DSN, autocommit=True) as c:
@@ -634,10 +669,8 @@ class StandingWorkerReconnects(unittest.TestCase):
                 "AND usename = 'spine_fold'").fetchone()[0]
         self.assertGreaterEqual(killed, 1)
         dead = self._mark()
-        self.assertIsNotNone(
-            self._moved(dead, bound),
-            f"its connection terminated, the worker never reconnected: the "
-            f"mark stood at {dead} for {bound} s")
+        after_kill = reconnected(dead, original_sockets, first_log)
+        second_log = len(said())
 
         # F2. Its server restarted under it.
         restarted = subprocess.run(["docker", "restart", db_util.CONTAINER],
@@ -645,10 +678,7 @@ class StandingWorkerReconnects(unittest.TestCase):
                                    timeout=120)
         self.assertEqual(restarted.returncode, 0, restarted.stderr)
         down = self._mark()
-        self.assertIsNotNone(
-            self._moved(down, bound),
-            f"its server restarted, the worker never reconnected: the mark "
-            f"stood at {down} for {bound} s")
+        reconnected(down, after_kill, second_log)
 
         # F4. The same process did it, said so, and still stops clean.
         self.assertIsNone(standing.poll(),
@@ -658,7 +688,8 @@ class StandingWorkerReconnects(unittest.TestCase):
         err.seek(0)
         said = err.read()
         self.assertIn("the world failed (_WorldFailure) — reconnecting", said)
-        self.assertIn("the world failed (OperationalError) — reconnecting", said)
+        self.assertGreaterEqual(said.count(
+            "the world failed (_WorldFailure) — reconnecting"), 2)
 
     def test_a_STOP_BETWEEN_BEATS_EXITS_0_and_the_MARK_STAYS(self):
         err = tempfile.TemporaryFile("w+")  # a file, never a pipe that fills
@@ -819,7 +850,7 @@ class DatabaseFixtureCleanup(unittest.TestCase):
         Run the actual setup through unittest's class-cleanup lifecycle.
         """
         for fixture in (ProcessEntryAnchors, StandingWorkerReconnects):
-            phases = ("complete", "start")
+            phases = ("complete", "start", "app_login", "fold_login")
             if fixture is ProcessEntryAnchors:
                 phases += ("campus",)
             for phase in phases:
@@ -840,6 +871,15 @@ class DatabaseFixtureCleanup(unittest.TestCase):
                         events.append("connect")
                         return mock.Mock(close=lambda: events.append("close"))
 
+                    def login(role):
+                        def install(cls):
+                            events.append(role + '_login')
+                            cls.addClassCleanup(lambda: events.append(role + '_restore'))
+                            if phase == role + '_login':
+                                raise RuntimeError('fictional ' + role + ' login setup failed')
+                            return 'fictional-' + role + '-dsn'
+                        return install
+
                     # A fresh class gets its own cleanup stack, without
                     # running or changing the fixture's product tests.
                     probe = type("FixtureProbe", (unittest.TestCase,), {
@@ -850,6 +890,8 @@ class DatabaseFixtureCleanup(unittest.TestCase):
                     with mock.patch.object(db_util, "start_db", start), \
                             mock.patch.object(db_util, "stop_db",
                                               lambda: events.append("stop")), \
+                            mock.patch(__name__ + '.install_app_login', login('app')), \
+                            mock.patch(__name__ + '.install_fold_login', login('fold')), \
                             mock.patch(__name__ + "._local_tsa",
                                        return_value="fictional-local-tsa"), \
                             mock.patch.object(psycopg, "connect", connect), \
@@ -862,14 +904,22 @@ class DatabaseFixtureCleanup(unittest.TestCase):
                     if result.errors:
                         self.assertIn("fictional", result.errors[0][1])
                     expected = ["start"]
+                    if phase != 'start':
+                        expected.append('app_login')
+                    if phase not in ('start', 'app_login'):
+                        expected.append('fold_login')
                     connected = (fixture is ProcessEntryAnchors
-                                 and phase != "start")
+                                 and phase in ('complete', 'campus'))
                     if connected:
                         expected += ["connect", "campus"]
                     if phase == "complete":
                         expected.append("test")
                     if connected:
                         expected.append("close")
+                    if phase not in ('start', 'app_login'):
+                        expected.append('fold_restore')
+                    if phase != 'start':
+                        expected.append('app_restore')
                     self.assertEqual(events, expected + ["stop"])
 
 

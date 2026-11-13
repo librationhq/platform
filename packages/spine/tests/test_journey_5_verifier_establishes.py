@@ -152,11 +152,32 @@ class VerifierEstablishes(unittest.TestCase):
         waiting = {"resolved": 0, "returned": 0, "held": []}
 
         def beat(wire=None):
+            def stored():
+                return self.conn.execute(
+                    "SELECT (SELECT count(*) FROM spine.events WHERE tenant_id=%s "
+                    "AND literal IN ('card.proof_finalized','card.reterminalized')), "
+                    "(SELECT count(*) FROM spine.checkpoints WHERE tenant_id=%s)",
+                    (loop.T1, loop.T1)).fetchone()
+            before = stored()
             out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=loop.T1,
                               adapter=wire or loop.FakeWire(), sign=sign,
                               trusted_ca_pem=ca, now=loop.NOW)
             self.assertEqual(out["errors"], {})
-            return out["terminal"]
+            terminal = dict(out['terminal'])
+            moved = terminal['resolved'] + terminal['returned']
+            after = stored()
+            self.assertEqual(after[0] - before[0], moved)
+            if moved:
+                self.assertEqual(terminal.pop('sealing'), {
+                    'sealed': moved, 'quarantined': 0, 'anchored': moved,
+                    'anchoring': 'on', 'tenant_anchored': 1})
+                # Card and domain-separated tenant checkpoints share the one
+                # checkpoint store; the terminal seal owes both kinds.
+                self.assertGreaterEqual(after[1] - before[1], moved + 1)
+            else:
+                self.assertNotIn('sealing', terminal)
+            self.assertEqual(set(terminal), {'resolved', 'returned', 'held'})
+            return terminal
 
         def sealed(literal):
             return [e["event_id"] for e in self.client.get(

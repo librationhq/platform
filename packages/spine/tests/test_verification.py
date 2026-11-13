@@ -94,6 +94,7 @@ from packages.spine.route.apply import (  # noqa: E402
 from packages.spine.route.resolve import Assignment  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.enclosure_fixture import leave_fictional_enclosure
 from packages.spine.tests.app_role_fixture import install_app_login
 from packages.spine.triage.ratify import (  # noqa: E402
     dispose_not_campus, ratify)
@@ -1670,10 +1671,17 @@ class RideBack(unittest.TestCase):
         return r.json()
 
     def _synthetic(self, flag):
-        """A fixture write to the enclosure's own column, in this test's
-        own database (0001's `synthetic`; nothing guards it)."""
-        self._q("UPDATE spine.tenants SET synthetic = %s "
-                "WHERE tenant_id = %s", flag, T)
+        """Fixture flag transition, respecting Fold's shield enclosure guard.
+
+        Earlier fixtures changed the unguarded column directly. Withdraw only
+        this fictional tenant's shield seats and restore their exact fields.
+        """
+        if flag:
+            restore = getattr(self, '_restore_enclosure', None)
+            if restore is not None:
+                restore()
+        else:
+            self._restore_enclosure = leave_fictional_enclosure(self, self.conn, T)
 
     def _overlay(self, card, overlay):
         """A fixture move of the card's overlay axis. The only production
