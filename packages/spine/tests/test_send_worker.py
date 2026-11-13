@@ -41,9 +41,11 @@ by 0130's trigger — and is witnessed in `test_ac10_crash_replay`.)*
 import json
 import os
 import pathlib
+import threading
 import uuid
 import sys
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -59,6 +61,7 @@ from packages.spine.notify.send import (  # noqa: E402
     resume_send, run_send)
 from packages.spine.notify.sms import SendAmbiguous, SendRefused  # noqa: E402
 from packages.spine.notify.dispatch import EpochStale  # noqa: E402
+from packages.spine.notify.lifecycle import expire_due_notices  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT
@@ -130,7 +133,7 @@ class SendWorker(unittest.TestCase):
             for sfx in ("ok", "ref", "amb", "amb2", "gap", "frz", "dep",
                         "mfrz", "ceil", "rev", "tup", "byp", "mail",
                         "byt", "leg", "tmp", "bla", "blb", "wir",
-                        "wrs", "blk"):
+                        "wrs", "blk", "fexaccept", "fexunknown"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -1054,6 +1057,101 @@ class SendWorker(unittest.TestCase):
         out = run_send(self.conn, tenant_id=T1, outbox_id=outbox,
                        claimant="w-blank", adapter=FakeAdapter())
         self.assertEqual(out["accepted"], 1, out)
+
+
+    def test_expiry_while_provider_holds_bytes_preserves_answer_and_fences_next(self):
+        """The first adapter call crosses the wire before expiry; the
+        notice ends while it is in flight. Its later answer stays truthful,
+        while the second selected row never reaches the adapter."""
+        for suffix, ambiguous, expected in (
+                ("fexaccept", False, "gateway_accepted"),
+                ("fexunknown", True, "outcome_ambiguous")):
+            with self.subTest(outcome=suffix):
+                card, notice, outbox = self._authorized(suffix, people=2)
+                entered = threading.Event()
+                release = threading.Event()
+
+                class HeldProvider:
+                    wire = "fake"
+
+                    def __init__(self):
+                        self.calls = []
+
+                    def send(self, *, endpoint, body, client_ref):
+                        self.calls.append((endpoint, client_ref))
+                        entered.set()
+                        if not release.wait(20):
+                            raise RuntimeError("test provider was never released")
+                        if ambiguous:
+                            raise SendAmbiguous("fictional transport outcome unknown")
+                        return f"SM-{client_ref[:8]}"
+
+                provider = HeldProvider()
+
+                def drive():
+                    conn = psycopg.connect(db_util.DSN, autocommit=True)
+                    try:
+                        with conn.cursor() as cur:
+                            cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                                        (T1,))
+                        return run_send(conn, tenant_id=T1, outbox_id=outbox,
+                                        claimant=f"w-{suffix}", adapter=provider)
+                    finally:
+                        conn.close()
+
+                with ThreadPoolExecutor(max_workers=1) as pool:
+                    future = pool.submit(drive)
+                    try:
+                        self.assertTrue(entered.wait(15), "the provider was never entered")
+                        with self.conn.cursor() as cur:
+                            cur.execute("SELECT state FROM spine.delivery_projections "
+                                        "WHERE tenant_id = %s AND notice_id = %s "
+                                        "ORDER BY recipient_ref", (T1, notice))
+                            self.assertEqual([r[0] for r in cur.fetchall()],
+                                             ["sending", "queued"])
+                            cur.execute("UPDATE spine.notices SET "
+                                        "expiry = clock_timestamp() "
+                                        "WHERE tenant_id = %s AND notice_id = %s",
+                                        (T1, notice))
+                        ended = expire_due_notices(self.conn, tenant_id=T1)
+                        self.assertIn(notice, {r["notice_id"] for r in ended})
+                    finally:
+                        release.set()
+                    with self.assertRaises((EpochStale, ValueError)):
+                        future.result(timeout=20)
+                self.assertEqual(len(provider.calls), 1,
+                                 "a second wire call crossed after the end")
+                with self.conn.cursor() as cur:
+                    cur.execute("SELECT state FROM spine.delivery_projections "
+                                "WHERE tenant_id = %s AND notice_id = %s "
+                                "ORDER BY recipient_ref", (T1, notice))
+                    self.assertEqual([r[0] for r in cur.fetchall()],
+                                     [expected, "endpoint_suppressed"])
+                with self.assertRaises(ValueError):
+                    resume_send(self.conn, tenant_id=T1, notice_id=notice,
+                                adapter=FakeAdapter())
+                deferred = FakeAdapter()
+                release_deferred(self.conn, tenant_id=T1, adapter=deferred)
+                with self.conn.cursor() as cur:
+                    cur.execute("SELECT delivery_id::text FROM "
+                                "spine.delivery_projections WHERE "
+                                "tenant_id = %s AND notice_id = %s",
+                                (T1, notice))
+                    mine = {r[0] for r in cur.fetchall()}
+                self.assertFalse(any(call[2] in mine for call in deferred.sent),
+                                 "a deferred row of the ended notice was sent")
+                if ambiguous:
+                    later = datetime.now(timezone.utc) + timedelta(hours=1)
+                    send_mod.reconcile_ambiguous(
+                        self.conn, tenant_id=T1, adapter=FakeAdapter(),
+                        now=later)
+                    with self.conn.cursor() as cur:
+                        cur.execute("SELECT state FROM spine.delivery_projections "
+                                    "WHERE tenant_id = %s AND notice_id = %s "
+                                    "AND recipient_ref = %s",
+                                    (T1, notice, f"d1-{suffix}-00"))
+                        self.assertEqual(cur.fetchone()[0],
+                                         "outcome_ambiguous")
 
 
 if __name__ == "__main__":

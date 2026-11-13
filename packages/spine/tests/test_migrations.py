@@ -1473,6 +1473,22 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # scope is admitted. The number is provisional: the hand re-keys this
     # entry, with this block, at landing.
     "0134": ["DROP CONSTRAINT"],
+    # F-B1 replaces ONLY0129's invoker hardener with exact OID/name/state
+    # rechecks before each pending ALTER. Same non-system tenant predicate,
+    # catalog qualification, pinned path, owner/ACL and event callback; no
+    # bypass or new grant. Nested work already A is skipped, missing/replaced
+    # identity refuses. Capacity is not inferred from this source change.
+    # Re-witness: db/apply_harness.py probe_0135_ri_rechecks (real new FKs in
+    # spine/intake_meta, ALWAYS and named replica refusal `bootstrap_ri_probe_binding`),
+    # full test_hardener_names_its_catalogs + test_bootstrap_ri + restore proof.
+    # Provisional ordinal; re-key the entry and migration together.
+    "0135": ["CREATE OR REPLACE FUNCTION"],
+    # F-EX1 / A53.4: the old notice CHECK and the four-word last-inch
+    # reason CHECK are each dropped and restated in one transaction. The
+    # added state `dispatch_expired` is non-serving; the same token as a
+    # fifth reason remains reversible DRAFT until the founder seats its
+    # operator wording. Both exact widenings are declared below.
+    "0136": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
@@ -1540,6 +1556,8 @@ _WEAKENING = re.compile(
     # the stripped ALWAYS anchor is 112 and ENABLE RLS stays 64. On this
     # branch alone (0001-0128 and 0131) it counts 108 and the assertion is
     # red by construction, as L3 is.
+    # F-B1 provisional0135 adds one dynamic hardener ALTER spelling to
+    # the source anchor:114; it creates no new catalog trigger or RLS table.
     # **NOT WIDENED BEYOND HIS WORDS:** bare `ALTER TABLE … ENABLE
     # TRIGGER` also downgrades an ALWAYS trigger to origin-only and is
     # the same harm; he ruled REPLICA, the corpus carries the bare form
@@ -1639,6 +1657,11 @@ KNOWN_WIDENINGS = {
     # last-inch reason joins 0094's three.
     ("0130", "spine.restore_reach_tasks.reason", "0094",
      ("outcome_unknown",)),
+    # A53.4's non-serving end and the fifth person-grain reason; the latter
+    # is DRAFT pending the founder's wording seat.
+    ("0136", "spine.notices.state", "0003", ("dispatch_expired",)),
+    ("0136", "spine.restore_reach_tasks.reason", "0130",
+     ("dispatch_expired",)),
 }
 
 
@@ -1959,6 +1982,8 @@ class TestMigrationCorpus(unittest.TestCase):
         1 and 2: one ALWAYS statement naming
         the roster's insert-only trigger (`oncall_roster_insert_only`), and
         two RLS tables (`spine.oncall_roster`, `spine.page_delivery_attempts`).
+        F-B1 provisional0135 adds one hardener ALTER spelling:114, still66
+        RLS statements; no actual table/trigger is added by this replacement.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -1989,9 +2014,11 @@ class TestMigrationCorpus(unittest.TestCase):
         # merged corpus; ENABLE RLS stays 64.
         # Re-measured 2026-10-25 (maker 6622, PG-1): 113 = 112 plus the
         # roster's insert-only trigger; ENABLE RLS 66 = 64 plus PG-1's two.
+        # F-B1 provisional0135 adds one dynamic hardener ALTER spelling,
+        # hence114; it adds no trigger/table/RLS fact, only the function body.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 113,
+                for s in stripped), 114,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")
@@ -2176,9 +2203,9 @@ class TestMigrationCorpus(unittest.TestCase):
                     f"{p.name}: L2 — {name} has no policy")
 
     def test_tuple_checks_match_the_model(self):
-        """H-5's own law at the schema boundary: 0003's CHECK lists must equal
-        the statespec enums byte-for-byte — the model is the source of truth,
-        and schema drift from it is refused here, not discovered in prod."""
+        """H-5's law at the schema boundary: the effective CHECK lists must
+        equal the statespec enums byte-for-byte. A later migration may
+        restate a named CHECK; the latest restatement is the effective law."""
         from packages.spine.statespec.model import (
             REOPENABLE, Aud, Base, Notice, Overlay, Protect, Resolve)
         sql = next(p for p in MIGRATIONS if p.name.startswith("0003")).read_text()
@@ -2196,7 +2223,19 @@ class TestMigrationCorpus(unittest.TestCase):
         self.assertEqual(check_list("prior_terminal"),
                          {b.value for b in REOPENABLE})
         self.assertEqual(check_list("status"), {a.value for a in Aud})
-        self.assertEqual(check_list("state"), {n.value for n in Notice})
+        # Provisional0136 widens the named notices CHECK. Resolve its latest complete
+        # restatement rather than comparing the current model to 0003's
+        # superseded definition or merely unioning the new word in a test.
+        state_check = check_list("state")
+        restatement = re.compile(
+            r"ALTER\s+TABLE\s+spine\.notices\s+ADD\s+CONSTRAINT\s+"
+            r"notices_state_check\s+CHECK\s*\(\s*state\s+IN\s*\("
+            r"\s*([^)]+)\)\s*\)", re.IGNORECASE | re.DOTALL)
+        for migration in MIGRATIONS:
+            match = restatement.search(strip_comments(migration.read_text()))
+            if match:
+                state_check = set(re.findall(r"'([a-z_]+)'", match.group(1)))
+        self.assertEqual(state_check, {n.value for n in Notice})
 
         # G5S3-5: the invariant expressions' embedded sets must also track
         # the model (TERMINALS in I2's base list; OVERLAY_LIVE in its overlay

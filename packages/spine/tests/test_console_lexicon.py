@@ -34,7 +34,10 @@
 #      **and that line really contains those words**, this reads the HTML — or
 #      the sitting that ratified it, `A35-RAT <date>`, **and that sitting's
 #      result is really recorded in his register**, item 4 reads the row. A
-#      cite nobody checks is decoration whichever authority it names.
+#      cite nobody checks is decoration whichever authority it names. The
+#      exact fifth-reason A53.4 direct seating of 2026-11-13 is separately
+#      pinned to its sentence and source-record SHA below; other keys retain
+#      those two existing cite shapes.
 #   3. DISCLOSURE — the entries that are NOT his are named in
 #      `BUILD_AUTHORED`, are real keys, and are not `null`. **There are none
 #      left** — `A35-RAT 2026-08-14` ratified the last two — so the
@@ -578,6 +581,19 @@ class TheSentencesAreHis(unittest.TestCase):
         answers, blocks = parse_lexicon()
         mine = build_authored()
         for key, has_sentence in answers.items():
+            if key == "reason:dispatch_expired":
+                # Direct founder seating, not the older A35-RAT sitting.
+                # This exact block pins both words and its recorded authority;
+                # no other key gains a new cite shape or disclosure exception.
+                self.assertTrue(has_sentence)
+                self.assertNotIn(key, mine)
+                self.assertEqual(
+                    "'reason:dispatch_expired': 'The notice expired before dispatch finished. The record does not confirm reach for this person. A human must check the last inch.',\n"
+                    '    // A53.4-SEATED 2026-11-13; founder record SHA256 0dc5c41d8deddd0a1d7be4e5ca69ec0b06fcf8b96fe4af85c8cff8e6a9bbd8f7',
+                    blocks[key].strip(),
+                    "A53.4's exact seated reason or its dated source-record "
+                    "citation changed")
+                continue
             if not has_sentence or key in mine:
                 continue
             self.assertRegex(

@@ -668,8 +668,12 @@ class AmbiguityReconciles(unittest.TestCase):
         # reads the whole campus. Ending the earlier notices (their own
         # clocks, Q-35) makes that residue count `ended` and nothing else,
         # so each witness's resent/raced/exhausted counts are its own.
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET expiry = clock_timestamp() "
+                        "WHERE tenant_id = %s AND state = 'notice_active'",
+                        (T1,))
         expire_due_notices(self.conn, tenant_id=T1,
-                           now=datetime.now(timezone.utc) + timedelta(days=8))
+                           now=datetime.now(timezone.utc))
 
     def _rows(self, notice):
         with self.conn.cursor() as cur:
@@ -766,6 +770,10 @@ class AmbiguityReconciles(unittest.TestCase):
         card, notice, sms, email = self._ambiguous(took=False)
         self._age(notice, WINDOW + timedelta(minutes=1))
         thread, go, out = self._stalled_reconciler(took=False)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET expiry = clock_timestamp() "
+                        "WHERE tenant_id = %s AND notice_id = %s",
+                        (T1, notice))
         expire_due_notices(self.conn, tenant_id=T1,
                            now=datetime.now(timezone.utc) + timedelta(days=8))
         go.set()
@@ -1101,6 +1109,10 @@ class AmbiguityReconciles(unittest.TestCase):
             self.conn, tenant_id=T1, adapter=Provider("sms"),
             email_adapter=Provider("email"), now=later)
         card, notice, sms, email = self._ambiguous(took=False)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET expiry = clock_timestamp() "
+                        "WHERE tenant_id = %s AND notice_id = %s",
+                        (T1, notice))
         expire_due_notices(self.conn, tenant_id=T1, now=later)
         out = send_mod.reconcile_ambiguous(
             self.conn, tenant_id=T1, adapter=sms, email_adapter=email,

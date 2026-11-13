@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**102 modules · 531 public symbols**
+**102 modules · 532 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -468,7 +468,7 @@ D6 — THE ACTS THAT LET A NOTICE END (Q-30, the founder's ruled order).
 
 - `def complete_protect` — `guiding → protect_complete` when THE PROTECT-DISCHARGE LAW holds over
 - `def complete_recalls` — A recall reaches the rail: every PENDING `notice.dispatch` item whose
-- `def expire_due_notices` — Q-35, ruled 2026-08-08: a SWEEPER MAY expire a notice on the clock
+- `def expire_due_notices` — End due notices under the DB clock, per notice.
 - `def expire_notice` — notice_active → expired: the notice's window ended. Human-actored
 - `def reject_notice` — draft/pending_approval → rejected: the approver declines, with the
 - `def resolve_notice` — notice_active → notice_resolved: the incident is over and a named
@@ -508,6 +508,7 @@ Q-19, RULED — the SECOND assessment ("it depends on what changed").
 RESTORE-REACH — the person the machine did not reach gets a human.
 
 - `class UnclassifiablePerson` — A person the sealed traces cannot place in or out of §5.5's most-at-
+- `class UnknownSuppressionReason` — A suppression detail whose obligation meaning has not been ruled.
 - `def derive_unreached` — WHO IS STILL OWED THIS NOTICE — a read, and only a read.
 - `def open_restore_reach_tasks` — THE SWEEP. Worker-callable, `mark_ambiguous`'s shape — a cadence
 - `def resolve_restore_reach_task` — **THE RESOLVE ACT — A NAMED HUMAN CLOSES THE LAST INCH** (founder
@@ -1042,7 +1043,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**181 files** (`*.py` directly under the directory; 172 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**182 files** (`*.py` directly under the directory; 173 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `beat_watch_receiver.py`
@@ -1065,6 +1066,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_assignment_words.py`
 - `test_audience_delta.py`
 - `test_beat_watch.py`
+- `test_bootstrap_ri.py`
 - `test_campus_window.py`
 - `test_capability_ledger.py`
 - `test_cascade.py`
@@ -1230,7 +1232,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Each count is `len(re.findall(REGEX, code, re.IGNORECASE))` over the file's code: the file with every `--` comment and every single-quoted literal removed by `'(?:[^']|'')*'|--[^\n]*`, left to right. The regexes: `CREATE POLICY` = `\bCREATE\s+POLICY\b`; `CREATE TRIGGER` = `\bCREATE\s+TRIGGER\b`; `CHECK (` = `\bCHECK\s*\(`; `FORCE ROW LEVEL SECURITY` = `\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b`; `GRANT` = `\bGRANT\b`.*
 
-**134 migrations**
+**136 migrations**
 
 | Migration | CREATE POLICY | CREATE TRIGGER | CHECK ( | FORCE ROW LEVEL SECURITY | GRANT |
 |---|---:|---:|---:|---:|---:|
@@ -1368,19 +1370,21 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0132_the_appeal_count_has_an_index.sql` | 0 | 0 | 0 | 0 | 0 |
 | `0133_native_refusal_reaches_triage.sql` | 0 | 0 | 0 | 0 | 0 |
 | `0134_a_page_reaches_the_named_seat.sql` | 2 | 1 | 15 | 2 | 0 |
-| **Total** | **67** | **98** | **249** | **66** | **52** |
+| `0135_the_hardener_rechecks_each_pending_trigger.sql` | 0 | 0 | 0 | 0 | 0 |
+| `0136_dispatch_expiry_leaves_a_person_owed.sql` | 0 | 0 | 2 | 0 | 0 |
+| **Total** | **67** | **98** | **251** | **66** | **52** |
 
 ## 3 · The state model — `packages/spine/statespec/`
 
 *Measured by running `explore.explore()` at its own defaults (1 audience, 1 notice, commutation checked) — the one import this generator makes. The axes are the `enum.Enum` classes `model.py` declares, sorted by name, each member in the model's own order; the closed literals are `model.CLOSED_LITERALS`, sorted, by family.*
 
-**7144 reachable states · 30036 transitions · 46 actions** · 0 never fired · 0 invariant violations · 0 commutation violations
+**7804 reachable states · 32808 transitions · 47 actions** · 0 never fired · 0 invariant violations · 0 commutation violations
 
 ### The axes
 
 - `Aud`: `unserved` · `served` · `discharged`
 - `Base`: `received` · `understanding` · `triage_review` · `triaged` · `routing_exception` · `active` · `resolved_pending_proof` · `resolved` · `closed_unverified` · `closed_not_campus` · `merged` · `reopened_for_correction`
-- `Notice`: `draft` · `pending_approval` · `approved` · `dispatching` · `notice_active` · `withdrawn` · `rejected` · `expired` · `notice_resolved`
+- `Notice`: `draft` · `pending_approval` · `approved` · `dispatching` · `notice_active` · `withdrawn` · `rejected` · `expired` · `dispatch_expired` · `notice_resolved`
 - `Overlay`: `none` · `engaged` · `contact_attempted` · `handoff_confirmed`
 - `Protect`: `none` · `impact_assessing` · `impact_estimated` · `guiding` · `protect_complete`
 - `Resolve`: `none` · `owner_assigned` · `acknowledged` · `in_progress` · `work_done` · `verified_resolved` · `closed_unverified`

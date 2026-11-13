@@ -695,48 +695,30 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
 
 # ── organ 2: the clock a human set ───────────────────────────────────────
 def _expire(conn, *, tenant_id: str) -> dict:
-    """End the notices whose OWN expiry has passed (Q-35, ruled
-    2026-08-08: *"a sweeper MAY expire a notice on the clock a human
-    already set"*).
+    """Enforce the human-set expiry on the database clock before dispatch.
 
-    **THE OTHER HALF OF THE ARC-δ DOOR'S P1, AND IT IS ONLY A HALF.** The
-    fence now refuses to send past an expiry (`dispatch.py`, both legs);
-    this ENDS the notice so the refusal is not a permanent strand — an
-    active notice past its printed clock is *"its own small dishonesty"*,
-    and its held rows are withdrawn with the human's own clock cited. The
-    two are complementary and the split is by STATE: this sweeps
-    `notice_active`, the fence covers `approved` (a notice that never
-    dispatched is never swept, and that is exactly the shape the door
-    drove — an accumulate-then-wire-later apology).
-
-    **IT USES THE WALL CLOCK, NOT THE BEAT'S `now`, AND THAT IS NOT A
-    DETAIL.** The beat's `now` is a DOMAIN input — `assess_and_draft`'s
-    impact window brackets it, and a witness or a replay legitimately
-    walks a fixture date. Enforcing a human's real-world deadline against
-    a fixture clock would expire live notices on a rehearsal's calendar.
-    So the sweeper reads the process clock and the fence reads the
-    database's; both are wall clocks, and a skew between them only decides
-    WHICH of the two refuses first — the notice is refused either way.
-
-    **AND THE RIDE-BACK ASK'S HOUSEKEEPING RUNS FIRST, IN ITS OWN CATCH
-    (2026-09-30; PR-135 A1; plan v3 §1.5b).** This organ is ungated, so an
-    ask no text can ever carry still ends here on every campus; first,
-    because `expire_due_notices` has no per-notice isolation and a raise
-    there must not starve it. Its report rides out under `ride_back` only
-    when non-zero, so every exact `{"expired": n}` this organ answered
-    before still reads the same.
+    Q-35 authorizes the system job to enforce that clock. Active notices
+    end served; dispatching notices end unserved with last-inch work owed.
+    Each notice has its own transaction and failure isolation. Ride-back
+    housekeeping runs first in its own catch, so neither organ starves the
+    other. The beat's injected domain time never decides a real deadline.
     """
     try:
         asks = ride_back.housekeep(conn, tenant_id=tenant_id)
     except Exception as exc:  # noqa: BLE001 — the asks, never the notices
         asks = {"errors": [{"code": "housekeeping",
                             "error": type(exc).__name__}]}
-    ended = expire_due_notices(conn, tenant_id=tenant_id,
-                               now=datetime.now(timezone.utc))
+    failures = []
+    ended = expire_due_notices(conn, tenant_id=tenant_id, errors=failures)
     # COUNT ONLY: each entry names a notice and its ending, and the record
     # already carries every one (`notice.expired`, sealed). γ-D2's
     # log-shape question is RULED and this is its answer (C3-4).
-    return {"expired": len(ended), **({"ride_back": asks} if asks else {})}
+    active = sum(item["state"] == "expired" for item in ended)
+    preactive = len(ended) - active
+    return {"expired": active,
+            **({"dispatch_expired": preactive} if preactive else {}),
+            **({"expiry_refused": len(failures)} if failures else {}),
+            **({"ride_back": asks} if asks else {})}
 
 
 # ── organ 3: dispatch ────────────────────────────────────────────────────
@@ -2031,15 +2013,21 @@ def _sweep(conn, *, tenant_id: str) -> dict:
     brought to it in the same act. The record already carries who is owed
     (`restore_reach_tasks` + the sealed `restore_reach.opened`), and the
     console's gated `/escalations` is where a witnessed seat reads them.
+    An unreadable signed audience, need trace, or suppression meaning is
+    counted by notice; no task receives a guessed person, high-need mark,
+    or obligation, and other notices on the campus still sweep.
     """
-    tasks = open_restore_reach_tasks(conn, tenant_id=tenant_id)
+    unreadable = []
+    tasks = open_restore_reach_tasks(conn, tenant_id=tenant_id,
+                                     errors=unreadable)
     # `t["refused"]` rather than `.get` since F-09: `derive_unreached` sets
     # the key on EVERY row, so a missing one is now a real defect and should
     # raise here instead of silently counting as "not refused".
     return {"opened": sum(1 for t in tasks if t.get("opened")),
             "standing": sum(1 for t in tasks
                             if not t.get("opened") and not t["refused"]),
-            "refused": sum(1 for t in tasks if t["refused"])}
+            "refused": sum(1 for t in tasks if t["refused"]),
+            **({"unreadable_notices": len(unreadable)} if unreadable else {})}
 
 
 def durable_health(dsn: str, conn):

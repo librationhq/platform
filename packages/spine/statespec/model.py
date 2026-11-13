@@ -116,6 +116,7 @@ class Notice(enum.Enum):
     WITHDRAWN = "withdrawn"  # draft-side terminal (B-4: never deadlocks the card)
     REJECTED = "rejected"  # draft-side terminal
     EXPIRED = "expired"  # honest lifecycle end → audience SERVED
+    DISPATCH_EXPIRED = "dispatch_expired"  # ended before activation; audience unserved
     NOTICE_RESOLVED = "notice_resolved"  # honest lifecycle end → audience SERVED
 
 
@@ -123,7 +124,8 @@ class Notice(enum.Enum):
 #: the quiet exits; §5.9: "an in-flight notice blocks closed_unverified").
 NOTICE_IN_FLIGHT = frozenset({Notice.APPROVED, Notice.DISPATCHING, Notice.NOTICE_ACTIVE})
 NOTICE_TERMINAL = frozenset(
-    {Notice.WITHDRAWN, Notice.REJECTED, Notice.EXPIRED, Notice.NOTICE_RESOLVED}
+    {Notice.WITHDRAWN, Notice.REJECTED, Notice.EXPIRED,
+     Notice.DISPATCH_EXPIRED, Notice.NOTICE_RESOLVED}
 )
 
 
@@ -667,6 +669,10 @@ def actions(max_audiences: int = 1, max_notices: int = 1) -> list[Action]:
                    "§5.6: notice_active → expired — the honest lifecycle end; SERVED",
                    _has(j, Notice.NOTICE_ACTIVE),
                    (lambda j: lambda s: _serve(s, j, Notice.EXPIRED))(j)))
+        add(Action(f"notice_dispatch_expired_{j}",
+                   "A53.4: dispatching → dispatch_expired; no audience served",
+                   _has(j, Notice.DISPATCHING),
+                   (lambda j: lambda s: _notice_set(s, j, Notice.DISPATCH_EXPIRED))(j)))
 
     return acts
 
@@ -866,6 +872,7 @@ REFINEMENT: dict[str, tuple[str, ...]] = {
     # draft-side withdraw in the sealed record.
     "notice_withdraw_approved_": ("notice.withdrawn",),
     "notice_reject_": ("notice.rejected",),
+    "notice_dispatch_expired_": ("notice.expired",),
     "notice_dispatch_": ("notice.dispatched",),
     "notice_resolved_": ("notice.resolved",),
     "notice_expired_": ("notice.expired",),

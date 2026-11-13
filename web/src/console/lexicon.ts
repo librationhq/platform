@@ -6,25 +6,30 @@
 // machine-voice where the drawings themselves used them; unmapped literals =
 // §11 flags."**
 //
-// **EVERY SENTENCE BELOW IS THE FOUNDER'S, VERBATIM.** Each one carries either
-// the line of `design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html`
-// it was drawn on, or the cite of the sitting that ratified it. A
+// **EVERY SEATED SENTENCE BELOW IS THE FOUNDER'S, VERBATIM.** Each seated one
+// carries the line of the locked candidate it was drawn on, the cite of the
+// sitting that ratified it, or the exact dated direct seating record. F-EX1's
+// fifth reason was seated verbatim on 2026-11-13 under A53.4; its entry carries
+// that record's SHA256. The separate notice-state label remains null. A
 // literal→sentence map is prose ABOUT sealed events shown AS the record —
 // §11-A20's own objection — so the authority for each word has to be
-// checkable, not asserted. It is: `test_console_lexicon.py` refuses a sentence
-// that carries no cite of either shape.
+// checkable, not asserted. It is: `test_console_lexicon.py` refuses an
+// uncited sentence unless its exact key is disclosed as BUILD_AUTHORED.
 //
 // **THE A35 SHEET RETURNED FULLY RULED — `A35-RAT 2026-08-14`, the fifth
 // council's sitting.** Sixteen candidates were ratified as drafted and are
 // seated below in his words; the two sentences that were already live and were
 // NOT his — the last inch's two reasons — were put to him as candidates in the
 // sheet's §4 and ratified unchanged. He struck nothing. **THE
-// `BUILD_AUTHORED` EXCEPTION SET IS THEREFORE GONE — deleted, not emptied**,
+// `BUILD_AUTHORED` EXCEPTION SET WAS THEREFORE GONE — deleted, not emptied**,
 // exactly as its own guard demanded ("an empty exception list that still
 // exists reads as 'nothing to disclose'"). The two sentences' WORDS did not
-// move; their AUTHORITY did. Nothing on this map is now this build's prose,
-// and nothing outside it is either: the fate row's build-authored fallback
-// tail died with row 12 (`CaseRoom.tsx`), so the map is the only home.
+// move; their AUTHORITY did. The fate row's build-authored fallback tail died
+// with row 12 (`CaseRoom.tsx`), so the map remains the only home. **F-EX1,
+// 2026-11-12:** one new, explicitly DRAFT reason returned BUILD_AUTHORED as a
+// nonempty disclosure. **2026-11-13:** the founder seated its exact sentence;
+// that sole exception set is deleted again, not emptied. Neither change
+// alters the historical A35-RAT sitting.
 //
 // **THE KEY IS `<axis>:<literal>`, AND THE AXIS IS LOAD-BEARING.** One word
 // lives in two registries with two different meanings: `endpoint_suppressed`
@@ -35,13 +40,14 @@
 //
 // **`null` IS NOT A GAP IN THIS FILE — IT IS THE FLAG.** The map is TOTAL
 // over every word the six registries admit (~~107~~ ~~114~~ ~~117~~ **118**
-// keys),
+// keys at the 2026-09-30 census),
 // so a word he has given
-// no sentence is present and explicitly `null`: the surface renders the
+// no sentence is present and explicitly `null`, unless a new fictional DRAFT
+// is disclosed in BUILD_AUTHORED: the `null` surface renders the
 // literal raw — the safe direction, honest-ugly rather than fluent-false —
 // and the word is on §11-A35's list for his hand. **~~Eighty-one of the 107~~
-// ~~Eighty-eight of the 114~~ ~~Ninety-one of the 117~~ Ninety-two of the 118 are
-// null.** He drew eight words and ratified eighteen more, and the eighteen are
+// ~~Eighty-eight of the 114~~ ~~Ninety-one of the 117~~ ninety-two of those
+// 118 were null.** He drew eight words and ratified eighteen more, and the eighteen are
 // the ones an operator meets first.
 //
 // **THE COUNTS IN THIS HEADER WENT STALE AND NOBODY SAW — RE-COUNTED
@@ -63,8 +69,14 @@
 // 2026-09-30: 0128, the ride-back ask, minted ONE word (92 → 93) —
 // `verification.negative`, a reporter's No (his rulings 134 and 135) — and
 // it is `null`: he has drawn and ratified no sentence for it (a console
-// headline for it is drafted for his seating, not wired). The map now
-// counts 118 keys · 26 with a sentence · 92 `null`.**
+// headline for it is drafted for his seating, not wired). At that
+// 2026-09-30 count, the map held 118 keys · 26 with a sentence · 92 `null`.**
+// **F-EX1 FACTUAL CENSUS,
+// 2026-11-12:** 122 keys · 26 seated sentences · one disclosed DRAFT reason
+// · 95 `null`. The new dispatch-expired notice state is one of the `null`
+// keys; the fifth reason's final operator sentence was unseated then.
+// **2026-11-13 SEATING:** 122 keys · 27 seated sentences · 95 `null`; no
+// current BUILD_AUTHORED exception. The notice-state label remains unseated.
 //
 // **~~"every word the four built slots can actually render now speaks in his
 // voice"~~ — RETIRED 2026-08-21 (the re-door's c9f0232 F4). It was false when
@@ -74,8 +86,10 @@
 // sentence, 81 `null`~~ ~~114 keys, 26 with a sentence, 88 `null`~~ at
 // 2026-08-29, **117 keys, 26 with a sentence, 91 `null`** at 2026-09-29:
 //
-//   · SPEAK IN HIS VOICE, COMPLETELY — `notice_state` (9 of 9) and the
-//     restore-reach `reason` axis (3 of 3). Those two slots are total.
+//   · AT THE 2026-09-29 COUNT, SPEAK IN HIS VOICE COMPLETELY — `notice_state`
+//     (9 of 9) and the restore-reach `reason` axis (3 of 3). F-EX1 added a
+//     `null` notice state and one disclosed DRAFT reason on 2026-11-12. Only
+//     the reason was seated on 2026-11-13; the notice-state label stays null.
 //   · SPEAK IN PART — `channel` 3 of 5 (`in_app` and `push` are null),
 //     `delivery` 2 of 8, `event` 9 of ~~82~~ ~~89~~ ~~92~~ **93**. The ledger
 //     headline is the slot
@@ -90,11 +104,13 @@
 //
 // What IS true, and is the sentence that should have been written: every word
 // on this map either speaks in his voice or is EXPLICITLY `null` and on his
-// sheet — no slot composes, and no word reaches a surface unasked. The
-// eighty-one that remain have no surface yet, and this build still refuses to
-// invent one of them. **The
-// newest of them is C5-7's `quarantine.readmitted` (0102), and it is the map
-// working as designed: a migration minted a word this morning and the guard
+// sheet — no slot composes, and no word reaches a surface unasked. F-EX1
+// added one disclosed DRAFT operator reason as the third case on 2026-11-12;
+// its 2026-11-13 seating retires that exception. The
+// eighty-one that remained at the older 4d41ebc count had no surface yet,
+// and that build refused to invent one of them. **The newest at that count
+// was C5-7's `quarantine.readmitted` (0102), and it was the map working as
+// designed: a migration minted a word that morning and the guard
 // made the entry mandatory before any surface could render it bare.**
 //
 // **WHAT IS NOT HERE, AND WHY.** Three words are DELIBERATELY RAW — the
@@ -136,12 +152,13 @@
 // voice, and only `Ledger.tsx`'s refusal made it mono), the notice kicker,
 // the fate rows, and the last inch's `why`.
 
-/** `<axis>:<literal>` → the founder's sentence, or `null` where he has given
- *  none. TOTAL over the six registries minus the FIVE raw words — the three
+/** `<axis>:<literal>` → the founder's sentence, an explicitly disclosed
+ *  fictional DRAFT, or `null` where he has given none. TOTAL over the six
+ *  registries minus the FIVE raw words — the three
  *  the drawings keep raw and the two he ruled raw as an axis;
  *  `test_console_lexicon.py` re-derives the domain from the migrations and
- *  goes RED on a word that gained a sentence he never gave it, a word that
- *  lost one, and a word the schema added with no entry at all. */
+ *  goes RED on a word with an undisclosed sentence, a word that lost its
+ *  entry, and a word the schema added with no entry at all. */
 export const LEXICON: Record<string, string | null> = {
   // ── EVENT LITERALS · `spine.event_literals` (~~82 words, 0002+0076+0079+
   //    0084+0094+0095+0102~~ ~~89 words, those seven plus 0114+0120+0122+
@@ -340,6 +357,9 @@ export const LEXICON: Record<string, string | null> = {
   'notice_state:approved': 'signed, not yet sent', // A35-RAT 2026-08-14
   // Avoids "sent" for the same reason his own delivery panel does.
   'notice_state:dispatching': 'going out now', // A35-RAT 2026-08-14
+  // F-EX1's dispatch ending has no seated operator sentence. Keep the word
+  // on A35's unmapped list; do not borrow the active-expiry wording here.
+  'notice_state:dispatch_expired': null,
   'notice_state:draft': 'drafted, unsigned', // A35-RAT 2026-08-14
   // THE PAIR THAT CARRIES HIS LEDGER DISCRIMINATION ONTO THE KICKER, and
   // the kicker is where an operator meets it FIRST, before any ledger entry
@@ -397,8 +417,9 @@ export const LEXICON: Record<string, string | null> = {
   'channel:voice': 'voice', // L393
 
   // ── RESTORE-REACH REASON · `spine.restore_reach_tasks.reason` (0091,
-  //    WIDENED by 0094 to three) → the last inch's `why`. HE DREW NONE — the
-  //    escalations surface is undrawn (§11-A26) — AND HE RATIFIED ALL THREE.
+  //    WIDENED by 0094 to three, 0130 to four, and provisional0136 to five) → the last
+  //    inch's `why`. HE DREW NONE — the escalations surface is undrawn
+  //    (§11-A26) — AND HE RATIFIED THE FIRST THREE.
   // THE LOUDEST ROW ON THE SHEET, ANSWERED. This renders bare on a live
   // safety surface until it lands: 0091's CHECK admitted two reasons and
   // `Escalations.tsx` answered two; 0094 widened it to three for the
@@ -428,9 +449,11 @@ export const LEXICON: Record<string, string | null> = {
   // message reached them, and the machine will not try again — the last inch
   // is a human’s to walk.
   'reason:outcome_unknown': null,
+  'reason:dispatch_expired': 'The notice expired before dispatch finished. The record does not confirm reach for this person. A human must check the last inch.',
+    // A53.4-SEATED 2026-11-13; founder record SHA256 0dc5c41d8deddd0a1d7be4e5ca69ec0b06fcf8b96fe4af85c8cff8e6a9bbd8f7
 }
 
-/** The founder's sentence for a wire word, or `null` when he drew none.
+/** A seated sentence, a disclosed DRAFT, or `null` for an unseated word.
  *
  *  `null` is the caller's instruction to render the literal RAW — never a
  *  cue to compose prose at the call site, which is how a lexicon grows a

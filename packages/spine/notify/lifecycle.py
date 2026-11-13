@@ -26,6 +26,12 @@ notice_active → expired when the human-set clock passes — actor
 `system_job`, the reason citing the expiry it enforces. The clock was a
 human's act; the sweeper only makes it arrive on time.
 
+**A53.4 ADDS AN EARLIER CLOCK END.** A due `dispatching` notice moves to
+`dispatch_expired`: the signed audience is still unserved, even if a row
+already in `sending` later brings back provider truth. The same
+`notice.expired` literal carries the original clock and explicit from/to
+states, so the end does not claim the served meaning of active expiry.
+
 **~~NOT DONE HERE, SAID PLAINLY:~~ DONE HERE SINCE 2026-08-30 (THE LAST
 MILE), old words kept:** ~~the statespec's `_serve` also marks the AUDIENCE
 served (`spine.audiences.status` carries that vocabulary); these acts do not
@@ -105,6 +111,7 @@ forbids, created by the ending itself.
 from __future__ import annotations
 
 import json
+import logging
 
 from packages.spine.notify.locking import lock_notice_parent
 from packages.spine.reasons import has_visible_character
@@ -127,6 +134,8 @@ _ACTS = {
     "resolve": ("notice.resolved", ("notice_active",), "notice_resolved",
                 True, False),
     "expire": ("notice.expired", ("notice_active",), "expired", True, False),
+    "dispatch_expire": ("notice.expired", ("dispatching",),
+                        "dispatch_expired", True, False),
     "withdraw": ("notice.withdrawn", ("draft", "pending_approval"),
                  "withdrawn", False, False),
     # D-081 (founder, 2026-08-14): **WIDEN REFUSE TO MATCH SIGN.** Reject left
@@ -163,6 +172,7 @@ _ACTS = {
 #: (`withdrawn`, `rejected`) are deliberately absent — §5.9 B-4: they
 #: terminate the DRAFT, never the audience obligation.
 _SERVES = frozenset({"notice_resolved", "expired"})
+_LOG = logging.getLogger(__name__)
 
 
 def complete_protect(cur, *, tenant_id: str, card_id) -> bool:
@@ -216,7 +226,7 @@ def complete_protect(cur, *, tenant_id: str, card_id) -> bool:
 
 def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                 reason: str, act: str,
-                actor_type: str = "human") -> dict:
+                actor_type: str = "human", require_due: bool = False) -> dict:
     literal, from_states, to_state, rows_may_exist, supersedes_approval = \
         _ACTS[act]
     if not has_visible_character(actor_ref):
@@ -241,11 +251,13 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                 "UPDATE spine.notices SET state = %s "
                 "WHERE tenant_id = %s AND notice_id = %s "
                 "AND state = ANY(%s) "
-                "RETURNING card_id, approval_id",
+                + ("AND expiry IS NOT NULL AND expiry <= clock_timestamp() "
+                   if require_due else "")
+                + "RETURNING card_id, approval_id, expiry",
                 (to_state, tenant_id, notice_id, list(from_states)))
             row = cur.fetchone()
             if row is None:
-                cur.execute("SELECT state FROM spine.notices WHERE "
+                cur.execute("SELECT state, expiry FROM spine.notices WHERE "
                             "tenant_id = %s AND notice_id = %s",
                             (tenant_id, notice_id))
                 got = cur.fetchone()
@@ -258,12 +270,15 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                     # refusal, which stays a ValueError.
                     raise LookupError(
                         f"no notice {notice_id!r} is readable in this tenant")
+                if require_due and got[0] in from_states:
+                    raise ValueError(
+                        f"notice {notice_id!r} has no due expiry at the database clock")
                 raise ValueError(
                     f"notice {notice_id!r} cannot be {act}d: it is "
                     f"{got[0]!r} and {act} moves only "
                     f"from {'/'.join(from_states)} — the statespec's own "
                     "edge, not a preference")
-            card_id, prior_approval_id = row[0], row[1]
+            card_id, prior_approval_id, original_expiry = row
             if supersedes_approval:
                 # SUPERSEDE THE SEALED APPROVAL (founder ruling 2026-08-12):
                 # clear approval_id on the now-terminal row so it no longer
@@ -387,6 +402,11 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                 "held_rows_withdrawn": withdrawn,
                 "_actor": {"type": actor_type, "ref": actor_ref.strip()},
             }
+            if require_due:
+                payload.update({"from_state": from_states[0],
+                                "to_state": to_state,
+                                "expiry": original_expiry.isoformat(),
+                                "served": to_state in _SERVES})
             if supersedes_approval:
                 # THE WITHDRAWAL POINTS BACK (founder ruling 2026-08-12): the
                 # record reads "approved (via this approval_id), then withdrawn
@@ -463,40 +483,52 @@ def withdraw_from_approved_notice(conn, *, tenant_id: str, notice_id: str,
                        act="withdraw_approved")
 
 
-def expire_due_notices(conn, *, tenant_id: str, now) -> list[dict]:
-    """Q-35, ruled 2026-08-08: a SWEEPER MAY expire a notice on the clock
-    a human already set. The expiry timestamp is itself a named human's
-    act (set at dispatch, §5.6's triad); a sweeper moving
-    notice_active → expired when that clock passes is the human's own
-    decision arriving on time, and a notice that stays "active" past its
-    own printed expiry is its own small dishonesty (the D6 door's Q-35
-    wire half: an un-swept notice's held rows would otherwise still drive
-    at the next release).
+def expire_due_notices(conn, *, tenant_id: str, now=None,
+                       errors: list[dict] | None = None) -> list[dict]:
+    """End due notices under the DB clock, per notice.
 
-    The actor is the SYSTEM JOB — ratified vocabulary (0002:
-    'human','ai_run','system_job'), never a fifth word — and the reason
-    CITES the human-set expiry it enforces, so the seal says whose clock
-    this was. Each expiry is the SAME ending act as a hand expiry
-    (`expire_notice`'s machinery): the held rows end with the notice.
+    An active notice ends served; a dispatching notice ends unserved. The
+    tenant-scoped parent lock and CAS decide at `expiry <= clock_timestamp()`.
+    `now` is retained for old callers but has no authority over that clock.
+    Each failure is logged and appended to `errors` when supplied, so a bad
+    notice cannot starve later ones or read as an unqualified clean sweep.
     """
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            "SELECT notice_id, expiry FROM spine.notices "
-            "WHERE tenant_id = %s AND state = 'notice_active' "
-            "  AND expiry IS NOT NULL AND expiry < %s "
-            "ORDER BY expiry",
-            (tenant_id, now))
+            "SELECT notice_id, state FROM spine.notices "
+            "WHERE tenant_id = %s "
+            "  AND state IN ('notice_active','dispatching') "
+            "  AND expiry IS NOT NULL AND expiry <= clock_timestamp() "
+            "ORDER BY expiry, notice_id", (tenant_id,))
         due = cur.fetchall()
     expired = []
-    for notice_id, expiry in due:
-        expired.append(_end_notice(
-            conn, tenant_id=tenant_id, notice_id=str(notice_id),
-            actor_ref="notify.expiry_sweeper",
-            reason=(f"the notice's own expiry {expiry.isoformat()} passed "
-                    "— a human set this clock at dispatch and the sweeper "
-                    "enforces it"),
-            act="expire", actor_type="system_job"))
+    for notice_id, state in due:
+        try:
+            expired.append(_end_notice(
+                conn, tenant_id=tenant_id, notice_id=str(notice_id),
+                actor_ref="notify.expiry_sweeper",
+                reason="the notice's signed expiry reached the database clock",
+                act="dispatch_expire" if state == "dispatching" else "expire",
+                actor_type="system_job", require_due=True))
+        except Exception as exc:
+            # A second sweeper may have read the same due row before this
+            # one's parent lock was acquired. Once the winner commits, the
+            # losing CAS sees a terminal. That is an idempotent race, not a
+            # malformed notice or an operator refusal.
+            if isinstance(exc, ValueError):
+                with conn.cursor() as cur:
+                    cur.execute("SELECT state FROM spine.notices WHERE "
+                                "tenant_id = %s AND notice_id = %s",
+                                (tenant_id, notice_id))
+                    latest = cur.fetchone()
+                if latest and latest[0] in ("expired", "dispatch_expired"):
+                    continue
+            # A malformed notice cannot starve the rest of this campus.
+            _LOG.exception("expiry refused notice %s; continuing", notice_id)
+            if errors is not None:
+                errors.append({"notice_id": str(notice_id),
+                               "code": type(exc).__name__})
     return expired
 
 
