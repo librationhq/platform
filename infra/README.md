@@ -172,7 +172,9 @@ this note grants no deploy or real-data cutover permission.
 Before an authorized release act, the host needs:
 
 - **Matching release artifacts:** readable `infra/migrate.sh`, its sibling
-  `infra/migrate.py`, and the complete `db/migrations/*.sql` corpus from the
+  `infra/migrate.py`, `db/__init__.py`, `db/bootstrap.py`, its canonical
+  `db/bootstrap/pre0046_ri_always_v1.sql`, and the complete
+  `db/migrations/*.sql` corpus from the
   same reviewed release. Preserve that directory layout, or point
   `MIGRATIONS_DIR` at that release's corpus. The helper captures the files
   before connecting and refuses an empty corpus, invalid names, duplicate or
@@ -209,3 +211,19 @@ can already be committed when a later one fails. Derive counts from the
 release corpus and verified ledger, never from the historical runbook numbers
 quoted above. This documentation review does not verify a real release host,
 owner-role permissions, or RDS operation.
+
+F-B1 bootstrap provenance: pending0046 runs one separately identified bridge
+under the existing release lock before the original migration bytes. It requires
+an actual PostgreSQL superuser to enable internal constraint triggers; table
+ownership/managed-database owner status alone is insufficient, and the runner
+never grants elevation. A checked notice is not commit evidence. Only the
+post-COMMIT BOOTSTRAP_COMMITTED receipt records an acknowledged operation;
+missing acknowledgement requires a fresh exact-prefix/state reread, not an
+inferred rollback. A verified prefix already at0046 or later never replays or
+backfills that historical receipt. Prefix45 retry may honestly record zero new
+targets. Original45 ledger content is checked separately across0046, and pending
+0047 refuses a broader unproved backlog. Bridge-local path/UTC/date settings
+restore at commit; current database name is observed. This finite comparison
+is not full upgraded equivalence, restore evidence or a production act. The
+release remains gated and has no Python wall-clock timeout; existing fixture
+120s and apply-harness60s child bounds are separate contracts.

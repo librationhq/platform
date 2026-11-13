@@ -1081,8 +1081,9 @@ fictional campus's on-call roster over the adapter's declared wire; an
 attempt and its outcome, never proof that a human was told, ruling 302.
 Card-scoped beside the page's card; system-scoped, payload `scope`, for
 a fold-quarantine page)* · **manual_fallback_recorded**
-*(Provenance: the substitute founder settled this under A41,
-provisionally; the founder may overrule it at any time.
+*(Provenance: PG-2's fictional software behavior is the build owner's
+engineering choice under A56/ruling 327 and A64/ruling 374; no
+substitute-founder settlement is claimed.
 Minted by PG-2's migration: a HUMAN act, by the witnessed seat that
 records the outcome of the campus's own manual path after the page
 remained unacknowledged; a person's claim about an act outside the system,

@@ -42,15 +42,21 @@ from pydantic import BaseModel, ConfigDict
 
 from packages.spine.tenancy import assert_session_tenant
 
-# THE OPEN PAGES, STALE FIRST. `stale_sealed_at IS NULL` sorts false-first,
+# THE OPEN PAGES, STALE FIRST. DRAFT fixed clock: a backup past its stored
+# deadline already owes the human path, even before a worker beat.
+# `stale_sealed_at IS NULL` sorts false-first,
 # so the pages whose OWN clock already ran out unanswered lead; then the
 # oldest-sent, then `page_id` as the stable final tiebreak (the escalations
 # read's own discipline: two reads render one order).
 _PAGES = """
 SELECT p.page_id, p.subject_kind, p.subject_id, p.card_id, p.contact_ref,
        p.channel, p.sent_at, p.ack_deadline, p.stale_sealed_at,
-       CASE WHEN d.phase = 'manual_required' AND f.page_id IS NULL
-            THEN d.manual_required_at END AS manual_required_at
+       CASE WHEN f.page_id IS NULL AND
+                 (d.phase = 'manual_required' OR
+                  (d.phase = 'backup' AND
+                   d.backup_deadline <= clock_timestamp()))
+            THEN COALESCE(d.manual_required_at, d.backup_deadline)
+       END AS manual_required_at
 FROM spine.pages p
 LEFT JOIN spine.page_deliveries d ON d.tenant_id = p.tenant_id
   AND d.page_id = p.page_id
@@ -123,9 +129,9 @@ class DispatchPage(BaseModel):
     #: Set once by the sweep's stale arm when the ack clock ran out
     #: unanswered — the surface's amber is gated on exactly this mark.
     stale_sealed_at: datetime | None
-    #: PG-2's still-owed manual path, only while the page is unanswered and
-    #: no witnessed manual-path record exists. A completed record clears
-    #: this obligation but does not acknowledge the page.
+    #: PG-2's still-owed manual path, also read from a passed backup
+    #: deadline before the next worker beat. A completed manual record
+    #: clears this obligation but does not acknowledge the page.
     manual_required_at: datetime | None
 
 

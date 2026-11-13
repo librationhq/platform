@@ -62,6 +62,8 @@ import sys
 import time
 
 ROOT = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT.parent))
+from db import bootstrap  # one captured closed boundary, also used by release/fixtures
 MIGRATIONS = sorted((ROOT / "migrations").glob("*.sql"))
 #: schema-qualified (slice-4 door O-4): a same-named table in another schema
 #: can never ride the exemption.
@@ -175,17 +177,20 @@ def run(*args: str, stdin: bytes | None = None, check: bool = True,
         raise SystemExit(f"✗ step timed out after {timeout}s: {' '.join(args[:4])}…")
 
 
-def psql(sql: str, *, expect_fail: bool = False, tenant: str | None = None,
-         user: str = "postgres", named: str | None = None) -> str:
+def psql(sql: str | bytes, *, expect_fail: bool = False, tenant: str | None = None,
+         user: str = "postgres", named: str | None = None,
+         bridge: bootstrap.Bridge | None = None) -> str:
     """Run SQL in the scratch container. `named` (door N-2): on an expected
     refusal, the refusing constraint/mechanism's NAME must appear in stderr —
     a probe that is refused for a different reason than it claims is an empty
     witness (the F-1 lesson, made structural)."""
+    if isinstance(sql, str):
+        sql = sql.encode('UTF8')
     if tenant:
-        sql = f"SET app.tenant_id = '{tenant}';\n" + sql
+        sql = f"SET app.tenant_id = '{tenant}';\n".encode() + sql
     p = run("docker", "exec", "-i", CONTAINER, "psql", "-U", user,
             "-d", "spine", "-v", "ON_ERROR_STOP=1", "-qtA", "-f", "-",
-            stdin=sql.encode(), check=False)
+            stdin=sql, check=False)
     ok = p.returncode == 0
     err = p.stderr.decode()
     if expect_fail and ok:
@@ -196,6 +201,8 @@ def psql(sql: str, *, expect_fail: bool = False, tenant: str | None = None,
         raise SystemExit(
             f"✗ EMPTY WITNESS: refusal came from something other than "
             f"'{named}' (as {user}):\n{err[:300]}")
+    if bridge is not None and ok:
+        print(bridge.checked_notice(err))
     return p.stdout.decode().strip()
 
 
@@ -546,7 +553,31 @@ def probe_page_escalation_word():
           "positive is W23 (test_page_delivery).")
 
 
+def probe_0135_ri_rechecks():
+    """Actual new FK hardening and named replica refusal in both schemas."""
+    for schema in ('spine', 'intake_meta'):
+        setup = f"""BEGIN;
+CREATE TABLE {schema}.bootstrap_ri_probe (
+ tenant_id uuid NOT NULL, card_id uuid NOT NULL,
+ CONSTRAINT bootstrap_ri_probe_binding FOREIGN KEY(tenant_id,card_id)
+ REFERENCES spine.cards(tenant_id,card_id));
+INSERT INTO spine.tenants(tenant_id,slug,display_name,synthetic)
+ VALUES('00000000-0000-4000-8000-00000000f701','bootstrap-ri-probe','Fictional RI Probe',true);
+INSERT INTO spine.cards(tenant_id,card_id) VALUES
+ ('{TENANT}','00000000-0000-4000-8000-00000000f702'),
+ ('00000000-0000-4000-8000-00000000f701','00000000-0000-4000-8000-00000000f703');
+SET LOCAL session_replication_role=replica;
+INSERT INTO {schema}.bootstrap_ri_probe VALUES('{TENANT}','00000000-0000-4000-8000-00000000f702');
+"""
+        states = psql(setup + f"SELECT count(*)=2 AND bool_and(tgenabled='A') FROM pg_catalog.pg_trigger WHERE tgrelid='{schema}.bootstrap_ri_probe'::regclass AND tgisinternal; ROLLBACK;")
+        assert states == 't', f'0135: {schema} new FK not actually ALWAYS'
+        psql(setup + f"INSERT INTO {schema}.bootstrap_ri_probe VALUES('{TENANT}','00000000-0000-4000-8000-00000000f703'); ROLLBACK;",
+             expect_fail=True, named='bootstrap_ri_probe_binding')
+    print('•0135: both tenant schemas admit lawful rows and refuse cross-tenant FK writes under replica.')
+
+
 def main() -> int:
+    captured = bootstrap.capture(MIGRATIONS, ledger_mode='reconciled')
     # ── the Docker protocol (Live rule 2026-07-18), every step bounded ──────
     if run("docker", "info", check=False, timeout=30).returncode != 0:
         print("db-apply: ✗ docker daemon unavailable — the LIVE apply did not run.")
@@ -594,10 +625,22 @@ def main() -> int:
             return 1
 
         # 1 · apply in order + 2 · reconcile shas
-        for m in MIGRATIONS:
-            psql(m.read_text())
-            sha = hashlib.sha256(m.read_bytes()).hexdigest()
-            version = m.name.split("_")[0]
+        prior45 = None
+        for m in captured.migrations:
+            if m.version == '0046' and captured.bridge is not None:
+                bridge = captured.bridge
+                print(f'• bootstrap captured {bridge.identity} sql_sha={bridge.sha}')
+                output = psql(bridge.source, bridge=bridge)
+                receipt = bridge.committed_receipt(output)
+                prior45 = receipt['prior45_sha']
+                print(output)
+            if m.version == '0047':
+                psql(bootstrap.PRE47)
+            psql(m.source)
+            sha = m.sha
+            version = m.version
+            if version == '0046' and prior45 is not None:
+                psql(bootstrap.ledger_guard(prior45))
             psql("SET app.tenant_id = '';"  # globals need no tenant; explicit
                  f"UPDATE spine.schema_migrations SET file_sha256='{sha}' "
                  f"WHERE version='{version}';")
@@ -2970,6 +3013,7 @@ def main() -> int:
         probe_0127_governed_handoff()
         probe_page_delivery_word()  # PG-1: card_scope's newest widening
         probe_page_escalation_word()  # PG-2: card_scope and backup clock
+        probe_0135_ri_rechecks()
 
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0

@@ -1,4 +1,4 @@
--- 0135_nobody_answers_the_backup_then_the_manual_path.sql — PG-2: when nobody
+-- 0136_nobody_answers_the_backup_then_the_manual_path.sql — PG-2: when nobody
 -- answers a page by its deadline, the roster's named backup is paged over the
 -- same SMS seam, and when no backup is named, or the backup does not answer
 -- by its own deadline, the campus's manual path is asked for and a witnessed
@@ -20,10 +20,11 @@
 -- the two values. 0134's paragraph on what it does not create named this
 -- phase machine as PG-2's; this migration creates it, by CREATE TABLE.
 --
--- THE WORD, AND WHO RATIFIED IT: page.manual_fallback_recorded enters §5.7's
--- closed table by this versioned schema act. Provenance: the substitute
--- founder settled this under A41, provisionally; the founder may overrule it
--- at any time. It is a HUMAN act: the actor is the witnessed seat that
+-- THE WORD, AND ITS PROVENANCE: page.manual_fallback_recorded enters §5.7's
+-- closed table by this versioned schema act. PG-2's fictional software
+-- behavior is the build owner's engineering choice under A56/ruling 327
+-- and A64/ruling 374; no substitute-founder settlement is claimed.
+-- It is a HUMAN act: the actor is the witnessed seat that
 -- records it, never a body field. The mirrors travel in this change:
 -- statespec's CLOSED_LITERALS, ARCHITECTURE §5.7's page cell and card-free
 -- list, the fold's HUMAN_ACT_LITERALS, the console lexicon (a null entry: no
@@ -51,8 +52,9 @@ BEGIN;
 INSERT INTO spine.event_literals (literal, namespace, added_version, note)
 VALUES
   ('page.manual_fallback_recorded', 'page', 'v1-page-escalation',
-   'Provenance: the substitute founder settled this under A41, '
-   'provisionally; the founder may overrule it at any time. '
+   'Provenance: PG-2''s fictional software behavior is the build owner''s '
+   'engineering choice under A56/ruling 327 and A64/ruling 374; '
+   'no substitute-founder settlement is claimed. '
    'A human act: a witnessed seat records the outcome of the campus''s own '
    'manual path after the page remained unacknowledged. A person''s claim '
    'about an act outside the system, never proof that the wire reached '
@@ -261,6 +263,6 @@ CREATE POLICY tenant_isolation ON spine.page_manual_fallbacks
     WITH CHECK (tenant_id = spine.current_tenant());
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
-VALUES ('0135', '(computed by the apply harness at apply time)');
+VALUES ('0136', '(computed by the apply harness at apply time)');
 
 COMMIT;

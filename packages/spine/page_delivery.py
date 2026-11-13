@@ -317,7 +317,8 @@ def _escalate_one(cur, tenant_id, page_id):
 
 def expire_backups(conn, *, tenant_id: str, out=None) -> dict:
     """A backup whose deadline passed unanswered moves to
-    `manual_required`, each page in its own transaction."""
+    `manual_required`, stamped at the stored deadline, each page in its
+    own transaction."""
     out = _counts() if out is None else out
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -326,7 +327,8 @@ def expire_backups(conn, *, tenant_id: str, out=None) -> dict:
             "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
             "  AND p.page_id = d.page_id "
             "WHERE d.tenant_id = %s AND p.tenant_id = %s "
-            "  AND d.phase = 'backup' AND d.backup_deadline < now() "
+            "  AND d.phase = 'backup' "
+            "  AND d.backup_deadline <= clock_timestamp() "
             "  AND p.acked_at IS NULL "
             "ORDER BY d.backup_deadline, d.page_id", (tenant_id, tenant_id))
         due = [r[0] for r in cur.fetchall()]
@@ -338,10 +340,12 @@ def expire_backups(conn, *, tenant_id: str, out=None) -> dict:
                     continue
                 cur.execute(
                     "UPDATE spine.page_deliveries d "
-                    "SET phase = 'manual_required', manual_required_at = now() "
+                    "SET phase = 'manual_required', "
+                    "manual_required_at = d.backup_deadline "
                     "FROM spine.pages p "
                     "WHERE d.tenant_id = %s AND d.page_id = %s "
-                    "  AND d.phase = 'backup' AND d.backup_deadline < now() "
+                    "  AND d.phase = 'backup' "
+                    "  AND d.backup_deadline <= clock_timestamp() "
                     "  AND p.tenant_id = %s AND p.page_id = d.page_id "
                     "  AND p.acked_at IS NULL RETURNING d.page_id",
                     (tenant_id, page_id, tenant_id))
@@ -359,7 +363,8 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
                            reached_ref: str | None = None) -> None:
     """`page.manual_fallback_recorded`: a witnessed seat records the outcome
     of the campus's own manual path, once, for a page in
-    `manual_required` that nobody acknowledged. A HUMAN act: the actor is
+    `manual_required` or past its stored backup deadline that nobody
+    acknowledged. A HUMAN act: the actor is
     the caller's witnessed handle, never a body field.
 
     Every refusal writes nothing. It raises:
@@ -368,7 +373,7 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
     - the tenancy guard's `ValueError` when this session's tenant is
       unreadable, unset, or not `tenant_id`;
     - `ManualFallbackRefused` (a `ValueError`) when the page has no
-      escalation row, is not in `manual_required`, is answered, or already
+      escalation row, is not yet manual-due, is answered, or already
       has a record. The one-record key decides the last, at the INSERT,
       so a record that committed while this call waited on the page's row
       lock is refused here too, never let out as a key error;
@@ -401,16 +406,33 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
             raise ManualFallbackRefused(
                 "this page is not waiting for a manual-path record")
         cur.execute(
-            "SELECT d.phase, p.acked_at IS NULL, p.card_id "
+            "SELECT d.phase, p.acked_at IS NULL, p.card_id, "
+            "       d.backup_deadline <= clock_timestamp() "
             "FROM spine.page_deliveries d "
             "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
             "  AND p.page_id = d.page_id "
             "WHERE d.tenant_id = %s AND p.tenant_id = %s AND d.page_id = %s "
             "FOR UPDATE OF d, p", (tenant_id, tenant_id, page_id))
         row = cur.fetchone()
-        if row is None or row[0] != "manual_required" or not row[1]:
+        overdue_backup = bool(row is not None and row[0] == "backup" and row[3])
+        if (row is None or not row[1] or
+                (row[0] != "manual_required" and not overdue_backup)):
             raise ManualFallbackRefused(
                 "this page is not waiting for a manual-path record")
+        if overdue_backup:
+            # DRAFT fixed clock: the human act may arrive before a worker
+            # beat. Under the page-first lock, advance the owed phase in
+            # this transaction and preserve its original deadline.
+            cur.execute(
+                "UPDATE spine.page_deliveries SET phase = 'manual_required', "
+                "manual_required_at = backup_deadline "
+                "WHERE tenant_id = %s AND page_id = %s "
+                "  AND phase = 'backup' "
+                "  AND backup_deadline <= clock_timestamp() "
+                "RETURNING page_id", (tenant_id, page_id))
+            if cur.fetchone() is None:
+                raise ManualFallbackRefused(
+                    "this page is not waiting for a manual-path record")
         card_id = row[2]
         # The key, not a read, decides "already recorded".
         cur.execute(

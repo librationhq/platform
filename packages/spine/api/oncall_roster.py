@@ -33,8 +33,9 @@ which from PG-2 also pages the backup row this route writes when nobody
 answers the primary).
 
 THE MANUAL PATH (PG-2): a second router, `/api/console/pages`. `GET
-/manual-required` lists this campus's unanswered pages in phase
-`manual_required` that have no record yet, with an operator prompt, and
+/manual-required` lists this campus's unanswered pages whose manual
+path is due (including an expired backup before a worker beat) and has
+no record yet, with an operator prompt, and
 per page only its id, subject kind, two times and the stale seal's
 cascade. `POST /{page_id}/manual-fallback` records the outcome of the
 campus's own manual path once, as the witnessed seat
@@ -227,17 +228,24 @@ def manual_required(operator: WitnessedOperator = Depends(require_operator)):
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn, conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        # DRAFT fixed clock: a missed worker beat cannot hide an already
+        # owed human path; the stored backup deadline is its due time.
         cur.execute(
             "SELECT d.page_id::text, p.subject_kind, d.escalated_at, "
-            "       d.manual_required_at, d.sealed_cascade "
+            "       COALESCE(d.manual_required_at, d.backup_deadline), "
+            "       d.sealed_cascade "
             "FROM spine.page_deliveries d "
             "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
             "  AND p.page_id = d.page_id "
             "WHERE d.tenant_id = %s AND p.tenant_id = %s "
-            "  AND d.phase = 'manual_required' AND p.acked_at IS NULL "
+            "  AND (d.phase = 'manual_required' OR "
+            "       (d.phase = 'backup' "
+            "        AND d.backup_deadline <= clock_timestamp())) "
+            "  AND p.acked_at IS NULL "
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_manual_fallbacks f "
             "    WHERE f.tenant_id = %s AND f.page_id = d.page_id) "
-            "ORDER BY d.manual_required_at, d.page_id",
+            "ORDER BY COALESCE(d.manual_required_at, d.backup_deadline), "
+            "d.page_id",
             (tenant_id, tenant_id, tenant_id))
         pages = [{"page_id": page_id, "subject_kind": kind,
                   "escalated_at": escalated.isoformat(),

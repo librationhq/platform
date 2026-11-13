@@ -1056,7 +1056,7 @@ if __name__ == "__main__":
 # W16-W25: at the primary's deadline the roster's named backup is paged over
 # the same fake wire; when no backup is named, or the backup's deadline
 # passes, the manual path is asked for and a witnessed seat records it.
-from datetime import timedelta  # noqa: E402
+from datetime import datetime, timedelta  # noqa: E402
 
 from packages.spine.api.console_api import _FLAT_MISS_PAGE  # noqa: E402
 from packages.spine.api import oncall_roster  # noqa: E402
@@ -1686,8 +1686,12 @@ class Escalation(unittest.TestCase):
                         "WHERE literal = %s", (WORD,))
             [(namespace, note)] = cur.fetchall()
         self.assertEqual(namespace, "page")
-        self.assertIn("substitute founder", note)
-        self.assertIn("A41", note)
+        self.assertIn("build owner's engineering choice", note)
+        self.assertIn("A56/ruling 327", note)
+        self.assertIn("A64/ruling 374", note)
+        self.assertIn("no substitute-founder settlement is claimed", note)
+        self.assertNotIn("A41", note)
+        self.assertNotIn("the substitute founder settled", note)
         self.assertNotIn("founder RATIFIED", note)
         self.assertIn(WORD, model.CLOSED_LITERALS)
         # A staging of the word that names no human is quarantined, not
@@ -2917,6 +2921,203 @@ class Escalation(unittest.TestCase):
         self.assertEqual(wire.sent, [])
         self.assertEqual(self._tries(page, "primary"), [])
         self.assertEqual(self._escalation(page)[0][2], "backup")
+
+    def test_w40_MISSED_BEAT_shows_and_records_manual_due_at_its_deadline(self):
+        self._roster(WITH_BACKUP)
+        page, _ = self._overdue()
+        self.assertEqual(self._beat(None)["escalated"], 1)
+        self._backdate_backup(page)
+        [(_, _, phase, _, deadline, manual_at, _, _)] = self._escalation(page)
+        self.assertEqual((phase, manual_at), ("backup", None),
+                         "the test must read an overdue row before any beat")
+        dispatch_at = self._dispatch_manual_at(page)
+        self.assertIsNotNone(dispatch_at)
+        self.assertEqual(datetime.fromisoformat(dispatch_at), deadline)
+        listing = self.client.get(MANUAL)
+        self.assertEqual(listing.status_code, 200, listing.text)
+        [owed] = [p for p in listing.json()["pages"] if p["page_id"] == page]
+        listed_at = owed["manual_required_at"]
+        self.assertIsNotNone(listed_at)
+        self.assertEqual(datetime.fromisoformat(listed_at), deadline)
+        self.assertEqual(self._records(page), [])
+
+        recorded = self.client.post(_fallback(page),
+                                    json={"outcome": "attempted"})
+        self.assertEqual(recorded.status_code, 200, recorded.text)
+        [(_, _, phase, _, _, manual_at, _, _)] = self._escalation(page)
+        self.assertEqual((phase, manual_at), ("manual_required", deadline))
+        self.assertEqual(self._records(page), [(SEAT, "attempted")])
+        self.assertEqual(self.client.post(
+            _fallback(page), json={"outcome": "attempted"}).status_code, 409)
+        self.assertNotIn(page, self._listed())
+        self.assertIsNone(self._dispatch_manual_at(page))
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT acked_at FROM spine.pages WHERE tenant_id = %s "
+                        "AND page_id = %s", (A, page))
+            self.assertIsNone(cur.fetchone()[0], "manual claim is not ACK")
+        wire = FakeWire()
+        self.assertEqual(self._beat(wire),
+                         {**QUIET, "sent": 1, "accepted": 1})
+        self.assertEqual([endpoint for endpoint, _, _ in wire.sent],
+                         [EP_BACKUP], "the DRAFT bound backup debt was erased")
+        self.assertEqual(self._records(page), [(SEAT, "attempted")])
+
+    def test_w41_not_due_and_ACKED_backup_have_no_manual_action(self):
+        self._roster(WITH_BACKUP)
+        page, _ = self._overdue()
+        self.assertEqual(self._beat(None)["escalated"], 1)
+        self.assertNotIn(page, self._listed())
+        self.assertIsNone(self._dispatch_manual_at(page))
+        self.assertEqual(self.client.post(
+            _fallback(page), json={"outcome": "attempted"}).status_code, 409)
+        self._backdate_backup(page)
+        ack = self.client.post(f"/api/console/pages/{page}/acknowledge",
+                               json={})
+        self.assertEqual(ack.status_code, 200, ack.text)
+        self.assertNotIn(page, self._listed())
+        self.assertEqual(self.client.post(
+            _fallback(page), json={"outcome": "attempted"}).status_code, 409)
+        self.assertEqual(self._records(page), [])
+        self.assertEqual(self._escalation(page)[0][2], "backup")
+
+    def test_w42_late_BEAT_stamps_the_stored_backup_deadline(self):
+        self._roster(WITH_BACKUP)
+        page, _ = self._overdue()
+        self.assertEqual(self._beat(None)["escalated"], 1)
+        self._backdate_backup(page)
+        deadline = self._escalation(page)[0][4]
+        self.assertEqual(self._beat(None)["manual"], 1)
+        [(_, _, phase, _, kept_deadline, manual_at, _, _)] = \
+            self._escalation(page)
+        self.assertEqual((phase, kept_deadline, manual_at),
+                         ("manual_required", deadline, deadline))
+        self.assertEqual(self._beat(None), GATE)
+
+    def test_w43_BEAT_and_prebeat_POST_serialize_both_orders(self):
+        self._roster(WITH_BACKUP)
+        beat_first, _ = self._overdue()
+        self.assertEqual(self._beat(None)["escalated"], 1)
+        self._backdate_backup(beat_first)
+        holder, moved = self._held_step(page_delivery.expire_backups)
+        self.assertEqual(moved["manual"], 1)
+        got, waited = self._contend(holder, lambda: self.client.post(
+            _fallback(beat_first), json={"outcome": "attempted"}))
+        self.assertTrue(waited, "POST did not wait for the beat's page lock")
+        self.assertNotIn("exc", got)
+        self.assertEqual(got["r"].status_code, 200, got["r"].text)
+        self.assertEqual(self._records(beat_first), [(SEAT, "attempted")])
+        acknowledge_page(self.conn, tenant_id=A, page_id=beat_first,
+                         actor_ref=SEAT)
+
+        post_first, _ = self._overdue()
+        self.assertEqual(self._beat(None)["escalated"], 1)
+        self._backdate_backup(post_first)
+        deadline = self._escalation(post_first)[0][4]
+        try:
+            holder = self._held(page_delivery.record_manual_fallback,
+                                page_id=post_first, actor_ref=SEAT,
+                                outcome="attempted")
+        except page_delivery.ManualFallbackRefused as exc:
+            self.fail(f"prebeat POST refused an already due action: {exc}")
+        got, waited = self._wait_then_commit(holder,
+                                               page_delivery.expire_backups)
+        self.assertTrue(waited, "beat did not wait for the POST's page lock")
+        self.assertNotIn("exc", got)
+        self.assertEqual(got["out"], QUIET,
+                         "a second manual transition was counted")
+        self.assertEqual(self._escalation(beat_first)[0][5],
+                         self._escalation(beat_first)[0][4])
+        self.assertEqual(self._escalation(post_first)[0][5], deadline)
+        self.assertEqual(self._records(post_first), [(SEAT, "attempted")])
+
+    def test_w44_ACK_wins_a_prebeat_POST_under_the_page_lock(self):
+        self._roster(WITH_BACKUP)
+        page, _ = self._overdue()
+        self.assertEqual(self._beat(None)["escalated"], 1)
+        self._backdate_backup(page)
+        holder = self._held(acknowledge_page, page_id=page,
+                            actor_ref=OTHER_SEAT)
+        got, waited = self._contend(holder, lambda: self.client.post(
+            _fallback(page), json={"outcome": "attempted"}))
+        self.assertTrue(waited, "POST did not wait for the ACK's page lock")
+        self.assertNotIn("exc", got)
+        self.assertEqual(got["r"].status_code, 409, got["r"].text)
+        self.assertEqual(self._records(page), [])
+        self.assertNotIn(page, self._listed())
+        self.assertEqual(self._escalation(page)[0][2], "backup")
+
+    def test_w45_POST_waiting_on_page_lock_crosses_the_DB_deadline(self):
+        self._roster(WITH_BACKUP)
+        page, _ = self._overdue()
+        self.assertEqual(self._beat(None)["escalated"], 1)
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.page_deliveries d SET "
+                "escalated_at = t.due - d.ack_minutes * interval '1 minute', "
+                "backup_deadline = t.due "
+                "FROM (SELECT clock_timestamp() + interval '10 seconds' "
+                "AS due) t WHERE d.tenant_id = %s AND d.page_id = %s "
+                "RETURNING backup_deadline", (A, page))
+            [(deadline,)] = cur.fetchall()
+        holder = psycopg.connect(db_util.DSN)
+        self.addCleanup(holder.close)
+        holder.execute("SELECT set_config('app.tenant_id', %s, false)", (A,))
+        holder.commit()
+        holder.execute("SELECT 1 FROM spine.pages WHERE tenant_id = %s "
+                       "AND page_id = %s FOR UPDATE", (A, page))
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT clock_timestamp()")
+            self.assertLess(cur.fetchone()[0], deadline)
+        got = {}
+
+        def post():
+            try:
+                got["response"] = self.client.post(
+                    _fallback(page), json={"outcome": "attempted"})
+            except BaseException as exc:
+                got["error"] = exc
+
+        thread = threading.Thread(target=post)
+        thread.start()
+        waited_at = transaction_started = None
+        try:
+            give_up = time.monotonic() + 15
+            while waited_at is None and time.monotonic() < give_up:
+                with self.conn.cursor() as cur:
+                    cur.execute(
+                        "SELECT xact_start, clock_timestamp() FROM "
+                        "pg_stat_activity WHERE pid <> %s "
+                        "AND pid <> pg_backend_pid() "
+                        "AND wait_event_type = 'Lock' AND query LIKE %s",
+                        (holder.info.backend_pid,
+                         "%SELECT acked_at, stale_sealed_at FROM spine.pages%"))
+                    row = cur.fetchone()
+                if row is not None:
+                    transaction_started, waited_at = row
+            self.assertIsNotNone(waited_at, "POST never waited on page lock")
+            self.assertLess(transaction_started, deadline,
+                            "POST did not start before the deadline")
+            self.assertLess(waited_at, deadline,
+                            "POST was not blocked before the deadline")
+            give_up = time.monotonic() + 15
+            while time.monotonic() < give_up:
+                with self.conn.cursor() as cur:
+                    cur.execute("SELECT clock_timestamp()")
+                    released_at = cur.fetchone()[0]
+                if released_at >= deadline:
+                    break
+                time.sleep(0.01)
+            self.assertGreaterEqual(released_at, deadline,
+                                    "database deadline did not pass")
+        finally:
+            holder.commit()
+            thread.join(15)
+        self.assertFalse(thread.is_alive())
+        self.assertNotIn("error", got)
+        self.assertEqual(got["response"].status_code, 200,
+                         got["response"].text)
+        self.assertEqual(self._escalation(page)[0][5], deadline)
+        self.assertEqual(self._records(page), [(SEAT, "attempted")])
 
 
 if __name__ == "__main__":

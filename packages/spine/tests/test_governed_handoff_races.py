@@ -2596,6 +2596,80 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
         self.assertGreaterEqual(self._at(reserved), stamp['pre_commit'],
                                 'the permit is stamped reserved_at before the commit it waited behind in eh_budget')
 
+    def _discovery_stamp_race(self, waiter, locker_episode):
+        """W4 only: the locker observes the real waiter, then stamps/commits.
+
+        All connections/PIDs are ready before the holder starts. No parent
+        release/wakeup sits between observing the wait and the real INSERT.
+        Failure to construct/finish the schedule remains a failure.
+        """
+        from packages.spine.triage import handoff as H
+        held, waiter_done = threading.Event(), threading.Event()
+        trace = {'waiter_stage': 'not_started', 'locker_commit_acknowledged': False}
+
+        def before(text):
+            if text.startswith('INSERT INTO spine.emergency_handoffs('):
+                trace['waiter_stage'] = 'episode_insert_sent'
+                trace['waiter_insert_sent_at'] = time.monotonic()
+
+        def at_commit(_seen):
+            trace['waiter_stage'] = 'commit_sent'
+            trace['waiter_commit_sent_at'] = time.monotonic()
+        L, W, watch = self._watching(), self._watching(before_statement=before, at_commit=at_commit), self._watching()
+        trace.update(locker_pid=L.info.backend_pid, waiter_pid=W.info.backend_pid)
+        expected_store = str(uuid4())
+
+        def hold():
+            try:
+                with L.transaction(), L.cursor() as cur:
+                    H._pre(cur, db_util.TENANT)
+                    H._rows(cur, db_util.TENANT, locker_episode)
+                    trace['rows_held_at'] = time.monotonic()
+                    held.set()
+                    trace['seen'] = self._observed(watch, trace['waiter_pid'], trace['locker_pid'],
+                                                   lambda: not waiter_done.is_set())
+                    trace['observation_returned_at'] = time.monotonic()
+                    if not trace['seen'] or trace['waiter_stage'] != 'episode_insert_sent':
+                        raise RuntimeError('discovery INSERT was not observed waiting on the locker')
+                    trace['locker_insert_sent_at'] = time.monotonic()
+                    cur.execute('INSERT INTO spine.emergency_handoff_attempts(tenant_id,episode_id,contact_index,'
+                                'expected_store_uuid) VALUES(%s,%s,0,%s)',
+                                (db_util.TENANT, locker_episode, expected_store))
+                    trace['locker_insert_returned_at'] = time.monotonic()
+                trace['locker_commit_acknowledged'] = True
+                trace['locker_commit_returned_at'] = time.monotonic()
+            finally:
+                trace['locker_finished_at'] = time.monotonic()
+
+        def discover():
+            trace['waiter_stage'] = 'prelude'
+            try:
+                value = waiter(W)
+                trace['waiter_stage'] = 'returned'
+                return value
+            except BaseException as exc:
+                trace['waiter_sqlstate'] = getattr(exc, 'sqlstate', None)
+                raise
+            finally:
+                trace['waiter_finished_at'] = time.monotonic()
+                waiter_done.set()
+
+        tl, locker = self._thread(hold)
+        tw, res = None, {}
+        try:
+            self.assertTrue(held.wait(30), ('locker never held its rows', trace))
+            tw, res = self._thread(discover)
+        finally:
+            if tw is None:
+                waiter_done.set()
+            tl.join(30)
+            if tw is not None:
+                tw.join(30)
+        self.assertFalse(tl.is_alive(), ('locker thread did not finish', trace))
+        self.assertTrue(tw is not None and not tw.is_alive(), ('discovery thread did not finish', trace))
+        locker['schedule'] = trace
+        return trace.get('seen', False), locker, res
+
     def test_E27_W4_a_discovery_that_waited_behind_another_episodes_rows_is_stamped_after_their_stamp(self):
         """E27-W4 — hunk (d): `spine.eh_episode_guard()`'s INSERT branch reads
         its clock again after the card and head locks.
@@ -2604,9 +2678,10 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
         another episode's transaction is stamped `discovered` before a stamp
         that transaction wrote meanwhile.
         Construction: a ratified head; card 2 carded and discovered, card 3
-        carded; `_stamp_race` — the locker holds PRE and ROWS(episode 2), the
+        carded; `_discovery_stamp_race` — the locker holds PRE and ROWS(episode 2), the
         waiter is the organ's `_discover` on card 3 (its 250 ms lock_timeout);
-        on the observation the locker prepares episode 2's attempt and commits.
+        the locker observes that exact waiter on a separate autocommit watch
+        connection, then prepares episode 2's attempt and commits directly.
         The pause is the apparatus's. One worker reaches the card-lock variant behind a named human's confirmation (door 4699 A7); two workers on one campus reach this head-row variant; no run has observed either in the product.
         Surface: `discovered` in the organ's count; the `discovered` fact's
         stamp; the locker's `attempt_prepared` stamp.
@@ -2618,13 +2693,15 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
         ep2 = self._discover(card2)
         _, card3 = gh.cutc_card(self)
         out = {'discovered': 0}
-        seen, locker, res = self._stamp_race(lambda conn: H._discover(conn, db_util.TENANT, card3, out), ep2)
-        self.assertTrue(seen, 'the race was not run: discovery was never observed waiting on the locker')
-        self.assertIsNone(self._refusal(locker.get('error')), 'the race was not run: the locker did not commit')
+        seen, locker, res = self._discovery_stamp_race(lambda conn: H._discover(conn, db_util.TENANT, card3, out), ep2)
+        diagnostic = locker['schedule']
+        self.assertTrue(seen, ('the race was not run: discovery was never observed waiting on the locker', diagnostic))
+        self.assertIsNone(self._refusal(locker.get('error')), ('the race was not run: the locker errored', diagnostic))
+        self.assertTrue(diagnostic['locker_commit_acknowledged'], ('the locker COMMIT was not acknowledged', diagnostic))
         if getattr(res.get('error'), 'sqlstate', None) == '55P03':
-            self.fail("the race was not run: the locker did not commit inside discovery's 250 ms lock_timeout (55P03)")
-        self.assertIsNone(self._refusal(res.get('error')), 'discovery was refused')
-        self.assertEqual(out['discovered'], 1)
+            self.fail(('the timestamp witness was not completed: discovery returned 55P03 under its unchanged 250 ms lock_timeout', diagnostic))
+        self.assertIsNone(self._refusal(res.get('error')), ('discovery was refused', diagnostic))
+        self.assertEqual(out['discovered'], 1, diagnostic)
         mine = [f['observed_at'] for f in gh.cutc_facts(self, card3) if f['operation'] == 'discovered']
         theirs = [f['observed_at'] for f in gh.cutc_facts(self, card2) if f['operation'] == 'attempt_prepared']
         self.assertGreaterEqual(self._at(mine[0]), self._at(theirs[-1]),
@@ -2840,7 +2917,8 @@ class GovernedHandoffCutCDrivenPaths(unittest.TestCase):
                 def borrowed():
                     yield producer
                 with patch.object(self.api, '_conn', borrowed):
-                    self.assertTrue(self.api.deflection_rendered(UUID(report)).sealed)
+                    self.assertTrue(self.api.deflection_rendered(
+                        UUID(report), self.api.DeflectionSealIn(render_token=r.json()["render_token"])).sealed)
         before = gh.cutc_episode(self, card)
         self.assertEqual((before['origin_basis'], before['first_due_at']), ('discovery_only', None))
         out = gh.cutc_beat(self, None, 'fictional-paths-w1')
