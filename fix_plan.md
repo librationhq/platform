@@ -16,6 +16,45 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-11-13 · THE FOUNDER'S ANSWERS AND TYPED MESSAGES OF TWO DAYS AS
+> NUMBERED RULINGS, BESIDE WHAT HE WAS SHOWN AND THE TEXT ONE ANSWER RULES ON
+> (RULINGS-RECORD-A59).** WHAT IT IS, IN THE HAND'S WORDS. Source documents
+> hold what the founder was shown and what he selected, with the withheld
+> spans marked in place, and their names keep them out of the rulings files
+> the engine's wording test reads; new files of numbered rulings cite them by
+> line for each answer and hold the messages he typed, as he sent them, as
+> rulings of their own; the text one of his answers rules on is set down as
+> its own file; and rows appended to the T3 trail record each day's rulings.
+> WHAT IT DOES NOT DO, IN THE HAND'S WORDS. It changes no code, test, checker,
+> register entry or earlier file of rulings, and no ruling restates more of
+> what he was shown than its question's header and first sentence, his choice
+> and the labels he did not choose. THE NUMBERS. The branch
+> `claude/rulings-record-a59-headline-8246` at `9f4a3a792` is 3 commits over
+> `c6663adb0`: 7 files, +1,338 −0. It adds no migration, so 0134
+> (PG-1-RECUT #374) stays main's last; the comment-stripped ENABLE ALWAYS
+> anchor is 113 (main's, unmoved) and the ENABLE ROW LEVEL SECURITY anchor 66,
+> each measured over the merged corpus by the tree's own stripper; of the 14
+> files `tools/stranger_sources.json` binds, it touches none (ruling 123); it
+> adds no test definition; it leaves the stranger-source contract and the
+> capability ledger as main has them; it moves no sealed path. A MERGED STATE.
+> This landing is main at its base merged with
+> `claude/rulings-record-a59-headline-8246` at `9f4a3a792`: 7 files at the
+> tip's blob, 0 clean merges carrying both sides' patches, and 0 resolved
+> files. THE DOORS. 3 carried door reports read it, of the 3 door reports the
+> hand saved and this manifest names as of this commit (a report written after
+> this commit, such as the CI door's review of this pull request, is not
+> counted); of the carried, 1 ending REFUSED and 2 ending SAFE. Door 8238, its
+> first read, `DOOR-RULINGS-RECORD-A59-banner-8238.md`, REFUSED: "**B1. The
+> dialog file's head line counts one marker too many as a withheld span, by
+> the only count of the withholding on record.**". The signing door's report,
+> the basis's checker, and the final maker's are carried in this commit under
+> `evidence/doors/rulings-record-a59-2026-11-13/` and
+> `evidence/makers/rulings-record-a59-2026-11-13/`; the records lane carries
+> the other 4 reports the hand saved and this manifest names as of this commit
+> in 1 pull request after this one (ruling 279). WHAT DOES NOT CHANGE, IN THE
+> HAND'S WORDS, THEN AS MEASURED. It moves no sealed path, no migration, no
+> stranger-source binding and no capability-ledger row.
+
 > **⟢ 2026-11-12 · THE LANDING ENGINE'S GATE VERB POLLS THE CHECK-RUN NAMES
 > THE BASE'S WORKFLOWS GIVE AND, AFTER THEM, EVERY OTHER NAME THE LANDING'S
 > OWN WORKFLOWS GIVE AT THE COMMIT LAND.SH MADE (GATE-POLL-UNION).** WHAT IT
