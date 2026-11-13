@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**103 modules · 533 public symbols**
+**103 modules · 534 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -27,6 +27,7 @@
 —
 
 - `class AppealIn` — An appeal through the report door (ruling 252): ANCHORED by ~~the
+- `class DeflectionSealIn` — —
 - `class DeflectionSealOut` — —
 - `class EmailEventIn` — An ESP delivery-event callback — SES-shaped, typed, minimal.
 - `class EmailEventOut` — —
@@ -40,7 +41,7 @@
 - `def console_card_evidence` — WHY the system concluded what it did, for one card.
 - `def console_queue` — The operator's queue — this system's FIRST read path.
 - `def create_report` — —
-- `def deflection_rendered` — The surface confirms the §5.8 deflection RENDERED to the reporter —
+- `def deflection_rendered` — Only the submitting page's purpose-specific capability may confirm.
 - `def email_events` — THE ESP's HALF OF THE EMAIL LADDER — where an email row earns the
 - `def email_stop_confirm` — RULING 116's LINK, OPENED — AND OPENING IT STOPS NOTHING. The token
 - `def email_stop_record` — RULING 116's ACT: email to the link's address stops, and nothing
@@ -1049,7 +1050,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**183 files** (`*.py` directly under the directory; 174 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**184 files** (`*.py` directly under the directory; 175 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `beat_watch_receiver.py`
@@ -1111,6 +1112,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_crucible_boot.py`
 - `test_damper.py`
 - `test_db_template.py`
+- `test_deflection_capability.py`
 - `test_deflection_channel.py`
 - `test_delivery_receipt_matrix.py`
 - `test_disposition_preflight.py`

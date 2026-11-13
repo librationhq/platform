@@ -1452,7 +1452,15 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         self.assertIs(data["emergency_redirect"], True, "FIXTURE: no danger word read")
         self.assertEqual(self._overlay_of(data["card_id"]), "engaged",
                          "FIXTURE: the wire did not trip")
+        self._web_render_tokens = getattr(self, "_web_render_tokens", {})
+        self._web_render_tokens[data["report_id"]] = data["render_token"]
         return data["report_id"], data["card_id"]
+
+    def _render(self, report):
+        """Confirm this real web intake using its original receipt."""
+        return self.client.post(
+            f"/api/reports/{report}/deflection-rendered",
+            json={"render_token": self._web_render_tokens[report]})
 
     def _age(self, card, minutes=3):
         """Backdate a card's birth: the clock this unit reads (FIXTURE)."""
@@ -1645,7 +1653,7 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         self.assertEqual((found.get("phase"), found.get("manual_reason")),
                          ("manual_required", "no_compatible_predecessor"))
         # D2. the page comes back and confirms the guidance, late
-        late = self.client.post(f"/api/reports/{report}/deflection-rendered")
+        late = self._render(report)
         self.assertEqual(late.status_code, 200, late.text)
         self.assertEqual(late.json(), {"sealed": True, "already_sealed": False})
         self.assertEqual(self._overlay_of(card), "contact_attempted")
@@ -1862,7 +1870,7 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         self.assertEqual(self._attempt(card).status_code, 200)
         self.assertEqual(self._overlay_of(card), "contact_attempted")
         # R2
-        late = self.client.post(f"/api/reports/{report}/deflection-rendered")
+        late = self._render(report)
         self.assertEqual(late.status_code, 200, late.text)
         self.assertEqual(late.json(), {"sealed": True, "already_sealed": False})
         self.assertEqual(self._overlay_of(card), "contact_attempted")
@@ -2217,7 +2225,7 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
                           "VALUES (%s, %s, 'card_waiting_owner_assigned')", (db_util.TENANT, card))
         self._until(claimed.format("60 seconds"), (db_util.TENANT, card), 90,
                       "the claim sixty seconds old")
-        late = self.client.post(f"/api/reports/{report}/deflection-rendered")
+        late = self._render(report)
         self.assertEqual(late.status_code, 200, late.text)
         self._until(claimed.format("2 minutes"), (db_util.TENANT, card), 90,
                       "the claim two minutes old")
@@ -2309,7 +2317,7 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         answered = self.client.post(f"/api/console/stale/{task}/resolve", json={
             "reason": "Fictional: the desk is still trying the campus line."})
         self.assertEqual(answered.status_code, 200, answered.text)
-        late = self.client.post(f"/api/reports/{report}/deflection-rendered")
+        late = self._render(report)
         self.assertEqual(late.status_code, 200, late.text)
         after = gh.cutc_beat(self, None, "fictional-j6-w14")
         self.assertEqual(after["errors"], {}, after["errors"])
@@ -3036,7 +3044,9 @@ class BareAppealCardEndsByANamedHumansOwnAttempt(unittest.TestCase):
         self.assertIn("may still do so", refused.json()["detail"])
         self.assertEqual(self._attempts_staged(card), 0)
         self.assertIs(self._holds(card)["attempt_open"], False)
-        rendered = self.client.post(f"/api/reports/{mine['report_id']}/deflection-rendered")
+        rendered = self.client.post(
+            f"/api/reports/{mine['report_id']}/deflection-rendered",
+            json={"render_token": mine["render_token"]})
         self.assertEqual(rendered.status_code, 200, rendered.text)
         self.assertEqual(self._confirm(card).status_code, 200)
         repeat = self.client.post("/api/reports", json={
