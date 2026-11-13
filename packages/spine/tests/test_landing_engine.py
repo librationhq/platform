@@ -3829,6 +3829,26 @@ class LandingEngine(unittest.TestCase):
                                            "holds a word longer than a banner line")):
             write.wrap_banner(texts.tidy(texts.banner_text(c, f, ending_lane(lane, "DOOR-FX1-b-r2-5004.md", wide))))
 
+    def test_an_unpaired_quotation_mark_before_an_ending_refuses_the_banner(self):
+        """A quotation mark the hand's words leave unpaired before the doors count: the banner's quotation of a door
+        report's last line would not pair as written, so the wrap could alter it; `banner_text` refuses, naming the report.
+        Paired as written, the same last line is placed."""
+        import copy
+        rc, out = self.dried()
+        self.assertEqual(rc, 0, "the class's shared dry run refused: " + out[-600:])
+        c, f, lane = self._message_inputs
+        cc = copy.copy(c)
+        cc.m = copy.deepcopy(c.m)
+        cc.m["substance"]["what_it_is"] += ' The fold reads "one mark.'
+        lane = ending_lane(lane, "DOOR-FX1-b-r2-5004.md", ENDING_399)
+        with mock.patch.object(carry, "home", lambda: HOME), self.assertRaisesRegex(landing.Refused, re.escape(
+                "the banner cannot quote the last line of `DOOR-FX1-b-r2-5004.md` unaltered: a quotation mark before it in "
+                "the banner stands unpaired")):
+            write.wrap_banner(texts.tidy(texts.banner_text(cc, f, lane)))
+        with mock.patch.object(carry, "home", lambda: HOME):
+            wrapped = write.wrap_banner(texts.tidy(texts.banner_text(c, f, lane)))
+        self.assertIn(f'ending "{ENDING_399}"', " ".join(ln[2:] for ln in wrapped.rstrip("\n").split("\n")))
+
     def test_the_counts_name_what_they_count_with_nothing_held(self):
         """Doors 6571 A1, 6587 A1 and 6588 A1-A2 (engine follow-up, item b): with nothing held, every count of reports
         names its population, the reports the hand saved and the manifest names as of the landing commit; the doors
