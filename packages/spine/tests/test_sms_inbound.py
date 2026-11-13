@@ -405,6 +405,55 @@ class SmsInbound(unittest.TestCase):
                     "u2f-ff", root_path=root_path,
                     detail="There was an error parsing the body")
 
+    def test_EVERY_CARRIER_KEYWORD_but_HELP_answers_as_before_and_files_NOTHING(
+            self):
+        """The keywords ahead of intake are untouched by the bare-HELP clause
+        (2026-10-31).
+
+        Failure modes: a change to the HELP handling or to the reserved-word
+        rule reaches the other carrier keywords — an opt-out, opt-in or INFO
+        text gets another reply, disposition or `emergency_redirect`, or is
+        filed as a report (a STOP that pages a human, or a consent reply
+        lost behind a redirect).
+
+        Construction: every word of the two consent tuples in `sms_inbound`
+        (STOP, STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT; START, UNSTOP, YES),
+        INFO, and the case and whitespace variants " stop " and "Info", each
+        through `POST /webhooks/sms/inbound` from its own 555-01xx number
+        that no other test uses.
+
+        Surfaces read: each JSON answer, compared whole; `spine.reports` for
+        each number.
+
+        GREEN AT THE BASE BY CONSTRUCTION, SAID PLAINLY: it pins what the
+        base already does, so it is not red first. Its signal is a sabotage:
+        one keyword dropped from a consent tuple (that text then falls
+        through to intake). First assertion expected to fail under it: that
+        keyword's answer, `{'reply': 'Your report was received. …',
+        'disposition': 'admitted', …} != {'reply': SMS_STOP_REPLY, …}`.
+        """
+        import packages.spine.api.app as api
+        stop = {"reply": api.SMS_STOP_REPLY, "disposition": "consent",
+                "emergency_redirect": False}
+        start = {"reply": api.SMS_START_REPLY, "disposition": "consent",
+                 "emergency_redirect": False}
+        info = {"reply": api.SMS_HELP_REPLY, "disposition": "help",
+                "emergency_redirect": False}
+        cases = (("+15550107", "STOP", stop), ("+15550108", "STOPALL", stop),
+                 ("+15550109", "UNSUBSCRIBE", stop),
+                 ("+15550118", "CANCEL", stop), ("+15550119", "END", stop),
+                 ("+15550124", "QUIT", stop), ("+15550125", "START", start),
+                 ("+15550126", "UNSTOP", start), ("+15550127", "YES", start),
+                 ("+15550128", "INFO", info), ("+15550129", " stop ", stop),
+                 ("+15550132", "Info", info))
+        for number, body, answer in cases:
+            with self.subTest(body=body):
+                r = self._post(number, body)
+                self.assertEqual(r.status_code, 200, r.text)
+                self.assertEqual(r.json(), answer)
+                self.assertEqual(self._report_count(number), 0,
+                                 "a carrier keyword was filed as a report")
+
 
 # ═════════════════════════════════════════════════════════════════════════
 # EM-2 · RULING 127 — A TEXTED RESERVED WORD PLACES THE EMERGENCY HOLD AND
@@ -425,8 +474,19 @@ class SmsInbound(unittest.TestCase):
 # word next to an SMS keyword (EMERGENCY HELP) is NOT held. A widening is
 # his word and its own unit.
 #
+# APPENDED 2026-10-31 — ONE CLAUSE MORE, BUILT AS ITS OWN UNIT: a body whose
+# every word is HELP, by the same token reading ("HELP", " help ", "Help!",
+# "HELP HELP", a fullwidth HELP), is held and paged as a wholly reserved
+# body is, and still gets the HELP keyword's own reply when it is that
+# keyword. HELP inside more text, glued into a word, split by dots or
+# spaces, or ahead of a signature is not held by it. The sentence above on a
+# reserved word next to an SMS keyword stays true: EMERGENCY HELP, HELP
+# EMERGENCY, URGENT HELP and HELP URGENT are still NOT held, and widening
+# to them is a separate question this clause leaves open.
+#
 # RED FIRST WITH NO IMPORT ERROR (door 4738's A2): no import at module level
-# names anything the build adds, so the thirteen tests above stay green either
+# names anything the build adds, so the ~~thirteen~~ fourteen (2026-10-31:
+# the keywords witness joined them) tests above stay green either
 # way. W4a, W1 and W7 reach those names only through `getattr`, so on a tree
 # without them they fail on an assertion; W-A1 reads `intake.engages`,
 # `tripwire.RESERVED_WORD_VERSION` and `tripwire.reserved_word_hit` directly,
@@ -551,16 +611,36 @@ _RESERVED_WORD_CASES = (
     ("member_sms", "S\nOS", False),
     ("member_sms", "SO\nS", False),
     ("member_sms", "9\n11", False),
-    # NOT HELD — no emoji, no look-alike script, no other number, no word
+    # NOT HELD — no emoji, no look-alike script, no other number
     ("member_sms", "\U0001f198", False),
     ("member_sms", "ЅОЅ", False),
     ("member_sms", "411", False),
-    ("member_sms", "HELP", False),
     ("member_sms", "!!!", False),
     ("member_sms", "", False),
+    # HELD (2026-10-31) — a body whose every word is HELP, by the same token
+    # reading: case, space, punctuation, a repeat, a compatibility form, `_`
+    ("member_sms", "HELP", True),
+    ("member_sms", " help ", True),
+    ("member_sms", "Help!", True),
+    ("member_sms", "help.", True),
+    ("member_sms", "HELP HELP", True),
+    ("member_sms", "ＨＥＬＰ", True),
+    ("member_sms", "help_", True),
+    # NOT HELD (2026-10-31) — HELP within more text, glued inside a word,
+    # separated, or ahead of a signature; and the other keywords alone
+    ("member_sms", "help desk hours?", False),
+    ("member_sms", "help me", False),
+    ("member_sms", "helpdesk", False),
+    ("member_sms", "helps", False),
+    ("member_sms", "H.E.L.P.", False),
+    ("member_sms", "HELP\nSent from my phone", False),
+    ("member_sms", "STOP", False),
+    ("member_sms", "START", False),
+    ("member_sms", "INFO", False),
     # THE WEB IS UNTOUCHED: the ruling names texts
     ("member_web", "SOS", False),
     ("member_web", "there is smoke", True),
+    ("member_web", "HELP", False),
 )
 
 
@@ -598,6 +678,15 @@ class ReservedWordRule(unittest.TestCase):
         two to one answer through the webhook, row by row. One σ more: the
         `.casefold()` in `reserved_word_hit` dropped (the squared and the
         mathematical rows; no other row depends on it).
+
+        APPENDED 2026-10-31 (the bare-HELP clause): the rows also carry a
+        body whose every word is HELP (held), HELP within more text, glued
+        into a word, dotted or ahead of a signature (not held), the bare
+        STOP, START and INFO (not held), and a web HELP (not held). σ: the
+        clause removed; widened to any word `help` (red at "help desk
+        hours?"); `help` made a reserved word (red at EMERGENCY HELP and its
+        three siblings). First assertion expected to fail before the
+        clause: the "HELP" row, `False is not True`.
         """
         engages = getattr(intake_module, "engages", None)
         self.assertTrue(callable(engages),
@@ -622,19 +711,30 @@ class ReservedWordRule(unittest.TestCase):
         assertion expected to fail before the build: `'normal' !=
         'tripwire_lexicon'` — `priority_of("SOS")` reads no lexicon word, no
         script evidence and fewer than six words.
+
+        APPENDED 2026-10-31 (the bare-HELP clause): one assertion more, last,
+        the same row carrying a bare "HELP" — texted it reads the emergency
+        lane, from the web the ordinary one. σ: the clause removed from
+        `reserved_word_hit`. Expected red before the clause (the two
+        assertions above pass there): `('normal', 'normal') !=
+        ('tripwire_lexicon', 'normal')`.
         """
-        def lane(channel):
+        def lane(channel, text="SOS"):
             return quarantine_read._row(
                 "fictional-quarantine-row", "fictional reason", NOW,
                 {"source": damper.INTAKE_SOURCE,
                  "payload": {"source_channel": channel,
                              "verification_tier": "unverified",
-                             "content_text": "SOS"}}).claimed_lane
+                             "content_text": text}}).claimed_lane
 
         self.assertEqual(lane("member_sms"), "tripwire_lexicon",
                          "a destroyed texted SOS reads as an ordinary report")
         self.assertEqual(lane("member_web"), "normal",
                          "the web's lane moved: the ruling names texts")
+        self.assertEqual((lane("member_sms", "HELP"), lane("member_web", "HELP")),
+                         ("tripwire_lexicon", "normal"),
+                         "a destroyed texted bare HELP reads as an ordinary "
+                         "report, or the web's lane moved")
 
 
 class ReservedWordTextIsHeldAndPaged(unittest.TestCase):
@@ -647,6 +747,8 @@ class ReservedWordTextIsHeldAndPaged(unittest.TestCase):
     before the build: it guards the web, which the ruling does not reach.
     W-A1 was written on the build's tip, where it is green by construction;
     its signal is the sabotage its docstring names.
+    (2026-10-31: W8, the bare-HELP witness, also runs on a fresh isolated
+    campus, and is red before the bare-HELP clause.)
     """
     _sign_in = living.LivingLoop._sign_in
     _authority = living.LivingLoop._authority
@@ -1046,9 +1148,20 @@ class ReservedWordTextIsHeldAndPaged(unittest.TestCase):
         laned, not held) and "EMERGENCY\\nSent from my phone" (held and laned,
         not redirected); (W-A3) `"hit": held` sealed in place of `rw` — red
         at "There is smoke in the fictional stairwell", the one tripwire row.
+
+        APPENDED 2026-10-31 (the bare-HELP clause): the bare "STOP",
+        "START" and "INFO" rows are left out here as the empty text is — the
+        route answers them before intake, so they file no card; the keywords
+        witness in `SmsInbound` reads their answers. Still green at the
+        clause's tip by construction, and green before it too, since it
+        compares the route with `engages`, not with the rows (W4a and W8
+        carry the rows' verdicts). One σ more: the HELP branch's
+        `emergency_redirect` left `False` — red at "HELP" (held and laned,
+        not redirected).
         """
         texts = [text for channel, text, _held in _RESERVED_WORD_CASES
-                 if channel == "member_sms" and text]
+                 if channel == "member_sms" and text
+                 and text not in ("STOP", "START", "INFO")]
         gh.handoff_isolated_store_fixture(self)
         lifted = len(texts)
         with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": lifted}), \
@@ -1130,6 +1243,125 @@ class ReservedWordTextIsHeldAndPaged(unittest.TestCase):
             "SELECT count(*) FROM spine.event_staging WHERE tenant_id = %s "
             "AND card_id = %s AND literal = 'page.sent'",
             (db_util.TENANT, card)).fetchone()[0], 1, beat["errors"])
+
+    def test_the_HELP_KEYWORD_keeps_its_REPLY_and_a_TEXT_that_is_ONLY_HELP_is_HELD_LANED_SEALED_and_PAGED(self):
+        """W8 — the bare-HELP clause end to end (2026-10-31).
+
+        Failure modes: a person who texts only HELP gets the carrier's menu
+        and a card filed for human intake, but the card stays
+        `overlay='none'`, files in the ordinary lane and is never paged, so
+        a machine answers and no human is told; or the clause holds the
+        text but the HELP keyword's reply changes or loses its keyword mark;
+        or the clause holds HELP inside an ordinary question; or the sealed
+        record names the old rule's label; or three look-alike HELP texts
+        inside a minute are burst-collapsed into the queue.
+
+        Construction: one fresh isolated campus
+        (`gh.handoff_isolated_store_fixture`); its on-call row written only
+        if the campus has none, as W7 writes it; the test's local authority;
+        four texts through `POST /webhooks/sms/inbound`, each from a
+        555-01xx number no other test uses — "HELP" and " help " (the
+        keyword), "Help!" (not the keyword: `strip().upper()` keeps the
+        "!") and "help desk hours?" (HELP inside a question); one signed
+        beat of the worker. The texts are posted with `_sms`, not `_text`,
+        so a text the damper queued fails at its own leg, never first.
+
+        Surfaces read: each reply, whole; each card's overlay; each staged
+        `report.received` payload's two verdicts and its provenance; the
+        console queue's lanes in queue order (`GET /api/console/queue`);
+        the beat's errors and organ; each card's `page.sent` rows; the
+        pages, `page.sent` payloads and progress facts, for any sender
+        number.
+
+        What it also witnesses: the first three texts fold to one content
+        key inside one minute, so before the clause the third is
+        burst-collapsed into the queue (W2's property, through the damper's
+        carve-out on `engages`); after it each is held and admitted.
+
+        σ: the clause removed (the first leg); the HELP branch's flag left
+        `False` (the replies); the label left at the old value (the seals);
+        HELP widened to any word (the fourth card's overlay). First
+        assertion expected to fail before the clause: the "HELP" card's
+        overlay, `'none' != 'engaged'`.
+        """
+        gh.handoff_isolated_store_fixture(self)
+        self.sign, _ca, _ca_path = self._authority()
+        self.conn.execute("INSERT INTO spine.oncall_contacts(tenant_id,contact_ref) "
+                          "VALUES(%s,%s) ON CONFLICT (tenant_id) DO NOTHING",
+                          (db_util.TENANT, "fictional-bare-help-oncall"))
+        texts = (("+15550103", "HELP"), ("+15550104", " help "),
+                 ("+15550105", "Help!"), ("+15550106", "help desk hours?"))
+        replies = [self._sms(number, words) for number, words in texts]
+
+        def card_of(words):
+            rows = self.conn.execute(
+                "SELECT card_id::text FROM spine.reports "
+                "WHERE tenant_id = %s AND content_text = %s",
+                (db_util.TENANT, words)).fetchall()
+            return rows[0][0] if len(rows) == 1 else None
+
+        cards = [card_of(words) for _number, words in texts]
+        # 1. the hold: a bare HELP is held, a question with HELP in it is not
+        self.assertEqual(self._overlay_of(cards[0]), "engaged",
+                         "a texted bare HELP got only an automated reply "
+                         "and no human hold")
+        self.assertNotIn(None, cards, "FIXTURE: a text was not admitted")
+        self.assertEqual([self._overlay_of(card) for card in cards],
+                         ["engaged", "engaged", "engaged", "none"])
+        # 2. the replies: the HELP keyword's own reply, byte for byte, now
+        # flagged; "Help!" the class's redirect; the question the plain reply
+        help_reply = {"reply": self.api.SMS_HELP_REPLY,
+                      "disposition": "admitted", "emergency_redirect": True}
+        self.assertEqual(replies, [
+            help_reply, help_reply,
+            {"reply": self.api.SMS_EMERGENCY_REDIRECT
+             + " Your report was received.",
+             "disposition": "admitted", "emergency_redirect": True},
+            {"reply": "Your report was received. " + self.api.SMS_SAFETY_LINE,
+             "disposition": "admitted", "emergency_redirect": False}])
+        # 3. the record: the new label as a literal, the verdict, never the
+        # word; the keyword mark on the two keyword cards only
+        staged = [self._received(card) for card in cards]
+        self.assertEqual(
+            [(s.get("reserved_word"), s["tripwire"]["hit"]) for s in staged],
+            [({"version": "v1.15", "hit": True}, False)] * 3
+            + [({"version": "v1.15", "hit": False}, False)])
+        self.assertEqual([s["provenance"].get("sms_keyword") for s in staged],
+                         ["HELP", "HELP", None, None])
+        # 4. the operator's queue: the emergency lane three times, then normal
+        gh.handoff_login(self)
+        queue = self.client.get("/api/console/queue")
+        self.assertEqual(queue.status_code, 200, queue.text)
+        ordered = [(r["card_id"], r["intake_priority"])
+                   for r in queue.json()["rows"] if r["card_id"] in cards]
+        self.assertEqual([lane for _card, lane in ordered],
+                         ["tripwire_lexicon"] * 3 + ["normal"])
+        self.assertEqual({card for card, _lane in ordered[:3]}, set(cards[:3]))
+        # 5. ONE signed beat discovers and pages the three, not the fourth
+        beat = gh.cutc_beat(self, None, "fictional-bare-help", sign=self.sign)
+        self.assertEqual(beat["errors"], {}, beat["errors"])
+        organ = gh.cutc_organ(beat)
+        self.assertEqual((organ.get("discovered"),
+                          organ.get("pages", {}).get("sent")), (3, 3), organ)
+        self.assertEqual([self.conn.execute(
+            "SELECT count(*) FROM spine.event_staging WHERE tenant_id = %s "
+            "AND card_id = %s AND literal = 'page.sent'",
+            (db_util.TENANT, card)).fetchone()[0] for card in cards],
+            [1, 1, 1, 0])
+        # 6. no sender number in a page, a page.sent payload or a fact
+        pages = gh.cutc_pages(self)
+        sent = [r[0] for r in self.conn.execute(
+            "SELECT payload FROM spine.event_staging WHERE tenant_id = %s "
+            "AND card_id = ANY(%s::uuid[]) AND literal = 'page.sent'",
+            (db_util.TENANT, cards)).fetchall()]
+        facts = [f for card in cards for f in gh.cutc_facts(self, card)]
+        self.assertEqual((len(pages), len(sent)), (3, 3))
+        for blob in [*pages, *sent, *facts]:
+            text = json.dumps(blob)
+            for number, _words in texts:
+                for value in (number, number.lstrip("+")):
+                    self.assertNotIn(value, text, "a page or a progress fact "
+                                     "carries a sender's number")
 
 
 # ═════════════════════════════════════════════════════════════════════════

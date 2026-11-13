@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**102 modules · 531 public symbols**
+**103 modules · 533 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -378,7 +378,7 @@ E5.3 FLOOR 4's ENGINE — the clock over waiting (Movement 2 of THE
 
 —
 
-- `def reserved_word_hit` — Every word reserved, or 911 or SOS standing apart (ruling 127).
+- `def reserved_word_hit` — Every word reserved, every word HELP, or 911 or SOS standing apart.
 - `def tripwire_hit` — —
 
 ### `packages/spine/intake/worker.py`
@@ -665,6 +665,13 @@ THE DISCHARGE LAW'S ONE ACT — a named human rules that a notification
 One predicate for "a reason must contain a character a human can see".
 
 - `def has_visible_character` — True when `reason` contains at least one character a human can see.
+
+### `packages/spine/reply_thread.py`
+
+RP-1 — an inbound SMS is threaded to the recent notice deliveries of
+
+- `def provenance` — `{}` for no threads, else the one sealed `notice_thread` shape.
+- `def thread` — The deliveries on `channel` accepted to `endpoint` inside `WINDOW`,
 
 ### `packages/spine/ride_back.py`
 
@@ -1042,7 +1049,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**180 files** (`*.py` directly under the directory; 171 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**184 files** (`*.py` directly under the directory; 175 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `beat_watch_receiver.py`
@@ -1066,6 +1073,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_assignment_words.py`
 - `test_audience_delta.py`
 - `test_beat_watch.py`
+- `test_bootstrap_ri.py`
 - `test_campus_window.py`
 - `test_capability_ledger.py`
 - `test_cascade.py`
@@ -1127,7 +1135,9 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_journey_1_member_reports.py`
 - `test_journey_2_failure_unavailable_staff.py`
 - `test_journey_2_operator_accepts.py`
+- `test_journey_3_failure_stale_approvals.py`
 - `test_journey_3_recipient_guided.py`
+- `test_journey_4_failure_interrupted_sessions.py`
 - `test_journey_4_maintainer_recovers.py`
 - `test_journey_5_verifier_establishes.py`
 - `test_landing_control.py`
@@ -1174,6 +1184,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_reassess_identity_visible.py`
 - `test_reassess_rides_order.py`
 - `test_replay.py`
+- `test_reply_thread.py`
 - `test_restore_reach.py`
 - `test_revoked_during_hold.py`
 - `test_rls_probe.py`
@@ -1229,7 +1240,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Each count is `len(re.findall(REGEX, code, re.IGNORECASE))` over the file's code: the file with every `--` comment and every single-quoted literal removed by `'(?:[^']|'')*'|--[^\n]*`, left to right. The regexes: `CREATE POLICY` = `\bCREATE\s+POLICY\b`; `CREATE TRIGGER` = `\bCREATE\s+TRIGGER\b`; `CHECK (` = `\bCHECK\s*\(`; `FORCE ROW LEVEL SECURITY` = `\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b`; `GRANT` = `\bGRANT\b`.*
 
-**135 migrations**
+**136 migrations**
 
 | Migration | CREATE POLICY | CREATE TRIGGER | CHECK ( | FORCE ROW LEVEL SECURITY | GRANT |
 |---|---:|---:|---:|---:|---:|
@@ -1367,7 +1378,8 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0132_the_appeal_count_has_an_index.sql` | 0 | 0 | 0 | 0 | 0 |
 | `0133_native_refusal_reaches_triage.sql` | 0 | 0 | 0 | 0 | 0 |
 | `0134_a_page_reaches_the_named_seat.sql` | 2 | 1 | 15 | 2 | 0 |
-| `0135_appeal_opened_verdict_lookup.sql` | 0 | 0 | 0 | 0 | 0 |
+| `0135_the_hardener_rechecks_each_pending_trigger.sql` | 0 | 0 | 0 | 0 | 0 |
+| `0136_appeal_opened_verdict_lookup.sql` | 0 | 0 | 0 | 0 | 0 |
 | **Total** | **67** | **98** | **249** | **66** | **52** |
 
 ## 3 · The state model — `packages/spine/statespec/`

@@ -344,7 +344,7 @@ def _recorded_appeal_hit(cur, tenant_id, appeal_id, card_id, report_id):
     # an unfolded stage in one read and a sealed event in the next. A true
     # repeat must not gain a second appeal merely because the fold committed
     # between two queries. The rows are scoped to this tenant and act by
-    # provisional 0135's three partial expression indexes. Off-card rows
+    # provisional 0136's three partial expression indexes. Off-card rows
     # remain visible so a contradiction cannot hide behind a card filter.
     # Two rows already prove ambiguity in a source; one quarantine row
     # suffices to refuse the candidate.

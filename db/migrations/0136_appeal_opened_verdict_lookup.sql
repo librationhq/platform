@@ -1,8 +1,8 @@
--- 0135 — AN APPEAL'S RECORDED HIT IS FOUND BY ITS ID.
+-- 0136 — AN APPEAL'S RECORDED HIT IS FOUND BY ITS ID.
 --
--- PROVISIONAL NUMBER on main ee6dc5920: SR-3 assigns the final number at
--- landing. Another independent unit also holds provisional 0135; the later
--- landing hand re-keys that unit. This file changes only three indexes.
+-- PROVISIONAL NUMBER: moved from 0135 on main ee6dc5920 to 0136 when
+-- composing main 4f1b8157, whose 0135 is the landed hardener. SR-3 assigns
+-- the final number at landing. This file changes only three indexes.
 --
 -- F-AP1's anchored true-hit collapse checks the prior appeal.opened act in
 -- retained staging, the sealed chain, and quarantine under one statement
@@ -36,6 +36,6 @@ COMMENT ON INDEX spine.appeal_opened_quarantine_by_id IS
     'F-AP1: quarantined appeal.opened staging by tenant and appeal ID.';
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
-VALUES ('0135', '(computed by the apply harness at apply time)');
+VALUES ('0136', '(computed by the apply harness at apply time)');
 
 COMMIT;
