@@ -59,11 +59,16 @@ what = "the register entry's number, generated when the unit is merged"
 [records]
 door_tag = "RECORDS-GATE-ROUTE"
 globs = ["exchange/session-2026-10-11-claude/*-RECORDS-GATE-ROUTE-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-RECORDS-GATE-ROUTE-8282-report.md", sha256 = "at-dry" }
-# The unit's record is its final maker's report alone: no earlier report was saved for it, so the lane and the
-# not-carried list are empty.
-lane = []
-not_carried = []
+final_maker = { path = "exchange/session-2026-10-11-claude/M-RECORDS-GATE-ROUTE-r3-8282-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/DOOR-RECORDS-GATE-ROUTE-ordinary-8291.md", sha256 = "138c12d58d2b8097494909fd15c59c15c3bef26a7636ce9fb505d2f875019133", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-RECORDS-GATE-ROUTE-r2-8282-report.md", sha256 = "2a8caefebe0706dfe51acb38e05b4b9efc1eaea6b6af5abb5c6069d1809fd9d2", last = "COMPLETE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RECORDS-GATE-ROUTE-bypass-r2-8292.md", sha256 = "c5aca5aa2d99ef784dbaeeb98cee3ba2b85d050a8e57c48cc38984d5543bc57e", last = "SAFE"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/M-RECORDS-GATE-ROUTE-8282-report.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RECORDS-GATE-ROUTE-bypass-8292.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
+]
 
 [substance]
 what_it_is = '''
