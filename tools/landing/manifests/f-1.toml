@@ -68,7 +68,7 @@ what = "entry numbered at landing"
 door_tag = "F1"
 globs = ["exchange/session-2026-11-11-codex/*-F-1-*", "exchange/session-2026-11-11-codex/*-F1-*"]
 # The issued final maker is bound at dry; source tip uses the established self-tip mechanism.
-final_maker = { path = "exchange/session-2026-11-11-codex/M-F-1-records-g1-control-9000-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-11-11-codex/M-F-1-records-override-9000-report.md", sha256 = "at-dry" }
 # The actual package signing door is added only to the later run copy.
 
 not_carried = [
@@ -481,6 +481,26 @@ sha256 = "6a38269ad63c6d68c393ece4453fede5c64141e25e57314b85b109607fe06426"
 [[records.lane]]
 path = "exchange/session-2026-11-11-codex/DOOR-F-1-g1-control-9111.md"
 sha256 = "e0a962cbc0a25f63e4dbcd109f0c3bc77a8699dc6e56dcc86de3d07f5b5a8f88"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F1-banner-r2-9107.md"
+sha256 = "1a15ba3cd212a09109c549043f755924177a26b7c1adf7414aa8644e69dc934f"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-1-records-g1-control-9000-report.md"
+sha256 = "82e44fb20eaa466da7fa0a850575a42a687ade9bc81ae54a9f2b3024329e4cab"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-1-override-control-9107.md"
+sha256 = "291aeee914a7c9512c51b25b6fabfa8e3506de3c825d0a1d976f9bb2b88931e3"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-1-override-control-9135.md"
+sha256 = "9db8ff253a2bdd075f28e20985f75a1f83fd27c3de030654d5323a67df36800f"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-1-override-verifier-9135.md"
+sha256 = "0d64b86f4591688b7b25f5109448580707c208d7ed72655a55b34ded606735b8"
 
 [substance]
 what_it_is = '''
