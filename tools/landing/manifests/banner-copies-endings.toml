@@ -67,7 +67,7 @@ not_carried = []
 
 [substance]
 what_it_is = '''
-The landing banner's doors count gives each distinct last line of the door reports it counts that is not `SAFE` or `REFUSED` inside quotation marks, as the report gives it. The banner's wrap never alters a quotation, so the banner's lines, each with its `> ` taken off and joined by one space, hold that line character for character, and no count in it is spelled in words.
+The landing banner's doors count gives each distinct last line of the door reports it counts that is not `SAFE` or `REFUSED` inside quotation marks, as the report gives it. The banner's wrap never alters a quotation, so the banner's lines, each with the blockquote mark that opens it taken off and joined by one space, hold that line character for character, and no count in it is spelled in words.
 A last line the banner cannot give so refuses the dry, naming the report: one holding a quotation mark, an empty one, one holding a control character or whitespace other than single spaces between words, and one holding a word longer than the room on a banner line.
 '''
 what_it_does_not_do = '''
@@ -82,7 +82,7 @@ The guards the write runs over the banner, the person-data guard, the at-sign te
 checker_moves = '''
 - `packages/spine/tests/test_landing_engine.py` gains four tests, a helper method, the helper `ending_lane` and the constant `ENDING_399`, and no test is removed or skipped;
 - the register of checker changes gains this unit's entry, whose number the engine writes when the unit is merged;
-- the catalogue map's row T13 says what the banner now does and names the four tests.
+- the catalogue map's row `T13` says what the banner now does and names the four tests.
 '''
 merge_note = '''
 The register of checker changes has its own row, a register append, which holds whichever way the file merges, clean or through a conflict: the result is the other side's register, whole, with the unit's added lines after it, unchanged, no line dropped, and the landing note the merge generates numbers the entry; any other shape refuses. A conflict in any other file refuses.
