@@ -1,0 +1,90 @@
+# The manifest of RECORDS-GATE-ROUTE, a change to the landing engine (tools/landing, ruling 278).
+#
+# It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
+# the head of [unit].branch on origin, which the engine checks by ls-remote.
+#
+# The save names: the tag, then for a door its vantage, then `-rN-` on a later read from that vantage, then the worker.
+# A door's save opens with DOOR-, a maker's with M- and an investigator's with INV-.
+#
+# [basis] names no hand, so this manifest is a Claude manifest: a Claude session lands it.
+
+[unit]
+id = "RECORDS-GATE-ROUTE"
+title = "a records part of the landing engine gets a run stamp that its gate binds as it binds a code run's, so a landed unit's records part passes the gate"
+branch = "claude/records-gate-route-8282"
+tip = "self"
+base = "4f1b81572e5e10cb492abbdc722f722e8a2d0bd7"
+rulings = "64 278 286"
+
+[deps]
+# ruling 282: the unit adds no migration and no settings row, and moves no sealed path, so it has no dependency to type.
+
+[merge]
+mechanics = "merge"
+
+# The register has its own row. `clean_ok` admits both shapes, a clean merge and a conflict, so the row reads the same
+# whichever units land before this one, and the engine proves the result either way.
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+clean_ok = true
+
+[basis]
+kind = "founder"
+date = "2026-09-24"
+ruling = 64
+cite = "exchange/RULINGS_2026-09-24.md:78"
+statement = "the hand may alter one of its own instruments once a door other than the alteration's maker has set the old checks on those bytes beside the new ones and found no check weakened and none bypassed; the register of checker changes records the alteration, it can be undone, and the founder later sees it among what he reviews"
+session = "https://claude.ai/code/session_01BemyGLTurcBMVsMK6kagpj"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "how a change to one of the hand's instruments reaches the repository"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 7
+opening = "**278 — "
+what = "the landing engine itself, whose gate and records verbs this unit changes"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 31
+opening = "**286 — "
+what = "the register entry's number, generated when the unit is merged"
+
+[records]
+door_tag = "RECORDS-GATE-ROUTE"
+globs = ["exchange/session-2026-10-11-claude/*-RECORDS-GATE-ROUTE-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-RECORDS-GATE-ROUTE-8282-report.md", sha256 = "at-dry" }
+# The unit's record is its final maker's report alone: no earlier report was saved for it, so the lane and the
+# not-carried list are empty.
+lane = []
+not_carried = []
+
+[substance]
+what_it_is = '''
+A records part now reaches the gate. The `records` and `records --joint` calls end, once the part is staged, by writing `RUN-STAMP.json` beside the part's message: what it is a stamp of (the unit and the part, or the units of a joint part in their order, with each manifest's digest and tip), the date, the base the part was staged on, the message's digest and the tree the landing script would commit.
+The hand then runs the gate with the options that named the part, `gate --part K` or `gate --joint` with the same manifests in the same order. The gate refuses a stamp of any other part, of a code run, or of another list or order of units, binds the rest as it binds a code run's stamp, and runs every step after the binding as for a code run: the origin, the basis reading, the disclosure scan, the landing script with its capture, the poll, and the closing reading of a landing's conditions, which requires the signing door of every unit the part names.
+'''
+what_it_does_not_do = '''
+- a records part's staged bytes, its message and its log entry are generated as before;
+- a code run's gate reads its stamp as before, and a stamp written by an earlier engine, which names no kind, is a code run's;
+- of the modules of `tools/landing` it changes `__main__.py` and `gate.py` alone, and the landing script, `checks.py`, `carry.py`, `texts.py`, `write.py`, `delegate.py`, `evals/check_landing.py` and `tools/door.py` are unchanged;
+- no product code, migration, setting or member-facing word moves, and no sealed path.
+'''
+what_does_not_change = '''
+Every check the gate makes of a code run, and its order, the stamp's own check aside.
+'''
+checker_moves = '''
+- `packages/spine/tests/test_landing_engine.py` gains four tests and three helper methods, and no test is removed or skipped;
+- the register of checker changes gains this unit's entry, whose number the engine writes when the unit is merged;
+- the catalogue map gains a row for a records part's gate, and its gate row names the kind a code run's stamp carries.
+'''
+merge_note = '''
+The register of checker changes has its own row, a register append, which holds whichever way the file merges, clean or through a conflict: the result is the other side's register, whole, with the unit's added lines after it, unchanged, no line dropped, and the landing note the merge generates numbers the entry; any other shape refuses. A conflict in any other file refuses.
+'''
+revert = "a reviewed reversal of the paths the register entry's revert line names, in the form the engine's generated reversal paragraph states; this field promises nothing about what a later merge has done in those paths"

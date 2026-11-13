@@ -58,6 +58,8 @@ def part_of(cs, k) -> dict:
 def records_stamp(cs, k, out: Path, msg: str) -> None:
     """The last act of a `records` or `records --joint` call that staged its part: the stamp its gate binds, beside the
     part's message (the date, main, what it is a stamp of, the message's sha256 and the tree land.sh would commit)."""
+    # ponytail: the stamp is unsigned, as run's is: the gate binds it to the clone's tree and the message, never to its
+    # writer; a keyed digest over the stamp if a stamp's writer must ever be bound.
     (out / "RUN-STAMP.json").write_text(json.dumps({**part_of(cs, k), "date": cs[0].today, "base": cs[0].head,
                                                     "message": sha256(msg), "tree": landing_tree(cs[0].clone)}, indent=1),
                                         encoding="utf-8")
