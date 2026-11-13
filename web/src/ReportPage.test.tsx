@@ -16,6 +16,7 @@ import { router } from './router'
 
 // ~~const TOKEN = 'fictional-receipt-token-for-the-test-only-x'~~
 const RECEIPT = 'fictional-receipt-for-the-test-only-xxxxxxx'
+const RENDER_TOKEN = 'fictional-render-capability-kept-in-page-only'
 const HELD = 'You said this was wrong. A named human holds that.'
 // A locally typed handle: the build typechecks tests, and @types/node is not
 // a dependency. While a test's listener is on, vitest reports no unhandled rejection; the test asserts on what it caught.
@@ -42,7 +43,7 @@ describe('the receipt offers the contest', () => {
               appeal_id: 'a-1', words: HELD, mark: 'DRAFT, not locked',
               emergency_redirect: false }
           : { disposition: 'admitted', card_id: 'c-1', report_id: 'r-1',
-              receipt: RECEIPT, emergency_redirect: false }
+              receipt: RECEIPT, render_token: RENDER_TOKEN, emergency_redirect: false }
       return new Response(JSON.stringify(reply), {
         status: 200, headers: { 'Content-Type': 'application/json' } })
     })
@@ -81,6 +82,10 @@ describe('the receipt offers the contest', () => {
     expect(JSON.stringify({ ...window.sessionStorage })).not.toContain(RECEIPT)
     // door 5064's M7d: a cookie is storage too, and a year-long one passed
     expect(document.cookie).toBe('')
+    expect(document.body.innerHTML).not.toContain(RENDER_TOKEN)
+    expect(calls.every((c) => !c.url.includes(RENDER_TOKEN))).toBe(true)
+    expect(JSON.stringify(contest)).not.toContain(RENDER_TOKEN)
+    expect(JSON.stringify({ ...window.localStorage, ...window.sessionStorage })).not.toContain(RENDER_TOKEN)
   })
 
   it('renders the 911 deflection when the contest names an emergency', async () => {
@@ -100,7 +105,7 @@ describe('the receipt offers the contest', () => {
                 appeal_id: 'a-1', words: HELD, mark: 'DRAFT, not locked',
                 emergency_redirect: true }
             : { disposition: 'admitted', card_id: 'c-1', report_id: 'r-1',
-                receipt: RECEIPT, emergency_redirect: false }
+                receipt: RECEIPT, render_token: RENDER_TOKEN, emergency_redirect: false }
       return new Response(JSON.stringify(reply), {
         status: 200, headers: { 'Content-Type': 'application/json' } })
     })
@@ -118,6 +123,9 @@ describe('the receipt offers the contest', () => {
       name: 'If someone may be in danger, call 911 now' })).toBeTruthy()
     await waitFor(() => expect(calls.map((c) => c.url))
       .toContain('/api/reports/r-1/deflection-rendered'))
+    expect(calls.find((c) => c.url.endsWith('/deflection-rendered'))).toEqual({
+      url: '/api/reports/r-1/deflection-rendered', body: { render_token: RENDER_TOKEN },
+    })
   })
 })
 
@@ -128,7 +136,8 @@ describe('the rendered emergency guidance confirmation', () => {
     new Response(JSON.stringify(value), { status })
 
   async function send(seal: (init?: RequestInit) => Promise<Response>, queued = false,
-                      receipt: string | null = RECEIPT, reportId = 'r-fictional') {
+                      receipt: string | null = RECEIPT, reportId = 'r-fictional',
+                      renderToken: string | null = RENDER_TOKEN) {
     const sealPath = `/api/reports/${reportId}/deflection-rendered`
     const read = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       if (input === '/api/intake/safety-posture') return json({ elevate_safety_line: false })
@@ -136,7 +145,8 @@ describe('the rendered emergency guidance confirmation', () => {
       if (input !== '/api/reports') throw new Error(`Unexpected request: ${input}`)
       return json({ disposition: queued ? 'queued' : 'admitted',
         report_id: queued ? null : reportId, card_id: queued ? null : 'c-fictional',
-        emergency_redirect: true, receipt: queued ? null : receipt })
+        emergency_redirect: true, receipt: queued ? null : receipt,
+        render_token: queued ? null : renderToken })
     })
     const testRouter = createRouter({ routeTree: router.routeTree,
       history: createMemoryHistory({ initialEntries: ['/'] }) })
@@ -184,7 +194,11 @@ describe('the rendered emergency guidance confirmation', () => {
     const admitted = await send(seal)
     await screen.findByText('This guidance was recorded.')
     expect(admitted.seals()).toHaveLength(1)
-    expect(admitted.seals()[0][1]).toEqual({ method: 'POST', signal: expect.any(AbortSignal) })
+    expect(admitted.seals()[0][1]).toEqual({
+      method: 'POST', signal: expect.any(AbortSignal),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ render_token: RENDER_TOKEN }),
+    })
     admitted.unmount()
     vi.restoreAllMocks()
     const queued = await send(seal, true)
@@ -203,6 +217,16 @@ describe('the rendered emergency guidance confirmation', () => {
     expect(screen.queryByText(unconfirmed, { exact: false })).toBeNull()
     expect(screen.queryByRole('button', { name: retryName })).toBeNull()
     expect(screen.queryByText('This guidance was recorded.')).toBeNull()
+  })
+
+  it.each([null, ''])('keeps help but sends no seal without its own render capability: %s', async (token) => {
+    const seal = vi.fn().mockResolvedValue(json({ sealed: true, already_sealed: false }))
+    const view = await send(seal, false, RECEIPT, 'r-fictional', token)
+    await act(async () => { await Promise.resolve() })
+    expect(view.seals()).toHaveLength(0)
+    expect(screen.getByRole('main').textContent).toContain('Call 911')
+    expect(screen.queryByText('This guidance was recorded.')).toBeNull()
+    expect(screen.queryByRole('button', { name: retryName })).toBeNull()
   })
 
   it.each(['resolve', 'reject'])('ignores an unmounted render confirmation that later %ss', async (outcome) => {
@@ -243,7 +267,7 @@ describe('the rendered emergency guidance confirmation', () => {
       if (input === sealPath) throw new TypeError(`Failed to parse URL from ${sealPath}`)
       if (input !== '/api/reports') throw new Error(`Unexpected request: ${String(input)}`)
       return json({ disposition: 'admitted', report_id: 'r-fictional', card_id: 'c-fictional',
-        emergency_redirect: true, receipt: RECEIPT })
+        emergency_redirect: true, receipt: RECEIPT, render_token: RENDER_TOKEN })
     }) as typeof fetch
     proc.on('unhandledRejection', observe)
     try {

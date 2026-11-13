@@ -179,7 +179,7 @@ it('FD-C departed submission aborts locally and late response cannot replace hel
 
 for (const queued of [false, true]) {
   it(`FD-C StrictMode deflection focuses guidance and seals ${queued ? 'zero for queued null ID' : 'once for a report'}`, async () => {
-    const out = admitted({ disposition: queued ? 'queued' : 'admitted', card_id: queued ? null : CARD, report_id: queued ? null : REPORT, emergency_redirect: true, safety_line_elevated: true })
+    const out = admitted({ disposition: queued ? 'queued' : 'admitted', card_id: queued ? null : CARD, report_id: queued ? null : REPORT, receipt: queued ? null : 'fictional-page-receipt', render_token: queued ? null : 'fictional-page-render-capability', emergency_redirect: true, safety_line_elevated: true })
     const f = closedFetch({ posts: [out] })
     try {
       const view = await at('/', true)

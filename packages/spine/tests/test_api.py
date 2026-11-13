@@ -187,11 +187,11 @@ class ApiSliceTest(unittest.TestCase):
                 self.assertEqual(sum(literal == "redirect.deflection_sealed"
                                      for literal, _ in events), 0)
                 route = f"/api/reports/{body['report_id']}/deflection-rendered"
-                first = self.client.post(route)
+                first = self.client.post(route, json={"render_token": body["render_token"]})
                 self.assertEqual(first.status_code, 200 if hit else 409, first.text)
                 if hit:
                     self.assertFalse(first.json()["already_sealed"])
-                    second = self.client.post(route)
+                    second = self.client.post(route, json={"render_token": body["render_token"]})
                     self.assertEqual(second.status_code, 200, second.text)
                     self.assertTrue(second.json()["already_sealed"])
                 _, overlay, events = state(body)
@@ -258,7 +258,8 @@ class ApiSliceTest(unittest.TestCase):
                             "the west stairwell."})
         self.assertTrue(r.json()["emergency_redirect"])
         report_id = r.json()["report_id"]
-        s = self.client.post(f"/api/reports/{report_id}/deflection-rendered")
+        s = self.client.post(f"/api/reports/{report_id}/deflection-rendered",
+                             json={"render_token": r.json()["render_token"]})
         self.assertEqual(s.status_code, 200, s.text)
         import psycopg
         with psycopg.connect(db_util.DSN, autocommit=True) as conn:
@@ -274,7 +275,8 @@ class ApiSliceTest(unittest.TestCase):
                 self.assertEqual(cur.fetchone()[0], 1)
         # Idempotent: a second confirmed render never double-seals.
         s2 = self.client.post(
-            f"/api/reports/{report_id}/deflection-rendered")
+            f"/api/reports/{report_id}/deflection-rendered",
+            json={"render_token": r.json()["render_token"]})
         self.assertEqual(s2.status_code, 200)
         self.assertTrue(s2.json()["already_sealed"])
         with psycopg.connect(db_util.DSN, autocommit=True) as conn:
@@ -303,7 +305,8 @@ class ApiSliceTest(unittest.TestCase):
         self.assertTrue(r.json()["emergency_redirect"])
         report_id, card_id = r.json()["report_id"], r.json()["card_id"]
         s1 = self.client.post(
-            f"/api/reports/{report_id}/deflection-rendered")
+            f"/api/reports/{report_id}/deflection-rendered",
+            json={"render_token": r.json()["render_token"]})
         self.assertEqual(s1.status_code, 200, s1.text)
         import psycopg
         with psycopg.connect(db_util.DSN, autocommit=True) as conn:
@@ -322,7 +325,8 @@ class ApiSliceTest(unittest.TestCase):
                     "card_id = %s::uuid", (card_id,))
                 self.assertEqual(cur.fetchone()[0], 1)
         s2 = self.client.post(
-            f"/api/reports/{report_id}/deflection-rendered")
+            f"/api/reports/{report_id}/deflection-rendered",
+            json={"render_token": r.json()["render_token"]})
         self.assertEqual(s2.status_code, 200,
                          "a re-confirmed render under contact_attempted "
                          "must answer already_sealed, never a false 409")
@@ -364,7 +368,8 @@ class ApiSliceTest(unittest.TestCase):
         def hit():
             barrier.wait()
             resp = self.client.post(
-                f"/api/reports/{report_id}/deflection-rendered")
+                f"/api/reports/{report_id}/deflection-rendered",
+                json={"render_token": r.json()["render_token"]})
             results.append(resp.status_code)
 
         threads = [threading.Thread(target=hit) for _ in range(2)]
@@ -401,7 +406,8 @@ class ApiSliceTest(unittest.TestCase):
             "content_text":"The corridor recycling bin is overflowing."})
         self.assertFalse(r.json()["emergency_redirect"])
         s = self.client.post(
-            f"/api/reports/{r.json()['report_id']}/deflection-rendered")
+            f"/api/reports/{r.json()['report_id']}/deflection-rendered",
+            json={"render_token": r.json()["render_token"]})
         self.assertEqual(s.status_code, 409,
                          "no live deflection on this card — sealing it "
                          "would be a false event")
