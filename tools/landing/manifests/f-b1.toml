@@ -72,10 +72,10 @@ what = "the register entry receives its generated number at landing"
 [records]
 door_tag = "FB1"
 globs = ["exchange/session-2026-11-11-codex/*-F-B1-*", "exchange/session-2026-11-11-codex/*-FB1-*"]
-final_maker = { path = "exchange/session-2026-11-11-codex/M-F-B1-manifest-9007-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-11-11-codex/M-F-B1-records-cure-9007-report.md", sha256 = "at-dry" }
 # The actual PACKAGE-bound SAFE banner report is added to the external run copy
 # only after dry and independent signing. No future signing report is invented.
-not_carried = []
+not_carried = [{ path = "exchange/session-2026-11-11-codex/M-F-B1-9007-report.md", why = "The person-data guard rejects an attribution address; the unchanged original remains local." }]
 
 [[records.lane]]
 path = "exchange/session-2026-11-11-codex/M-F-B1-core-v1-9067-report.md"
@@ -382,8 +382,8 @@ path = "exchange/session-2026-11-11-codex/DOOR-FB1-ordinary-9072.md"
 sha256 = "bb7de961fee8c29f2fecf0aac78a4f62880e01aea98132d1009409ba37ff185b"
 
 [[records.lane]]
-path = "exchange/session-2026-11-11-codex/M-F-B1-9007-report.md"
-sha256 = "23e3941725cc105f4ddfb2b69c4d794e0a7ae9f562bd3b7594f418b7355adf91"
+path = "exchange/session-2026-11-11-codex/M-F-B1-manifest-9007-report.md"
+sha256 = "aa83e2268beadabda2b68dc270b5a9be2d9fb4e0940c4e21ad99a68d38ecbc08"
 
 [substance]
 what_it_is = '''
