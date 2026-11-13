@@ -1,0 +1,421 @@
+"""F-B1 closed capture and real boundary witnesses; no acceptance by import.
+
+The bridge is separate provenance, never an invented migration or upgrade.
+Cold/full apply, release repeat/interruption and restore are distinct witnesses.
+"""
+import hashlib
+from pathlib import Path
+import tempfile
+import unittest
+from unittest import mock
+
+from db import bootstrap
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+class BootstrapCapture(unittest.TestCase):
+    def test_short_corpus_has_no_historical_bridge(self):
+        capture = bootstrap.capture(sorted((ROOT / 'db/migrations').glob('*.sql'))[:1],
+                                    ledger_mode='placeholder')
+        self.assertIsNone(capture.bridge)
+
+    def test_captured_migration_and_bridge_bytes_do_not_reopen_sources(self):
+        paths = sorted((ROOT / 'db/migrations').glob('*.sql'))
+        capture = bootstrap.capture(paths, ledger_mode='placeholder')
+        self.assertIsNotNone(capture.bridge)
+        with mock.patch.object(Path, 'read_bytes', side_effect=AssertionError('reopened source')):
+            self.assertEqual(capture.migrations[45].sha,
+                             hashlib.sha256(capture.migrations[45].source).hexdigest())
+            self.assertIn(b'BOOTSTRAP_COMMITTED:', capture.bridge.source)
+            self.assertIn(capture.bridge.identity.encode(), capture.bridge.source)
+
+    def test_bridge_byte_change_changes_template_identity(self):
+        paths = sorted((ROOT / 'db/migrations').glob('*.sql'))
+        first = bootstrap.capture(paths, ledger_mode='placeholder')
+        with tempfile.TemporaryDirectory() as directory:
+            artifact = Path(directory) / 'bridge.sql'
+            artifact.write_bytes(bootstrap.BRIDGE_PATH.read_bytes() + b'\n-- changed artifact\n')
+            with mock.patch.object(bootstrap, 'BRIDGE_PATH', artifact):
+                changed = bootstrap.capture(paths, ledger_mode='placeholder')
+        self.assertNotEqual(first.digest, changed.digest)
+        self.assertNotEqual(first.bridge.identity, changed.bridge.identity)
+
+    def test_changed_historical_prefix_refuses_before_execution(self):
+        paths = sorted((ROOT / 'db/migrations').glob('*.sql'))
+        with tempfile.TemporaryDirectory() as directory:
+            changed = Path(directory) / paths[0].name
+            changed.write_bytes(paths[0].read_bytes() + b'\n-- changed history\n')
+            with self.assertRaisesRegex(ValueError, 'historical prefix'):
+                bootstrap.capture([changed, *paths[1:]], ledger_mode='placeholder')
+
+    def test_loaded_code_change_refuses_instead_of_hashing_unexecuted_code(self):
+        with mock.patch.object(bootstrap, '_LOADED_CODE', b'different loaded code'):
+            with self.assertRaisesRegex(ValueError, 'restart'):
+                bootstrap.capture([], ledger_mode='placeholder')
+
+    def test_module_byte_change_has_a_new_identity_in_a_fresh_loaded_copy(self):
+        import importlib.util
+        import sys
+        paths = sorted((ROOT / 'db/migrations').glob('*.sql'))
+        identities = []
+        with tempfile.TemporaryDirectory() as directory:
+            db = Path(directory) / 'db'
+            (db / 'bootstrap').mkdir(parents=True)
+            (db / '__init__.py').write_bytes(bootstrap._PACKAGE_PATH.read_bytes())
+            (db / 'bootstrap/pre0046_ri_always_v1.sql').write_bytes(bootstrap.BRIDGE_PATH.read_bytes())
+            code = bootstrap._CODE_PATH.read_bytes()
+            for n in (1, 2):
+                module_path = db / 'bootstrap.py'
+                module_path.write_bytes(code + f'\n# fictional copied implementation{n}\n'.encode())
+                name = f'fictional_bootstrap_copy_{n}'
+                spec = importlib.util.spec_from_file_location(name, module_path)
+                module = importlib.util.module_from_spec(spec)
+                with mock.patch.dict(sys.modules, {name: module}):
+                    spec.loader.exec_module(module)
+                    identities.append(module.capture(paths, ledger_mode='placeholder').digest)
+        self.assertNotEqual(*identities)
+
+    def test_ledger_modes_are_closed_and_distinct(self):
+        paths = sorted((ROOT / 'db/migrations').glob('*.sql'))
+        with self.assertRaisesRegex(ValueError, 'ledger mode'):
+            bootstrap.capture(paths, ledger_mode='invented')
+        a = bootstrap.capture(paths, ledger_mode='placeholder')
+        b = bootstrap.capture(paths, ledger_mode='reconciled')
+        self.assertNotEqual(a.bridge.identity, b.bridge.identity)
+
+
+# Only the assigned db_util endpoint is reachable through this fixture. The
+# server's real COMMIT CommandComplete is observed and never forwarded.
+from contextlib import contextmanager
+import select
+import socket
+import threading
+import time
+import psycopg
+from packages.spine.tests import db_util
+
+
+@contextmanager
+def _drop_commit_reply():
+    sockets, errors = [], []
+    listener = None
+    thread = None
+    committed, stopped = threading.Event(), threading.Event()
+
+    def close_all():
+        stopped.set()
+        for sock in sockets:
+            try:
+                sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            sock.close()
+
+    def serve():
+        try:
+            client, _ = listener.accept()
+            sockets.append(client)
+            client.setblocking(False)
+            upstream = socket.create_connection(('127.0.0.1', db_util.PORT), timeout=5)
+            sockets.append(upstream)
+            upstream.setblocking(False)
+            # One thread owns both directions. Nonblocking I/O and a short
+            # readiness poll let stopped cancel it without a cross-thread
+            # close having to wake a 120s recv/send. The I/O idle bound stays120s.
+            to_client, to_server, backend = bytearray(), bytearray(), bytearray()
+            withheld = False
+            progress = time.monotonic()
+            while not stopped.is_set():
+                if withheld and not to_client:
+                    return  # earlier frames drained; COMMIT is never forwarded
+                remaining = 120 - (time.monotonic() - progress)
+                if remaining <= 0:
+                    raise TimeoutError('bootstrap relay I/O idle for120s')
+                readers = [] if withheld else [client, upstream]
+                writers = ([client] if to_client else [])
+                if to_server and not withheld:
+                    writers.append(upstream)
+                readable, writable, _ = select.select(readers, writers, [], min(.05, remaining))
+                if stopped.is_set():
+                    return
+                for sock in readable:
+                    try:
+                        data = sock.recv(65536)
+                    except BlockingIOError:
+                        continue  # readiness race, still inside the same idle deadline
+                    if not data:
+                        raise RuntimeError('relay endpoint closed before observed COMMIT')
+                    progress = time.monotonic()
+                    if sock is client:
+                        to_server.extend(data)
+                    else:
+                        backend.extend(data)
+                while not withheld and len(backend) >= 5:
+                    length = int.from_bytes(backend[1:5], 'big')
+                    if length < 4 or length > 64 * 1024 * 1024:
+                        raise RuntimeError('invalid backend frame length')
+                    if len(backend) < length + 1:
+                        break
+                    frame = bytes(backend[:length + 1])
+                    del backend[:length + 1]
+                    if frame[:1] == b'C' and frame[5:] == b'COMMIT\0':
+                        committed.set()
+                        withheld = True
+                        break
+                    to_client.extend(frame)
+                for sock in writable:
+                    if sock is upstream and withheld:
+                        continue
+                    data = to_client if sock is client else to_server
+                    try:
+                        sent = sock.send(data)
+                    except BlockingIOError:
+                        continue
+                    if not sent:
+                        raise RuntimeError('relay endpoint closed while forwarding')
+                    del data[:sent]
+                    progress = time.monotonic()
+        except Exception as exc:
+            if not stopped.is_set():
+                errors.append(repr(exc))
+        finally:
+            close_all()
+
+    try:
+        listener = socket.socket()
+        sockets.append(listener)
+        listener.bind(('127.0.0.1', 0))
+        listener.listen(1)
+        listener.settimeout(5)
+        thread = threading.Thread(target=serve, name='owned-bootstrap-commit-relay')
+        thread.start()
+        yield listener.getsockname()[1], committed, errors
+    finally:
+        close_all()
+        if thread is not None and thread.ident is not None:
+            thread.join(12)
+            if thread.is_alive():
+                raise AssertionError('owned bootstrap relay did not reap')
+
+
+class BootstrapBoundary(unittest.TestCase):
+    def setUp(self):
+        self.addCleanup(db_util.stop_db)
+        self.paths = sorted((ROOT / 'db/migrations').glob('*.sql'))
+        with mock.patch.object(db_util, 'MIGRATIONS', self.paths[:45]):
+            db_util.start_db()
+        self.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(self.conn.close)
+        self.bridge = bootstrap.capture(self.paths, ledger_mode='placeholder').bridge
+
+    def execute_bridge(self, conn=None):
+        conn = conn or self.conn
+        output = []
+        notices = []
+        def notice(diag):
+            if (diag.message_primary or '').startswith('BOOTSTRAP_CHECKED:'):
+                notices.append(diag.message_primary)
+        conn.add_notice_handler(notice)
+        try:
+            with conn.cursor() as cur:
+                cur.execute(self.bridge.source.decode('UTF8'), prepare=False)
+                while True:
+                    if cur.description:
+                        output.extend(row[0] for row in cur.fetchall())
+                    if not cur.nextset():
+                        break
+        finally:
+            conn.remove_notice_handler(notice)
+            for record in notices:
+                print(record, flush=True)  # explicitly checked_not_committed
+        return self.bridge.committed_receipt('\n'.join(output))
+
+    def snapshot(self):
+        return (
+            self.conn.execute('SELECT version,file_sha256,applied_at FROM spine.schema_migrations ORDER BY version').fetchall(),
+            self.conn.execute("SELECT t.oid,t.tgenabled FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname NOT LIKE 'pg\\_%' AND n.nspname<>'information_schema' ORDER BY t.oid").fetchall(),
+            self.conn.execute("SELECT p.oid,p.proowner,p.prosecdef,p.proconfig,p.proacl::text,p.prosrc FROM pg_proc p WHERE p.oid IN('spine.harden_graph_ri()'::regprocedure,'spine.harden_graph_ri_on_ddl()'::regprocedure) ORDER BY p.oid").fetchall())
+
+    def pending_ids(self):
+        return {row[0] for row in self.conn.execute(
+            "SELECT t.oid FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid "
+            "JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='spine' "
+            "AND t.tgisinternal AND t.tgenabled<>'A' AND EXISTS(SELECT 1 FROM pg_attribute a "
+            "WHERE a.attrelid=c.oid AND a.attname='tenant_id' AND NOT a.attisdropped)").fetchall()}
+
+    def test_actual_bridge_commits_only_qualified_targets_and_old_ledger_stays_exact(self):
+        before = self.snapshot()
+        pending = self.pending_ids()
+        self.assertGreater(len(pending), 0)
+        receipt = self.execute_bridge()
+        self.assertEqual(receipt['targets'], len(pending))
+        self.assertEqual(receipt['database'], 'postgres')
+        self.assertEqual(receipt['replication_role'], 'origin')
+        self.assertEqual(self.snapshot()[0], before[0])
+        self.assertEqual(self.snapshot()[2], before[2])
+        self.assertEqual(self.snapshot()[1], [(oid, 'A' if oid in pending else state)
+                                              for oid, state in before[1]])
+        print('BOOTSTRAP_ACTUAL_BOUNDARY', receipt, flush=True)
+
+    def test_apply_database_and_release_path_restore_caller_settings(self):
+        # A second DB in this SAME owned container, cloned from its own
+        # closed prefix template. No production/foreign endpoint or fallback.
+        with mock.patch.object(db_util, 'MIGRATIONS', self.paths[:45]):
+            template = db_util._template(db_util._digest())
+        with db_util._admin() as admin:
+            admin.execute(f'CREATE DATABASE spine TEMPLATE "{template}"')
+        self.addCleanup(self.drop_spine)
+        conn = psycopg.connect(db_util.DSN.rsplit('/', 1)[0] + '/spine', autocommit=True)
+        self.addCleanup(conn.close)
+        conn.execute("SET search_path=public; SET TimeZone='Asia/Kolkata'")
+        before = conn.execute("SELECT current_setting('search_path'),current_setting('TimeZone')").fetchone()
+        receipt = self.execute_bridge(conn)
+        self.assertEqual(receipt['database'], 'spine')
+        self.assertEqual(conn.execute("SELECT current_setting('search_path'),current_setting('TimeZone')").fetchone(), before)
+
+    def drop_spine(self):
+        with db_util._admin() as admin:
+            admin.execute('DROP DATABASE IF EXISTS spine WITH (FORCE)')
+
+    def test_replica_posture_refuses_without_normalizing_or_writing(self):
+        self.conn.execute('SET session_replication_role=replica')
+        before = self.snapshot()
+        with self.assertRaisesRegex(psycopg.Error, 'bootstrap_requires_origin_posture'):
+            self.execute_bridge()
+        self.conn.execute('ROLLBACK')
+        self.assertEqual(self.conn.execute('SHOW session_replication_role').fetchone()[0], 'replica')
+        self.assertEqual(self.snapshot(), before)
+        with self.assertRaisesRegex(psycopg.Error, 'bootstrap_pre0047_requires_origin'):
+            self.conn.execute(bootstrap.PRE47.decode('UTF8'), prepare=False)
+        self.conn.execute('ROLLBACK')
+        self.assertEqual(self.snapshot(), before)
+
+    def test_actual_lesser_executor_refuses_and_internal_state_is_unchanged(self):
+        self.assert_prefix_reader_posture()
+        before = self.snapshot()
+        self.conn.execute('SET ROLE spine_routing_reader')
+        self.assertEqual(self.conn.execute('SELECT current_user').fetchone()[0], 'spine_routing_reader')
+        with self.assertRaisesRegex(psycopg.Error, 'bootstrap_requires_actual_superuser_executor'):
+            self.execute_bridge()
+        self.conn.execute('ROLLBACK; RESET ROLE')
+        self.assertEqual(self.snapshot(), before)
+
+    def test_changed_callback_refuses_before_any_bridge_delta(self):
+        self.conn.execute('ALTER FUNCTION spine.harden_graph_ri() SET search_path=public')
+        before = self.snapshot()
+        with self.assertRaisesRegex(psycopg.Error, 'bootstrap_original_callback_differs'):
+            self.execute_bridge()
+        self.conn.execute('ROLLBACK')
+        self.assertEqual(self.snapshot(), before)
+
+    def test_changed_owner_refuses_with_no_additional_delta(self):
+        self.assert_prefix_reader_posture()
+        self.conn.execute('ALTER FUNCTION spine.harden_graph_ri() OWNER TO spine_routing_reader')
+        before = self.snapshot()
+        with self.assertRaisesRegex(psycopg.Error, 'bootstrap_original_callback_differs'):
+            self.execute_bridge()
+        self.conn.execute('ROLLBACK')
+        self.assertEqual(self.snapshot(), before)
+
+    def assert_prefix_reader_posture(self):
+        #0031 creates this role in the owned45-prefix fixture;0116's spine_app
+        # does not exist here. No foreign role, new grant or fixture role is used.
+        self.assertEqual(self.conn.execute(
+            "SELECT rolname,rolsuper,rolbypassrls,rolcanlogin,rolcreatedb,rolcreaterole,"
+            "rolreplication,pg_catalog.pg_has_role(session_user,oid,'MEMBER') "
+            "FROM pg_catalog.pg_roles WHERE rolname='spine_routing_reader'").fetchone(),
+            ('spine_routing_reader', False, False, False, False, False, False, True))
+
+    def test_disabled_event_refuses_with_no_additional_delta(self):
+        self.conn.execute('ALTER EVENT TRIGGER graph_ri_stays_always DISABLE')
+        before = self.snapshot()
+        with self.assertRaisesRegex(psycopg.Error, 'bootstrap_event_identity_differs'):
+            self.execute_bridge()
+        self.conn.execute('ROLLBACK')
+        self.assertEqual(self.snapshot(), before)
+
+    def test_non_origin_only_internal_trigger_state_is_not_normalized(self):
+        row = self.conn.execute("SELECT t.tgname FROM pg_trigger t WHERE "
+            "t.tgrelid='spine.work_orders'::regclass AND t.tgisinternal LIMIT 1").fetchone()
+        self.assertIsNotNone(row)
+        from psycopg import sql
+        self.conn.execute(sql.SQL('ALTER TABLE spine.work_orders DISABLE TRIGGER {}').format(sql.Identifier(row[0])))
+        before = self.snapshot()
+        with self.assertRaisesRegex(psycopg.Error, 'bootstrap_unexpected_pending_state'):
+            self.execute_bridge()
+        self.conn.execute('ROLLBACK')
+        self.assertEqual(self.snapshot(), before)
+
+    def test_old_ledger_content_guard_detects_a_changed_prior_timestamp(self):
+        receipt = self.execute_bridge()
+        self.conn.execute(self.paths[45].read_text(), prepare=False)
+        self.conn.execute(bootstrap.ledger_guard(receipt['prior45_sha']).decode(), prepare=False)
+        self.conn.execute("UPDATE spine.schema_migrations SET applied_at=applied_at+interval '1 second' WHERE version='0001'")
+        with self.assertRaisesRegex(psycopg.Error, 'bootstrap_prior45_changed_across0046'):
+            self.conn.execute(bootstrap.ledger_guard(receipt['prior45_sha']).decode(), prepare=False)
+
+    def test_nonzero_broader_pre0047_backlog_refuses_without_repair(self):
+        """0046's spine-only callback must not silently widen the closed bridge.
+
+        Ordinary DDL in intake_meta naturally leaves two child RI triggers O;
+        no replica posture, event disabling or replacement helper is needed.
+        The read-only pre0047 guard must refuse that actual broader backlog.
+        """
+        original45 = self.snapshot()[0]
+        receipt = self.execute_bridge()
+        self.conn.execute(self.paths[45].read_text(), prepare=False)
+        self.conn.execute(bootstrap.ledger_guard(receipt['prior45_sha']).decode(), prepare=False)
+        self.assertEqual(self.snapshot()[0][:-1], original45)
+        self.assertEqual(self.snapshot()[0][-1][0], '0046')
+        self.assertEqual(self.pending_ids(), set(), 'spine must already be drained')
+        self.conn.execute(
+            'CREATE TABLE intake_meta.w9084_pre47_notes ('
+            'tenant_id uuid NOT NULL,card_id uuid NOT NULL, '
+            'CONSTRAINT w9084_pre47_card_fk FOREIGN KEY(tenant_id,card_id) '
+            'REFERENCES spine.cards(tenant_id,card_id))')
+        pending_sql = (
+            "SELECT t.oid,n.nspname,c.relname,t.tgenabled FROM pg_catalog.pg_trigger t "
+            "JOIN pg_catalog.pg_class c ON c.oid=t.tgrelid "
+            "JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace "
+            "WHERE n.nspname NOT LIKE 'pg\\_%' AND n.nspname<>'information_schema' "
+            "AND t.tgisinternal AND t.tgenabled<>'A' AND EXISTS(SELECT 1 "
+            "FROM pg_catalog.pg_attribute a WHERE a.attrelid=c.oid "
+            "AND a.attname='tenant_id' AND NOT a.attisdropped) ORDER BY t.oid")
+        pending = self.conn.execute(pending_sql).fetchall()
+        self.assertEqual(len(pending), 2, 'broader refusal must be nonvacuous')
+        self.assertEqual({row[1:] for row in pending},
+                         {('intake_meta', 'w9084_pre47_notes', 'O')})
+        self.assertEqual(self.pending_ids(), set())
+        before = self.snapshot()
+        with self.assertRaisesRegex(psycopg.Error, 'bootstrap_pre0047_pending_unproved') as caught:
+            self.conn.execute(bootstrap.PRE47.decode('UTF8'), prepare=False)
+        self.assertEqual(caught.exception.sqlstate, 'P0001')
+        self.conn.execute('ROLLBACK')
+        self.assertEqual(self.snapshot(), before,
+                         'refusal must preserve ledger, functions and all trigger states')
+        self.assertEqual(self.conn.execute(pending_sql).fetchall(), pending)
+
+    def test_server_committed_but_real_COMMIT_reply_is_withheld(self):
+        before = self.snapshot()
+        pending = self.pending_ids()
+        self.conn.close()  # bridge's exclusive-client check stays real
+        with _drop_commit_reply() as (port, committed, errors):
+            conn = psycopg.connect(f'postgresql://postgres:test@127.0.0.1:{port}/postgres?sslmode=disable&gssencmode=disable',
+                                   autocommit=True, connect_timeout=5,
+                                   options='-c statement_timeout=120000')
+            try:
+                with self.assertRaises(psycopg.OperationalError):
+                    self.execute_bridge(conn)
+            finally:
+                conn.close()
+            self.assertTrue(committed.wait(5), errors)
+        self.assertEqual(errors, [])
+        self.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(self.conn.close)
+        after = self.snapshot()
+        self.assertEqual(after[0], before[0])
+        self.assertEqual(after[1], [(oid, 'A' if oid in pending else state)
+                                    for oid, state in before[1]])
+        self.assertEqual(self.execute_bridge()['targets'], 0)
+        print('BOOTSTRAP_LOST_ACK_OBSERVED: server COMMIT CommandComplete withheld; fresh zero-target retry', flush=True)
