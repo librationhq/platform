@@ -3718,6 +3718,44 @@ class LandingEngine(unittest.TestCase):
             wrapped = write.wrap_banner(texts.tidy(texts.banner_text(c, f, lane)))
         self.assertIn(f'ending "{ENDING_399}"', " ".join(ln[2:] for ln in wrapped.rstrip("\n").split("\n")))
 
+    def test_a_quoted_copy_of_an_ending_before_the_doors_count_does_not_stand_for_the_counts_own_quotation(self):
+        """The hand's words before the doors count quote a door report's last line whole, then leave one quotation mark
+        unpaired: the copy pairs, the doors count's own quotation of the line does not, so the wrap could alter the count's
+        copy; `banner_text` refuses, naming the report, at every length of the words before it. Without the unpaired mark
+        the same banner is placed and the doors count holds the line quoted."""
+        import copy
+        rc, out = self.dried()
+        self.assertEqual(rc, 0, "the class's shared dry run refused: " + out[-600:])
+        c, f, lane = self._message_inputs
+        lane = ending_lane(lane, "DOOR-FX1-b-r2-5004.md", ENDING_399)
+        for k, stray in itertools.product(range(40), (True, False)):
+            cc = copy.copy(c)
+            cc.m = copy.deepcopy(c.m)
+            cc.m["substance"]["what_it_is"] += (" " + "w " * k + f'The door gave it the ending "{ENDING_399}".'
+                                                + (' The fold reads "one mark.' if stray else ""))
+            with self.subTest(k=k, stray=stray), mock.patch.object(carry, "home", lambda: HOME):
+                if stray:
+                    with self.assertRaisesRegex(landing.Refused, re.escape(
+                            "the banner cannot quote the last line of `DOOR-FX1-b-r2-5004.md` unaltered: a quotation mark "
+                            "or a backtick before it in the banner stands unpaired")):
+                        texts.banner_text(cc, f, lane)
+                    continue
+                wrapped = write.wrap_banner(texts.tidy(texts.banner_text(cc, f, lane)))
+                joined = " ".join(ln[2:] for ln in wrapped.rstrip("\n").split("\n"))
+                self.assertIn(f'ending "{ENDING_399}"', joined.split("THE DOORS.", 1)[1])
+
+    def test_an_ending_holding_a_control_character_refuses_naming_the_report(self):
+        """A carried door report's last line holding a control character, the NUL the wrap uses as its glue or a DEL:
+        `banner_text` refuses, naming the report, before the wrap."""
+        rc, out = self.dried()
+        self.assertEqual(rc, 0, "the class's shared dry run refused: " + out[-600:])
+        c, f, lane = self._message_inputs
+        for last in ("SAFE" + write.GLUE + "as read", "SAFE" + chr(127) + "as read"):
+            with self.subTest(last=repr(last)), mock.patch.object(carry, "home", lambda: HOME), self.assertRaisesRegex(
+                    landing.Refused, re.escape("the banner cannot give the last line of `DOOR-FX1-b-r2-5004.md` unaltered: "
+                                               "it is empty, or holds a control character")):
+                texts.banner_text(c, f, ending_lane(lane, "DOOR-FX1-b-r2-5004.md", last))
+
     def test_the_counts_name_what_they_count_with_nothing_held(self):
         """Doors 6571 A1, 6587 A1 and 6588 A1-A2 (engine follow-up, item b): with nothing held, every count of reports
         names its population, the reports the hand saved and the manifest names as of the landing commit; the doors
