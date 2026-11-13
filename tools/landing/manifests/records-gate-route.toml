@@ -71,7 +71,7 @@ A records part now reaches the gate. The `records` and `records --joint` calls e
 The hand then runs the gate with the options that named the part, `gate --part K` or `gate --joint` with the same manifests in the same order. The gate refuses a stamp of any other part, of a code run, or of another list or order of units, binds the rest as it binds a code run's stamp, and runs every step after the binding as for a code run: the origin, the basis reading, the disclosure scan, the landing script with its capture, the poll, and the closing reading of a landing's conditions, which requires the signing door of every unit the part names.
 '''
 what_it_does_not_do = '''
-- a records part's staged bytes, its message and its log entry are generated as before;
+- the bytes `records` stages for a part, and the texts it writes, are generated as before;
 - a code run's gate reads its stamp as before, and a stamp written by an earlier engine, which names no kind, is a code run's;
 - of the modules of `tools/landing` it changes `__main__.py` and `gate.py` alone, and the landing script, `checks.py`, `carry.py`, `texts.py`, `write.py`, `delegate.py`, `evals/check_landing.py` and `tools/door.py` are unchanged;
 - no product code, migration, setting or member-facing word moves, and no sealed path.
