@@ -1,0 +1,90 @@
+# The manifest of BANNER-COPIES-ENDINGS, a change to the landing engine (tools/landing, ruling 278).
+#
+# It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
+# the head of [unit].branch on origin, which the engine checks by ls-remote.
+#
+# The save names: the tag, then for a door its vantage, then `-rN-` on a later read from that vantage, then the worker.
+# A door's save opens with DOOR-, a maker's with M- and an investigator's with INV-.
+#
+# [basis] names no hand, so this manifest is a Claude manifest: a Claude session lands it.
+
+[unit]
+id = "BANNER-COPIES-ENDINGS"
+title = "the landing banner gives each door report's last line that is not a verdict word inside quotation marks, as the report gives it, and refuses one it cannot give unaltered"
+branch = "claude/banner-copies-endings-8280"
+tip = "self"
+base = "4f1b81572e5e10cb492abbdc722f722e8a2d0bd7"
+rulings = "64 278 286"
+
+[deps]
+# ruling 282: the unit adds no migration and no settings row, and moves no sealed path, so it has no dependency to type.
+
+[merge]
+mechanics = "merge"
+
+# The register has its own row. `clean_ok` admits both shapes, a clean merge and a conflict, so the row reads the same
+# whichever units land before this one, and the engine proves the result either way.
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+clean_ok = true
+
+[basis]
+kind = "founder"
+date = "2026-09-24"
+ruling = 64
+cite = "exchange/RULINGS_2026-09-24.md:78"
+statement = "the hand may alter one of its own instruments once a door other than the alteration's maker has set the old checks on those bytes beside the new ones and found no check weakened and none bypassed; the register of checker changes records the alteration, it can be undone, and the founder later sees it among what he reviews"
+session = "https://claude.ai/code/session_01BemyGLTurcBMVsMK6kagpj"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "how a change to one of the hand's instruments reaches the repository"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 7
+opening = "**278 — "
+what = "the landing engine itself, whose banner this unit changes"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 31
+opening = "**286 — "
+what = "the register entry's number, generated when the unit is merged"
+
+[records]
+door_tag = "BANNER-COPIES-ENDINGS"
+globs = ["exchange/session-2026-10-11-claude/*-BANNER-COPIES-ENDINGS-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-BANNER-COPIES-ENDINGS-8280-report.md", sha256 = "at-dry" }
+# The unit's record is its final maker's report alone: no earlier report was saved for it, so the lane and the
+# not-carried list are empty.
+lane = []
+not_carried = []
+
+[substance]
+what_it_is = '''
+The landing banner's doors count gives each distinct last line of the door reports it counts that is not `SAFE` or `REFUSED` inside quotation marks, as the report gives it. The banner's wrap never alters a quotation, so the banner's lines, each with its `> ` taken off and joined by one space, hold that line character for character, and no count in it is spelled in words.
+A last line the banner cannot give so refuses the dry, naming the report: one holding a quotation mark, an empty one, one holding a control character or whitespace other than single spaces between words, and one holding a word longer than the room on a banner line.
+'''
+what_it_does_not_do = '''
+- the landing message, the log entry and the READMEs are unchanged, and the message's doors count and doors list give each last line as before;
+- a banner whose door reports all end `SAFE` or `REFUSED` is unchanged;
+- of the modules of `tools/landing` it changes `texts.py` alone, and `write.py`, `manifest.py`, `evals/check_landing.py` and `tools/door.py` are unchanged;
+- no product code, migration, setting or member-facing word moves, and no sealed path.
+'''
+what_does_not_change = '''
+The guards the write runs over the banner, the person-data guard, the at-sign test and the account-name test, read it whole, the quoted last lines included.
+'''
+checker_moves = '''
+- `packages/spine/tests/test_landing_engine.py` gains four tests, a helper method, the helper `ending_lane` and the constant `ENDING_399`, and no test is removed or skipped;
+- the register of checker changes gains this unit's entry, whose number the engine writes when the unit is merged;
+- the catalogue map's row T13 says what the banner now does and names the four tests.
+'''
+merge_note = '''
+The register of checker changes has its own row, a register append, which holds whichever way the file merges, clean or through a conflict: the result is the other side's register, whole, with the unit's added lines after it, unchanged, no line dropped, and the landing note the merge generates numbers the entry; any other shape refuses. A conflict in any other file refuses.
+'''
+revert = "a reviewed reversal of the paths the register entry's revert line names, in the form the engine's generated reversal paragraph states; this field promises nothing about what a later merge has done in those paths"
