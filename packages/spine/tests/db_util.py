@@ -36,6 +36,9 @@ DSN = f"postgresql://postgres:test@127.0.0.1:{PORT}/postgres"
 REPO = Path(__file__).resolve().parents[3]
 MIGRATIONS = sorted((REPO / "db" / "migrations").glob("[0-9]*.sql"))
 
+from db import bootstrap  # shared stdlib capture; repository package is already importable
+
+
 TENANT = "00000000-0000-4000-8000-000000000001"  # Meridian Ridge (0001 seed)
 
 # `-c max_connections=150`: AC-10's founder leg runs 100 CONCURRENT
@@ -53,16 +56,13 @@ def _run(*args: str, stdin: bytes | None = None, timeout: int = 120):
 _RM = ("docker", "rm", "-f", "-v")
 
 
+def _capture():
+    return bootstrap.capture(MIGRATIONS, ledger_mode="placeholder")
+
+
 def _digest() -> str:
-    """The migration set's identity. Read at CALL time, so a test that
-    patches `MIGRATIONS` (a historical subset, an appended plant) gets its
-    own template."""
-    h = hashlib.sha256()
-    for mig in MIGRATIONS:
-        data = Path(mig).read_bytes()
-        h.update(b"\0" + Path(mig).name.encode() + b"\0")
-        h.update(len(data).to_bytes(8, "big") + data)
-    return h.hexdigest()
+    """Call-time captured migration AND bootstrap identity, never a warm proof."""
+    return _capture().digest
 
 
 def _template(digest: str) -> str:
@@ -202,10 +202,11 @@ def _remove_started() -> None:
         print(f"{who} not removed at exit: {failed}", file=sys.stderr, flush=True)
 
 
-def _fresh_container() -> None:
+def _fresh_container(captured=None) -> None:
     """The pre-template protocol: a new container, readiness."""
     global _started_id, _started_pid, _frozen
     _frozen = None
+    captured = captured if captured is not None else _capture()
     _run(*_RM, CONTAINER)
     # timeout 600: a cold CI runner's first image pull rides this call.
     r = _run("docker", "run", "-d", "--name", CONTAINER,
@@ -225,15 +226,37 @@ def _fresh_container() -> None:
     else:
         raise RuntimeError("postgres never became ready")
     time.sleep(2)
-    for mig in MIGRATIONS:
+    prior45 = None
+    for mig in captured.migrations:
+        if mig.version == '0046' and captured.bridge is not None:
+            bridge = captured.bridge
+            print(f'db_util: bootstrap captured {bridge.identity} sql_sha={bridge.sha}', flush=True)
+            r = _run("docker", "exec", "-i", CONTAINER, "psql", "-U", "postgres",
+                     "-v", "ON_ERROR_STOP=1", "-qtA", stdin=bridge.source)
+            if r.returncode != 0:
+                raise RuntimeError('bootstrap failed or commit unknown: ' + r.stderr.decode())
+            receipt = bridge.committed_receipt(r.stdout)
+            prior45 = receipt['prior45_sha']
+            print(bridge.checked_notice(r.stderr), flush=True)
+            print(r.stdout.decode().strip(), flush=True)
+        if mig.version == '0047':
+            r = _run("docker", "exec", "-i", CONTAINER, "psql", "-U", "postgres",
+                     "-v", "ON_ERROR_STOP=1", "-q", stdin=bootstrap.PRE47)
+            if r.returncode != 0:
+                raise RuntimeError('pre0047 pending scope unproved: ' + r.stderr.decode())
         r = _run("docker", "exec", "-i", CONTAINER, "psql", "-U", "postgres",
-                 "-v", "ON_ERROR_STOP=1", "-q", stdin=Path(mig).read_bytes())
+                 "-v", "ON_ERROR_STOP=1", "-q", stdin=mig.source)
         if r.returncode != 0:
-            raise RuntimeError(f"{Path(mig).name} failed: {r.stderr.decode()}")
+            raise RuntimeError(f"{mig.name} failed: {r.stderr.decode()}")
+        if mig.version == '0046' and prior45 is not None:
+            r = _run("docker", "exec", "-i", CONTAINER, "psql", "-U", "postgres",
+                     "-v", "ON_ERROR_STOP=1", "-q", stdin=bootstrap.ledger_guard(prior45))
+            if r.returncode != 0:
+                raise RuntimeError('original45 changed across0046: ' + r.stderr.decode())
 
 
-def _build(digest: str) -> None:
-    _fresh_container()
+def _build(digest: str, captured) -> None:
+    _fresh_container(captured)
     _freeze(digest)
 
 
@@ -293,6 +316,7 @@ def _reuse(digest: str) -> str | None:
         if _frozen[1] != conn.execute(_CLUSTER).fetchone()[0]:
             return "cluster-level state changed"
         _clone(conn, _template(digest), _frozen[2])
+    print(f'db_util: warm template reuse {digest}; no new cold bridge execution', flush=True)
     return None
 
 
@@ -304,14 +328,15 @@ def start_db() -> None:
     caller = sys._getframe(1)
     module = caller.f_globals.get("__name__")
     name = f"{module}:{caller.f_code.co_qualname}"
-    digest = _digest()
+    captured = _capture()
+    digest = captured.digest
     why = _reuse(digest)
     if why is not None:
         if _last_caller is not None:
             why = f"db_util: worker {WORKER}: {why}, after {_last_caller}"
             print(f"{why}; rebuilding {CONTAINER} for {name}",
                   file=sys.stderr, flush=True)
-        _build(digest)
+        _build(digest, captured)
     _last_caller = name
 
 
