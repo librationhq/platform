@@ -12,7 +12,7 @@ from pathlib import Path
 
 from . import fmt, last_line, listing, plural, refuse, sha256, show, tree_attr
 from .carry import MARKER, VERDICT_WORDS, dest, group, guard_name, readme, saves_clause
-from .manifest import hand, heading_number
+from .manifest import QUOTED, hand, heading_number
 
 #: The ceremony's own cites, made by every landing (rule 36 checks each on main at the base).
 TEMPLATE_CITES = (("exchange/STANDING_AUTHORITY.md", 143, "**36 · "),
@@ -687,7 +687,8 @@ def banner_text(c, f, lane) -> str:
     reports the hand saved and the manifest names (`door_count`), each carried report that ends REFUSED retold, a door's
     or any other's (`others`), and the two lanes counted. It names a file only to retell a carried report ending
     REFUSED or to say a held report is not carried, never the signing door's report, so it is the same bytes at `dry`
-    and at `run` (its wrap enters the PACKAGE digest)."""
+    and at `run` (its wrap enters the PACKAGE digest). A door report's last line that `placed` quotes refuses unless the
+    banner's quotation marks, read as the wrap reads them, pair as written around it."""
     u, s = c.u, c.m["substance"]
     tag = f"{u['id']}, {u['ruling_tag']}" if u.get("ruling_tag") else u["id"]
     fx = record_facts(c, lane)
@@ -732,7 +733,14 @@ def banner_text(c, f, lane) -> str:
           + (f", and {listing(f'`{x}`' for x in held)} {'is' if len(held) == 1 else 'are'} not carried." if held else "."),
           "WHAT DOES NOT CHANGE, IN THE HAND'S WORDS" + (", THEN AS MEASURED." if invariants(f) else "."),
           inline(s["what_does_not_change"]), invariants(f)]
-    return " ".join(x for x in t if x)
+    out = " ".join(x for x in t if x)
+    spans = {m.group(0) for m in QUOTED.finditer(" ".join(tidy(out).split()))}
+    for v in sorted({r["last"] for r in doors} - set(VERDICT_WORDS)):
+        if f'"{v}"' not in spans:
+            names = listing(f"`{r['name']}`" for r in doors if r["last"] == v)
+            refuse(f"the banner cannot quote the last line of {names} unaltered: a quotation mark before it in the banner "
+                   "stands unpaired")
+    return out
 
 
 def entry(c, f, lane) -> str:
