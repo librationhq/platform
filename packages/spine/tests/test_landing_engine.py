@@ -476,6 +476,23 @@ def refused_maker_lane(lane, heading, b):
     return {**lane, "records": lane["records"] + [mk], "parts": [lane["parts"][0] + [mk], *lane["parts"][1:]]}
 
 
+#: A carried door report's last line as the real case gives it: the ending of door 9010's preliminary refusal on F-1, the
+#: bytes between `": ` and ` — ` in its bullet of pull request 399's commit message (its count, 122, is a report's word).
+ENDING_399 = ("Read-only evidence in `units/9000/red-capability/results.jsonl` shows the new negative module "
+              "red on old main (exit 1), and baseline `test_deflection_channel` green on Python 3.12 and 3.14. "
+              "Baseline `test_api` was interrupted by the gate on both interpreters. "
+              "`units/9000/baseline-web.log` reports three web files and 122 tests passed before this diff. No "
+              "post-change targeted test results were available to this checker at the snapshot. No scan is "
+              "claimed here. Re-review of this finding and green results is owed before final verdict.")
+
+
+def ending_lane(lane, name, last):
+    """The dry run's lane with the carried report `name` ending in `last` (one object per report, as the lane holds it)."""
+    new = {id(r): ({**r, "last": last} if r["name"] == name else r) for r in lane["code"] + lane["records"]}
+    return {**lane, "code": [new[id(r)] for r in lane["code"]], "records": [new[id(r)] for r in lane["records"]],
+            "parts": [[new[id(r)] for r in p] for p in lane["parts"]]}
+
+
 #: Round 2's words (E4a, E4b), asserted literally where a population holds a save.
 SAVES_WORDS = ("; in a save marking withheld spans, each span its header counts was, as the header states, replaced by a "
                "marker naming how many characters it replaced before the hand saved the file, and the engine never compares "
@@ -3737,6 +3754,79 @@ class LandingEngine(unittest.TestCase):
                 joined = " ".join(write.wrap_banner("w " * k + ids).replace("> ", " ").split())
                 self.assertIn(ids, joined, (ids, k))
             self.assertTrue(opened, f"some prefix puts a number of {ids!r} at a line's start")
+
+    def banners_over_offsets(self, last):
+        """The banner of the class's dry run with door 5004's report ending in `last`, before and after the wrap, for
+        each of 160 lengths of door 5001's round-2 ending, which sorts just before it in the doors count ("Read", then
+        `"w"` k times and `"ww"` or not), so the ending's words fall at many columns; with the engine's own path:
+        `banner_text`, the generator's `tidy`, `write.wrap_banner`."""
+        rc, out = self.dried()
+        self.assertEqual(rc, 0, "the class's shared dry run refused: " + out[-600:])
+        c, f, lane = self._message_inputs
+        lane = ending_lane(lane, "DOOR-FX1-b-r2-5004.md", last)
+        for k, j in itertools.product(range(80), (0, 1)):
+            before = ending_lane(lane, "DOOR-FX1-a-r2-5001.md", " ".join(["Read"] + ["w"] * k + ["ww"] * j))
+            with mock.patch.object(carry, "home", lambda: HOME):
+                banner = texts.tidy(texts.banner_text(c, f, before))
+            yield banner, write.fill(banner).rstrip("\n").split("\n"), write.wrap_banner(banner).rstrip("\n").split("\n")
+
+    def test_a_door_reports_ending_is_copied_whole_where_its_count_opens_a_line(self):
+        """The real case (pull request 399): a carried door report's last line holding a count reaches the banner as the
+        report gives it wherever the count would open a wrapped line: the banner's lines, each with its "> " taken off
+        and joined by one space, hold the ending character for character, inside quotation marks."""
+        opened = 0
+        for banner, filled, wrapped in self.banners_over_offsets(ENDING_399):
+            if not any(ln.startswith("> 122 ") for ln in filled):
+                continue
+            opened += 1
+            joined = " ".join(ln[2:] for ln in wrapped)
+            self.assertIn(ENDING_399, joined)
+            self.assertIn(f'ending "{ENDING_399}"', joined)
+        self.assertTrue(opened, "some length of the hand's paragraph puts the count at a line's start")
+
+    def test_a_door_reports_ending_is_copied_whole_with_its_count_in_mid_line(self):
+        """The same ending where its count stands inside a line: the banner gives it inside quotation marks, character
+        for character, as where the count opens a line."""
+        inside = 0
+        for banner, filled, wrapped in self.banners_over_offsets(ENDING_399):
+            if any(ln.startswith("> 122 ") for ln in filled):
+                continue
+            inside += 1
+            self.assertIn(f'ending "{ENDING_399}"', " ".join(ln[2:] for ln in wrapped))
+        self.assertTrue(inside, "some length of the hand's paragraph keeps the count inside a line")
+
+    def test_an_ending_the_banner_cannot_give_unaltered_refuses_the_dry_naming_the_report(self):
+        """A carried door report's last line holding a quotation mark, a tab or two spaces together: the dry refuses in
+        plain words naming the report, and nothing is written."""
+        p = self.root / "hand/exchange/session/DOOR-FX1-b-r2-5004.md"
+        text = p.read_text(encoding="utf-8")
+        for last, why in (('SAFE as "the fixture" reads it', "quote the last line of `DOOR-FX1-b-r2-5004.md` unaltered: "
+                           "it holds a quotation mark"),
+                          ("SAFE\tas read", "give the last line of `DOOR-FX1-b-r2-5004.md` unaltered: it is empty, or holds"),
+                          ("SAFE  as read", "give the last line of `DOOR-FX1-b-r2-5004.md` unaltered: it is empty, or holds")):
+            with self.subTest(last=last):
+                p.write_text(text.replace("\nSAFE\n", f"\n{last}\n"), encoding="utf-8")
+                self.pin_hand()
+                self.assertEqual(landing.last_line(p.read_text(encoding="utf-8")), last)
+                self.refuses("dry", "the banner cannot " + why)
+                self.assertFalse((self.root / "out" / "banner-wrapped.txt").exists(), "nothing written")
+
+    def test_an_ending_longer_than_a_line_is_placed_whole_and_a_word_wider_than_a_line_refuses(self):
+        """An ending of many words runs over several banner lines and is placed whole by the joined reading; an ending
+        holding one word longer than a banner line refuses, naming the report, before the wrap."""
+        long_ = "The fixture's door read every file twice and found 13 rows and 200 lines, " * 4 + "and it ends."
+        placed = 0
+        for banner, filled, wrapped in self.banners_over_offsets(long_.strip()):
+            placed += 1
+            self.assertIn(f'ending "{long_.strip()}"', " ".join(ln[2:] for ln in wrapped))
+        self.assertTrue(placed and len(long_) > 2 * 76)
+        rc, out = self.dried()
+        c, f, lane = self._message_inputs
+        wide = "SAFE, as read in " + "x" * 80
+        with mock.patch.object(carry, "home", lambda: HOME), self.assertRaisesRegex(
+                landing.Refused, re.escape("the banner cannot give the last line of `DOOR-FX1-b-r2-5004.md` unaltered: it "
+                                           "holds a word longer than a banner line")):
+            write.wrap_banner(texts.tidy(texts.banner_text(c, f, ending_lane(lane, "DOOR-FX1-b-r2-5004.md", wide))))
 
     def test_the_counts_name_what_they_count_with_nothing_held(self):
         """Doors 6571 A1, 6587 A1 and 6588 A1-A2 (engine follow-up, item b): with nothing held, every count of reports
