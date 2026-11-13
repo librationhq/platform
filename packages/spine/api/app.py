@@ -118,6 +118,8 @@ from packages.spine.api.session import router as session_router  # noqa: E402
 app.include_router(session_router)
 from packages.spine.api.oncall_roster import router as oncall_roster_router  # noqa: E402
 app.include_router(oncall_roster_router)
+from packages.spine.api.oncall_roster import pages_router as oncall_pages_router  # noqa: E402
+app.include_router(oncall_pages_router)
 
 # This route IS the member web channel — the channel is the server's own
 # fact, never the client's claim.
@@ -442,6 +444,19 @@ class ReportOut(BaseModel):
     # On an opened un-anchored appeal's reply: that appeal's own receipt
     # (ruling 252; the appeals' round 5b).
     receipt: str | None = None
+    # Purpose-specific capability, returned only to the submitting page.
+    # Calm reports need it too if a later contest renders a deflection.
+    render_token: str | None = None
+
+
+# Same audited HMAC framing as receipts, a different purpose. A status-link
+# holder cannot derive this MAC. See DEFLECTION_CAPABILITY.md for its limits.
+_RENDER_DOMAIN = b"libration.deflection-render\x00"
+
+
+class DeflectionSealIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    render_token: str = Field(min_length=43, max_length=43, repr=False)
 
 
 class DeflectionSealOut(BaseModel):
@@ -460,7 +475,21 @@ class SafetyPostureOut(BaseModel):
 
 @app.post("/api/reports/{report_id}/deflection-rendered",
           response_model=DeflectionSealOut)
-def deflection_rendered(report_id: uuid.UUID) -> DeflectionSealOut:
+def deflection_rendered(report_id: uuid.UUID,
+                       body: DeflectionSealIn | None = None) -> DeflectionSealOut:
+    """Only the submitting page's purpose-specific capability may confirm.
+
+    An ID or status receipt is not authority, including on retries. Possession
+    proves neither human perception nor acknowledgment.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    if (body is None or receipt_door.read(body.render_token, tenant_id,
+                                        domain=_RENDER_DOMAIN) != str(report_id)):
+        raise HTTPException(404, "unknown report")
+    return _seal_deflection(tenant_id, report_id)
+
+
+def _seal_deflection(tenant_id: str, report_id: uuid.UUID) -> DeflectionSealOut:
     """The surface confirms the §5.8 deflection RENDERED to the reporter —
     only then does `redirect.deflection_sealed` stage (a seal for an
     unshown surface would be a false event). One seal per card, held
@@ -468,10 +497,9 @@ def deflection_rendered(report_id: uuid.UUID) -> DeflectionSealOut:
     check-then-insert (the leg-3 door reproduced the unlocked race and
     its duplicate landing in the INSERT-only chain). Refused 409 when
     the card carries no live deflection. Only reports created by member_web
-    intake are compatible with this incumbent callback. Source compatibility
-    does not authenticate its caller or prove that a person viewed guidance."""
-    from fastapi import HTTPException
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    intake are compatible. Callers must first establish either the public
+    callback's render capability or the receipt page's admitted emergency
+    contest. This private function is not a public route."""
     with _conn() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
@@ -698,7 +726,7 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
             # that the deflection was SENT, not that she saw it (doors 5063
             # and 5064, round-7 A2; door 5063's round-8 A1)
             try:
-                deflection_rendered(uuid.UUID(report_id))
+                _seal_deflection(tenant_id, uuid.UUID(report_id))
             except HTTPException:
                 pass   # nothing live to seal (a closed card): never false
             except psycopg.Error as exc:
@@ -817,10 +845,18 @@ def create_report(body: ReportIn) -> ReportOut:
         except Exception:  # noqa: BLE001 — the report is saved; never a 500
             logging.getLogger(__name__).warning(
                 "receipt door: a receipt could not be minted")
+    render_token = None
+    try:
+        render_token = receipt_door.token(tenant_id, out["report_id"],
+                                          domain=_RENDER_DOMAIN)
+    except Exception:  # noqa: BLE001 — saved report and guidance still return
+        logging.getLogger(__name__).warning(
+            "deflection: a render capability could not be minted")
     return ReportOut(disposition="admitted", card_id=out["card_id"],
                      report_id=out["report_id"],
                      emergency_redirect=(overlay == "engaged"),
-                     safety_line_elevated=elevated, receipt=receipt)
+                     safety_line_elevated=elevated, receipt=receipt,
+                     render_token=render_token)
 
 
 def _appeal(body: ReportIn) -> ReportOut:

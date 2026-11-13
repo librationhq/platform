@@ -62,6 +62,8 @@ import sys
 import time
 
 ROOT = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT.parent))
+from db import bootstrap  # one captured closed boundary, also used by release/fixtures
 MIGRATIONS = sorted((ROOT / "migrations").glob("*.sql"))
 #: schema-qualified (slice-4 door O-4): a same-named table in another schema
 #: can never ride the exemption.
@@ -175,17 +177,20 @@ def run(*args: str, stdin: bytes | None = None, check: bool = True,
         raise SystemExit(f"✗ step timed out after {timeout}s: {' '.join(args[:4])}…")
 
 
-def psql(sql: str, *, expect_fail: bool = False, tenant: str | None = None,
-         user: str = "postgres", named: str | None = None) -> str:
+def psql(sql: str | bytes, *, expect_fail: bool = False, tenant: str | None = None,
+         user: str = "postgres", named: str | None = None,
+         bridge: bootstrap.Bridge | None = None) -> str:
     """Run SQL in the scratch container. `named` (door N-2): on an expected
     refusal, the refusing constraint/mechanism's NAME must appear in stderr —
     a probe that is refused for a different reason than it claims is an empty
     witness (the F-1 lesson, made structural)."""
+    if isinstance(sql, str):
+        sql = sql.encode('UTF8')
     if tenant:
-        sql = f"SET app.tenant_id = '{tenant}';\n" + sql
+        sql = f"SET app.tenant_id = '{tenant}';\n".encode() + sql
     p = run("docker", "exec", "-i", CONTAINER, "psql", "-U", user,
             "-d", "spine", "-v", "ON_ERROR_STOP=1", "-qtA", "-f", "-",
-            stdin=sql.encode(), check=False)
+            stdin=sql, check=False)
     ok = p.returncode == 0
     err = p.stderr.decode()
     if expect_fail and ok:
@@ -196,6 +201,8 @@ def psql(sql: str, *, expect_fail: bool = False, tenant: str | None = None,
         raise SystemExit(
             f"✗ EMPTY WITNESS: refusal came from something other than "
             f"'{named}' (as {user}):\n{err[:300]}")
+    if bridge is not None and ok:
+        print(bridge.checked_notice(err))
     return p.stdout.decode().strip()
 
 
@@ -497,8 +504,80 @@ def probe_page_delivery_word():
           "(test_page_delivery).")
 
 
-def probe_0135_operator_roles():
-    """0135's laws, live (REG-1; rulings 259 class 5 and 140): the role CHECK
+def probe_page_escalation_word():
+    """PG-2's re-witness of its two restatements: card_scope's enumerated
+    card-free list gained exactly `page.manual_fallback_recorded`, and
+    send_policy_value_is_typed gained exactly the `oncall_backup_ack` arm.
+
+    (i) a card-free manual-path record WITHOUT its scope key refuses at
+    card_scope; (ii) a card-free literal outside the enumerated list still
+    refuses even WITH a scope key; (iii) a card-free record WITH its scope
+    key is admitted, as the app role, in a transaction rolled back (its ids
+    name no rows; the complete-row positive, a real fold-quarantine page
+    recorded through the route and folded with card_id NULL and scope
+    system, is `test_page_delivery.Escalation.test_w23_...`); (iv) an
+    `oncall_backup_ack` value that is untyped, or whose minutes are not
+    positive, refuses at send_policy_value_is_typed.
+    """
+    def seal(seq, literal, payload):
+        return ("INSERT INTO spine.events (tenant_id, seq, card_id, literal, "
+                "actor_type, actor_ref, payload, canonical_bytes, row_hash) "
+                f"VALUES ('{TENANT}', {seq}, NULL, '{literal}', 'human', "
+                f"'fictional-harness-seat', '{payload}', '\\x00'::bytea, "
+                "'\\x00'::bytea);")
+    shape = ('{"page_id": "00000000-0000-4000-8000-00000000a011", '
+             '"outcome": "attempted"')
+    psql(seal(999921, "page.manual_fallback_recorded", shape + "}"),
+         expect_fail=True, named="card_scope", user="postgres")
+    psql(seal(999922, "notice.approved", '{"scope": "system"}'),
+         expect_fail=True, named="card_scope", user="postgres")
+    got = psql("BEGIN; SET LOCAL ROLE spine_app; "
+               + seal(999923, "page.manual_fallback_recorded",
+                      shape + ', "scope": "system"}')
+               + " SET CONSTRAINTS ALL IMMEDIATE; SELECT count(*) FROM "
+               f"spine.events WHERE tenant_id = '{TENANT}' AND seq = 999923;"
+               " ROLLBACK;", tenant=TENANT)
+    assert got == "1", (
+        "page.manual_fallback_recorded: a card-free record WITH scope was "
+        f"not admitted ({got!r})")
+    for value in ('{"minutes": "30"}', '{"minutes": 0}', '{"mins": 30}'):
+        psql("INSERT INTO spine.send_policy (policy_key, value, version, "
+             f"ratified_by, ratified_at) VALUES ('oncall_backup_ack', "
+             f"'{value}', 9, 'harness', '2026-11-11');",
+             expect_fail=True, named="send_policy_value_is_typed",
+             user="postgres")
+    print("• PG-2: card_scope admits page.manual_fallback_recorded card-free "
+          "only with its scope key, and still refuses a card-free literal "
+          "outside the enumerated list; send_policy_value_is_typed refuses an "
+          "untyped or non-positive oncall_backup_ack; the complete-row "
+          "positive is W23 (test_page_delivery).")
+
+
+def probe_0135_ri_rechecks():
+    """Actual new FK hardening and named replica refusal in both schemas."""
+    for schema in ('spine', 'intake_meta'):
+        setup = f"""BEGIN;
+CREATE TABLE {schema}.bootstrap_ri_probe (
+ tenant_id uuid NOT NULL, card_id uuid NOT NULL,
+ CONSTRAINT bootstrap_ri_probe_binding FOREIGN KEY(tenant_id,card_id)
+ REFERENCES spine.cards(tenant_id,card_id));
+INSERT INTO spine.tenants(tenant_id,slug,display_name,synthetic)
+ VALUES('00000000-0000-4000-8000-00000000f701','bootstrap-ri-probe','Fictional RI Probe',true);
+INSERT INTO spine.cards(tenant_id,card_id) VALUES
+ ('{TENANT}','00000000-0000-4000-8000-00000000f702'),
+ ('00000000-0000-4000-8000-00000000f701','00000000-0000-4000-8000-00000000f703');
+SET LOCAL session_replication_role=replica;
+INSERT INTO {schema}.bootstrap_ri_probe VALUES('{TENANT}','00000000-0000-4000-8000-00000000f702');
+"""
+        states = psql(setup + f"SELECT count(*)=2 AND bool_and(tgenabled='A') FROM pg_catalog.pg_trigger WHERE tgrelid='{schema}.bootstrap_ri_probe'::regclass AND tgisinternal; ROLLBACK;")
+        assert states == 't', f'0135: {schema} new FK not actually ALWAYS'
+        psql(setup + f"INSERT INTO {schema}.bootstrap_ri_probe VALUES('{TENANT}','00000000-0000-4000-8000-00000000f703'); ROLLBACK;",
+             expect_fail=True, named='bootstrap_ri_probe_binding')
+    print('•0135: both tenant schemas admit lawful rows and refuse cross-tenant FK writes under replica.')
+
+
+def probe_0137_operator_roles():
+    """0137's laws, live (REG-1; rulings 259 class 5 and 140): the role CHECK
     refuses a fifth role by its name; row security binds the table for
     spine_app (its own campus reads every seeded grant, another campus and
     no context read none, a write naming another campus is refused); the
@@ -508,17 +587,17 @@ def probe_0135_operator_roles():
     real = "00000000-0000-4000-8000-00000000129c"
     seeded = psql(f"SELECT count(*) FROM spine.operator_roles"
                   f" WHERE tenant_id = '{TENANT}';")
-    assert int(seeded) > 0, "0135 seeded no grant, so every zero below is empty"
+    assert int(seeded) > 0, "0137 seeded no grant, so every zero below is empty"
     assert psql("SELECT count(*) FROM spine.operator_roles;", tenant=TENANT,
                 user="spine_app") == seeded, \
-        "0135: spine_app cannot read its own campus's grants"
+        "0137: spine_app cannot read its own campus's grants"
     psql(f"INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic)"
          f" VALUES ('{other}', 'reg1-other', 'Reg1 Other (synthetic)', true),"
          f" ('{real}', 'reg1-not-fiction', 'Reg1 Not Fiction', false);")
     for ctx in (other, None):
         assert psql("SELECT count(*) FROM spine.operator_roles;", tenant=ctx,
                     user="spine_app") == "0", \
-            f"0135: grants of another campus are readable ({ctx or 'no context'})"
+            f"0137: grants of another campus are readable ({ctx or 'no context'})"
     grant = ("INSERT INTO spine.operator_roles (tenant_id, handle, role, zone,"
              " granted_by) VALUES ('{t}', '{h}', '{r}', {z}, 'harness');")
     psql(grant.format(t=TENANT, h="dean-rivera", r="approver", z="'probe'"),
@@ -535,14 +614,66 @@ def probe_0135_operator_roles():
              tenant=real, expect_fail=True, named="fictional enclosure")
     psql(grant.format(t=real, h="reg1-seat", r="approver", z="'zone-north'"),
          tenant=real)
-    print(f"• 0135: the campus registry's {seeded} grants are read by their own "
+    print(f"• 0137: the campus registry's {seeded} grants are read by their own "
           "campus as spine_app and by no other campus or empty context; a "
           "cross-campus write is refused by row security; a fifth role by "
           "operator_roles_role_is_known; a shield seat on a non-fictional "
           "campus by the enclosure (ruling 140), which admits an approver there.")
 
 
+def probe_0138_role_zone_name():
+    """Forward zone correction: actual INSERTs, not a private regex oracle.
+
+    Every attempt creates a valid, otherwise ungranted fictional operator in
+    its own rolled-back transaction, so neither FK nor uniqueness can stand
+    in for the named zone CHECK. The app role still takes the real write path.
+    The unchanged complete workorder catalog sweep checks SQL/Python parity
+    on the admitted PostgreSQL environment; bracket ranges depend on collation.
+    """
+    handle = "zone-law-harness"
+    assert psql("SELECT count(*) FROM spine.operators WHERE tenant_id = "
+                f"'{TENANT}' AND handle = '{handle}';") == "0", \
+        "0138: the dedicated fictional probe operator already exists"
+    setup = (
+        "BEGIN; INSERT INTO spine.operators "
+        "(tenant_id, handle, display_name, password_hash) VALUES "
+        f"('{TENANT}', '{handle}', 'Zone Law Harness (fictional)', "
+        "crypt('x', gen_salt('bf'))); SET LOCAL ROLE spine_app; ")
+
+    def grant(zone):
+        return ("INSERT INTO spine.operator_roles "
+                "(tenant_id, handle, role, zone, granted_by) VALUES "
+                f"('{TENANT}', '{handle}', 'approver', {zone}, 'harness'); ")
+
+    positives = ("NULL", "'!'", "'~'", "'a!~b'", "repeat('A',64)",
+                 "'!' || repeat('A',62) || '~'")
+    for zone in positives:
+        stored = psql(setup + grant(zone)
+                      + f"SELECT zone IS NOT DISTINCT FROM ({zone}) "
+                      "FROM spine.operator_roles "
+                      f"WHERE tenant_id = '{TENANT}' AND handle = '{handle}'; "
+                      "ROLLBACK;", tenant=TENANT)
+        assert stored == "t", f"0138: lawful zone did not survive INSERT: {zone}"
+    negatives = ("''", "repeat('A',65)", "'a' || chr(127) || 'b'",
+                 "'a' || chr(1) || 'b'", "'a' || chr(28) || 'b'",
+                 "' '", "'a b'", "'a' || chr(9) || 'b'",
+                 "'a' || chr(10) || 'b'", "'a' || chr(13) || 'b'",
+                 "'a' || chr(133) || 'b'", "'a' || chr(160) || 'b'",
+                 "'a' || chr(233) || 'b'", "'a' || chr(23383) || 'b'",
+                 "'a' || chr(8203) || 'b'")
+    for zone in negatives:
+        psql(setup + grant(zone) + "ROLLBACK;", tenant=TENANT,
+             expect_fail=True, named="operator_roles_zone_is_a_name")
+    assert psql("SELECT count(*) FROM spine.operators WHERE tenant_id = "
+                f"'{TENANT}' AND handle = '{handle}';") == "0", \
+        "0138: the rolled-back zone probe left an operator behind"
+    print("• 0138: actual app-role zone INSERTs admit NULL, printable ASCII "
+          "boundaries and length64; empty/65/DEL/control/whitespace/Unicode "
+          "refuse by operator_roles_zone_is_a_name; fixture writes roll back.")
+
+
 def main() -> int:
+    captured = bootstrap.capture(MIGRATIONS, ledger_mode='reconciled')
     # ── the Docker protocol (Live rule 2026-07-18), every step bounded ──────
     if run("docker", "info", check=False, timeout=30).returncode != 0:
         print("db-apply: ✗ docker daemon unavailable — the LIVE apply did not run.")
@@ -590,10 +721,22 @@ def main() -> int:
             return 1
 
         # 1 · apply in order + 2 · reconcile shas
-        for m in MIGRATIONS:
-            psql(m.read_text())
-            sha = hashlib.sha256(m.read_bytes()).hexdigest()
-            version = m.name.split("_")[0]
+        prior45 = None
+        for m in captured.migrations:
+            if m.version == '0046' and captured.bridge is not None:
+                bridge = captured.bridge
+                print(f'• bootstrap captured {bridge.identity} sql_sha={bridge.sha}')
+                output = psql(bridge.source, bridge=bridge)
+                receipt = bridge.committed_receipt(output)
+                prior45 = receipt['prior45_sha']
+                print(output)
+            if m.version == '0047':
+                psql(bootstrap.PRE47)
+            psql(m.source)
+            sha = m.sha
+            version = m.version
+            if version == '0046' and prior45 is not None:
+                psql(bootstrap.ledger_guard(prior45))
             psql("SET app.tenant_id = '';"  # globals need no tenant; explicit
                  f"UPDATE spine.schema_migrations SET file_sha256='{sha}' "
                  f"WHERE version='{version}';")
@@ -2965,8 +3108,10 @@ def main() -> int:
         probe_0131_staged_event_is_kept()  # before 0127's: see its docstring
         probe_0127_governed_handoff()
         probe_page_delivery_word()  # PG-1: card_scope's newest widening
-
-        probe_0135_operator_roles()
+        probe_page_escalation_word()  # PG-2: card_scope and backup clock
+        probe_0135_ri_rechecks()
+        probe_0137_operator_roles()
+        probe_0138_role_zone_name()
 
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0

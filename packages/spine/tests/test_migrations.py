@@ -1473,6 +1473,32 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # scope is admitted. The number is provisional: the hand re-keys this
     # entry, with this block, at landing.
     "0134": ["DROP CONSTRAINT"],
+    # F-B1 replaces ONLY0129's invoker hardener with exact OID/name/state
+    # rechecks before each pending ALTER. Same non-system tenant predicate,
+    # catalog qualification, pinned path, owner/ACL and event callback; no
+    # bypass or new grant. Nested work already A is skipped, missing/replaced
+    # identity refuses. Capacity is not inferred from this source change.
+    # Re-witness: db/apply_harness.py probe_0135_ri_rechecks (real new FKs in
+    # spine/intake_meta, ALWAYS and named replica refusal `bootstrap_ri_probe_binding`),
+    # full test_hardener_names_its_catalogs + test_bootstrap_ri + restore proof.
+    # Provisional ordinal; re-key the entry and migration together.
+    "0135": ["CREATE OR REPLACE FUNCTION"],
+    # PG-2 restates card_scope with the human word and the typed send-policy
+    # allowlist with the provisional backup clock. Re-witnessed by
+    # probe_page_escalation_word in db/apply_harness.py. Planned provisional rekey to 0136.
+    "0136": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
+    # Forward correction of REG-1's nullable zone CHECK: this ONE drop is
+    # immediately re-added under the SAME operator_roles_zone_is_a_name,
+    # replacing \S with the shared [!-~] bounded name law. NULL and length64
+    # remain admitted; DEL/control/whitespace/Unicode/empty/65 do not.
+    # No row, role, privilege, FK, RLS or enclosure change. Re-witnessed by
+    # db/apply_harness.py probe_0138_role_zone_name: actual valid INSERTs and
+    # refusals named `operator_roles_zone_is_a_name`, with no FK/unique
+    # confound; test_operator_roles repeats the at-rest boundary cases and
+    # the unchanged complete test_workorder catalog sweep checks parity in
+    # the admitted PostgreSQL environment. No universal collation claim.
+    # Provisional number: re-key together with the migration at integration.
+    "0138": ["DROP CONSTRAINT"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
@@ -1540,6 +1566,12 @@ _WEAKENING = re.compile(
     # the stripped ALWAYS anchor is 112 and ENABLE RLS stays 64. On this
     # branch alone (0001-0128 and 0131) it counts 108 and the assertion is
     # red by construction, as L3 is.
+    # F-B1 provisional0135 adds one dynamic hardener ALTER spelling;
+    # PG-2, planned provisional0136, adds one ALWAYS trigger and two RLS
+    # statements: 115 ALWAYS and 68 RLS before REG-1. Planned 0137 adds
+    # its enclosure ALWAYS trigger and scoped RLS table: 116 and 69.
+    # The CHECK-only planned 0138 adds no trigger/table/RLS contribution.
+    # F-B1 itself creates no new catalog trigger or RLS table.
     # **NOT WIDENED BEYOND HIS WORDS:** bare `ALTER TABLE … ENABLE
     # TRIGGER` also downgrades an ALWAYS trigger to origin-only and is
     # the same harm; he ruled REPLICA, the corpus carries the bare form
@@ -1959,12 +1991,14 @@ class TestMigrationCorpus(unittest.TestCase):
         1 and 2: one ALWAYS statement naming
         the roster's insert-only trigger (`oncall_roster_insert_only`), and
         two RLS tables (`spine.oncall_roster`, `spine.page_delivery_attempts`).
-
-        **Re-measured for REG-1, 2026-11-12, provisional 0135 on main
-        `a7da1b34`:** 134 migrations carry 113 comment-stripped ALWAYS
-        occurrences and 66 ENABLE RLS. This migration adds one
-        `operator_roles_shield_enclosure` ALWAYS trigger and one RLS table,
-        so the 135-file corpus carries 114 and 67. Re-measure if main moves.
+        F-B1 provisional0135 adds one hardener ALTER spelling:114, still66
+        RLS statements; no actual table/trigger is added by this replacement.
+        PG-2's planned provisional0136 adds one ALWAYS trigger and two RLS
+        tables: the manual record is insert-only; escalation and manual
+        records are tenant scoped; those inputs carry 115 and 68.
+        REG-1, planned provisional0137, adds its enclosure ALWAYS trigger
+        and operator_roles RLS table; planned 0138 only replaces the zone
+        CHECK. The full 138-file union therefore carries 116 and 69.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -1995,18 +2029,20 @@ class TestMigrationCorpus(unittest.TestCase):
         # merged corpus; ENABLE RLS stays 64.
         # Re-measured 2026-10-25 (maker 6622, PG-1): 113 = 112 plus the
         # roster's insert-only trigger; ENABLE RLS 66 = 64 plus PG-1's two.
-        # Re-measured 2026-11-12 (REG-1, provisional 0135): 114 = main's 113
-        # plus the shield enclosure trigger; ENABLE RLS 67 = main's 66 plus
-        # spine.operator_roles. Re-measure on a moved main.
+        # F-B1 provisional0135 adds one dynamic hardener ALTER spelling.
+        # PG-2, planned provisional0136, adds one ALWAYS trigger and two
+        # RLS tables: 115 ALWAYS and 68 RLS before REG-1. Planned 0137
+        # adds one enclosure ALWAYS trigger and one RLS table; planned 0138
+        # adds neither. Union: 113 + 1 + 1 + 1 = 116; 66 + 0 + 2 + 1 = 69.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 114,
+                for s in stripped), 116,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ROW\s+LEVEL\s+SECURITY", s,
-                               re.IGNORECASE)) for s in stripped), 67,
+                               re.IGNORECASE)) for s in stripped), 69,
             "the ENABLE ROW LEVEL SECURITY anchor moved — same rule, same "
             "two places")
 

@@ -36,6 +36,7 @@ function page(over: Partial<DispatchPage> = {}): DispatchPage {
     sent_at: new Date(Date.now() - 3 * 3600000).toISOString(),
     ack_deadline: new Date(Date.now() + 1800000).toISOString(),
     stale_sealed_at: null,
+    manual_required_at: null,
     ...over,
   }
 }
@@ -152,6 +153,17 @@ describe('§7.3 — a FAILED read is an amber admission, NEVER the calm', () => 
     const { container } = await withDispatch({ pages: [] })
     await waitFor(() =>
       expect(container.textContent).toContain('answered with no record'))
+    expect(container.querySelector('.esccalm')).toBeNull()
+  })
+
+  it('admits a 200 page missing its manual-obligation field', async () => {
+    const incomplete = page()
+    delete (incomplete as Partial<DispatchPage>).manual_required_at
+    const { container } = await withDispatch(
+      { pages: [incomplete], assignments: [] })
+    await waitFor(() =>
+      expect(container.textContent).toContain('answered with no record'))
+    expect(container.querySelector('.esccard')).toBeNull()
     expect(container.querySelector('.esccalm')).toBeNull()
   })
 
@@ -484,6 +496,102 @@ describe('§7.5 — the hold IS the ceremony, on every act of this lane', () => 
       .toContain('already acknowledged')
     // the row is STILL on the lane: a refused act leaves it where it was.
     expect(container.textContent).toContain('escalation_task')
+    expect(posts(calls)).toHaveLength(1)
+  })
+})
+
+describe('PG-2 — the manual obligation is visible and recorded by a seat', () => {
+  const manual = () => lane({
+    pages: [page({ manual_required_at: new Date().toISOString() })],
+    assignments: [],
+  })
+
+  it('shows the manual path on its page, while the page ACK stays available',
+     async () => {
+    const { container, getByLabelText } = await withActs(SEAT, [{}, 200],
+                                                        manual())
+    expect(container.textContent).toContain('manual path')
+    expect(container.textContent).toContain('runbook')
+    expect(container.textContent).toContain('acknowledge the page')
+    const outcome = getByLabelText('Outcome of manual path')
+    expect(outcome).toBeTruthy()
+    const hold = [...container.querySelectorAll('.signhold')].find(
+      (el) => el.textContent!.includes('record manual path')) as HTMLButtonElement
+    expect(hold).toBeTruthy()
+    expect(hold.disabled).toBe(true)
+  })
+
+  it('posts only the selected outcome after a full signed hold, then re-reads',
+     async () => {
+    const { container, calls, getByLabelText } = await withActs(
+      SEAT, [{}, 200], manual())
+    fireEvent.change(getByLabelText('Outcome of manual path'),
+                     { target: { value: 'attempted' } })
+    const hold = [...container.querySelectorAll('.signhold')].find(
+      (el) => el.textContent!.includes('record manual path'))!
+    fireEvent.pointerDown(hold)
+    const sent = await waitFor(() => {
+      const call = posts(calls)[0]
+      expect(call).toBeTruthy()
+      return call!
+    }, { timeout: HOLD_MS * 3 })
+    expect(sent.url).toContain(`/pages/${PAGE}/manual-fallback`)
+    expect(JSON.parse(String(sent.init!.body))).toEqual({ outcome: 'attempted' })
+    expect(String(sent.init!.body)).not.toContain(SEAT.handle)
+    await waitFor(() => expect(calls.filter(
+      (c) => !c.init || c.init.method !== 'POST').length).toBeGreaterThan(1))
+  })
+
+  it('requires a reached reference only for reached, and sends it by name',
+     async () => {
+    const { container, calls, getByLabelText } = await withActs(
+      SEAT, [{}, 200], manual())
+    fireEvent.change(getByLabelText('Outcome of manual path'),
+                     { target: { value: 'reached' } })
+    const hold = [...container.querySelectorAll('.signhold')].find(
+      (el) => el.textContent!.includes('record manual path')) as HTMLButtonElement
+    expect(hold.disabled).toBe(true)
+    fireEvent.change(getByLabelText('Reached reference'),
+                     { target: { value: 'switchboard-night' } })
+    const armed = [...container.querySelectorAll('.signhold')].find(
+      (el) => el.textContent!.includes('record manual path')) as HTMLButtonElement
+    expect(armed.disabled).toBe(false)
+    fireEvent.pointerDown(armed)
+    const sent = await waitFor(() => {
+      const call = posts(calls)[0]
+      expect(call).toBeTruthy()
+      return call!
+    }, { timeout: HOLD_MS * 3 })
+    expect(JSON.parse(String(sent.init!.body))).toEqual({
+      outcome: 'reached', reached_ref: 'switchboard-night',
+    })
+  })
+
+  it('keeps the manual outcome form accessible with its conditional field',
+     async () => {
+    const { container, getByLabelText } = await withActs(
+      SEAT, [{}, 200], manual())
+    fireEvent.change(getByLabelText('Outcome of manual path'),
+                     { target: { value: 'reached' } })
+    expect(getByLabelText('Reached reference')).toBeTruthy()
+    const result = await axe.run(container, { resultTypes: ['violations'] })
+    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+  })
+
+  it('shows the server 409 after another seat records, without claiming success',
+     async () => {
+    const detail = 'This page is not waiting for a manual-path record.'
+    const { container, calls, getByLabelText } = await withActs(
+      SEAT, [{ detail }, 409], manual())
+    fireEvent.change(getByLabelText('Outcome of manual path'),
+                     { target: { value: 'unreachable' } })
+    const hold = [...container.querySelectorAll('.signhold')].find(
+      (el) => el.textContent!.includes('record manual path'))!
+    fireEvent.pointerDown(hold)
+    await waitFor(() => expect(container.querySelector('.escact .refused'))
+      .toBeTruthy(), { timeout: HOLD_MS * 3 })
+    expect(container.textContent).toContain(detail)
+    expect(container.textContent).toContain('Manual path required.')
     expect(posts(calls)).toHaveLength(1)
   })
 })

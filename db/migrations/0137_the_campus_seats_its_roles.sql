@@ -1,4 +1,4 @@
--- 0135_the_campus_seats_its_roles.sql — REG-1: the fictional campus's
+-- 0137_the_campus_seats_its_roles.sql — REG-1: the fictional campus's
 -- registry of roles becomes rows.
 --
 -- WHOSE, AND UNDER WHAT. The founder's ruling 259 of 2026-10-13, class 5
@@ -17,8 +17,10 @@
 -- zone/building where the graph says so". Written by maker 5103 (Claude Opus
 -- 5.5); none of these sentences is the founder's.
 --
--- PROVISIONAL NUMBER, re-cut 2026-11-12 on main a7da1b34: main ends at
--- 0134, so this migration is 0135 until another unit lands first. Its
+-- PROVISIONAL NUMBER, prepared after incoming F2 tree 40f95364: that
+-- source uses 0135 for the hardener and 0136 for PG-2. This role file is
+-- planned 0137 with forward zone correction planned 0138; no slot is reserved.
+-- Original local 0135 on main a7da1b34 and its checkpoint remain history. Its
 -- schema_migrations row, db-apply probe, fixture registry, reader, tests and
 -- architecture map use the same provisional number. The merged corpus gains
 -- one ALWAYS trigger and one RLS table; its composite FK gains four RI
@@ -162,6 +164,6 @@ VALUES
      'shield_backup', NULL, 'hand:ruling-140');
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
-VALUES ('0135', '(computed by the apply harness at apply time)');
+VALUES ('0137', '(computed by the apply harness at apply time)');
 
 COMMIT;

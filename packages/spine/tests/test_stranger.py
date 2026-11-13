@@ -112,15 +112,51 @@ class StrangerInstrument(unittest.TestCase):
         self.assertFalse(result['ceremony_complete'])
 
     def test_child_timeout_preserves_partial_output_and_refuses(self):
-        result = stranger.supervise(
-            [sys.executable, '-u', '-c',
-             "import time; print('fictional partial'); time.sleep(10)"],
-            self.root / 'child', 'run-two', 0.2)
-        self.assertFalse(result['evidence_complete'])
-        self.assertTrue(result['timed_out'])
-        self.assertIn('fictional partial',
-                      (self.root / 'child' / 'stdout.txt').read_text())
-        self.assertEqual(result['resource_cleanup'], 'unmeasured')
+        import os
+        import select
+        import signal
+        from unittest import mock
+
+        ready_read, ready_write = os.pipe()
+        children = []
+        real_popen = subprocess.Popen
+        code = ("import os, time\n"
+                "print('fictional partial', flush=True)\n"
+                f"os.write({ready_write}, b'R')\n"
+                f"os.close({ready_write})\n"
+                "time.sleep(10)\n")
+
+        def started_after_output(*args, **kwargs):
+            # Forward the supervisor's actual files, environment and session.
+            # Only test setup waits here; supervise's real wait stays at 0.2.
+            child = real_popen(*args, pass_fds=(ready_write,), **kwargs)
+            children.append(child)
+            self.assertTrue(select.select([ready_read], [], [], 5)[0],
+                            'fictional child did not announce flushed output')
+            self.assertEqual(os.read(ready_read, 1), b'R')
+            return child
+
+        try:
+            with mock.patch.object(stranger.subprocess, 'Popen', started_after_output):
+                result = stranger.supervise(
+                    [sys.executable, '-u', '-c', code],
+                    self.root / 'child', 'run-two', 0.2)
+            self.assertNotIn('error', result)
+            self.assertFalse(result['evidence_complete'])
+            self.assertTrue(result['timed_out'])
+            self.assertEqual(result['child_exit'], -signal.SIGKILL)
+            self.assertEqual(len(children), 1)
+            self.assertEqual(children[0].returncode, -signal.SIGKILL)
+            self.assertIn('fictional partial',
+                          (self.root / 'child' / 'stdout.txt').read_text())
+            self.assertEqual(result['resource_cleanup'], 'unmeasured')
+        finally:
+            os.close(ready_read)
+            os.close(ready_write)
+            for child in children:
+                if child.poll() is None:
+                    child.kill()
+                child.wait(timeout=5)
 
     def load_fixture(self, source):
         name = 'stranger_fixture_' + str(len(list(self.root.iterdir())))

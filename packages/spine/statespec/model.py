@@ -716,6 +716,10 @@ CLOSED_LITERALS = frozenset({
     # PG-1: a system act. Provenance: the substitute founder settled this
     # under A41, provisionally; the founder may overrule it at any time.
     "page.delivery_attempted",
+    # PG-2: a human act. Its fictional software behavior is the build
+    # owner's engineering choice under A56/ruling 327 and A64/ruling 374;
+    # no substitute-founder settlement is claimed.
+    "page.manual_fallback_recorded",
     "impact.assessed", "impact.reassessed", "impact.expanded",
     "impact.danger_flagged",
     "notice.drafted", "notice.approved", "notice.withdrawn", "notice.rejected",

@@ -45,7 +45,8 @@ import psycopg  # noqa: E402
 
 T1, NOW = loop.T1, loop.NOW
 ONCALL, EP_ONCALL = "pg1-loop-oncall", "+15550164"
-NOTHING = {"sent": 0, "accepted": 0, "refused": 0, "unknown": 0}
+NOTHING = {"sent": 0, "accepted": 0, "refused": 0, "unknown": 0,
+           "escalated": 0, "manual": 0, "failed": {}}
 
 
 class _Journey(unittest.TestCase):
@@ -257,6 +258,176 @@ class DeliveredAnyHour(_Journey):
         self.assertEqual(code, 0, words)
         self.assertTrue(words.startswith("GREEN:"), words)
         self._assert_chain(events, page, text)
+
+
+# ══ PG-2's journeys: nobody answers ═══════════════════════════════════════
+BACKUP, EP_BACKUP = "pg2-loop-backup", "+15550165"
+
+
+def _page_chain(events, page):
+    return [e for e in events if e["literal"].startswith("page.")
+            and e["payload"].get("page_id") == page]
+
+
+class EscalatedAfterHours(_Journey):
+    _beat = DeliveredAfterHours._beat
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls._open()
+
+    def test_J2_backup_is_paged_then_a_witnessed_seat_ACKNOWLEDGES(  # noqa: E501
+            self):
+        self.sign, _, ca_path = self._authority()
+        self.window, unconfigured = assemble_window(self.conn, tenant_id=T1)
+        self.assertIsNone(unconfigured)
+        self.assertEqual(self.window(NOW), "after_hours")
+        self._sign_in()
+        r = self.client.put("/api/console/oncall/roster", json={
+            "primary_ref": ONCALL, "primary_endpoint": EP_ONCALL,
+            "backup_ref": BACKUP, "backup_endpoint": EP_BACKUP})
+        self.assertEqual(r.status_code, 200, r.text)
+
+        card = self._report("The east corridor of Loop Hall lost power and "
+                            "the exit signs are dark.")
+        wire = pd.FakeWire()
+        b1 = self._beat(loop._confident, wire)
+        self.assertEqual(b1["stale"]["routed_tasks"], 1, b1["stale"])
+        self.assertEqual(b1["page"]["pages_sent"], 1, b1["page"])
+        self.assertEqual(b1["page_delivery"],
+                         {**NOTHING, "sent": 1, "accepted": 1}, b1)
+        [page] = self._page_of(card)
+        # Nobody answers: the primary's deadline moved as the owner.
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.pages SET ack_deadline = now() - "
+                        "interval '1 minute' WHERE tenant_id = %s "
+                        "AND page_id = %s", (T1, page))
+        backup = pd.FakeWire()
+        b2 = self._beat(wire=backup)
+        self.assertEqual(b2["page"]["stale_pages"], 1, b2["page"])
+        self.assertEqual(b2["page_delivery"], {**NOTHING, "sent": 1,
+                                               "accepted": 1,
+                                               "escalated": 1}, b2)
+        [(_, body, _)] = [s for s in backup.sent if s[0] == EP_BACKUP]
+        self.assertEqual(body, page_delivery.BACKUP_BODY.format(page_id=page))
+        self.assertEqual([s for s in backup.sent if s[0] == EP_ONCALL], [])
+
+        self._sign_in()
+        acked = self.client.post(f"/api/console/pages/{page}/acknowledge",
+                                 json={})
+        self.assertEqual(acked.json(), {"page_id": page,
+                                        "acknowledged_by": loop.SEAT})
+        for _ in range(2):
+            quiet = pd.FakeWire()
+            self.assertEqual(self._beat(wire=quiet)["page_delivery"],
+                             NOTHING)
+            self.assertEqual([s for s in quiet.sent
+                              if s[0] in (EP_ONCALL, EP_BACKUP)], [])
+
+        code, words, text, events = self._stranger(card, ca_path)
+        self.assertEqual(code, 0, words)
+        self.assertTrue(words.startswith("GREEN:"), words)
+        chain = _page_chain(events, page)
+        self.assertEqual(
+            [(e["literal"], e["payload"].get("slot"),
+              e["payload"].get("cascade")) for e in chain],
+            [("page.sent", None, None),
+             ("page.delivery_attempted", "primary", None),
+             ("page.stale_escalated", None, "backup"),
+             ("page.delivery_attempted", "backup", None),
+             ("page.acknowledged", None, None)])
+        self.assertEqual((chain[3]["payload"]["seat_ref"],
+                          chain[3]["payload"]["outcome"]),
+                         (BACKUP, "accepted"))
+        for endpoint in (EP_ONCALL, EP_BACKUP):
+            self.assertNotIn(endpoint, text)
+
+        def rewrite(bundle):
+            [mine] = [e for e in bundle["events"]
+                      if e["literal"] == "page.delivery_attempted"
+                      and e["payload"]["page_id"] == page
+                      and e["payload"]["slot"] == "backup"]
+            mine["payload"]["outcome"] = "refused"
+        forged, words, _, _ = self._stranger(card, ca_path, rewrite)
+        self.assertEqual((code, forged), (0, 1), words)
+        self.assertTrue(words.startswith("RED"), words)
+
+
+class ManualPathAnyHour(_Journey):
+    _beat = DeliveredAnyHour._beat
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls._open()
+
+    def test_J3_nobody_answers_and_a_NAMED_seat_records_the_MANUAL_PATH(
+            self):
+        sign, _, ca_path = self._authority()
+        card = self._report("Loop Hall east stair has no power.")
+        self._beat(sign=sign)
+        notice, state = self._notice_of(card)
+        self.assertEqual(state, "draft")
+        self._sign_in()
+        r = self.client.post(f"/api/console/notices/{notice}/approve",
+                             json={"reason": "residents need the guidance"})
+        self.assertEqual(r.status_code, 200, r.text)
+        wire = pd.FakeWire(refuse={loop.EP[loop.WREN]})
+        out = self._beat(wire=wire, sign=sign)
+        self.assertEqual(out["page"]["high_need_pages"], 1, out)
+        self.assertEqual(out["page_delivery"],
+                         {**NOTHING, "sent": 1, "accepted": 1}, out)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT page_id::text FROM spine.pages WHERE "
+                        "tenant_id = %s AND subject_kind = "
+                        "'restore_reach_high_need'", (T1,))
+            [page] = [p for (p,) in cur.fetchall()]
+            # Nobody answers: the deadline moved as the owner.
+            cur.execute("UPDATE spine.pages SET ack_deadline = now() - "
+                        "interval '1 minute' WHERE tenant_id = %s "
+                        "AND page_id = %s", (T1, page))
+        # No wire on this beat: nothing is sent, and the manual path is
+        # asked for all the same (the roster names no backup).
+        out = self._beat(sign=sign)
+        self.assertEqual(out["page"]["stale_pages"], 1, out)
+        self.assertEqual(out["page_delivery"],
+                         {"unconfigured": "adapter (the SMS seam)",
+                          "escalated": 0, "manual": 1, "failed": {}}, out)
+        self._sign_in()
+        listed = self.client.get("/api/console/pages/manual-required")
+        self.assertEqual(listed.status_code, 200, listed.text)
+        self.assertEqual([p["page_id"] for p in listed.json()["pages"]],
+                         [page])
+        r = self.client.post(f"/api/console/pages/{page}/manual-fallback",
+                             json={"outcome": "reached",
+                                   "reached_ref": "desk-2026"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["recorded_by"], loop.SEAT)
+        self._beat(sign=sign)   # the chain organ folds the record
+        code, words, text, events = self._stranger(card, ca_path)
+        self.assertEqual(code, 0, words)
+        self.assertTrue(words.startswith("GREEN:"), words)
+        chain = _page_chain(events, page)
+        self.assertEqual([e["literal"] for e in chain],
+                         ["page.sent", "page.delivery_attempted",
+                          "page.stale_escalated",
+                          "page.manual_fallback_recorded"])
+        self.assertEqual(chain[2]["payload"]["cascade"], "none_configured")
+        self.assertEqual(
+            (chain[3]["actor_type"], chain[3]["actor_ref"],
+             chain[3]["payload"]),
+            ("human", loop.SEAT, {"page_id": page, "outcome": "reached",
+                                  "reached_ref": "desk-2026"}))
+        self.assertNotIn(EP_ONCALL, text)
+
+        def rewrite(bundle):
+            [mine] = [e for e in bundle["events"]
+                      if e["literal"] == "page.manual_fallback_recorded"]
+            mine["payload"]["outcome"] = "unreachable"
+        forged, words, _, _ = self._stranger(card, ca_path, rewrite)
+        self.assertEqual((code, forged), (0, 1), words)
+        self.assertTrue(words.startswith("RED"), words)
 
 
 if __name__ == "__main__":

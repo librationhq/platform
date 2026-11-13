@@ -282,11 +282,17 @@ class TenantCoherenceTest(unittest.TestCase):
         # Pinned exactly, like the access matrix's totals: a lawful
         # migration moves this number and says so in the same commit.
         self.assertEqual(
-            governed, 56,
-            f"the governed foreign-key count moved to {governed} (55 → 56 "
-            "on 2026-11-12 for REG-1's 0135: operator_roles adds one "
-            "tenant-carrying composite edge (tenant_id, handle) into "
-            "operators; the older PG-1 move was 53 → 55 "
+            governed, 59,
+            f"the governed foreign-key count moved to {governed} (58 → 59 "
+            "for REG-1's planned 0137: operator_roles adds its one composite "
+            "(tenant_id,handle) edge to operators. Before: 55 → 58 "
+            "on 2026-10-27, measured for PG-2: three tenancy-carrying "
+            "edges, each composite (tenant_id, …) per the law — "
+            "spine.page_deliveries→pages (tenant_id, page_id), "
+            "→oncall_roster (tenant_id, roster_revision, backup_slot), and "
+            "spine.page_manual_fallbacks→page_deliveries (tenant_id, "
+            "page_id). Its two tenant_id→tenants edges are the registry's "
+            "own and are not counted here. Before: 53 → 55 "
             "on 2026-10-25, measured by maker 6630: PG-1's two "
             "tenancy-carrying edges, each composite (tenant_id, …) per the "
             "law — spine.page_delivery_attempts→pages (tenant_id, page_id) "
@@ -342,6 +348,54 @@ class TenantCoherenceTest(unittest.TestCase):
             "it DROPPED sharply, the derivation broke and the law above "
             "is passing over an emptier room than it thinks.")
 
+    def test_NEW_FKs_in_both_tenant_schemas_BIND_under_REPLICA(self):
+        """F-B1's installed recheck keeps automatic hardening operational.
+
+        Fresh valid cards and complete target rows isolate the composite FK;
+        the lawful insert and named negative are both real replica-mode writes.
+        All test DDL/data rolls back; existing complete catalog census remains.
+        """
+        other = '00000000-0000-4000-8000-00000000f721'
+        own_card = '00000000-0000-4000-8000-00000000f722'
+        other_card = '00000000-0000-4000-8000-00000000f723'
+        with self.conn.transaction(force_rollback=True), self.conn.cursor() as cur:
+            # Build BOTH keys before card DML queues RI events on their parent:
+            # the installed DDL callback must ALTER that parent's new triggers.
+            for schema in ('spine', 'intake_meta'):
+                with self.subTest(schema=schema):
+                    # Identifiers come from the fixed tuple above, not a caller.
+                    cur.execute(f'CREATE TABLE {schema}.bootstrap_new_fk ('
+                                'tenant_id uuid NOT NULL,card_id uuid NOT NULL, '
+                                'CONSTRAINT bootstrap_new_fk_binding FOREIGN KEY(tenant_id,card_id) '
+                                'REFERENCES spine.cards(tenant_id,card_id))')
+                    cur.execute('SELECT t.tgenabled FROM pg_catalog.pg_trigger t '
+                                'WHERE t.tgrelid=%s::regclass AND t.tgisinternal',
+                                (schema + '.bootstrap_new_fk',))
+                    self.assertEqual(sorted(row[0] for row in cur.fetchall()), ['A', 'A'])
+            cur.execute("INSERT INTO spine.tenants(tenant_id,slug,display_name,synthetic) "
+                        "VALUES(%s,'new-ri-probe','Fictional New RI Probe',true)", (other,))
+            cur.execute('INSERT INTO spine.cards(tenant_id,card_id) VALUES(%s,%s),(%s,%s)',
+                        (T1, own_card, other, other_card))
+            for schema in ('spine', 'intake_meta'):
+                with self.subTest(schema=schema):
+                    cur.execute('SET LOCAL session_replication_role=replica')
+                    cur.execute(f'INSERT INTO {schema}.bootstrap_new_fk VALUES(%s,%s)', (T1, own_card))
+                    self.assertEqual(cur.rowcount, 1)
+                    with self.assertRaises(psycopg.errors.ForeignKeyViolation) as caught, \
+                            self.conn.transaction(force_rollback=True):
+                        cur.execute(f'INSERT INTO {schema}.bootstrap_new_fk VALUES(%s,%s)', (T1, other_card))
+                    self.assertEqual(caught.exception.sqlstate, '23503')
+                    self.assertEqual(caught.exception.diag.constraint_name, 'bootstrap_new_fk_binding')
+                    cur.execute(f'SELECT count(*) FROM {schema}.bootstrap_new_fk')
+                    self.assertEqual(cur.fetchone()[0], 1)
+                    cur.execute('SET LOCAL session_replication_role=origin')
+            cur.execute("SELECT t.oid FROM pg_catalog.pg_trigger t JOIN pg_catalog.pg_class c ON c.oid=t.tgrelid "
+                        "JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname NOT LIKE 'pg\\_%' "
+                        "AND n.nspname<>'information_schema' AND t.tgisinternal AND t.tgenabled<>'A' "
+                        "AND EXISTS(SELECT 1 FROM pg_catalog.pg_attribute a WHERE a.attrelid=c.oid "
+                        "AND a.attname='tenant_id' AND NOT a.attisdropped)")
+            self.assertEqual(cur.fetchall(), [], 'new FK reopened the derived RI domain')
+
     def test_EVERY_TENANT_SCOPED_TABLES_RI_SURVIVES_REPLICA_MODE(self):
         """**THE LAW WAS DERIVED AND THE WITNESS WAS NOT.**
 
@@ -393,11 +447,15 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 476,
+            len(triggers), 496,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(472 → 476 on 2026-11-12 for REG-1's 0135: one composite "
-            "FK to operators adds four RI triggers. Before: 456 → 472 "
-            "on 2026-10-25, measured by maker 6622: PG-1's "
+            "(492 → 496 for REG-1's planned 0137: one composite operator_roles "
+            "FK into operators adds four RI triggers. Before: 472 → 492 "
+            "on 2026-10-27, measured for PG-2: five FKs "
+            "(page_deliveries→tenants, →pages, →oncall_roster; "
+            "page_manual_fallbacks→tenants, →page_deliveries) ×4 each = "
+            "+20, each RI ENABLE ALWAYS like all. Before: "
+            "456 → 472 on 2026-10-25, measured by maker 6622: PG-1's "
             "four FKs (oncall_roster→tenants; page_delivery_attempts→"
             "tenants, →pages, →oncall_roster) ×4 each = +16, each RI "
             "ENABLE ALWAYS like all. Before: "

@@ -1266,7 +1266,8 @@ class GravePhrasesAreHeldAndPaged(unittest.TestCase):
         for key in ("C-W", "W-1"):
             response = self.client.post(
                 "/api/reports/" + filed[key]["report_id"]
-                + "/deflection-rendered")
+                + "/deflection-rendered",
+                json={"render_token": filed[key]["render_token"]})
             rendered[key] = (response.status_code, response.json())
         self.assertEqual(rendered, {
             key: (200, {"sealed": True, "already_sealed": False})

@@ -1,6 +1,6 @@
 """Who holds a role on a campus: the one reader of `spine.operator_roles`.
 
-The table is migration 0135's, and on the fictional campus its rows are the
+The table is migration 0137's, and on the fictional campus its rows are the
 registry `db/fixtures/FICTIONAL_CAMPUS_REGISTRY.md` (the founder's ruling 259
 of 2026-10-13, class 5). ARCHITECTURE §7.1: "Every acting human maps to a
 tenant named-humans registry entry … approvals and appeals resolve to these,
@@ -35,7 +35,7 @@ from __future__ import annotations
 
 from packages.spine.tenancy import assert_session_tenant
 
-#: 0135's `operator_roles_role_is_known`, the same four words: a role outside
+#: 0137's `operator_roles_role_is_known`, the same four words: a role outside
 #: them is refused on read as the CHECK refuses it on write, so a caller's
 #: typo never reads as "nobody holds it" (round 2, door 5107's A4).
 _ROLES = ("approver", "shield_officer", "shield_backup", "on_call")

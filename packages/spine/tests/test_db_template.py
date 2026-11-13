@@ -39,6 +39,7 @@ witness.
 - (vii) A FAILED REMOVAL IS SILENT, or the failure changes the exit status: a
   leak nobody hears of, or a verdict the hook decided.
 """
+import hashlib
 import os
 import subprocess
 import sys
@@ -83,6 +84,7 @@ _REPORT = """
 print("UP", subprocess.run(["docker", "inspect", "--format",
     "{{.Id}} {{range .Mounts}}{{.Name}} {{end}}", db_util.CONTAINER],
     capture_output=True, text=True, check=True).stdout.strip(), flush=True)
+sys.stdin.readline()
 """
 _START = """
 import os, subprocess, sys
@@ -121,7 +123,34 @@ class TemplateDatabase(unittest.TestCase):
         return conn
 
     def test_a_a_REUSED_clone_EQUALS_the_old_protocols_database(self):
-        db_util._fresh_container()          # the protocol as it was
+        # Private last input changes AFTER capture. The real Docker/psql
+        # execution must submit the captured buffers, not reopen this path.
+        from db import bootstrap
+        scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        last = Path(db_util.MIGRATIONS[-1])
+        copied = scratch / last.name
+        copied.write_bytes(last.read_bytes())
+        submitted = []
+        real_run = db_util._run
+        def observe(*args, **kwargs):
+            if 'psql' in args and kwargs.get('stdin') is not None:
+                submitted.append(kwargs['stdin'])
+            return real_run(*args, **kwargs)  # actual consumer/psql, not results mocked
+        with mock.patch.object(db_util, 'MIGRATIONS', [*db_util.MIGRATIONS[:-1], copied]):
+            captured = db_util._capture()
+            copied.write_bytes(copied.read_bytes() + b'\nCREATE TABLE public.capture_reopened (n int);\n')
+            with mock.patch.object(db_util, '_run', observe):
+                db_util._fresh_container(captured)
+        originals = {source.source for source in captured.migrations}
+        self.assertEqual([data for data in submitted if data in originals],
+                         [source.source for source in captured.migrations])
+        self.assertEqual([hashlib.sha256(data).hexdigest() for data in submitted if data in originals],
+                         [source.sha for source in captured.migrations])
+        conn = self._connect()
+        self.assertIsNone(conn.execute("SELECT to_regclass('public.capture_reopened')").fetchone()[0])
+        self.assertEqual(conn.execute("SELECT file_sha256 FROM spine.schema_migrations WHERE version=%s",
+                                      (captured.migrations[-1].version,)).fetchone()[0], bootstrap.PLACEHOLDER)
+        conn.close()
         fresh = _dump()
         self.assertIn("CREATE DATABASE postgres", fresh)
         self.assertIn("CREATE ROLE spine_app", fresh)
@@ -198,6 +227,26 @@ class TemplateDatabase(unittest.TestCase):
         self.assertNotEqual(_container_id(), after)
         self.assertIsNone(self._connect().execute(
             "SELECT to_regclass('public.witness_c')").fetchone()[0])
+
+    def test_c_b_BOOTSTRAP_SQL_change_rebuilds_and_failed_build_never_freezes(self):
+        from db import bootstrap
+        db_util.start_db()
+        before = _container_id()
+        original = bootstrap.BRIDGE_PATH.read_bytes()
+        scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        changed = scratch / 'bridge.sql'
+        changed.write_bytes(original + b'\n-- different bootstrap artifact\n')
+        with mock.patch.object(bootstrap, 'BRIDGE_PATH', changed):
+            self.assertNotEqual(db_util._digest(), db_util._frozen[0])
+            db_util.start_db()
+        self.assertNotEqual(_container_id(), before)
+        changed.write_bytes(original.replace(b'BEGIN;', b"BEGIN; SELECT missing_bootstrap_setup();", 1))
+        with mock.patch.object(bootstrap, 'BRIDGE_PATH', changed):
+            with self.assertRaisesRegex(RuntimeError, 'bootstrap failed'):
+                db_util.start_db()
+            self.assertIsNone(db_util._frozen, 'a failed/unknown build froze a template')
+        db_util.start_db()
+        self.assertIsNotNone(db_util._frozen)
 
     def test_d_a_REUSED_container_keeps_max_connections_150(self):
         db_util.start_db()
@@ -401,6 +450,9 @@ class TemplateDatabase(unittest.TestCase):
                 self.assertEqual(_running(), container)
                 self.addCleanup(subprocess.run, ["docker", "rm", "-f", "-v", container],
                                 capture_output=True, timeout=120)
+                # Release this report only after observing its live container.
+                child.stdin.write("\n")
+                child.stdin.flush()
                 return container, volumes
             said += line
         self.fail("the child never started a container:\n" + said)
@@ -428,7 +480,7 @@ class TemplateDatabase(unittest.TestCase):
         tree, whose class starts and does not stop."""
         scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
         (scratch / "witness_i_scratch.py").write_text(
-            "import subprocess, unittest\n"
+            "import subprocess, sys, unittest\n"
             "from packages.spine.tests import db_util\n"
             "class StartsAndDoesNotStop(unittest.TestCase):\n"
             "    @classmethod\n"
