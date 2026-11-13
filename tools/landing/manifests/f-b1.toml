@@ -3,7 +3,7 @@
 # The engine resolves tip=self and at-dry from actual inputs.
 [unit]
 id = "F-B1"
-title = "a cold migration captures a separate bootstrap and the installed hardener rechecks every pending tenant key"
+title = "captured bootstrap and per-trigger tenant-key rechecks"
 branch = "codex/f-9007-bootstrap-ri"
 tip = "self"
 base = "ba43394a4a63f9331cbb3c36ef23b7b0de0ace7b"
@@ -40,7 +40,7 @@ kind = "founder"
 date = "2026-09-24"
 ruling = 64
 cite = "exchange/RULINGS_2026-09-24.md:78"
-statement = "the hand may change its instruments through independent review, a checker-change register, a reversible correction and an after-the-fact digest, with the separate ordinary and bypass readings required during the build"
+statement = "independently reviewed instrument changes retain a register entry, reversible correction and founder digest"
 hand = "codex"
 session = "codex://threads/01a1caa4-27f5-7280-b495-cfb41511bdc3"
 co_author = "Codex"
@@ -49,36 +49,36 @@ co_author = "Codex"
 file = "exchange/RULINGS_2026-09-24.md"
 line = 78
 opening = "## 64 · "
-what = "instrument changes require the independent readings, register, reversal and digest"
+what = "review, register, reversal and digest"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-09-24.md"
 line = 989
 opening = "## 89 · "
-what = "the build-phase ordinary reading and separate bypass reading"
+what = "separate ordinary and bypass readings"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-09-30.md"
 line = 15
 opening = "## 123 · "
-what = "a named replay source binding changes only with its recorded refusal and independent source and bypass readings"
+what = "named binding: refusal and independent source/bypass review"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-10-11.md"
 line = 5
 opening = "**Ruling 235 — "
-what = "the maker writes the factual checker-change entry for linewise independent reading"
+what = "independently read factual register entry"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-10-14.md"
 line = 31
 opening = "**286 — "
-what = "the register entry receives its generated number at landing"
+what = "entry numbered at landing"
 
 [records]
 door_tag = "FB1"
 globs = ["exchange/session-2026-11-11-codex/*-F-B1-*", "exchange/session-2026-11-11-codex/*-FB1-*"]
-final_maker = { path = "exchange/session-2026-11-11-codex/M-F-B1-report-names-9007-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-11-11-codex/M-F-B1-prbody-9007-report.md", sha256 = "at-dry" }
 # The actual PACKAGE-bound SAFE banner report is added to the external run copy
 # only after dry and independent signing. No future signing report is invented.
 not_carried = [{ path = "exchange/session-2026-11-11-codex/M-F-B1-9007-report.md", why = "The person-data guard rejects an attribution address; the unchanged original remains local." }]
@@ -399,22 +399,30 @@ sha256 = "214d5fe688920cc22698e4a40765bfef3dc7857caf24b8af1b3d02b616f09f9e"
 path = "exchange/session-2026-11-11-codex/M-F-B1-source-merge-9007-report.md"
 sha256 = "dc8448eec8986828bd8ec9e47d9267db668b0db86c8c58d645448aec73d57b0a"
 
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-B1-report-names-9007-report.md"
+sha256 = "0303f3a4bf35b347e036731ce540f74289e33dc3382ebfe23244a07d36919346"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-banner-9107.md"
+sha256 = "3f2b24d45d25ebd810f04343680b34cc72bd507f77cb0049ca785bb999c2c933"
+
 [substance]
 what_it_is = '''
-Cold migration captures immutable original SQL and a separately identified bootstrap before connecting. The bootstrap proves the historical ledger and committed receipt before the next migration proceeds. The installed tenant-key hardener rechecks pending internal triggers after each alteration. The shared fixture, apply harness and gated release runner consume the captured implementation and artifact together.
+Capture original SQL and a separate bootstrap before connecting; require its committed receipt before continuing. Fixture, apply and release consumers share the capture. The hardener rechecks each pending tenant-key trigger.
 '''
 what_it_does_not_do = '''
-It seats no real tenant, operator, external trust anchor or delivery provider and authorizes no production release. It does not rewrite historical migrations, erase failed runs, claim physical recovery or turn a digest into acceptance. A warm template reuse is not a fresh cold-bootstrap execution.
+No real use, historical rewrite, physical-recovery proof or erasure of failures. Digests and warm templates are not fresh runtime acceptance.
 '''
 what_does_not_change = '''
-Tenant context and composite-key isolation, stored release immutability, original ledger preservation, named constraint refusals and genuine worker recovery remain obligations. Existing unsupported states, unconfigured seams and evidence limits remain visible.
+Tenant/constraint isolation, ledger and release immutability, recovery duties and disclosed evidence limits remain.
 '''
 checker_moves = '''
-Bootstrap and migration witnesses require committed receipts, immutable capture, repeat and interruption behavior, and logical restore followed by actual replica binding. Template witnesses require a genuine completion acknowledgement and known-owned cleanup. Release tests retain their original behaviors with isolated fixture classes. The finite timeout witness requires real partial output and readiness before supervision, then the existing timeout refusal and genuine child termination. Migration and tenancy assertions retain their original laws. The replay binding changes only the reviewed shared helper identity after its recorded refusal; unrelated bindings and required replay identities remain intact. The checker register records the source, refusal history, limits and coordinated reversal without promoting any capability row.
+Witnesses cover capture, committed receipts, interruption, restore/replica binding, template ACK and owned cleanup, isolated release behavior and actual timeout/termination. Prior laws and unrelated replay bindings stay; only the reviewed helper binding moves after its recorded refusal. The register retains source, failures, limits and reversal.
 '''
 merge_note = '''
-Resolve the checker register and capability ledger as complete prior files followed by the unit additions, with no earlier line dropped. Regenerate the architecture map from the composed source. A conflict outside the declared rows refuses for a source correction and renewed reading rather than an improvised resolution.
+Keep whole prior register/ledger then unit additions; regenerate the map. Preserve disjoint contract changes. Undeclared conflicts require source correction and renewed review.
 '''
 revert = '''
-Use a reviewed forward correction of the coupled bootstrap, helper, migration and capture consumers and their replay binding. Preserve accepted tenant-key and release laws, every historical register entry, report, refusal and raw result; append a dated correction explaining scope and authority. Never delete applied schema history or claim a source restoration proves operational recovery. Any binding reversal needs its own recorded refusal and independent readings.
+Reviewed forward correction keeps bootstrap, helper, hardener, consumers and binding coordinated. Preserve applied history and every report/failure; append a scoped correction. Binding reversal requires its own refusal and independent readings; source reversal is not recovery proof.
 '''
