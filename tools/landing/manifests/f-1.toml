@@ -68,7 +68,7 @@ what = "entry numbered at landing"
 door_tag = "F1"
 globs = ["exchange/session-2026-11-11-codex/*-F-1-*", "exchange/session-2026-11-11-codex/*-F1-*"]
 # The issued final maker is bound at dry; source tip uses the established self-tip mechanism.
-final_maker = { path = "exchange/session-2026-11-11-codex/M-F-1-actual-main-final-9000-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-11-11-codex/M-F-1-records-g1-control-9000-report.md", sha256 = "at-dry" }
 # The actual package signing door is added only to the later run copy.
 
 not_carried = [
@@ -460,9 +460,31 @@ sha256 = "564876c7424f4c4b18cfe22cf8b47018e5309dbb9730cdef6ba9b394a31fc1ae"
 path = "exchange/session-2026-11-11-codex/M-F-1-response-shape-9013-report.md"
 sha256 = "8614354abe7233b44c6ac04ba1d7ae97cbe10756f0067598861901ba6edd1754"
 
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-1-actual-main-final-9000-report.md"
+sha256 = "27b56cc07ade39ab5bfd74e452467d2b4db760ab667647575c250b2ba94fd2c1"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F1-banner-9107.md"
+sha256 = "6f1d649e4abe240a3197d056c490ff5f0b77ae0005ab0b12432584cd6b1a54e3"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-1-records-g1-9111.md"
+sha256 = "545179efdd16292cbcd9620cc2e68b3cc003f951ba1ac1cb43ea61f82b13d85c"
+
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-1-g1-control-9107.md"
+sha256 = "6a38269ad63c6d68c393ece4453fede5c64141e25e57314b85b109607fe06426"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-1-g1-control-9111.md"
+sha256 = "e0a962cbc0a25f63e4dbcd109f0c3bc77a8699dc6e56dcc86de3d07f5b5a8f88"
+
 [substance]
 what_it_is = '''
-Require the submitting page's purpose-specific capability before the public deflection-render callback accesses the store. Return it with admitted web intake and retain it in page state for that callback. A report identifier or status receipt alone cannot confirm rendering.
+Require the submitting page's purpose-specific capability before the public deflection-render callback accesses the store. The page receives the capability with admitted web intake and keeps it in state for that callback. A report identifier or status receipt alone cannot confirm rendering.
 '''
 what_it_does_not_do = '''
 Possession does not establish human perception or acknowledgment. No real delivery, deployment or recovery claim follows. Historical failures and evidence limits remain recorded.
