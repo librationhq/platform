@@ -4576,10 +4576,10 @@ class JointRecordsPart(unittest.TestCase):
         self.assertEqual(git(self.clone, "log", "-1", "--format=%B"), (o / "land-msg.txt").read_text().strip())
 
     def test_a_records_call_that_refuses_leaves_no_stamp_and_an_earlier_calls_stamp_is_not_admitted(self):
-        """W4: a `records` call refused in its second pass, after the first wrote its texts, leaves no stamp; a refused
-        call after a successful one removes that one's stamp; and a stamp of part 1 kept from a successful call refuses
-        at the gate after the clone is reset and a joint part staged (the tree), and after part 1 merged and part 2 is
-        staged (main)."""
+        """W4: a `records` call refused in its second pass, after the first wrote its texts, leaves no stamp; a call
+        refused for a dirty tree after a successful one removes that one's stamp; and a stamp of part 1 kept from a
+        successful call refuses at the gate after the clone is reset and a joint part staged (the tree), and after part 1
+        merged and part 2 is staged (main)."""
         o, clean = self.root / "out/records-1", lambda: (git(self.clone, "reset", "-q", "--hard"), git(self.clone, "clean", "-qfd"))
         part = ("records", "--part", "1")
         real, calls = cli.basis_reads, []
