@@ -1043,7 +1043,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**180 files** (`*.py` directly under the directory; 171 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**183 files** (`*.py` directly under the directory; 174 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `beat_watch_receiver.py`
@@ -1066,6 +1066,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_assignment_words.py`
 - `test_audience_delta.py`
 - `test_beat_watch.py`
+- `test_bootstrap_ri.py`
 - `test_campus_window.py`
 - `test_capability_ledger.py`
 - `test_cascade.py`
@@ -1128,7 +1129,9 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_journey_1_member_reports.py`
 - `test_journey_2_failure_unavailable_staff.py`
 - `test_journey_2_operator_accepts.py`
+- `test_journey_3_failure_stale_approvals.py`
 - `test_journey_3_recipient_guided.py`
+- `test_journey_4_failure_interrupted_sessions.py`
 - `test_journey_4_maintainer_recovers.py`
 - `test_journey_5_verifier_establishes.py`
 - `test_landing_control.py`
@@ -1230,7 +1233,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Each count is `len(re.findall(REGEX, code, re.IGNORECASE))` over the file's code: the file with every `--` comment and every single-quoted literal removed by `'(?:[^']|'')*'|--[^\n]*`, left to right. The regexes: `CREATE POLICY` = `\bCREATE\s+POLICY\b`; `CREATE TRIGGER` = `\bCREATE\s+TRIGGER\b`; `CHECK (` = `\bCHECK\s*\(`; `FORCE ROW LEVEL SECURITY` = `\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b`; `GRANT` = `\bGRANT\b`.*
 
-**134 migrations**
+**135 migrations**
 
 | Migration | CREATE POLICY | CREATE TRIGGER | CHECK ( | FORCE ROW LEVEL SECURITY | GRANT |
 |---|---:|---:|---:|---:|---:|
@@ -1368,6 +1371,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0132_the_appeal_count_has_an_index.sql` | 0 | 0 | 0 | 0 | 0 |
 | `0133_native_refusal_reaches_triage.sql` | 0 | 0 | 0 | 0 | 0 |
 | `0134_a_page_reaches_the_named_seat.sql` | 2 | 1 | 15 | 2 | 0 |
+| `0135_the_hardener_rechecks_each_pending_trigger.sql` | 0 | 0 | 0 | 0 | 0 |
 | **Total** | **67** | **98** | **249** | **66** | **52** |
 
 ## 3 · The state model — `packages/spine/statespec/`

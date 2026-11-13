@@ -1,0 +1,103 @@
+# The manifest of J3-STALE, for the landing engine (tools/landing). The id, the tag and the glob spell the queue's item,
+# and the glob reads REC's top level only.
+#
+# It sits in the unit's own tree, so `tip = "self"`, and the hand passes `--tip <sha>`, the head of [unit].branch on origin.
+#
+# The lane names the reports whose carried bytes the ruling-241 screen, read at this unit's base, reads with no new run in
+# file mode, with no home or temporary path and a passing person-data guard. Each report under not_carried gives its own
+# reason. A report is kept back for what its bytes hold, never for its verdict. One report of the unit's history is saved
+# under a name outside the glob, and its row names it by its path.
+#
+# The basis is `unattended`: see [basis].gloss.
+
+[unit]
+id = "J3-STALE"
+title = "a new end-to-end test refuses journey three's forged approvals: each of two live sessions seals its own seat, and a confession with no session is refused and leaves the ordinary tables as they were"
+branch = "claude/j3-stale-recut-7358"
+tip = "self"
+base = "ee6dc5920ca41ce9c4236c26bcf76e5783ea3b33"
+rulings = "64 241"
+
+[deps]
+
+[merge]
+mechanics = "merge"
+
+[[merge.file]]
+path = "ARCHITECTURE_MAP.md"
+strategy = "regenerate-map"
+clean_ok = true
+
+[basis]
+kind = "unattended"
+gloss = "the founder's directives this witness was built under are lettered rulings kept in his own campaign record, and the engine admits a founder basis only from a numbered ruling's heading in a rulings file, so none is typed"
+session = "https://claude.ai/code/session_01BemyGLTurcBMVsMK6kagpj"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "the written question the unit's bypass doors were charged to answer, on a witness that moves no checker"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 29
+opening = "**Ruling 241 — "
+what = "the reason two sentences of the module's docstring were re-worded"
+
+[records]
+door_tag = "J3-STALE"
+globs = ["exchange/session-2026-10-11-claude/*-J3-STALE-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-J3-STALE-recut-7358-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-banner-7184.md", sha256 = "0507328d027f1918374fe14e447053e12139b38cf7b3a1a7e320fb5f5c09dcf7", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-review-ordinary-r4-6903.md", sha256 = "afe6470845a47f9da2b6fa7e64f21fa8d36acb6820a40e0fb97341ecdf7ce8cf", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-witness-bypass-6813.md", sha256 = "e60ffae8a749bf03b750ebfe4dd5ab3f24adb9f7f93ea01a8b2d39bdc2f4f83a", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/INV-J3-STALE-sweep-7160.md", sha256 = "3a03255989430727818def20cb84545d16e7c7888b325b6462f2cc0d13000cbe"},
+  {path = "exchange/session-2026-10-11-claude/M-J3-STALE-prep-7118-report.md", sha256 = "5e78a7164447239f98b221442a9638c75f6a9c83870c9e5fd9eeeddc3d31e27b"},
+  {path = "exchange/session-2026-10-11-claude/M-J3-STALE-prep-r2-7131-report.md", sha256 = "2c733d301747326dbbd07a45cc228a450bbd92794dad189c9520d4abfc5c5e2a"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-review-bypass-r2-6869.md", why = "read against this unit's base, the ruling-text screen classes runs in its bytes as new; it writes a working-folder location with a leading tilde, a private path, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-review-bypass-r4-6904.md", why = "read against this unit's base, the ruling-text screen classes runs in its bytes as new; it writes a working-folder location with a leading tilde, a private path, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-review-ordinary-r2-6868.md", why = "it writes a working-folder location with a leading tilde, a private path, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-review-precheck-r2-6861.md", why = "read against this unit's base, the ruling-text screen classes runs in its bytes as new; it writes a working-folder location with a leading tilde, a private path, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-review-precheck-r3-6887.md", why = "read against this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-review-precheck-r4-6896.md", why = "read against this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-witness-bypass-r2-6843.md", why = "it writes a working-folder location with a leading tilde, a private path, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-witness-ordinary-6812.md", why = "read against this unit's base, the ruling-text screen classes runs in its bytes as new; its bytes fail the guard on person data, which names the kind phone, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-witness-ordinary-r2-6842.md", why = "it writes a working-folder location with a leading tilde, a private path, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-witness-precheck-6811.md", why = "read against this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-witness-precheck-r2-6835.md", why = "read against this unit's base, the ruling-text screen classes runs in its bytes as new; it writes a working-folder location with a leading tilde, a private path, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/INV-J3-STALE-disposition-8167.md", why = "read against this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-J3-STALE-review-r2-6850-report.md", why = "read against this unit's base, the ruling-text screen classes runs in its bytes as new; it writes a working-folder location with a leading tilde, a private path, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-J3-STALE-review-r3-6877-report.md", why = "read against this unit's base, the ruling-text screen classes runs in its bytes as new; its bytes fail the guard on person data; it writes a working-folder location with a leading tilde, a private path, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-J3-STALE-review-r4-6891-report.md", why = "read against this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-J3-STALE-witness-6803-report.md", why = "read against this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-J3-cure-7163-report.md", why = "read against this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back"},
+]
+
+[substance]
+what_it_is = '''
+A new test module, `packages/spine/tests/test_journey_3_failure_stale_approvals.py`, is the witness row G-J3-f of the capability ledger owes: it goes red under both sabotages an earlier door made of journey three, D1, where the approve route seals a fixed name as approver, and D2, where the confession route loses its session guard. It borrows the living loop's campus, sign-in, beat, local authority and skeptic.
+Leg A signs two seeded seats in and holds both sessions. It approves one card's draft with the earlier session after the other seat has signed in, and a second card's draft with the later session. Around the first approval a snapshot must see `spine.notices` change at an equal row count.
+Leg B sends a cookieless confession with a body the route accepts. The route must refuse it as unauthorized, and no table may differ between a snapshot just before and just after the call, each snapshot reading a row count and an md5 of the rows of every ordinary table of every non-system schema. The same body from the other seat must succeed.
+Leg C has one beat fold and anchor, checks that a cookieless export is refused as unauthorized, and has the published verifier, in its own process, verify both cards. From the verified events it compares each card's sealed approvers against the seat that acted, as sorted lists.
+`ARCHITECTURE_MAP.md` gains the module's row, as `tools/archmap.py` writes it.
+'''
+what_it_does_not_do = '''
+- it changes no product code, migration, setting, contract digest or register entry, and edits no existing test;
+- it does not edit the capability ledger, so this landing moves no word of its row G-J3-f: moving that row is a separate change;
+- it cannot tell two shapes from the session's own handle, as its docstring says: a handle the request's own guard stores in process state and the same request reads back while requests are served one at a time, and a handle that follows this one sequence by its order, the n-th approval sealing the n-th sign-in;
+- its snapshots do not see sequence values, materialized views, large objects, advisory locks, server settings, the system catalogs, a write that arrives after the route's response, or anything outside the class's database;
+- it reads the confession's authorizing seat from the route's response alone, and asserts nothing about a durable record of that seat;
+- it tests the cookieless call and not a forged cookie, and it measures no real model and no wire or mail adapter;
+- its citations of other files give the line numbers of the commit the last line of its docstring names, and they keep those numbers when a later change moves the lines they name;
+- it leaves out, by name in its docstring, an approval bound to an authenticated reviewed artifact, the revocation matrix, the expiry fence, the sealed-expiry question and the ride-back approval route.
+'''
+what_does_not_change = "No route, organ, table or existing test changes: the product behaves as it did before this landing."
+checker_moves = '''
+None: no existing test, gate, checker or contract digest moves. The unit adds one witness, and the map gains that witness's row.
+'''
+revert = "one reviewed reversal pull request takes back the code: `packages/spine/tests/test_journey_3_failure_stale_approvals.py` goes, and `ARCHITECTURE_MAP.md` returns with it, regenerated by `tools/archmap.py`"
