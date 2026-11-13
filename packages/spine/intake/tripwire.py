@@ -57,6 +57,9 @@ import unicodedata
 # of this file (`RESERVED_WORD_VERSION`), sealed under its own `reserved_word`
 # key. `tripwire_hit` is unchanged, so the lexicon stays v1.7; v1.8 to v1.13
 # are skipped because an unlanded lexicon line already used them.
+# v1.15 (2026-10-31) — not a lexicon version either: the same reserved-word
+# rule gains one clause, a text whose every word is HELP (see the foot of this
+# file). `tripwire_hit` is unchanged, so the lexicon stays v1.7.
 TRIPWIRE_VERSION = "v1.7"
 
 # English + Spanish seed, from §5.1a's own examples. Three term classes:
@@ -406,6 +409,18 @@ _SEXUAL_VIOLENCE_STEMS = [
 # (`c + "SOS"`, `"SOS" + c`) CI's 3.12 holds MORE; for these stand-ins and
 # those scripts' "911" the interpreter that SHIPS (`Dockerfile`'s runtime,
 # 3.14) holds more. Still OPEN, still his.
+#
+# **APPENDED 2026-10-31 (label v1.15, the bare-HELP clause):** the three
+# probes driven again with "HELP" as the word, on the built function under
+# python3.12 (15.0.0) and python3.14 (16.0.0): `c + "HELP"` and
+# `"HELP" + c` are each held on 15.0.0 only for 5,030 code points and on
+# 16.0.0 only for none; a code point standing in for one letter of HELP is
+# held on 16.0.0 only for exactly one per position and on 15.0.0 only for
+# none: the OUTLINED LATIN CAPITAL letters H, E, L and P (U+1CCDD, 1CCDA,
+# 1CCE1, 1CCE5), of which only E (1CCDA) is among the 11 above. So the 27
+# and the 11 above cover the four reserved words, not HELP; with HELP the
+# outlined capitals read differently are 14. Same directions as above;
+# still OPEN, still his.
 def _fold(text: str) -> str:
     norm = unicodedata.normalize("NFKD", text.lower().replace("’", "'"))
     return "".join(c for c in norm if not unicodedata.combining(c))
@@ -550,8 +565,22 @@ def tripwire_hit(content_text: str) -> bool:
 # `intake.engages` (the lane, the carve-out, the quarantine's lane, the
 # SMS reply) reads it too. (Corrected 2026-10-01 by maker 4759, door
 # 4784's B1: `intake_report` had computed the pair itself.)
-RESERVED_WORD_VERSION = "v1.14"
+#
+# APPENDED 2026-10-31 — ONE CLAUSE MORE, LABEL v1.15: on a text, a body
+# that has at least one word and whose every word is `help`, under the same
+# reading of a word, is likewise held and paged ("HELP", " help ", "Help!",
+# "HELP HELP", a fullwidth HELP, "help_"). It is a third disjunct of the one
+# rule, so `intake._verdicts`, the hold, the sealed verdict, every lane and
+# the reply follow from it unchanged. HELP is NOT among the words
+# `_ANYWHERE` reaches: HELP within more text ("help desk hours?", "help
+# me"), glued into a word ("helpdesk", "helps"), split by dots or spaces, or
+# ahead of a signature is not held by this clause. And a body mixing HELP
+# with the reserved words (EMERGENCY HELP, HELP EMERGENCY, URGENT HELP,
+# HELP URGENT) is still not held: whether it should be is a question that
+# is not this file's to settle.
+RESERVED_WORD_VERSION = "v1.15"
 _RESERVED = frozenset({"emergency", "911", "urgent", "sos"})
+_BARE_HELP = frozenset({"help"})
 _ANYWHERE = frozenset({"911", "sos"})
 _TOKEN = re.compile(r"[^\W_]+")  # ~~letters and digits~~; `_` is a boundary
 # (2026-10-01, door 4784's A8: `[^\W_]` is every letter and EVERY numeric —
@@ -560,9 +589,13 @@ _TOKEN = re.compile(r"[^\W_]+")  # ~~letters and digits~~; `_` is a boundary
 
 
 def reserved_word_hit(content_text: str) -> bool:
-    """Every word reserved, or 911 or SOS standing apart (ruling 127)."""
+    """Every word reserved, every word HELP, or 911 or SOS standing apart.
+
+    The first and the last are ruling 127's; the middle one is the v1.15
+    clause."""
     words = ["".join(str(unicodedata.decimal(c)) for c in t)
              if t.isdecimal() else t
              for t in _TOKEN.findall(_fold(content_text).casefold())]
     return bool(words) and (all(w in _RESERVED for w in words)
+                            or all(w in _BARE_HELP for w in words)
                             or not _ANYWHERE.isdisjoint(words))
