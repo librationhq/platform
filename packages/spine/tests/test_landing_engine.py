@@ -3674,6 +3674,7 @@ class LandingEngine(unittest.TestCase):
                           ("SAFE\tas read", "give the last line of `DOOR-FX1-b-r2-5004.md` unaltered: it is empty, or holds"),
                           ("SAFE  as read", "give the last line of `DOOR-FX1-b-r2-5004.md` unaltered: it is empty, or holds")):
             with self.subTest(last=last):
+                shutil.rmtree(self.root / "out", ignore_errors=True)
                 p.write_text(text.replace("\nSAFE\n", f"\n{last}\n"), encoding="utf-8")
                 self.pin_hand()
                 self.assertEqual(landing.last_line(p.read_text(encoding="utf-8")), last)
