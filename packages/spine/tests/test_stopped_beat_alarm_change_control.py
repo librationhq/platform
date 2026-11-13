@@ -9,11 +9,18 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 
+from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.stopped_beat_alarm_fixture import (  # noqa: E402
     FakeWire, SEAT, StoppedBeatAlarmFixture, tenant_id)
 
 
 class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.addClassCleanup(db_util.stop_db)
+        cls.open_conn()
+
     def test_W_change_control_no_change_one_page_per_stop_never_more(self):
         self._stops_across_a_change(0x44, None, False)
 

@@ -17,6 +17,12 @@ from packages.spine.tests.stopped_beat_alarm_fixture import (  # noqa: E402
 
 
 class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.addClassCleanup(db_util.stop_db)
+        cls.open_conn()
+
     def test_W_change_policy_a_later_stop_pages_with_stop_1_acknowledged(self):
         self._stops_across_a_change(0x43, "policy", True)
 

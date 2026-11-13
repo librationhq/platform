@@ -69,6 +69,12 @@ from packages.spine.tests.stopped_beat_alarm_fixture import (  # noqa: E402
 
 
 class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.addClassCleanup(db_util.stop_db)
+        cls.open_conn()
+
     def test_W_db_down_no_page_is_claimed_and_it_is_written_when_the_database_returns(self):
         """F5, W-db-down. The observer has never read, and the mark is already
         past the stale bound when the database returns, by the database's own
