@@ -2293,8 +2293,8 @@ class LandingEngine(unittest.TestCase):
         """W1: dry, run, the code landing on the stand-in's main, then `records` part 1. Its stamp says it is part 1 of
         FX-1, with the manifest's digest and tip, the date, main, the message's sha256 and the staged tree; `gate --part
         1` binds each, runs the steps after the binding as for a code run (the origin, main's check_landing.py, the scan,
-        land.sh with the statespec leg delegated, the poll, ruling 13's reading), and land.sh commits the stamped tree
-        with the records message."""
+        land.sh with the statespec leg delegated, the poll, ruling 13's reading), refusing when main's basis reading
+        finds none, and land.sh commits the stamped tree with the records message."""
         from tools.landing import delegate
         out = self.records_staged()
         self.assertIn("Its gate: gate --part 1, with the options that named it", out)
@@ -2307,8 +2307,15 @@ class LandingEngine(unittest.TestCase):
         self.assertEqual((st["date"], st["base"]), (TODAY, git(self.clone, "rev-parse", "HEAD")))
         self.assertEqual(st["message"], landing.sha256((o / "land-msg.txt").read_text()))
         self.assertEqual(st["tree"], landing.landing_tree(self.clone), "the stamp's tree is what records staged")
+        with mock.patch.object(gate, "base_check_landing", lambda c, message: subprocess.CompletedProcess([], 1, "", "")):
+            rc, out = self.records_gate("--part", "1")          # main's own basis reading finds none: the part's gate refuses
+        self.assertEqual(rc, 1, out[-600:])
+        self.assertIn("REFUSE: main's own check_landing.py reads no basis in the message", out)
+        self.assertFalse((o / "land-capture-fx-1.txt").exists(), "land.sh never ran")
         rc, out = self.records_gate("--part", "1")
         self.assertEqual(rc, 0, out[-1500:])
+        self.assertIn("DRY: the open pull requests are read only on a real run (this origin is a stand-in)", out)  # the origin, again
+        self.assertIn("the basis read by main's own check_landing.py: founder 2026-10-14 · ruling 279 ", out)
         cap = (o / "land-capture-fx-1.txt").read_text()
         self.assertEqual(cap.split("\n").count(delegate.LINE), 1, cap[-1500:])
         self.assertIn("== RESULT: GREEN ✅ ==", cap)
