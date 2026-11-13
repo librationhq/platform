@@ -16,6 +16,114 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-11-13 · A LANDING MANIFEST MAY DECLARE THE CODEX HAND, AND ITS
+> LANDING MESSAGE THEN CARRIES CODEX-SESSION AND A CO-AUTHOR ADDRESS THE
+> ENGINE READS FROM HISTORY (ENGINE-ADMITS-CODEX).** WHAT IT IS, IN THE HAND'S
+> WORDS. A landing manifest may name the hand that lands it, as
+> `[basis].hand`: `claude` or `codex`. A manifest that names none is a Claude
+> manifest and meets `SESSION` and `CO_AUTHOR` with the same refusals as
+> before. A Codex manifest's session is a Codex thread identifier,
+> `codex://threads/` and a lowercase uuid or the bare uuid, matched whole, and
+> its co-author is exactly `Codex`. For a Codex manifest the landing message
+> ends with the Landing-Basis, `Codex-Session:` with its thread, and
+> `Co-Authored-By: Codex` with the one address inside the Co-Authored-By
+> trailers of every commit in the history of the clone's head whose trailers,
+> as git parses them, hold a Codex-Session key; the engine reads it at each
+> landing and at `check`, in the code lane, the records lane and a joint
+> records part that a Codex unit leads. No such address, two, a value that is
+> not one address, a shallow clone, a graft file and an unreadable head each
+> refuse, naming no address; replace refs are ignored. The person-data guard
+> reads a Codex landing message without its last line when that line is
+> exactly the co-author line the engine wrote in that pass, and reads every
+> other byte. WHAT IT DOES NOT DO, IN THE HAND'S WORDS. No product code,
+> migration, setting or member-facing word moves, and no sealed path;
+> `evals/check_landing.py`, `scripts/land.sh`, `packages/spine/pii.py` and
+> every exemption table are unchanged, and the Codex co-author's address is
+> written into no file of the tree; the guard over each file a lane takes, the
+> banner, the code entry and the records log entry reads as before, so a
+> report that quotes the Codex address is refused; a Claude manifest's
+> trailers and the guard's reading of its message are as before, and it never
+> reads history for its co-author; it checks a Codex session's shape only,
+> never that the thread exists or built the unit, as for a Claude session;
+> this manifest names no hand, so it lands as a Claude manifest. THE CHECKER
+> MOVES, IN THE HAND'S WORDS. `packages/spine/tests/test_landing_engine.py`
+> gains the tests of the hand's shapes, of the address read from history and
+> its refusals, of a Claude manifest that never reads history, of the Codex
+> trailers in each lane and a joint part, and of what the message guard reads;
+> no test is removed, skipped or loosened; the register of checker changes
+> gains this unit's entry, whose number the engine writes when the unit is
+> merged. THE NUMBERS. The branch `claude/engine-admits-codex-replay-8239` at
+> `c8aea518c` is 13 commits over `f12f9f05b`: 7 files, +533 −10. The register
+> entry the branch heads "54 (provisional; the landing note numbers it)
+> · 2026-11-11" lands as entry 57, the next number in main's register at this
+> base (ruling 286), after the provisional entries main reads in landing order
+> as 32 (HARDENER-1 #327), 33 (AC-10 #332), 34 (STAGING-1 #334), 35
+> (MB-1 #336), 36 (#339), 37 (LANDING-ENGINE #345), 38
+> (LIVING-LOOP-CLOCK #346), 39 (K1-NATIVE-REFUSAL #347), 40
+> (LANDING-FOLLOWUP-1 #348), 41 (EM-1-J6 #354), 42 (WEB-CURE #358), 43
+> (LANDING-FOLLOWUP-2 #359), 44 (FD1-RECUT #366), 45 (GS1-EM2 #368), 46
+> (LEDGER-FORM #369), 47 (WP0-RECUT #371), 48 (BARE-APPEAL-END #372), 49
+> (T3-TRAIL-LEDGER #373), 50 (PG-1-RECUT #374), 51 (RECORDS-PARTS #375), 52
+> (GO-LIVE-GATE-DOCS #377), 53 (PROOF-TENANT-CHECKPOINT #380), 54
+> (GATE-TO-CI-1 #381), 55 (SUITE-SPEED #383) and 56 (GATE-POLL-UNION #387); it
+> adds no migration, so 0134 (PG-1-RECUT #374) stays main's last; the
+> comment-stripped ENABLE ALWAYS anchor is 113 (main's, unmoved) and the
+> ENABLE ROW LEVEL SECURITY anchor 66, each measured over the merged corpus by
+> the tree's own stripper; of the 14 files `tools/stranger_sources.json`
+> binds, it touches none (ruling 123); `exchange/CHECKER_CHANGES.md` keeps
+> every earlier line as written: the unit only appends; the witnesses it adds:
+> ten `def test_` in module `packages/spine/tests/test_landing_engine.py` (10
+> of the module's 163); it leaves the stranger-source contract and the
+> capability ledger as main has them; it moves no sealed path. A MERGED STATE.
+> This landing is main at its base merged with
+> `claude/engine-admits-codex-replay-8239` at `c8aea518c`: 6 files at the
+> tip's blob, 0 clean merges carrying both sides' patches, and 1 resolved
+> file: `exchange/CHECKER_CHANGES.md`, main's file whole, then the unit's 20
+> lines over `f12f9f05b` whole, no line dropped; a generated landing note
+> numbers the entry. THE MERGE, IN THE HAND'S WORDS. The register of checker
+> changes has its own row, a register append, which holds whichever way the
+> file merges, clean or through a conflict: the result is the other side's
+> register, whole, with the unit's added lines after it, unchanged, no line
+> dropped, and the landing note the merge generates numbers the entry; any
+> other shape refuses. A conflict in any other file refuses. THE DOORS. 6
+> carried door reports read it, of the 8 door reports the hand saved and this
+> manifest names as of this commit (a report written after this commit, such
+> as the CI door's review of this pull request, is not counted); of the
+> carried, 2 ending REFUSED and 4 ending SAFE;
+> `DOOR-ENGINE-ADMITS-CODEX-bypass-8188.md`, not carried, ends REFUSED and is
+> not quoted; a held door report's ending is given only where it is REFUSED,
+> the one test made of its last line. Door 8166, its first read,
+> `DOOR-ENGINE-ADMITS-CODEX-precheck-8166.md`, REFUSED: "**B1. This unit's
+> `dry` refuses on the main it is to land on, because the final maker report
+> the manifest names carries an address the engine's person-data guard
+> refuses.**", "**B2. Main's own checker refuses this unit's range on check 5,
+> and CI's deterministic checker runs that same command on the landing pull
+> request.**". Door 8187, its first read,
+> `DOOR-ENGINE-ADMITS-CODEX-ordinary-8187.md`, REFUSED: "**B1. A joint records
+> part that a Codex unit leads refuses at the message guard when the first
+> `--manifest` is a Claude manifest; the guard sentences of the register
+> entry, the catalogue and the manifest are false for that route.**", "**B2.
+> The limit sentence and its manifest twin say a report holding an address is
+> refused "as any report holding an address is"; a report holding the Claude
+> attribution address, or a reserved example-domain address, is
+> carried.**", "**B3. "Replace refs are ignored" is false for the derivation's
+> head check.**", "**B4. `history_address`'s docstring says history that is
+> not UTF-8 refuses; a commit whose body, outside its trailers, is not UTF-8
+> is read and returns the value.**". The signing door's report, the basis's
+> checker, and the final maker's are carried in this commit under
+> `evidence/doors/engine-admits-codex-2026-11-13/` and
+> `evidence/makers/engine-admits-codex-2026-11-13/`; the records lane carries
+> seven reports of the 13 other reports the hand saved and this manifest names
+> as of this commit in 2 pull requests after this one (ruling 279), and
+> `M-ENGINE-ADMITS-CODEX-8160-report.md`,
+> `M-ENGINE-ADMITS-CODEX-8174-report.md`,
+> `DOOR-ENGINE-ADMITS-CODEX-bypass-8188.md`,
+> `M-ENGINE-ADMITS-CODEX-recut-8186-report.md`,
+> `INV-ENGINE-ADMITS-CODEX-walkers-8208.md` and
+> `DOOR-ENGINE-ADMITS-CODEX-precheck-r3-8217.md` are not carried. WHAT DOES
+> NOT CHANGE, IN THE HAND'S WORDS, THEN AS MEASURED. It moves no sealed path,
+> no migration, no stranger-source binding and no capability-ledger row.
+
 > **⟢ 2026-11-13 · THE FOUNDER'S ANSWERS AND TYPED MESSAGES OF TWO DAYS AS
 > NUMBERED RULINGS, BESIDE WHAT HE WAS SHOWN AND THE TEXT ONE ANSWER RULES ON
 > (RULINGS-RECORD-A59).** WHAT IT IS, IN THE HAND'S WORDS. Source documents
