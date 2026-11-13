@@ -7,11 +7,12 @@ decisions; a door judges those and this module's output.
 The facts the sentences read are measured in `facts`; the banner's wrap and the write are `write`'s.
 """
 import re
+import subprocess
 from pathlib import Path
 
 from . import fmt, last_line, listing, plural, refuse, sha256, show, tree_attr
 from .carry import MARKER, dest, group, guard_name, readme, saves_clause
-from .manifest import heading_number
+from .manifest import hand, heading_number
 
 #: The ceremony's own cites, made by every landing (rule 36 checks each on main at the base).
 TEMPLATE_CITES = (("exchange/STANDING_AUTHORITY.md", 143, "**36 · "),
@@ -344,10 +345,86 @@ def basis_value(c, f, records=False) -> str:
     return s + " · " + cond
 
 
+#: One Co-Authored-By value as the Codex derivation admits it: one `<address>` span, one `@` inside it, no space, no
+#: other angle bracket anywhere in the value.
+ONE_ADDRESS = re.compile(r"[^<>]*<([^<>\s@]+@[^<>\s@]+)>[^<>]*")
+CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+
+
+def history_address(repo, head) -> str:
+    """The Codex hand's co-author address, read from main's own ancestry at `head`: over every commit whose trailers,
+    as git's parser reads them (keys compared lowercased, as evals/check_landing.py compares them), include a
+    `Codex-Session` key, the address inside each Co-Authored-By value; exactly one distinct address, or a refusal.
+    Replace refs are ignored (`--no-replace-objects`); a shallow clone, a graft file, an unreadable `head`, a git
+    error and a value that is not one address refuse. No refusal names the value."""
+    def read(*args) -> bytes:
+        p = subprocess.run(["git", "--no-replace-objects", "-C", str(repo), *args], capture_output=True)
+        if p.returncode:
+            refuse(f"the Codex co-author is read from main's history, and `git {args[0]}` exited {p.returncode}; "
+                   "0 distinct addresses read")
+        return p.stdout
+    if read("rev-parse", "--is-shallow-repository").strip() != b"false":
+        refuse("the Codex co-author is read from main's whole history, and this clone is shallow; 0 distinct addresses read")
+    if Path(repo, read("rev-parse", "--git-path", "info/grafts").decode().strip()).exists():
+        refuse("the Codex co-author is read from main's history as committed, and this clone carries a graft file; "
+               "0 distinct addresses read")
+    if not head or subprocess.run(["git", "--no-replace-objects", "-C", str(repo), "rev-parse", "--verify", "--quiet", f"{head}^{{commit}}"],
+                                  capture_output=True).returncode:
+        refuse("the Codex co-author is read from main's history, and main's head is not a commit in this clone; "
+               "0 distinct addresses read")
+    try:
+        log = read("log", "--no-show-signature", "--format=%x00%(trailers:only,unfold)", head).decode("utf-8")
+    except UnicodeDecodeError:
+        refuse("the Codex co-author is read from main's history, and a commit's trailers are not UTF-8; "
+               "0 distinct addresses read")
+    found, bad = set(), 0
+    for block in log.split("\x00")[1:]:
+        pairs = [(k.strip().lower(), v.strip()) for k, v in (ln.split(":", 1) for ln in block.splitlines() if ":" in ln)]
+        if not any(k == "codex-session" for k, _ in pairs):
+            continue
+        for v in (v for k, v in pairs if k == "co-authored-by"):
+            one = ONE_ADDRESS.fullmatch(v)
+            if one and not CONTROL.search(v):
+                found.add(one.group(1))
+            else:
+                bad += 1
+    if bad:
+        refuse(f"main's history holds {plural(bad, 'Co-Authored-By value')} on Codex-Session commits that "
+               f"{'is' if bad == 1 else 'are'} not one <address>; {plural(len(found), 'distinct address', 'distinct addresses')} read beside "
+               f"{'it' if bad == 1 else 'them'}")
+    if len(found) != 1:
+        refuse(f"main's Codex-Session commits carry {plural(len(found), 'distinct co-author address', 'distinct co-author addresses')}, not one")
+    return found.pop()
+
+
+def codex_address(c) -> str:
+    """`history_address` of the landing's clone at main (`c.head`), read once per landing."""
+    if getattr(c, "codex_addr", None) is None:
+        c.codex_addr = history_address(c.clone, c.head)
+    return c.codex_addr
+
+
+def codex_line(c) -> str:
+    """The Codex message's last line: the manifest's co-author (`Codex`, by `manifest.load`) and history's address."""
+    return f"Co-Authored-By: {c.m['basis']['co_author']} <{codex_address(c)}>"
+
+
 def trailers(c, f, records=False) -> str:
+    if hand(c.m) == "codex":
+        return f"Landing-Basis: {basis_value(c, f, records)}\nCodex-Session: {c.m['basis']['session']}\n{codex_line(c)}\n"
     addr = sorted(a.decode() for _, a in tree_attr(c.clone, "packages/spine/tests/test_fictional_register.py", "_COMMIT_TRAILER"))[0]
     return (f"Landing-Basis: {basis_value(c, f, records)}\nClaude-Session: {c.m['basis']['session']}\n"
             f"Co-Authored-By: {c.m['basis']['co_author']} <{addr}>\n")
+
+
+def guarded(c, msg: str) -> str:
+    """The landing message as the person-data guard reads it (`carry.guard`): a Claude manifest's whole; a Codex
+    manifest's without its last line when, and only when, that line is exactly `codex_line`, the one line this pass
+    wrote from history, so the address anywhere else in the message is read as every other byte is."""
+    if hand(c.m) != "codex":
+        return msg
+    tail = "\n" + codex_line(c) + "\n"
+    return msg[:-len(tail) + 1] if msg.endswith(tail) else msg
 
 
 def bullets(text) -> list:

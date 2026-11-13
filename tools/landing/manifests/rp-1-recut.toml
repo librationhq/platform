@@ -1,0 +1,177 @@
+# The manifest of RP-1, for the landing engine (tools/landing). The id, the tag and the glob spell the queue's item, and
+# the glob reads REC's top level only.
+#
+# It sits in the unit's own tree, so `tip = "self"`, and the hand passes `--tip <sha>`, the head of [unit].branch on origin.
+#
+# The lane names the reports whose carried bytes the ruling-241 screen, read at this unit's base, reads with no new run in
+# file mode, with no home or temporary path and a passing person-data guard. Each report under not_carried gives its own
+# reason. A report is kept back for what its bytes hold, never for its verdict.
+#
+# The law list. [unit].rulings holds each ruling the unit's added words name or cite whose line the engine reads as its
+# heading, and rulings 235, 286 and 241, under which its entry and screens were made. The presumed ruling PR-187(1),
+# which no rulings file heads, stands in the added words and cannot be listed.
+#
+# The merge rows: one for each path this unit changes that another landing may also change, in the strategy the
+# precedents use for that path; `clean_ok` admits a clean merge or a conflict.
+#
+# No [[decisions]] row: the doors' advisories stand in their reports. The basis is `unattended`: see [basis].gloss.
+
+[unit]
+id = "RP-1"
+title = "an inbound SMS is threaded, in sealed provenance only, to this campus's SMS deliveries recently accepted to its sender's number"
+branch = "claude/rp-1-w4-7427"
+tip = "self"
+base = "645ff234817c9727cf4f17340fcbe53f467df12e"
+rulings = "64 72 89 123 144 145 209 235 286 241"
+
+[deps]
+# nothing beyond what the engine reads at the run. No settings_contiguous is typed: that key states which rows the
+# settings file holds at a landing's base, and this manifest states nothing of them.
+
+[merge]
+mechanics = "merge"
+
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+clean_ok = true
+
+[[merge.file]]
+path = "exchange/PROVISIONAL_SETTINGS.md"
+strategy = "register-append"
+clean_ok = true
+
+[[merge.file]]
+path = "ARCHITECTURE_MAP.md"
+strategy = "regenerate-map"
+clean_ok = true
+
+[[merge.file]]
+path = "tools/stranger_sources.json"
+strategy = "contract"
+mode = "lines"
+clean_ok = true
+
+[[merge.file]]
+path = "packages/spine/api/app.py"
+strategy = "line-for-line"
+
+[basis]
+kind = "unattended"
+gloss = "the founder's word this unit builds on is a lettered ruling kept outside the rulings files, and the engine admits a founder basis only from a numbered ruling's heading in a rulings file"
+session = "https://claude.ai/code/session_01BemyGLTurcBMVsMK6kagpj"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "instrument changes, journey three's bound file among them"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 425
+opening = "## 72 · "
+what = "the provisional threading window and its settings row"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 989
+opening = "## 89 · "
+what = "instrument changes"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 15
+opening = "## 123 · "
+what = "the re-binding of journey three in the stranger sources"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 154
+opening = "## 144 · "
+what = "named in the build's commit message, on the thread's one shape"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 160
+opening = "## 145 · "
+what = "named in the build's commit message, beside ruling one hundred forty-four"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 490
+opening = "**Ruling 209 — "
+what = "which binds the setting to the fictional campus"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 5
+opening = "**Ruling 235 — "
+what = "the maker writes the register entry on the unit's branch"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 31
+opening = "**286 — "
+what = "the entry's number in the register, generated when the unit is merged"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 29
+opening = "**Ruling 241 — "
+what = "the screen over its prose and messages"
+
+[records]
+door_tag = "RP-1"
+globs = ["exchange/session-2026-10-11-claude/*-RP-1-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-RP-1-w4-r7-7427-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/M-RP-1-prep-7006-report.md", sha256 = "87dbb9103ff4ca41513b2f551f913ef694b0c410a55688fd7527499c30b0e05b"},
+  {path = "exchange/session-2026-10-11-claude/M-RP-1-prep-r2-7351-report.md", sha256 = "93eab4ce81248c1932e30a97ffdca81f1fd33547cc186aaf9af9ff2d7de80b32"},
+  {path = "exchange/session-2026-10-11-claude/M-RP-1-prep-r3-7356-report.md", sha256 = "a1a4cc15eba2af73464f9021aaeee4f200049baed97a715e1b7ee9721008c45a"},
+  {path = "exchange/session-2026-10-11-claude/M-RP-1-prep-r4-7365-report.md", sha256 = "ac1671375b3f1f5c33f9505fb0166bb4653c1f7c7589c211bae1be80fc26440b"},
+  {path = "exchange/session-2026-10-11-claude/M-RP-1-cure-r5-7407-report.md", sha256 = "f6e4bff10c5ebfcfd0b5f7218c048782030c90c633bfe7a789152730fcf4b92a"},
+  {path = "exchange/session-2026-10-11-claude/M-RP-1-record-r6-7420-report.md", sha256 = "59588976dfe7d49e838697b298a3244d945be8a074afd582ad0f4843dfec44e5"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/INV-RP-1-design-6601-report.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/M-RP-1-6621-report.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RP-1-precheck-6626.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, and it writes a path under the system's temporary folders, outside the one home-path substitution the engine makes, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/M-RP-1-r2-6632-report.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, and it writes a path under the system's temporary folders, outside the one home-path substitution the engine makes, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RP-1-precheck-r2-6636.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, and it writes a leading-tilde path and a path under the system's temporary folders, outside the one home-path substitution the engine makes, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RP-1-ordinary-r2-6638.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RP-1-bypass-r2-6639.md", why = "the person-data guard reads a telephone-shaped string in it, and it writes a path under the system's temporary folders, outside the one home-path substitution the engine makes, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/M-RP-1-r3-6645-report.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, and it writes a leading-tilde path and a path under the system's temporary folders, outside the one home-path substitution the engine makes, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RP-1-precheck-r3-6650.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, and it writes leading-tilde paths and a path under the system's temporary folders, outside the one home-path substitution the engine makes, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RP-1-ordinary-r3-6654.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, the person-data guard reads a telephone-shaped string in it, and it writes a path under the system's temporary folders, outside the one home-path substitution the engine makes, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RP-1-bypass-r3-6655.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, and it writes a path under the system's temporary folders, outside the one home-path substitution the engine makes, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RP-1-precheck-r4-7371.md", why = "the person-data guard refuses a receipt-shaped string in it that names nothing in the tree's code, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RP-1-ordinary-r4-7383.md", why = "it writes working folders as leading-tilde paths, outside the one home-path substitution the engine makes, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RP-1-ordinary-r4-7399.md", why = "it writes working folders as leading-tilde paths, outside the one home-path substitution the engine makes, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RP-1-bypass-r4-7400.md", why = "it writes working folders as leading-tilde paths, outside the one home-path substitution the engine makes, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RP-1-precheck-r5-7411.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RP-1-bypass-r5-7415.md", why = "it writes working folders as leading-tilde paths, a form the engine's home-path token never replaces, and one line names a system temporary folder, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RP-1-ordinary-r5-7414.md", why = "it writes working folders as leading-tilde paths, outside the one home-path substitution the engine makes, so the hand keeps it back for now"},
+]
+
+[substance]
+what_it_is = '''
+An inbound SMS whose stripped, upper-cased body is neither a consent word nor INFO is threaded to this campus's SMS deliveries accepted to an endpoint byte-equal to the text's From, whose accept the database clock places within the provisional window when the read runs. `sms_inbound` asks a new module, `packages/spine/reply_thread.py`, for those deliveries and merges one `notice_thread` shape into the report's provenance, so the existing intake seal records it in `report.received`. Every thread says the sender is unverified, and a failure of the read leaves the report unthreaded and logs the exception's class alone.
+The window is a value the hand sets for now, registered as `PS-106` in its own section of `exchange/PROVISIONAL_SETTINGS.md`. Journey three's module docstring gains a dated correction of its sentence about the reply path, the stranger-source contract re-binds that file to its new digest, and the checker-change register gains the unit's entry for that re-binding. A new test module holds the unit's witnesses.
+'''
+what_it_does_not_do = '''
+- nothing the sender reads changes: the reply, its disposition and its redirect are computed as before, threaded or not;
+- it routes no reply to a person, reads no emailed reply and verifies no sender;
+- it adds no migration, no index and no route, and a consent word or INFO is answered first and never filed, so it never threads.
+'''
+what_does_not_change = "No existing test assertion is removed or edited: journey three's module gains lines inside its docstring only, `sms_inbound` gains added lines only, and the unit moves one digest of the stranger-source contract and no other key there."
+checker_moves = '''
+- the stranger-source contract re-binds journey three's file to the digest of its corrected bytes, the one key the unit moves there;
+- `packages/spine/tests/test_reply_thread.py` is new;
+- the register of checker changes gains this unit's entry, whose number the engine writes when the unit is merged.
+'''
+merge_note = '''
+The register of checker changes and the provisional settings file each have their own row, a register append, which holds whichever way the file merges: the result is the other side's file, whole, with the unit's added lines after it, unchanged, and in the register the landing note the merge generates numbers the entry. The map has its own row, which regenerates it by the tree's own generator. The contract's row takes each binding from the side that moved it.
+'''
+revert = "a reviewed reversal of the paths the register entry's revert line names, in the form that line states: the digest goes back with journey three's words, the setting is retired by a new appended row, and the entry and every append-only line stay"

@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**102 modules · 532 public symbols**
+**103 modules · 534 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -379,7 +379,7 @@ E5.3 FLOOR 4's ENGINE — the clock over waiting (Movement 2 of THE
 
 —
 
-- `def reserved_word_hit` — Every word reserved, or 911 or SOS standing apart (ruling 127).
+- `def reserved_word_hit` — Every word reserved, every word HELP, or 911 or SOS standing apart.
 - `def tripwire_hit` — —
 
 ### `packages/spine/intake/worker.py`
@@ -666,6 +666,13 @@ THE DISCHARGE LAW'S ONE ACT — a named human rules that a notification
 One predicate for "a reason must contain a character a human can see".
 
 - `def has_visible_character` — True when `reason` contains at least one character a human can see.
+
+### `packages/spine/reply_thread.py`
+
+RP-1 — an inbound SMS is threaded to the recent notice deliveries of
+
+- `def provenance` — `{}` for no threads, else the one sealed `notice_thread` shape.
+- `def thread` — The deliveries on `channel` accepted to `endpoint` inside `WINDOW`,
 
 ### `packages/spine/ride_back.py`
 
@@ -1043,7 +1050,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**183 files** (`*.py` directly under the directory; 174 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**184 files** (`*.py` directly under the directory; 175 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `beat_watch_receiver.py`
@@ -1178,6 +1185,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_reassess_identity_visible.py`
 - `test_reassess_rides_order.py`
 - `test_replay.py`
+- `test_reply_thread.py`
 - `test_restore_reach.py`
 - `test_revoked_during_hold.py`
 - `test_rls_probe.py`
