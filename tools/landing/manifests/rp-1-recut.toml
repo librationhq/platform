@@ -12,16 +12,14 @@
 # which no rulings file heads, stands in the added words and cannot be listed.
 #
 # The merge rows: one for each path this unit changes that another landing may also change, in the strategy the
-# precedents use for that path; `clean_ok` admits a clean merge or a conflict. `packages/spine/api/app.py` has no row:
-# the engine refuses a line-for-line row for a path not changed on both sides, so a landing that changes that file
-# before this unit brings its row with the unit's next dry.
+# precedents use for that path; `clean_ok` admits a clean merge or a conflict.
 #
 # No [[decisions]] row: the doors' advisories stand in their reports. The basis is `unattended`: see [basis].gloss.
 
 [unit]
 id = "RP-1"
 title = "an inbound SMS is threaded, in sealed provenance only, to this campus's SMS deliveries recently accepted to its sender's number"
-branch = "claude/rp-1-record-7420"
+branch = "claude/rp-1-w4-7427"
 tip = "self"
 base = "645ff234817c9727cf4f17340fcbe53f467df12e"
 rulings = "64 72 89 123 144 145 209 235 286 241"
@@ -53,6 +51,10 @@ path = "tools/stranger_sources.json"
 strategy = "contract"
 mode = "lines"
 clean_ok = true
+
+[[merge.file]]
+path = "packages/spine/api/app.py"
+strategy = "line-for-line"
 
 [basis]
 kind = "unattended"
@@ -123,13 +125,14 @@ what = "the screen over its prose and messages"
 [records]
 door_tag = "RP-1"
 globs = ["exchange/session-2026-10-11-claude/*-RP-1-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-RP-1-record-r6-7420-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-RP-1-w4-r7-7427-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-RP-1-prep-7006-report.md", sha256 = "87dbb9103ff4ca41513b2f551f913ef694b0c410a55688fd7527499c30b0e05b"},
   {path = "exchange/session-2026-10-11-claude/M-RP-1-prep-r2-7351-report.md", sha256 = "93eab4ce81248c1932e30a97ffdca81f1fd33547cc186aaf9af9ff2d7de80b32"},
   {path = "exchange/session-2026-10-11-claude/M-RP-1-prep-r3-7356-report.md", sha256 = "a1a4cc15eba2af73464f9021aaeee4f200049baed97a715e1b7ee9721008c45a"},
   {path = "exchange/session-2026-10-11-claude/M-RP-1-prep-r4-7365-report.md", sha256 = "ac1671375b3f1f5c33f9505fb0166bb4653c1f7c7589c211bae1be80fc26440b"},
   {path = "exchange/session-2026-10-11-claude/M-RP-1-cure-r5-7407-report.md", sha256 = "f6e4bff10c5ebfcfd0b5f7218c048782030c90c633bfe7a789152730fcf4b92a"},
+  {path = "exchange/session-2026-10-11-claude/M-RP-1-record-r6-7420-report.md", sha256 = "59588976dfe7d49e838697b298a3244d945be8a074afd582ad0f4843dfec44e5"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/INV-RP-1-design-6601-report.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back for now"},
