@@ -59,11 +59,15 @@ what = "the register entry's number, generated when the unit is merged"
 [records]
 door_tag = "BANNER-COPIES-ENDINGS"
 globs = ["exchange/session-2026-10-11-claude/*-BANNER-COPIES-ENDINGS-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-BANNER-COPIES-ENDINGS-8280-report.md", sha256 = "at-dry" }
-# The unit's record is its final maker's report alone: no earlier report was saved for it, so the lane and the
-# not-carried list are empty.
-lane = []
-not_carried = []
+final_maker = { path = "exchange/session-2026-10-11-claude/M-BANNER-COPIES-ENDINGS-8290-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/DOOR-BANNER-COPIES-ENDINGS-precheck-8281.md", sha256 = "77935c6b2888034b9357c645c7e0106045abef4c62936c4266a0212f5b08c247", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BANNER-COPIES-ENDINGS-ordinary-8284.md", sha256 = "4e4becc6ea9228af7de1fa21fea40a4e1181523afd4d2f5898b894c1c77bc137", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BANNER-COPIES-ENDINGS-bypass-8285.md", sha256 = "8350c7aabfa4c9bdf1b0580112a0e377938db5612a312dfe8f3478caa24e6c14", last = "REFUSED"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/M-BANNER-COPIES-ENDINGS-8280-report.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
+]
 
 [substance]
 what_it_is = '''
