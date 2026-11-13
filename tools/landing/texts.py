@@ -708,7 +708,9 @@ def banner_text(c, f, lane) -> str:
           + (": " + "; ".join(f"`{p}`, {f['resolved'][p]}" for p in k["resolved"]) if k["resolved"] else "") + "."]
     if s["merge_note"].strip():
         t += ["THE MERGE, IN THE HAND'S WORDS.", inline(s["merge_note"])]
-    t += ["THE DOORS.", f"{door_count(fx, banner=True)}."]
+    t += ["THE DOORS."]
+    at = len(" ".join(" ".join(x for x in t if x).split())) + 1     # where the doors count opens, read as the wrap reads it
+    t += [f"{door_count(fx, banner=True)}."]
     quoted = []
     for r in refused:
         if r is next(iter(fx["others"]), None):
@@ -734,12 +736,15 @@ def banner_text(c, f, lane) -> str:
           "WHAT DOES NOT CHANGE, IN THE HAND'S WORDS" + (", THEN AS MEASURED." if invariants(f) else "."),
           inline(s["what_does_not_change"]), invariants(f)]
     out = " ".join(x for x in t if x)
-    spans = {m.group(0) for m in QUOTED.finditer(" ".join(tidy(out).split()))}
-    for v in sorted({r["last"] for r in doors} - set(VERDICT_WORDS)):
-        if f'"{v}"' not in spans:
+    flat = " ".join(tidy(out).split())
+    spans = {(m.start(), m.end()) for m in QUOTED.finditer(flat)}
+    for v in sorted({r["last"] for r in doors} - set(VERDICT_WORDS)):   # the doors count's own quotation, in its order
+        at = flat.find(f' ending "{v}"', at) + 8                            # its opening mark; 7 if the count lacks it
+        if at < 8 or (at, at + len(v) + 2) not in spans:
             names = listing(f"`{r['name']}`" for r in doors if r["last"] == v)
             refuse(f"the banner cannot quote the last line of {names} unaltered: a quotation mark or a backtick before it "
                    "in the banner stands unpaired")
+        at += len(v) + 2
     return out
 
 
