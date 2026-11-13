@@ -346,6 +346,170 @@ class ReporterRefIsNotRewritten(unittest.TestCase):
         self.assertEqual(config, ["search_path=pg_catalog, pg_temp"])
         self.assertFalse(definer)
 
+    # ── the refusal holds across the whole state, not just the seed ──────
+
+    def test_W13_the_refusal_holds_at_every_channel_and_tier(self):
+        # a guard that fires only for one source_channel or verification_tier
+        channels = self.admin.execute(
+            "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+            "WHERE conrelid = 'spine.reports'::regclass "
+            "AND conname = 'reports_source_channel_check'").fetchone()[0]
+        channels = channels.split("'")[1::2]
+        tiers = self.admin.execute(
+            "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+            "WHERE conrelid = 'spine.reports'::regclass "
+            "AND conname = 'reports_verification_tier_check'").fetchone()[0]
+        tiers = tiers.split("'")[1::2]
+        # the tried values ARE the catalog's domains: a value added to either
+        # CHECK later makes this row fail until it is tried here too.
+        self.assertEqual(set(channels), {
+            "member_web", "operator_console", "coordinator_relay",
+            "campus_email", "outage_page", "perception_self_report",
+            "member_sms"})
+        self.assertEqual(set(tiers), {
+            "authenticated_member", "operator", "coordinator_relay",
+            "email_domain_verified", "unverified"})
+        for channel in channels:
+            with self.subTest(channel=channel):
+                report = intake_report(
+                    self._app(), tenant_id=T, source_channel=channel,
+                    reporter_ref=OLD, verification_tier="unverified",
+                    content_text="A fictional leak in a fictional lab.",
+                    provenance={"source": channel, "chain": "direct"},
+                    intake_priority="normal")["report_id"]
+                self.assertEqual(self._row(report), OLD)
+                self._refused(self._app(), _SET_REF, (NEW, T, report))
+                self.assertEqual(self._row(report), OLD)
+        for tier in tiers:
+            with self.subTest(tier=tier):
+                report = intake_report(
+                    self._app(), tenant_id=T, source_channel="member_web",
+                    reporter_ref=OLD, verification_tier=tier,
+                    content_text="A fictional leak in a fictional lab.",
+                    provenance={"source": "member_web", "chain": "direct"},
+                    intake_priority="normal")["report_id"]
+                self.assertEqual(self._row(report), OLD)
+                self._refused(self._app(), _SET_REF, (NEW, T, report))
+                self.assertEqual(self._row(report), OLD)
+
+    def test_W14_the_refusal_holds_when_the_shield_is_elevated(self):
+        # a guard that fires only at the default shield level
+        report = self._seed(OLD)["report_id"]
+        self._moved(self._app(),
+                    "UPDATE spine.reports SET shield_level = 'elevated' "
+                    "WHERE tenant_id = %s AND report_id = %s", (T, report))
+        self.assertEqual(self._row(report, "shield_level"), "elevated")
+        self.assertEqual(self._row(report), OLD)
+        self._refused(self._app(), _SET_REF, (NEW, T, report))
+        self.assertEqual(self._row(report), OLD)
+
+    def test_W15_a_change_of_the_domain_part_alone_is_refused(self):
+        # a guard that folds the case of the domain part, or compares only
+        # the local part; the local part is held fixed and only the domain
+        # moves, by case and by a character.
+        for new in ("alma.reporter@EXAMPLE.edu", "alma.reporter@example.org"):
+            with self.subTest(new=new):
+                report = self._seed(OLD)["report_id"]
+                stored = self._row(report)
+                self.assertEqual(stored, OLD)
+                self.assertNotEqual(new, stored)
+                self.assertEqual(new.split("@")[0], stored.split("@")[0])
+                self.assertNotEqual(new.split("@")[1], stored.split("@")[1])
+                self._refused(self._app(), _SET_REF, (new, T, report))
+                self.assertEqual(self._row(report), stored)
+
+    def test_W16_an_anonymous_report_to_the_empty_string_is_refused(self):
+        # a guard that coalesces NULL and the empty string to one value
+        report = self._seed(None)["report_id"]
+        self.assertIsNone(self._row(report))
+        self._refused(self._app(), _SET_REF, ("", T, report))
+        self.assertIsNone(self._row(report))
+
+    def test_W17_a_long_reference_changed_at_an_end_alone_is_refused(self):
+        # a guard that compares only a left(k) or right(k) slice: a change at
+        # the last character alone is invisible to left(k) for every k below
+        # the length, and a change at the first character alone to right(k),
+        # so these two kill the whole width family by that monotonicity.
+        long_ref = "alma.reporter.lab@example.edu"
+        self.assertEqual(len(long_ref), 29)
+        last = long_ref[:-1] + ("x" if long_ref[-1] != "x" else "y")
+        first = ("b" if long_ref[0] != "b" else "c") + long_ref[1:]
+        for new in (last, first):
+            with self.subTest(new=new):
+                report = self._seed(long_ref)["report_id"]
+                stored = self._row(report)
+                self.assertEqual(stored, long_ref)
+                self.assertNotEqual(new, stored)
+                self.assertEqual(len(new), len(stored))
+                self._refused(self._app(), _SET_REF, (new, T, report))
+                self.assertEqual(self._row(report), stored)
+
+    def test_W18_a_reporter_change_beside_another_column_is_refused(self):
+        # a guard that fires only when nothing else moves in the same statement
+        others = (
+            ("received_at", "received_at = received_at - interval '2 hours'"),
+            ("occurred_at", "occurred_at = now()"),
+            ("content_text", "content_text = 'a fictional revision'"),
+            ("verification_tier", "verification_tier = 'operator'"),
+            ("intake_priority", "intake_priority = 'lep_low_confidence'"),
+            ("provenance", "provenance = '{}'::jsonb"),
+        )
+        for column, clause in others:
+            with self.subTest(column=column):
+                report = self._seed(OLD)["report_id"]
+                self.assertEqual(self._row(report), OLD)
+                self._refused(
+                    self._app(),
+                    "UPDATE spine.reports SET reporter_ref = %s, " + clause +
+                    " WHERE tenant_id = %s AND report_id = %s",
+                    (NEW, T, report))
+                self.assertEqual(self._row(report), OLD)
+
+    def test_W19_the_refusal_holds_on_a_report_that_carries_occurred_at(self):
+        # a guard conditioned on a nullable column being NULL (occurred_at)
+        report = self._seed(OLD)["report_id"]
+        self._moved(self._app(),
+                    "UPDATE spine.reports SET occurred_at = now() "
+                    "WHERE tenant_id = %s AND report_id = %s", (T, report))
+        self.assertIsNotNone(self._row(report, "occurred_at"))
+        self.assertEqual(self._row(report), OLD)
+        self._refused(self._app(), _SET_REF, (NEW, T, report))
+        self.assertEqual(self._row(report), OLD)
+
+    def test_W20_the_superuser_in_origin_mode_is_also_refused(self):
+        # a guard conditioned on the role or on origin replication mode alone
+        report = self._seed(OLD)["report_id"]
+        su = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(su.close)
+        su.execute("SELECT set_config('app.tenant_id',%s,false)", (T,))
+        self.assertEqual(su.execute("SELECT current_user").fetchone()[0],
+                         "postgres")
+        self.assertEqual(
+            su.execute("SHOW session_replication_role").fetchone()[0],
+            "origin")
+        self._refused(su, _SET_REF, (NEW, T, report))
+        self.assertEqual(self._row(report), OLD)
+
+    def test_W21_null_and_a_stored_reference_are_never_one_value(self):
+        # a guard that coalesces NULL and a stored reference to one value, or
+        # nullifies a stored reference: for each reference the fixtures use,
+        # the anonymous report set to it, and it set to NULL, are both refused.
+        refs = ("alma.reporter@example.edu", "ben.rewriter@example.edu",
+                "Alma.Reporter@example.edu", "chloé.reporter@example.edu",
+                "chloé.reporter@example.edu", "almareporter@example.edu",
+                "alma.reporter+tag@example.edu", "alma reporter@example.edu")
+        for ref in refs:
+            with self.subTest(ref_to_null=ref):
+                report = self._seed(ref)["report_id"]
+                self.assertEqual(self._row(report), ref)
+                self._refused(self._app(), _SET_REF, (None, T, report))
+                self.assertEqual(self._row(report), ref)
+            with self.subTest(anon_to_ref=ref):
+                report = self._seed(None)["report_id"]
+                self.assertIsNone(self._row(report))
+                self._refused(self._app(), _SET_REF, (ref, T, report))
+                self.assertIsNone(self._row(report))
+
 
 if __name__ == "__main__":
     unittest.main()
