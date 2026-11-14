@@ -139,6 +139,8 @@ HUMAN_ACT_LITERALS = frozenset({
     # clock, and ending one with nobody's name on it is the F5 defect.
     # (page.sent / page.stale_escalated stay system acts — the sweep's.)
     "page.acknowledged",
+    # PG-2: the witnessed operator's record of a campus manual path.
+    "page.manual_fallback_recorded",
     # triage/release.py (M5a, ruling ④) — the operator's acknowledgment
     # that the person reached the emergency channel; the act that
     # releases §5.8's hold. The machine's sibling literals

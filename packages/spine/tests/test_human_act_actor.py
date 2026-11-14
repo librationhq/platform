@@ -300,6 +300,7 @@ HUMAN_ACTOR_SITES = {
     # sealing the acknowledging human's name. The sweep's two literals
     # (page.sent / page.stale_escalated) are system acts, not counted.
     "paging.py": (1, ("page.acknowledged",)),
+    "page_delivery.py": (1, ("page.manual_fallback_recorded",)),
     # THE LAST MILE (2026-08-30): the pin's second tooth fired a SECOND
     # time, and this is its answer. `fold.py` held
     # `protect.obligation_discharged` out of HUMAN_ACT_LITERALS because it
@@ -457,6 +458,9 @@ _HUMAN_ACT_PAYLOADS = {
         "page_id": "00000000-0000-4000-8000-000000000a9e",
         "subject_kind": "escalation_task",
         "subject_id": "00000000-0000-4000-8000-000000000a5c"},
+    "page.manual_fallback_recorded": {
+        "page_id": "00000000-0000-4000-8000-000000000a9f",
+        "outcome": "attempted"},
     # ARC 4a (2026-09-02): §5.4's verification FLOOR, shaped as
     # `verification.py::attest_verification` seals it — the class chosen
     # (the map's own for this leaf, so no `override` block) and the edge's

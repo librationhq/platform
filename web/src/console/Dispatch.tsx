@@ -87,6 +87,7 @@ export type DispatchPage = {
   sent_at: string
   ack_deadline: string
   stale_sealed_at: string | null
+  manual_required_at: string | null
 }
 export type DispatchAssignment = {
   assignment_id: string
@@ -193,6 +194,8 @@ function HoldToSign(
         {/* the accountability line, never optional — Round 1's unification:
             undrawn acts take `<past-participle> by {name}`, and it names the
             human whose act this is at the console. ⚑ build-authored. */}
+        {/* PG-2's manual form names the acting account before submission;
+            it does not establish that the act completed. ⚑ build-authored. */}
         <small>{small}</small>
         {/* THE INK RING. `data-safety-motion` is §11-A10's hook: the
             reduced-motion block does not reach it, so the 900ms stands for
@@ -285,6 +288,103 @@ function AckPageAct(
         // never alarm, and the row STAYS OPEN: a refused act must leave the
         // page exactly where it was.
         <p className="refused" role="status">{refused}</p>
+      )}
+    </div>
+  )
+}
+
+type ManualOutcome = '' | 'attempted' | 'reached' | 'unreachable'
+
+/** PG-2: the page remains unanswered, and its campus's manual path is owed.
+ *  A witnessed seat records what happened; this never acknowledges the page
+ *  or claims that a wire receipt reached a person. The server derives actor
+ *  from the session and refuses a second record or an answered page. */
+function ManualFallbackAct(
+  { p, seat, onActed }:
+  { p: DispatchPage; seat: Seat | null; onActed: () => void },
+) {
+  const [outcome, setOutcome] = useState<ManualOutcome>('')
+  const [reachedRef, setReachedRef] = useState('')
+  const [sending, setSending] = useState(false)
+  const [refused, setRefused] = useState<string | null>(null)
+  const ready = outcome !== '' && !sending &&
+    (outcome !== 'reached' || /^[!-~]{1,64}$/.test(reachedRef))
+
+  async function commit() {
+    setSending(true)
+    setRefused(null)
+    try {
+      const body = outcome === 'reached'
+        ? { outcome, reached_ref: reachedRef }
+        : { outcome }
+      await post(`/api/console/pages/${p.page_id}/manual-fallback`, body,
+                 'the manual-path record was refused')
+      onActed()
+    } catch (err) {
+      setRefused((err as Error).message)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return (
+    <div className="escact">
+      {/* DRAFT (A6): the manual-path prompt on the dispatch list. A page
+          with no named backup is still described truthfully. */}
+      <p className="wnote" id={`manual-weight-${p.page_id}`}>
+        <b>Manual path required.</b>{' '}
+        This page remains unacknowledged. Use your campus&apos;s manual path
+        from its runbook now, then record what happened.
+        <span className="wmeta">
+          a witnessed account of the manual act — not proof of reach
+        </span>
+      </p>
+      {seat && (
+        <>
+          <label className="reasonlabel" htmlFor={`manual-outcome-${p.page_id}`}>
+            Outcome of manual path
+          </label>
+          <select
+            className="reasonin"
+            id={`manual-outcome-${p.page_id}`}
+            value={outcome}
+            onChange={(ev) => {
+              setOutcome(ev.target.value as ManualOutcome)
+              setReachedRef('')
+            }}
+          >
+            <option value="">Choose an outcome</option>
+            <option value="attempted">Attempted</option>
+            <option value="reached">Reached</option>
+            <option value="unreachable">Unreachable</option>
+          </select>
+          {outcome === 'reached' && (
+            <>
+              <label className="reasonlabel" htmlFor={`manual-reached-${p.page_id}`}>
+                Reached reference
+              </label>
+              <input
+                className="reasonin"
+                id={`manual-reached-${p.page_id}`}
+                type="text"
+                maxLength={64}
+                autoComplete="off"
+                value={reachedRef}
+                onChange={(ev) => setReachedRef(ev.target.value)}
+              />
+            </>
+          )}
+          <HoldToSign
+            key={`${outcome}:${reachedRef}`}
+            ready={ready}
+            label="Hold to record manual path"
+            small={`Record as ${seat.display_name}`}
+            weightId={`manual-weight-${p.page_id}`}
+            onCommit={commit}
+          >
+            {refused && <p className="refused" role="status">{refused}</p>}
+          </HoldToSign>
+        </>
       )}
     </div>
   )
@@ -666,6 +766,8 @@ function PageRow(
         {ackState(p.ack_deadline)}
       </div>
       <AckPageAct p={p} seat={seat} onActed={onActed} />
+      {typeof p.manual_required_at === 'string' &&
+        <ManualFallbackAct p={p} seat={seat} onActed={onActed} />}
     </div>
   )
 }
@@ -739,7 +841,11 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
       .then((got) => {
         if (!live) return
         const o = got as OpenDispatch
-        if (o && Array.isArray(o.pages) && Array.isArray(o.assignments)) {
+        const pagesCarryManualState = o && Array.isArray(o.pages) &&
+          o.pages.every((p) => p &&
+            (p.manual_required_at === null ||
+             typeof p.manual_required_at === 'string'))
+        if (pagesCarryManualState && Array.isArray(o.assignments)) {
           setData(o)
         } else {
           // ⚑
