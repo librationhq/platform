@@ -11,9 +11,9 @@
 [unit]
 id = "BANNER-COPIES-ENDINGS"
 title = "the landing banner gives each door report's last line that is not a verdict word inside quotation marks, as the report gives it, and refuses one it cannot give unaltered"
-branch = "claude/banner-copies-endings-cure-8290"
+branch = "claude/banner-copies-endings-recut-8290"
 tip = "self"
-base = "4f1b81572e5e10cb492abbdc722f722e8a2d0bd7"
+base = "dd62f64831c94b0ed34dad78987eb296ac25ba09"
 rulings = "64 278 286"
 
 [deps]
@@ -59,14 +59,16 @@ what = "the register entry's number, generated when the unit is merged"
 [records]
 door_tag = "BANNER-COPIES-ENDINGS"
 globs = ["exchange/session-2026-10-11-claude/*-BANNER-COPIES-ENDINGS-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-BANNER-COPIES-ENDINGS-8290-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-BANNER-COPIES-ENDINGS-recut-8290-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-BANNER-COPIES-ENDINGS-precheck-8281.md", sha256 = "77935c6b2888034b9357c645c7e0106045abef4c62936c4266a0212f5b08c247", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-BANNER-COPIES-ENDINGS-ordinary-8284.md", sha256 = "4e4becc6ea9228af7de1fa21fea40a4e1181523afd4d2f5898b894c1c77bc137", last = "REFUSED"},
   {path = "exchange/session-2026-10-11-claude/DOOR-BANNER-COPIES-ENDINGS-bypass-8285.md", sha256 = "8350c7aabfa4c9bdf1b0580112a0e377938db5612a312dfe8f3478caa24e6c14", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/M-BANNER-COPIES-ENDINGS-8290-report.md", sha256 = "251577db509efa2d51d646eb8f44f1a97b2146e679a4939a59dcfa0f1fbd6daf"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/M-BANNER-COPIES-ENDINGS-8280-report.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BANNER-COPIES-ENDINGS-ordinary-r2-8293.md", why = "it names a path in a temporary folder, so the hand keeps it back"},
 ]
 
 [substance]
