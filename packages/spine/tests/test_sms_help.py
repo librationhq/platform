@@ -5,6 +5,11 @@ loses its keyword or falsely claims admission; INFO accidentally files;
 a storage failure is masked by a success reply. Drive the public webhook
 through real PostgreSQL, then read its card through the human queue.
 These witnesses are candidates for E*, not a self-admission to that set.
+
+Appended 2026-10-31: ruling 19's reply and card stand unchanged, and a text
+whose every word is HELP is now also held, laned as an emergency and paged,
+as a bare reserved word is; so its reply carries `emergency_redirect` True
+and its card reads `engaged`. INFO stays reply-only and unflagged.
 """
 import os
 import unittest
@@ -85,6 +90,9 @@ class SmsHelp(unittest.TestCase):
         self.assertEqual(cards[0]["content_text"].strip().upper(), "HELP")
         self.assertEqual(cards[0]["verification_tier"], "unverified")
         self.assertEqual(cards[0]["source_channel"], "member_sms")
+        self.assertEqual(cards[0]["overlay"], "engaged",
+                         "a bare HELP was filed for human intake but held by "
+                         "nobody")
 
     def test_HELP_files_a_marked_card_visible_to_human_intake(self):
         for sender, body, matched in (("+15550160", " \tHeLp\n", True),
@@ -95,7 +103,7 @@ class SmsHelp(unittest.TestCase):
                 self._assert_card(sender, body, matched)
                 self.assertEqual(response.json(), {
                     "reply": SMS_HELP_REPLY, "disposition": "admitted",
-                    "emergency_redirect": False})
+                    "emergency_redirect": True})
 
     def test_INFO_remains_reply_only(self):
         with self.conn.cursor() as cur:
@@ -132,16 +140,20 @@ class SmsHelp(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json(), {
             "reply": SMS_HELP_REPLY, "disposition": "queued",
-            "emergency_redirect": False})
+            "emergency_redirect": True})
         self.assertEqual(self._reports("+15550165"), [],
                          "queued HELP falsely acquired an immediate card")
         with self.conn.cursor() as cur:
             cur.execute(
-                "SELECT payload FROM spine.intake_overflow "
+                "SELECT payload, priority FROM spine.intake_overflow "
                 "WHERE tenant_id = %s AND payload->>'reporter_ref' = %s",
                 (db_util.TENANT, "+15550165"))
-            payloads = [row[0] for row in cur.fetchall()]
+            rows = cur.fetchall()
+        payloads = [row[0] for row in rows]
         self.assertEqual(len(payloads), 1)
+        # past the cap a bare HELP waits in the emergency lane, as a queued
+        # SOS does (test_sms_inbound W3)
+        self.assertEqual(rows[0][1], "tripwire_lexicon")
         self.assertEqual(payloads[0]["content_text"], " help ")
         self.assertEqual(payloads[0]["provenance"]["sms_keyword"], "HELP")
         self.assertEqual(payloads[0]["provenance"]["chain"], "relay")

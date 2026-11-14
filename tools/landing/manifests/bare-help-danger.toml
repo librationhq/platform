@@ -1,0 +1,135 @@
+# The manifest of BARE-HELP-DANGER, for the landing engine (tools/landing). The id, the tag and the glob spell the
+# queue's item, and the glob reads REC's top level only.
+#
+# It sits in the unit's own tree, so `tip = "self"`, and the hand passes `--tip <sha>`, the head of [unit].branch on origin.
+#
+# The law list. [unit].rulings holds each ruling the unit's added words name whose line the engine reads as its heading
+# with that subject, and rulings 64, 89 and 241, under which its instrument move, its bypass door and its screens were
+# made. The added words also name ruling 19, the SMS keyword ruling, whose number the engine's heading rule reads in
+# exchange/RULINGS_2026-09-03.md as another subject, so it is not listed.
+#
+# The basis is `founder`: see [basis].statement.
+
+[unit]
+id = "BARE-HELP-DANGER"
+title = "a text whose every word is HELP is held and paged as a text made only of reserved words is, and the HELP keyword keeps its reply"
+branch = "claude/bare-help-danger-record-7421"
+tip = "self"
+base = "645ff234817c9727cf4f17340fcbe53f467df12e"
+rulings = "127 64 89 241 235 286"
+
+[deps]
+# ruling 282: the unit adds no migration and no settings row, and moves no sealed path, so it has no dependency to type.
+
+[merge]
+mechanics = "merge"
+
+# The register and the map each have their own row. `clean_ok` admits both shapes, a clean merge and a conflict, so each
+# row reads the same whichever units land before this one, and the engine proves the result either way.
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+clean_ok = true
+
+[[merge.file]]
+path = "ARCHITECTURE_MAP.md"
+strategy = "regenerate-map"
+clean_ok = true
+
+[basis]
+kind = "founder"
+date = "2026-09-30"
+ruling = 127
+cite = "exchange/RULINGS_2026-09-30.md:43"
+statement = "a text made only of reserved words is held and pages the human on call, and the founder has placed a text whose every word is HELP in that same class"
+session = "https://claude.ai/code/session_01BemyGLTurcBMVsMK6kagpj"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 43
+opening = "## 127 · "
+what = "a bare reserved word places the hold and pages, the class this unit's clause joins"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-31.md"
+line = 83
+opening = "## 349 · "
+what = "a text whose every word is HELP placed in the class of a bare reserved word"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "instrument changes, with the bypass door's written answer"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 989
+opening = "## 89 · "
+what = "instrument changes, with their bypass door"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 5
+opening = "**Ruling 235 — "
+what = "the maker writes the register entry on the unit's branch"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 31
+opening = "**286 — "
+what = "the entry's number in the register, generated when the unit is merged"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 29
+opening = "**Ruling 241 — "
+what = "the screen over its prose and messages"
+
+[records]
+door_tag = "BARE-HELP-DANGER"
+globs = ["exchange/session-2026-10-11-claude/*-BARE-HELP-DANGER-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-BARE-HELP-DANGER-record-7421-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/DOOR-BARE-HELP-DANGER-precheck-6760.md", sha256 = "e70affc6b46fd8dd95db81e041b26ea75c361abe3f14d8df0126cc3cc187bbf2", last = "PENDING"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BARE-HELP-DANGER-ordinary-6772.md", sha256 = "01657d3c1f5c457b92e08f0fff02c034c6923c0f39c02918a57c544cb08b4e6c", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BARE-HELP-DANGER-bypass-6773.md", sha256 = "1b2a4278f96c8b77ecde8b906891f56d0eac19841510d8abfff0ca31e66cf531", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-BARE-HELP-DANGER-prep-7090-report.md", sha256 = "8af0c1394eb739201935b9709c32c997758769cf5e00a15bf0933704a7bb4d78"},
+  {path = "exchange/session-2026-10-11-claude/M-BARE-HELP-DANGER-prep-7350-report.md", sha256 = "b1deec798add49dc5a8d0dcbcce69e4633fee6621e997e1ef8cfc33f352781be"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BARE-HELP-DANGER-precheck-7354.md", sha256 = "3a78f91ed6bc5ec6c7d0f6c6c3cd610e356fe6152eca679034ec2892daaba847", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BARE-HELP-DANGER-ordinary-7362.md", sha256 = "73a2fbe518f9b2266873c341bab1e9f367d3a03df7f20ca82804344b5d0ef8ec", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/M-BARE-HELP-DANGER-cure-7375-report.md", sha256 = "d9e81ed044c4a3b9d56d706c3967df09860e6af48ee1417a4e3fa97484574aee"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BARE-HELP-DANGER-precheck-7395.md", sha256 = "dfe7f79c4ce6155888a666fdccaa722c6e36d05ecc76c3361a44db9f42c7e61c", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BARE-HELP-DANGER-ordinary-7401.md", sha256 = "5b8a544fe8683256b0e51b1b674f677074875589842932b4f59a82db61e7c19a", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BARE-HELP-DANGER-bypass-7402.md", sha256 = "1941b0dfe8ccf2013f6c7d9528f60d73c84631826d9583f2af765204024a5385", last = "SAFE"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/M-BARE-HELP-DANGER-6742-report.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-BARE-HELP-DANGER-r2-6748-report.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-BARE-HELP-DANGER-r3-6753-report.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BARE-HELP-DANGER-precheck-6755.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BARE-HELP-DANGER-precheck-6766.md", why = "the ruling-text screen classes a run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-BARE-HELP-DANGER-b1-7408-report.md", why = "it writes a working-folder location with a leading tilde, a private path, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BARE-HELP-DANGER-precheck-7412.md", why = "its bytes fail the guard on person data, and its text gives working folders as leading-tilde paths, outside the one home-path substitution the engine makes, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BARE-HELP-DANGER-ordinary-7416.md", why = "it writes a working-folder location with a leading tilde, a private path, so the hand keeps it back"},
+]
+
+[substance]
+what_it_is = '''
+`reserved_word_hit` in packages/spine/intake/tripwire.py also holds a text whose every word is HELP, and `RESERVED_WORD_VERSION` becomes `v1.15`. Such a text is held, filed in the emergency lane and paged as a text made only of reserved words is. The SMS route still returns `SMS_HELP_REPLY` for the HELP keyword, and that reply's `emergency_redirect` now reads `engages`.
+'''
+what_it_does_not_do = '''
+- it changes no string a member reads: the HELP reply's text is unchanged;
+- it does not hold HELP inside a longer text, HELP glued into another word, HELP mixed with the reserved words, or HELP sent from the web;
+- it adds no route, migration or settings row, and moves no sealed path.
+'''
+checker_moves = '''
+- packages/spine/tests/test_sms_inbound.py gains witnesses of the clause through the webhook, the damper, the worker's beat and the quarantine's lane, and its texted `HELP` row of `_RESERVED_WORD_CASES` now expects a hold;
+- packages/spine/tests/test_sms_help.py now expects the HELP reply's `emergency_redirect` to be true, in `test_HELP_files_a_marked_card_visible_to_human_intake` and in `test_queued_HELP_keeps_its_intent_until_the_real_drain_files_it`, the HELP card to be held, and a queued HELP to wait in the emergency lane;
+- the register of checker changes gains this unit's entry, whose number the engine writes when the unit is merged.
+'''
+merge_note = '''
+The register of checker changes has its own row, a register append, which holds whichever way the file merges, clean or through a conflict: the result is the other side's register, whole, with the unit's added lines after it, unchanged, no line dropped, and the landing note the merge generates numbers the entry; any other shape refuses. The map has its own row, which regenerates it by the tree's own generator. A conflict in any other file refuses.
+'''
+revert = "a reviewed reversal, restoring the five product and test files and the map as the unit's base holds them, so a text of HELP alone is again filed in the ordinary lane and not held; this field promises nothing about what a later merge has done in those paths"

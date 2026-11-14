@@ -1,0 +1,428 @@
+# F-B1 control manifest for the accountable Codex session.
+# Product subject cfcd51029a095c00c33707de0d1a54bb4e1a2fbf retains its independent reviews.
+# The engine resolves tip=self and at-dry from actual inputs.
+[unit]
+id = "F-B1"
+title = "captured bootstrap and per-trigger tenant-key rechecks"
+branch = "codex/f-9007-bootstrap-ri"
+tip = "self"
+base = "ba43394a4a63f9331cbb3c36ef23b7b0de0ace7b"
+rulings = "64 89 123 235 286"
+
+[deps]
+
+[merge]
+mechanics = "merge"
+
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+clean_ok = true
+
+[[merge.file]]
+path = "exchange/CAPABILITY_LEDGER.md"
+strategy = "register-append"
+clean_ok = true
+
+[[merge.file]]
+path = "ARCHITECTURE_MAP.md"
+strategy = "regenerate-map"
+clean_ok = true
+
+[[merge.file]]
+path = "tools/stranger_sources.json"
+strategy = "contract"
+mode = "clean"
+clean_ok = true
+
+[basis]
+kind = "founder"
+date = "2026-09-24"
+ruling = 64
+cite = "exchange/RULINGS_2026-09-24.md:78"
+statement = "independently reviewed instrument changes retain a register entry, reversible correction and founder digest"
+hand = "codex"
+session = "codex://threads/01a1caa4-27f5-7280-b495-cfb41511bdc3"
+co_author = "Codex"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "review, register, reversal and digest"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 989
+opening = "## 89 · "
+what = "separate ordinary and bypass readings"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 15
+opening = "## 123 · "
+what = "named binding: refusal and independent source/bypass review"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 5
+opening = "**Ruling 235 — "
+what = "independently read factual register entry"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 31
+opening = "**286 — "
+what = "entry numbered at landing"
+
+[records]
+door_tag = "FB1"
+globs = ["exchange/session-2026-11-11-codex/*-F-B1-*", "exchange/session-2026-11-11-codex/*-FB1-*"]
+final_maker = { path = "exchange/session-2026-11-11-codex/M-F-B1-prbody-9007-report.md", sha256 = "at-dry" }
+# The actual PACKAGE-bound SAFE banner report is added to the external run copy
+# only after dry and independent signing. No future signing report is invented.
+not_carried = [{ path = "exchange/session-2026-11-11-codex/M-F-B1-9007-report.md", why = "The person-data guard rejects an attribution address; the unchanged original remains local." }]
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-B1-core-v1-9067-report.md"
+sha256 = "474b56d356ecd942bd7e0f3b2262d7e761aebfa3c876b7f97cb98ab31a9f2162"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-B1-apply-capture-9086-report.md"
+sha256 = "eb4c23ed20fd286959bfab6b8b24554bf768c182fd7924b9386fd5fc61ebbcc3"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-B1-boundary-v2-9084-report.md"
+sha256 = "1383fc7d12d382038d3b9ae1b8a37ffee1f12cd209b6fd51025cfa6042925d1e"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-B1-boundary-cure-9084-report.md"
+sha256 = "693e7bf549ebd267993c059741f1fb42e4f18682a8d8aaa6d306fd3c8edd8ed4"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-B1-tenant-fixture-v2-9084-report.md"
+sha256 = "a3138043ebc8a9f6979861dd8dfe5904c2ef3db2edcfffe11fccd80fdef1b28d"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-B1-restore-witness-9084-report.md"
+sha256 = "b9027ac41c28473db1ae4872aaafcacef147362bc86b27791e837dfef205e05f"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-B1-restore-observation-9084-report.md"
+sha256 = "9cbe5c3a944b4e59bede7750fe1f1ac088f0c762c162f99711737ca6af609d38"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-B1-hardener-cure-v2-9088-report.md"
+sha256 = "d2829f2c2b05c5efe5884a436b4f227cc8517d0a51caed60fabe2052f88ac29b"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-B1-restore-oracle-v1-9093-report.md"
+sha256 = "45b868cc8e061884faefb144b1852312739b6a6f5d4e4849ec3e2fd0beafa7d0"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-B1-restore-oracle-v2-9093-report.md"
+sha256 = "9f0dea787944b1c7cfab29cfaa2f219f7b6900180a4f9e2605ee331b914e9895"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-B1-template-ack-9093-report.md"
+sha256 = "7a95a682f12c8db155b74a55614ec23de3b6f60d0107496d02c8a62afaf3ab3c"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-B1-generated-map-9093-report.md"
+sha256 = "f726e5331b62429f90fffb974e73d49056de02b7de380876c769edadd21f0c5c"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-B1-release-isolation-root-report.md"
+sha256 = "6963282785275d68f76b805c2f2aa634d93b844bd2c7536ff0ce5fe70d1faff0"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-B1-delivery-route-9093-report.md"
+sha256 = "b31a0f457d748e41027879ee6376bfd34b811c3931aa10e1b6959264e0d0c449"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-B1-timeout-v1-9093-report.md"
+sha256 = "1809fd7ca316cd98727852d97d58b3a74ca24b215951159a734c38b0456c5561"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-B1-timeout-v2-9093-report.md"
+sha256 = "7a9cf16101807d7bda3ed2b455602d23f4712cd28ba88d338a90e11c94e94bff"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-acceptance-matrix-9071.md"
+sha256 = "cd39eda790e0923bf60cd27d21dfcd280fda7cec6cb32b5307f396f9ee9e7ae1"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-apply-312-actual-9071.md"
+sha256 = "495418dcb2483e2f6c589eae06aa08c2ec0b28b8cdd22ee332a5627617a3a3f3"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-apply-314-actual-9071.md"
+sha256 = "d43fed1838b9a1614a517008ecf5cdf1b46e6eb55b5fe9c51bd0799b0a9445ab"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-apply-adapter-9071.md"
+sha256 = "d51165594308dfd0deab1347373a38213abbf8cd2797be67d7e1b3f3262f0ff6"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-apply-adapter-v2-9071.md"
+sha256 = "e77de7a1e1491d9ff3c9916a4a2cc615691ae1727b3e529a2a48c7cf04aa5c07"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-apply-adapter-v3-9071.md"
+sha256 = "3314960ae65a9c2a642134c051a2ff3cc6f2b1339585b1962c5293d1a0a57476"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-apply-capture-witness-v1-9071.md"
+sha256 = "738ac60cfb01ee81a258da8bf8c94989ade41d6de518cd039efb265dfc17f564"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-apply-launcher-v1-9071.md"
+sha256 = "0db1190ef1e4884fb5f11fde6a55dce0ff37754ced37c0cfb602081337d25ac8"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-boundary-312-red-9071.md"
+sha256 = "4302b44137681db50c3916ef576b178ac71d834fe3aa775d4e94a62c4f95fb1c"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-boundary-cure-proposal-v1-9071.md"
+sha256 = "596843b11425cb951ea789ae4a835516de867b669f05dae62d98035b084ce3ca"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-bypass-source-precheck-9071.md"
+sha256 = "dfb254227d4c30e0445c5b68c339b29c8dbda7b4a6c811d1dc22489e214ccf47"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-core-v7-final-50-hold-9071.md"
+sha256 = "23eedc8d885a4eaa6a7a6c4567159c35e0698c520cde75479df30c0803cbbf97"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-cured-312-actual-9071.md"
+sha256 = "1d5a73fb01be1a2b3becdcef68ab78b0d7eddcd4908d90f5aa3e2af7e4421545"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-cured-312-runner-9071.md"
+sha256 = "64d0a7746e095e2adda42537ee8834e23c7105bbc5e52e68f562832cb30a286a"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-cured-314-actual-9071.md"
+sha256 = "771c64b17e9ef933767defc2292fbcc328b8c285ae6042896726bdbe3864fb90"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-cured-314-runner-9071.md"
+sha256 = "e8d0d7bb152033a414bfef83b361b563bbae1835a91cdf512a6b9070c718c397"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-design-security-recovery-9071.md"
+sha256 = "6edf9ee5a80744920f116f785270b7d19f2df8df5bc11ae729540b9d54e975a3"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-final-applicability-precheck-9071.md"
+sha256 = "91196620238e060f44ed77c00ff78b957cc8b29316e280756c52437173a9947e"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-hardener-312-red-9071.md"
+sha256 = "7c7d7347102fdece6524eb1b7b3358a34057aafdbd329b5ff38da516ba177d00"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-hardener-cure-v2-source-9071.md"
+sha256 = "b6d5f603cb1fd53bbd0179b088b79906d5cec8a353b16b65759a781743da8d5f"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-hardener-runner-v1-9071.md"
+sha256 = "199f7ca3e2492f338828aa332d43401053ea1247a02254cc759d225e0e645464"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-record-draft-precheck-9071.md"
+sha256 = "4eefd7857bf3c2a4bb2ebda0dc2b7f39a985ebcbbef3606605458b721d946b5a"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-record-proposal-v2-precheck-9071.md"
+sha256 = "ffb99a95a9ea8efb8dc37f5868b784a7e8114f2a933ebe746b003b5a2f0380db"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-release-j4-profiles-9071.md"
+sha256 = "071ac4bc1b17126142ef3a3f16534a3982466c7f74ab671869a0d59249bee70f"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-remaining-profiles-1715-9071.md"
+sha256 = "3aaf79dfcdc090b656d445986c321268f591f606d5ef971b3015c95b34fc1602"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-source-contract-triage-9071.md"
+sha256 = "8dce175a85c0ec22c5fe3bedbf8b8306125cd019f8ff5771ee1b23bab36e9fd0"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-source-v1-9071.md"
+sha256 = "42c7d1cb063ccc15256fcb642c3b3ffbe4005bae675bc2776612d5e7caf4fc92"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-timeout-witness-v2-source-9071.md"
+sha256 = "3958b34da0c43c9c4f0b59eeedecf31a8f8a4e1ed55591b114802138fa44e026"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-wrong-owner-control-actual-9071.md"
+sha256 = "e437fc997ca6d4fa21a3eca33bd3367f6f5a03aea48ce20d3e525b9e397350a3"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-acceptance-matrix-9072.md"
+sha256 = "ecddee05a8eaf53edbc9c0a581e7c48623b3ea14fc0e92ece099b23fe56acf13"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-boundary-v2-9072.md"
+sha256 = "48bcf37716518e4607e65914a13b1dbe7b6944f14f7e42f46495d8f8f9e99b5a"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-delivery-proposal-precheck-9072.md"
+sha256 = "dab0e94a84cbd09dac1eec93b33ab8aadcbe4fc7c39e31a95a5f997c317f74ea"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-design-reading-9072.md"
+sha256 = "e8822c4b69281b50ae5f752596ee913feb97138d753ee7b6447812a60ad0c0bf"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-final-record-coverage-50-9072.md"
+sha256 = "d0a27887434a5fc62aed0b405350818382cf3faa300d51eb24fe4f447739d390"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-final50-timeout-red-diagnosis-saved-9072.md"
+sha256 = "2d946019d40e46fc649815d62b149aca2969d557f66f2477bf75b8ab5f810a6b"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-hardener-cure-v2-9072.md"
+sha256 = "adbc04a24a10fec910dcbf01b3974aff89779f7279938956d5cd87e60c11f831"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-j4-f1-integration-9072.md"
+sha256 = "91bfe6d011fa2f5417f7c9016c92e9f652f871635f4c46051059dcd7703e67a3"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-map-and-record-precheck-9072.md"
+sha256 = "9f7b3e66a0ff3dbd7577fddf14d0f9999147b1edebe981d7898c7c7b1949e95f"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-positive-template-profiles-v3-saved-9072.md"
+sha256 = "34dbcdfea0f4c028c9f316bce3524e2eb61bd232d222fcfc26f6c0c91615d8b9"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-release-312-v2-actual-9072.md"
+sha256 = "1846c7e5858e3dc2538497fdb38dd16421ed0d7029ac0465edaf5458a5a55e51"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-release-isolation-cure-9072.md"
+sha256 = "19380ebcff763cf799d5f2589c7d4efba8847517319edd29e29648a20c2e3f4d"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-release-j4-314-v2-actual-9072.md"
+sha256 = "c6cbb45161d9208f2ef98c1067c8d1d24ca1260438165f7215bf4c9fb3e5b23a"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-remaining-runtime-1708-9072.md"
+sha256 = "f426eda4dcddd5991570c85d1aa9c08f4b864aee19e5032381592cbf7c19aafa"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-restore-observation-v2-9072.md"
+sha256 = "950d7d59871d630148c5491fa600f72be72fa6e4280bdfd4ed4e230ebfc51765"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-restore-oracle-9093-9072.md"
+sha256 = "f92e6e3bf76cf03b0abb67bbbc3becf73c65dd363a8b0498279462ea3b1971c4"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-restore-oracle-9093-v2-9072.md"
+sha256 = "44d09dd3c7f154ea4c5824e976a5092026e602e46c71abeaf9d4442fb93fcc41"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-reversal-draft-review-9072.md"
+sha256 = "1d4fce24181fbabbb7b3b137bb6fb4aaab7c983d11d5b15a46ea72afe03da82d"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-source-contract-proposal-ordinary-9072.md"
+sha256 = "b42d9c3b4dec276f9811971a1509d4c64f42c73840446222ab0eaf17abe32f43"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-source-v1-9072.md"
+sha256 = "368df9bb905ed11ce0a8c3be9fb98ecaef76723cc2f8d564bc3ea4eb24c9a283"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-template-312-v2-actual-9072.md"
+sha256 = "35ff7a34961866a6a7cf22ce411efaca44eac452801cf6329b41570068ec8169"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-template-314-v3-actual-9072.md"
+sha256 = "4297fafabf591b006a706094b6270526ab8e3ab28abd07ca5e7db15ac920b8ed"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-template-lifecycle-312-v3-actual-9072.md"
+sha256 = "4968be9b45395fae16447b4579c8dae176b139c5c51d8039629249b8fb7137da"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-template-lifecycle-ack-v2-9072.md"
+sha256 = "51f4c2c3d05b076dd56fae6cf7c6c369da37daa8ef3b076a1ecfb5d257009324"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-tenant-fixture-v2-9072.md"
+sha256 = "40ce77d27e63a0200102a38e34de66d65d4f639f1901e654bc420cb30971cb50"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-timeout-controls-actual-9072.md"
+sha256 = "bc9186e35e3b5f0a4d4649d11968f75802a8f3722635e6f7dff3a28e678a9c7b"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-timeout-controls-profile-9072.md"
+sha256 = "f981196dc744cefb6fa63a6f5f9010478a6280cea66db3cceb6a9b68e20daae1"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-timeout-witness-v2-source-9072.md"
+sha256 = "caea894639d7b5c4243e4bdf3831554b5abd8a1097d7ba797a2b74e415703153"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-wrong-owner-profile-v1-9072.md"
+sha256 = "077745301a0945bfa0af882892c04a7c60837c69b46699c2f45084bc2f9046ef"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-bypass-9071.md"
+sha256 = "1e7dd361e8ffcbbda19c08601878027306054c6e69cb498e08c3793881e49b75"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-ordinary-9072.md"
+sha256 = "bb7de961fee8c29f2fecf0aac78a4f62880e01aea98132d1009409ba37ff185b"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-B1-manifest-9007-report.md"
+sha256 = "aa83e2268beadabda2b68dc270b5a9be2d9fb4e0940c4e21ad99a68d38ecbc08"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-B1-records-cure-9007-report.md"
+sha256 = "214d5fe688920cc22698e4a40765bfef3dc7857caf24b8af1b3d02b616f09f9e"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-B1-source-merge-9007-report.md"
+sha256 = "dc8448eec8986828bd8ec9e47d9267db668b0db86c8c58d645448aec73d57b0a"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-B1-report-names-9007-report.md"
+sha256 = "0303f3a4bf35b347e036731ce540f74289e33dc3382ebfe23244a07d36919346"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-FB1-banner-9107.md"
+sha256 = "3f2b24d45d25ebd810f04343680b34cc72bd507f77cb0049ca785bb999c2c933"
+
+[substance]
+what_it_is = '''
+Capture original SQL and a separate bootstrap before connecting; require its committed receipt before continuing. Fixture, apply and release consumers share the capture. The hardener rechecks each pending tenant-key trigger.
+'''
+what_it_does_not_do = '''
+No real use, historical rewrite, physical-recovery proof or erasure of failures. Digests and warm templates are not fresh runtime acceptance.
+'''
+what_does_not_change = '''
+Tenant/constraint isolation, ledger and release immutability, recovery duties and disclosed evidence limits remain.
+'''
+checker_moves = '''
+Witnesses cover capture, committed receipts, interruption, restore/replica binding, template ACK and owned cleanup, isolated release behavior and actual timeout/termination. Prior laws and unrelated replay bindings stay; only the reviewed helper binding moves after its recorded refusal. The register retains source, failures, limits and reversal.
+'''
+merge_note = '''
+Keep whole prior register/ledger then unit additions; regenerate the map. Preserve disjoint contract changes. Undeclared conflicts require source correction and renewed review.
+'''
+revert = '''
+Reviewed forward correction keeps bootstrap, helper, hardener, consumers and binding coordinated. Preserve applied history and every report/failure; append a scoped correction. Binding reversal requires its own refusal and independent readings; source reversal is not recovery proof.
+'''
