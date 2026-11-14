@@ -340,3 +340,17 @@ sha256 = "6435a92f35873113349a043906ecfdd4cfe6bfa4f39a0d5dc0dc808bf4784735"
 [[records.lane]]
 path = "exchange/session-2026-11-11-codex/DOOR-F-2-main402-bypass-9135.md"
 sha256 = "8e94d63e28c8836976be6f360ceb8ba999ccd0365c1f142df15f1ffd2342b9b3"
+
+# Actual correction reports: verbatim prior judgments and the planning maker.
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-2-record-name-triage-9107.md"
+sha256 = "ca859914803e1fe22122b052414b8d9012cb2da9b4b7309821876ea2ac9a635f"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-2-record-name-plan-9135-report.md"
+sha256 = "66cbe16f8277065835d3207c51098494e9cd76945a92fd2db31ea52e83ee4468"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-2-record-name-draft-9107.md"
+sha256 = "ded36429956a7c213cefc5c2537d27a2a31c5430a3bed7a3384e57a2c527de9f"
