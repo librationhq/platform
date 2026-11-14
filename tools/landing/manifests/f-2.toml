@@ -3,7 +3,7 @@ id = "F-2"
 title = "the backup page keeps its deadline and the manual obligation stays visible"
 branch = "codex/f-9001-page-escalation"
 tip = "self"
-base = "96f87e85cfbc617863458dd96f365486cfa01a1f"
+base = "dd62f64831c94b0ed34dad78987eb296ac25ba09"
 rulings = "64 89 123 235 286"
 
 [deps]
@@ -67,7 +67,7 @@ what = "entry numbered at landing"
 [records]
 door_tag = "F2"
 globs = ["exchange/session-2026-11-11-codex/*-F-2-*", "exchange/session-2026-11-11-codex/*-F2-*"]
-final_maker = { path = "exchange/session-2026-11-11-codex/M-F-2-g1-final-9001-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-11-11-codex/M-F-2-main402-final-9001-report.md", sha256 = "at-dry" }
 # The final maker is saved after this own manifest commit and pinned by the actual dry.
 # No signing_door exists yet; root adds only the actual PACKAGE signing save to its run copy.
 # Exact historical HAND saves follow below. All are historical records, not current signatures.
@@ -335,3 +335,19 @@ sha256 = "0a46217a8273fb240e3563efe2a346c4926f39bd1551319ec5788b1a085e7428"
 [[records.lane]]
 path = "exchange/session-2026-11-11-codex/DOOR-F-2-g1-bypass-v2-9135.md"
 sha256 = "b645949dead88388eee1625bbb7452faa956804bf5f2a916b9fe7b82cee23b3e"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-2-g1-final-9001-report.md"
+sha256 = "a77559e66145e2d4dd8ffe38ae63ed23f71a6f7f4a09d4ffcea201e2169a4dfb"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F2-banner-r2-9107.md"
+sha256 = "77aa463ca1d86c17132342869ab68c83bf98bcebb2b01d09b8857079df1a8e95"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-2-main402-ordinary-9107.md"
+sha256 = "6435a92f35873113349a043906ecfdd4cfe6bfa4f39a0d5dc0dc808bf4784735"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-2-main402-bypass-9135.md"
+sha256 = "8e94d63e28c8836976be6f360ceb8ba999ccd0365c1f142df15f1ffd2342b9b3"
