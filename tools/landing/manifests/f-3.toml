@@ -1,0 +1,442 @@
+# F3 own unit manifest. Historical rows pin actual verbatim HAND saves.
+# Final maker is issued after this manifest commit and pinned by actual dry.
+
+[unit]
+id = "F-3"
+title = "the fictional campus names its active role holders"
+branch = "codex/f-9002-campus-roles"
+tip = "self"
+base = "a6c4fe3b10a12baf7d8d515a20b13a8c99cd4fec"
+rulings = "64 89 123 235 286"
+
+[deps]
+
+[merge]
+mechanics = "merge"
+
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+clean_ok = true
+
+[[merge.file]]
+path = "ARCHITECTURE_MAP.md"
+strategy = "regenerate-map"
+clean_ok = true
+
+[[merge.file]]
+path = "tools/stranger_sources.json"
+strategy = "contract"
+mode = "clean"
+clean_ok = true
+
+[basis]
+kind = "unattended"
+gloss = "the founder's standing directive and the unit's authorization are in the campaign record; the engine's founder basis requires a numbered ruling in the repository"
+hand = "codex"
+session = "codex://threads/01a1caa4-27f5-7280-b495-cfb41511bdc3"
+co_author = "Codex"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "independently reviewed instrument changes"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 989
+opening = "## 89 · "
+what = "separate ordinary and bypass readings"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 15
+opening = "## 123 · "
+what = "named binding refusal and source review"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 5
+opening = "**Ruling 235 — "
+what = "maker enters the factual checker register"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 31
+opening = "**286 — "
+what = "entry numbered at landing"
+
+[records]
+door_tag = "F3"
+globs = ["exchange/session-2026-11-11-codex/*-F-3-*", "exchange/session-2026-11-11-codex/*-F3-*"]
+final_maker = { path = "exchange/session-2026-11-11-codex/M-F-3-maina6-ready-9000-report.md", sha256 = "at-dry" }
+# Final account is pinned at dry; historical saves remain exact.
+# No signing-door field is committed; only a real later PACKAGE signature belongs in the run copy.
+# Three undeclared-writer originals are external local files, not HAND saves.
+# Preserve them per REPORT-CARRIAGE-PROPOSAL; invent no HAND path/byline.
+not_carried = [
+  { path = "exchange/session-2026-11-11-codex/M-F-3-maina6-final-9000-report.md", why = "The original account joins its session label to its identifier, triggering the receipt-shape guard. This is not an established finding of an actual receipt or person data. The exact original stays local." },
+]
+
+[substance]
+what_it_is = '''
+A tenant-scoped fictional campus role registry and its single reader identify active operator seats holding approver, shield_officer, shield_backup or on_call. A campus-wide NULL-zone grant answers for any zone; a zoned grant answers only for that literal zone. The role schema includes a forward shared zone-name correction. The reader refuses unknown roles and a mismatched tenant session.
+'''
+what_it_does_not_do = '''
+No consumer is wired. This does not enforce approval or shield-resolution consumers, appoint a real person or establish real-campus, shield-resolution or seat authority. FOLD-ROLE-1 remains open: the application role can change the synthetic flag around a shield grant. Zone containment is not walked; the caller must resolve a card's place to the appropriate literal zone/building. No graph membership, universal collation, complete upgrade, real provider/native/human acceptance or live deployment is established.
+'''
+what_does_not_change = '''
+Keep F1 capability-bearing callers, inherited HELP/RP1/J3, F2 backup/manual deadline and acknowledgement guards, PG2 provenance and pending-trigger hardening intact. Preserve tenant-session checks, RLS/privileges, literal matching, grant restrictions, captured bootstrap/application inputs and every original negative assertion. The forward zone-name correction validates existing rows without normalization or a NOT VALID escape. No member-facing words are added by this unit.
+'''
+checker_moves = '''
+The complete role, schema, access and tenant witnesses retain seed, active-seat, tenant, unknown-role and literal-zone checks, positive/negative at-rest parity and actual candidate-body rollback probes. The forward-zone allowance remains the one named CHECK replacement, separate from inherited hardener and manual-path allowances. Preserve named-binding refusal/correction history, failed/incomplete guard/deadline routes, corrected preflights and the recorded runtime identities. Earlier ordinary/fullapply outcomes retain their recorded input scope and telemetry limitations. Actual joined-source correspondence and independent source dispositions govern applicability; no new run or future verdict is claimed here.
+'''
+merge_note = '''
+Preserve the entire incoming checker register and every distinct F3 historical suffix once, with original provisional identifiers, maker-register and named-binding refusal/provenance chronology and attribution. Retain exact accepted F3 access/migration/tenant/settings bytes and the complete flagged accountability comment plus separate manual-form explanation. Regenerate/check the map on actual source and preserve the clean named replay contract. Preserve the actual merge history and correction of the earlier metadata prediction; later undeclared conflicts require concrete resolution. Migration identities describe their recorded source, not reserved future slots.
+'''
+revert = '''
+An independently reviewed correction coordinates the role registry/table/reader, harness probes, complete witnesses, namespace/census assertions, map and any consumed named bindings. Preserve original source, reports, refusals and applied SQL/ledger history. Once authoritatively applied or landed, the role and zone migrations are corrected by a reviewed forward migration, not edited or deleted. A source reversal is not database recovery and does not close FOLD-ROLE-1 or grant real-use authority.
+'''
+
+#85 actual historical HAND saves, including the final source and manifest dispositions.
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-security-9016.md"
+sha256 = "45bf781560872fe9a51dee834e33cca37fdcb6ae07ea6588eec4214ce18236e9"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-bypass-9017.md"
+sha256 = "dd6adb7f6622d889f4f3b37c43add413a51640cf8b6eba6ef32dc50b65c82afc"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-3-source-9002-report.md"
+sha256 = "57d9bb4555414868f5226aee8e5bef261655ad24ae13b824729d224e8e044835"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-3-hash-correction-9002-report.md"
+sha256 = "5ac0a5faf17a9b5c636e6e7e0fb6972768b2246d98e4db7f90789f8b02f2ac05"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-3-p2-cure-9002-report.md"
+sha256 = "32437cad6c71cc4bd6b99f157ae04f734322864ec7c13911de6a7bd940d9996f"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-3-register-cure-9002-report.md"
+sha256 = "5bf2d31afaac58721f87e0b95490d028788cbb54068bbdceda6f941c4d0f235a"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-3-targeted-runtime-9002-report.md"
+sha256 = "42fb3c6a3b461ba2d9c0011526ed91bbfbc4247428d4f324f8514f92f150ed85"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-3-apply-9000-report.md"
+sha256 = "b22066def57736595313029cc59fa6436e5987b07d1137caf8928666d687e57b"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-3-integration-final-9000-report.md"
+sha256 = "f25ee5daf31ec780ee3b35ffe206420b6d420fafbb8f9de4a7890255edc40cc2"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-security-source-9016.md"
+sha256 = "789350c6c3247e7322c25be0d01e985f90ee5094a16370a3dc142988948ea977"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-bypass-interim-9017.md"
+sha256 = "094f075ade01dece4af18b707c87ba29d259fce69b9e16f12673566ef95a6603"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-bypass-register-cure-9017.md"
+sha256 = "65c4b0d4e2c6263bd695daa7b6cd98814185cbff94c16005edc7327ef7e93e86"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-bypass-isolation-first-9017.md"
+sha256 = "cbe0ac6ac02ecaad2c55e0c50e452d125419e638da8e160c65195db5bd7cea3e"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-bypass-isolation-id-9017.md"
+sha256 = "254e67331c1f15d1db2a3740449b45e0d612810fb5063fe83c568ea46e125fd6"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-bypass-format-9017.md"
+sha256 = "4f4f8535a4018f3eb5feed06d9f356d2b375d11fee91394090b32fc811dd39e9"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/INV-F-3-main-ee6dc59-9018-report.md"
+sha256 = "22cef510bdb2a6439868668f6847f978abd132d7a3a19e98ad16e2af50a3985d"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-3-main-ee6dc59-resolution-9000-report.md"
+sha256 = "c38213e2ca9a50602d43aa6000b9b6333b2d51ea3d54da9e41e2fab0d2045147"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-3-main-ee6dc59-push-9000-report.md"
+sha256 = "52ed7b19605d922d64905836955da812ed50b63f8bcf3dde786a49dd80e1c831"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-3-current-readers-push-9000-report.md"
+sha256 = "9d693c44b9a249e5b8ec92b2d0c44a942fa4d27678bf6cf915c31afb49dab9ce"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-3-current-main-final-9000-report.md"
+sha256 = "92480a047edc8de6a125fc56a21c9a967e4288616ff2d9e95b3b3d1f4e24aeb4"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-security-9018.md"
+sha256 = "2cd9e884d72310578883eccae7d390ed32fb03e3cd78f900e1b10e5800f102d0"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-bypass-9011.md"
+sha256 = "498f38d28a57dae3bfc49c97588e65d04193da8b9d9ca55bcd1e796b2944cfaa"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-3-current-main-ready-9000-report.md"
+sha256 = "e178b056a38728b134275d95588bb69302372b126ba794b5b145c5adf83496ae"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-3-zone-proposal-9067-report.md"
+sha256 = "2652381ee532d116b85b0d264b17c35e88f9f456144bca7ea68dc883c94ad8f8"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-3-zone-implementation-v1-9067-report.md"
+sha256 = "ea4b91052319f23adfddc0e04e2514a79feb367406f1ec3a11d532fa8a2ebcb0"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-3-zone-implementation-v2-9067-report.md"
+sha256 = "3a98d93ab8e613ea36d05aa77c422f4bfdf33c3d13ba03a1a153f540f8eda98f"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-zone-static-v2-9071.md"
+sha256 = "53b1aad65c63700a0a5ca0943c74f52fdc91d26032079d36d4c522088adca97e"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-zone-proposal-static-9071.md"
+sha256 = "01079fc957d4ec76f30d48ac5f9b0d784e2cb6617ad98cbeea2cadd815013810"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-zone-review-v2-9072.md"
+sha256 = "e7472465b05b1806670a4a42113786c85f40fbf8032602c4022f2646d1b7d688"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-zone-v1-reading-9072.md"
+sha256 = "bc1502106315733de0792593cd58db2f4727eb1126772617c94eeff65b73d131"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-composition-f2-composition-precheck-9071.md"
+sha256 = "88df2fe8753fe867f1c9e708997fdaae6fd4724e3322b4e62b1c2f460662b9b9"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-composition-integration-applicability-9071.md"
+sha256 = "912ab3903a9432016ef9f2e941c3c49a1bdcbd3e4b66a0e068714028dd11fe4b"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-historical-actual-candidate-v1-9107.md"
+sha256 = "e8ea49580866ca102aef79b5ce3d1ea2ee1eaabdb1313a065e2dc8e14b54ac29"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-historical-applied-carry-input-v2-9107.md"
+sha256 = "a56c5203fa10f67a746c88d6fc377c1dfe0bbfa039076d420d23b0be0a67f15b"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-historical-fullapply-profile-v2-source-9107.md"
+sha256 = "889b08ee206c5899c1bcb2970be688d1e91bc21a73105a0eef266377ae5a4cf8"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-historical-guard-terminal-cure-ordinary-v1-9107.md"
+sha256 = "0350e353133506e976a41d33d9701e9b5f7dd17fb6e5f65a19b0170c6fbfe226"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-historical-maker-235-reading-v1-9107.md"
+sha256 = "894644c625e5ef862441efd7771ac8e02e3fd07f8c1670cd3527f70d7a61ed80"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-historical-provenance-carry-ordinary-v1-9107.md"
+sha256 = "e49865c50a2fd5add925af1286b6205a375c809bfbb7b013bd26eac1f26a9382"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-historical-record-binding-ordinary-supplement-v1-9107.md"
+sha256 = "b1ba4ed1336e24da3fe87cee2ac70a83191e0d2e8b487f22101732c34c7daeba"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-historical-replay-contract-ordinary-v1-9107.md"
+sha256 = "b4c30ae62719f927793ba8b87c40372af1275925e4201ee35c71e7ac1bc11eef"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-history-profile-v1-9107.md"
+sha256 = "10e76488beaa5271b14851c0dc2e7098753456a08037dd3f1605fb977371f569"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-historical-applied-provenance-carry-v1-9111.md"
+sha256 = "acdfb2185be9e3ebf882071410806319efdbb14e2c14d27161cc576862a57a54"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-historical-guard-terminal-cures-bypass-v1-9111.md"
+sha256 = "dafb053c5559d855f8539164b85157556e05316873a8428cc8e1fc0609d3140d"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-historical-maker-235-reading-v1-9111.md"
+sha256 = "f67b6dde613ba02608a2c0fb1fddc286b80bd969b9533daef7ed7ecb35d10a1b"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-historical-provenance-carry-bypass-v1-9111.md"
+sha256 = "e19fa71d61989e7cac604dc447ebefacafe47d609ccca5a51f25a2695cf0a914"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-historical-record-binding-readback-v1-9111.md"
+sha256 = "7df911755cbada3aed0179742e9b3412ebdd5d67f7ca819fbc4cd70c5a1d03e2"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-historical-replay-contract-bypass-v1-9111.md"
+sha256 = "ada62d64891370f07a602a317b800b7899fd7a534b4be8e23be68a55a93f8a81"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-historical-runtime-profile-bypass-v1-9111.md"
+sha256 = "6b5c29a33d2de03ee4157a846dcdd3492f87cf03f304a8e78ff23cf260f9b988"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-ba43394-applicability-9072.md"
+sha256 = "79232bb0bcad556479ba0b760f45a73432e2cc26ff5b7c498ad75480b9d2b1c6"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-f2-current-current4f-runtime-profile-ordinary-v1-9107.md"
+sha256 = "3a9a9a20002774a2ba07cfcf27705de937960eafbf77ae3f7ecc5d224e10cc47"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-f2-current-current4f-two-record-ordinary-v1-9107.md"
+sha256 = "c0adb1ea1495a2d59351c6b87342e9d1532659bc48fad4b6f3b445bb042b4a16"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-f2-current-maina6-composition-applicability-v1-9107.md"
+sha256 = "cc2ca7b743fbbd1207bf919e4082135a1b49dededca0dfafb1081766dc71d231"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-f2-current-selection-and-carry-v1-9107.md"
+sha256 = "04f17bd90bb16a08e10822b0840bc8d0a19c81d15e4b953fab4d246debfb13a1"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-f2-current-actual-f2-bound-freeze-helpers-bypass-v1-9135.md"
+sha256 = "24602b4231ccee9925bb91f2a60c0dc408f581353bf41711e671dc7873b7cf31"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-f2-current-actual-f2-frozen-output-carry-bypass-v1-9135.md"
+sha256 = "7ef38ee1bcd12e84e1d53ee6749e724b0c13b5668e2ddb981fe85f4e55890b6a"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-f2-current-actual-f2-fullapply-profile-bypass-v1-9135.md"
+sha256 = "e216bb8268ed4a756b614ac8c8297b777bca971a3e1d533dc6e4d001c5f96f2d"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-f2-current-actual-f2-two-record-candidate-bypass-v1-9135.md"
+sha256 = "b2f494959f79fc35d4bd385f91114e643ee6b98c9ac0e0ee688917e77e37c377"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-f2-current-current4f-four-file-candidate-bypass-v1-9135.md"
+sha256 = "a23786540769d79c4062fa670d0d507eb7901eb754c4a3ca14e799f95962249d"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-runtime-checkpoint-push-scan-v1-9135.md"
+sha256 = "bb62ebc1915dd0e6aa83e55827eed1e4e9cdc4894092a06eb4afd0d6b11a5fc8"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-runtime-fullapply312-v1-9135.md"
+sha256 = "afa765dc16646cd7f2276aaea9878c6b3e046a54a6b4fef7e707a1c89573616f"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-runtime-fullapply314-v1-9135.md"
+sha256 = "811cdff3047c00923a5f85a9533a67794d87f3cd761173bc3eee20e89cc2a07c"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-runtime-integration312-v1-9135.md"
+sha256 = "f65287cf1c1d861c7da5104034cbe04d8971f04c06dd9be6ac37b0ec26655100"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-runtime-integration314-v1-9135.md"
+sha256 = "149f23844c38bcae5d9215d79bf70355ece5ceee2d7452acf4b70f2d531bc4ac"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-runtime-release312-v1-9135.md"
+sha256 = "7c3eeb98817c760614baf9102f810d727ac97e47ada101cbe5b604b502743d3a"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-runtime-release314-v1-9135.md"
+sha256 = "ec3389753a826984e19e21c4f83b1dfe7f7e773119b53fab05b35b9dce8b5138"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-runtime-schema-roles312-v1-9135.md"
+sha256 = "d4ddce3af5523759c2f04e9c5542746f27bd4d9f1b885236a26415e949f81a38"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-runtime-schema314-v1-9135.md"
+sha256 = "b1ca1dd23ec2bcbef23b197bb374490ab0305dc08481b8abac37b6d1f43c437a"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-runtime-template312-v1-9135.md"
+sha256 = "a971e4b78260031fe27b37085cc29ec6fadfe8782909f90eaeee08f4ad38411b"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-runtime-template314-v1-9135.md"
+sha256 = "d548d1a7015548aaec89d064875c4ec79ba5c021bdf2c32fe98839f77bd6d518"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/INV-F-3-current-main-prep-assessment-9140-report.md"
+sha256 = "5c2029c479789bb98c44e21610e409d7f0c39f6ffeca3f6be272bdc1d7b67f68"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-maina6-reading-9135.md"
+sha256 = "9f283092e38fe5500cbd3bfb119022be982a0d4be362b43ee59d3e26a6620c75"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-3-incoming-f2-plan-9093-report.md"
+sha256 = "c3e33e915f1a5cb70cb4f64a650b39f5b83182730941998aca8229b8d5b12bce"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-3-isolated-candidate-v1-9093-report.md"
+sha256 = "c4fadb57172c2b2c80fcc7e1e2543a2099ef90e08b31091d7e02aa8c900d51fe"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-3-ordinary-profile-9093-report.md"
+sha256 = "e7c1d7ec6830dcfa366f7cf0f2a99ab665c48175f16cccef557d4fc588d04b22"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-3-fullapply-profile-original-9093-report.md"
+sha256 = "b0923236079c47641427197a08cb1384ae7a4095d21345a664d9e383733acf25"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-3-guard-terminal-cure-9121-report.md"
+sha256 = "dd0aa0a18dd1cca19e006da82703e807d7cd53e17680a965094b8aad24856771"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-3-actual-f2-four-file-9141-report.md"
+sha256 = "9fceb3c9b62e231843b84dc9e474d23be1d1f049668adc87a2c66dd55dff4580"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-3-actual-f2-two-record-9141-report.md"
+sha256 = "0277db5c8fbaa76f9bff7dda7551103c40e67423a5ae5a16310b81629e67fee5"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-3-actual-f2-bound-freeze-9141-report.md"
+sha256 = "3cbd1da0bfa86d34c111a61d074e5a9560eeb627c840615cdbb9dcab7a50395f"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-3-f2-fullapply-9141-report.md"
+sha256 = "468d6760aa1ed1e454eebbf1313d9852872f3a611e9ae0360335ab370c22862b"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-3-actual-f2-ordinary-profile-9000-report.md"
+sha256 = "6e1dae773d932f994b21704c7fc63064c3a10a3f6899df71930a806f69419a55"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-3-maina6-resolution-9141-report.md"
+sha256 = "aa4a0c80a0f3b0255e8bf0f5ce2d86a0e6bcdfd85ac05321d9c4b74e4cb3cc95"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-maina6-final-ordinary-9107.md"
+sha256 = "59f625f6dfba60b6b528ec9646a6e15621d96de6529bb77e504761f0f966ce99"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-maina6-final-bypass-9135.md"
+sha256 = "12efb9a644a8980090f50511c31f36fcbf0333b3e982a7209a44f046833cf18c"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-manifest-substance-cure-9135.md"
+sha256 = "7239ce6844c1aaf467e30bf47d9d35f2c32aafd117f74be41bef75c5355fb173"
