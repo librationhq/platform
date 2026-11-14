@@ -1,0 +1,27 @@
+*Saved verbatim from the report of door 9111 on F-1; nothing below this line is added or removed.*
+
+# F1 G1 control candidate — independent bypass reading
+
+Checker9111, independent of root's maker/control preparation; requested Sol/high, serving identity unobservable. **Source-control candidate SAFE, not an actual banner cure or PACKAGE signature.** Read complete candidate TOML/diff/PREPARED and new maker. No tests, engine/guard/import execution, Git/network/resource operation, protected44 access or product/HAND/manifest mutation occurred; only this external report was written.
+
+Exact proposed manifest **`5df07bcc51acea103af73703056332b4cb200d22bc8d07babe9e593ccf5eb1f6`** compares against the unchanged prior source manifest **`8e75738d0ce03f9f00c3ac184cbf1b288bddc54c59a34e0ce513d8158fb8bc66`**. Parsed comparison confirms:
+
+- All unit/base/self-tip/dependency/merge/basis fields are identical; no product, schema, named binding or engine code/control logic is changed by these control bytes.
+- All95 former lane rows retain their exact fields/digests. Three additions preserve the old final-maker save27b56cc0…, old signing save6f1d649e…, and diagnosis save545179ef…. No old row is removed or edited. The five held paths/reasons, globs and door tag are unchanged.
+- The final-maker slot moves to the distinct root control account at-dry. The sole substance change makes the page's receipt/retention of the admitted render capability an explicit factual sentence. It preserves the same authorization and implementation meaning; it is useful prose, not arbitrary padding or a wording search.
+
+All98 fixed lane hashes match actual own HAND bytes. The currently matching104 saves equal exactly98 lane + five held + the new final maker, with no missing/unaccounted path at this observation. This is the current saved cutoff, not universal completeness or a prediction about later saves.
+
+The new maker source **`03d6e9ef3277e6ca3c5c21419ad4ea69e4b23741303f9edb89041b46b516308f`** and save **`82e44fb20eaa466da7fa0a850575a42a687ade9bc81ae54a9f2b3024329e4cab`** are exact admitted maker9000 prefix plus complete source. Diagnosis9ca83cff… likewise equals its exact door9111-prefixed save545179ef…. Root's complete new account accurately preserves product df8/dee acceptance, actual376 per interpreter, the old PACKAGE/signature, the supported G1 mechanism, records REQUEST_CHANGES and closed unmerged attempt. It distinguishes local GREEN from gate-process exit1 on the GitHub observation error, and expressly makes no fresh output, cure, aggregate gate success or merge claim. The underlying observation error's cause remains unestablished; no retry is inferred. I found no contradiction with the adopted source/results or diagnosis.
+
+No new address/at-sign or mixed-case/hyphenated exact43-character run was found in these two added source bodies by finite offline text-shape inspection; their new names also avoid the known43-stem obstruction. This is not execution of the real disclosure/PII/receipt guards, nor a guarantee about subsequently generated text. Existing held risks and all original provenance qualifications remain.
+
+**Two later review-save additions:** root may add this independent reading and the separately authored9107 control reading as exactly two additional fixed lane rows before the control commit. This bounded accounting extension is covered here provided each retains its genuine door writer/role, exact admitted prefix and complete unedited source, full actual save hash, a distinct lawful non-colliding name, and no other field/old-row/held/source change. It then gives100 fixed lane rows; it does not invent a verdict for the other reader, its future bytes, actual guard PASS or final cutoff. Root's actual save/hash/accounting readback is still factual work, not another review loop or product-test floor. Any later saved report must likewise receive truthful existing accounting.
+
+Unchanged `checks.inputs` admits **DOOR-F1-banner-r2-9107.md** under its existing banner[-rN] pattern. It is distinct from the old fixed signing row and must remain unissued until the fresh package is actually read. The proposed source has no signing_door and no reused signature assertion. Existing at-dry/self-tip and date/base/tip/final-maker/manifest/text/PACKAGE checks remain in force.
+
+Ruling123: **NO** new binding move or authorization bypass. Ruling235/64(b): this factual maker/control account weakens no source assertion, negative control or execution predicate. The old9010 report/refusal and old signature remain unchanged. New report accounting and the useful prose can naturally change wrapping because they precede/participate in the tally; **no source reading proves the actual new wrapped output**. Fresh normal dry/sign must still reject any copied full ending that differs beyond wrap whitespace and already lawful disclosed substitutions. No report suppression, report rewrite, engine edit, old-stamp reuse or claim of a durable engine fix is authorized here. Root reports6319 confirms the cause and owns the deferred durable fix; this candidate does not impersonate that fix.
+
+Signed independent checker9111. SAFE only for this exact uninstalled control proposal and the explicitly bounded two-row verbatim accounting extension. Product source-unit acceptance stays at df8/dee; actual control commit, guards, dry/PACKAGE/sign/run/gate/CI/checked merge and records completion remain distinct owed outcomes.
+
+SAFE

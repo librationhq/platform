@@ -1,0 +1,48 @@
+*Saved verbatim from the report of maker 9093 on F-B1; nothing below this line is added or removed.*
+
+# Timeout-output witness: narrow source-only proposal
+
+Maker 9093; requested Sol/high, served identity unknown. **Proposal only: no clone edits, tests, project imports, runtime/resources or Git mutations.** Candidate changes only the existing `test_child_timeout_preserves_partial_output_and_refuses` method in `packages/spine/tests/test_stranger.py`. Full original, candidate and narrow patch are retained here. This is not a production supervisor cure or a final checker verdict.
+
+## What the actual failure establishes
+
+Final 50 checks on Python 3.12 ran against core v7 SOURCE `e5e808392437b7bf0fac025f27653eb7f9683b69e9416f1d0d2194736a2078b8`: 49 passed, one failed, 271.152 seconds, exit 1. Raw `f0189b73be68859ad119422f9a17f32d4f06550164f190c67f7f9d4c34b38311` ends with the stdout assertion finding an empty string. The earlier `evidence_complete == False` and `timed_out == True` assertions were reached and passed. It did not reach the later `resource_cleanup == 'unmeasured'` assertion. The saved wrapper postflight closes its two known PIDs and unchanged source; it is not separately captured identity/reap evidence for the short-lived synthetic child.
+
+The child was a real new Python process asked to print once and sleep. `supervise` passes actual exclusive stdout/stderr files to Popen, then immediately calls the real `process.wait(timeout=0.2)`. A timeout sets the flag, kills its own new process group and waits. No readiness event precedes that deadline. The saved failure is therefore compatible with killing the child before its print reached stdout. It does **not** identify a unique scheduling cause, prove the print ran and was lost, or demonstrate a production supervisor bug. The preserved aggregate remains RED; Python 3.14 was not launched.
+
+The neighboring real exit-zero/incomplete-report witnesses use a five-second bound. The other timeout-named witness (`test_timeout_leaves_started_cli_bytes_but_cannot_complete_coverage`) manipulates already recorded synthetic CLI-start artifacts; it neither launches nor times a subprocess. It cannot prove stdout was produced before this process deadline.
+
+## Smallest defensible treatment
+
+Use one local Popen wrapper in this existing method, confined by `mock.patch.object`. Capture the real Popen before patching. The wrapper calls it with the supervisor's original argv, actual stdout/stderr file objects, env and `start_new_session=True`, adding only a fresh readiness pipe descriptor to `pass_fds`. The real child prints and flushes `fictional partial`, writes the readiness byte, closes its descriptor, then waits indefinitely with `signal.pause()` rather than a ten-second sleep.
+
+The wrapper makes one bounded `select(..., 5)` readiness wait and requires the exact byte before returning the **real Popen object**. The actual supervisor then executes its unchanged real `wait(timeout=0.2)`, TimeoutExpired handler, killpg and wait. There is no retry, sleep, prewritten stdout, fake wait/timeout/return code, changed product path or widened supervision argument. The five-second allowance is explicit bounded **test setup**, using the same duration already used by neighboring synthetic process witnesses; it is not an assertion that interpreter startup fits within 0.2 seconds. Failure to establish readiness fails closed rather than counting as a timeout success.
+
+This changes the witness's precondition to the behavior its name claims: a real child has already emitted partial output when supervision begins. It does not prove a general end-to-end launch-with-output deadline, and should not be described as one. The production function still times an ordinary Popen return exactly as before. Holding the child alive after readiness avoids replacing the old startup assumption with a normal-exit race under a delayed parent.
+
+Keep every original assertion, including incomplete evidence, actual timeout, retained stdout and the honest unmeasured resource status. Add checks for no supervisor error, exactly one real child, reported exit `-SIGKILL` and the real child's populated `returncode == -SIGKILL`. Those checks run before the stdout assertion: a no-output control cannot pass by avoiding the kill/reap path. They prove this direct child's termination/reaping, not escaped descendants or Docker cleanup.
+
+Both pipe descriptors close in a finally block. The wrapper records its real child immediately after creation, including the interval before it returns to `supervise`. On readiness failure, `supervise` legitimately has no assigned process handle; the method's finally therefore kills **only that recorded direct child if still alive**, then performs a bounded five-second wait. This fallback is after the product assertions and cannot convert missing product cleanup into success. A failed bounded reap remains an error, not a suppressed warning. The synthetic child launches no descendants. POSIX pipe/pass_fds/pause is consistent with this existing POSIX killpg supervisor on macOS/Linux; no Windows portability claim is added.
+
+The one-method candidate adds no reusable fixture, production hook, generic framework, settings value, skip or changed method count. Local mock restoration occurs before assertions and final cleanup; real Popen was captured before patching to avoid recursion through the shared subprocess module.
+
+## Independently falsifiable controls and future execution
+
+No controls have run. After independent source review and root release, use private copies only:
+
+1. **No output, readiness retained:** remove only the child print line. It still sends `R`, waits, is actually timed out and killed/reaped. Qualifying intentional RED is the retained `fictional partial` assertion, after timeout/exit/reap assertions have passed. A startup error, readiness failure or unrelated RED is inconclusive. This checks that the readiness side channel does not synthesize or substitute for the actual stdout-retention tooth.
+2. **Readiness withheld, output retained:** remove only the child `os.write(..., b'R')` line. The child still prints and waits. The setup wait must expire, the supervisor report must contain that readiness assertion error rather than a successful timed-out result, and the test must fail with its finally reaping the recorded child. This exercises the otherwise exceptional pre-return ownership interval and bounded setup guard. It is not an acceptance PASS or evidence that product supervision began. No callback/production fault family is introduced.
+
+These are one-case controls, not additional whole DB/module reruns. Root can observe the owned direct child and classify its terminal/closure with the existing bounded method; no new driver framework is proposed.
+
+The meaningful normal revalidation is the complete 34-case `test_stranger` on both supported interpreters, including the real zero-exit/incomplete-report and synthetic capture-timeout neighbors. Root has chosen the already planned complete 50-case combined ordering on each interpreter after exact application/refreeze: stranger 34, archmap 13, capability ledger 3. That also checks restoration of the temporarily patched shared subprocess attribute before subsequent architecture-map subprocess tests. It is an engineering verification choice, not a new founder requirement. Preserve the original 49-pass/one-failure aggregate as RED; do not report it as a successful final 50 or borrow an unrun 3.14 result. No unchanged SQL, bootstrap, restore, template, apply or J4 DB consumer rerun is justified by this test-local change.
+
+## Authority, source identity and generated records
+
+This is an instrument-witness change under rulings 64/89, with maker-written record treatment under 235 and independent ordinary 9072 plus separate bypass-only 9071 readings. If adopted, append a truthful dated addendum to the existing unit checker entry explaining the observed assertion failure, readiness precondition, unchanged production timeout and actual new results; preserve the original entry/RED. No new unit or final landing number is proposed.
+
+Verified actual `tools/stranger_sources.json` SHA `9b5a8a113006bc829d3d311d9a0c8d60adf95ead72182569a76d303ca2348119`: **test_stranger.py is not one of its 14 bound files**. Bound production `tools/stranger.py` remains `e5bb2bbf80e15a9193f4da662a3b4f19de5abe3da1cf65395f581f2460cebae5`; all contract bytes remain. This proposal needs no second ruling-123 rebind or new source-contract refusal. The prior db_util rebind and its final 123 NO remain independently owed on the final union; this proposal does not discharge them.
+
+Current test source preimage is `092d8f2f83d84887f1374f14f6b28d83496b1b79385905ece816a0748e38f224`. Applying the candidate changes that one source hash and requires a fresh final source manifest; it does not change inventory or the 34 test method names. The generated map reads test **filenames only**, excluding test bodies from its parsed public-module catalog (`tools/archmap.py:102–106,145–160`). No file/name is added, so map bytes should remain identical; this is source reasoning, not a claimed generator run. Existing full map checks after adoption confirm it; do not type a map change or invent an inventory delta. No capability state, witness column, E* admission, floor or provisional-setting row changes.
+
+Root remains sole integrator/runtime launcher. This folder contains no permission to apply. Final acceptance, actual control verdicts, both-interpreter results, actual source/evidence retention and independent signatures remain unearned.
