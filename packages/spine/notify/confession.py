@@ -44,6 +44,22 @@ on §5.7's outbox rail, with the harmed set and the approver taken out of
 the event so a confession can only ever name the people a named human
 named. `confession_reach` is C1c's tally — the read that makes *"we told
 that person"* checkable per name instead of asserted.
+
+**2026-10-31, HR-2 (~~rulings 194, 216~~ the settlement's row `PR-194` and
+ruling 216, corrected 2026-11-04: the register's own 194 is another subject;
+ARCHITECTURE.md:1157-1172).**
+`confession_told_first` is the ordering guard's record: per harmed person
+of the sealed set, told first (reached at gateway-accepted or better, or
+one of their last-inch tasks closed with a resolver on the row) or not,
+counted per reason, no person ever listed. `correction.py::correction_holds` reads it in place of its
+own copy, so the terminal organ, the console's holds read and HR-2 read
+one law. ~~At this base no outward explanation surface exists for it to
+gate~~ *(corrected 2026-11-04: true only under the census's classes, and only
+while `console_api.py::console_card_notices` is classed by its intended
+audience. That route needs no session at this base and serves this notice's
+signed words and its approval's reason, so anyone holding a card id reads them
+before anyone is told, until ruling 213's QG-1 gates it; root's)*; D-031's
+floored early release is not built.
 """
 from __future__ import annotations
 
@@ -58,6 +74,8 @@ from packages.spine.criteria.people import (
 from packages.spine.notify.compose import (
     URGENCY_FLOOR, compose_notice, record_approval)
 from packages.spine.notify.freeze import _refuse_under_freeze
+from packages.spine.notify.restore_reach import (_ENDING_MARKS,
+                                                 _OBLIGATION_ENDED)
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.apply import ActionRefused, commit_action
 from packages.spine.statespec.model import TERMINALS, Base, Protect
@@ -772,7 +790,10 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
     guard below reads it BEFORE C1a's irreversible seal: a notice on this
     card already carrying this correction, and already ARMED (an item on
     §5.7's rail) or already moved past `approved`, refuses this act by
-    name. **The UNARMED orphan does not refuse**, deliberately — that is
+    name. *(Corrected 2026-11-09, door 7332's B2: but for a notice a named
+    human recalled to `withdrawn` before it flew, which delivered nothing;
+    the guard's comment below says why.)* **The UNARMED orphan does not
+    refuse**, deliberately — that is
     the strand this function's own residual describes, and a guard that
     read it as a delivery would deny the harmed person their apology by a
     second silence. The refusal NAMES EVERY notice on this card carrying
@@ -1285,6 +1306,21 @@ def _authorize_under_the_lease(conn, *, tenant_id: str, card_id: str,
         # path means something dispatched it — is a delivery that already
         # happened, and a second arming would double-text the person we
         # harmed.
+        # **A RECALL IS NOT A DELIVERY (corrected 2026-11-09, door 7332's
+        # B2).** "Moved out of `approved`, which on this path means
+        # something dispatched it" was false of one edge: a recall by a
+        # named human before the confession flew (`withdraw_approved`, in
+        # `lifecycle.py`) moves it to `withdrawn`. That act refuses a
+        # notice holding any delivery row, the rail item it leaves cannot
+        # fly it (`send.py::run_send` moves only an `approved` notice to
+        # `dispatching`), and its approval is superseded, so nobody was
+        # told and `correction_holds` never reads it as a confession that
+        # ended. Counted here, it walled the correction: the same
+        # correction could not be confessed again, a new one could not lift
+        # its `awaiting_confession`, and the card could not return. So a
+        # `withdrawn` prior is not counted, and every other prior counts
+        # exactly as before: armed, or out of `approved` into `dispatching`,
+        # `notice_active` or an honest end.
         # `approved` + no rail item is the OTHER case and it must NOT
         # refuse: that is the strand this function's own residual
         # describes (the arming failed after C1b committed). The orphan
@@ -1318,7 +1354,8 @@ def _authorize_under_the_lease(conn, *, tenant_id: str, card_id: str,
         # the sentence a human acts on, and a set whose order changes per
         # run is a sentence nobody can diff.
         prior = [(str(n), state, armed) for n, state, armed in cur.fetchall()]
-    confessed = [(n, s) for n, s, armed in prior if armed or s != "approved"]
+    confessed = [(n, s) for n, s, armed in prior
+                 if s != "withdrawn" and (armed or s != "approved")]
     if confessed:
         # **THE MESSAGE NAMES EVERY PRIOR NOTICE, NOT JUST THE ONES IT
         # KEYED ON (the close-out door's P5).** It used to list only
@@ -1510,10 +1547,12 @@ def confession_reach(conn, *, tenant_id: str, notice_id: str) -> dict:
 
     **WHICH OUTCOMES ARE WITNESSED, SAID PLAINLY.** `reached`, `pending`,
     `suppressed` and `no_delivery_record` are driven by `test_confession`.
-    `failed` and the `outcome_ambiguous` half of `unknown` are ratified
+    ~~`failed` and the `outcome_ambiguous` half of `unknown` are ratified
     delivery states carried through this mapping unchanged and exercised
     by no witness yet — a reader should take them as a translation of the
-    schema's vocabulary, not as behaviour anything has proven here. The
+    schema's vocabulary, not as behaviour anything has proven here.~~
+    *(Corrected 2026-11-04: `test_confession_told_first`'s W1 drives both,
+    on the real send path.)* The
     OTHER half of `unknown` — a state this mapping does not know — is
     unreachable today by construction (0070's CHECK admits nine states and
     all nine are mapped) and exists for the day a migration adds a tenth.
@@ -1578,6 +1617,111 @@ def confession_reach(conn, *, tenant_id: str, notice_id: str) -> dict:
             "harmed": {m: _outcome_of(c) for m, c in signed.items()},
             "unsigned_deliveries": {m: _outcome_of(c)
                                     for m, c in unsigned.items()}}
+
+
+def confession_told_first(conn, *, tenant_id: str, notice_id: str) -> dict:
+    """HR-2's record — is every person this confession's sealed harmed set
+    names TOLD FIRST? ~~Rulings 194 and 216~~ The settlement's row `PR-194`
+    and ruling 216 (corrected 2026-11-04); ARCHITECTURE.md:1157-1172.
+
+    Returns `{"told_first": bool, "holding": {reason: people}}`, the
+    reasons sorted, `told_first` true exactly when `holding` is empty. A
+    person is told first when `confession_reach` reads them `reached` (the
+    wire's word: gateway-accepted or better; email's `dispatched` at our
+    own ESP is NOT reached), or when one of their last-inch tasks on
+    this notice carries `resolved_at`, which 0095 ties to a resolver that
+    is never blank. One closed task suffices (~~after a close the sweep
+    opens a fresh task for that person, so demanding all of them would
+    hold forever~~ *corrected 2026-11-04: since 2026-09-28 the sweep opens
+    none after a close, `open_restore_reach_tasks`, so a person has one task
+    beside the historical duplicates that function names, and the bar stands
+    for those*). A recorded attempt alone never releases.
+
+    Everyone else is counted under exactly one reason:
+      * `last_inch_open`   a task is open for them and none is resolved;
+      * `no_last_inch`     no delivery row at all, or every row withdrawn
+                           by their own revoked declaration (~~ruling 100's
+                           open question: held, nothing decided~~ corrected
+                           2026-11-04: ruling 100 is the delegation boundary;
+                           the authority is ruling 183 and the settlement's
+                           row at `exchange/SETTLEMENT-2026-10-01.md:141`,
+                           whose first half is not built: held, no task);
+      * `never_sent`       a leg withdrawn unsent at the confession's end and
+                           no task yet. Since 2026-11-04 the next sweep tasks
+                           a person whose resend that withdrew, or whose other
+                           leg closed; a person with no send attempt on any
+                           leg and no suppression that survives stays held
+                           here, no task, the same ruling's remainder;
+      * `unreached`        ~~a channel still live and no task yet~~ corrected
+                           2026-11-04: not reached, nothing withdrawn, no task
+                           yet. A leg in motion, a window still running, or a
+                           closed channel the next sweep tasks;
+      * `reach_unreadable` (people 0) FAIL CLOSED: no such notice, not a
+                           confession, no approval, no snapshot, or an
+                           empty harmed set — an empty confession is never
+                           a complete one.
+
+    Derived on read ~~from the INSERT-only stores~~ *(corrected 2026-11-04:
+    only the snapshot is INSERT-only; `confession_reach` says what the
+    delivery rows may do, and a named resolve updates the task)* (`confession_
+    reach`'s discipline), never remembered by a process. Counts only: no member
+    ref, name or endpoint leaves this function. One law: the card's return
+    (`correction.py::correction_holds`) is its production caller, and
+    through it the terminal organ and the console's holds read."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+    try:
+        harmed = confession_reach(conn, tenant_id=tenant_id,
+                                  notice_id=notice_id)["harmed"]
+    except ValueError:  # no notice, no approval, no snapshot: nothing signed
+        harmed = {}
+    if not harmed:
+        return {"told_first": False, "holding": {"reach_unreadable": 0}}
+    unreached = sorted(m for m, v in harmed.items()
+                       if v["outcome"] != "reached")
+    if not unreached:
+        return {"told_first": True, "holding": {}}
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT member_ref, bool_or(resolved_at IS NOT NULL) "
+            "FROM spine.restore_reach_tasks WHERE tenant_id = %s "
+            "AND notice_id = %s AND member_ref = ANY(%s) GROUP BY member_ref",
+            (tenant_id, notice_id, unreached))
+        walked = dict(cur.fetchall())
+        # per person: withdrawn unsent at the end (`never_sent`), or every
+        # row withdrawn by their own revoked declaration (`no_last_inch`) —
+        # ~~the two shapes `derive_unreached` never tasks~~ (corrected
+        # 2026-11-04: it tasks the first when a resend seal or another closed
+        # leg stands beside the withdrawal, and then `walked` answers above)
+        cur.execute(
+            "SELECT recipient_ref, "
+            "  bool_or(state = 'endpoint_suppressed' AND detail LIKE ANY(%s)), "
+            "  bool_and(state = 'endpoint_suppressed' AND detail = ANY(%s)) "
+            "FROM spine.delivery_projections WHERE tenant_id = %s "
+            "AND notice_id = %s AND recipient_ref = ANY(%s) "
+            "GROUP BY recipient_ref",
+            ([f"%{mark}%" for mark in _ENDING_MARKS],
+             list(_OBLIGATION_ENDED), tenant_id, notice_id, unreached))
+        rows = {m: (unsent, revoked) for m, unsent, revoked in cur.fetchall()}
+    counts: dict[str, int] = {}
+    for member in unreached:
+        if walked.get(member):
+            continue  # a named human resolved their last inch: the terminal
+        if member in walked:
+            reason = "last_inch_open"
+        elif member not in rows:
+            reason = "no_last_inch"  # no delivery row: nothing will task them
+        elif rows[member][0]:
+            reason = "never_sent"
+        elif rows[member][1]:
+            reason = "no_last_inch"  # their own revoked declaration
+        else:
+            # ~~a channel still live: the clock is running~~ corrected
+            # 2026-11-04: a leg in motion, a window running, or a closed
+            # channel the next sweep tasks
+            reason = "unreached"
+        counts[reason] = counts.get(reason, 0) + 1
+    return {"told_first": not counts, "holding": dict(sorted(counts.items()))}
 
 
 def _outcome_of(per_channel: dict[str, str]) -> dict:
