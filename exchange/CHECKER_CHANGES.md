@@ -3887,3 +3887,18 @@ The existing fictional/no-consumer and FOLD-ROLE-1, real-campus/AC16/seat, nativ
 - **Digest:** the next digest after the landing.
 
 *Landing note, generated at landing (ruling 286): the unit's entry, from the heading "61 (provisional; the landing note numbers it) · 2026-11-13" to this note, lands as entry 65.*
+
+## 66 (provisional; the landing note numbers it) · 2026-11-15 — the db-apply leg sends its first migration only once the scratch database answers on the server that stays (db-apply-readiness-race; rulings 64 and 286)
+
+*This unit moves an instrument, so ruling 64 (`exchange/RULINGS_2026-09-24.md:78`) governs it; it changes the db-apply leg of the oracle (`evals/run_evals.py`, `("db-apply", "python3 db/apply_harness.py")`). The heading's number is provisional: the landing generates the landed number, under ruling 286 (`exchange/RULINGS_2026-10-14.md:31`).*
+
+- **What now waits that went on:** an attempt in which the `spine` database answers over the container's socket but not over TCP on 127.0.0.1, as it does while the image's entrypoint holds its temporary server (started with `listen_addresses=''`, then stopped once `spine` exists): the leg pauses one second and asks again, where it sent its first migration.
+- **What now refuses that passed:** a scratch server that answers over the socket and never over TCP on 127.0.0.1 in ninety attempts: the leg prints its existing line, `` db-apply: ✗ the scratch `spine` database never answered ``, and exits 1.
+- **What changed:** in `db/apply_harness.py`, the readiness loop of `main()` moves into the function `wait_for_spine(runner=run, pause=time.sleep)`, which `main()` calls in its place; each attempt runs the query it ran, `SELECT 1` on `spine` as `postgres` over the socket, and, when that exits 0, the same query with `-h 127.0.0.1` and the scratch password; both must exit 0. The comment above the loop moves with it and states the two answers.
+- **Witnesses:** in `packages/spine/tests/test_migrations.py`, class `TestScratchReadinessWait`, driving `wait_for_spine` with a stand-in runner that answers as the image's start-up does (no server; the temporary server, socket only, `spine` absent then present; the server that stays, socket and TCP) and a stand-in pause: `test_temporary_server_alone_never_ends_the_wait`, `test_no_temporary_server_ends_at_the_first_answer`, `test_temporary_server_forever_ends_with_the_failure_line` and `test_no_server_ever_ends_with_the_failure_line`. They start no container.
+- **The checker moves:** only `packages/spine/tests/test_migrations.py`. It gains the class above and its four tests, and imports `contextlib`, `io` and `subprocess`. No test is removed or skipped.
+- **Ceiling:** an attempt runs two `docker exec` calls where it ran one, each bounded at thirty seconds as before, so the longest the wait can take before it gives up grows; the number of attempts and the pause between them are unchanged.
+- **What it does not do:** no migration is retried; no sleep is added; every statement after the wait, every probe and every refusal of the leg is unchanged.
+- **Revert:** a reviewed reversal pull request takes back the code: it takes back this unit's hunks of `db/apply_harness.py` and of `packages/spine/tests/test_migrations.py`, together. This entry, its landing note and every append-only line stay, with a later dated entry pointing back to this one. After it, the leg sends its first migration once `spine` answers over the socket.
+- **Left for the landing:** this entry's number alone, which the landing generates (ruling 286).
+- **Digest:** the next digest after the landing.
