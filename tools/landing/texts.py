@@ -11,8 +11,8 @@ import subprocess
 from pathlib import Path
 
 from . import fmt, last_line, listing, plural, refuse, sha256, show, tree_attr
-from .carry import MARKER, dest, group, guard_name, readme, saves_clause
-from .manifest import hand, heading_number
+from .carry import MARKER, VERDICT_WORDS, dest, group, guard_name, readme, saves_clause
+from .manifest import QUOTED, hand, heading_number
 
 #: The ceremony's own cites, made by every landing (rule 36 checks each on main at the base).
 TEMPLATE_CITES = (("exchange/STANDING_AUTHORITY.md", 143, "**36 · "),
@@ -179,15 +179,43 @@ SAVED = "the hand saved and this manifest names as of this commit"
 LATER = "a report written after this commit, such as the CI door's review of this pull request, is not counted"
 
 
+#: The room a word has on a banner line: the wrap's 78 columns less the "> " that opens each line (`write.fill`).
+ROOM = 76
+
+
+def placed(ds, v) -> str:
+    """A carried door report's ending as the banner gives it: a verdict word of `VERDICT_WORDS` as it is, any other
+    inside quotation marks, which the wrap never alters (`write.wrap_banner`), so the banner's lines, each with its "> "
+    taken off and joined by one space, hold the ending character for character. An ending the banner cannot place so
+    refuses, naming its reports: one holding a straight double quotation mark (`"`), one that is empty or holds
+    whitespace other than single spaces between words or an ASCII control character, and one holding a word longer than
+    a banner line."""
+    if v in VERDICT_WORDS:
+        return v
+    names = listing(f"`{r['name']}`" for r in ds if r["last"] == v)
+    if '"' in v:
+        refuse(f"the banner cannot quote the last line of {names} unaltered: it holds a quotation mark")
+    if not v or v != " ".join(v.split()) or any(ord(ch) < 32 or ord(ch) == 127 for ch in v):
+        refuse(f"the banner cannot give the last line of {names} unaltered: it is empty, or holds a control character or "
+               "whitespace other than single spaces between words, which the wrap would change")
+    # ponytail: each word with its quotation mark and stop measured alone; two words the wrap glues to keep a line from
+    # opening with a marker can still pass ROOM, and the wrap refuses those in its own words (a pair-wise bound if needed)
+    if max(len(w) for w in f'"{v}".'.split()) > ROOM:
+        refuse(f"the banner cannot give the last line of {names} unaltered: it holds a word longer than a banner line")
+    return f'"{v}"'
+
+
 def door_count(fx, banner=False) -> str:
     """The doors count, naming its population: the door reports carried, of the door reports the hand saved and the
     manifest names as of the landing commit (carried or not; a report written after the commit is not counted, and the
     words say so). The verdicts count the carried door reports only, and say so (6588 A2). Each held report that ends
     REFUSED is named as not quoted, and where a door report is held the words say that no other ending of a held door
     report is given; each carried door report ending REFUSED with no B heading (`bare`) is named as retold, which the
-    doors list and the banner do. A carried report that is not a door's is not in this count (`others`)."""
+    doors list and the banner do. A carried report that is not a door's is not in this count (`others`). The banner
+    gives each ending as `placed` does; the message gives it as it is, and the message is not wrapped."""
     n, ds = len(fx["doors"]), fx["doors"]
-    verdicts = listing(f"{fmt(sum(r['last'] == v for r in ds))} ending {v}" for v in sorted({r["last"] for r in ds}))
+    verdicts = listing(f"{fmt(sum(r['last'] == v for r in ds))} ending {placed(ds, v) if banner else v}"
+                       for v in sorted({r["last"] for r in ds}))
     on = plural(n + len(fx["held_doors"]), "door report")
     s = (f"{plural(n, 'carried door report')} read it, of the {on} {SAVED} ({LATER}); of the carried, {verdicts}" if banner
          else f"{plural(n, 'door report')} carried, of the {on} {SAVED} ({LATER}); of the carried, {verdicts}")
@@ -660,7 +688,8 @@ def banner_text(c, f, lane) -> str:
     reports the hand saved and the manifest names (`door_count`), each carried report that ends REFUSED retold, a door's
     or any other's (`others`), and the two lanes counted. It names a file only to retell a carried report ending
     REFUSED or to say a held report is not carried, never the signing door's report, so it is the same bytes at `dry`
-    and at `run` (its wrap enters the PACKAGE digest)."""
+    and at `run` (its wrap enters the PACKAGE digest). A door report's last line that `placed` quotes refuses unless the
+    banner's quotation marks, read as the wrap reads them, pair as written around it."""
     u, s = c.u, c.m["substance"]
     tag = f"{u['id']}, {u['ruling_tag']}" if u.get("ruling_tag") else u["id"]
     fx = record_facts(c, lane)
@@ -680,7 +709,9 @@ def banner_text(c, f, lane) -> str:
           + (": " + "; ".join(f"`{p}`, {f['resolved'][p]}" for p in k["resolved"]) if k["resolved"] else "") + "."]
     if s["merge_note"].strip():
         t += ["THE MERGE, IN THE HAND'S WORDS.", inline(s["merge_note"])]
-    t += ["THE DOORS.", f"{door_count(fx, banner=True)}."]
+    t += ["THE DOORS."]
+    at = len(" ".join(" ".join(x for x in t if x).split())) + 1     # where the doors count opens, read as the wrap reads it
+    t += [f"{door_count(fx, banner=True)}."]
     quoted = []
     for r in refused:
         if r is next(iter(fx["others"]), None):
@@ -705,7 +736,17 @@ def banner_text(c, f, lane) -> str:
           + (f", and {listing(f'`{x}`' for x in held)} {'is' if len(held) == 1 else 'are'} not carried." if held else "."),
           "WHAT DOES NOT CHANGE, IN THE HAND'S WORDS" + (", THEN AS MEASURED." if invariants(f) else "."),
           inline(s["what_does_not_change"]), invariants(f)]
-    return " ".join(x for x in t if x)
+    out = " ".join(x for x in t if x)
+    flat = " ".join(tidy(out).split())
+    spans = {(m.start(), m.end()) for m in QUOTED.finditer(flat)}
+    for v in sorted({r["last"] for r in doors} - set(VERDICT_WORDS)):   # the doors count's own quotation, in its order
+        at = flat.find(f' ending "{v}"', at) + 8                            # its opening mark; 7 if the count lacks it
+        if at < 8 or (at, at + len(v) + 2) not in spans:
+            names = listing(f"`{r['name']}`" for r in doors if r["last"] == v)
+            refuse(f"the banner cannot quote the last line of {names} unaltered: a quotation mark or a backtick before it "
+                   "in the banner stands unpaired")
+        at += len(v) + 2
+    return out
 
 
 def entry(c, f, lane) -> str:
