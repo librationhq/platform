@@ -2039,7 +2039,7 @@ def _sweep(conn, *, tenant_id: str, now: datetime) -> dict:
     earlier return does not recur where `living_audience` rides on every
     beat: on a tenant that is not synthetic, as `enclosed` (pinned by
     `test_living_audience.py:419-420`); on a synthetic one, for as long as
-    any notice standing from before 0137 reads `seeds_unrecorded`. No
+    any notice standing from before 0136 reads `seeds_unrecorded`. No
     product reader depends on the exact shape.
 
     **THE RETURN IS COUNTS AND NOTHING ELSE, DELIBERATELY.** Every row
