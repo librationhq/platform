@@ -59,7 +59,7 @@ not_carried = []
 
 [substance]
 what_it_is = '''
-The db-apply leg waits for the scratch `spine` database before it sends its first migration. It now waits for two answers in the same attempt: a query on `spine` over the container's socket, as before, and the same query over TCP on 127.0.0.1 inside the container. The image's entrypoint creates `spine` on a temporary server that listens on no TCP address and then stops it; only the server started after that answers over TCP, so the first migration goes to the server that stays.
+The db-apply leg waits for the scratch `spine` database before it sends its first migration. It now waits for two answers in the same attempt: a query on `spine` over the container's socket, as before, and the same query over TCP on `127.0.0.1` inside the container. The image's entrypoint creates `spine` on a temporary server that listens on no TCP address and then stops it; only the server started after that answers over TCP, so the first migration goes to the server that stays.
 The wait is the function `wait_for_spine` in `db/apply_harness.py`, which `main()` calls where the loop stood; it makes at most ninety attempts a second apart and, when none succeeds, prints the line the loop printed and the leg exits 1.
 '''
 what_it_does_not_do = '''
