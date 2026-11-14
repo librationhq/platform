@@ -16,6 +16,99 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-11-14 · THE LANDING BANNER GIVES EACH DOOR REPORT'S LAST LINE THAT
+> IS NOT A VERDICT WORD INSIDE QUOTATION MARKS, AS THE REPORT GIVES IT, AND
+> REFUSES ONE IT CANNOT GIVE UNALTERED (BANNER-COPIES-ENDINGS).** WHAT IT IS,
+> IN THE HAND'S WORDS. The landing banner's doors count gives each distinct
+> last line of the door reports it counts that is not `SAFE` or `REFUSED`
+> inside quotation marks, as the report gives it. The banner's wrap never
+> alters a quotation, so the banner's lines, each with the blockquote mark
+> that opens it taken off and joined by one space, hold that line character
+> for character, and no count in it is spelled in words. A last line the
+> banner cannot give so refuses the dry, naming the report: one holding a
+> straight double quotation mark, an empty one, one holding an ASCII control
+> character or whitespace other than single spaces between words, one holding
+> a word longer than the room on a banner line, and one before which a
+> quotation mark or a backtick in the banner stands unpaired. WHAT IT DOES NOT
+> DO, IN THE HAND'S WORDS. The landing message, the log entry and the READMEs
+> are unchanged, and the message's doors count and doors list give each last
+> line as before; a banner whose door reports all end `SAFE` or `REFUSED` is
+> unchanged; of the modules of `tools/landing` it changes `texts.py` alone,
+> and `write.py`, `manifest.py`, `evals/check_landing.py` and `tools/door.py`
+> are unchanged; no product code, migration, setting or member-facing word
+> moves, and no sealed path. THE CHECKER MOVES, IN THE HAND'S WORDS.
+> `packages/spine/tests/test_landing_engine.py` gains seven tests, a helper
+> method, the helper `ending_lane` and the constant `ENDING_399`, and no test
+> is removed or skipped; the register of checker changes gains this unit's
+> entry, whose number the engine writes when the unit is merged; the catalogue
+> map's row `T13` says what the banner now does and names the seven tests. THE
+> NUMBERS. The branch `claude/banner-copies-endings-recut-8290` at `55c3778cc`
+> is 12 commits over `dd62f6483`: 5 files, +311 −8. The register entry the
+> branch heads "61 (provisional; the landing note numbers it) · 2026-11-13"
+> lands as entry 65, the next number in main's register at this base
+> (ruling 286), after the provisional entries main reads in landing order
+> as 32 (HARDENER-1 #327), 33 (AC-10 #332), 34 (STAGING-1 #334), 35
+> (MB-1 #336), 36 (#339), 37 (LANDING-ENGINE #345), 38
+> (LIVING-LOOP-CLOCK #346), 39 (K1-NATIVE-REFUSAL #347), 40
+> (LANDING-FOLLOWUP-1 #348), 41 (EM-1-J6 #354), 42 (WEB-CURE #358), 43
+> (LANDING-FOLLOWUP-2 #359), 44 (FD1-RECUT #366), 45 (GS1-EM2 #368), 46
+> (LEDGER-FORM #369), 47 (WP0-RECUT #371), 48 (BARE-APPEAL-END #372), 49
+> (T3-TRAIL-LEDGER #373), 50 (PG-1-RECUT #374), 51 (RECORDS-PARTS #375), 52
+> (GO-LIVE-GATE-DOCS #377), 53 (PROOF-TENANT-CHECKPOINT #380), 54
+> (GATE-TO-CI-1 #381), 55 (SUITE-SPEED #383), 56 (GATE-POLL-UNION #387), 57
+> (ENGINE-ADMITS-CODEX #390), 58 (BARE-HELP-DANGER #391), 59 (RP-1 #392), 60
+> (F-B1 #393), 61 (F-1 #400), 62 (RECORDS-GATE-ROUTE #402), 63 (F-2 #403)
+> and 64 (F-3 #405); it adds no migration, so 0138 (F-3 #405) stays main's
+> last; the comment-stripped ENABLE ALWAYS anchor is 116 (main's, unmoved) and
+> the ENABLE ROW LEVEL SECURITY anchor 69, each measured over the merged
+> corpus by the tree's own stripper; of the 14 files
+> `tools/stranger_sources.json` binds, it touches none (ruling 123);
+> `exchange/CHECKER_CHANGES.md` keeps every earlier line as written: the unit
+> only appends; the witnesses it adds: 7 `def test_` in module
+> `packages/spine/tests/test_landing_engine.py` (7 of the module's 174); it
+> leaves the stranger-source contract and the capability ledger as main has
+> them; it moves no sealed path. A MERGED STATE. This landing is main at its
+> base merged with `claude/banner-copies-endings-recut-8290` at `55c3778cc`: 4
+> files at the tip's blob, 0 clean merges carrying both sides' patches, and 1
+> resolved file: `exchange/CHECKER_CHANGES.md`, main's file whole, then the
+> unit's 15 lines over `dd62f6483` whole, no line dropped; a generated landing
+> note numbers the entry. THE MERGE, IN THE HAND'S WORDS. The register of
+> checker changes has its own row, a register append, which holds whichever
+> way the file merges, clean or through a conflict: the result is the other
+> side's register, whole, with the unit's added lines after it, unchanged, no
+> line dropped, and the landing note the merge generates numbers the entry;
+> any other shape refuses. A conflict in any other file refuses. THE DOORS. 4
+> carried door reports read it, of the 6 door reports the hand saved and this
+> manifest names as of this commit (a report written after this commit, such
+> as the CI door's review of this pull request, is not counted); of the
+> carried, 2 ending REFUSED and 2 ending SAFE;
+> `DOOR-BANNER-COPIES-ENDINGS-banner-8306.md`, not carried, ends REFUSED and
+> is not quoted; a held door report's ending is given only where it is
+> REFUSED, the one test made of its last line. Door 8284, its first read,
+> `DOOR-BANNER-COPIES-ENDINGS-ordinary-8284.md`, REFUSED: "**B1. The pairing
+> guard reads set membership, not the doors count's own quotation, so a banner
+> whose doors count respells a carried door report's ending passes `dry` under
+> HEAD's engine.**". Door 8285, its first read,
+> `DOOR-BANNER-COPIES-ENDINGS-bypass-8285.md`, REFUSED: "**B1. The pairing
+> guard reads a set where it means a position, so an unpaired quotation mark
+> passes when the ending is also quoted elsewhere, and the ending reaches the
+> banner altered with no refusal.**", "**B2. 'A control character' refuses,
+> say four of the unit's sentences; 31 of the 65 control characters do
+> not.**". The signing door's report, the basis's checker, and the final
+> maker's are carried in this commit under
+> `evidence/doors/banner-copies-endings-2026-11-14/` and
+> `evidence/makers/banner-copies-endings-2026-11-14/`; the records lane
+> carries 5 reports of the 8 other reports the hand saved and this manifest
+> names as of this commit in 1 pull request after this one (ruling 279), and
+> `M-BANNER-COPIES-ENDINGS-8280-report.md`,
+> `DOOR-BANNER-COPIES-ENDINGS-cure-8293.md` and
+> `DOOR-BANNER-COPIES-ENDINGS-banner-8306.md` are not carried. WHAT DOES NOT
+> CHANGE, IN THE HAND'S WORDS, THEN AS MEASURED. The guards the write runs
+> over the banner, the person-data guard, the at-sign test and the
+> account-name test, read it whole, the quoted last lines included. It moves
+> no sealed path, no migration, no stranger-source binding and no
+> capability-ledger row.
+
 > **⟢ 2026-11-14 · THE FICTIONAL CAMPUS NAMES ITS ACTIVE ROLE HOLDERS (F-3).**
 > WHAT IT IS, IN THE HAND'S WORDS. A tenant-scoped fictional campus role
 > registry and its single reader identify active operator seats holding
