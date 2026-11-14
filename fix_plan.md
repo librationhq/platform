@@ -16,6 +16,87 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-11-14 · A RECORDS PART OF THE LANDING ENGINE GETS A RUN STAMP THAT
+> ITS GATE BINDS AS IT BINDS A CODE RUN'S, SO A LANDED UNIT'S RECORDS PART
+> PASSES THE GATE (RECORDS-GATE-ROUTE).** WHAT IT IS, IN THE HAND'S WORDS. A
+> records part now reaches the gate. The `records` and `records --joint` calls
+> end, once the part is staged, by writing `RUN-STAMP.json` beside the part's
+> message: what it is a stamp of (the unit and the part, or the units of a
+> joint part in their order, with each manifest's digest and tip), the date,
+> the base the part was staged on, the message's digest and the tree the
+> landing script would commit. The hand then runs the gate with the options
+> that named the part, `gate --part K` or `gate --joint` with the same
+> manifests in the same order. The gate refuses a stamp of any other part, of
+> a code run, or of another list or order of units, binds the rest as it binds
+> a code run's stamp, and runs every step after the binding as for a code run:
+> the origin, the basis reading, the disclosure scan, the landing script with
+> its capture, the poll, and the closing reading of a landing's conditions,
+> which requires the signing door of every unit the part names. WHAT IT DOES
+> NOT DO, IN THE HAND'S WORDS. The bytes `records` stages for a part, and the
+> texts it writes, are generated as before; a code run's gate reads its stamp
+> as before, and a stamp written by an earlier engine, which names no kind, is
+> a code run's; of the modules of `tools/landing` it changes `__main__.py` and
+> `gate.py` alone, and the landing script, `checks.py`, `carry.py`,
+> `texts.py`, `write.py`, `delegate.py`, `evals/check_landing.py` and
+> `tools/door.py` are unchanged; no product code, migration, setting or
+> member-facing word moves, and no sealed path. THE CHECKER MOVES, IN THE
+> HAND'S WORDS. `packages/spine/tests/test_landing_engine.py` gains four tests
+> and three helper methods, and no test is removed or skipped; the register of
+> checker changes gains this unit's entry, whose number the engine writes when
+> the unit is merged; the catalogue map gains a row for a records part's gate,
+> and its gate row names the kind a code run's stamp carries. THE NUMBERS. The
+> branch `claude/records-gate-route-8282` at `73a5087fb` is 7 commits over
+> `4f1b81572`: 6 files, +428 −18. The register entry the branch heads "61
+> (provisional; the landing note numbers it) · 2026-11-14" lands as entry 62,
+> the next number in main's register at this base (ruling 286), after the
+> provisional entries main reads in landing order as 32 (HARDENER-1 #327), 33
+> (AC-10 #332), 34 (STAGING-1 #334), 35 (MB-1 #336), 36 (#339), 37
+> (LANDING-ENGINE #345), 38 (LIVING-LOOP-CLOCK #346), 39
+> (K1-NATIVE-REFUSAL #347), 40 (LANDING-FOLLOWUP-1 #348), 41
+> (EM-1-J6 #354), 42 (WEB-CURE #358), 43 (LANDING-FOLLOWUP-2 #359), 44
+> (FD1-RECUT #366), 45 (GS1-EM2 #368), 46 (LEDGER-FORM #369), 47
+> (WP0-RECUT #371), 48 (BARE-APPEAL-END #372), 49 (T3-TRAIL-LEDGER #373), 50
+> (PG-1-RECUT #374), 51 (RECORDS-PARTS #375), 52 (GO-LIVE-GATE-DOCS #377), 53
+> (PROOF-TENANT-CHECKPOINT #380), 54 (GATE-TO-CI-1 #381), 55
+> (SUITE-SPEED #383), 56 (GATE-POLL-UNION #387), 57
+> (ENGINE-ADMITS-CODEX #390), 58 (BARE-HELP-DANGER #391), 59 (RP-1 #392), 60
+> (F-B1 #393) and 61 (F-1 #400); it adds no migration, so 0135 (F-B1 #393)
+> stays main's last; the comment-stripped ENABLE ALWAYS anchor is 114 (main's,
+> unmoved) and the ENABLE ROW LEVEL SECURITY anchor 66, each measured over the
+> merged corpus by the tree's own stripper; of the 14 files
+> `tools/stranger_sources.json` binds, it touches none (ruling 123);
+> `exchange/CHECKER_CHANGES.md` keeps every earlier line as written: the unit
+> only appends; the witnesses it adds: 4 `def test_` in module
+> `packages/spine/tests/test_landing_engine.py` (4 of the module's 167); it
+> leaves the stranger-source contract and the capability ledger as main has
+> them; it moves no sealed path. A MERGED STATE. This landing is main at its
+> base merged with `claude/records-gate-route-8282` at `73a5087fb`: 5 files at
+> the tip's blob, 0 clean merges carrying both sides' patches, and 1 resolved
+> file: `exchange/CHECKER_CHANGES.md`, main's file whole, then the unit's 15
+> lines over `4f1b81572` whole, no line dropped; a generated landing note
+> numbers the entry. THE MERGE, IN THE HAND'S WORDS. The register of checker
+> changes has its own row, a register append, which holds whichever way the
+> file merges, clean or through a conflict: the result is the other side's
+> register, whole, with the unit's added lines after it, unchanged, no line
+> dropped, and the landing note the merge generates numbers the entry; any
+> other shape refuses. A conflict in any other file refuses. THE DOORS. 3
+> carried door reports read it, of the 4 door reports the hand saved and this
+> manifest names as of this commit (a report written after this commit, such
+> as the CI door's review of this pull request, is not counted); of the
+> carried, 3 ending SAFE; `DOOR-RECORDS-GATE-ROUTE-bypass-8292.md`, not
+> carried, ends REFUSED and is not quoted; a held door report's ending is
+> given only where it is REFUSED, the one test made of its last line. The
+> signing door's report, the basis's checker, and the final maker's are
+> carried in this commit under `evidence/doors/records-gate-route-2026-11-14/`
+> and `evidence/makers/records-gate-route-2026-11-14/`; the records lane
+> carries 3 reports of the 5 other reports the hand saved and this manifest
+> names as of this commit in 1 pull request after this one (ruling 279), and
+> `M-RECORDS-GATE-ROUTE-8282-report.md` and
+> `DOOR-RECORDS-GATE-ROUTE-bypass-8292.md` are not carried. WHAT DOES NOT
+> CHANGE, IN THE HAND'S WORDS, THEN AS MEASURED. Every check the gate makes of
+> a code run, and its order, the stamp's own check aside. It moves no sealed
+> path, no migration, no stranger-source binding and no capability-ledger row.
+
 > **⟢ 2026-11-14 · THE MEMBER PAGE HOLDS THE CAPABILITY FOR ITS
 > DEFLECTION-RENDER CALLBACK (F-1).** WHAT IT IS, IN THE HAND'S WORDS. Require
 > the submitting page's purpose-specific capability before the public
