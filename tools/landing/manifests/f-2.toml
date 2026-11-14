@@ -67,13 +67,16 @@ what = "entry numbered at landing"
 [records]
 door_tag = "F2"
 globs = ["exchange/session-2026-11-11-codex/*-F-2-*", "exchange/session-2026-11-11-codex/*-F2-*"]
-final_maker = { path = "exchange/session-2026-11-11-codex/M-F-2-landing-final-9001-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-11-11-codex/M-F-2-g1-final-9001-report.md", sha256 = "at-dry" }
 # The final maker is saved after this own manifest commit and pinned by the actual dry.
 # No signing_door exists yet; root adds only the actual PACKAGE signing save to its run copy.
 # Exact historical HAND saves follow below. All are historical records, not current signatures.
 # The two unknown-writer originals are external local originals, not recorded HAND saves.
 # Their exact source pins/dispositions are in REPORT-LANES.json; do not invent HAND paths or bylines.
-not_carried = []
+not_carried = [
+  { path = "exchange/session-2026-11-11-codex/M-F-2-g1-cure-9141-report.md", why = "The original save references an identifier-shaped review filename that triggers the publication scan; this is not an established finding of actual person data. It remains local." },
+  { path = "exchange/session-2026-11-11-codex/DOOR-F-2-g1-bypass-9135.md", why = "The original save references an identifier-shaped review filename that triggers the publication scan; this is not an established finding of actual person data. It remains local." },
+]
 
 [substance]
 what_it_is = '''
@@ -86,7 +89,7 @@ what_does_not_change = '''
 Keep page locks, fresh acknowledgement checks, freeze and primary guards, roster binding, bounded attempts and committed intent before wire. Preserve callback capabilities, incoming help and reply provenance, shared captured bootstrap, least-privilege hardening and the separate integrity probes.
 '''
 checker_moves = '''
-The witnesses retain deadline, acknowledgement, missed-beat readability, backup and manual-path behavior. The corrected provenance assertion states the actual fictional engineering choice and refuses the unsupported settlement claim. The discovery-wait apparatus requires genuine blocking, terminal threads, acknowledged locker completion and the actual stamp comparison. Existing assertions, failure histories and named source bindings remain joined to their reviewed inputs.
+The witnesses retain deadline, acknowledgement, missed-beat readability, backup and manual-path behavior. The corrected provenance assertion states the actual fictional engineering choice and refuses the unsupported settlement claim. The discovery-wait apparatus requires genuine blocking, terminal threads, acknowledged locker completion and the actual stamp comparison. Existing assertions, failure histories and named source bindings remain joined to their reviewed inputs. The original flagged accountability comment is restored verbatim, with the manual form explanation kept separate. Rendered words, behavior, assertions and tests are unchanged. The earlier package signature did not identify the flagged-comment deletion; it and the actual records refusal remain immutable history.
 '''
 merge_note = '''
 Preserve the complete incoming checker register and every distinct unit continuation without rewriting earlier refusals or attribution. Regenerate the architecture map and preserve the disjoint replay contract. Resolve any new undeclared source conflict before landing.
@@ -312,3 +315,23 @@ sha256 = "a999231e7692e1c58b20b4785be9c285ee3fab7e11471e9fd691038bd5dff713"
 [[records.lane]]
 path = "exchange/session-2026-11-11-codex/DOOR-F-2-f1-main-final-bypass-9135.md"
 sha256 = "1ed4724b65c2b1d2b9bedb895df1f9f9ea648fdcb4c26e3fbf63aa9bdf08e178"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-2-landing-final-9001-report.md"
+sha256 = "d2b9547aba9e49b9a73d24f4f16a0dbb65352005daac123e82343c19127d3308"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F2-banner-9107.md"
+sha256 = "bc21cb5a3c77326b281f355103b522e7fabe2a6e120bea395f0560f04e1ec8c9"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/M-F-2-g1-cure-v2-9141-report.md"
+sha256 = "f7af53b0b4b70a5425283f8b98f7ca2cf29ed3c1897f35c5c5a8f90fc2170722"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-2-g1-ordinary-9107.md"
+sha256 = "0a46217a8273fb240e3563efe2a346c4926f39bd1551319ec5788b1a085e7428"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-2-g1-bypass-v2-9135.md"
+sha256 = "b645949dead88388eee1625bbb7452faa956804bf5f2a916b9fe7b82cee23b3e"
