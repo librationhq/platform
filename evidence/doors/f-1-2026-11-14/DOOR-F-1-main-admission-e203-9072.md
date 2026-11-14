@@ -1,0 +1,41 @@
+*Saved verbatim from the report of door 9072 on F-1; nothing below this line is added or removed.*
+
+# Current-main landing admission — independent9072
+
+**Genuine Codex engine admission remains unavailable at main e203fb2da6dcbd7d86d7c4df35c26ad2fd1d8ae8. No engine verb or landing action was run or authorized here.** GitHub API and the sole admitted scan clone agree. Observation window2026-11-13T00:25:39–00:26:55Z; latest API reread returned the same SHA. Commit timestamp00:07:36Z, PR#389 RULINGS-RECORD-A59, parent f12f9f05b9a7434fd88d871be35e5e61111ab777 (#387). This is a dated observation, not a promise main stays still.
+
+Source: [GitHub commit](https://github.com/librationhq/platform/commit/e203fb2da6dcbd7d86d7c4df35c26ad2fd1d8ae8). Only own scan-9007-current-main was fetched, using `git -c maintenance.auto=false -c gc.auto=0 fetch --no-auto-maintenance --no-write-fetch-head --no-tags --no-prune origin refs/heads/main:refs/remotes/origin/main`. No checkout/ref other than the expressly admitted origin/main refresh, no tests/imports/resources/engine/PR/publication/cleanup or foreign checkout/Claude contact. Initial restricted-network calls failed DNS/API connection; admitted network retry succeeded. The clone remains available with origin/main at e203; working checkout was not changed. All subsequent Git source reads used immutable e203 and --no-optional-locks.
+
+Read current-main AGENTS whole, exact engine manifest whole/relevant trailer and scan branches, addendum whole (SHA **b46f7c9e4e6345f2100b3c68097a259749c80f034eac1a36cc732c0a843e9ab4**), relevant entry/actual A61–A64 clauses and complete newly landed ruling files. Reused unchanged routed source basis; no INITIATE restart or vault/foreign-store search. Requested Sol/high; serving identity unknown. Applied continuity-handoff's read-only resume boundary; source availability is neither execution permission nor acceptance.
+
+## Four-part source/evidence check
+
+| Addendum §1/9/10 criterion on main | Exact actual result |
+|---|---|
+| [basis].session admits genuine `codex://…` and refuses other shapes | **Fails.** tools/landing/manifest.py:21 defines only `^https://claude\.ai/code/session_[A-Za-z0-9_]+$`;129–130 refuses anything outside it. Whole source SHA **e73dbcbd6d468f24b1cebf503b5ed947d2eb6bd81ea77b3b8020c4eb6a996b52**. co_author also requires a versioned model-name shape. No parser execution is needed to establish this literal restriction. |
+| Codex manifest emits Codex-Session and Codex's own coauthor | **Fails.** tools/landing/texts.py:347–350 unconditionally emits `Claude-Session:` and picks the first address from _COMMIT_TRAILER; there is no Codex branch. Whole source SHA **aa1cbe38cb80b0f8ff792e1eb3d6f6074465880c64f5b4439dc5b797dcb7fc40**. |
+| Fictional-register trailer pin admits Codex's own no-reply address | **Fails.** packages/spine/tests/test_fictional_register.py:221 has only `{("evidence/", b"noreply@anthropic.com")}`. Whole source SHA **4393a6e723a4b52a5a496c34bda4dc34253847d3c5a23e0db7f1b908393ddfbb**. No Codex/OpenAI row. |
+| ENGINE-ADMITS-CODEX landing in main and two own door records ending SAFE | **Not present.** Main log has no matching engine-unit landing; recursive tracked-path inventory has no engine-admits-codex evidence folder/report. Content mentions in other units' maker histories and a current unrelated rulings door are not this engine's two signatures. There are therefore no such two reports on main to read/sign; unlanded branch work is not borrowed as proof. |
+
+No criterion is inferred from a board line, report title, prior Codex trailers or the new founder-rulings landing. A genuine Codex session cannot currently satisfy this parser/trailer path. Never replace its identity with Claude or borrow Anthropic attribution. A64/374 removes root-imposed build restrictions; it does not make these unchanged functions emit truthful Codex attribution. The present task grants only read-only refresh; it does not select an alternative landing route, authorize engine changes, or dispense with the whole applicable landing procedure.
+
+## Exact new-main delta and authority
+
+f12→e203 is13 paths,1796 added lines/zero deleted: six new ruling/dialog/ruled-text files, T3 trail append, one own rulings manifest, own maker/door plus two README records, fix_plan and HANDOFF_LOG appends. **No AGENTS, engine parser/trailer/scan rule, production/test/web/dependency/migration/workflow bytes changed.** Main still ends at0134; no provisional number is reserved. The current #389 door is for RULINGS-RECORD-A59, not ENGINE-ADMITS-CODEX. Its title does not itself establish any new authority.
+
+A61–A63 are preserved in their actual admitted clauses: A61's scope/ordinary integration mandate, A62's distinction between usage-available clocks and elapsed ages plus product order, A63's replacement of A61.4 phase1 with Codex landing its own units. The later A64 remains operative over root-imposed limits/holds/order; no retired counts or clocks are reimposed here. Newly landed373 is the founder's own-start landing message,374 his unbounded build-owner message,375 his consolidation/buildout split. Main369's earlier phase wording must be read with later373/374, not used to reinstate phase1 or neighbour caps. Source truth, independent acceptance, scans, declared basis, truthful identity, governed/real-use boundaries and the current explicit task restrictions remain distinct.
+
+## Newly landed373–379: exact readable texts and bounded applicability
+
+Saved **verbatim admitted-main extracts**, without reconstruction:
+
+- [RULINGS-373-375-e203.md](RULINGS-373-375-e203.md), SHA **9641f0768cf6380b15bf4a3933994c61ec275ca2080f2b860684bd64a5dcdc15**. Exactly exchange/RULINGS_2026-11-11.md:136–158; extract line1 corresponds to main136.373 heading136/message141;374 heading144/message149;375 heading152/message157.
+- [RULINGS-376-379-e203.md](RULINGS-376-379-e203.md), SHA **22e849cac320a0e5a3f00bdb944fc1a643c8a6e0d086632a5d3b632a9e39139d**. Whole exchange/RULINGS_2026-11-12.md:1–52 with unchanged line numbers.376 pause/CONTINUE at5–17,377 full-throttle/drain question19–25,378 full claim-order choice27–38,379 full distress-at-cap choice40–52. Full source pointers name DIALOG_2026-11-12.md:7–23 and25–45 respectively; root should read those exact shown-option sections before applying a new product interpretation.
+
+378 chooses distress precedence over overdue ordinary queue turns while distress waits; it explicitly retains ordinary share against ordinary floods and admits distress-flood delay.379 chooses one coalesced on-call queue-distress count page each30-second beat, keeps card filing at the limit, always starts the queue worker and corrects 'held and paged at once' words. These are **observed new product choices**, not proof existing code implements them; #389 changes no implementation/tests/deploy code.
+
+F1's reviewed HMAC/callback/store boundary and its exact ba-union runtime do not gain or lose token semantics from these docs-only bytes. Its saved source/evidence SAFE remains exact to that named tree; it is not acceptance of current-main reconciliation or of new378/379 behavior. In particular existing green SMS/cap/drain tests cannot be described as proof of the new coalesced queue-page/always-running-worker promise, and historical member words must not be claimed newly approved/corrected through this landing.
+
+F2's reviewed paging/escalation source still consumes exactly the previously bound code/corpus, so a docs-only delta does not manufacture fresh runtime input drift or require an unrelated blanket rerun. But378's queue ordering and379's additional queue-distress page source/deploy/wording semantics are separate applicability matters before claiming comprehensive distress acceptance on current main. Nothing here proves a queued-item page enters F2's ordinary page→ack→escalation journey or satisfies its novel coalescing/no-extra-card behavior. Root must reconcile the actual choice with the claimed product scope and any future composition; do not silently mark it implemented, waive it because old tests pass, or expand the present review into an unapproved cure. No final new-main product acceptance is issued here.
+
+Signed: independent checker9072,2026-11-13. **ENGINE ADMISSION STILL REFUSES GENUINE CODEX; NO ENGINE ACTION RELEASED.**

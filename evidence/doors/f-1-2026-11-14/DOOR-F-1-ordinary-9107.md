@@ -1,0 +1,87 @@
+*Saved verbatim from the report of door 9107 on F-1; nothing below this line is added or removed.*
+
+# F1 — fresh independent ordinary final reading
+
+**SAFE for the exact committed source, final accountable maker report and bounded fictional evidence identified below.** No supported material behavior/security defect or false acceptance claim remains within this charge. This is the independent ordinary unit door, including the explicit ordinary ruling123 source signatures. It does not issue the separate bypass door, current-main integration acceptance, READY, CI/fullgate, push, main landing or real-use authority.
+
+Checker9107 authored none of this unit's product, tests, runners, maker/provenance records or earlier reports. I have no previous authorship in this task. Requested delegate Sol/high; serving model identity is unexposed. I performed read-only source/offline-evidence review, with writes confined to `units/9000/final-review-9107/`. My own stdlib audit reads files/AST and immutable Git objects; it executes no project imports, tests, generator, DB/browser/resource command or cleanup. Git reads use `--no-optional-locks`. I neither launched nor interfered with root's runtime.
+
+## Exact subject and independence correction
+
+- Accountable maker: whole `units/9000/integration-dependency-v1/MAKER-FINAL.md`, SHA256 **`93f2470f8df82f29c223db46de60d258630f2404d1a4997d6cefde36951d9cca`**,18613 bytes. I read the original packet, its provenance and complete clarification, including the delivery/independence append. Preserved c96d1014 and earlier versions remain historical.
+- Owned clone/branch: `platform-f-9000-integration`, `codex/f-9000-deflection-capability`; actual commit **`9431cc81e4fcbc27c1a2cbe2da6a8814b6767965`**, tree **`1a2cb5309c85071dfb5d64d64c2c341ae26459cc`**; parents **`c5009668e5e020c4ad46a05f27c3b8a60f947fb6`** and **`ba43394a4a63f9331cbb3c36ef23b7b0de0ace7b`**.
+- Frozen run binding SHA256 **`c8719e79a681c7ab2885d582f0e8d2c3f01592032d3618c0b7a1562a901cda25`**; complete2208-path manifest **`7d7430d7a696cf9ae862a1b400276453d3d2e51bc0244599043d06cf13756dd9`**; stage0 export **`2559110b676162852fc0ab60fe05063a78aadc69d10d9e0d8684756460bf58dd`**. This is a semantic stage export, not a physical-index digest.
+
+I independently rehashed every live tracked file, checked all regular/executable modes, exact stage bytes, complete stage/tree inventory, both parents, clean tracked/untracked state and immutable tree identity. All2208 match. All14 F1 feature paths equal c5009668. The committed object has truthful Codex authorship/session; no donor ancestry is invented. The earlier FROZEN/maker text names the actual precommit HEAD/MERGE_HEAD under which the tests ran; the dated append correctly updates that historical state to9431 without rewriting it. This ba-based commit is not e203/current-main integration.
+
+Root's finding that9072 prepared an earlier external witness runner is material to reviewer independence. His prior source/runtime readings remain useful claims, but I do **not** adopt his final ordinary SAFE as the required independent door. I independently read the substantive capability/test/record changes, complete changed bound files and actual final evidence described here. Maker93f247 correctly withdraws that role while preserving the original reports. Existing bypass9071 `FINAL-BYPASS.md` SHA **`91db94b8b69e9846511399156939f43a7e7af3cd1f283299bfcefb58916b2edc`** was read whole; its c96 maker subject and ruling123 NO/64(b) charge stay distinct. Root must obtain its applicability to the clarified final packet separately; I do not sign on9071's behalf.
+
+Authority/navigation read: CURRENT, AGENTS/START_HERE/Codex adapter and routed governing doctrine, original entry Authority and F1 acceptance, whole current addendum, applicable64/89/123/235. Entry SHA **c7395c2dd016586f84a39f6bcf3b95d7c859df782d6b46d16f2b04f594cee151**; addendum SHA **b46f7c9e4e6345f2100b3c68097a259749c80f034eac1a36cc732c0a843e9ab4**. The read AGENTS equals the immutable e203 copy. A64 withdraws neighbor-imposed limits; it does not manufacture engine support, acceptance or reserved-act permission.
+
+## Independent ordinary source judgment
+
+The public callback preserves its method/path and adds no public route. Its optional body model forbids extras, bounds the render credential and suppresses its representation. A dedicated render-purpose HMAC, using canonical receipt encoding and constant-time MAC comparison, binds the configured tenant and requested report before `_conn`, including retries. Initial admitted web intake alone mints that purpose token, including a calm report whose later contest can engage the overlay. Queued and contest/status replies do not mint or disclose it. A saved-report mint failure returns guidance with the seal closed. Status receipt, wrong report/tenant/domain, tamper, alternate header/query credentials and bodyless retry do not restore ID-holder authority.
+
+The complete affected callback/private-seal/intake/receipt-contest seams and token framing were read. The private seal still tenant-filters the requested report joined to its card, requires member_web and a live overlay, locks the card, deduplicates the seal and couples staging with the overlay CAS in one transaction. The server-rendered emergency-contest path first proves the receipt, files the admitted contest, checks fictional status and nonqueued emergency outcome, then calls that private operation. It remains the specifically admitted contest act; it is not a second open public callback.
+
+I read the whole current ReportPage and capability module, callback adaptations and their enclosing assertions. React keeps render authority in component state/callback JSON, outside receipt links, storage/cookies and contest bodies. Help renders without a token or queued report ID. Successful confirmation requires sealed=true and boolean dedup acknowledgment; failures leave help and the supported retry state, each attempt bounds headers/body, and departed state updates are suppressed. It does not claim an already-issued request was cancelled by unmount. The synthetic fixture capabilities are confined to tests and deliberately reach the prior SQL/channel checks; the foreign-report fixture signs for the current tenant to reach the DB tenant guard. The seven real-intake capability methods provide independent authority/nonmutation negatives, not just synthetic happy paths. Existing assertions were retained in the altered API/channel/governed/race/overlay/SMS/J1/web tests.
+
+Whole incoming stale-approval J3 and interrupted-session J4 sources were read. Their actual selected methods remain distinct from donor maintainer-recovers. J4 starts the production worker, restarts its own database, verifies the later beat/export and normal worker exit, and invokes the published verifier with CA/head pinned. Successful child output is consumed/asserted by the ordinary parent, not separately retained in the final raw stream; I infer no stronger independent child transcript.
+
+The15 adopted shared-foundation paths exactly equal accepted9007 commit **cfcd51029a095c00c33707de0d1a54bb4e1a2fbf**, with original134 SQL and its separate provisional135. I read donor's final ordinary and bypass records whole and checked exact consumed applicability rather than borrowing their verdict for F1. Actual139-input apply manifest **80f8d209d7c93f1226c55c0077997b3f6621f9bbbf801b2801fdd55e8efc9040** matches all139 F1 bytes; both actual donor run135-SQL maps also match. An older preparation manifest with an older135 hash is not this carry basis.
+
+Whole helper/bootstrap/canonical SQL, installed135 and consumer/witness deltas retain immutable capture, original45/0046/0047 identity, actual executor/origin/owner/callback/ledger exclusions, checked-versus-committed distinction, pending identity/current-state rechecks and unchanged bounds.135 is a forward hardener correction, with no new privilege or trigger-disable/reentrancy escape. Release pending-prefix/lock checks, restore comparison's three pinned CHECK regroupings, ACK ownership and finite stranger timeout assertions retain their documented narrow scopes. Donor accepted consumer evidence applies only through its exact consumed inputs/corpus/environment; no fresh F1 apply/restore/platform run is claimed.
+
+## Explicit ordinary ruling123 signature and record provenance
+
+I **ordinary-sign the complete reviewed changed bound files**, not just their diffs:
+
+| Bound source | Reviewed SHA256 |
+|---|---|
+| `packages/spine/tests/db_util.py` | **43a07e07b153de939a3c337f1c2445f8a8bc15512a37db5d05bf65b189ec9ace** |
+| `packages/spine/tests/test_journey_1_member_reports.py` | **8940157bc0309193adea107eb82c76922784b5c09d2c84c5d1a0936007925fd4** |
+| Whole `tools/stranger_sources.json` | **f364190274e25f529badc9908cd434a2cbbef22ef8a060cc02d6fa0b9e0292c4** |
+
+J1's three callback adaptations add their own real intake token and retain every original assertion. Independent byte substitution reconstructs the actual whole contract from old6fdd using only helperb6bc→43a07 and J1e798→894015. The other12 digests, six required IDs/order, coverage, reviewed_base and every remaining byte remain. The unchanged guard still refuses missing/extra coverage, wrong selection and any changed source; this is a named-file contract, not a recursive environment attestation.
+
+Actual before-move J1 Refused packet **7a10942d4f56c322e94db7ec2d5ef574494241b1dc6c133ed8d3464b33e7d668** and later helper Refused packet **5ed84f36402f332448dfff396aa5e120563dfc57d644af194fde0f7186093cd9** were read with all four raw logs and independently hash-checked. Both versions exit1 and name the intended changed file. The helper invocation short-circuits there; it is not another J1 refusal or a failed full replay.
+
+Whole substantive own checker appendix was read against source/history. Its726522-byte prefix hashes7f9b4b43… and is preserved; its exact7099-byte suffix hashes **ccfc9f80f0138f5ebec866d9b12ace2a381ca7af7443cbe669103e6c76bc68c8**; complete register3239473e… matches. Maker9093's application/provenance distinguishes original F1 makers, donor makers and root integration. The original appendix's9072 report name remains historical, expressly qualified by the final maker independence correction; it is not my signature or a reason to count9072 as independent. Generated map patch adds only dependency file/count/135 inventory; actual archmap13 both versions tests that result. No later-signature hash cycle or fabricated acceptance is embedded in source.
+
+The coordinated independently reviewed forward-correction route keeps changed bound files/digests and consumers together, preserves capability/private guards and append-only SQL/ledger/receipts/history, and uses a new forward migration for a data/schema cure. Deleting135 or blindly restoring a historical helper/hash is not database recovery. Removing the capability reopens the disclosed defect. No reversal was executed.
+
+## Actual final evidence and closure
+
+My offline audit read the complete saved raw streams, all result/postflight objects and JSON-bearing diagnostics structurally, including each268-target bootstrap array. All raw/result hashes match original closure bindings; all source/index pre/post bindings match the frozen source. Exact test IDs are unique, correspond to actual source methods, match the complete static method census in each selected module, and have no skips/errors/failures. The312 API+remaining sets are disjoint and their359-ID union exactly equals314's359-ID set.
+
+| Actual ordinary invocation | Outcome | Raw SHA256 |
+|---|---|---|
+|312 API|23 PASS,371.272s, child0|4952e7dd95e2ad41bb94f24a44fa9ea7bf40be34d40e735d84f351e3b82e37a5|
+|312 remaining14 modules|336 PASS,2331.250s, child0|a28411c976514ef4646d051abcd4ac981a91c7d0df38c6151cedda307f6627f3|
+|314 complete15 modules|359 PASS,1807.791s, child0|647fd5e341d54814534b80d0fe86738357e8c35c7d841fc8881312c91c138169|
+|312 complete migration module|10 PASS,1.623s, child0|356f7fd3c1bfd236575b5eb0847685d71a9e57cdc1ea05b0e0f6a41689fa63b8|
+|314 complete migration module|10 PASS,1.554s, child0|b89d893802691f414b73187cf9b135bcaff1f64ad36fe4ee3fb92eb78b2410ba|
+
+The15-module split is API23+channel12+governed91+races57+J1(1)+overlay44+SMS23+wiregate4+capability7+appeals42+memberdoor6+J3(1)+J4(1)+stranger34+archmap13=359. Re-derived main route/handler-naming coverage is included. With the separately fresh complete migration10, the union is **369 per interpreter**, three312 invocations and two314 invocations. There is no369-case single invocation. Donor's older31222-method aggregate stays RED; fresh20 directly discharge F1's migration-module clause.
+
+The three core invocations each contain exactly one checked-not-committed268-target/40-relation/268-distinct-OID notice, all original states O, and one separate matching committed268 receipt. Its artifact/mode/origin/actor/identity and original45 digest are checked independently. The notice itself has no after-state field and never proves COMMIT. Warm reuse explicitly claims no new cold bridge. All28 saved channel-refusal observations and two concurrent-SMS records preserve before=after and intended409 statuses. Other actual catalogue/producer/progress JSON records were parsed too.
+
+I read the individual/group drivers, their exact adaptations, migration drivers and314-only delta. Standard unittest selects complete modules; no product monkeypatch, private selector, changed assertion/internal bound or retry converts a failure. Fixed5400s/120s outer incomplete ceilings remain distinct from internal bounds.314-only migration driver changes only output folder/version list.
+
+Core root closures **534dd183…**, **ddd53f5b…**, **1921e6bd…** bind the exact raw/results and observe known wrapper/test PIDs absent, allocated names/ports absent and respectively13/14/9 sampled descendants closed.314's actual worker45583 is included. The saved exact-ID Docker observation4305559d… supports the corrected lower-case absence-message check; that root metadata correction did not rerun or alter product assertions.
+
+**312 migration qualification remains:** original result **839b89335ffbda19671907782072511e4688c9756926f655d003c0a0c9082a55** stays INCOMPLETE/wrapper1 after child0, ten passes and equal source. The source places the remaining assertion at the pgrep group metadata check. Original probe stdout/stderr were not retained. Separate SANDBOX-PROBE reproduces pgrep3/sysmond unavailable; it supports that explanation without recreating the original output. Admitted root closure **4cec963d5200edb1c7c3781c198c4c21936e6776f03d35becc836f668aba8f0a** separately observes wrapper97895/child97983/exact group absent. That closes the known-process gap without relabeling wrapper1 or rerunning tests.314 migration resultadfa4e93… is PASS, with separate wrapper2647/child2778/group closure **7c748b862ddd0e34f93e0ed60ce6671791e1c1c974d2bd5106b94cfa0cbd8428**. These observations are bounded known-resource closure, not a universal transient process/volume census.
+
+Reproducible independent details are in `OFFLINE-AUDIT.json` SHA **b027776ea81b1c8589d7da0a0030ce7718a740d402c2a2517caeb2d6df8c8d4b**, `APPLICABILITY.json` and the adjacent stdlib audit source. They document offline checks, not a new product runtime.
+
+## Disclosed limits and remaining delivery
+
+Historical124 targeted web/build logs and the saved Chrome Guest page→API→store witness remain bounded carries: exact relevant API/ReportPage/web test bytes match their original source, one report/seal/contact-attempt is recorded, and the later bodyless404 leaves store unchanged. Shared135 alters no report/receipt/callback shape, and fresh route/journey checks exercise the integrated fixture. No fresh frozen-union browser traversal, human perception, screen-reader/reflow, real carrier, identity or ACK is inferred. Earlier governed-test main changes are covered by current fresh Python evidence, not falsely called identical to the original browser-era test file.
+
+Original status-receipt/foreign-fixture REDs and the old negative capability run remain history. Current race passes do not establish causes of C-W21a/312, C-W7/314 or controlled C-W17/312 failures, cure suite reliability or waive recurrence. Bearer/no-expiry/receipt-key rotation/process fallback, per-card second-engagement sealing and receiptless confirmation/retry limitations remain explicit. Donor's finite same-cluster logical restore/backlog does not establish universal capacity, hostile-owner concurrent-DDL protection, physical/PITR/cross-cluster recovery or the complete platform examination.
+
+No final push/scans/readback/heldREADY/main delivery is claimed by this sign. The committed source exists; ordinary independent acceptance is supplied here. Root still owns bypass applicability, disclosure scans, normal branch push/readback and truthful heldREADY preservation. Later current-main/corpus/rekey changes require reconciliation and appropriate applicability. Independent main-e203 admission reportbba6ad38… is a dated source observation that genuine Codex attribution still cannot pass the engine; no engine verb, manifest, alternate attribution, PR/merge/deployment or reserved member-word/real-use act follows from this verdict. Work is delivered only in main.
+
+Signed: **checker9107**, fresh independent ordinary F1 source/evidence reader,2026-11-13 UTC, exact maker93f2470f… / commit9431cc81… / tree1a2cb530… above.
+
+SAFE
