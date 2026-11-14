@@ -16,6 +16,161 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-11-15 · THE F2 EVIDENCE NAMES IDENTIFY A TEST GROUP AND A SOURCE
+> REVISION (F-2).** WHAT IT IS, IN THE HAND'S WORDS. Correct historical
+> evidence locators so a race test group and a source revision are described
+> truthfully. Preserve the exact saved report bytes and headers while
+> replacing the ambiguous live names. WHAT IT DOES NOT DO, IN THE HAND'S
+> WORDS. This correction does not implement paging behavior, change member
+> words, alter assertions or repeat a product acceptance claim. It does not
+> manufacture an additional historical review or turn a withheld judgment into
+> approval. THE CHECKER MOVES, IN THE HAND'S WORDS. Compare each live locator
+> change with its immutable original, saved hash, author and position in the
+> historical lane. Verify exact original custody and truthful code-basis
+> exclusions. A fresh package and actual signature concern this correction
+> alone; no old signature is reused. THE NUMBERS. The branch
+> `codex/f-9001-record-name-correction` at `1bed91739` is 2 commits over
+> `f11c73332`: 1 file, +356 −0. It adds no migration, so 0138 (F-3 #405) stays
+> main's last; the comment-stripped ENABLE ALWAYS anchor is 116 (main's,
+> unmoved) and the ENABLE ROW LEVEL SECURITY anchor 69, each measured over the
+> merged corpus by the tree's own stripper; of the 14 files
+> `tools/stranger_sources.json` binds, it touches none (ruling 123); it adds
+> no test definition; it leaves the stranger-source contract and the
+> capability ledger as main has them; it moves no sealed path. A MERGED STATE.
+> This landing is main at its base merged with
+> `codex/f-9001-record-name-correction` at `1bed91739`: 1 file at the tip's
+> blob, 0 clean merges carrying both sides' patches, and 0 resolved files. THE
+> MERGE, IN THE HAND'S WORDS. Add an own metadata manifest from the actually
+> admitted source using the normal merge route. Do not replay the earlier
+> product merge or hand-edit generated evidence bindings. Resolve any actual
+> undeclared conflict before landing. THE DOORS. 50 carried door reports read
+> it, of the 52 door reports the hand saved and this manifest names as of this
+> commit (a report written after this commit, such as the CI door's review of
+> this pull request, is not counted); of the carried, 1 ending "**Independent
+> ordinary9107: actual template17 both supported, with312 outer-exit and both
+> replacement/volume scope limits preserved.**", 1 ending "**Independent
+> ordinary9107: bounded current-W4 evidence applicability recommended as
+> specified above; no blanket new-source pass or final unit acceptance.**", 1
+> ending "**Ordinary9107 bounded verdict: current R57 both-interpreter actual
+> evidence and the specific meaningful W4 negative are supported, with the
+> disclosed limits above. Final F2 acceptance withheld.**", 1 ending "ACTUAL
+> A169 BOTH/KNOWN CLOSURE VERIFIED — FINAL ACCEPTANCE WITHHELD", 1
+> ending "ACTUAL COMPLETE136 APPLY/CAPTURE WITNESS VERIFIED — FINAL ACCEPTANCE
+> WITHHELD", 1 ending "ACTUAL POSITIVE EVIDENCE VERIFIED WITH DISCLOSED
+> PROTOCOL GAP — FINAL ACCEPTANCE WITHHELD", 1 ending "ACTUAL314 COMPLETE136
+> APPLY/WITNESS VERIFIED — FINAL ACCEPTANCE WITHHELD", 1 ending "Disposition:
+> adoptable actual PASS for this exact F2 pure312/17 obligation only; R123 not
+> triggered by this evidence reading, with the earlier finite R64(b) source
+> disposition unchanged. F2 pure314, expiry pure312/314 and F2 assignment5 on
+> both interpreters remain separate obligations with no credit here. Root
+> defers further launches to the landing gate. No whole-unit SAFE/READY,
+> current-main integration, PACKAGE or landing claim follows.", 1 ending "No
+> tests/imports/project guards/Git/probes/resources/product/metadata edits or
+> protected43-body reads/hashes. Only this external report was written. Signed
+> checker9107: exact applied-source readback clear, no final unit/landing
+> verdict.", 1 ending "Non-maker checker9111; requested Sol/high, serving
+> identity/effort unobservable. No
+> imports/tests/runtime/resources/network/profile/Git/source edits or checks
+> rerun; only this report written. Accounting8 outside main /4 historically
+> reviewed /0 own merges,0 landed-record debt; usage-available hours unknown.
+> Signed2026-11-13 UTC. **APPLIED SOURCE READBACK CLEAR; ACTUAL CURE/FINAL
+> UNIT WITHHELD.**", 1 ending "Only this bounded triage report was written. No
+> tests, engine/target import or execution, Git/network/resource/process
+> action, source/index/ref/HAND/manifest mutation, or closed44 body read/hash
+> occurred. Allowed reports, admitted engine source and existing
+> record/manifest metadata were read. Exact proposed correction and actual
+> generated output still require their own concrete ordinary judgment; this
+> triage supplies no future SAFE signature.", 1 ending "Only this external
+> report written; no tests/imports/guards/engine/Git/resource probes/source
+> edits/protected-body access performed.", 1 ending "Only this own external
+> report written; no tests/imports, generator/guard/engine, Git
+> commands/mutation, network, resource probe, source/index/HAND/manifest edit
+> or excluded44-body access. Awaiting the exact external maker candidate.", 1
+> ending "Only this own report written. No target/protected source body,
+> project import, test/guard/generator, Git/network/resource/process/browser
+> operation, source/index/ref/report mutation or foreign contact. Saved
+> artifact hashes/maps were parsed; no protected43 body was opened/hashed.
+> Source-unit finalization is the concrete next step; no new unit or
+> acceptance floor is proposed.", 1 ending "Only this report was written. No
+> tests, engine/target imports or execution, Git/network/resource/process
+> operations, source/index/ref/HAND/manifest changes, or excluded44 body
+> reads/hashes occurred.", 1 ending "Operational age snapshot: root supplied
+> seven units outside main and three reviewed; oldest start
+> `2026-11-11T13:08:20.113381Z`, oldest review `2026-11-11T19:40:02Z`. At this
+> report time the actual elapsed ages are **0d 22h 6m 1s** from start and
+> **0d 15h 34m 19s** from review. They are wall-clock elapsed ages, not
+> usage-available hours; I did not refresh the unit inventory. No new product
+> unit was opened. Next action belongs to the build owner: settle the 3.14
+> result and applicable integration evidence, then request this checker to
+> reread the exact final candidate if the needed conditions hold. Static
+> review stops here.", 23 ending SAFE, 1 ending "SAFE for this exact applied
+> record composition and finite evidence carry, with the above scope and
+> retained limits. No supported blocking discrepancy found.", 1
+> ending "SHA-256 at clean HEAD `bcc7c1c`: `page_delivery.py`
+> `e5ff601af7a313bdd4a4d6fa11f93ceaddfec504ca9253dbb33153c6e07773e8`;
+> `test_page_delivery.py`
+> `ebcba600e4384669014e200e51d00ccd1e94f087abc637db8a334433f04c32fc`;
+> `Dispatch.tsx`
+> `ca0670f736dad62fcf220dadae25a6cc92b942a0a206cef5c63cbddd0dd8aa36`;
+> `oncall_roster.py`
+> `c7c674c5e3e1be10c15b99f9c345d7c63ef65ca901173e2e6ddc24b984d9041f`;
+> `dispatch_read.py`
+> `19b783f336e407d563887014993beaf3053e2a89b68ef4774a12c61a9575d571`;
+> migration `0135...sql`
+> `c630e7c5effe3ab9a2ee2a10001b308bb47dff4dac1ffb535ba16de0cc5b8ff0`. `git
+> diff --check b925f64..HEAD` returned 0; the working tree was clean on this
+> read.", 1 ending "Signed checker9111 — actual PASS, bounded five per
+> interpreter.", 1 ending "Signed checker9111,2026-11-13 UTC.", 1
+> ending "Signed checker9111. Seven-module/conditional-carry preparation
+> supported; actual candidate/profile/runtime acceptance not yet issued.", 1
+> ending "Signed independent reader9111. Final three saves verified complete;
+> finite historical archival dispositions remain as classified above.", 1
+> ending "Signed: **independent checker9072**, 2026-11-12 UTC.", 1
+> ending "Signed: **independent ordinary checker9072**, exact final
+> frozen-source applicability only, 2026-11-12 UTC.", 1 ending "Supporting
+> separate312 evidenceeb1c2a17… covers the same21 IDs/source/freeze with
+> ordinary146.039s, child/driver/root-tool0 and known closure, retaining its
+> own six gaps. The two censuses match exactly. Together they support these21
+> complete ordinary cases on both interpreters in separate executions, not
+> one42-case run, a full-platform oracle or credit for another integration. No
+> material raw/census/result discrepancy was found; the telemetry and
+> protected-route limitations remain explicit.123 supplies no new binding
+> permission;235/64(b) review of later guard/instrument changes remains
+> required. Browser privacy, W4/other duties, final records/gates,
+> canon/wording/T3/real-use/protected/landing holds remain. Accounting8
+> outside main /4 historically reviewed /0 own merges; usage-available hours
+> unknown. Signed checker9111,2026-11-13UTC.", 1 ending "The new freezes can
+> supply exact inputs for separately reviewed affected profiles under existing
+> root admission. They grant no automatic release, affected PASS, new
+> revalidation floor or reuse of old results as new-source execution. Existing
+> F2/expiry historical evidence limits, protected-content/metadata
+> distinction, final independent/current-main/landing and real-use obligations
+> remain separate." and 1 ending "This is one successful fictional emergency
+> supplement with specific detector controls. It proves neither every
+> browser-memory/cache surface, arbitrary shadow/frame contents, human
+> accessibility, real use, universal resource cleanup nor optional
+> malformed-frame/cleanup-fault runtime controls. Those optional controls
+> remain UNRUN; their source discrimination is not execution evidence. Old v5
+> INCOMPLETE, old startup failures and v4 refusal remain; this run establishes
+> no causal diagnosis or guaranteed startup duration. Overall final
+> independent doors, canon/provenance and protected
+> engine/member-word/T3/real-use/current-main/commit/push/landing holds remain
+> governed separately. **Joined bounded actual outcome supported; no final
+> unit SAFE/READY.**"; a held door report's ending is given only where it is
+> REFUSED, the one test made of its last line. The signing door's report, the
+> basis's checker, and the final maker's are carried in this commit under
+> `evidence/doors/f-2-2026-11-15/` and `evidence/makers/f-2-2026-11-15/`; the
+> records lane carries 66 reports of the 70 other reports the hand saved and
+> this manifest names as of this commit in 2 pull requests after this one
+> (ruling 279), and `M-F-2-g1-cure-9141-report.md`,
+> `DOOR-F-2-g1-bypass-9135.md`, `M-F-2-main402-final-9001-report.md` and
+> `DOOR-F2-banner-r3-9107.md` are not carried. WHAT DOES NOT CHANGE, IN THE
+> HAND'S WORDS, THEN AS MEASURED. Preserve product, test, migration and
+> replay-contract bytes and all historical qualifications, refusals and
+> source-dependent evidence. Keep the original successful manifest, code-maker
+> record and signature unchanged in their existing custody. It moves no sealed
+> path, no migration, no stranger-source binding and no capability-ledger row.
+
 > **⟢ 2026-11-14 · THE LANDING BANNER GIVES EACH DOOR REPORT'S LAST LINE THAT
 > IS NOT A VERDICT WORD INSIDE QUOTATION MARKS, AS THE REPORT GIVES IT, AND
 > REFUSES ONE IT CANNOT GIVE UNALTERED (BANNER-COPIES-ENDINGS).** WHAT IT IS,
