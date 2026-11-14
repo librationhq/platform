@@ -3796,8 +3796,8 @@ class LandingEngine(unittest.TestCase):
         self.assertTrue(inside, "some length of the hand's paragraph keeps the count inside a line")
 
     def test_an_ending_the_banner_cannot_give_unaltered_refuses_the_dry_naming_the_report(self):
-        """A carried door report's last line holding a quotation mark, a tab or two spaces together: the dry refuses in
-        plain words naming the report, and nothing is written."""
+        """A carried door report's last line holding a straight double quotation mark (`"`), a tab or two spaces
+        together: the dry refuses in plain words naming the report, and nothing is written."""
         p = self.root / "hand/exchange/session/DOOR-FX1-b-r2-5004.md"
         text = p.read_text(encoding="utf-8")
         for last, why in (('SAFE as "the fixture" reads it', "quote the last line of `DOOR-FX1-b-r2-5004.md` unaltered: "

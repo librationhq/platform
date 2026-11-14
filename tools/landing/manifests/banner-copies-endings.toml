@@ -74,7 +74,7 @@ not_carried = [
 [substance]
 what_it_is = '''
 The landing banner's doors count gives each distinct last line of the door reports it counts that is not `SAFE` or `REFUSED` inside quotation marks, as the report gives it. The banner's wrap never alters a quotation, so the banner's lines, each with the blockquote mark that opens it taken off and joined by one space, hold that line character for character, and no count in it is spelled in words.
-A last line the banner cannot give so refuses the dry, naming the report: one holding a quotation mark, an empty one, one holding an ASCII control character or whitespace other than single spaces between words, one holding a word longer than the room on a banner line, and one before which a quotation mark or a backtick in the banner stands unpaired.
+A last line the banner cannot give so refuses the dry, naming the report: one holding a straight double quotation mark, an empty one, one holding an ASCII control character or whitespace other than single spaces between words, one holding a word longer than the room on a banner line, and one before which a quotation mark or a backtick in the banner stands unpaired.
 '''
 what_it_does_not_do = '''
 - the landing message, the log entry and the READMEs are unchanged, and the message's doors count and doors list give each last line as before;

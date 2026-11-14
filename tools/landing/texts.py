@@ -187,8 +187,9 @@ def placed(ds, v) -> str:
     """A carried door report's ending as the banner gives it: a verdict word of `VERDICT_WORDS` as it is, any other
     inside quotation marks, which the wrap never alters (`write.wrap_banner`), so the banner's lines, each with its "> "
     taken off and joined by one space, hold the ending character for character. An ending the banner cannot place so
-    refuses, naming its reports: one holding a quotation mark, one that is empty or holds whitespace other than single
-    spaces between words or an ASCII control character, and one holding a word longer than a banner line."""
+    refuses, naming its reports: one holding a straight double quotation mark (`"`), one that is empty or holds
+    whitespace other than single spaces between words or an ASCII control character, and one holding a word longer than
+    a banner line."""
     if v in VERDICT_WORDS:
         return v
     names = listing(f"`{r['name']}`" for r in ds if r["last"] == v)
