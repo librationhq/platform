@@ -79,25 +79,25 @@ not_carried = []
 
 [substance]
 what_it_is = '''
-A tenant-scoped fictional campus role registry and its single reader identify active operator seats holding approver, shield_officer, shield_backup or on_call. A campus-wide NULL-zone grant answers for any zone; a zoned grant answers only for that literal zone. The role schema is migration0137 and the forward shared zone-name correction is0138 on this current composition. The reader refuses unknown roles and a mismatched tenant session.
+A tenant-scoped fictional campus role registry and its single reader identify active operator seats holding approver, shield_officer, shield_backup or on_call. A campus-wide NULL-zone grant answers for any zone; a zoned grant answers only for that literal zone. The role schema includes a forward shared zone-name correction. The reader refuses unknown roles and a mismatched tenant session.
 '''
 what_it_does_not_do = '''
-No consumer is wired. This does not enforce approval or shield-resolution consumers, appoint a real person or establish real-campus/AC16/seat authority. FOLD-ROLE-1 remains open: the application role can change the synthetic flag around a shield grant. Zone containment is not walked; the caller must resolve a card's place to the appropriate literal zone/building. No graph membership, universal collation, complete upgrade, real provider/native/human acceptance or live deployment is established.
+No consumer is wired. This does not enforce approval or shield-resolution consumers, appoint a real person or establish real-campus, shield-resolution or seat authority. FOLD-ROLE-1 remains open: the application role can change the synthetic flag around a shield grant. Zone containment is not walked; the caller must resolve a card's place to the appropriate literal zone/building. No graph membership, universal collation, complete upgrade, real provider/native/human acceptance or live deployment is established.
 '''
 what_does_not_change = '''
-Keep F1 capability-bearing callers, current main HELP/RP1/J3, F2 backup/manual deadline and acknowledgement guards, PG2 provenance and hardener135 intact. Preserve tenant-session checks, RLS/privileges, literal matching, grant restrictions, captured bootstrap/application inputs and every original negative assertion. The0138 correction validates existing rows without normalization or a NOT VALID escape. No member-facing words are added by this unit.
+Keep F1 capability-bearing callers, inherited HELP/RP1/J3, F2 backup/manual deadline and acknowledgement guards, PG2 provenance and pending-trigger hardening intact. Preserve tenant-session checks, RLS/privileges, literal matching, grant restrictions, captured bootstrap/application inputs and every original negative assertion. The forward zone-name correction validates existing rows without normalization or a NOT VALID escape. No member-facing words are added by this unit.
 '''
 checker_moves = '''
-The complete role, schema, access and tenant witnesses retain seed, active-seat, tenant, unknown-role and literal-zone checks, positive/negative at-rest parity and actual candidate-body rollback probes. The forward-zone allowance remains the one named CHECK replacement, separate from inherited135/136 allowances. Preserve named-binding refusal/correction history, failed/incomplete guard/deadline routes, corrected preflights and actual old-e61 runtime identities. Complete old-e61 ordinary/fullapply outcomes retain their input scope, including eight release312 and thirteen release314 telemetry gaps. Actual joined-source correspondence and independent current-source dispositions govern finite carry; no new run or future verdict is claimed here.
+The complete role, schema, access and tenant witnesses retain seed, active-seat, tenant, unknown-role and literal-zone checks, positive/negative at-rest parity and actual candidate-body rollback probes. The forward-zone allowance remains the one named CHECK replacement, separate from inherited hardener and manual-path allowances. Preserve named-binding refusal/correction history, failed/incomplete guard/deadline routes, corrected preflights and the recorded runtime identities. Earlier ordinary/fullapply outcomes retain their recorded input scope and telemetry limitations. Actual joined-source correspondence and independent source dispositions govern applicability; no new run or future verdict is claimed here.
 '''
 merge_note = '''
-Preserve the entire incoming actual-main checker register and every distinct F3 historical suffix once, with original provisional identifiers,235/123/refusal/provenance chronology and attribution. Retain exact accepted F3 access/migration/tenant/settings bytes and current main's complete G1 accountability comment plus separate manual-form explanation. Regenerate/check the map on actual source and preserve the clean named replay contract. The actual2636/a6 seven-conflict merge superseded the earlier smaller metadata prediction; later undeclared conflicts require concrete resolution. The137/138 names describe this source, not reserved future slots.
+Preserve the entire incoming checker register and every distinct F3 historical suffix once, with original provisional identifiers, maker-register and named-binding refusal/provenance chronology and attribution. Retain exact accepted F3 access/migration/tenant/settings bytes and the complete flagged accountability comment plus separate manual-form explanation. Regenerate/check the map on actual source and preserve the clean named replay contract. Preserve the actual merge history and correction of the earlier metadata prediction; later undeclared conflicts require concrete resolution. Migration identities describe their recorded source, not reserved future slots.
 '''
 revert = '''
-An independently reviewed correction coordinates the role registry/table/reader, harness probes, complete witnesses, namespace/census assertions, map and any consumed named bindings. Preserve original source, reports, refusals and applied SQL/ledger history. Once authoritatively applied or landed,137/138 are corrected by a reviewed forward migration, not edited or deleted. A source reversal is not database recovery and does not close FOLD-ROLE-1 or grant real-use authority.
+An independently reviewed correction coordinates the role registry/table/reader, harness probes, complete witnesses, namespace/census assertions, map and any consumed named bindings. Preserve original source, reports, refusals and applied SQL/ledger history. Once authoritatively applied or landed, the role and zone migrations are corrected by a reviewed forward migration, not edited or deleted. A source reversal is not database recovery and does not close FOLD-ROLE-1 or grant real-use authority.
 '''
 
-#84 actual historical HAND saves, including the two final source dispositions.
+#85 actual historical HAND saves, including the final source and manifest dispositions.
 
 [[records.lane]]
 path = "exchange/session-2026-11-11-codex/DOOR-F-3-security-9016.md"
@@ -434,3 +434,7 @@ sha256 = "59f625f6dfba60b6b528ec9646a6e15621d96de6529bb77e504761f0f966ce99"
 [[records.lane]]
 path = "exchange/session-2026-11-11-codex/DOOR-F-3-maina6-final-bypass-9135.md"
 sha256 = "12efb9a644a8980090f50511c31f36fcbf0333b3e982a7209a44f046833cf18c"
+
+[[records.lane]]
+path = "exchange/session-2026-11-11-codex/DOOR-F-3-manifest-substance-cure-9135.md"
+sha256 = "7239ce6844c1aaf467e30bf47d9d35f2c32aafd117f74be41bef75c5355fb173"
