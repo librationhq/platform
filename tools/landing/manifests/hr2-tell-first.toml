@@ -52,7 +52,7 @@ kind = "founder"
 date = "2026-09-30"
 ruling = 216
 cite = "exchange/RULINGS_2026-09-30.md:508"
-statement = "the founder chose that a corrected notice's page leads with the correction and shows the original words beneath, marked withdrawn, only once the people the correction says were harmed have been told first"
+statement = "for a notice that a correction replaced, the founder chose a page that puts the correction on top and lets the replaced text appear under it, labelled as taken back, only after each person the correction names as hurt has heard of it before anyone else"
 session = "https://claude.ai/code/session_01BemyGLTurcBMVsMK6kagpj"
 co_author = "Claude Opus 5.5"
 
@@ -66,13 +66,13 @@ what = "a corrected notice's old words shown only after the people it harmed are
 file = "exchange/RULINGS_2026-09-30.md"
 line = 414
 opening = "**Ruling 183 — "
-what = "a last-inch task for every harmed person the machine could not reach, under a true word"
+what = "each harmed person no channel reached gets a task for a human, with an honest reason"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-09-30.md"
 line = 69
 opening = "## 131 · "
-what = "a person whose outcome is unknown is reached by a human, under a true word"
+what = "a human goes to anyone whose delivery result nobody knows, with an honest reason"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-09-25.md"
