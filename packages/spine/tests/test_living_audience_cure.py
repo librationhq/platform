@@ -747,7 +747,8 @@ class InvalidHandledState(_Fixture, unittest.TestCase):
         # Each leg lets one write of the record reach the database, then raises.
         legs = (("seal", "INSERT INTO spine.event_staging"),
                 ("task", "INSERT INTO spine.escalation_tasks"),
-                ("digest", "UPDATE spine.notices SET living_delta_digest"))
+                ("digest", "UPDATE spine.notices SET living_delta_digest"),
+                ("axis", "UPDATE spine.cards SET stale_pending"))
         for leg, statement in legs:
             with self.subTest(leg=leg):
                 f = self._fresh("record-fault-" + leg, 4)
