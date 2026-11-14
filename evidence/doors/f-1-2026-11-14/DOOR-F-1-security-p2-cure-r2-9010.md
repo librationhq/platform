@@ -1,0 +1,9 @@
+*Saved verbatim from the report of door 9010 on F-1; nothing below this line is added or removed.*
+
+# F-1 round-2 P2 cure — source-only addendum
+
+Date: 2026-11-11. Independent checker: Codex `/root/f1_security_checker`. This addendum is limited to the P2 fixture finding in `FINAL-R2-SOURCE.md`. Current `packages/spine/tests/test_deflection_channel.py` SHA-256: `a2abcb70977988ccb95b103cb8335b126c3ff10f9bfde2c76d1c6abbd8fd2949`. The unchanged production `packages/spine/api/app.py` SHA-256 is `348e134e2d37086c24ba0e1fdbc56682c1691d37c79c59e89abc681a293cec24`. Entry addendum SHA-256: `a163133a1f5d705a5e31a00f69c438db778c54fb3cae6255fc66a5f2d6b24503`. Requested Sol/high; actual delegated runtime configuration is not exposed.
+
+**Source finding: P2 cured.** `_fixture` still inserts the foreign report under the foreign tenant, then stores a synthetic render token signed for `self.tenant` over that report ID (`test_deflection_channel.py:61-80`). `_call(report)` sends that token as the callback JSON body (`:128-138`). In `test_foreign_unknown_and_malformed_ids_preserve_refusal_classes` (`:255-265`), the API's configured tenant is `self.tenant`, so its tenant/report HMAC check passes (`app.py:483-487`) and the call reaches the tenant-scoped SQL query (`:501-514`). The foreign row is absent from that tenant's query result and must answer the existing 404. This restores the database tenant-guard witness that round 2 had weakened. The wrong-tenant token's pre-database refusal remains separately covered by `test_deflection_capability.py`.
+
+No tests ran while `W/STREAMS/GATE-ACTIVE` stood. This is source confirmation of one fixture cure, **not** a green result, SAFE verdict, READY claim, or whole-tree review. The required targeted runs, real member-page-to-store witness, scans and final hash-bound review remain owed.
