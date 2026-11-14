@@ -31,11 +31,6 @@ from packages.spine.criteria.people import (
     NO_DOUBT_EXPANSION_CEILING, NO_MAGNITUDE_SEEDS, dedupe, resolve_people,
     seal_assessment, union_declared_dependencies)
 from packages.spine.notify.compose import OFF_SPAN, compose_notice
-# **THE SINGLE LAWFUL DEFINITION OF "THE RELEASE IN FORCE"**, reused
-# rather than re-implemented: a door already fixed a string-sort bug in
-# it (`…/v10` losing to `…/v9`), and re-deriving the query here would
-# re-create exactly that. Extract, don't reconstruct.
-from packages.spine.route.resolve import _release_in_force
 from packages.spine.statespec.model import Base, CardState, Protect, actions
 from packages.spine.tenancy import assert_session_tenant
 
@@ -211,7 +206,26 @@ def _estimate_and_guide(conn, *, tenant_id: str, card_id: str,
 
 
 def _assess(conn, *, tenant_id: str, card_id: str, entities: list[str],
-            now: datetime, criteria_version: str = CRITERIA_VERSION) -> dict:
+            now: datetime, criteria_version: str = CRITERIA_VERSION,
+            require_pin: bool = False) -> dict:
+    # Match publication's tenant-before-card order, through sealing. This
+    # covers an in-flight first assessment and newly inserted card phantoms:
+    # either its old pin commits before publication scans, or it selects the
+    # new release after publication commits. Existing normal pins stay old.
+    with conn.transaction():
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute("SELECT pg_advisory_xact_lock("
+                        "hashtextextended(%s::uuid::text,9006))", (tenant_id,))
+        return _assess_pinned(conn, tenant_id=tenant_id, card_id=card_id,
+                              entities=entities, now=now,
+                              criteria_version=criteria_version,
+                              require_pin=require_pin)
+
+
+def _assess_pinned(conn, *, tenant_id: str, card_id: str, entities: list[str],
+                   now: datetime, criteria_version: str,
+                   require_pin: bool) -> dict:
     """§5.5 steps 1-6, ONCE, for both orchestrators — `assess_and_draft`
     (the first look) and `reassess.py::reassess_notice` (Q-19's second
     look). Extracted rather than copied: a second copy of this
@@ -221,10 +235,15 @@ def _assess(conn, *, tenant_id: str, card_id: str, entities: list[str],
     """
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
-        # The release in force is the criteria engine's context too —
-        # the same graph the routing walked, so the audience and the
-        # owner are assessed against one world.
-        release_id, ontology_release = _release_in_force(cur, tenant_id)
+        # A first normal assessment selects the current graph. Later normal
+        # assessments retain that pin; corrections carry their own lineage.
+        cur.execute("SELECT 1 FROM spine.cards WHERE tenant_id=%s AND card_id=%s "
+                    "FOR NO KEY UPDATE", (tenant_id, card_id))
+        if cur.fetchone() is None:
+            raise ValueError("assessment card is unavailable")
+        from packages.spine.graph_pipeline import pinned_release
+        release_id, ontology_release = pinned_release(
+            cur, tenant_id=tenant_id, card_id=card_id, require_pin=require_pin)
 
         # ── §5.5 step 1: expand across the ratified typed edges ──
         expansion = expand(cur, tenant_id=tenant_id, release_id=release_id,

@@ -58,8 +58,14 @@ def psql_proxy() -> int:
         marker = b'-- RELEASE_FINAL_VERIFY\n'
         assert payload.count(marker) == 1
         payload = payload.replace(marker, b'SELECT missing_release_final_check();\n')
-    elif fault in ('before', 'after', 'locked'):
-        if fault == 'locked':
+    elif fault in ('before', 'after', 'locked', 'bridge_before', 'bridge_after', 'bridge_complete'):
+        if fault == 'bridge_before':
+            marker = b'COMMIT;\n-- A lost acknowledgement'
+        elif fault == 'bridge_after':
+            marker = b'-- A lost acknowledgement'
+        elif fault == 'bridge_complete':
+            marker = b'-- RELEASE_AFTER_BRIDGE 0046\n'
+        elif fault == 'locked':
             marker = b'-- RELEASE_LOCKED\n'
         else:
             version = os.environ['RELEASE_TEST_VERSION']
@@ -71,7 +77,7 @@ def psql_proxy() -> int:
         pause = ("\\! sh -c 'echo $$ > " + checkpoint + ".waiter; touch " +
                  checkpoint + ".ready; while ! test -f " + checkpoint +
                  ".resume; do sleep 0.05; done' >/dev/null 2>&1\n").encode()
-        payload = payload.replace(marker, pause)
+        payload = payload.replace(marker, pause + marker if fault == 'bridge_before' else pause)
     else:
         assert not fault, fault
     command = [os.environ['RELEASE_TEST_DOCKER'], 'exec', '-i',
@@ -82,7 +88,7 @@ def psql_proxy() -> int:
     return subprocess.run(command, input=payload).returncode
 
 
-class MigrationReleaseTests(unittest.TestCase):
+class _MigrationReleaseFixture(unittest.TestCase):
     @classmethod
     def command(cls, *args, input=None, check=True, timeout=60):
         result = subprocess.run(args, input=input, text=True, capture_output=True,
@@ -265,6 +271,7 @@ class MigrationReleaseTests(unittest.TestCase):
                 self.command(self.docker, 'exec', self.container, 'sh', '-c',
                              'kill -KILL "$1"', 'release-test-kill', pid, check=required)
 
+class MigrationReleaseTests(_MigrationReleaseFixture):
     def test_current_corpus_bootstrap_and_unchanged_repeat(self):
         self.first.unlink()
         sources = sorted((ROOT / 'db/migrations').glob('*.sql'))
@@ -274,11 +281,16 @@ class MigrationReleaseTests(unittest.TestCase):
             body = source.read_bytes()
             (self.directory / source.name).write_bytes(body)
             expected.append(source.name[:4] + '|' + hashlib.sha256(body).hexdigest())
-        self.run_release()
+        cold, _, _ = self.run_release()
+        self.assertEqual(cold.count('BOOTSTRAP_COMMITTED:'), 1)
+        receipt = json.loads(next(line.split(':',1)[1] for line in cold.splitlines()
+                                  if line.startswith('BOOTSTRAP_COMMITTED:')))
+        self.assertGreater(receipt['targets'], 0)
         self.assertEqual(self.sql(self.db, 'SELECT version,file_sha256 FROM '
                                   'spine.schema_migrations ORDER BY version'), '\n'.join(expected))
         before = self.ledger()
-        self.run_release()
+        repeated, _, _ = self.run_release()
+        self.assertNotIn('BOOTSTRAP_COMMITTED:', repeated)
         self.assertEqual(self.ledger(), before, 'repeat must preserve every timestamp and hash')
         print('migration-release: current corpus', len(sources), 'hashes and repeat verified', flush=True)
 
@@ -551,6 +563,147 @@ SELECT 'doubled '' COMMIT;';
                          "café — 世界 🕊|first\\|café 世界|quote' COMMIT; remains string")
         self.assertEqual(self.sql(self.db, 'SELECT file_sha256 FROM spine.schema_migrations'),
                          hashlib.sha256(source.encode('utf-8')).hexdigest())
+
+
+class BootstrapPending47Recovery(_MigrationReleaseFixture):
+    def test_interrupted0046_refuses_broader_backlog_then_resumes0047_without_bridge(self):
+        """An exact committed46 prefix is an upgrade, never a historical bridge retry.
+
+        Stop the real client after0046 COMMIT with0047 pending. A natural
+        intake_meta backlog must refuse without repair; after removing only
+        that fixture, the pending0047 must apply without a bridge or receipt.
+        """
+        self.first.unlink()
+        sources = sorted((ROOT / 'db/migrations').glob('*.sql'))
+        self.assertEqual([p.name[:4] for p in sources[:47]],
+                         [f'{n:04d}' for n in range(1, 48)])
+        for source in sources[:45]:
+            (self.directory / source.name).write_bytes(source.read_bytes())
+        self.run_release()
+        original45 = self.ledger()
+        self.assertEqual(len(original45.splitlines()), 45)
+        for source in sources[45:47]:
+            (self.directory / source.name).write_bytes(source.read_bytes())
+        running = self.start('after', version='0046')
+        self.checkpoint(running[1])
+        self.kill_client(running[1], required=True)
+        out, _, dispatched = self.finish(running, success=False)
+        self.assertTrue(dispatched)
+        self.assertEqual(out.count('BOOTSTRAP_COMMITTED:'), 1)
+        self.wait_for(lambda: self.sql('postgres',
+            "SELECT count(*) FROM pg_stat_activity WHERE application_name='" + running[1] + "'") == '0',
+            '0046 client disconnect')
+        prefix46 = self.ledger()
+        self.assertEqual(len(prefix46.splitlines()), 46)
+        self.assertEqual('\n'.join(prefix46.splitlines()[:45]), original45)
+        expected = [p.name[:4] + '|' + hashlib.sha256(p.read_bytes()).hexdigest()
+                    for p in sources[:47]]
+        self.assertEqual(self.sql(self.db, 'SELECT version,file_sha256 FROM '
+                                  'spine.schema_migrations ORDER BY version'),
+                         '\n'.join(expected[:46]))
+        # At the real historical46 body, the existing callback hardens only
+        # spine. The referenced cards triggers become A; these two children
+        # stay O without changing session posture or disabling any callback.
+        self.sql(self.db,
+            'CREATE TABLE intake_meta.w9084_pre47_notes ('
+            'tenant_id uuid NOT NULL,card_id uuid NOT NULL, '
+            'CONSTRAINT w9084_pre47_card_fk FOREIGN KEY(tenant_id,card_id) '
+            'REFERENCES spine.cards(tenant_id,card_id))')
+        pending_sql = (
+            "SELECT n.nspname,c.relname,t.tgname,t.tgenabled FROM pg_catalog.pg_trigger t "
+            "JOIN pg_catalog.pg_class c ON c.oid=t.tgrelid "
+            "JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace "
+            "WHERE n.nspname NOT LIKE 'pg\\_%' AND n.nspname<>'information_schema' "
+            "AND t.tgisinternal AND t.tgenabled<>'A' AND EXISTS(SELECT 1 "
+            "FROM pg_catalog.pg_attribute a WHERE a.attrelid=c.oid "
+            "AND a.attname='tenant_id' AND NOT a.attisdropped) ORDER BY 1,2,3")
+        pending = self.sql(self.db, pending_sql)
+        self.assertEqual(len(pending.splitlines()), 2)
+        self.assertTrue(all(line.startswith('intake_meta|w9084_pre47_notes|')
+                            and line.endswith('|O') for line in pending.splitlines()))
+        controls_sql = (
+            "SELECT pg_catalog.jsonb_build_object('triggers',(SELECT "
+            "pg_catalog.jsonb_agg(pg_catalog.to_jsonb(t) ORDER BY t.oid) "
+            "FROM pg_catalog.pg_trigger t),'functions',(SELECT "
+            "pg_catalog.jsonb_agg(pg_catalog.to_jsonb(p) ORDER BY p.oid) "
+            "FROM pg_catalog.pg_proc p WHERE p.oid IN "
+            "('spine.harden_graph_ri()'::regprocedure,"
+            "'spine.harden_graph_ri_on_ddl()'::regprocedure)),'events',(SELECT "
+            "pg_catalog.jsonb_agg(pg_catalog.to_jsonb(e) ORDER BY e.oid) "
+            "FROM pg_catalog.pg_event_trigger e))::text")
+        controls = self.sql(self.db, controls_sql)
+        out, error, dispatched = self.run_release(success=False)
+        self.assertTrue(dispatched, 'the real pending-boundary guard must run')
+        self.assertIn('bootstrap_pre0047_pending_unproved', error)
+        self.assertNotIn('migrate: bootstrap captured', out)
+        self.assertNotIn('BOOTSTRAP_COMMITTED:', out + error)
+        self.assertNotIn('BOOTSTRAP_CHECKED:', out + error)
+        self.assertEqual(self.ledger(), prefix46,
+                         'failed pending47 must preserve every45/46 hash and timestamp')
+        self.assertEqual(self.sql(self.db, pending_sql), pending,
+                         'the guard must refuse, never repair the broader backlog')
+        self.assertEqual(self.sql(self.db, controls_sql), controls)
+        # Remove the owned probe, not its refusal or the product guard. The
+        # only remaining suffix is original0047, submitted by the real runner.
+        self.sql(self.db, 'DROP TABLE intake_meta.w9084_pre47_notes')
+        self.assertEqual(self.sql(self.db, pending_sql), '')
+        out, error, _ = self.run_release()
+        self.assertNotIn('migrate: bootstrap captured', out)
+        self.assertNotIn('BOOTSTRAP_COMMITTED:', out + error)
+        self.assertNotIn('BOOTSTRAP_CHECKED:', out + error)
+        self.assertIn('migrate: applied ' + sources[46].name, out)
+        after47 = self.ledger()
+        self.assertEqual(len(after47.splitlines()), 47)
+        self.assertEqual('\n'.join(after47.splitlines()[:46]), prefix46)
+        self.assertEqual(self.sql(self.db, 'SELECT version,file_sha256 FROM '
+                                  'spine.schema_migrations ORDER BY version'), '\n'.join(expected))
+        repeated, error, _ = self.run_release()
+        self.assertNotIn('BOOTSTRAP_COMMITTED:', repeated + error)
+        self.assertNotIn('BOOTSTRAP_CHECKED:', repeated + error)
+        self.assertEqual(self.ledger(), after47)
+
+
+# Historical roles live at cluster scope, so each replay needs a fresh fixture.
+class BootstrapReleaseRecovery(_MigrationReleaseFixture):
+    def test_real_bridge_disconnects_and_resume_preserve_original45(self):
+        self.first.unlink()
+        sources = sorted((ROOT / 'db/migrations').glob('*.sql'))
+        for source in sources[:45]:
+            (self.directory / source.name).write_bytes(source.read_bytes())
+        self.run_release()
+        original45 = self.ledger()
+        for source in sources[45:]:
+            (self.directory / source.name).write_bytes(source.read_bytes())
+        for fault in ('bridge_before', 'bridge_after', 'bridge_complete'):
+            with self.subTest(fault=fault):
+                running = self.start(fault)
+                self.checkpoint(running[1])
+                self.kill_client(running[1], required=True)
+                out, _, _ = self.finish(running, success=False)
+                if fault != 'bridge_complete':
+                    self.assertNotIn('BOOTSTRAP_COMMITTED:', out)
+                else:
+                    self.assertIn('BOOTSTRAP_COMMITTED:', out)
+                self.assertEqual(self.ledger(), original45)
+                soft = int(self.sql(self.db, "SELECT count(*) FROM pg_trigger t "
+                    "JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace "
+                    "WHERE n.nspname='spine' AND t.tgisinternal AND t.tgenabled<>'A' "
+                    "AND EXISTS(SELECT 1 FROM pg_attribute a WHERE a.attrelid=c.oid "
+                    "AND a.attname='tenant_id' AND NOT a.attisdropped)"))
+                if fault == 'bridge_before':
+                    self.assertGreater(soft, 0)
+                else:
+                    self.assertEqual(soft, 0)
+        out, _, _ = self.run_release()
+        receipt = json.loads(next(line.split(':',1)[1] for line in out.splitlines()
+                                  if line.startswith('BOOTSTRAP_COMMITTED:')))
+        self.assertEqual(receipt['targets'], 0,
+                         'new zero-target observation is not a prior actor receipt')
+        self.assertEqual('\n'.join(self.ledger().splitlines()[:45]), original45)
+        before = self.ledger()
+        out, _, _ = self.run_release()
+        self.assertNotIn('BOOTSTRAP_COMMITTED:', out)
+        self.assertEqual(self.ledger(), before)
 
 
 if __name__ == '__main__':

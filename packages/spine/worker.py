@@ -1983,6 +1983,8 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # LOUDLY into the beat's errors rather than sweeping with a guessed
     # number.
     organ("stale", lambda: sweep_stale(conn, tenant_id=tenant_id, now=now))
+    from packages.spine.graph_pipeline import sweep_coverage
+    organ("graph_coverage", lambda: sweep_coverage(conn, tenant_id=tenant_id))
     # ── organ 8: the page lane (the "Prep + on-call page" ruling) ──
     # AFTER the stale organ, deliberately: the breaches it pages are the
     # tasks that organ just opened, so paging before sweeping would

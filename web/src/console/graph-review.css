@@ -1,0 +1,14 @@
+.graph-review { margin-block: 1.25rem; overflow-wrap: anywhere; }
+.graph-review-toggle { font: inherit; width: 100%; text-align: left; padding: 1rem; color: inherit; background: transparent; border: 0; cursor: pointer; }
+.graph-review > h3 { margin: 0 0 .35rem; font-size: 1.1rem; }
+.graph-review-toggle span { display: block; font-size: .85rem; font-weight: 400; }
+.graph-review-body { padding: 0 1rem 1rem; }
+.graph-review label { display: block; margin-block: 1rem; }
+.graph-review textarea, .graph-review input { display: block; box-sizing: border-box; width: 100%; margin-top: .4rem; padding: .65rem; background: transparent; color: inherit; border: 1px solid currentColor; border-radius: .25rem; font: inherit; }
+.graph-review button:not(.graph-review-toggle), .graph-review a { display: inline-block; margin: .35rem .5rem .35rem 0; padding: .55rem .7rem; }
+.graph-review button:focus-visible, .graph-review a:focus-visible, .graph-review summary:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.graph-review pre { white-space: pre-wrap; max-height: 28rem; overflow: auto; font-size: .8rem; }
+.graph-review li { margin-block: 1rem; }
+.graph-review li p { margin-block: .35rem; }
+.graph-review dd { margin: .2rem 0 .75rem; font-family: monospace; }
+.graph-review-error { padding: 0 1rem; }

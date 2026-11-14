@@ -10,6 +10,7 @@ import { LateDisposition } from './LateDisposition'
 import { Ledger } from './Ledger'
 import { Quarantine } from './Quarantine'
 import { Storm } from './Storm'
+import { GraphReview } from './GraphReview'
 import { hasVisibleCharacter } from './reason'
 
 // THE OPERATOR CONSOLE'S SHELL — pilot arc A · phase 1B, the first React
@@ -939,6 +940,9 @@ export function ConsoleShell() {
             <Holds cardId={card} seat={seat.at === 'in' ? seat.who : null} />
           </SessionRead>}
           {card && <LateDisposition cardId={card} session={seat} />}
+          <SessionRead session={seat}>
+            {seat.at === 'in' && <GraphReview />}
+          </SessionRead>
           {card && <SessionRead session={seat} cardId={card}>
             <Ledger cardId={card} seat={seat.at === 'in' ? seat.who : null} />
           </SessionRead>}

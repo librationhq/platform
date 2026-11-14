@@ -134,6 +134,22 @@ MIGRATION_ZERO = {"0001", "0002", "0003", "0004", "0005", "0006", "0007"}
 #: which is the tripwire working: it flags, a human rules, the reason is
 #: written down. It does not judge intent, and it must not.
 ALLOWED_WEAKENINGS: dict[str, list[str]] = {
+    # 0136: one non-login/non-member publisher, exact table/entry-point grants,
+    # ordinal projection and fixed-owner routine assignments. Existing runtime
+    # table grants remain, but ALWAYS invoker guards deny direct publication,
+    # authority enrollment and derivation-rule minting. No authority/permit is
+    # seeded. Two singleton UPDATE column grants permit locking SELECT only;
+    # the admin-owned cards guard and existing task immutability refuse actual
+    # writes. Exact column ACLs and named refusals are live-probed below.
+    # One receipt-table SELECT/INSERT grant issues actual task-principal evidence
+    # under immutable/RLS/invoker guards; no client-supplied identity is trusted.
+    # Re-witnessed by probe_0136_graph_authority in db/apply_harness.py:
+    # named="graph_publication_requires_publisher", named="graph_write_not_authorized",
+    # named="restricted_graph_principal_required", named="graph_publisher_card_update_forbidden",
+    # named="INSERT-only at rest". Targeted compilation tests
+    # additionally drive extraction, two scoped seats, atomic rollback and pins.
+    "0136": ['CREATE ROLE', 'GRANT', 'GRANT', 'GRANT', 'GRANT', 'GRANT', 'GRANT', 'GRANT', 'GRANT', 'GRANT', 'GRANT', 'GRANT', 'CREATE OR REPLACE VIEW', 'ALTER FUNCTION', 'GRANT', 'GRANT'],
+
     # PR83/PR87: 0127 restates events.card_scope (two exact tenant artifact
     # literals only) and pages_subject_kind_check (+ emergency_handoff).
     # Re-witnessed in db/apply_harness.py: named="card_scope",
@@ -1473,6 +1489,16 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # scope is admitted. The number is provisional: the hand re-keys this
     # entry, with this block, at landing.
     "0134": ["DROP CONSTRAINT"],
+    # F-B1 replaces ONLY0129's invoker hardener with exact OID/name/state
+    # rechecks before each pending ALTER. Same non-system tenant predicate,
+    # catalog qualification, pinned path, owner/ACL and event callback; no
+    # bypass or new grant. Nested work already A is skipped, missing/replaced
+    # identity refuses. Capacity is not inferred from this source change.
+    # Re-witness: db/apply_harness.py probe_0135_ri_rechecks (real new FKs in
+    # spine/intake_meta, ALWAYS and named replica refusal `bootstrap_ri_probe_binding`),
+    # full test_hardener_names_its_catalogs + test_bootstrap_ri + restore proof.
+    # Provisional ordinal; re-key the entry and migration together.
+    "0135": ["CREATE OR REPLACE FUNCTION"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
@@ -1540,6 +1566,10 @@ _WEAKENING = re.compile(
     # the stripped ALWAYS anchor is 112 and ENABLE RLS stays 64. On this
     # branch alone (0001-0128 and 0131) it counts 108 and the assertion is
     # red by construction, as L3 is.
+    # F-B1 provisional0135 adds one dynamic hardener ALTER spelling to
+    # the source anchor:114; it creates no new catalog trigger or RLS table.
+    # F-G1 planned 0136 adds 30 literal ALWAYS and 12 RLS statements on top:
+    # combined source anchors 144/78; the original historical counts stay above.
     # **NOT WIDENED BEYOND HIS WORDS:** bare `ALTER TABLE … ENABLE
     # TRIGGER` also downgrades an ALWAYS trigger to origin-only and is
     # the same harm; he ruled REPLICA, the corpus carries the bare form
@@ -1959,6 +1989,10 @@ class TestMigrationCorpus(unittest.TestCase):
         1 and 2: one ALWAYS statement naming
         the roster's insert-only trigger (`oncall_roster_insert_only`), and
         two RLS tables (`spine.oncall_roster`, `spine.page_delivery_attempts`).
+        F-B1 provisional0135 adds one hardener ALTER spelling:114, still66
+        RLS statements; no actual table/trigger is added by this replacement.
+        F-G1 planned 0136 adds 30 literal ALWAYS and 12 RLS statements:
+        combined expected source anchors 144 and 78, unmeasured catalog totals.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -1989,15 +2023,18 @@ class TestMigrationCorpus(unittest.TestCase):
         # merged corpus; ENABLE RLS stays 64.
         # Re-measured 2026-10-25 (maker 6622, PG-1): 113 = 112 plus the
         # roster's insert-only trigger; ENABLE RLS 66 = 64 plus PG-1's two.
+        # F-B1 provisional0135 adds one dynamic hardener ALTER spelling,
+        # hence114; it adds no trigger/table/RLS fact, only the function body.
+        # F-G1 planned 0136 adds 30/12: assert combined source anchors 144/78.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 113,
+                for s in stripped), 144,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ROW\s+LEVEL\s+SECURITY", s,
-                               re.IGNORECASE)) for s in stripped), 66,
+                               re.IGNORECASE)) for s in stripped), 78,
             "the ENABLE ROW LEVEL SECURITY anchor moved — same rule, same "
             "two places")
 

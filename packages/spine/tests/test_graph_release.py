@@ -609,6 +609,12 @@ class GraphReleaseTest(unittest.TestCase):
         `tgenabled = 'A'` is the catalog's own word for it. Ask the
         catalog, not the migration text: the migration says what was
         intended once, the catalog says what is true now.
+
+        Graph compilation adds one INSERT publication-authority guard to
+        each table beside its UPDATE/DELETE/TRUNCATE immutability guard.
+        Require the exact six table/name identities and ALWAYS on every
+        guard; an added authority guard neither replaces nor weakens an
+        insert-only guard.
         """
         with self.conn.cursor() as cur:
             cur.execute(
@@ -619,17 +625,25 @@ class GraphReleaseTest(unittest.TestCase):
                 "AND c.relname IN ('graph_nodes','graph_edges',"
                 "'graph_releases') ORDER BY c.relname")
             rows = cur.fetchall()
+        expected = {
+            ("graph_releases", "graph_releases_insert_only"),
+            ("graph_nodes", "graph_nodes_insert_only"),
+            ("graph_edges", "graph_edges_insert_only"),
+            ("graph_releases", "graph_content_authority"),
+            ("graph_nodes", "graph_node_authority"),
+            ("graph_edges", "graph_edge_authority"),
+        }
         self.assertEqual(
-            len(rows), 3,
-            f"expected one insert-only trigger on each of the three graph "
-            f"tables, found {rows} — a table with no trigger is mutable at "
-            "rest whatever its migration says")
+            {(table, trigger) for table, trigger, _ in rows}, expected,
+            f"expected the exact three insert-only and three publication "
+            f"authority triggers, found {rows} — missing, misplaced or extra "
+            "guards must not hide behind a matching total")
         for table, trigger, enabled in rows:
             self.assertEqual(
                 enabled, "A",
                 f"{table}.{trigger} is tgenabled={enabled!r}, not 'A' "
-                "(ALWAYS): under session_replication_role = replica a "
-                "ratified release can be rewritten in place, silently")
+                "(ALWAYS): its graph immutability/publication guard is "
+                "skipped under session_replication_role = replica")
 
     def test_the_SEEDED_campus_release_is_not_EMPTY(self):
         """**A SEED THAT INSERTS NOTHING SUCCEEDS SILENTLY.** `0032`'s

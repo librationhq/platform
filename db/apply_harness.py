@@ -62,6 +62,8 @@ import sys
 import time
 
 ROOT = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT.parent))
+from db import bootstrap  # one captured closed boundary, also used by release/fixtures
 MIGRATIONS = sorted((ROOT / "migrations").glob("*.sql"))
 #: schema-qualified (slice-4 door O-4): a same-named table in another schema
 #: can never ride the exemption.
@@ -175,17 +177,20 @@ def run(*args: str, stdin: bytes | None = None, check: bool = True,
         raise SystemExit(f"✗ step timed out after {timeout}s: {' '.join(args[:4])}…")
 
 
-def psql(sql: str, *, expect_fail: bool = False, tenant: str | None = None,
-         user: str = "postgres", named: str | None = None) -> str:
+def psql(sql: str | bytes, *, expect_fail: bool = False, tenant: str | None = None,
+         user: str = "postgres", named: str | None = None,
+         bridge: bootstrap.Bridge | None = None) -> str:
     """Run SQL in the scratch container. `named` (door N-2): on an expected
     refusal, the refusing constraint/mechanism's NAME must appear in stderr —
     a probe that is refused for a different reason than it claims is an empty
     witness (the F-1 lesson, made structural)."""
+    if isinstance(sql, str):
+        sql = sql.encode('UTF8')
     if tenant:
-        sql = f"SET app.tenant_id = '{tenant}';\n" + sql
+        sql = f"SET app.tenant_id = '{tenant}';\n".encode() + sql
     p = run("docker", "exec", "-i", CONTAINER, "psql", "-U", user,
             "-d", "spine", "-v", "ON_ERROR_STOP=1", "-qtA", "-f", "-",
-            stdin=sql.encode(), check=False)
+            stdin=sql, check=False)
     ok = p.returncode == 0
     err = p.stderr.decode()
     if expect_fail and ok:
@@ -196,6 +201,8 @@ def psql(sql: str, *, expect_fail: bool = False, tenant: str | None = None,
         raise SystemExit(
             f"✗ EMPTY WITNESS: refusal came from something other than "
             f"'{named}' (as {user}):\n{err[:300]}")
+    if bridge is not None and ok:
+        print(bridge.checked_notice(err))
     return p.stdout.decode().strip()
 
 
@@ -497,7 +504,100 @@ def probe_page_delivery_word():
           "(test_page_delivery).")
 
 
+def probe_0135_ri_rechecks():
+    """Actual new FK hardening and named replica refusal in both schemas."""
+    for schema in ('spine', 'intake_meta'):
+        setup = f"""BEGIN;
+CREATE TABLE {schema}.bootstrap_ri_probe (
+ tenant_id uuid NOT NULL, card_id uuid NOT NULL,
+ CONSTRAINT bootstrap_ri_probe_binding FOREIGN KEY(tenant_id,card_id)
+ REFERENCES spine.cards(tenant_id,card_id));
+INSERT INTO spine.tenants(tenant_id,slug,display_name,synthetic)
+ VALUES('00000000-0000-4000-8000-00000000f701','bootstrap-ri-probe','Fictional RI Probe',true);
+INSERT INTO spine.cards(tenant_id,card_id) VALUES
+ ('{TENANT}','00000000-0000-4000-8000-00000000f702'),
+ ('00000000-0000-4000-8000-00000000f701','00000000-0000-4000-8000-00000000f703');
+SET LOCAL session_replication_role=replica;
+INSERT INTO {schema}.bootstrap_ri_probe VALUES('{TENANT}','00000000-0000-4000-8000-00000000f702');
+"""
+        states = psql(setup + f"SELECT count(*)=2 AND bool_and(tgenabled='A') FROM pg_catalog.pg_trigger WHERE tgrelid='{schema}.bootstrap_ri_probe'::regclass AND tgisinternal; ROLLBACK;")
+        assert states == 't', f'0135: {schema} new FK not actually ALWAYS'
+        psql(setup + f"INSERT INTO {schema}.bootstrap_ri_probe VALUES('{TENANT}','00000000-0000-4000-8000-00000000f703'); ROLLBACK;",
+             expect_fail=True, named='bootstrap_ri_probe_binding')
+    print('•0135: both tenant schemas admit lawful rows and refuse cross-tenant FK writes under replica.')
+
+
+def probe_0136_graph_authority():
+    """Read the actual privileges and attack direct runtime publication.
+
+    This probe creates no graph release, seat assignment or publication permit.
+    Isolated candidate-to-release fixture ceremonies live in test_graph_pipeline.
+    """
+    assert psql("SELECT rolsuper||'|'||rolbypassrls||'|'||rolcreaterole||'|'||rolcanlogin FROM pg_roles WHERE rolname='spine_graph_publisher';") == 'false|false|false|false'
+    assert psql("SELECT count(*) FROM pg_auth_members WHERE roleid='spine_graph_publisher'::regrole;") == '0'
+    assert psql("SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='graph_build' AND p.proname IN ('write_guard','live_insert_guard','operator_graph_lock','publisher_card_update_guard') AND (p.prosecdef OR p.proowner='spine_graph_publisher'::regrole);") == '0'
+    assert psql("SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='graph_build' AND p.prosecdef AND (p.proowner<>'spine_graph_publisher'::regrole OR p.proconfig IS DISTINCT FROM ARRAY['search_path=pg_catalog']);") == '0'
+    for table in ('graph_authorities','graph_authority_revocations','graph_publication_permits','graph_publications','graph_task_preflights','derivation_rules'):
+        assert psql(f"SELECT count(*) FROM spine.{table};", tenant=TENANT) == '0', table + ' is unexpectedly seeded'
+    reads = ('spine.tenants','spine.operators','spine.ontology_types',
+             'spine.derivation_rules','spine.taxonomy_leaves','spine.cards',
+             'spine.impact_snapshots','spine.send_policy','graph.releases',
+             'spine.graph_authorities','spine.graph_authority_revocations',
+             'spine.graph_publication_permits','spine.graph_coverage_policies')
+    appends = ('spine.releases','spine.graph_releases','spine.graph_nodes',
+               'spine.graph_edges','spine.graph_sources','spine.graph_candidates',
+               'spine.graph_ratifications','spine.graph_publications',
+               'spine.graph_coverage_tasks','spine.graph_task_actions','spine.graph_task_preflights')
+    for table in reads + appends + ('spine.graph_ratification_heads',):
+        for privilege in ('SELECT','INSERT','UPDATE','DELETE'):
+            want = (privilege == 'SELECT' or
+                    (privilege == 'INSERT' and table in appends + ('spine.graph_ratification_heads',)) or
+                    (privilege == 'UPDATE' and table == 'spine.graph_ratification_heads'))
+            actual = psql(f"SELECT has_table_privilege('spine_graph_publisher','{table}','{privilege}');")
+            assert actual == ('t' if want else 'f'), (table,privilege,actual,want)
+    # Locking SELECT requires a singleton column ACL, while every actual
+    # mutation remains forbidden. Table-level UPDATE stays false above.
+    for table, column in (('cards','card_id'),('graph_coverage_tasks','task_id')):
+        assert psql(f"SELECT string_agg(attname,',' ORDER BY attname) FROM pg_attribute WHERE attrelid='spine.{table}'::regclass AND attnum>0 AND NOT attisdropped AND has_column_privilege('spine_graph_publisher',attrelid,attnum,'UPDATE');") == column
+    probe_card='00000000-0000-4000-8000-000000009135'
+    setup=f"BEGIN; INSERT INTO spine.cards (tenant_id,card_id,base) VALUES ('{TENANT}','{probe_card}','triaged'); SET LOCAL ROLE spine_graph_publisher; "
+    assert probe_card in psql(setup+f"SELECT card_id FROM spine.cards WHERE tenant_id='{TENANT}' AND card_id='{probe_card}' FOR NO KEY UPDATE; RESET ROLE; ROLLBACK;",tenant=TENANT)
+    psql(setup+f"UPDATE spine.cards SET card_id=card_id WHERE tenant_id='{TENANT}' AND card_id='{probe_card}';",tenant=TENANT,expect_fail=True,named='graph_publisher_card_update_forbidden')
+    psql('SET ROLE spine_graph_publisher; UPDATE spine.graph_coverage_tasks SET task_id=task_id;',tenant=TENANT,expect_fail=True,named='INSERT-only at rest')
+    psql('SET ROLE spine_graph_publisher; ALTER FUNCTION graph_build.publisher_card_update_guard() OWNER TO spine_graph_publisher;',tenant=TENANT,expect_fail=True,named='must be owner of function')
+    psql('SET ROLE spine_graph_publisher; ALTER TABLE spine.cards DISABLE TRIGGER graph_publisher_card_update;',tenant=TENANT,expect_fail=True,named='must be owner of table')
+    # Ordinary runtime does not possess the bounded task entry points. This
+    # catalog-only predicate must not invent or auto-grant them.
+    assert psql("SELECT graph_build.task_capable('spine_app'::regrole);") == 'f'
+    assert psql("SELECT has_table_privilege('spine_graph_owner','spine.graph_publications','SELECT');") == 't'
+    assert psql("SELECT count(*) FROM pg_trigger WHERE tgname IN ('graph_release_authority','graph_content_authority','graph_node_authority','graph_edge_authority','graph_derivation_authority') AND tgenabled='A';") == '5'
+    # A complete-row insert with a valid tenant and fabricated permit metadata
+    # must fail in the invoker authority guard, before a key can be the cause.
+    psql("SET ROLE spine_app; INSERT INTO spine.releases (release_id,kind,ratified_by,ratified_at,note) VALUES ('fixture-runtime-denied','graph','forged',current_date,'forged permit');",
+         tenant=TENANT, expect_fail=True, named='graph_publication_requires_publisher')
+    psql(f"SET ROLE spine_app; INSERT INTO spine.graph_releases (tenant_id,release_id,ontology_release,compiled_from) VALUES ('{TENANT}','meridian-ridge-graph/v0','synthetic-campus-ontology/v0','{{\"permit_id\":\"forged\",\"safe\":true}}');",
+         tenant=TENANT, expect_fail=True, named='graph_publication_requires_publisher')
+    psql(f"SET ROLE spine_app; INSERT INTO spine.graph_nodes (tenant_id,release_id,ontology_release,node_id,node_type,label,epistemic_class,provenance) VALUES ('{TENANT}','meridian-ridge-graph/v0','synthetic-campus-ontology/v0','fixture-denied','asset','Fixture','asserted_fact','{{}}');",
+         tenant=TENANT, expect_fail=True, named='graph_publication_requires_publisher')
+    psql(f"SET ROLE spine_app; INSERT INTO spine.graph_edges (tenant_id,release_id,ontology_release,edge_type,src_node,dst_node,epistemic_class,provenance) VALUES ('{TENANT}','meridian-ridge-graph/v0','synthetic-campus-ontology/v0','contains','bldg-aspen','bldg-cedar','asserted_fact','{{}}');",
+         tenant=TENANT, expect_fail=True, named='graph_publication_requires_publisher')
+    psql(f"SET ROLE spine_app; INSERT INTO spine.derivation_rules (tenant_id,rule_id,description,ratified_by,ratified_at) VALUES ('{TENANT}','fixture-denied','forged','forged',current_date);",
+         tenant=TENANT, expect_fail=True, named='graph_write_not_authorized')
+    psql(f"SET ROLE spine_app; INSERT INTO spine.graph_authorities (tenant_id,operator_id,principal,side,sections,authority_ref,valid_until) SELECT '{TENANT}',operator_id,'spine_app','campus','[\"*\"]','forged',now()+interval '1 day' FROM spine.operators WHERE tenant_id='{TENANT}' LIMIT 1;",
+         tenant=TENANT, expect_fail=True, named='graph_write_not_authorized')
+    psql(f"SET ROLE spine_app; INSERT INTO spine.graph_publication_permits (tenant_id,candidate_id,candidate_digest,authority_ref,control_digest,valid_until) VALUES ('{TENANT}',gen_random_uuid(),'forged','forged',repeat('a',64),now()+interval '1 day');",
+         tenant=TENANT, expect_fail=True, named='graph_write_not_authorized')
+    psql(f"SELECT graph_build.prepare('{TENANT}',(SELECT operator_id FROM spine.operators WHERE tenant_id='{TENANT}' LIMIT 1),'[]','synthetic-campus-ontology/v0');",
+         tenant=TENANT, expect_fail=True, named='restricted_graph_principal_required')
+    psql('SET ROLE spine_graph_publisher; ALTER FUNCTION graph_build.live_insert_guard() OWNER TO spine_graph_publisher;',
+         tenant=TENANT, expect_fail=True, named='must be owner of function')
+    assert psql("SELECT to_regprocedure('graph_build.publish(uuid,uuid,uuid,text,uuid)') IS NULL;") == 't'
+    psql(f"SET ROLE spine_app; INSERT INTO spine.graph_task_preflights (tenant_id,policy_id,candidate_id,candidate_digest,permit_id,authority_id,principal,principal_oid,valid_until) VALUES ('{TENANT}',gen_random_uuid(),gen_random_uuid(),repeat('a',64),gen_random_uuid(),gen_random_uuid(),'forged',0,now()+interval '1 minute');",tenant=TENANT,expect_fail=True,named='graph_write_not_authorized')
+    print('• 0136: exact publisher grants, unseeded authority, invoker ALWAYS guards and restricted-principal refusal hold; no graph was published.')
+
+
 def main() -> int:
+    captured = bootstrap.capture(MIGRATIONS, ledger_mode='reconciled')
     # ── the Docker protocol (Live rule 2026-07-18), every step bounded ──────
     if run("docker", "info", check=False, timeout=30).returncode != 0:
         print("db-apply: ✗ docker daemon unavailable — the LIVE apply did not run.")
@@ -545,10 +645,22 @@ def main() -> int:
             return 1
 
         # 1 · apply in order + 2 · reconcile shas
-        for m in MIGRATIONS:
-            psql(m.read_text())
-            sha = hashlib.sha256(m.read_bytes()).hexdigest()
-            version = m.name.split("_")[0]
+        prior45 = None
+        for m in captured.migrations:
+            if m.version == '0046' and captured.bridge is not None:
+                bridge = captured.bridge
+                print(f'• bootstrap captured {bridge.identity} sql_sha={bridge.sha}')
+                output = psql(bridge.source, bridge=bridge)
+                receipt = bridge.committed_receipt(output)
+                prior45 = receipt['prior45_sha']
+                print(output)
+            if m.version == '0047':
+                psql(bootstrap.PRE47)
+            psql(m.source)
+            sha = m.sha
+            version = m.version
+            if version == '0046' and prior45 is not None:
+                psql(bootstrap.ledger_guard(prior45))
             psql("SET app.tenant_id = '';"  # globals need no tenant; explicit
                  f"UPDATE spine.schema_migrations SET file_sha256='{sha}' "
                  f"WHERE version='{version}';")
@@ -2920,6 +3032,8 @@ def main() -> int:
         probe_0131_staged_event_is_kept()  # before 0127's: see its docstring
         probe_0127_governed_handoff()
         probe_page_delivery_word()  # PG-1: card_scope's newest widening
+        probe_0135_ri_rechecks()
+        probe_0136_graph_authority()
 
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0

@@ -272,7 +272,7 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
     # its `impact.assessed` seal are the record of the second computation.
     assessed = _assess(conn, tenant_id=tenant_id, card_id=card_id,
                        entities=entities, now=now,
-                       criteria_version=criteria_version)
+                       criteria_version=criteria_version, require_pin=True)
     new_count = assessed["recipient_count"]
 
     if criteria_version != approved_criteria:

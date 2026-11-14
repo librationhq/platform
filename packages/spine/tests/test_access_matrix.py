@@ -111,6 +111,88 @@ GRANTED = {
         "kinds, dates; nothing tenant- or person-shaped.",
 }
 
+# 0136 exact cells: this non-login definer is a bounded writer, not a reader.
+GRANTED.update({
+    ('spine_graph_publisher', 'spine.graph_task_preflights', 'SELECT'):
+        '0136: atomic publication validates exact DB-issued task-principal receipts; no caller assertion or alternate grant supplies readiness.',
+    ('spine_graph_publisher', 'spine.graph_task_preflights', 'INSERT'):
+        '0136: task_preflight appends a receipt only after actual restricted session_user/authority/policy/candidate checks; runtime direct minting is guarded.',
+    ('spine_graph_publisher', 'spine.tenants', 'SELECT'):
+        '0136: fixed definer routines read this tenant-scoped or vocabulary input; this grants no authority to enroll a seat or issue a permit.',
+    ('spine_graph_publisher', 'spine.operators', 'SELECT'):
+        '0136: fixed definer routines read this tenant-scoped or vocabulary input; this grants no authority to enroll a seat or issue a permit.',
+    ('spine_graph_publisher', 'spine.ontology_types', 'SELECT'):
+        '0136: fixed definer routines read this tenant-scoped or vocabulary input; this grants no authority to enroll a seat or issue a permit.',
+    ('spine_graph_publisher', 'spine.derivation_rules', 'SELECT'):
+        '0136: fixed definer routines read this tenant-scoped or vocabulary input; this grants no authority to enroll a seat or issue a permit.',
+    ('spine_graph_publisher', 'spine.taxonomy_leaves', 'SELECT'):
+        '0136: fixed definer routines read this tenant-scoped or vocabulary input; this grants no authority to enroll a seat or issue a permit.',
+    ('spine_graph_publisher', 'spine.cards', 'SELECT'):
+        '0136: fixed definer routines read this tenant-scoped or vocabulary input; this grants no authority to enroll a seat or issue a permit.',
+    ('spine_graph_publisher', 'spine.impact_snapshots', 'SELECT'):
+        '0136: fixed definer routines read this tenant-scoped or vocabulary input; this grants no authority to enroll a seat or issue a permit.',
+    ('spine_graph_publisher', 'spine.send_policy', 'SELECT'):
+        '0136: fixed definer routines read this tenant-scoped or vocabulary input; this grants no authority to enroll a seat or issue a permit.',
+    ('spine_graph_publisher', 'graph.releases', 'SELECT'):
+        '0136: fixed definer routines read this tenant-scoped or vocabulary input; this grants no authority to enroll a seat or issue a permit.',
+    ('spine_graph_publisher', 'spine.graph_authorities', 'SELECT'):
+        '0136: fixed definer routines read this tenant-scoped or vocabulary input; this grants no authority to enroll a seat or issue a permit.',
+    ('spine_graph_publisher', 'spine.graph_authority_revocations', 'SELECT'):
+        '0136: fixed definer routines read this tenant-scoped or vocabulary input; this grants no authority to enroll a seat or issue a permit.',
+    ('spine_graph_publisher', 'spine.graph_publication_permits', 'SELECT'):
+        '0136: fixed definer routines read this tenant-scoped or vocabulary input; this grants no authority to enroll a seat or issue a permit.',
+    ('spine_graph_publisher', 'spine.graph_coverage_policies', 'SELECT'):
+        '0136: fixed definer routines read this tenant-scoped or vocabulary input; this grants no authority to enroll a seat or issue a permit.',
+    ('spine_graph_publisher', 'spine.releases', 'SELECT'):
+        '0136: atomic publication reuses the existing live graph. Only the non-login non-member definer may insert; ALWAYS guards deny direct ordinary runtime publication.',
+    ('spine_graph_publisher', 'spine.releases', 'INSERT'):
+        '0136: atomic publication reuses the existing live graph. Only the non-login non-member definer may insert; ALWAYS guards deny direct ordinary runtime publication.',
+    ('spine_graph_publisher', 'spine.graph_releases', 'SELECT'):
+        '0136: atomic publication reuses the existing live graph. Only the non-login non-member definer may insert; ALWAYS guards deny direct ordinary runtime publication.',
+    ('spine_graph_publisher', 'spine.graph_releases', 'INSERT'):
+        '0136: atomic publication reuses the existing live graph. Only the non-login non-member definer may insert; ALWAYS guards deny direct ordinary runtime publication.',
+    ('spine_graph_publisher', 'spine.graph_nodes', 'SELECT'):
+        '0136: atomic publication reuses the existing live graph. Only the non-login non-member definer may insert; ALWAYS guards deny direct ordinary runtime publication.',
+    ('spine_graph_publisher', 'spine.graph_nodes', 'INSERT'):
+        '0136: atomic publication reuses the existing live graph. Only the non-login non-member definer may insert; ALWAYS guards deny direct ordinary runtime publication.',
+    ('spine_graph_publisher', 'spine.graph_edges', 'SELECT'):
+        '0136: atomic publication reuses the existing live graph. Only the non-login non-member definer may insert; ALWAYS guards deny direct ordinary runtime publication.',
+    ('spine_graph_publisher', 'spine.graph_edges', 'INSERT'):
+        '0136: atomic publication reuses the existing live graph. Only the non-login non-member definer may insert; ALWAYS guards deny direct ordinary runtime publication.',
+    ('spine_graph_publisher', 'spine.graph_sources', 'SELECT'):
+        '0136: immutable candidate, signature, publication or owned-task records are appended by fixed functions; runtime principals receive no table grant through this role.',
+    ('spine_graph_publisher', 'spine.graph_sources', 'INSERT'):
+        '0136: immutable candidate, signature, publication or owned-task records are appended by fixed functions; runtime principals receive no table grant through this role.',
+    ('spine_graph_publisher', 'spine.graph_candidates', 'SELECT'):
+        '0136: immutable candidate, signature, publication or owned-task records are appended by fixed functions; runtime principals receive no table grant through this role.',
+    ('spine_graph_publisher', 'spine.graph_candidates', 'INSERT'):
+        '0136: immutable candidate, signature, publication or owned-task records are appended by fixed functions; runtime principals receive no table grant through this role.',
+    ('spine_graph_publisher', 'spine.graph_ratifications', 'SELECT'):
+        '0136: immutable candidate, signature, publication or owned-task records are appended by fixed functions; runtime principals receive no table grant through this role.',
+    ('spine_graph_publisher', 'spine.graph_ratifications', 'INSERT'):
+        '0136: immutable candidate, signature, publication or owned-task records are appended by fixed functions; runtime principals receive no table grant through this role.',
+    ('spine_graph_publisher', 'spine.graph_publications', 'SELECT'):
+        '0136: immutable candidate, signature, publication or owned-task records are appended by fixed functions; runtime principals receive no table grant through this role.',
+    ('spine_graph_publisher', 'spine.graph_publications', 'INSERT'):
+        '0136: immutable candidate, signature, publication or owned-task records are appended by fixed functions; runtime principals receive no table grant through this role.',
+    ('spine_graph_publisher', 'spine.graph_coverage_tasks', 'SELECT'):
+        '0136: immutable candidate, signature, publication or owned-task records are appended by fixed functions; runtime principals receive no table grant through this role.',
+    ('spine_graph_publisher', 'spine.graph_coverage_tasks', 'INSERT'):
+        '0136: immutable candidate, signature, publication or owned-task records are appended by fixed functions; runtime principals receive no table grant through this role.',
+    ('spine_graph_publisher', 'spine.graph_task_actions', 'SELECT'):
+        '0136: immutable candidate, signature, publication or owned-task records are appended by fixed functions; runtime principals receive no table grant through this role.',
+    ('spine_graph_publisher', 'spine.graph_task_actions', 'INSERT'):
+        '0136: immutable candidate, signature, publication or owned-task records are appended by fixed functions; runtime principals receive no table grant through this role.',
+    ('spine_graph_publisher', 'spine.graph_ratification_heads', 'SELECT'):
+        '0136: the tenant-serialized ordinal counter advances inside atomic publication; no runtime membership, and direct runtime writes are guarded.',
+    ('spine_graph_publisher', 'spine.graph_ratification_heads', 'INSERT'):
+        '0136: the tenant-serialized ordinal counter advances inside atomic publication; no runtime membership, and direct runtime writes are guarded.',
+    ('spine_graph_publisher', 'spine.graph_ratification_heads', 'UPDATE'):
+        '0136: the tenant-serialized ordinal counter advances inside atomic publication; no runtime membership, and direct runtime writes are guarded.',
+    ('spine_graph_owner', 'spine.graph_publications', 'SELECT'):
+        '0136: graph.releases projects the serialized ordinal through its existing tenant-scoped definer view.',
+})
+
 
 class AccessMatrixTest(unittest.TestCase):
     """The whole role × surface × privilege space, asked of the catalog."""
@@ -251,8 +333,9 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 87,
-            f"the surface count moved to {len(self.surfaces)}. A table or "
+            len(self.surfaces), 99,
+            f"the surface count moved to {len(self.surfaces)}. 0136 adds twelve "
+            "tenant-scoped pipeline tables (87 + 12), including the exact task-preflight receipt store. A table or "
             "view entered or left the system. (85→87 on 2026-10-25, "
             "measured by maker 6622, is PG-1's spine.oncall_roster and "
             "spine.page_delivery_attempts, tenant-scoped, RLS-ENABLED and "
@@ -370,8 +453,9 @@ class AccessMatrixTest(unittest.TestCase):
             "+ the orthogonal re-rule) — the six-class reference, GLOBAL "
             "+ GRANTED TO NO ROLE.)")
         self.assertEqual(
-            len(self.roles), 5,
-            f"the role count moved to {len(self.roles)}. A role is the "
+            len(self.roles), 6,
+            f"the role count moved to {len(self.roles)}. 0136 adds the non-login "
+            "spine_graph_publisher definer (5 + 1). A role is the "
             "widest possible change to who can reach anything; it does "
             "not move without a decision record. (4→5 on 2026-08-27 is "
             "0116's spine_app — THE RUNTIME ROLE, Q8's founder-ruled arc "
@@ -391,10 +475,11 @@ class AccessMatrixTest(unittest.TestCase):
         # document written to be careful, was wrong.
 
     def test_NO_application_role_may_WRITE_anywhere(self):
-        """Every application role in this system is a READER. A writer
-        would be a design change, not a grant — the write paths run as
-        the migration/owner identity, and nothing that serves a request
-        holds INSERT, UPDATE or DELETE on anything.
+        """Reader roles never write; 0136's exact definer cells are explicit.
+
+        The non-login publisher is the only additional writer. Its granted
+        cells are enumerated above with reasons; no role-wide exception can
+        hide a new table privilege.
 
         **Ownership is derived from `pg_class.relowner`, not from a name
         list**, because an owner holds every privilege implicitly and
@@ -411,11 +496,27 @@ class AccessMatrixTest(unittest.TestCase):
         writes = {cell for cell, ok in self.matrix.items()
                   if ok and cell[2] != "SELECT" and cell[0] != "spine_app"
                   and not self._is_owner(cell)}
+        authorized = {cell for cell in GRANTED
+                      if cell[0] == "spine_graph_publisher" and cell[2] != "SELECT"}
         self.assertEqual(
-            writes, set(),
-            f"application roles hold WRITE privileges: {sorted(writes)}. "
+            writes, authorized,
+            f"application WRITE privileges differ from the exact publisher cells: {sorted(writes)}. "
             "Every role here is a reader; a writable cell is a design "
             "change that needs a decision, not a GRANT.")
+
+    def test_publisher_lock_columns_are_exact_and_grant_no_table_update(self):
+        # has_table_privilege does not see singleton column UPDATE grants.
+        # Both grants exist solely for locking SELECT; the card refusal and
+        # task immutability guards deny real mutation in behavioral witnesses.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT n.nspname||'.'||c.relname,a.attname FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname NOT LIKE 'pg_%' AND n.nspname<>'information_schema' AND c.relkind IN ('r','v','m','p') AND a.attnum>0 AND NOT a.attisdropped AND has_column_privilege('spine_graph_publisher',c.oid,a.attnum,'UPDATE') AND NOT has_table_privilege('spine_graph_publisher',c.oid,'UPDATE') ORDER BY 1,2")
+            self.assertEqual(cur.fetchall(),[('spine.cards','card_id'),('spine.graph_coverage_tasks','task_id')])
+        for table, column in (('cards','card_id'),('graph_coverage_tasks','task_id')):
+            with self.subTest(table=table),self.conn.cursor() as cur:
+                cur.execute("SELECT attname FROM pg_attribute WHERE attrelid=%s::regclass AND attnum>0 AND NOT attisdropped AND has_column_privilege('spine_graph_publisher',attrelid,attnum,'UPDATE') ORDER BY attname",('spine.'+table,))
+                self.assertEqual(cur.fetchall(),[(column,)])
+                cur.execute("SELECT has_table_privilege('spine_graph_publisher',%s,'UPDATE')",('spine.'+table,))
+                self.assertFalse(cur.fetchone()[0])
 
     def test_the_RUNTIME_role_holds_exactly_its_RULE(self):
         """**THE FIFTH ROLE, RULED BY RULE — generated, both directions.**

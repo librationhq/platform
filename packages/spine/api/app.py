@@ -118,6 +118,8 @@ from packages.spine.api.session import router as session_router  # noqa: E402
 app.include_router(session_router)
 from packages.spine.api.oncall_roster import router as oncall_roster_router  # noqa: E402
 app.include_router(oncall_roster_router)
+from packages.spine.api.graph_pipeline import router as graph_pipeline_router  # noqa: E402
+app.include_router(graph_pipeline_router)
 
 # This route IS the member web channel — the channel is the server's own
 # fact, never the client's claim.

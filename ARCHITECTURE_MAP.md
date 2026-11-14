@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**102 modules · 531 public symbols**
+**104 modules · 564 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -131,6 +131,28 @@ The operator console's OWN read edge.
 - `def console_stale_tasks` — **THE OPEN CLOCKS — floor 4's visible half.** Every escalation the
 - `def console_throw_freeze` — **A NAMED HUMAN STOPS EVERY SEND ON THIS CAMPUS** (founder ruling R2,
 - `def console_withdraw_notice` — THE FIRST REAL ACT BEHIND THE AUTH GUARD (safety fork #1, founder
+
+### `packages/spine/api/graph_pipeline.py`
+
+Authenticated graph review edge. New words are operator-review drafts.
+
+- `class Input` — —
+- `class Publication` — —
+- `class ReviewDisposition` — —
+- `class SectionReview` — —
+- `class SourceBundle` — —
+- `def candidate` — —
+- `def candidates` — —
+- `def deferrals` — —
+- `def disposition` — —
+- `def export` — —
+- `def ingest` — —
+- `def invoke` — —
+- `def oversight` — —
+- `def publish` — —
+- `def ratify` — —
+- `def task_context` — —
+- `def tasks` — —
 
 ### `packages/spine/api/oidc.py`
 
@@ -346,6 +368,27 @@ E5.3 FLOOR 4's ENGINE — the clock over waiting (Movement 2 of THE
 - `def read_stale_tasks` — The open clocks, oldest first — ids and kinds and ages, never a
 - `def resolve_stale_task` — `stale_resolved` — a NAMED HUMAN answers the clock.
 - `def sweep_stale` — One pass of the clock. Returns counts, never rows with people in
+
+### `packages/spine/graph_pipeline.py`
+
+Typed fictional documents → immutable candidates → scoped review → release.
+
+- `class Refused` — A fixed, non-input-echoing graph refusal.
+- `def candidates` — —
+- `def connection` — Select an explicitly provisioned purpose-specific principal; never general DSN.
+- `def coverage_deferrals` — —
+- `def coverage_oversight` — —
+- `def coverage_readiness` — —
+- `def coverage_tasks` — —
+- `def disposition` — —
+- `def pinned_release` — Normal assessments retain one graph; correction lineage is separate.
+- `def prepare` — —
+- `def publish` — —
+- `def ratify` — —
+- `def read_candidate` — —
+- `def sweep_coverage` — —
+- `def task_context` — —
+- `def task_preflight` — —
 
 ### `packages/spine/intake/__init__.py`
 
@@ -1042,7 +1085,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**181 files** (`*.py` directly under the directory; 172 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**185 files** (`*.py` directly under the directory; 176 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `beat_watch_receiver.py`
@@ -1065,6 +1108,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_assignment_words.py`
 - `test_audience_delta.py`
 - `test_beat_watch.py`
+- `test_bootstrap_ri.py`
 - `test_campus_window.py`
 - `test_capability_ledger.py`
 - `test_cascade.py`
@@ -1116,6 +1160,9 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_gate_shards.py`
 - `test_governed_handoff.py`
 - `test_governed_handoff_races.py`
+- `test_graph_pipeline.py`
+- `test_graph_pipeline_api.py`
+- `test_graph_pipeline_edge.py`
 - `test_graph_release.py`
 - `test_hardener_names_its_catalogs.py`
 - `test_health_seam.py`
@@ -1230,7 +1277,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Each count is `len(re.findall(REGEX, code, re.IGNORECASE))` over the file's code: the file with every `--` comment and every single-quoted literal removed by `'(?:[^']|'')*'|--[^\n]*`, left to right. The regexes: `CREATE POLICY` = `\bCREATE\s+POLICY\b`; `CREATE TRIGGER` = `\bCREATE\s+TRIGGER\b`; `CHECK (` = `\bCHECK\s*\(`; `FORCE ROW LEVEL SECURITY` = `\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b`; `GRANT` = `\bGRANT\b`.*
 
-**134 migrations**
+**136 migrations**
 
 | Migration | CREATE POLICY | CREATE TRIGGER | CHECK ( | FORCE ROW LEVEL SECURITY | GRANT |
 |---|---:|---:|---:|---:|---:|
@@ -1368,7 +1415,9 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0132_the_appeal_count_has_an_index.sql` | 0 | 0 | 0 | 0 | 0 |
 | `0133_native_refusal_reaches_triage.sql` | 0 | 0 | 0 | 0 | 0 |
 | `0134_a_page_reaches_the_named_seat.sql` | 2 | 1 | 15 | 2 | 0 |
-| **Total** | **67** | **98** | **249** | **66** | **52** |
+| `0135_the_hardener_rechecks_each_pending_trigger.sql` | 0 | 0 | 0 | 0 | 0 |
+| `0136_graph_compilation_pipeline.sql` | 12 | 30 | 22 | 12 | 13 |
+| **Total** | **79** | **128** | **271** | **78** | **65** |
 
 ## 3 · The state model — `packages/spine/statespec/`
 
@@ -1418,7 +1467,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Read by `ast` over the route decorators — `@<receiver>.<verb>("<path>")` on any function in `packages/spine/` — never by importing the app: `api/app.py` imports psycopg and FastAPI and registers its SPA catch-all only when a console build exists on disk, so an import would make this list depend on the machine. A receiver bound once at module level to `APIRouter(prefix=…)` has its literal prefix prepended; a parameter annotated `FastAPI` is an app, with none; `include_router` is read as prefix-free. The shapes the header names as listed go under *Could not read*; a shape this reader does not recognise is not seen at all (the header says which are which). Sorted by path, then method.*
 
-**69 routes** — `api/app.py::app` 14 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 47 · `api/oncall_roster.py::router` 2 · `api/session.py::router` 5
+**80 routes** — `api/app.py::app` 14 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 47 · `api/graph_pipeline.py::router` 11 · `api/oncall_roster.py::router` 2 · `api/session.py::router` 5
 
 | Method | Path | Router | Handler |
 |---|---|---|---|
@@ -1455,6 +1504,17 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | POST | `/api/console/emergency-handoffs/{episode_id}/claim` | `api/console_api.py::router` | `console_handoff_claim` |
 | GET | `/api/console/escalations` | `api/console_api.py::router` | `console_escalations` |
 | POST | `/api/console/escalations/{task_id}/resolve` | `api/console_api.py::router` | `console_resolve_escalation` |
+| GET | `/api/console/graph/candidates` | `api/graph_pipeline.py::router` | `candidates` |
+| GET | `/api/console/graph/candidates/{candidate_id}` | `api/graph_pipeline.py::router` | `candidate` |
+| GET | `/api/console/graph/candidates/{candidate_id}/export` | `api/graph_pipeline.py::router` | `export` |
+| POST | `/api/console/graph/candidates/{candidate_id}/publish` | `api/graph_pipeline.py::router` | `publish` |
+| POST | `/api/console/graph/candidates/{candidate_id}/sections/{section_id:path}/ratifications` | `api/graph_pipeline.py::router` | `ratify` |
+| GET | `/api/console/graph/coverage-deferrals` | `api/graph_pipeline.py::router` | `deferrals` |
+| GET | `/api/console/graph/coverage-oversight` | `api/graph_pipeline.py::router` | `oversight` |
+| GET | `/api/console/graph/coverage-tasks` | `api/graph_pipeline.py::router` | `tasks` |
+| GET | `/api/console/graph/coverage-tasks/{task_id}/context` | `api/graph_pipeline.py::router` | `task_context` |
+| POST | `/api/console/graph/coverage-tasks/{task_id}/disposition` | `api/graph_pipeline.py::router` | `disposition` |
+| POST | `/api/console/graph/sources` | `api/graph_pipeline.py::router` | `ingest` |
 | GET | `/api/console/health` | `api/console_api.py::router` | `console_health` |
 | POST | `/api/console/notices/{notice_id}/approve` | `api/console_api.py::router` | `console_approve_notice` |
 | POST | `/api/console/notices/{notice_id}/instruction` | `api/console_api.py::router` | `console_set_notice_instruction` |
@@ -1500,7 +1560,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *The `organ(name, fn, seam, seam_name)` calls in `beat()`, in the order the beat runs them (the order is the law, so it is kept, not sorted). An organ whose seam argument is `None` reports `unconfigured` and drives nothing; the last column is the seam in `beat`'s own words.*
 
-**12 organs**
+**13 organs**
 
 | # | Organ | Runs | Seam | The seam, as `beat` names it |
 |---|---|---|---|---|
@@ -1514,8 +1574,9 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | 8 | `ratified` | `_route_ratified` | `window_at` | calendar_window (which seat answers now) |
 | 9 | `workorder` | `_draft_work_orders` | — | — |
 | 10 | `stale` | `sweep_stale` | — | — |
-| 11 | `page` | `sweep_pages` | `window_at` | calendar_window (the page fires after hours) |
-| 12 | `page_delivery` | `page_delivery.beat` | — | — |
+| 11 | `graph_coverage` | `sweep_coverage` | — | — |
+| 12 | `page` | `sweep_pages` | `window_at` | calendar_window (the page fires after hours) |
+| 13 | `page_delivery` | `page_delivery.beat` | — | — |
 
 ## 6 · The wires and seams — in their own words
 

@@ -119,28 +119,32 @@ def routing_edge_types(cur, ontology_release: str) -> frozenset[str]:
 
 
 def _release_in_force(cur, tenant_id: str) -> tuple[str, str]:
-    """The release in force is the most recently RATIFIED one.
+    """Use serialized publication order; unresolved historical date ties refuse.
 
-    **`ORDER BY release_id DESC` was a STRING sort wearing a recency
-    order's clothes** — a door measured `…/v10` losing to `…/v9`
-    because '9' > '1', so the tenth ratification would have silently
-    kept routing on the ninth's graph: decommissioned seats staying
-    owners, new owners never reached. Ratification is the act that
-    makes a release current (every release row records `ratified_at`),
-    so the date is the law and the id is only the TIEBREAK for two
-    ratified the same day — where it is again a string, which is named
-    as a residue in the ledger (Q-17) rather than hidden here."""
+    Legacy dates describe only a partial order. A new administrative insertion
+    outside the publisher invalidates its sealed legacy catalog and needs an
+    explicit reconciliation, rather than silently displacing the current graph.
+    """
     cur.execute(
-        "SELECT release_id, ontology_release FROM graph.releases "
-        "WHERE tenant_id = %s "
-        "ORDER BY ratified_at DESC, release_id DESC LIMIT 1", (tenant_id,))
-    row = cur.fetchone()
-    if row is None:
-        raise ValueError(
-            "no graph release is in force for this tenant: routing cannot "
-            "resolve an owner from a graph that does not exist, and "
-            "guessing one would be the opposite of §5.2's determinism")
-    return row[0], row[1]
+        "SELECT release_id, ontology_release, ratified_at, "
+        "ratification_ordinal, compiled_from FROM graph.releases "
+        "WHERE tenant_id = %s", (tenant_id,))
+    rows = cur.fetchall()
+    if not rows:
+        raise ValueError("no graph release is in force for this tenant")
+    published = [r for r in rows if r[3] is not None]
+    if published:
+        current = max(published, key=lambda r: r[3])
+        legacy = [[r[0], r[2].isoformat()] for r in sorted(rows, key=lambda r: r[0])
+                  if r[3] is None]
+        if current[4].get("legacy_catalog") != legacy:
+            raise ValueError("graph release registration is unresolved")
+        return current[0], current[1]
+    latest_date = max(r[2] for r in rows)
+    latest = [r for r in rows if r[2] == latest_date]
+    if len(latest) != 1:
+        raise ValueError("legacy graph ratification order is unresolved")
+    return latest[0][0], latest[0][1]
 
 
 def resolve(cur, *, tenant_id: str, issue_class: str,
