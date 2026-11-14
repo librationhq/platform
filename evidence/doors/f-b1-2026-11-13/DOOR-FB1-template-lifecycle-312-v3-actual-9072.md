@@ -1,0 +1,17 @@
+*Saved verbatim from the report of door 9072 on F-B1; nothing below this line is added or removed.*
+
+# Unit9007 eight lifecycle methods312 — actual evidence reading
+
+**Actual scoped PASS8/8, exit0; no new whole17/312 verdict and no final unit SAFE.** Independent checker9072, requested Sol/high; served identity unexposed. I read the complete raw log, run metadata and full saved root postflight offline. No test/import/resource probe/source or Git mutation by me.
+
+Verified raw `execution/template-lifecycle-312-v3/raw.log` SHA `db2792d6dba59dff4cb25ea13307513e93c4b5552ca57bad84939eb8f373bc8d`; run `287fd44a16c769e2a7b1d4049999954c60b143fbcbf4698ea031f68204efe0b0`; POSTFLIGHT `fe95226dfa8b7d1bb51cbb04aa3e063e41387fd9da70d3c652f92f3278a05f36`. Actual argv is the reviewed ordinary Python312 `-B -m unittest -v` invocation of all eight exact lifecycle methods, original order/same TemplateDatabase class. Worker9096/port14597, owned9007 cwd; wrapper86104/test86601;19:46:25.589018Z→20:01:38.662905Z. Unittest reports8 tests in903.422s, OK; actual exit0.5400s outer incomplete ceiling was not reached.
+
+Every expected method prints OK, with no skip/error/extra case: normal exit and volume cleanup; actual generated unittest class that never stops; unhandled exception; nonstarter child preserving parent container; actual fork child preserving starter's container and starter subsequently cleaning it; foreign container surviving the old starter's exit; actual SIGKILL leftover reclaimed rather than reused; both real failed-removal commands preserving exit7 and reporting the surviving ID. In particular the fork method now reaches the second live-ID/ACK observation, same-ID comparison, real starter exit and final absence assertions that the old17-method run did not reach. Actual semantics come from the exact reviewed ACKfb40 source; successful child stdout is consumed/asserted inside these tests, not independently retained as separate raw child logs/PID census.
+
+Run source binding is core-v6 SOURCE.json `74c092b3d9120488ba6cb5b55c94c61db5adca8644f78442e8c002913ef77568`. Saved20:03:46.012823Z root postflight confirms all2206 source bytes/inventory unchanged, all11 actually observed successive exact container IDs absent, six listed known PIDs absent (ps exit1, empty stdout/stderr), two sampled exact volumes absent, exact worker name absent and port14597 bind free. It identifies the two hashed observation records underlying the sampling. These are root's saved actual observations, not probes by me. Sparse known-resource checks do not prove a universal descendant/volume census, and the positive test assertions retain their own narrower causal scope.
+
+Carry disposition remains the reviewed lean one: **these fresh eight lifecycle passes plus nine individual unchanged nonlifecycle passes from the preserved prior312 run**. The original complete17 result remains16pass/1FAIL in2580.565s, raw432cf57c…861ba; no relabeling as a new whole17/17 execution. The exact ACK-only change leaves those nine consumed bodies/helpers/product/corpus bytes unchanged, as documented in TEMPLATE-LIFECYCLE-ACK-V2.md. The negative wrong-owner control is separate evidence, not a ninth positive method. Whole17 template314 remains owed separately on the final source; this report establishes no result for it.
+
+No unresolved failure in this actual eight-method run/recorded bounded closure. Final union/records/contract/map checks and final independent unit readings remain distinct.
+
+Signed: checker9072, scoped actual evidence reading only.
