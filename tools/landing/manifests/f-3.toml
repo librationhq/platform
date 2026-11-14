@@ -70,12 +70,14 @@ what = "entry numbered at landing"
 [records]
 door_tag = "F3"
 globs = ["exchange/session-2026-11-11-codex/*-F-3-*", "exchange/session-2026-11-11-codex/*-F3-*"]
-final_maker = { path = "exchange/session-2026-11-11-codex/M-F-3-maina6-final-9000-report.md", sha256 = "at-dry" }
-# Proposed final account is not issued/saved yet; root supplies actual facts.
+final_maker = { path = "exchange/session-2026-11-11-codex/M-F-3-maina6-ready-9000-report.md", sha256 = "at-dry" }
+# Final account is pinned at dry; historical saves remain exact.
 # No signing-door field is committed; only a real later PACKAGE signature belongs in the run copy.
 # Three undeclared-writer originals are external local files, not HAND saves.
 # Preserve them per REPORT-CARRIAGE-PROPOSAL; invent no HAND path/byline.
-not_carried = []
+not_carried = [
+  { path = "exchange/session-2026-11-11-codex/M-F-3-maina6-final-9000-report.md", why = "The original account joins its session label to its identifier, triggering the receipt-shape guard. This is not an established finding of an actual receipt or person data. The exact original stays local." },
+]
 
 [substance]
 what_it_is = '''
