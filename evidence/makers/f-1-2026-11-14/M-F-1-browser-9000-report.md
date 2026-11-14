@@ -1,0 +1,9 @@
+*Saved verbatim from the report of maker 9000 on F-1; nothing below this line is added or removed.*
+
+# Browser-to-store witness passed
+
+The browser connector was unavailable. Native CUA controls opened an isolated Chrome Guest window and loaded the actual built ReportPage at the own loopback API. The own fictional worker 9002 database contained no report before this interaction. The report text was: “There is smoke and fire in the fictional library. This is a fictional test report.” The entry was read back, then submitted through the visible Send report control. After raising the browser window to refresh its native accessibility/screenshot state, the page displayed the emergency-guidance heading and “This guidance was recorded.” The status link held its separate report receipt; no render token was read or printed.
+
+The server harness snapshot and verify command found exactly one report, overlay contact_attempted, one report.received, one redirect.deflection_sealed and one redirect.contact_attempted. A bodyless POST to the same callback returned 404 and the full stored snapshot remained unchanged. See store-witness.json. This proves the actual page carried its capability through the API into the store, and the old callback remained powerless afterward; it does not prove human perception or acknowledgment.
+
+Source: original bca852-based F-1 tree, manifest source-review-final/source-sha256.json (64f117cf0e68a8fe51465832c6747e917c45012ed465eb93c9566e1aedbb6aa9). The UI screenshot and accessibility tree are in this session’s CUA tool record. The first two harness runs ended without a page witness (one stdin EOF, one unavailable browser host); this third run is the positive witness. Own server/database cleanup was requested after verify. No phone link was activated, no live person was contacted, no real data was used.

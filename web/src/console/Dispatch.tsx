@@ -191,7 +191,10 @@ function HoldToSign(
         onBlur={stop}
       >
         {label}
-        {/* The pre-submission accountability line names the acting account;
+        {/* the accountability line, never optional — Round 1's unification:
+            undrawn acts take `<past-participle> by {name}`, and it names the
+            human whose act this is at the console. ⚑ build-authored. */}
+        {/* PG-2's manual form names the acting account before submission;
             it does not establish that the act completed. ⚑ build-authored. */}
         <small>{small}</small>
         {/* THE INK RING. `data-safety-motion` is §11-A10's hook: the
