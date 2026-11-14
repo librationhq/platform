@@ -1,0 +1,49 @@
+*Saved verbatim from the report of door 9111 on F-2; nothing below this line is added or removed.*
+
+# F2 actual-main source unit — final separate bypass disposition
+
+**SAFE for the exact integrated source unit below, with the recorded evidence qualifications. R123: NO unreviewed binding/authorization bypass. R64(b): SAFE; no weakened/skipped control or newly acquired bypass remains in this reviewed composition.** This is the independent final bypass door. Separate ordinary acceptance, actual delivery/READY, later F1-main reconciliation, engine/CI/records/merge and real-use authority remain distinct.
+
+Checker9111, independent of makers9121/root and the product/test/profile/runtime authors and launcher; 2026-11-13 UTC. Requested Sol/high; actual serving identity/effort unobservable. This judgment joins my firsthand accepted source, applied-freeze/carry and actual314 readings with the accepted312 reading and whole finalized maker. No new battery or recursive report audit is imposed.
+
+## Exact subject and factual submission
+
+Whole final maker `current-main-final-maker-9121/MAKER-ADDENDUM-FINAL.md` **b3f6a1db662f47915040dd83faad533f9101601f84c3220869d1c3e41d2b3697**, FINAL-PINS **43b5d64c4fa7ac6e1e4fc6196444b33086b417a8ed968234485f23a8d938f4d1**, final evidence inventory **75b2db3e01dcfa29287869c0c086e7d8938640a7ede3977df506ded949cf309e**. All four artifact and28 reference hashes independently match. The final prose replaces pending actual-result status, preserves the earlier draft/candidate, and makes no pushed/current-main/READY claim. Immutable original final maker603b0713… and my prior final source disposition4115fb43… remain their dated evidence basis.
+
+Subject HEAD **92b03439c2db4a123b5e18cdd9b89249fb485a84**, legitimate MERGE_HEAD **4f1b81572e5e10cb492abbdc722f722e8a2d0bd7**, staged tree **3959f0e05b1eb207b966e518b95bdbe5b910d03e**, freeze **4a6f16cd4790f2617a1d4cccf98af8d1cf78b4336bd565de261d471d56ad933e**. The actual frozen2246 paths comprise2202 permitted fresh measurements and44 metadata-only/prior-pin rows, including the separately denied checker;136 SQL. This is the observed uncommitted integration source, not an inferred delivered commit.
+
+My source reading **6c034e8dacb5b3840a2eca6dd75e5fda1a3c9d28eb140b65bb2a4b7222718ab6** accepted the four complete conflict resolutions and ordinary joins; applied-freeze/carry reading **4bea4eff1ea5ae3a9a6df104ed74ed30c6282d816669db4708623e7c2c412b8f** closes actual application, tree/index, regenerated-map and finite consumed-input correspondence. The latter independently reconstructed this tree and confirmed only four reviewed resolutions plus generated map changed from the recorded pre-resolution index. No unresolved map/freeze condition is carried into this final signature.
+
+## Substantive before/after acceptance
+
+The integrated app retains the complete six capability nodes and pages registration, private render-purpose seal and pre-DB invalid purpose/tenant/report/tamper refusals. Actual main HELP/RP1 handler semantics remain exact; sealed unverified endpoint provenance grants neither verified sender nor reply authority. The complete SMS module's genuine render-token callback retains its status/body assertions. No token-disclosing alternative, old open callback route, permissive receipt-as-render path, extra authority or cross-tenant connection path is acquired.
+
+F2's fixed stored human backup deadline, page-first locking, bound roster/try identity, freeze/ACK admission, durable provider intent, no third try, witnessed manual obligation and missed-beat readability/recordability remain. Manual contact does not ACK or prove reach; already committed intent may finish later. No automatic tab refresh, cancellation or human-perception promise is inferred. W4d6127b30… retains actual blocking, terminal threads, acknowledged COMMIT, no waiter error, count1 and original stored-stamp oracle. Its meaningful missing-reread negative remains RED and restored; source integration does not turn setup failures into that control.
+
+Complete harness and migration-test resolutions retain accepted F2 bytes, both-schema RI/PG2 probes and136 expectations. All140 original apply inputs, all136 SQL hashes/modes,45 web paths and17 focused context paths retain the independently checked old input correspondence. Landed135 and provisional136bfbe891c… are not duplicated/rekeyed; applied history, SQL-submission/mutation and ledger meanings remain. The accepted unchanged-source carry is finite, not a transitive environment/config/process theorem.
+
+**R123/235.** Contract **e62082fde9afc40272c958c4fb74dec28005a59bc07eebe5793e53a72e3117e9** retains14 names, six ordered IDs, reviewed_base and unchanged strict helper/guard. All14 actual frozen target values match. Its normal source composition retains F2 J1 8940157b… and actual-main J3 e52014ca…; J3's executable AST is unchanged after its accurate RP1 module-doc qualification. Complete ordinary and separate bypass readings cover these bytes. No fresh pre-move refusal, replay success or blanket future rebinding permission is invented. Existing own before-move refusal/history remains its original evidence. **123 NO** applies to this exact composition.
+
+The actual CHECKER/settings unions preserve full main prefixes and distinct F2 suffixes once, with the linewise-read truthful integration continuation. Old pending words, failures, numbers and attribution remain historical. R235 does not authorize rewriting installed SQL or factual history. Reversal remains coordinated, append-only and protective of capability/pages/deadline/binding teeth; no tested revert is claimed.
+
+## Actual affected evidence and qualified carry
+
+The seven whole modules have API23/SMS25/HELP4/reply-thread10/J3one/stranger34/archmap13. Accepted312 reading **2f827638d0245f37edcd219103720dcb4f9b7bc939968ed37f399cd8d977ef63** and root adoptionb551cd73… accept110/OK, ordinary100.622s/controller102.930373s. My actual314 reading **deef5e471604ba6c60010dc70c2b05bada84b6226c4e01ceadefcee95b81d998** and whole-read root adoption **89a1c429bf8c7f876517c4e66083905656fdc8743a8f8575925294cc4456cfc5** accept110/OK, ordinary96.815s/controller99.081266s. Both test/driver/observed outer exits are0, parent reaped/COMPLETE, no skip/interruption/timeout/missing telemetry or cleanup, exact source pre/post equal. I additionally reconciled both complete raw ID sets:110 distinct IDs each, equal sets. These natural complete-module runs preserve selection, assertions, negative controls and5400-second acceptance ceiling.
+
+Each cold bootstrap pair accounts for268 unique targets once; eight notices represent warm reuse. Known wrapper/test/group, own container name, port and lock closure is accepted at the recorded scope; it is not a renamed/replacement-container, descendant or volume census. Parent fixed Git environment versus the five-key child dropping those controls remains explicit, not a child sandbox claim.
+
+Warning note **d0aa60f005a528b001fa8137fe4fe02b2f27e7ae9dfd56962090018f33400d0a**, pins **b03424cd990765fe1de447558e782e53195755f22b122460125856fe7613704c**, is read and independently confirmed against both saved raws: **both versions include the ephemeral per-process operator-session-key warning**, alongside Starlette deprecation and the expected UndefinedColumn negative. This supplements my314 report's nonexhaustive warning paragraph and final maker's312-specific warning sentence without rewriting either. No zero-warning or durable production-session claim survives.
+
+Fresh110 each supplements qualified old evidence; it is not612+110 or one fresh612 run. Original612 remains169 A +348 successful nonrace B +57 fresh R +17 template +21 release/maintainer across its original invocations. Preserve old B314405 RED/55P03 and unknown cause; prior setup/port/race/unrun history; template312 lost outer OS/tool exit; six release telemetry RuntimeErrors each; generally unretained successful-inner outputs/exits and sparse known-only closure. Neither actual110 nor this signature repairs those historical gaps.
+
+Carried full applies, UI156/build/native browser and joined v6 DOM/privacy evidence retain exact identities and limits: synthetic503 after real seal, FakeWire/model/TSA fixtures, backdated clocks/harness folding, malformed controls UNRUN, explicit startup transport allowance, axe contrast/heading-order/human accessibility INCOMPLETE and canvas/scrollTo/React warnings. No real carrier/person reach, perception, autonomous fold, native-language approval or general privacy certification follows. Historical prohibited43-body measurements remain disclosed, never retroactively compliant; excluded44 bodies remain forbidden.
+
+## Boundary of this final door
+
+No material source, authorization-bypass, weakened-test or factual-evidence defect remains in this exact qualified integrated source-unit claim. The historical29 active saves and two unresolved-writer originals remain truthfully scoped; new reports require normal carried/held accounting, without invented attribution or universal inventory completeness. Root owns source preservation, scans, commit/push/readback and READY; ordinary final door remains separate.
+
+Later **actual F1-main ancestry/reconciliation remains owed** before the corresponding landing prerequisite is fulfilled: copied capability bytes and source SAFE do not establish landed ancestry. Provisional136 is not reserved against later main. Normal manifest/PACKAGE/gate/exact-head CI/records/checked merge and real-use gates remain. No redundant full battery or extra review floor follows solely from age or this composition.
+
+Signed checker9111, final separate R64(b)/bypass source-unit disposition. Only this own external report written; no source/issued-report/HAND/manifest/index/ref mutation, Git, runtime, target imports, tests, guards, probes, network or excluded-body read/hash.
+
+SAFE

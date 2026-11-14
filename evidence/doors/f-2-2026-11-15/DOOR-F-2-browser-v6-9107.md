@@ -1,0 +1,46 @@
+*Saved verbatim from the report of door 9107 on F-2; nothing below this line is added or removed.*
+
+# F2 v6 joined browser evidence — independent ordinary reading
+
+Checker9107, 2026-11-13; requested Sol/high, serving identity unexposed. Non-maker of product/instruments/releases/attempt. I read retained actual evidence only: no imports/tests/runtime, browser/resource/process probes, Git/name-diff execution, 43 protected-content reads/hashes, private-profile or server-log access. Only this report was written. Root's subsequently admitted work was untouched.
+
+**The joined artifacts support the stated one-fictional-emergency retry/no-fold/privacy-projection supplement on the exact W4 source and carried assets.** This is a bounded actual-evidence finding, not final unit SAFE/READY, a universal privacy proof, canonical permission, or landing authority. Earlier failed attempts/refusals remain unchanged, and optional malformed-frame runtime controls remain UNRUN.
+
+## Provenance and admission
+
+Base: `units/9001/integration-w4-v1/browser-gap-proposal-9093`. Anchor ROOT-POSTFLIGHT-3.json SHA256076658f791d2c2f5e5c084cd3d024f83349bd0fce3225918787d8d7e2877d7c8. I parsed it whole, verified all13 linked artifact hashes and all20 input hashes against actual allowed files, and read the complete structured client/server results, both outer runs, witness, API metadata, cleanup, admissions/releases and26 command-journal records. I parsed the complete retained startup record structurally. This is my own ordinary reading, not reuse of another reviewer's conclusion.
+
+Critical actual pins:
+
+| Artifact | SHA256 |
+|---|---|
+| attempt-3/RESULT.json |475331121a5e652bac30160e8e1cd093720860ae765691c1f07e9cd304361547|
+| client outer out3/run.json |249b5a96f325daf7157708125ee5268833e8796ddd772fde93a9eba0c96347dd|
+| server-attempt-3/RESULT.json |df8206e246bb33319c527c14afdd64ac0deac20c286b1eaf917fb8553bf5bfb6|
+| emergency-witness.json |bbe2dec4c3d520182771c152baa3744934a25976f6f77fe7208b4388108f2fbe|
+| api-metadata.jsonl |798759803c436de12905bfaba4f5c17631503eede90719386c7d43c02f4ca6bd|
+| server cleanup.json |3fe73f6ae70ed7909017c7effb744f384a50cd49f718754195d9e810173d5ed0|
+| server outer out3/run.json |1568f91b40bea6230a4a521a2c642dfefe2d8a1cc907b82b08afe02a113026fb|
+| ROOT-SERVER-STARTUP-3.raw.log |6460cb16d1b4aec7bcbeb7c0b3b81a3f88ce4c2f9a1617e451555dd9949f0c29|
+
+Source identity remains freezee4b4709d5377136383b098916af5a0f5903361843f342b2e1960926941942454/tree4f2db0498f93036355cd6670aaa1b3d8ea8bbc35. Exact admitted v6 client293816dcf54cb2e415afc2692cb20503977141b98269f570b076138e41b0fe14/serverb8b14fe045e35bcd3d9c97b83b977fd5557ee610db52795d784b6e3804e3f387 and outersd10a1e9d625c6b6825f5bae165b8eca7ef36eb64b5b300c4b4c73bb2dddf5e29/d4cf833a3374464702d347b17442d06e3c0783ba839d4d58a6398fb150a2b997 match my complete-delta source reading478715af7e3b684ac22bcb1823430ddb0c4b573c3225b0aa5010de46a7f15978 and its whole-source/boundary bases.
+
+Server admission69c503b11767c3af24cdc4481521b2bf7612dda7ba357bdf79100270d4ed3840 and releasefb1a194e211a600fafd25aa8133e69b290182a13a54ba4785f74ceecd20cd1c9 preceded launch. Client admission968186eaf1748499bd373ec3e4477f86cea393a7395f5dd3da0386123d804b52/releasec13f73ea6ebd9d81db44bb096ffe6da0be0176d90060593b4756200ab17aeeaf bind actual READY at127.0.0.1:60411, API82637, exact DB ID/image/worker and fresh origin. Parent-child metadata joins82460→82461→82637. Minimal admitted environment has actual HOME, fixed PATH/LANG/DOCKER_HOST, assertions enabled, system/global Git configuration disabled and reviewed local config/attributes. Root recorded independent ordinary/separate instrument/root disposition before release. No placeholder was treated as release.
+
+## Actual page/control and server outcome
+
+Client state is PROBE_PASSED_ROOT_POSTFLIGHT_REQUIRED. All exact7 before/7 after keys are true: text, attributes, local, session, captured, one_status_link and status_link_shape. Cookie-before is true; five DOM/storage/key detector controls are true; all six final controls, including the HttpOnly-cookie detector challenge, are true; final cookie jar is empty. I checked exact boolean cardinalities/types and correspondence, not merely the state label. Through the whole-reviewed page probe, these observations support the bounded DOM text/attributes, local/session storage and fresh-context cookie absence projection, with detector challenges and cleanup, for the actual captured capability. One same-origin receipt status link has the admitted /r/ shape without query/fragment. This supplies actual DOM/storage/cookie evidence absent from the earlier AX-only journey; it does not rewrite that older evidence into DOM proof.
+
+Five API metadata entries join one real emergency report, two seal callbacks and two negative callbacks to the same report. Real statuses are200/200/200/404/404; presented statuses200/503/200/404/404. The first seal is real200, sealed true/already_sealed false, then deliberately presented synthetic503 after persistence. Retry is real200, sealed true/already_sealed true. This is a synthetic post-seal HTTP failure, not observed network loss. The unmodified browser journey made the report, actual retry and status visit; subsequent server harness verification separately issued the bodyless and receipt-as-render negative requests, both404. It did not use those harness requests as substitutes for browser actions.
+
+The actual witness records overlay contact_attempted, exactly one each report.received/redirect.deflection_sealed/redirect.contact_attempted in event_staging and empty folded events; status_read200 and fold_performed false. Through the reviewed verifier's before/after assertions, the negative requests/status read preserve that persisted store rather than create a second seal. Report/card IDs agree across API and store witness; real receipt and render capabilities are reported present and distinct without exporting their values. Server state EMERGENCY_ONLY_VERIFIED follows actual verify-emergency before stop. No manual-hold, Reached, ACK, accelerated-fold or second fresh browser journey is newly exercised by this emergency-only supplement.
+
+## Timing, terminal and known closure
+
+Work completed at2130.132084ms from entry, inside180 seconds. Version request163.159542ms→reply1458.229875ms is1295.070333ms. This actual request completed inside five seconds, but the admitted instrument still allows15 seconds for first version/5 for others. No former five-second guarantee or cause of older failures follows. Transport shows29 requests/write callbacks/matched replies,42 frames/13 events, no unmatched replies, timeouts or recorded soft/hard failures; all parse/protocol/pipe/write/buffer/child errors and TERM/KILL counters are zero. Work completion precedes cleanup/close; normal transport end is not misclassified as hard fault. Chrome82897 terminal0/no signal, Node82896 reaped0, client outer82895 ends zero with no escalation/errors. Root's retained tool45766 actual exit is0. This is stronger than a wrapper state alone and does not fabricate an unobserved test.
+
+Server tool64306 actual exit0 is retained; outer82460 reaped82461 exit0, with no signal/escalation/errors. Cleanup records API82637 terminated/reaped (expected -15), DB connection closed, exact container removal0/absence, DB port free, source/build unchanged and errors{}. Root postflight independently retains six known PIDs82460/82461/82637/82895/82896/82897 absent; exact4c658e2bdb177745fc781faf1b612385b88ff7b77bd09ef75d04c46e2a04b544 absent, worker9106 name empty,14607 and60411 listener-absent and bound/closed. This supports known closure, not a universal descendant/volume census or permission to clean unrelated resources.
+
+The complete startup raw file contains a parsed BOOTSTRAP_CHECKED record with268 unique structured targets and matching-identity BOOTSTRAP_COMMITTED record with268, followed by READY. It is retained full structural evidence rather than the older truncated bootstrap claim; this reading does not independently re-prove every catalog target's semantic law. Command journal26 includes two successful empty-output protected name-only comparisons. I parsed saved observations only. The2171 permitted-hash/43 metadata source route and historical45 web/3 asset carry pass before/after; no fresh protected-content measurement or new current-source build is invented. Build carry4daf7d7c72051be950756eaa8c77aac2621aaf229cfef770fed763cd40d719e1 retains its actual original build identity.
+
+This is one successful fictional emergency supplement with specific detector controls. It proves neither every browser-memory/cache surface, arbitrary shadow/frame contents, human accessibility, real use, universal resource cleanup nor optional malformed-frame/cleanup-fault runtime controls. Those optional controls remain UNRUN; their source discrimination is not execution evidence. Old v5 INCOMPLETE, old startup failures and v4 refusal remain; this run establishes no causal diagnosis or guaranteed startup duration. Overall final independent doors, canon/provenance and protected engine/member-word/T3/real-use/current-main/commit/push/landing holds remain governed separately. **Joined bounded actual outcome supported; no final unit SAFE/READY.**
