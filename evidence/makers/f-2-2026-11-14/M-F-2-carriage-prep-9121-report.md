@@ -1,0 +1,19 @@
+*Saved verbatim from the report of maker 9121 on F-2; nothing below this line is added or removed.*
+
+# F2 source-unit delivery reconciliation — proposal only
+
+Maker9121, 2026-11-13. Existing unit only; external preparation. No source/HAND/Git/index/manifest edit, test/import/guard/generator/runtime/network/resource probe or protected44 body access occurred.
+
+The saved receipts establish genuine commit **92b03439c2db4a123b5e18cdd9b89249fb485a84**, tree **0236c82e9fa41f8cab29182756b495bd4e7f4f59**, parents bcc7c1c0…/f12f9f05…, normal own-branch push and exact remote tip/tree readback. Push receipt c9516181… supersedes old checkpoint/PUSHED evidence without rewriting it. Root's final source adoption9a6930f4… accepts maker603b0713… and independent ordinary0f22f607…/bypass4115fb43… for this qualified source unit. All three existing scan exits are0 with root's whole-hit disposition690857ce…; this preparation repeats none.
+
+Precommit observation **8ade5d05…** records2214 paths with **2170 fresh permitted+44 metadata-only**, including the separately denied checker. Historical e4cdfd freeze's2171+43 remains its dated description. No new excluded-content measurement is claimed.
+
+**No required final maker/ordinary/bypass report or final signature is missing.** Receipt047c9961… records all three HAND saves, and this reconciliation verifies each source/save digest and entire verbatim source suffix under its retained prefix. Their genuine maker9121/door9107/door9111 roles are unchanged. It does not rewrite their bodies, invent an original author or call a source-unit door current-main acceptance.
+
+The exact archival gap is narrower than a missing-test claim. Within the accepted final-maker packet's **closed primary report-reference set plus the three final reports**,30 reports are identified: the three final reports are saved; **27 earlier reports have no F2 save identified in the admitted receipt/named F2 HAND set**. REPORT-INVENTORY-RECONCILIATION.json lists every exact source/hash/status. These reports already exist; their bytes are not missing. Root must resolve their genuine original roles, save mapping or explicit lawful held/local disposition under the existing complete-report accounting. This is not27 new independent doors, repeated tests or a new audit floor.
+
+No prior F2 inventory/records-index was found under units9001. Other own-unit Markdown filenames are listed separately for existing-accounting classification; they are **not automatically required reports**. Copied canon/register/map/preimage material is metadata-only navigation, not newly minted reports. START and the root application JSON remain source/evidence records, not automatic HAND report obligations. No all-HAND alias/body census or universal report completeness is claimed; root can join any separately admitted prior mapping without rerunning source acceptance. Normal publication/scans/carriage outcomes are not inferred from these counts.
+
+READY.proposed.json is a concrete **source-unit accepted/pushed READY proposal, not an issued READY**. It records complete final signatures and actual delivery, and openly leaves full required report accounting for root's existing-rule disposition. It asserts no actual-main4f1b/F1 integration: that later composition must preserve ancestry, app/SMS/control/register/contract meaning and truthful provisional migration numbering, with finite affected review/evidence. The normal manifest/PACKAGE/gate/CI/checked-merge/records route remains owed. No main, production, native-language, real-human reach, deployment or full external-evidence-backup claim follows from pushing this source branch.
+
+Only the three external preparation artifacts and pins are supplied. Originals, failed outcomes, raw/closure/browser qualifications and local evidence remain intact. Root alone adopts/ issues READY and performs later integration/delivery; no new unit or source work is initiated while F1 landing is prioritized.

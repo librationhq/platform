@@ -1,0 +1,24 @@
+*Saved verbatim from the report of door 9072 on F-B1; nothing below this line is added or removed.*
+
+# Unit9007 timeout controls and applied suffix — source precheck
+
+**SOURCE-CLEAR for the exact two-control preparation; unrun, no final SAFE.** Independent checker9072, requested Sol/high; served identity unexposed. No source making, imports/tests/resources or Git mutation. Root owns freeze/release/execution/closure.
+
+Verified CONTROLS-PINS `d7dd95b9d4b97d48828d2716c73ba4bff57479134edaf3a31c9df38f4d473c18`; whole runner `e3ea582fc1f8b8bc6e9191cfb4bbdf8d624c94f1f928d46783c11fe0c99d1593`; whole profile `a0aece1d215b8a5f62b0b1aefd1731c11674828b032c6f0fea558721683c7202`. Private no_output `9e55bb66f03c4ac50245f75186dff9a64b9b0c14c289c445b44afa34e7b3db9f` removes only the child print string; no_readiness `45d0af5548e9eb62e048acf2940c87c46a2216a868a290d965e0d89f30cbc045` removes only its R write. Actual complete diffs match adjacent one-line patches; every assertion, finite sleep10/readiness5/wait0.2/fallback5 remains. Current positive source380725…, production supervisore5bb… and contract9b5a… match prior review.
+
+The runner binds root's explicit manifest path/full SHA and all2206 named file hashes pre/post, positive/control/supervisor/interpreter identities, fresh gate and exclusive outputs. Inventory/modes and final source admission remain root's surrounding obligation, not proved by checking listed hashes. The private modules are loaded only on a future launch; no product file or DB consumer is substituted. Exactly one inherited original method is explicitly selected through ordinary unittest; extra inherited tests are not collected.
+
+Nested shared subprocess patches preserve real behavior. The runner captures original Popen first; the candidate's local `real_popen` then captures the forwarding observer. That observer calls original Popen with unchanged args/options, records the genuine returned child immediately and returns that same object to the candidate. Candidate readiness then returns it to actual supervise. Neither observer changes wait/poll/timeout/signal/result or writes stdout. It records returncode after method-finally without polling/reaping, so it cannot repair missing cleanup into success. Recorded argv/session/pass_fds are sufficient for this fixed one-child fixture; no universal child/FD census is claimed. Journal errors are surfaced for inconclusive classification.
+
+Subclass setUp first registers the original TemporaryDirectory cleanup, then retention cleanup; LIFO copies actual stdout/stderr/supervisor files **after the method finally but before temp removal**. Missing files remain missing. Candidate/observer mock contexts restore normally and exceptionally. SIGALRM30 marks incomplete handling; root's outer60 bound and known returned-child PID check remain necessary. Alarm/error/missing retention/extra error cannot qualify merely because exit1 occurred. Original natural unittest exit is preserved: intended failure remains1; unexpected0 is a failed-to-detect control, not product acceptance.
+
+Qualifying sites are sound:
+
+- **No output:** first real readiness, actual timeout, incomplete/-SIGKILL/report/one-real-child checks must complete before the retained-stdout assertion fails. Retained report has timed_out true, evidence_complete false, child_exit -9, no error; actual returned child is -9. A readiness/setup failure would be inconclusive.
+- **No readiness:** parent-held write end makes bounded select wait expire despite the child closing its descriptor; supervise records readiness AssertionError before receiving a process handle. The unchanged no-error assertion fails, and test-finally reaps its recorded real child. Retained stdout has the marker, report has no timeout/complete claim and null child_exit; actual child state is -9 after fallback. This is pre-return setup-path refusal/cleanup, not actual production-timeout acceptance.
+
+Read application record `cbab21b9ded66b9715bdf088dc4c3f79cc64d73886dffdd7644396343f5aafe7` and actual appended register text. Independently verified original728441-byte prefix `1c51627bc155978ede80dfbe652bc38ddb80ff120281c18f96e4a50a57d7ce82` intact, suffix3179 bytes `83f418255dc006a7e5034837122e57f2b264ce5229bd5ce259ddf601fa949ab1` exact. It preserves the actual first50 RED, finite readiness semantics, unchanged production timeout/contract, future controls/positive50s and external final signatures without claiming completion. No second numbered unit entry or silent123 rebind appears.
+
+No supported material source issue found. Actual qualifying traces/retained artifacts/returned-child closure and complete positive50 on both interpreters remain required before final ordinary disposition. This precheck launches nothing and grants no final acceptance.
+
+Signed: checker9072, bounded independent source review only.

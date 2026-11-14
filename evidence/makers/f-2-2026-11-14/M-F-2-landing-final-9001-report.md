@@ -1,0 +1,31 @@
+*Saved verbatim from the report of maker 9001 on F-2; nothing below this line is added or removed.*
+
+# F-2 — final maker account for the actual landing source
+
+Codex accountable root, maker9001 on existing F-2, 2026-11-14. Requested Astra orchestrator and Sol/high delegates; serving model identity is unexposed. Original makers and independent checkers retain their attribution. This account records actual source delivery; it is not the later PACKAGE signature, gate, main merge or permission for real use.
+
+## Delivered identity
+
+Own branch codex/f-9001-page-escalation is pushed and GitHub-read-back at **6faf5c39084bfe718b206cc7b6c739c9f2924cc9**, tree **8554365ddb0ea66c2b609db80d40c922f9a44e3f**. Its parent is the normal source integration commit **17b2d3cc006e62b4b6371d21697bc1b778af3bfc**, tree **fce10a33b521b450ead970725ba43d693cf3e6a2**, with real parents6d763637628d91fcaff67dbb3cf4efedd507720d and main96f87e85cfbc617863458dd96f365486cfa01a1f. F1 is actually landed in that main through PR400, with successful post-merge CI. No future ancestry is presumed.
+
+The final commit adds only tools/landing/manifests/f-2.toml, SHA256 **15046e6bd7d6b0c0aa476ad99d324110b0953d0a114f64a8254646167ffbe12e**. It uses this session's own Codex identity, self tip and this final maker's actual at-dry save. It names54 exact historical saved reports. The final-maker save and later actual package-signing save are separate. No engine code or foreign resource was changed. The whole source range passed all three required scanners; all five file hits were read whole and shown byte-identical to main with no added hunks, and the only message hit was main's inherited Codex no-reply trailer. Normal branch push and exact remote tip/tree readback completed. Neither commit was pushed directly to main.
+
+## Product and accepted composition
+
+F2 preserves the fixed human backup deadline and separate manual obligation when a page remains unanswered. Backup attempts retain roster, attempt, freeze and fresh-acknowledgement restrictions; a manual-contact record is neither acknowledgement nor proof of reach. An already committed provider intent may finish later. Missed-beat readability and recordability do not promise automatic tab refresh or human perception.
+
+The actual-main integration changed no accepted application, test, SQL, web, runtime configuration or named replay-binding input. It preserved complete incoming F1 history plus the distinct F2 suffix once; only the history/banner/log records changed and five landed F1 evidence/manifest paths were added. Root regenerated and checked the architecture map, which was byte-identical to accepted READY. The exact actual source freeze is **d43ffdfdadafe89f63a91f211845f30ebc059e0152fba22c433c1604e3a5153d**:2251 source paths,2207 permitted fresh hashes and44 retained metadata-only identities. Paired readback passed. No excluded body was directly opened or hashed, and no universal claim about Git's internal reads is made.
+
+The actual source-unit maker account is saved as `M-F-2-f1-main-final-9001-report.md` (HAND SHA ba59b5c8955d05424887f80bb786b3f7eda14bef112cb0be893f6bf32337efd1). Independent ordinary9107 source report **b27f0ccedf344e99864ee5c5569c110a89bffdd8e6a3de9fb0a817668813b5b6**, saved as `DOOR-F-2-f1-main-final-9107.md`, ends SAFE for the exact source composition and qualified evidence carry. Independent separate bypass9135 source report **e3e6c1ed96f79a9584ea6c962a50d6fcb9feab07a91197b86adf8ca7912f651a**, saved as `DOOR-F-2-f1-main-final-bypass-9135.md`, ends SAFE, with R123 NO and R64(b) SAFE. Both were read whole and adopted by root before the source merge commit. The manifest-only addition is disclosed separately for the whole-package reading; these source judgments are not relabeled as readings of an unissued PACKAGE.
+
+## Verification and limits
+
+All140 complete-apply inputs,136 SQL names/hashes/modes/OIDs,45 web paths, the map, strict14-target replay contract and W4 apparatus retained their accepted identities. Contracte62082fd and W4d6127b30 are unchanged. The accepted110 affected cases on each Python interpreter and the earlier qualified612-method union/fullapply/UI/build/browser evidence carry only at their original sources and scopes. No new110/612 run, sum of counts or blanket completion is claimed. Normal local gate and exact-head CI still run for this actual landing.
+
+Preserve original B314405 RED/55P03 with unknown cause, template312's outer-exit gap, release telemetry and limited descendant/replacement observations, optional controls UNRUN and the five-key child environment limitation. Fake providers/models/local TSA, synthetic post-seal503 and backdated clocks remain explicit. Both interpreters' ephemeral session-key warning correction applies. Human accessibility and axe contrast/heading-order remain incomplete; no real reach, native-language acceptance, perception, autonomous fold, deployment or real-campus readiness follows. Historical prohibited43-body hashing stays disclosed and is not repeated. Old failures, refusals, provisional identifiers, authors and append-only records remain intact.
+
+Two old originals, MAKER-PROGRESS.md and OPTION-ENGINEERING.md, remain preserved locally with unresolved authorship. No author, mandatory-report classification or HAND save was invented for them. The54 identified historical saves are accounted individually; this final report is an actual new save, and the later package signer is still unissued at this account. Historical record carriage remains an obligation through the supported engine route; this code landing does not silently erase it.
+
+## Remaining landing and reversal
+
+F2 source and its own manifest are now preserved on the verified remote branch. The engine's actual check/dry, independent whole-PACKAGE reading, run, staged disclosure scans, exclusive local gate, exact-head CI, whole records review, checked merge and post-merge main verification remain. F2 is not done until it is in main. Migration136 is not reserved against later main. Any correction keeps paging/manual/capability/instrument bindings coherent, preserves landed SQL and records, and uses a reviewed forward database correction where required; a source reversal is not a tested database recovery.
