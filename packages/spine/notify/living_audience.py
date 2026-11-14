@@ -20,7 +20,7 @@ is held to the guard alone against |B|; at |B| = 0 every newcomer parks.
     departure (RA1-F1); a withdrawal committed after that snapshot is seen
     on the next beat.
   * **C**, the audience observed now: `living_candidate.acquire_candidate`
-    under the snapshot's recorded seeds (0137), the signed graph, the same
+    under the snapshot's recorded seeds (0139), the signed graph, the same
     criteria and the first look's window rule (`draft.IMPACT_WINDOW`) at the
     beat's `now`. It seals nothing.
   * `added = C − B`, `dropped = B − C`. Either direction beyond row 6 against
