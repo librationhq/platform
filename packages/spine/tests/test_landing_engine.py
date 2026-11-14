@@ -2263,6 +2263,137 @@ class LandingEngine(unittest.TestCase):
             fields = {"-f", "-F", "--field", "--raw-field", "--input"} & set(argv)
             self.assertTrue(all(m == "GET" for m in methods) and (methods or not fields), f"not a GET: {argv}")
 
+    # ---- a records part's gate: its stamp, the binding and every step after it, as a code run's ----------------------
+    def records_staged(self):
+        """The plain gated landing's staged tree committed on the stand-in's main with the run's message (the code pull
+        request merged), then `records` part 1 staged in the clone; returns the records call's output."""
+        self.gated("plain")
+        self.setUp(src="gated-plain")
+        self.m = json.loads((self.root / "gate-manifest.json").read_text())
+        git(self.clone, "add", "-A")
+        git(self.clone, "commit", "-q", "-F", str(self.root / "out/run/land-msg.txt"))
+        git(self.clone, "push", "-q", str(self.root / "remote.git"), "main")
+        with self.standin():
+            rc, out = self.engine("records", extra=["--part", "1"])
+        self.assertEqual(rc, 0, out[-1200:])
+        return out
+
+    def records_gate(self, *extra, runs=SUCCESS, **kw):
+        """The gate verb with `extra` through the driver, as `gate_on` drives it: the hold's two host reads answered,
+        the stand-in origin, the stubs, a clock that advances a minute per poll."""
+        clock = itertools.count(0, 61)
+        with contextlib.ExitStack() as stack:
+            for p in (self.host("/bin/zsh\n"), self.standin(), mock.patch.dict(os.environ, self.stubs(runs)),
+                      mock.patch.object(gate, "time", types.SimpleNamespace(monotonic=lambda: next(clock),
+                                                                            sleep=lambda s: None))):
+                stack.enter_context(p)
+            return self.engine("gate", extra=extra, **kw)
+
+    def test_a_records_part_is_stamped_and_gated_as_a_code_run_is_to_land_sh_with_its_message(self):
+        """W1: dry, run, the code landing on the stand-in's main, then `records` part 1. Its stamp says it is part 1 of
+        FX-1, with the manifest's digest and tip, the date, main, the message's sha256 and the staged tree; `gate --part
+        1` binds each, runs the steps after the binding as for a code run (the origin, main's check_landing.py, the scan,
+        land.sh with the statespec leg delegated, the poll, ruling 13's reading), refusing when main's basis reading
+        finds none, and land.sh commits the stamped tree with the records message."""
+        from tools.landing import delegate
+        out = self.records_staged()
+        self.assertIn("Its gate: gate --part 1, with the options that named it", out)
+        o = self.root / "out/records-1"
+        st = json.loads((o / "RUN-STAMP.json").read_text())
+        self.assertEqual(sorted(st), ["base", "date", "kind", "manifests", "message", "part", "tips", "tree", "units"])
+        self.assertEqual((st["kind"], st["units"], st["part"]), ("records", ["FX-1"], 1))
+        self.assertEqual(st["manifests"], [cli.manifest_digest(manifest.load(self.root / "fx.toml"))])
+        self.assertEqual(st["tips"], [self.m["unit"]["tip"]])
+        self.assertEqual((st["date"], st["base"]), (TODAY, git(self.clone, "rev-parse", "HEAD")))
+        self.assertEqual(st["message"], landing.sha256((o / "land-msg.txt").read_text()))
+        self.assertEqual(st["tree"], landing.landing_tree(self.clone), "the stamp's tree is what records staged")
+        with mock.patch.object(gate, "base_check_landing", lambda c, message: subprocess.CompletedProcess([], 1, "", "")):
+            rc, out = self.records_gate("--part", "1")          # main's own basis reading finds none: the part's gate refuses
+        self.assertEqual(rc, 1, out[-600:])
+        self.assertIn("REFUSE: main's own check_landing.py reads no basis in the message", out)
+        self.assertFalse((o / "land-capture-fx-1.txt").exists(), "land.sh never ran")
+        rc, out = self.records_gate("--part", "1")
+        self.assertEqual(rc, 0, out[-1500:])
+        self.assertIn("DRY: the open pull requests are read only on a real run (this origin is a stand-in)", out)  # the origin, again
+        self.assertIn("the basis read by main's own check_landing.py: founder 2026-10-14 · ruling 279 ", out)
+        cap = (o / "land-capture-fx-1.txt").read_text()
+        self.assertEqual(cap.split("\n").count(delegate.LINE), 1, cap[-1500:])
+        self.assertIn("== RESULT: GREEN ✅ ==", cap)
+        self.assertIn("spine-statespec: delegated to CI's shard jobs", out)
+        self.assertIn("walled paths: 0\n", (o / "scan-report.txt").read_text())
+        for n in ("shard 1 of 2", "shard 2 of 2", "the deterministic checker"):
+            self.assertIn(f"check run: {n} — completed|success\n", out)
+        self.assertIn("RULING 13 — suite: GREEN", out)
+        self.assertIn("signer: exchange/session/DOOR-FX1-banner-5003.md;", out)
+        self.assertEqual(git(self.clone, "rev-parse", "HEAD^{tree}"), st["tree"], "land.sh committed the stamped tree")
+        self.assertEqual(git(self.clone, "log", "-1", "--format=%B"), (o / "land-msg.txt").read_text().strip())
+        self.assertEqual(git(str(self.root / "remote.git"), "rev-parse", f"refs/heads/{(self.root / 'ghstate/branch').read_text()}"),
+                         git(self.clone, "rev-parse", "HEAD"), "the branch pushed to the stand-in remote is the commit polled")
+
+    def test_each_binding_of_a_records_parts_gate_refuses_before_land_sh(self):
+        """W3 for one part: the date changed, main moved, the manifest changed, the message moved, the staged tree
+        changed, the tip changed, a code run's stamp (with its kind, and without one as runs wrote before records parts
+        had stamps) at a records gate, a records stamp at a code gate, and part 1's stamp at part 2's gate: each refuses,
+        and land.sh never runs. The unit's own code-run stamp, left in --out/run, is not admitted after its records part
+        is staged."""
+        self.records_staged()
+        o, run_dir = self.root / "out/records-1", self.root / "out/run"
+        st_path, msg = o / "RUN-STAMP.json", o / "land-msg.txt"
+        kept, msg_kept, run_kept = st_path.read_text(), msg.read_text(), (run_dir / "RUN-STAMP.json").read_text()
+
+        def edited(**kv):
+            st_path.write_text(json.dumps({**json.loads(kept), **kv}))
+
+        def refused(fragment, *extra, **kw):
+            rc, out = self.records_gate(*extra, **kw)
+            lines = [ln for ln in out.split("\n") if ln.startswith("REFUSE: ")]
+            self.assertEqual((rc, len(lines)), (1, 1), out[-600:])
+            self.assertIn(fragment, lines[0])
+            self.assertFalse(list(self.root.glob("out/*/land-capture-*.txt")), "land.sh never ran")
+            st_path.write_text(kept)
+            msg.write_text(msg_kept)
+            (run_dir / "RUN-STAMP.json").write_text(run_kept)
+        with self.subTest("the date changed"):
+            refused("the date changed since the run (2026-10-14 then, 2026-10-15 now)", "--part", "1", today="2026-10-15")
+        with self.subTest("main moved"):
+            edited(base=git(self.clone, "rev-parse", "HEAD~1"))
+            refused("main moved since the run", "--part", "1")
+        with self.subTest("the manifest changed"):
+            other = json.loads(json.dumps(self.m))
+            other["unit"]["title"] += " again"
+            refused("a manifest changed since records staged the part", "--part", "1", m=other)
+        with self.subTest("the message moved"):
+            msg.write_text(msg_kept + "\n")
+            refused("the message moved since the run wrote it", "--part", "1")
+        with self.subTest("the staged tree changed"):
+            unit = self.clone / "packages/spine/unit.py"
+            unit.write_text(unit.read_text() + "# a line records did not stage\n")
+            try:
+                refused("the staged tree changed since the run", "--part", "1")
+            finally:
+                git(self.clone, "checkout", "--", "packages/spine/unit.py")
+        with self.subTest("the tip changed"):
+            edited(tips=[self.fx.base])
+            refused("a tip changed since records staged the part", "--part", "1")
+        for row, stamp in (("a code run's stamp", json.loads(run_kept)),
+                           ("a code run's stamp with no kind", {k: v for k, v in json.loads(run_kept).items() if k != "kind"})):
+            with self.subTest(row):
+                st_path.write_text(json.dumps(stamp))
+                refused("the stamp beside the message is of a code run, and this gate is of records part 1 of FX-1",
+                        "--part", "1")
+        with self.subTest("a records stamp at the code gate"):
+            (run_dir / "RUN-STAMP.json").write_text(kept)
+            refused("the stamp beside the message is of records part 1 of FX-1, and this gate is of a code run")
+        with self.subTest("part 1's stamp at part 2's gate"):
+            shutil.copytree(o, self.root / "out/records-2")
+            try:
+                refused("the stamp beside the message is of records part 1 of FX-1, and this gate is of records part 2 "
+                        "of FX-1", "--part", "2")
+            finally:
+                shutil.rmtree(self.root / "out/records-2")
+        with self.subTest("the code run's own stamp, after its records part is staged"):
+            refused("main moved since the run")
+
     def test_a_check_run_that_is_not_success_refuses_however_it_falls_short(self):
         """Every name main's workflows give needs at least one run on the head and every run of it completed|success:
         a missing name, a queued or running one through the timeout, a failed, cancelled, skipped or neutral one, a
@@ -4386,6 +4517,110 @@ class JointRecordsPart(unittest.TestCase):
         self.push("records: a joint part")
         self.assert_once("FX-1", "FX-2")
         self.assertIn("REFUSE: records part 2 is already on main", self.joint("FX-1", cmd=("records", "--part", "2"))[1])
+
+    # ---- a joint part's gate, and the stamps a records call leaves -------------------------------------------------
+    def gate_cmd(self, *ids, cmd, runs=SUCCESS):
+        """A gate verb through the driver (`cmd`), the hold's two host reads answered, the stubs and a clock that
+        advances a minute per poll; `self.patches` as `joint` enters them."""
+        clock = itertools.count(0, 61)
+        with contextlib.ExitStack() as stack:
+            for p in (LandingEngine.host(self, "/bin/zsh\n"), mock.patch.dict(os.environ, LandingEngine.stubs(self, runs)),
+                      mock.patch.object(gate, "time", types.SimpleNamespace(monotonic=lambda: next(clock),
+                                                                            sleep=lambda s: None))):
+                stack.enter_context(p)
+            return self.joint(*ids, cmd=cmd)
+
+    def test_a_joint_part_is_stamped_and_gated_as_a_code_run_is_and_its_stamp_binds_its_manifests_in_order(self):
+        """W2, and W3 for a joint part: main holds the real land.sh and a stand-in oracle, the stand-in origin; `records
+        --joint` FX-1 FX-2 stamps a joint part of FX-1, FX-2 with both manifests' digests and tips in that order; `gate
+        --joint` with the manifests in another order, one fewer, one more, or one changed refuses before land.sh; with
+        the same manifests in the same order it binds the rest, runs every step after the binding, and land.sh commits
+        the stamped tree with the joint message."""
+        from tools.landing import delegate
+        put(self.clone, "scripts/land.sh", (REPO / "scripts/land.sh").read_text(encoding="utf-8"))
+        os.chmod(self.clone / "scripts/land.sh", 0o755)
+        put(self.clone, "evals/run_evals.py", STANDIN_ORACLE)
+        put(self.clone, "evals/statespec_shards.py", "print('the stand-in statespec ran')\n")
+        self.push("main takes the real land.sh and a stand-in oracle")
+        git(self.clone, "config", f"url.{self.root / 'remote.git'}.insteadOf", GH)
+        self.patches = [LandingEngine.standin(self)]
+        out = self.passes("FX-1", "FX-2")
+        self.assertIn("Its gate: gate --joint, with the same --manifest options in the same order", out)
+        o = self.root / "out/records-joint"
+        st = json.loads((o / "RUN-STAMP.json").read_text())
+        self.assertEqual((st["kind"], st["units"], st["part"]), ("joint", ["FX-1", "FX-2"], None))
+        self.assertEqual(st["manifests"], [cli.manifest_digest(manifest.load(self.paths[u])) for u in ("FX-1", "FX-2")])
+        self.assertEqual(st["tips"], [manifest.load(self.paths[u])["unit"]["tip"] for u in ("FX-1", "FX-2")])
+        self.assertEqual((st["date"], st["base"]), (TODAY, git(self.clone, "rev-parse", "HEAD")))
+        self.assertEqual(st["message"], landing.sha256((o / "land-msg.txt").read_text()))
+        self.assertEqual(st["tree"], landing.landing_tree(self.clone))
+        fx3 = json.loads(json.dumps(self.fx2))
+        fx3["unit"]["id"] = "FX-3"
+        changed = json.loads(json.dumps(self.fx2))
+        changed["unit"]["title"] += " again"
+        for key, m in (("FX-3", fx3), ("FX-2c", changed)):
+            self.paths[key] = self.root / f"{key.lower()}.toml"
+            self.paths[key].write_text(toml(m), encoding="utf-8")
+        for row, ids, want in (("another order", ("FX-2", "FX-1"), "is of a joint part of FX-1, FX-2, and this gate is of "
+                                "a joint part of FX-2, FX-1"),
+                               ("one fewer", ("FX-1",), "and this gate is of a joint part of FX-1"),
+                               ("one more", ("FX-1", "FX-2", "FX-3"), "and this gate is of a joint part of FX-1, FX-2, FX-3"),
+                               ("one changed", ("FX-1", "FX-2c"), "a manifest changed since records staged the part")):
+            with self.subTest(row):
+                rc, out = self.gate_cmd(*ids, cmd=("gate", "--joint"))
+                lines = [ln for ln in out.split("\n") if ln.startswith("REFUSE: ")]
+                self.assertEqual((rc, len(lines)), (1, 1), out[-600:])
+                self.assertIn(want, lines[0])
+                self.assertFalse((o / "land-capture-fx-1.txt").exists(), "land.sh never ran")
+        rc, out = self.gate_cmd("FX-1", "FX-2", cmd=("gate", "--joint"))
+        self.assertEqual(rc, 0, out[-1500:])
+        cap = (o / "land-capture-fx-1.txt").read_text()
+        self.assertEqual(cap.split("\n").count(delegate.LINE), 1, cap[-1500:])
+        self.assertIn("== RESULT: GREEN ✅ ==", cap)
+        self.assertIn("RULING 13 — suite: GREEN", out)
+        self.assertIn("signer: exchange/session/DOOR-FX1-banner-5003.md, exchange/session/DOOR-FX2-banner-5013.md;", out)
+        self.assertEqual(git(self.clone, "rev-parse", "HEAD^{tree}"), st["tree"], "land.sh committed the stamped tree")
+        self.assertEqual(git(self.clone, "log", "-1", "--format=%B"), (o / "land-msg.txt").read_text().strip())
+
+    def test_a_records_call_that_refuses_leaves_no_stamp_and_an_earlier_calls_stamp_is_not_admitted(self):
+        """W4: a `records` call refused in its second pass, after the first wrote its texts, leaves no stamp; a call
+        refused for a dirty tree after a successful one removes that one's stamp; and a stamp of part 1 kept from a
+        successful call refuses at the gate after the clone is reset and a joint part staged (the tree), and after part 1
+        merged and part 2 is staged (main)."""
+        o, clean = self.root / "out/records-1", lambda: (git(self.clone, "reset", "-q", "--hard"), git(self.clone, "clean", "-qfd"))
+        part = ("records", "--part", "1")
+        real, calls = cli.basis_reads, []
+
+        def second_refuses(c, w, msg_path, records=False):
+            calls.append(w)
+            if len(calls) == 2:
+                landing.refuse("the second basis reading refuses")
+            return real(c, w, msg_path, records=records)
+        with mock.patch.object(cli, "basis_reads", second_refuses):
+            self.refuses("the second basis reading refuses", "FX-1", cmd=part)
+        self.assertTrue((o / "land-msg.txt").is_file(), "the first pass wrote its texts")
+        self.assertFalse((o / "RUN-STAMP.json").exists(), "a call refused after its first pass leaves no stamp")
+        clean()
+        self.passes("FX-1", cmd=part)
+        self.assertTrue((o / "RUN-STAMP.json").is_file())
+        self.refuses("tree dirty", "FX-1", cmd=part)
+        self.assertFalse((o / "RUN-STAMP.json").exists(), "a refused call leaves no stamp of an earlier call")
+        clean()
+        self.passes("FX-1", cmd=part)
+        kept = (o / "RUN-STAMP.json").read_text()
+        clean()
+        self.passes("FX-1", "FX-2")
+        rc, out = self.gate_cmd("FX-1", cmd=("gate", "--part", "1"))
+        self.assertIn("REFUSE: the staged tree changed since the run", out)
+        clean()
+        self.passes("FX-1", cmd=part)
+        kept = (o / "RUN-STAMP.json").read_text()
+        self.push("records: FX-1's part 1")
+        self.passes("FX-1", cmd=("records", "--part", "2"))
+        self.assertEqual((o / "RUN-STAMP.json").read_text(), kept, "part 2's call wrote no stamp of part 1")
+        rc, out = self.gate_cmd("FX-1", cmd=("gate", "--part", "1"))
+        self.assertIn("REFUSE: main moved since the run", out)
+
 
 if __name__ == "__main__":
     unittest.main()
