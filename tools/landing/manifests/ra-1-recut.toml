@@ -79,7 +79,7 @@ what = "the screen over its prose and messages"
 [records]
 door_tag = "RA-1"
 globs = ["exchange/session-2026-10-11-claude/*-RA-1-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-RA-1-cure-r2-8298-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-RA-1-cure-r3-8298-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-RA-1-precheck-6460.md", sha256 = "bb0ced152daee01217c4b9702669fac65fadb70d8a60107c409e617ff26894b7", last = "REFUSED"},
   {path = "exchange/session-2026-10-11-claude/DOOR-RA-1-ordinary-r3-6495.md", sha256 = "6ef1a2b2058eaeff3f2a96719c2321d9b591b34fb0a341d0783bd48e102d7b8a", last = "SAFE"},
@@ -87,6 +87,7 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/M-RA-1-recut-7007-report.md", sha256 = "d83190ee17ea17144cdc1733ed08ee15788e9ded401404a9d1b18dfffaec1617"},
   {path = "exchange/session-2026-10-11-claude/DOOR-RA-1-ordinary-r4-7010.md", sha256 = "865675c7de0c9ad2afc40e79e4dfb48a9467a28062c83eb794d9bc5ddb8e6018", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-RA-1-bypass-r4-7011.md", sha256 = "9eb71812188f8ce452b8ba40e7f5e2fedc3c205175f62bdb8bdcc6a05108f1d1", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-RA-1-cure-r2-8298-report.md", sha256 = "02dd5c4c98bc46bd64cb12e61485df86e1a56ea1ee282ec860f8e456307611ea"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/M-RA-1-6449-report.md", why = "read at this unit's base, the ruling-text screen classes runs in its bytes as new, so the hand keeps it back for now"},
@@ -106,6 +107,7 @@ not_carried = [
   {path = "exchange/session-2026-10-11-claude/DOOR-RA-1-precheck-r6-7419.md", why = "the ruling-text screen classes one run in its bytes as new, and it writes working folders as leading-tilde paths, outside the one home-path substitution the engine makes, so the hand keeps it back for now"},
   {path = "exchange/session-2026-10-11-claude/DOOR-RA-1-ordinary-r6-7422.md", why = "it writes working folders as leading-tilde paths, outside the one home-path substitution the engine makes, so the hand keeps it back for now"},
   {path = "exchange/session-2026-10-11-claude/DOOR-RA-1-bypass-r6-8288.md", why = "it writes working folders as leading-tilde paths and a path under the system's temporary folders, outside the one home-path substitution the engine makes, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RA-1-bypass-r7-8288.md", why = "the person-data guard refuses an address-shaped string in its bytes, and it writes working folders as leading-tilde paths, outside the one home-path substitution the engine makes, so the hand keeps it back for now"},
 ]
 
 [substance]
