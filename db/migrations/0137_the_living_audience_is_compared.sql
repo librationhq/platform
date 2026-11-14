@@ -1,7 +1,7 @@
--- 0136 — THE LIVING AUDIENCE IS COMPARED (RA-1; ledger row G-A14-a).
+-- 0137 — THE LIVING AUDIENCE IS COMPARED (RA-1; ledger row G-A14-a).
 --
 -- migrations are numbered in landing order, so if main takes
--- 0136 first, a maker re-keys this file on its branch.
+-- 0137 first, a maker re-keys this file on its branch.
 --
 -- ── WHY ──────────────────────────────────────────────────────────────────
 -- A standing (`notice_active`) notice's living audience is compared, by
@@ -60,6 +60,6 @@ COMMENT ON COLUMN spine.notices.living_delta_parked IS
     'never sealed, never exported, never logged.';
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
-VALUES ('0136', '(computed by the apply harness at apply time)');
+VALUES ('0137', '(computed by the apply harness at apply time)');
 
 COMMIT;
