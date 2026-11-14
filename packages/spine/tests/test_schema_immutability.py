@@ -177,6 +177,8 @@ _MIN_TRIGGERS = 45
 #: commit that does it.
 #: 2026-10-25 (maker 6622, PG-1): `spine.oncall_roster` joins — the on-call
 #: roster is append-only by revision, by the house refusal function.
+#: 2026-10-27 (PG-2): `spine.page_manual_fallbacks` joins — one manual-path
+#: record per page, insert-only by the house refusal function.
 INSERT_ONLY_TABLES = frozenset({
     "spine.ai_model_prices", "spine.ai_model_routing", "spine.ai_runs",
     "spine.anchor_supersessions", "spine.approvals", "spine.card_merkle",
@@ -184,6 +186,7 @@ INSERT_ONLY_TABLES = frozenset({
     "spine.events", "spine.graph_edges", "spine.graph_nodes",
     "spine.graph_releases", "spine.impact_snapshots",
     "spine.notice_templates", "spine.oncall_roster", "spine.ontology_types",
+    "spine.page_manual_fallbacks",
     "spine.pipeline_claims",
     "spine.releases", "spine.routing_records", "spine.taxonomy_leaves",
     "spine.taxonomy_vocab", "spine.verification_map",

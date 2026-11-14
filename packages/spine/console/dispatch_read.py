@@ -42,16 +42,28 @@ from pydantic import BaseModel, ConfigDict
 
 from packages.spine.tenancy import assert_session_tenant
 
-# THE OPEN PAGES, STALE FIRST. `stale_sealed_at IS NULL` sorts false-first,
+# THE OPEN PAGES, STALE FIRST. DRAFT fixed clock: a backup past its stored
+# deadline already owes the human path, even before a worker beat.
+# `stale_sealed_at IS NULL` sorts false-first,
 # so the pages whose OWN clock already ran out unanswered lead; then the
 # oldest-sent, then `page_id` as the stable final tiebreak (the escalations
 # read's own discipline: two reads render one order).
 _PAGES = """
-SELECT page_id, subject_kind, subject_id, card_id, contact_ref, channel,
-       sent_at, ack_deadline, stale_sealed_at
-FROM spine.pages
-WHERE tenant_id = %(t)s AND acked_at IS NULL
-ORDER BY stale_sealed_at IS NULL, sent_at ASC, page_id
+SELECT p.page_id, p.subject_kind, p.subject_id, p.card_id, p.contact_ref,
+       p.channel, p.sent_at, p.ack_deadline, p.stale_sealed_at,
+       CASE WHEN f.page_id IS NULL AND
+                 (d.phase = 'manual_required' OR
+                  (d.phase = 'backup' AND
+                   d.backup_deadline <= clock_timestamp()))
+            THEN COALESCE(d.manual_required_at, d.backup_deadline)
+       END AS manual_required_at
+FROM spine.pages p
+LEFT JOIN spine.page_deliveries d ON d.tenant_id = p.tenant_id
+  AND d.page_id = p.page_id
+LEFT JOIN spine.page_manual_fallbacks f ON f.tenant_id = p.tenant_id
+  AND f.page_id = p.page_id
+WHERE p.tenant_id = %(t)s AND p.acked_at IS NULL
+ORDER BY p.stale_sealed_at IS NULL, p.sent_at ASC, p.page_id
 """
 
 # THE OPEN ASSIGNMENTS — `state = 'assigned'` alone: `unassigned` is a
@@ -117,6 +129,10 @@ class DispatchPage(BaseModel):
     #: Set once by the sweep's stale arm when the ack clock ran out
     #: unanswered — the surface's amber is gated on exactly this mark.
     stale_sealed_at: datetime | None
+    #: PG-2's still-owed manual path, also read from a passed backup
+    #: deadline before the next worker beat. A completed manual record
+    #: clears this obligation but does not acknowledge the page.
+    manual_required_at: datetime | None
 
 
 class DispatchAssignment(BaseModel):
@@ -169,9 +185,11 @@ def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
                 subject_id=str(subject_id),
                 card_id=None if card_id is None else str(card_id),
                 contact_ref=contact_ref, channel=channel, sent_at=sent_at,
-                ack_deadline=ack_deadline, stale_sealed_at=stale_sealed_at)
+                ack_deadline=ack_deadline, stale_sealed_at=stale_sealed_at,
+                manual_required_at=manual_required_at)
             for (page_id, subject_kind, subject_id, card_id, contact_ref,
-                 channel, sent_at, ack_deadline, stale_sealed_at)
+                 channel, sent_at, ack_deadline, stale_sealed_at,
+                 manual_required_at)
             in page_rows],
         assignments=[
             DispatchAssignment(
