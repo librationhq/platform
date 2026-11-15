@@ -672,6 +672,40 @@ def probe_0138_role_zone_name():
           "refuse by operator_roles_zone_is_a_name; fixture writes roll back.")
 
 
+def wait_for_spine(runner=run, pause=time.sleep) -> bool:
+    """Wait until the scratch `spine` database answers on the server that
+    stays; True when it does, else print the failure line and False."""
+    # **`pg_isready` IS A PROXY, AND IT ANSWERED YES TOO EARLY.**
+    # The gate failed with `database "spine" does not exist` on a
+    # loaded machine: the official entrypoint runs a TEMPORARY
+    # postmaster while it bootstraps, `pg_isready` says "accepting
+    # connections" against that one, and `POSTGRES_DB=spine` has not
+    # been created yet. Nothing was wrong with the migrations — the
+    # harness asked the wrong question and believed the answer.
+    #
+    # `db_util.start_db()` papers over the same race with a
+    # `sleep(2)`, which is a bet on timing rather than a proof. So
+    # this waits for two answers in the same attempt: the `spine`
+    # database answers a query over the container's socket, and
+    # answers it over TCP on 127.0.0.1. The entrypoint starts its
+    # temporary postmaster with `listen_addresses=''` and stops it
+    # once `spine` exists, so only the server started after that
+    # answers over TCP. A readiness check that can be true while the
+    # thing you need is absent is a readiness check for something else.
+    for _ in range(90):
+        if (runner("docker", "exec", CONTAINER, "psql", "-U", "postgres",
+                   "-d", "spine", "-qtAc", "SELECT 1",
+                   check=False, timeout=30).returncode == 0
+                and runner("docker", "exec", "-e", "PGPASSWORD=scratch",
+                           CONTAINER, "psql", "-h", "127.0.0.1", "-U",
+                           "postgres", "-d", "spine", "-qtAc", "SELECT 1",
+                           check=False, timeout=30).returncode == 0):
+            return True
+        pause(1)
+    print("db-apply: ✗ the scratch `spine` database never answered")
+    return False
+
+
 def main() -> int:
     captured = bootstrap.capture(MIGRATIONS, ledger_mode='reconciled')
     # ── the Docker protocol (Live rule 2026-07-18), every step bounded ──────
@@ -696,28 +730,7 @@ def main() -> int:
         "-e", "POSTGRES_PASSWORD=scratch", "-e", "POSTGRES_DB=spine",
         IMAGE, timeout=60)
     try:
-        # **`pg_isready` IS A PROXY, AND IT ANSWERED YES TOO EARLY.**
-        # The gate failed with `database "spine" does not exist` on a
-        # loaded machine: the official entrypoint runs a TEMPORARY
-        # postmaster while it bootstraps, `pg_isready` says "accepting
-        # connections" against that one, and `POSTGRES_DB=spine` has not
-        # been created yet. Nothing was wrong with the migrations — the
-        # harness asked the wrong question and believed the answer.
-        #
-        # `db_util.start_db()` papers over the same race with a
-        # `sleep(2)`, which is a bet on timing rather than a proof. So
-        # this waits for THE PROPERTY IT ACTUALLY NEEDS: that the
-        # `spine` database exists and answers a query. A readiness check
-        # that can be true while the thing you need is absent is a
-        # readiness check for something else.
-        for _ in range(90):
-            if run("docker", "exec", CONTAINER, "psql", "-U", "postgres",
-                   "-d", "spine", "-qtAc", "SELECT 1",
-                   check=False, timeout=30).returncode == 0:
-                break
-            time.sleep(1)
-        else:
-            print("db-apply: ✗ the scratch `spine` database never answered")
+        if not wait_for_spine():
             return 1
 
         # 1 · apply in order + 2 · reconcile shas

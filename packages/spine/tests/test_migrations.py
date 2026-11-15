@@ -23,8 +23,11 @@ The laws it holds today:
 """
 from __future__ import annotations
 
+import contextlib
+import io
 import pathlib
 import re
+import subprocess
 import sys
 import unittest
 
@@ -2270,6 +2273,77 @@ class TestMigrationCorpus(unittest.TestCase):
                 self.assertTrue(
                     exch == "555" and last4.startswith("01"),
                     f"{p.name}: L5 — phone outside the 555-01xx register")
+
+
+class TestScratchReadinessWait(unittest.TestCase):
+    """`wait_for_spine` in db/apply_harness.py, the wait before the first
+    migration, driven against a stand-in of the image's start-up. Each
+    attempt meets one state: no server; the entrypoint's temporary server
+    (socket only, `spine` absent, then present); the server that stays
+    (socket and TCP). Starts no container; the pause is a stand-in."""
+
+    def _drive(self, states):
+        from db import apply_harness
+        tick = [0]
+        calls = []
+
+        def server():
+            return states[min(tick[0], len(states) - 1)]
+
+        def runner(*args, check=True, timeout=60):
+            args = list(args)
+            self.assertEqual(args[:2], ["docker", "exec"])
+            self.assertIn(apply_harness.CONTAINER, args)
+            self.assertIn("psql", args)
+            self.assertEqual(args[args.index("-d") + 1], "spine")
+            host = args[args.index("-h") + 1] if "-h" in args else None
+            tcp = host is not None and not host.startswith("/")
+            state = server()
+            if tcp:
+                ok = state == "real"
+            else:
+                ok = state in ("temp", "real")
+            calls.append((tick[0], state, tcp, ok))
+            return subprocess.CompletedProcess(args, 0 if ok else 2)
+
+        def pause(_seconds):
+            tick[0] += 1
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            ready = apply_harness.wait_for_spine(runner=runner, pause=pause)
+        return ready, tick[0], calls, out.getvalue()
+
+    def test_temporary_server_alone_never_ends_the_wait(self):
+        states = ([None] * 3 + ["temp-nodb"] * 2 + ["temp"] * 4
+                  + [None] * 2 + ["real"])
+        ready, tick, calls, out = self._drive(states)
+        self.assertTrue(ready)
+        self.assertEqual(tick, states.index("real"))
+        self.assertTrue(any(s == "temp" and not tcp and ok
+                            for _, s, tcp, ok in calls),
+                        "the stand-in never let the temporary server answer "
+                        "the socket query, so this drove nothing")
+        self.assertEqual(out, "")
+
+    def test_no_temporary_server_ends_at_the_first_answer(self):
+        ready, tick, _, _ = self._drive([None, None, "real"])
+        self.assertTrue(ready)
+        self.assertEqual(tick, 2)
+
+    def test_temporary_server_forever_ends_with_the_failure_line(self):
+        ready, tick, _, out = self._drive(["temp"])
+        self.assertFalse(ready)
+        self.assertEqual(tick, 90)
+        self.assertEqual(
+            out, "db-apply: ✗ the scratch `spine` database never answered\n")
+
+    def test_no_server_ever_ends_with_the_failure_line(self):
+        ready, tick, _, out = self._drive([None])
+        self.assertFalse(ready)
+        self.assertEqual(tick, 90)
+        self.assertEqual(
+            out, "db-apply: ✗ the scratch `spine` database never answered\n")
 
 
 if __name__ == "__main__":
