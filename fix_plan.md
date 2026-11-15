@@ -16,6 +16,76 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-11-15 · THE DB-APPLY LEG SENDS ITS FIRST MIGRATION ONLY ONCE THE
+> SCRATCH DATABASE ANSWERS ON THE SERVER THAT STAYS
+> (DB-APPLY-READINESS-RACE).** WHAT IT IS, IN THE HAND'S WORDS. The db-apply
+> leg waits for the scratch `spine` database before it sends its first
+> migration. It now waits for two answers in the same attempt: a query on
+> `spine` over the container's socket, as before, and the same query over TCP
+> to the container's own loopback address. The image's entrypoint creates
+> `spine` on a temporary server that listens on no TCP address and then stops
+> it; only the server started after that answers over TCP, so the first
+> migration goes to the server that stays. The wait is the function
+> `wait_for_spine` in `db/apply_harness.py`, which `main()` calls where the
+> loop stood; it makes at most ninety attempts a second apart and, when none
+> succeeds, prints the line the loop printed and the leg exits 1. WHAT IT DOES
+> NOT DO, IN THE HAND'S WORDS. No migration is retried, and every statement
+> after the wait, every probe and every refusal of the leg is as before; no
+> sleep is added; no product code, migration, setting or member-facing word
+> moves, and no sealed path. THE CHECKER MOVES, IN THE HAND'S WORDS.
+> `packages/spine/tests/test_migrations.py` gains the class
+> `TestScratchReadinessWait`, four tests, and no test is removed or skipped;
+> the register of checker changes gains this unit's entry, whose number the
+> engine writes when the unit is merged. THE NUMBERS. The branch
+> `claude/db-apply-readiness-8322` at `8b04398b3` is 3 commits over
+> `4c3a9b289`: 4 files, +204 −22. The register entry the branch heads "66
+> (provisional; the landing note numbers it) · 2026-11-15" lands as entry 66,
+> the next number in main's register at this base (ruling 286), after the
+> provisional entries main reads in landing order as 32 (HARDENER-1 #327), 33
+> (AC-10 #332), 34 (STAGING-1 #334), 35 (MB-1 #336), 36 (#339), 37
+> (LANDING-ENGINE #345), 38 (LIVING-LOOP-CLOCK #346), 39
+> (K1-NATIVE-REFUSAL #347), 40 (LANDING-FOLLOWUP-1 #348), 41
+> (EM-1-J6 #354), 42 (WEB-CURE #358), 43 (LANDING-FOLLOWUP-2 #359), 44
+> (FD1-RECUT #366), 45 (GS1-EM2 #368), 46 (LEDGER-FORM #369), 47
+> (WP0-RECUT #371), 48 (BARE-APPEAL-END #372), 49 (T3-TRAIL-LEDGER #373), 50
+> (PG-1-RECUT #374), 51 (RECORDS-PARTS #375), 52 (GO-LIVE-GATE-DOCS #377), 53
+> (PROOF-TENANT-CHECKPOINT #380), 54 (GATE-TO-CI-1 #381), 55
+> (SUITE-SPEED #383), 56 (GATE-POLL-UNION #387), 57
+> (ENGINE-ADMITS-CODEX #390), 58 (BARE-HELP-DANGER #391), 59 (RP-1 #392), 60
+> (F-B1 #393), 61 (F-1 #400), 62 (RECORDS-GATE-ROUTE #402), 63 (F-2 #403), 64
+> (F-3 #405) and 65 (BANNER-COPIES-ENDINGS #409); it adds no migration,
+> so 0139 (RA-1 #417) stays main's last; the comment-stripped ENABLE ALWAYS
+> anchor is 116 (main's, unmoved) and the ENABLE ROW LEVEL SECURITY anchor 69,
+> each measured over the merged corpus by the tree's own stripper; of the 14
+> files `tools/stranger_sources.json` binds, it touches none (ruling 123);
+> `exchange/CHECKER_CHANGES.md` keeps every earlier line as written: the unit
+> only appends; the witnesses it adds: 4 `def test_` in module
+> `packages/spine/tests/test_migrations.py` (4 of the module's 14); it leaves
+> the stranger-source contract and the capability ledger as main has them; it
+> moves no sealed path. A MERGED STATE. This landing is main at its base
+> merged with `claude/db-apply-readiness-8322` at `8b04398b3`: 3 files at the
+> tip's blob, 0 clean merges carrying both sides' patches, and 1 resolved
+> file: `exchange/CHECKER_CHANGES.md`, main's file whole, then the unit's 15
+> lines over `4c3a9b289` whole, no line dropped; a generated landing note
+> numbers the entry. THE MERGE, IN THE HAND'S WORDS. The register of checker
+> changes has its own row, a register append, which holds whichever way the
+> file merges, clean or through a conflict: the result is the other side's
+> register, whole, with the unit's added lines after it, unchanged, no line
+> dropped, and the landing note the merge generates numbers the entry; any
+> other shape refuses. A conflict in any other file refuses. THE DOORS. 1
+> carried door report read it, of the 1 door report the hand saved and this
+> manifest names as of this commit (a report written after this commit, such
+> as the CI door's review of this pull request, is not counted); of the
+> carried, 1 ending SAFE. The signing door's report, the basis's checker, and
+> the final maker's are carried in this commit under
+> `evidence/doors/db-apply-readiness-race-2026-11-15/` and
+> `evidence/makers/db-apply-readiness-race-2026-11-15/`; the records lane
+> carries the other 0 reports the hand saved and this manifest names as of
+> this commit in 0 pull requests after this one (ruling 279). WHAT DOES NOT
+> CHANGE, IN THE HAND'S WORDS, THEN AS MEASURED. Every check the db-apply leg
+> makes after the wait, and its order. It moves no sealed path, no migration,
+> no stranger-source binding and no capability-ledger row.
+
 > **⟢ 2026-11-15 · ON EACH BEAT A STANDING NOTICE'S AUDIENCE IS COMPARED BY
 > IDENTITY WITH THE AUDIENCE ITS APPROVAL BOUND, AND A CHANGE BEYOND THE GUARD
 > PARKS FOR A NAMED HUMAN WHILE NOTHING IS APPLIED OR SENT (RA-1).** WHAT IT
