@@ -16,6 +16,88 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-11-15 · THE LANDING ENGINE'S GATE VERB LEAVES THE SPINE-STATESPEC
+> LEG TO CI'S SHARD JOBS FOR A LANDING WHOSE ONLY CHANGE UNDER .GITHUB/ IS A
+> DECLARED PIN, PROVED BY A PROGRAM THAT READS THE WORKFLOW'S JOB, STEP AND
+> BLOCK FROM THE BASE'S COPY ALONE (GATE-PIN-ONLY).** WHAT IT IS, IN THE
+> HAND'S WORDS. The gate verb leaves the spine-statespec leg to CI's shard
+> jobs for a landing whose only change under .github/ is a workflow file whose
+> whole change is declared pins, and that moves none of evals/run_evals.py,
+> evals/statespec_shards.py and tools/landing/delegate.py. A program admits
+> such a file only when it is a regular, non-executable file at both ends
+> under one name; both blobs decode as UTF-8, hold no carriage return, tab or
+> NUL, and have as many lines; every changed line is a line of an install
+> command it finds in the base's blob, a step's run: block scalar whose first
+> line that is neither blank nor a comment begins python -m pip install, with
+> that line's backslash continuations; each changed line keeps its indentation
+> and its other words in order, with its pin tokens in one run at the same
+> place and no backslash before the last; no two pins of the install lines
+> share a name once each is lower-cased and each run of hyphens, underscores
+> and dots is read as one hyphen; and the pins the file adds and removes equal
+> exactly the exact-pin requirement strings packages/spine/pyproject.toml adds
+> and removes in its dependencies and optional dependencies, a removal only as
+> the old version of a name it adds. Every other change under .github/, every
+> move of those three files, and any doubt or exception keep the leg on this
+> host. WHAT IT DOES NOT DO, IN THE HAND'S WORDS. It edits no file under
+> .github/, no oracle file, no sealed file and not scripts/land.sh; the poll,
+> the check-run names it reads, the disclosure scan, the delegated capture's
+> test and the switch read as before; it admits no other kind of workflow
+> line, such as an interpreter version. THE CHECKER MOVES, IN THE HAND'S
+> WORDS. The one checker this unit edits is the engine's own test module,
+> packages/spine/tests/test_landing_engine.py: it gains two tests, a pins
+> variant of its gated fixture with its helpers and a stage argument of
+> gate_on, and it loses no test, marks none to skip and changes no existing
+> test's body; the register of checker changes takes this unit's single entry
+> at its end, after every earlier line, and its heading holds a provisional
+> number, kept as written, while the landing note the merge appends after the
+> entry numbers it. THE NUMBERS. The branch `claude/gate-pin-only-recut-8318`
+> at `be6ed1ae2` is 4 commits over `1afecee3e`: 5 files, +462 −10. The
+> register entry the branch heads "56 (provisional; the landing note numbers
+> it) · 2026-11-12" lands as entry 67, the next number in main's register at
+> this base (ruling 286), after the provisional entries main reads in landing
+> order as 32 (HARDENER-1 #327), 33 (AC-10 #332), 34 (STAGING-1 #334), 35
+> (MB-1 #336), 36 (#339), 37 (LANDING-ENGINE #345), 38
+> (LIVING-LOOP-CLOCK #346), 39 (K1-NATIVE-REFUSAL #347), 40
+> (LANDING-FOLLOWUP-1 #348), 41 (EM-1-J6 #354), 42 (WEB-CURE #358), 43
+> (LANDING-FOLLOWUP-2 #359), 44 (FD1-RECUT #366), 45 (GS1-EM2 #368), 46
+> (LEDGER-FORM #369), 47 (WP0-RECUT #371), 48 (BARE-APPEAL-END #372), 49
+> (T3-TRAIL-LEDGER #373), 50 (PG-1-RECUT #374), 51 (RECORDS-PARTS #375), 52
+> (GO-LIVE-GATE-DOCS #377), 53 (PROOF-TENANT-CHECKPOINT #380), 54
+> (GATE-TO-CI-1 #381), 55 (SUITE-SPEED #383), 56 (GATE-POLL-UNION #387), 57
+> (ENGINE-ADMITS-CODEX #390), 58 (BARE-HELP-DANGER #391), 59 (RP-1 #392), 60
+> (F-B1 #393), 61 (F-1 #400), 62 (RECORDS-GATE-ROUTE #402), 63 (F-2 #403), 64
+> (F-3 #405), 65 (BANNER-COPIES-ENDINGS #409) and 66
+> (DB-APPLY-READINESS-RACE #419); it adds no migration, so 0139 (RA-1 #417)
+> stays main's last; the comment-stripped ENABLE ALWAYS anchor is 116 (main's,
+> unmoved) and the ENABLE ROW LEVEL SECURITY anchor 69, each measured over the
+> merged corpus by the tree's own stripper; of the 14 files
+> `tools/stranger_sources.json` binds, it touches none (ruling 123);
+> `exchange/CHECKER_CHANGES.md` keeps every earlier line as written: the unit
+> only appends; the witnesses it adds: 2 `def test_` in module
+> `packages/spine/tests/test_landing_engine.py` (2 of the module's 176); it
+> leaves the stranger-source contract and the capability ledger as main has
+> them; it moves no sealed path. A MERGED STATE. This landing is main at its
+> base merged with `claude/gate-pin-only-recut-8318` at `be6ed1ae2`: 4 files
+> at the tip's blob, 0 clean merges carrying both sides' patches, and 1
+> resolved file: `exchange/CHECKER_CHANGES.md`, main's file whole, then the
+> unit's 15 lines over `1afecee3e` whole, no line dropped; a generated landing
+> note numbers the entry. THE DOORS. 5 carried door reports read it, of the 7
+> door reports the hand saved and this manifest names as of this commit (a
+> report written after this commit, such as the CI door's review of this pull
+> request, is not counted); of the carried, 5 ending SAFE; a held door
+> report's ending is given only where it is REFUSED, the one test made of its
+> last line. The signing door's report, the basis's checker, and the final
+> maker's are carried in this commit under
+> `evidence/doors/gate-pin-only-2026-11-15/` and
+> `evidence/makers/gate-pin-only-2026-11-15/`; the records lane carries 6
+> reports of the 10 other reports the hand saved and this manifest names as of
+> this commit in 1 pull request after this one (ruling 279), and
+> `INV-GATE-PIN-ONLY-8197.md`, `M-GATE-PIN-ONLY-recut-8318-report.md`,
+> `DOOR-GATE-PIN-ONLY-banner-r2-8325.md` and `DOOR-CI-418-libration-door.md`
+> are not carried. WHAT DOES NOT CHANGE, IN THE HAND'S WORDS, THEN AS
+> MEASURED. It moves no sealed path, no migration, no stranger-source binding
+> and no capability-ledger row.
+
 > **⟢ 2026-11-15 · THE DB-APPLY LEG SENDS ITS FIRST MIGRATION ONLY ONCE THE
 > SCRATCH DATABASE ANSWERS ON THE SERVER THAT STAYS
 > (DB-APPLY-READINESS-RACE).** WHAT IT IS, IN THE HAND'S WORDS. The db-apply
