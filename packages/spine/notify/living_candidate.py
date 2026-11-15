@@ -5,6 +5,16 @@ is unresolved; absence of wiring is not an authorization mechanism. The owner
 must supply an exclusively owned connection. Nothing here seals an assessment,
 writes an event, reconstructs history, or decides B2/B5. The result describes
 one repeatable-read observation, with no currentness claim after completion.
+
+2026-10-01 (RA-1), a dated line; the words above are kept: the first
+sentence is no longer true. Its one product caller is
+`notify/living_audience.py`, the living-audience comparison in the worker's
+last-inch organ, which reads a candidate on a FICTIONAL campus only (the
+enclosure, `spine.tenants.synthetic`) until §10's access logging is ON — the
+hand's reading of the plan's F-1 (door 4651's C1 fallback), reversible by the
+founder's word. The purpose/access-audit custody for a real campus stays
+unresolved, and the enclosure is what holds that line, not an absence of
+wiring.
 """
 from collections.abc import Mapping, Sequence
 from dataclasses import fields
@@ -230,6 +240,7 @@ def _thresholds(value, depth):
              and margin["doubt"] is False and margin["relations"] is None)
 
 
+_BASELINE_KEYS = ("approval_id", "signed_snapshot_id", "signed", "members", "withdrawn")
 _EXPANSION_FIELDS = (
     "reached truncated_at_depth unfollowed rules_applied rules_considered "
     "unknown_seeds included_without_named_relation release_id ontology_release thresholds")
@@ -353,7 +364,25 @@ def _dedupe_conserves(before, after):
     _require(after.possible_member_ref_case_mismatch == expected)
 
 
-def _result(args, context, signed, expansion, audience):
+def _baseline(value, context):
+    """The approved baseline a trusted reader returned, checked exactly
+    (the RA-1 cure's interface addendum): five keys, canonical identifiers
+    equal to the context, sorted unique visible references, members within
+    signed and withdrawn exactly signed less members."""
+    _require(type(value) is dict and set(value) == set(_BASELINE_KEYS))
+    for key in ("approval_id", "signed_snapshot_id"):
+        _require(type(value[key]) is str and _uuid(value[key]) == value[key] == context[key])
+    for key in ("signed", "members", "withdrawn"):
+        refs = value[key]
+        _require(type(refs) is tuple
+                 and all(type(r) is str and has_visible_character(r) for r in refs)
+                 and list(refs) == sorted(set(refs)))
+    signed, members = set(value["signed"]), set(value["members"])
+    _require(members <= signed and set(value["withdrawn"]) == signed - members)
+    return {key: value[key] for key in _BASELINE_KEYS}
+
+
+def _result(args, context, signed, expansion, audience, baseline=None):
     _require(type(audience.people) is tuple)
     people, identities = [], []
     for person in audience.people:
@@ -376,7 +405,7 @@ def _result(args, context, signed, expansion, audience):
     warnings.update(truncated_at_depth=audience.truncated_at_depth,
                     coverage_gap=tuple((k, None if t is None else _clock(t))
                                        for k, t in audience.coverage_gap))
-    return _freeze({
+    result = {
         "spec_version": "living-candidate-observation-v1", "context": context,
         "signed_context": signed, "consumed_inputs": consumed,
         "execution": {"pipeline_version": "living-candidate-certain-v1",
@@ -398,7 +427,14 @@ def _result(args, context, signed, expansion, audience):
                    "signed_to_executed_criteria_continuity": "unknown",
                    "live_purpose_audit_custody": "unresolved",
                    "B": "unprovided", "P": "unsupported_history", "H": "unsupported_history",
-                   "E": "unprovided", "W": "unprovided", "b2": "unevaluated", "b5": "unevaluated"}})
+                   "E": "unprovided", "W": "unprovided", "b2": "unevaluated", "b5": "unevaluated"}}
+    if baseline is not None:
+        # The B label claims only the withdrawal-filtered approved membership
+        # read in this same snapshot, not policy or fresh-at-commit authority.
+        result["spec_version"] = "living-candidate-observation-v2"
+        result["limits"]["B"] = "provided-approved-members-same-snapshot"
+        result["approved_baseline"] = baseline
+    return _freeze(result)
 
 
 def _defaults(conn):
@@ -432,8 +468,14 @@ def _cleanup(conn, completing, defaults):
 
 def acquire_candidate(conn, *, tenant_id, card_id, notice_id, seeds,
                       window_start, window_end, evaluation_at, depth_bound,
-                      freshness_threshold):
+                      freshness_threshold, approved_baseline_reader=None):
     """Read once on an exclusively owned live idle autocommit connection.
+
+    `approved_baseline_reader`, when given, is called once as
+    `reader(cur, context=<frozen context>)` inside this transaction
+    (repeatable-read, read-only), after the context and before expansion, so
+    the approved baseline and the candidate share one snapshot (RA1-F1). Any
+    exception or invalid return becomes `approved-baseline-unavailable`.
 
     Explicit scalar access to the returned object is sensitive. Its redacted
     representation is not protection against introspection or deliberate export.
@@ -447,6 +489,9 @@ def acquire_candidate(conn, *, tenant_id, card_id, notice_id, seeds,
     except _Refusal as exc:
         failure = (exc.code, exc.field)
     # Raising outside the exception handler removes both cause and context.
+    if failure is None and approved_baseline_reader is not None \
+            and not callable(approved_baseline_reader):
+        failure = ("invalid-input", "approved_baseline_reader")
     if failure is not None:
         raise CandidateUnavailable(*failure)
     try:
@@ -471,6 +516,15 @@ def acquire_candidate(conn, *, tenant_id, card_id, notice_id, seeds,
             assert_session_tenant(cur, args["tenant_id"])
             phase = "context"
             context, signed = _context(cur, args)
+            baseline = None
+            if approved_baseline_reader is not None:
+                phase = "baseline"
+                try:
+                    baseline = _baseline(
+                        approved_baseline_reader(cur, context=_freeze(context)), context)
+                except Exception:
+                    # The reader's code, text and values never travel.
+                    raise _Refusal("approved-baseline-unavailable") from None
             phase = "computation"
             expansion = expand(cur, tenant_id=args["tenant_id"],
                                release_id=signed["graph_release_ref"],
@@ -493,7 +547,7 @@ def acquire_candidate(conn, *, tenant_id, card_id, notice_id, seeds,
             audience = dedupe(audience)
             _audience(audience, args, expansion)
             _dedupe_conserves(reason_audience, audience)
-            candidate = _result(args, context, signed, expansion, audience)
+            candidate = _result(args, context, signed, expansion, audience, baseline)
         completing = True
         conn.execute("COMMIT")
         if conn.info.transaction_status != TransactionStatus.IDLE or _defaults(conn) != defaults:
