@@ -1,0 +1,44 @@
+*Saved verbatim from the report of door 9107 on F-3; nothing below this line is added or removed.*
+
+# F3 actual isolated candidate — independent source reading
+
+**The finite ordinary composition is source-clear as reversible preparation. The candidate remains partial and unaccepted; no final SAFE, freeze, runtime release or READY is issued.** I found no new material composition defect beyond the explicitly deferred reconciliation and evidence obligations below.
+
+Independent checker9107, requested Sol/high; served identity unexposed. I made none of these product/candidate/provenance bytes. I read the whole maker report **a0e2ef26b5914efa847d91d3b758105eb260d48304fc3370cab85866b0e812e4**, finite proposal/mapping/diffs, prior source precheckbf23ee1e…, V2 zone source history, substantive role/registry/SQL/probe/test changes and actual source/provenance records. All work was source/offline JSON/hash/AST/Git-object inspection, with Git optional locks disabled. No test, project import, generator, browser/DB/resource operation, source/clone edit, Git mutation, commit/push or release occurred. Writes are only under `units/9002/review-9107/`.
+
+## Actual basis and preservation
+
+Owned new plain clone `platform-f-9002-integration`, branch `codex/f-9002-campus-roles`, HEAD **b9cb095b6c39b8f36ac82f1ee335e768b0535bca**, MERGE_HEAD **e203fb2da6dcbd7d86d7c4df35c26ad2fd1d8ae8**. SOURCE-CANDIDATE **291a2665299b8c611f4dc3721f5e097aeb2529a58f179756977260950b23e7f2** describes2229 current source paths; semantic index export **540a502abe2c5bd88a9d0a6b8e0ec46bcc107a3c2deafa4a7bb08e8a3ec72f83** includes the two unresolved conflict paths. There is no coherent final tree object/freeze to sign.
+
+Independent live path/hash/mode and index comparisons support that exact candidate inventory. `ARCHITECTURE_MAP.md` and `exchange/CHECKER_CHANGES.md` still match their saved conflict worktree bytes and all three saved index-stage preimages; neither side was silently chosen. All2177 incoming-main paths outside the explicit ordinary scope/two conflicts were independently compared to immutable e203 blobs/modes and match, including incoming protected/governed history. This is preservation, not permission to alter those paths.
+
+The original `platform-f-9002` remains at its original HEAD with the same2188 nonignored source hashes/modes, semantic stage exportbfe19eaa… and exact dirty status: three tracked modifications plus untracked original zone136. All four live dirty files also match the proposal's frozen copies: harnessa39b8675…, migrationsbe26c42e…, role tests74576c19…, zone1368743c347…. The original role135 and workorder/parity input remain preserved. Removing the exact superseded role135 **only in the new candidate** does not rewrite the original clone/history or an applied ledger.
+
+## Exact ordinary composition
+
+The50 actual result files comprise **41 exact immutable incoming-F2 copies plus9 exact reviewed F3 results**, all mode0644. Four are overlap merges; five are F3 additions/rekeys. Incoming F2 was read at tree **40f95364cbb60fd04a2903d4ae445998868e56f0**, not inferred as an ancestor or borrowed as runtime acceptance. All first134 SQL match main/F2 history; hardener135 and PG-2 136 retain incoming F2 bytes. Unique ordered filenames then add role137 and forward zone138, completing138 SQL. Neither incoming135/136 is overwritten by ordinal deletion.
+
+| F3 seam | Source judgment |
+|---|---|
+| Harness88470a00… | Complete frozen role/zone probes plus main calls are retained and coherently named0137/0138. Incoming capture/bootstrap/original45/pre0047, PG-2 and both-schema new-RI probes remain. |
+| Access60cff9c4…, migrations7762482d…, tenant3081d200… | Add one role surface/FK and its derived counts; retain complete existing witnesses/detector/new-FK method.135 function replacement,136 two DROPs and138 one DROP remain separate permissions.137 needs no replacement allowance. |
+| Role1370c31cce5… / zone138f495d51e… | Coordinated filename/header/self-record rekeys preserve role DDL/seed and exact nullable CHECK forward correction. Zone138 changes `\S` to shared `[!-~]` under the same named constraint; it does not normalize existing rows or bypass failed ADD validation. |
+| Registryf7ad28d0… / readereca58751… / roles witness35d87588… | Current ordinal references move together. Literal zone/campus-wide matching, active-seat and tenant/unknown-role refusals persist. All9 methods/assertions remain. The rollback test reads138, SELECTs138 and DELETEs138 together, executes actual candidate body after strict wrapper checks, requires named23514/prior CHECK+row preservation/no new ledger, then restores modern state by outer rollback. This remains a candidate-body transaction fixture, not complete cold-upgrade proof. |
+
+Independent comment-stripped source counting supports116 ALWAYS/69 RLS spellings across138 files. Access90/governed59/RI496 are justified **source projections** from one new role table/composite FK/enclosure trigger, not observed catalogs or passed project scanners. Proposed32 modules/697 cases per interpreter is only F2's finite30/612 selection plus complete roles9/workorder76; no discovery/execution credit follows.
+
+Four R6 implementation/test paths remain exact incoming bytes: oncall270b8b51…, dispatch_read505ca668…, page_delivery7c474531…, test_page_delivery71674a0f…. Exact incoming F1 capability/router/callers, PG-2 and shared bootstrap witnesses remain. That finite preservation does **not** make the candidate equal to whole F2: canonical/PS/checker/map/contract differences are deliberately still present, as well as F3's own additions.
+
+## Remaining blockers to a coherent accepted union
+
+1. **Canonical applicability is deferred.** ARCHITECTURE stays exact main3a8e890a… and console DESIGN exact main57ea101f…, while F2's corresponding deltas remain external references. Their declared governed/SEALED status and root's withheld canonical exception remain; no authority was inferred from copying ordinary product files. Resolve the actual documentation/source applicability through the lawful root route before any final verification claim.
+2. **Append-only provenance is unfinished.** Checker register remains unmerged with both histories/stages retained. Reconcile its common720488-byte prefix, F3 role suffix and main gate-poll suffix, then author the factual own integration/rekey/cure appendix. PS stays main0859f516…; F2's historical PS-118 plus dated135→136 correction are reference only. Preserve original rows/decisions and bounded-survival authority; do not wholesale replace records or relabel old135/136 evidence as137/138.
+3. **The actual replay guard still needs its own route.** Contract remains exact old **6fdd604abbac2806810ac4c37f87b1391c7919b4fb76d70b14d337f26d341df3**. Static comparison finds precisely helperb6bc→43a07 and J1e798→894015. That is not an executed Refused result. F3's own before-move unchanged-guard refusal, whole changed-bound-source ordinary reading, separate123 NO, exact final two-value binding and maker235/reversal record remain owed. Another unit's refusal/signature cannot supply them.
+4. **Map/freeze and current-main/ordinal reconciliation remain.** Preserve both map preimages until authorized final reconciliation; run the existing generator only on the resulting coherent source, then bind complete source/modes/index/corpus and obtain appropriate independent final-source/applicability readings.137/138 remain provisional/unreserved. The maker's stopped preflight hash typo is recorded as before any ordinary write; it is not a retried test or cured runtime RED.
+5. **Dependency and new-schema evidence remain open.** Root permitted source preparation while F2 runtime acceptance is incomplete; it did not accept the dependency or138 schema. Complete affected final modules, role/zone INSERT/rollback/collation and full workorder parity, larger-schema capture/hardener/restore/template/release/maintainer consumers and actual complete138 apply still require separately admitted evidence. Full apply's closed inventory becomes142 inputs (four bootstrap/harness files+138 SQL), and any last-input mutation witness must target actual138. No135/136 run is renamed into this union. Preserve old zone REDs/static-only passes and all other historical limits.
+
+**FOLD-ROLE-1 remains unresolved and unchanged:** spine_app can manipulate the synthetic flag to bypass shield-seat enclosure; no role consumer is wired. This fictional no-consumer preparation proves no approval/shield enforcement, real-campus/AC-16 admission, actual seat/member-word authority or universal collation behavior. New e203 product choices are separate applicability obligations, not silently implemented by this composition.
+
+Signed: **independent checker9107**,2026-11-13 UTC.
+
+SOURCE CLEAR FOR PARTIAL PREPARATION — FINAL ACCEPTANCE WITHHELD
