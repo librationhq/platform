@@ -9,7 +9,7 @@ title = "the landing engine's gate verb leaves the spine-statespec leg to CI's s
 branch = "claude/gate-pin-only-recut-8318"
 tip = "self"
 base = "1afecee3eeaa619df8bae053e3a901c3148fba02"
-rulings = "64 278 286"
+rulings = "64 278 286 330"
 
 [deps]
 
@@ -26,7 +26,7 @@ kind = "founder"
 date = "2026-09-24"
 ruling = 64
 cite = "exchange/RULINGS_2026-09-24.md:78"
-statement = "the hand may alter one of its own instruments once a door other than the alteration's maker has set the old checks on those bytes beside the new ones and found no check weakened and none bypassed; the register of checker changes records the alteration, it can be undone, and the founder later sees it among what he reviews"
+statement = "the hand may land a change to one of its own instruments when, among the other conditions the ruling sets, a door of a vantage different from the first two, charged to enumerate every check before and after and to say whether any weakens or gains a bypass, has given its one-word verdict, the change is entered in the register of checker changes with its revert path, and the founder sees it afterwards in his digest; for this unit that door found one check weakened by design for one class only, the gate's local run of the spine-statespec leg for a landing whose only change under .github/ is a workflow file whose whole change pin_only admits as declared pins and that moves none of the files that define what the shard jobs or the delegated oracle run, which is left to CI's shard jobs under the unchanged poll, and found no other check weakened and none bypassed; the founder's choice that CI on the pull request is the gate, in place of the local full gate, is the ruling under which that run is left to CI"
 session = "https://claude.ai/code/session_01BemyGLTurcBMVsMK6kagpj"
 co_author = "Claude Opus 5.5"
 
@@ -52,21 +52,25 @@ what = "the register entry's number, generated when the unit is merged"
 file = "exchange/RULINGS_2026-11-10.md"
 line = 56
 opening = "## 330 · "
-what = "the gate the delegated statespec leg rests on"
+what = "the founder's choice that CI on the pull request is the gate, under which this unit leaves one local run to CI"
 
 [records]
 door_tag = "GATE-PIN-ONLY"
 globs = ["exchange/session-2026-10-11-claude/*-GATE-PIN-ONLY-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-GATE-PIN-ONLY-recut-8318-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-GATE-PIN-ONLY-basis-8329-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-GATE-PIN-ONLY-8203-report.md", sha256 = "2e414605fb479ae20d2ab96e4637567b41f57ba61d4794c5800ec3cc08f336f9"},
   {path = "exchange/session-2026-10-11-claude/M-GATE-PIN-ONLY-8216-report.md", sha256 = "c861d6a5250ff0520d7941e871245b174b83e6223649b94bc81c9fb22c6d430b"},
   {path = "exchange/session-2026-10-11-claude/DOOR-GATE-PIN-ONLY-precheck-8218.md", sha256 = "b82d7742227d34944338f8846be9093e525d9d63c0fdc44da5ff3a8faab7295d", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-GATE-PIN-ONLY-ordinary-8226.md", sha256 = "cafb234d33032b14a394b528a280d2520041b47b09ce762ceb258447e85f18f4", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-GATE-PIN-ONLY-bypass-8227.md", sha256 = "c54026d1962f14b5ff6ff7d7ce255bb139143684f68a9dd2c53a2b25c522679e", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GATE-PIN-ONLY-banner-8319.md", sha256 = "02b39b08df4f1f9b5247a593b727b99ecf7edc507974f550ef0df8b93c577fd8", last = "SAFE"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/INV-GATE-PIN-ONLY-8197.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-GATE-PIN-ONLY-recut-8318-report.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-GATE-PIN-ONLY-banner-r2-8325.md", why = "read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-CI-418-libration-door.md", why = "which is the CI records door's review of this unit's earlier pull request and ends RECORDS REFUSED on one ground, the basis statement, and read at this unit's base, the ruling-text screen classes at least one run in its bytes as new, so the hand keeps it back"},
 ]
 
 [substance]
