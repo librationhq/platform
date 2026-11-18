@@ -363,8 +363,8 @@ class Attack(Tmp):
                 self.assertNotIn("not judged", fh.read().lower(), name)  # the old words have left the programs
 
     def test_the_identity_file_has_three_states_and_a_missing_or_unreadable_one_counts_nothing(self):
-        # The file in the tree is read as what it says, WHICHEVER of its three states it is in: it lands closed, and
-        # the founder's choice (a reviewer named, or any token allowed) is a change to that file alone, which no test
+        # The file in the tree is read as what it says, WHICHEVER of its three states it is in: it was built closed,
+        # and the founder's choice (a reviewer named, or any token allowed) is a change to that file alone, which no test
         # here may turn red, since curing a test would be a second change, and an attacked one.
         with open(os.path.join(HERE, "attack_identity.toml"), "rb") as fh:
             raw = tomllib.load(fh)
@@ -562,7 +562,7 @@ class Decide(Tmp):
     def test_the_attack_verb_reads_the_identity_file_beside_it_and_a_missing_file_counts_nothing(self):
         statuses = put(self.dir, "s.json", json.dumps([status("success")]))
         argv = ["attack", "--attack", "true", "--after", "false", "--statuses", statuses, "--head"]
-        # a closed file (as the tree's lands; a copy, so that the founder's choice in the tree's own turns no test
+        # a closed file (as the tree's was built; a copy, so that the founder's choice in the tree's own turns no test
         # red): no status counts on any commit, and the words say why
         real = attack_status.identity
         self.addCleanup(setattr, attack_status, "identity", real)
