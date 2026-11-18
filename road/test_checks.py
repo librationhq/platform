@@ -737,6 +737,10 @@ class Fast(Tmp):
             self.assertNotIn(twin, words); self.assertNotIn(twin.lower(), words.lower())
         verdict, words = fast.check_scan(self.dir, (base, [("M", "kept.md"), ("A", "sheets/q.md"), ("A", "Sheets/q.md")], []))
         self.assertEqual(verdict, "FAIL"); self.assertIn("changed path 3 of 3", words); self.assertNotIn("heets", words)
+        # one of his folder names BELOW the root is no wall by the map, and the code-owner file and the sparse list
+        # agree: not failed, not counted (road/scan.py's older rule alone calls it walled, and does not open it)
+        self.assertEqual(fast.check_scan(self.dir, (base, [("A", "web/src/sheets/a.ts")], [])),
+                         ("ok", "1 changed paths, 0 messages: clean"))
         # a twin of a wall that is not the founder's own folder fails too, and may be named
         verdict, words = fast.check_scan(self.dir, (base, [("M", "Road/tier.py")], []))
         self.assertEqual(verdict, "FAIL"); self.assertIn("'Road/tier.py'", words)
@@ -770,7 +774,8 @@ class Fast(Tmp):
         """-> (exit code, {check: verdict}, the last line)"""
         with contextlib.redirect_stdout(io.StringIO()) as out:
             code = fast.main(["--tree", tree])
-        lines = out.getvalue().splitlines()
+        lines = out.getvalue().split("\n")[:-1]
+        self.assertEqual([line for line in lines if line.lstrip().startswith("::")], [])  # no line is a command to the runner
         checks = {m.group(2): m.group(1) for m in (re.match(r"(ok|note|FAIL) +[0-9.]+s  ([^:]+):", line) for line in lines) if m}
         return code, checks, lines[-1]
 
@@ -786,6 +791,10 @@ class Fast(Tmp):
         self.assertEqual((code, [c for c, v in checks.items() if v == "FAIL"]), (1, ["scan"]))
         self.assertIn("check-fast: FAIL", last); self.assertIn("(1 failed)", last)
         os.remove(os.path.join(tree, "notes.txt"))
+        put(tree, "odd\n::error::x.yml\n  ::notice::y", f"{KEY}\n")  # a name that would begin lines of its own
+        code, checks, last = self.run_fast(tree)                   # (run_fast looks at every line that was printed)
+        self.assertEqual((code, [c for c, v in checks.items() if v == "FAIL"]), (1, ["scan"]))
+        os.remove(os.path.join(tree, "odd\n::error::x.yml\n  ::notice::y"))
         put(tree, "road/path_map.toml", "not a map =\n")          # a check cannot run: it raises, and has not passed
         code, checks, last = self.run_fast(tree)
         self.assertEqual((code, [c for c, v in checks.items() if v == "FAIL"]), (1, ["code owners"]))
@@ -979,6 +988,9 @@ class Workflows(Tmp):
         self.assertIn("--base \"$BASE\" --head HEAD --tree .", run_of(checks["What this change needs"]))
         self.assertIn("          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.merge_group.base_sha "
                       "|| github.event.before }}", checks["What this change needs"])
+        for line in ("          fetch-depth: 0", "          filter: blob:none"):  # trust needs main's whole history, by names
+            self.assertIn(line, road["Main's programs and main's history, names only"])
+            self.assertIn(line, checks["This commit's road/, its test files, and the history by names only"])
         # the author reaches the attack job through the environment, quoted
         self.assertIn("          AUTHOR: ${{ github.event.pull_request.user.login }}", road["Has the attack passed?"])
         self.assertIn('--head "$HEAD_SHA" --author "$AUTHOR"', run_of(road["Has the attack passed?"]))
