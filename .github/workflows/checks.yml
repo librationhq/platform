@@ -28,7 +28,7 @@
 name: checks
 
 env:
-  ROAD_MODE: NO-QUEUE
+  ROAD_MODE: QUEUE
 
 on:
   pull_request:
