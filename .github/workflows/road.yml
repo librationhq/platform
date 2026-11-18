@@ -21,8 +21,11 @@
 
 name: road
 
+# `edited`: an edit of the pull request's title or description starts this workflow again (and no other), so that
+# the maker can make `road` judge again once the reviewer's verdict is recorded: the agents may not re-run a job.
 on:
   pull_request_target:
+    types: [opened, synchronize, reopened, edited]
     branches: [ main ]
 
 permissions: {}

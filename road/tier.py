@@ -31,7 +31,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FLAGS = ("suite", "attack", "founder", "attack_after_merge")
 NEEDS = {  # what ANY change of a path of the class needs, beyond the fast checks: added, modified, deleted, renamed
     "WALL-FOUNDER": ("founder",),
-    "WALL-CHECKS": ("suite", "founder"),
+    "WALL-CHECKS": ("suite", "attack", "founder"),  # a change to the checks is attacked, whatever trust says
     "WALL-LAW": ("founder",),
     "WALL-WORDS": ("suite", "founder"),
     "FLOOR-TEST": ("suite", "attack", "founder"),  # the floors' own probes

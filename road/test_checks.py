@@ -2,7 +2,7 @@
 """road/test_checks.py: tests of road/check-fast, road/suite.py, road/scan.py, road/codeowners.py,
 road/attack_status.py, road/decide.py, road/clone-for-agents, and of the two workflow files as text. No network;
 small git repositories and small trees in a temporary folder.     python3 road/test_checks.py"""
-import contextlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, types, unittest
+import contextlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -282,13 +282,23 @@ class CodeOwners(Tmp):
                   "a/.env", "a/.env.d/b/c", ".envrc", "a/b/.gitignore", ".gitignore", "road/x/y.py", "a/road/x.py",
                   "docs/CODEOWNERS", "x/docs/CODEOWNERS", "web/vitest.config.mts", "web/a/vitest.config.ts",
                   "a/b/CLAUDE.md", "AGENTS.md", "a/REVIEW.md", ".github/workflows/road.yml", "x/.github/a",
-                  "packages/spine/tests/test_policy_floors.py", "packages/spine/tests/test_policy_floors_2.py"]
+                  "packages/spine/tests/test_policy_floors.py", "packages/spine/tests/test_policy_floors_2.py",
+                  "AGENTS.override.md", "CLAUDE.local.md", "packages/spine/AGENTS.override.md", "web/src/a/CLAUDE.local.md",
+                  "docs/CLAUDE.a.b.md", "docs/claude-notes.md", "AGENTS.override.txt", "road/attack_identity.toml",
+                  "exchange/SEATED_SENTENCES_2026-09-24.md", "exchange/MERGED_FLOORS_PROPOSAL.md", "exchange/ACTIVATION_SHEET.md",
+                  "exchange/notes.md", "ARCHITECTURE.md", "DECISIONS.md"]
+        new = ["AGENTS.override.md", "CLAUDE.local.md", "packages/spine/AGENTS.override.md", "web/src/a/CLAUDE.local.md",
+               "road/attack_identity.toml", "exchange/SEATED_SENTENCES_2026-09-24.md", "exchange/MERGED_FLOORS_PROPOSAL.md",
+               "exchange/ACTIVATION_SHEET.md"]
         done = subprocess.run(["git", "-C", self.dir, "check-ignore", "--no-index", "--stdin", "-z"],
                               input=b"\0".join(os.fsencode(p) for p in paths), capture_output=True)
         owned = {os.fsdecode(p) for p in done.stdout.split(b"\0") if p}
         walled = {p for p in paths if "founder" in tier.NEEDS[tier.classify(p, m)[0]]}
         self.assertEqual(len(owned ^ walled), 0, f"{len(owned - walled)} owned and not walled, {len(walled - owned)} walled and not owned")
         self.assertGreater(len(walled), 40)
+        self.assertEqual([p for p in new if p not in owned], [])  # each wall path of the third cure round has its pattern
+        self.assertEqual(sorted(p for p in ("docs/claude-notes.md", "AGENTS.override.txt", "exchange/notes.md", "ARCHITECTURE.md",
+                                            "DECISIONS.md") if p in owned), [])
 
     def test_a_wall_path_in_another_letter_case_is_one_the_file_cannot_see(self):
         m = tier.load_map()
@@ -352,7 +362,13 @@ class Attack(Tmp):
                 self.assertNotIn("not judged", fh.read().lower(), name)  # the old words have left the programs
 
     def test_the_identity_file_has_three_states_and_a_missing_or_unreadable_one_counts_nothing(self):
-        self.assertEqual(attack_status.identity(), NOBODY)  # the file in the tree, as it lands: closed
+        # The file in the tree is read as what it says, WHICHEVER of its three states it is in: it lands closed, and
+        # the founder's choice (a reviewer named, or any token allowed) is a change to that file alone, which no test
+        # here may turn red, since curing a test would be a second change, and an attacked one.
+        with open(os.path.join(HERE, "attack_identity.toml"), "rb") as fh:
+            raw = tomllib.load(fh)
+        self.assertEqual((set(raw), type(raw["creator"]), type(raw["unbound_allowed"])), ({"creator", "unbound_allowed"}, str, bool))
+        self.assertEqual(attack_status.identity(), (raw["creator"].strip(), raw["unbound_allowed"]))
         write = lambda text: put(self.dir, "i.toml", text)  # noqa: E731
         self.assertEqual(attack_status.identity(write('creator = " reviewer-bot "\nunbound_allowed = false\n')), BOT)
         self.assertEqual(attack_status.identity(write('creator = ""\nunbound_allowed = true\n')), ANY)
@@ -463,6 +479,13 @@ class Decide(Tmp):
         self.assertTrue(decide.attack(True, False, [{**status("failure"), "context": "ci"}, ok], ANY, SHA)[0])
         self.assertFalse(decide.attack(True, False, [], ANY, SHA)[0])
         self.assertIn("no `attack` status that counts", decide.attack(True, False, [], ANY, SHA)[1])
+        for statuses in ([], [status("failure", "2 findings")], [status("pending", "cannot judge: x")]):
+            words = decide.attack(True, False, statuses, ANY, SHA)[1]  # what a maker can do next, and nothing it cannot
+            self.assertIn("add a line that names the verdict to the pull request's description", words)
+            self.assertIn("closing and reopening the pull request does it too, at the price of a second run of `checks`", words)
+            self.assertNotIn("re-run", words)
+        with open(os.path.join(HERE, "decide.py"), encoding="utf-8") as fh:
+            self.assertNotIn("re-run this job", fh.read())
         for state in ("pending", "failure", "error"):  # a later failure after a success: the newest decides
             self.assertFalse(decide.attack(True, False, [status(state), ok], ANY, SHA)[0], state)
         self.assertTrue(decide.attack(True, False, [ok, status("failure")], ANY, SHA)[0])  # a later success after a failure
@@ -538,12 +561,16 @@ class Decide(Tmp):
     def test_the_attack_verb_reads_the_identity_file_beside_it_and_a_missing_file_counts_nothing(self):
         statuses = put(self.dir, "s.json", json.dumps([status("success")]))
         argv = ["attack", "--attack", "true", "--after", "false", "--statuses", statuses, "--head"]
-        # the file beside it, as it lands, is closed: no status counts on any commit, and the words say why
+        # a closed file (as the tree's lands; a copy, so that the founder's choice in the tree's own turns no test
+        # red): no status counts on any commit, and the words say why
+        real = attack_status.identity
+        self.addCleanup(setattr, attack_status, "identity", real)
+        closed = put(self.dir, "closed.toml", 'creator = ""\nunbound_allowed = false\n')
+        attack_status.identity = lambda: real(closed)
         for head in (SHA, OTHER):
             with contextlib.redirect_stdout(io.StringIO()) as out:
                 self.assertEqual(decide.main(argv + [head]), 1)
             self.assertIn("no reviewer identity is named", out.getvalue())
-        real = attack_status.identity
         # with the unbound mode allowed in that file, the head's own status counts and an older commit's does not
         allowed = put(self.dir, "allowed.toml", 'creator = ""\nunbound_allowed = true\n')
         attack_status.identity = lambda: real(allowed)
@@ -572,7 +599,7 @@ class Decide(Tmp):
         base = git(self.dir, "rev-parse", "HEAD")
         put(self.dir, "docs/x.md", "b\n"); git(self.dir, "add", "."); git(self.dir, "commit", "-qm", "prose")
         prose = git(self.dir, "rev-parse", "HEAD")
-        put(self.dir, ".github/workflows/x.yml", "c\n"); git(self.dir, "add", "."); git(self.dir, "commit", "-qm", "wall")
+        put(self.dir, "PROMPTS_RATIFICATION.md", "c\n"); git(self.dir, "add", "."); git(self.dir, "commit", "-qm", "wall")
         wall = git(self.dir, "rev-parse", "HEAD")
         self.assertEqual(decide.tier_flags(self.dir, base, prose)[0], self.NONE)
         for bad in ("main; rm", "--output=x", "0" * 40, ""):
@@ -594,6 +621,45 @@ class Decide(Tmp):
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(decide.main(["plan", "--event", "pull_request", "--mode", "BOTH", "--base", base,
                                           "--head", wall, "--repo", self.dir]), 2)
+
+    def test_a_change_to_the_identity_file_alone_passes_road_on_the_tier_alone(self):
+        """It says whose attack counts; while it is closed nobody's does. So it is the ONE check path whose change
+        needs no attack (the founder alone): `road` passes it on the tier, with no attack job."""
+        repo = os.path.join(self.dir, "repo")
+        os.makedirs(repo); git(repo, "init", "-q", "-b", "main")
+        base = commit(repo, "the start", **{"README.md": "x\n", "road/attack_identity.toml": 'creator = ""\nunbound_allowed = false\n',
+                                            "road/decide.py": "1\n"})
+        named = commit(repo, "the founder names the reviewer", **{"road/attack_identity.toml": 'creator = "reviewer-bot"\nunbound_allowed = false\n'})
+        flags, answer = decide.tier_flags(repo, base, named)  # the map as it lands; no history is read: no attack is asked
+        self.assertEqual(flags, dict(suite=False, attack=False, founder=True, attack_after_merge=False))
+        self.assertEqual(answer["classes"], {"WALL-LAW": 1})
+        need = decide.plan("pull_request_target", "", flags)
+        self.assertEqual(need, dict.fromkeys(decide.JOBS, False))                          # no attack job at all
+        self.assertTrue(decide.verdict("success", {"attack": need["attack"]}, {"attack": "skipped"})[0])
+        self.assertEqual(decide.attack(flags["attack"], flags["attack_after_merge"], [], NOBODY, SHA, "the-founder"),
+                         (True, "the tier asks for no attack"))                            # closed, and it does not matter
+        out = put(self.dir, "out.txt")
+        os.environ["GITHUB_OUTPUT"] = out
+        self.addCleanup(os.environ.pop, "GITHUB_OUTPUT", None)
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            self.assertEqual(decide.main(["plan", "--event", "pull_request_target", "--base", base, "--head", named, "--repo", repo]), 0)
+        with open(out, encoding="utf-8") as fh:
+            got = dict(line.rstrip("\n").split("=") for line in fh)
+        self.assertEqual((got["attack"], got["founder"], got["run_attack"]), ("false", "true", "false"))
+        self.assertIn("This run needs: nothing beyond the tier.", said.getvalue())
+        os.environ["NEEDS"] = json.dumps({"tier": {"result": "success", "outputs": got}, "attack": {"result": "skipped", "outputs": {}}})
+        self.addCleanup(os.environ.pop, "NEEDS", None)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(decide.main(["verdict", "--jobs", "attack"]), 0)             # `road` passes
+        # the control: any other check path, alone or beside it, is attacked; and with the file closed that cannot pass
+        road = road_copy(self.dir, base)
+        other = commit(repo, "and a deciding program", **{"road/decide.py": "2\n"})
+        for first, last in ((named, other), (base, other)):
+            done = subprocess.run([sys.executable, os.path.join(road, "tier.py"), "--base", first, "--head", last, "--trust-at", first],
+                                  cwd=repo, capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertEqual(json.loads(done.stdout)["needs"], dict(suite=True, attack=True, founder=True, attack_after_merge=False))
+        self.assertFalse(decide.attack(True, False, [status("success", commit=other)], NOBODY, other, "the-maker")[0])
 
     def test_trust_is_read_at_mains_tip_not_where_the_change_was_cut(self):
         repo = os.path.join(self.dir, "repo")
@@ -773,6 +839,16 @@ class Fast(Tmp):
             verdict, words = fast.check_scan(self.dir, (base, [("A", own)], []))
             self.assertEqual((verdict, words), ("ok", "1 changed paths, 0 messages: clean; 1 walled path(s) in this change: "
                                                       "only the founder lands these"), own)
+
+    def test_a_file_that_replaces_or_adds_to_the_entry_file_is_seen_by_the_code_owner_file(self):
+        base = self.repo()
+        both = [("A", "AGENTS.override.md"), ("A", "CLAUDE.local.md"), ("A", "packages/spine/AGENTS.override.md"),
+                ("A", "exchange/SEATED_SENTENCES_2026-09-24.md"), ("M", "road/attack_identity.toml")]
+        self.assertEqual(codeowners.unseen([p for _s, p in both], tier.load_map()), [])
+        self.assertEqual(fast.check_scan(self.dir, (base, both, [])), ("ok", "5 changed paths, 0 messages: clean"))
+        self.assertIn("founder", fast.check_tier((base, both[:2], []))[1])  # and the tier line asks for him
+        verdict, words = fast.check_scan(self.dir, (base, [("A", "agents.override.md")], []))  # a twin in another case
+        self.assertEqual(verdict, "FAIL"); self.assertIn("cannot see (letter case): 'agents.override.md'", words)
 
     def test_a_folder_name_does_not_switch_the_key_shape_scan_off(self):
         """Only a path the MAP classes WALL-FOUNDER is left unopened. A folder that merely carries one of his
@@ -1024,7 +1100,11 @@ class Workflows(Tmp):
         def triggers(text):
             body = text.split("\non:\n", 1)[1].split("\n\n", 1)[0]
             return [line for line in body.split("\n") if not line.lstrip().startswith("#")]
-        self.assertEqual(triggers(workflow("road.yml")), ["  pull_request_target:", "    branches: [ main ]"])
+        # an edit of the pull request's title or description starts `road` again: the maker's way to have it judge
+        # again after the verdict (the agents may not re-run a job); `checks` keeps GitHub's default types
+        self.assertEqual(triggers(workflow("road.yml")), ["  pull_request_target:", "    types: [opened, synchronize, reopened, edited]",
+                                                          "    branches: [ main ]"])
+        self.assertNotIn("types:", workflow("checks.yml"))
         self.assertEqual(triggers(workflow("checks.yml")), ["  pull_request:", "    branches: [ main ]", "  merge_group:",
                                                             "  push:", "    branches: [ main ]"])
         for name in ("road.yml", "checks.yml"):
