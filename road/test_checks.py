@@ -791,10 +791,10 @@ class Fast(Tmp):
         self.assertEqual((code, [c for c, v in checks.items() if v == "FAIL"]), (1, ["scan"]))
         self.assertIn("check-fast: FAIL", last); self.assertIn("(1 failed)", last)
         os.remove(os.path.join(tree, "notes.txt"))
-        put(tree, "odd\n::error::x.yml\n  ::notice::y", f"{KEY}\n")  # a name that would begin lines of its own
-        code, checks, last = self.run_fast(tree)                   # (run_fast looks at every line that was printed)
-        self.assertEqual((code, [c for c, v in checks.items() if v == "FAIL"]), (1, ["scan"]))
-        os.remove(os.path.join(tree, "odd\n::error::x.yml\n  ::notice::y"))
+        put(tree, "road/test_road.py", 'print("::error::x\\n  ::notice::y\\tz"); raise SystemExit(1)\n')
+        code, checks, last = self.run_fast(tree)                   # a failing command's own words are printed, and
+        self.assertEqual((code, [c for c, v in checks.items() if v == "FAIL"]), (1, ["road/test_road.py"]))  # none of
+        git(tree, "checkout", "-q", "--", "road/test_road.py")     # them as a line that begins with `::` (run_fast)
         put(tree, "road/path_map.toml", "not a map =\n")          # a check cannot run: it raises, and has not passed
         code, checks, last = self.run_fast(tree)
         self.assertEqual((code, [c for c, v in checks.items() if v == "FAIL"]), (1, ["code owners"]))
