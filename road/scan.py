@@ -22,6 +22,16 @@ WALLED = re.compile(r"(^|/)sheets/|exchange/founder-lane/|exchange/sealed-lane/|
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 
+def shown(text, also="\\|`"):
+    """An author-chosen text (a file name, a status's words) as it may be printed on one line of a job's output
+    or summary: a control or unprintable character and every character of `also` (a backslash, a pipe, a
+    backtick) become escapes, so the text can neither end its line, nor begin a line of its own with `::`, nor
+    close a table cell or a code span."""
+    return "".join(c if c.isprintable() and c not in also else
+                   f"\\x{ord(c):02x}" if ord(c) < 256 else f"\\u{ord(c):04x}" if ord(c) < 65536 else f"\\U{ord(c):08x}"
+                   for c in str(text))
+
+
 def walled(path):
     return any(WALLED.search(part) for part in CONTROL.split(path))
 

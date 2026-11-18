@@ -34,6 +34,7 @@
 /session/harness                                               @librationhq/keepers
 /session/harness/                                              @librationhq/keepers
 /PROMPTS_RATIFICATION.md                                       @librationhq/keepers
+/PRODUCT_RULINGS.md                                            @librationhq/keepers
 /A35_RATIFICATION.md                                           @librationhq/keepers
 /A43_PANEL_SENTENCES.md                                        @librationhq/keepers
 /A44_PANEL_SENTENCES_2.md                                      @librationhq/keepers

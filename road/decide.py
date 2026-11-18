@@ -2,10 +2,12 @@
 """road/decide.py: the decisions of the two required workflows, outside the YAML so that they can be run and
 tabled without GitHub. The workflows call these three verbs and decide nothing themselves.
 
-    decide.py plan --event E [--mode QUEUE|NO-QUEUE] [--ref REF] --base COMMIT --head COMMIT [--repo DIR]
-        runs road/tier.py (beside this file) on the change in DIR and says which jobs this run needs
-    decide.py attack --attack true|false --after true|false --statuses FILE --head <40 hex>
-        road.yml's `attack` job: FILE is GitHub's list of the head commit's statuses
+    decide.py plan --event E [--mode QUEUE|NO-QUEUE] --base COMMIT --head COMMIT [--repo DIR] [--tree DIR]
+        runs road/tier.py (beside this file) on the change in DIR and says which jobs this run needs.
+        Trust is read at COMMIT, the base as given (main's tip), never at the point the change was cut from.
+        --tree: a checkout whose tests are read, so that a prose or tool file a test names gets the suite.
+    decide.py attack --attack true|false --after true|false --statuses FILE --head <40 hex> --author LOGIN
+        road.yml's `attack` job: FILE is GitHub's list of the head commit's statuses; LOGIN opened the pull request
     decide.py verdict --jobs a,b,c
         a result job (`road`, `checks`): reads the named jobs' results from $NEEDS (JSON)
 
@@ -15,8 +17,9 @@ WHAT A RUN NEEDS (`plan`), from the event, the one mode line and the tier's flag
   checks.yml, where the change's code runs:
       a pull request      the fast checks; the suite when the tier asks for it AND the mode is NO-QUEUE
       a merge group       the fast checks; the suite when the tier asks for it (the exact candidate, once)
-      a push to main      NO-QUEUE: the fast checks, and the suite when the tier asks; QUEUE: nothing
-      a push to reform/suite-*   (experiment) the fast checks and the suite, as a merge group that needs it
+      a push to main      the fast checks, and the suite when the tier asks: in BOTH modes. A mode line set
+                          without a queue must not leave the suite unrun; dropping the run on main is a later
+                          change, made when the queue has been seen to run it.
   `fixed` (the checks run once beside the suite's jobs) goes with the suite.
 When the tier cannot be computed the change carries the full weight: suite, attack and founder.
 
@@ -25,27 +28,34 @@ A job that was not needed counts as passed, whatever GitHub calls it. `founder` 
 the founder through the code-owner file; the flag is shown in the summary.
 
 THE ATTACK: the status that decides is the newest `attack` status on the head commit itself that counts
-(road/attack_status.py: `newest`); it must be `success`. road/attack_identity.toml says whose status counts:
-the named creator's; with none named, nobody's (the default), or anybody's where the file allows the unbound mode.
+(road/attack_status.py: `counting`); it must be `success`. Nothing else passes: a pending one (a reviewer that
+could not judge) never does, and a failure stands until a later success on the same commit.
+road/attack_identity.toml says whose status counts: the named creator's, unless that creator is the pull
+request's own author (then nobody's); with none named, nobody's (the default), or anybody's where the file
+allows the unbound mode.
+
+WHAT IS PRINTED: every text an author chose (a file name, a status's words) goes through road/scan.py's `shown`.
 Standard library only; runs on Python 3.12."""
-import argparse, json, os, subprocess, sys
+import argparse, json, os, re, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import attack_status  # noqa: E402  (the status's name, whose counts, and which is the newest)
+from scan import shown  # noqa: E402  (how an author-chosen text is printed)
 
 FLAGS = ("suite", "attack", "founder", "attack_after_merge")
 FULL = {"suite": True, "attack": True, "founder": True, "attack_after_merge": False}
 MODES = ("QUEUE", "NO-QUEUE")
 JOBS = ("fast", "suite", "fixed", "attack")
-EXPERIMENT_SUITE = "refs/heads/reform/suite-"  # EXPERIMENT: leaves at enactment, with its trigger in checks.yml
 UNBOUND = ("the attack status is not bound to an identity: the separation of maker and reviewer rests on the "
            "orchestrator")
 UNNAMED = ("no reviewer identity is named: the founder names one in road/attack_identity.toml, or allows the "
            "unbound mode there")
+OWN = ("the named reviewer is the author of this pull request: no status counts, because a reviewer attacks only "
+       "what it did not build")
 
 
-def plan(event, mode, ref, flags):
+def plan(event, mode, flags):
     """-> {job: needed} for JOBS."""
     if event == "pull_request_target":
         need = (False, False, flags["attack"] or flags["attack_after_merge"])
@@ -55,10 +65,8 @@ def plan(event, mode, ref, flags):
         need = (True, flags["suite"] and mode == "NO-QUEUE", False)
     elif event == "merge_group":
         need = (True, flags["suite"], False)
-    elif event == "push" and ref.startswith(EXPERIMENT_SUITE):
-        need = (True, True, False)
-    elif event == "push":
-        need = (mode == "NO-QUEUE", flags["suite"] and mode == "NO-QUEUE", False)
+    elif event == "push":  # in QUEUE mode too: see the header
+        need = (True, flags["suite"], False)
     else:
         raise ValueError(f"no plan for the event {event!r}")
     fast, suite, attack = (bool(x) for x in need)
@@ -81,11 +89,12 @@ def verdict(tier_result, needed, results):
     return ok, lines
 
 
-def attack(needs_attack, after_merge, statuses, who, head):
+def attack(needs_attack, after_merge, statuses, who, head, author=""):
     """-> (passes, words). statuses: GitHub's list for the commit `head`, newest first; who: (creator,
-    unbound_allowed) as road/attack_status.py's `identity()` gives it."""
+    unbound_allowed) as road/attack_status.py's `identity()` gives it; author: the login that opened the pull
+    request. Every word of a status is printed through `shown`."""
     creator, unbound_allowed = who
-    bound = (f"Only a status created by `{creator}` counts (road/attack_identity.toml)." if creator
+    bound = (f"Only a status created by `{shown(creator)}` counts (road/attack_identity.toml)." if creator
              else f"Note: {UNBOUND}." if unbound_allowed else f"Note: {UNNAMED}.")
     if not needs_attack:
         if after_merge:
@@ -96,21 +105,31 @@ def attack(needs_attack, after_merge, statuses, who, head):
         return True, "the tier asks for no attack"
     if not creator and not unbound_allowed:
         return False, f"the tier asks for an attack before the merge and no status can count: {UNNAMED}."
-    s = attack_status.newest(statuses, who, head)
+    if creator and (not author or creator.casefold() == author.casefold()):  # GitHub compares logins without case
+        return False, ("the tier asks for an attack before the merge and no status can count: "
+                       + (f"{OWN} (`{shown(creator)}`)." if author else
+                          "the pull request's author was not given, so the named reviewer cannot be told from it."))
+    counted = attack_status.counting(statuses, who, head)
+    s = counted[0] if counted else None
     if s and s.get("state") == "success":
         return True, (f"the head commit's newest `{attack_status.CONTEXT}` status that counts is success "
-                      f"({s.get('description')}). {bound}")
-    missing = (f"its newest `{attack_status.CONTEXT}` status that counts is {s.get('state')} ({s.get('description')})"
-               if s else f"it carries no `{attack_status.CONTEXT}` status that counts")
+                      f"({shown(s.get('description'))}). {bound}")
+    missing = (f"its newest `{attack_status.CONTEXT}` status that counts is {shown(s.get('state'))} "
+               f"({shown(s.get('description'))})" if s else f"it carries no `{attack_status.CONTEXT}` status that counts")
+    stands = next((x for x in counted[1:] if s.get("state") == "pending" and x.get("state") in ("failure", "error")), None)
+    if stands:
+        missing += f"; behind it a failure stands ({shown(stands.get('description'))})"
     return False, (f"the tier asks for an attack before the merge and the head commit has none that passed: {missing}. "
                    "What is missing: a reviewer who built none of this change attacks it, and "
-                   "`road/attack_status.py --apply` records the verdict on this very commit; then re-run this job. "
+                   "`road/attack_status.py --apply` records PASS on this very commit; then re-run this job. "
                    f"{bound}")
 
 
-def tier_flags(repo, base, head):
+def tier_flags(repo, base, head, tree=None):
     """Run road/tier.py on the change from the merge base of base and head to head: two commits' trees are
-    compared, nothing is checked out. -> (flags, tier's answer). Any failure gives the full weight, and says why."""
+    compared, nothing is checked out. Trust is read at `base` itself (the caller names main's tip), not at the
+    merge base: a change cut from an old commit must not carry that old commit's trust. tree: a checkout whose
+    test files tier.py reads. -> (flags, tier's answer). Any failure gives the full weight, and says why."""
     try:
         def commit(name):
             return subprocess.run(["git", "-C", repo, "rev-parse", "--verify", "--quiet", "--end-of-options",
@@ -118,7 +137,8 @@ def tier_flags(repo, base, head):
         base, head = commit(base), commit(head)
         start = subprocess.run(["git", "-C", repo, "merge-base", base, head], capture_output=True, text=True,
                                check=True).stdout.strip()
-        done = subprocess.run([sys.executable, os.path.join(HERE, "tier.py"), "--base", start, "--head", head],
+        done = subprocess.run([sys.executable, os.path.join(HERE, "tier.py"), "--base", start, "--head", head,
+                               "--trust-at", base, *(["--tree", os.path.abspath(tree)] if tree else [])],
                               cwd=repo, capture_output=True, text=True)
         if done.returncode != 0:
             raise RuntimeError(done.stderr.strip()[-300:] or f"tier.py exit {done.returncode}")
@@ -137,26 +157,34 @@ def _say(text, key="GITHUB_STEP_SUMMARY"):
 
 
 def cmd_plan(a):
-    plan(a.event, a.mode, a.ref, FULL)  # an event or a mode with no plan is refused before anything runs
-    flags, answer = tier_flags(a.repo or ".", a.base, a.head)
-    need = plan(a.event, a.mode, a.ref, flags)
+    plan(a.event, a.mode, FULL)  # an event or a mode with no plan is refused before anything runs
+    flags, answer = tier_flags(a.repo or ".", a.base, a.head, a.tree or None)
+    need = plan(a.event, a.mode, flags)
     out = {**{f: flags[f] for f in FLAGS}, **{"run_" + j: need[j] for j in JOBS}}
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
             fh.writelines(f"{k}={'true' if v else 'false'}\n" for k, v in out.items())
-    text = [f"### The tier of this change ({a.event}{', mode ' + a.mode if a.mode else ''})", "", answer.get("line", ""),
-            "", "| flag | | first paths that ask |", "|---|---|---|"]
-    text += [f"| {f} | {'YES' if flags[f] else 'no'} | {', '.join(f'`{p}`' for p in answer.get('reasons', {}).get(f, []))} |"
+    reasons = answer.get("reasons", {})
+    text = [f"### The tier of this change ({shown(a.event)}{', mode ' + shown(a.mode) if a.mode else ''})", "",
+            shown(answer.get("line", "")), "", "| flag | | first paths that ask |", "|---|---|---|"]
+    text += [f"| {f} | {'YES' if flags[f] else 'no'} | {', '.join(f'`{shown(p)}`' for p in reasons.get(f, []))} |"
              for f in FLAGS]
     text += ["", "This run needs: " + (", ".join(j for j in JOBS if need[j]) or "nothing beyond the tier") + ".",
              "`founder` is asked by GitHub through the code-owner file, not by a job."]
+    if not a.tree:
+        text.append("`suite` is by the paths' classes alone here: checks.yml also reads which files the tests name.")
     _say("\n".join(text))
     return 0
 
 
 def cmd_attack(a):
+    if not re.fullmatch(r"[0-9a-f]{40}", a.head):
+        raise ValueError("--head is the head commit's id, forty hex digits")
     with open(a.statuses, encoding="utf-8") as fh:
-        ok, words = attack(a.attack == "true", a.after == "true", json.load(fh), attack_status.identity(), a.head)
+        statuses = json.load(fh)
+    if not isinstance(statuses, list):
+        raise ValueError("the statuses file does not hold a list")
+    ok, words = attack(a.attack == "true", a.after == "true", statuses, attack_status.identity(), a.head, a.author)
     _say(f"### attack: {'passes' if ok else 'FAILS'}\n\n{words}")
     return 0 if ok else 1
 
@@ -169,20 +197,20 @@ def cmd_verdict(a):
     outputs = needs.get("tier", {}).get("outputs") or {}
     needed = {j: outputs.get("run_" + j) != "false" for j in jobs}  # anything but a plain `false` is needed
     ok, lines = verdict(needs.get("tier", {}).get("result"), needed, {j: needs.get(j, {}).get("result") for j in jobs})
-    _say(f"### {'passes' if ok else 'FAILS'}\n\n" + "\n".join(f"- {line}" for line in lines))
+    _say(f"### {'passes' if ok else 'FAILS'}\n\n" + "\n".join(f"- {shown(line)}" for line in lines))
     return 0 if ok else 1
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("verb", choices=("plan", "attack", "verdict"))
-    for name in ("event", "mode", "ref", "base", "head", "repo", "attack", "after", "statuses", "jobs"):
+    for name in ("event", "mode", "base", "head", "repo", "tree", "attack", "after", "statuses", "author", "jobs"):
         ap.add_argument("--" + name, default="")
     a = ap.parse_args(argv)
     try:
         return {"plan": cmd_plan, "attack": cmd_attack, "verdict": cmd_verdict}[a.verb](a)
     except Exception as e:  # a decision that cannot be made fails its job, and so the result job
-        print(f"decide.py {a.verb}: {type(e).__name__}: {e}", file=sys.stderr)
+        print(f"decide.py {a.verb}: {type(e).__name__}: {shown(e)}", file=sys.stderr)
         return 2
 
 

@@ -22,7 +22,7 @@ WALLS = {
                     "evals/check_pins.py", "evals/statespec_shards.py", "web/vitest.config.*", "**/.gitignore", ".claude/**"],
     "WALL-LAW": ["1_Vision.md", "3_Engineering.md", "GOAL.md", "OPERATIONS.md", "**/CLAUDE.md", "**/AGENTS.md", ".cursor/**", ".devin/**", ".windsurf/**",
                  "session/harness", "session/harness/**"],
-    "WALL-WORDS": ["PROMPTS_RATIFICATION.md", "A35_RATIFICATION.md", "A43_PANEL_SENTENCES.md", "A44_PANEL_SENTENCES_2.md",
+    "WALL-WORDS": ["PROMPTS_RATIFICATION.md", "PRODUCT_RULINGS.md", "A35_RATIFICATION.md", "A43_PANEL_SENTENCES.md", "A44_PANEL_SENTENCES_2.md",
                    "A45_NOTICE_TEMPLATES.md", "design/console/DESIGN.md",
                    "design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html", T + "test_prompts.py",
                    T + "test_notice_templates.py", T + "test_console_panel_sentences.py", T + "test_console_lexicon.py"],
@@ -119,6 +119,9 @@ class OnePath(unittest.TestCase):
         ("OPERATIONS.md", F, "WALL-LAW"),
         ("goal.md", F, "WALL-LAW"),
         ("docs/OPERATIONS.md", (), "PROSE"),
+        ("PRODUCT_RULINGS.md", SF, "WALL-WORDS"),  # the founder's product rulings, word for word
+        ("product_rulings.md", SF, "WALL-WORDS"),
+        ("docs/PRODUCT_RULINGS.md", (), "PROSE"),
         ("packages/spine/CLAUDE.md", F, "WALL-LAW"),
         ("session/harness/claude-code.md", F, "WALL-LAW"),  # the entry file sends an agent there at its start
         ("session/harness", F, "WALL-LAW"),  # ...and a file or a link named like that folder, in any letter case

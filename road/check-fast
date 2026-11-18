@@ -38,6 +38,13 @@ PII_ROW, PINS_ROW = "pii-lint", "canon-pins"
 CARD = "import sys; sys.path.insert(0, 'evals'); import run_evals; sys.exit(0 if run_evals.run_card_guard() else 1)"
 
 
+def printable(words):
+    """The words of a check as they are printed: each line through road/scan.py's `shown` (a name an author chose
+    cannot end its line), and no line begins with `::` (GitHub reads such a line as a command to the runner)."""
+    lines = [scan.shown(line, "") for line in str(words).split("\n")]
+    return "\n".join("\\" + line if line.lstrip().startswith("::") else line for line in lines)
+
+
 def _git(tree, *args):
     return subprocess.run(["git", "-C", tree, *args], capture_output=True)
 
@@ -117,20 +124,28 @@ def check_owners(tree):
 
 
 def check_scan(tree, found):
+    """A key shape, a control character in a name, and a wall path the code-owner file cannot see FAIL. A walled
+    path the code-owner file does see is REPORTED, not failed: it is the founder's own, and what holds it is the
+    code-owner rule (GitHub asks him) and each harness's refusal. A walled path is named by its place, never by
+    its name."""
     if isinstance(found, Exception):
         return "FAIL", str(found)
     _start, changes, messages = found
-    bad = scan.scan_change(tree, changes, messages)
-    # A walled path in a change is REPORTED here, not failed: those paths are the founder's own, and what holds
-    # them is the code-owner rule (GitHub asks him) and each harness's refusal, not this check. A key shape, a
-    # control character and a wall path the code-owner file cannot see still fail.
-    walls = [b for b in bad if b.startswith("walled path")]
-    bad = [b for b in bad if not b.startswith("walled path")]
-    blind = codeowners.unseen([p for _s, p in changes if not scan.walled(p)], tier.load_map())
-    bad += [f"a wall path the code-owner file cannot see (letter case): {p!r}" for p in blind]
+    m = tier.load_map()
+    bad = [b for b in scan.scan_change(tree, changes, messages) if not b.startswith("walled path")]
+    blind = set(codeowners.unseen([p for _s, p in changes], m))  # every changed path, the walled ones too
+    seen = 0
+    for k, (_status, path) in enumerate(changes, 1):
+        klass = tier.classify(path, m)[0]
+        his = scan.walled(path) or klass == "WALL-FOUNDER"  # the founder's own: by its place, never by its name
+        if path in blind:
+            bad.append("a wall path the code-owner file cannot see (letter case): " + (
+                f"changed path {k} of {len(changes)}" if his else f"'{scan.shown(path)}'"))
+        elif his and "founder" in tier.NEEDS[klass]:
+            seen += 1
     if bad:
         return "FAIL", "; ".join(bad[:20])
-    note = f"; {len(walls)} walled path(s) in this change: only the founder lands these" if walls else ""
+    note = f"; {seen} walled path(s) in this change: only the founder lands these" if seen else ""
     return "ok", f"{len(changes)} changed paths, {len(messages)} messages: clean" + note
 
 
@@ -189,7 +204,7 @@ def main(argv=None):
         except Exception as e:  # a check that cannot run has not passed
             verdict, words = "FAIL", f"{type(e).__name__}: {e}"
         failed += verdict == "FAIL"
-        print(f"{verdict:<4} {time.monotonic() - started:6.1f}s  {name}: {words}", flush=True)
+        print(f"{verdict:<4} {time.monotonic() - started:6.1f}s  {name}: {printable(words)}", flush=True)
 
     try:
         found = change(tree, a.base, a.history)
