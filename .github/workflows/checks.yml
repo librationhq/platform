@@ -1,0 +1,248 @@
+# checks.yml: one of the TWO checks GitHub requires on the road to main: `checks` (this file) and `road` (road.yml).
+#
+# WHY A CHANGE CANNOT ALTER THE CHECK THAT JUDGES IT, with the checks in two files:
+# 1. road.yml is read from main (`pull_request_target`) and runs no code of the change: it classes it by main's road/tier.py.
+# 2. A change that touches a check path (.github/**, road/**, ...) is thereby WALL-CHECKS: the code-owner file asks the founder.
+# 3. Every other change leaves those paths alone, so the merge commit its `pull_request` run is built from holds main's own
+#    checks.yml and road/: the code that runs the tests is main's.
+#
+# THE ONE LINE THAT CHOOSES is `ROAD_MODE` below.
+#   QUEUE      a merge queue exists: the full suite runs ONCE, on the merge group (the exact candidate).
+#   NO-QUEUE   no merge queue: the full suite runs on the pull request, and again on the push to main.
+#
+# THIS IS WHERE THE CHANGE'S CODE RUNS, in the context GitHub gives a pull request's own run: no secret (this file
+# names none), a read-only token that no step is handed (no checkout keeps its credentials), no cache.
+#
+#   tier    what the change needs, by road/tier.py of this very commit, and so which jobs this run needs
+#   fast    road/check-fast
+#   suite   the Python suite in eight jobs, two processes each, dealt by measured seconds (road/suite.py, road/suite_weights.tsv)
+#   fixed   beside the eight, once: the oracle's rows that need a database, and the console's witnesses
+#   checks  passes when every job this run NEEDED passed; a job that was not needed counts as passed
+# Every decision is road/decide.py's, so the same decisions run without GitHub.
+#
+# There is NO path filter and there must never be one: a required workflow that a filter skips stays pending and
+# blocks. What a change does not need is decided inside, by the tier.
+#
+# Lines marked EXPERIMENT exist for the reform's trial runs and leave when this file is enacted on main.
+
+name: checks
+
+env:
+  ROAD_MODE: NO-QUEUE
+
+on:
+  pull_request:
+    branches:
+      - main
+      - 'reform/**'           # EXPERIMENT: a pull request between two reform/ branches runs the same jobs
+  merge_group:
+  push:
+    branches:
+      - main
+      - 'reform/suite-*'      # EXPERIMENT: a push here runs the suite as the merge queue would
+
+permissions: {}
+
+jobs:
+  tier:
+    name: tier
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      run_fast: ${{ steps.plan.outputs.run_fast }}
+      run_suite: ${{ steps.plan.outputs.run_suite }}
+      run_fixed: ${{ steps.plan.outputs.run_fixed }}
+    steps:
+      # On a pull request this is the merge of the head into the base. Trust is read from main's history, so the
+      # history is fetched whole (a shallow one would read as "attack on every change"), without file contents.
+      - name: This commit's road/ and the history, names only
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: road
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # The change starts at the merge commit's first parent (a pull request), the merge group's base, or the
+      # commit main stood at before the push.
+      - name: What this change needs
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.merge_group.base_sha || github.event.before }}
+        run: >
+          python3 road/decide.py plan --event "$EVENT" --mode "$ROAD_MODE" --ref "$REF"
+          --base "$BASE" --head HEAD
+
+  fast:
+    name: fast
+    needs: tier
+    if: needs.tier.outputs.run_fast == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: The tree under check
+        uses: actions/checkout@v4
+        with:
+          path: tree
+          # the founder's walled paths are never checked out where a change's code runs: a test could print them
+          sparse-checkout: |
+            /*
+            !/sheets/
+            !/exchange/founder-lane/
+            !/exchange/sealed-lane/
+            !*DOSSIER*
+            !/crucible/ANSWERS*
+            !.env
+            !.env.*
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Its history, names only
+        uses: actions/checkout@v4
+        with:
+          path: history
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: road
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install toolchain
+        run: |
+          python -m pip install --quiet "psycopg[binary]==3.3.4" \
+            "fastapi==0.141.1" "uvicorn==0.52.0" "procrastinate==3.9.0" \
+            "httpx==0.28.1"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install the console syntax toolchain
+        run: npm ci
+        working-directory: tree/web
+      - name: The fast checks
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.merge_group.base_sha || github.event.before }}
+        run: python3 tree/road/check-fast --history history --base "$BASE"
+
+  suite:
+    name: suite ${{ matrix.group }} of 8
+    needs: tier
+    if: needs.tier.outputs.run_suite == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # the founder's walled paths are never checked out where a change's code runs: a test could print them
+          sparse-checkout: |
+            /*
+            !/sheets/
+            !/exchange/founder-lane/
+            !/exchange/sealed-lane/
+            !*DOSSIER*
+            !/crucible/ANSWERS*
+            !.env
+            !.env.*
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install toolchain
+        run: |
+          python -m pip install --quiet "psycopg[binary]==3.3.4" \
+            "fastapi==0.141.1" "uvicorn==0.52.0" "procrastinate==3.9.0" \
+            "httpx==0.28.1"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install the console syntax toolchain
+        run: npm ci
+        working-directory: web
+      # One test only inspects the image and fails when no earlier module of its job has pulled it: pull it
+      # once, before any test. Its name is read from the test helper, not kept here.
+      - name: Pull the test database's image
+        run: docker pull "$(python3 road/suite.py image --tree .)"
+      # The number of jobs is the matrix's own size, so the two cannot drift apart. Two processes in each job,
+      # one per CPU of the runner; the number is given, not read from the machine, so every job cuts the same deal.
+      - name: One job of the suite
+        env:
+          GROUP: ${{ matrix.group }}/${{ strategy.job-total }}
+        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2
+
+  fixed:
+    name: fixed
+    needs: tier
+    if: needs.tier.outputs.run_fixed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # the founder's walled paths are never checked out where a change's code runs: a test could print them
+          sparse-checkout: |
+            /*
+            !/sheets/
+            !/exchange/founder-lane/
+            !/exchange/sealed-lane/
+            !*DOSSIER*
+            !/crucible/ANSWERS*
+            !.env
+            !.env.*
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install toolchain
+        run: |
+          python -m pip install --quiet "psycopg[binary]==3.3.4" \
+            "fastapi==0.141.1" "uvicorn==0.52.0" "procrastinate==3.9.0" \
+            "httpx==0.28.1"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install the console's dependencies
+        run: npm ci
+        working-directory: web
+      - name: The oracle's rows that need a database, once
+        run: python3 road/suite.py fixed --tree .
+      - name: The console's witnesses
+        run: npx vitest run
+        working-directory: web
+
+  checks:
+    name: checks
+    needs: [tier, fast, suite, fixed]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: road
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Did every needed job pass?
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: python3 road/decide.py verdict --jobs fast,suite,fixed
