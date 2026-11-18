@@ -286,10 +286,11 @@ class CodeOwners(Tmp):
                   "AGENTS.override.md", "CLAUDE.local.md", "packages/spine/AGENTS.override.md", "web/src/a/CLAUDE.local.md",
                   "docs/CLAUDE.a.b.md", "docs/claude-notes.md", "AGENTS.override.txt", "road/attack_identity.toml",
                   "exchange/SEATED_SENTENCES_2026-09-24.md", "exchange/MERGED_FLOORS_PROPOSAL.md", "exchange/ACTIVATION_SHEET.md",
-                  "exchange/notes.md", "ARCHITECTURE.md", "DECISIONS.md"]
+                  "exchange/notes.md", "ARCHITECTURE.md", "DECISIONS.md", "WIRE_GATE_CHECKLIST.md",
+                  "exchange/MERGED_DRAFTS_PROPOSAL.md", "docs/WIRE_GATE_CHECKLIST.md"]
         new = ["AGENTS.override.md", "CLAUDE.local.md", "packages/spine/AGENTS.override.md", "web/src/a/CLAUDE.local.md",
                "road/attack_identity.toml", "exchange/SEATED_SENTENCES_2026-09-24.md", "exchange/MERGED_FLOORS_PROPOSAL.md",
-               "exchange/ACTIVATION_SHEET.md"]
+               "exchange/ACTIVATION_SHEET.md", "WIRE_GATE_CHECKLIST.md", "exchange/MERGED_DRAFTS_PROPOSAL.md"]
         done = subprocess.run(["git", "-C", self.dir, "check-ignore", "--no-index", "--stdin", "-z"],
                               input=b"\0".join(os.fsencode(p) for p in paths), capture_output=True)
         owned = {os.fsdecode(p) for p in done.stdout.split(b"\0") if p}
@@ -298,7 +299,7 @@ class CodeOwners(Tmp):
         self.assertGreater(len(walled), 40)
         self.assertEqual([p for p in new if p not in owned], [])  # each wall path of the third cure round has its pattern
         self.assertEqual(sorted(p for p in ("docs/claude-notes.md", "AGENTS.override.txt", "exchange/notes.md", "ARCHITECTURE.md",
-                                            "DECISIONS.md") if p in owned), [])
+                                            "DECISIONS.md", "docs/WIRE_GATE_CHECKLIST.md") if p in owned), [])
 
     def test_a_wall_path_in_another_letter_case_is_one_the_file_cannot_see(self):
         m = tier.load_map()
@@ -661,6 +662,42 @@ class Decide(Tmp):
             self.assertEqual(json.loads(done.stdout)["needs"], dict(suite=True, attack=True, founder=True, attack_after_merge=False))
         self.assertFalse(decide.attack(True, False, [status("success", commit=other)], NOBODY, other, "the-maker")[0])
 
+    def test_a_new_test_module_at_a_retired_name_is_attacked_and_cannot_pass_while_the_reviewers_file_is_closed(self):
+        """Twelve retired rules name files in the tests folder. A NEW module at such a name runs in the process that
+        runs the other tests, so it is attacked like any test, before the merge, whatever trust says of class TEST."""
+        repo = os.path.join(self.dir, "repo")
+        os.makedirs(repo); git(repo, "init", "-q", "-b", "main")
+        start = commit(repo, "the start", **{"README.md": "x\n"})
+        commit(repo, "first (#1)", **{"packages/spine/tests/test_api.py": "1\n"})
+        tip = commit(repo, "second (#2)", **{"packages/spine/tests/test_api.py": "2\n"})  # two clean landings: TEST widens
+        heads = {}
+        for name in ("test_archmap.py", "test_session_tool.py", "test_new_name.py"):
+            git(repo, "checkout", "-q", "-b", name, tip)
+            heads[name] = commit(repo, "a new module", **{"packages/spine/tests/" + name: "import unittest\n"})
+        road = road_copy(self.dir, start)  # a map that starts in this repository, its ladder switched on
+
+        def plan(head):
+            out = os.path.join(self.dir, "out.txt")
+            open(out, "w").close()
+            done = subprocess.run([sys.executable, os.path.join(road, "decide.py"), "plan", "--event", "pull_request_target",
+                                   "--base", tip, "--head", head, "--repo", repo], capture_output=True, text=True,
+                                  env=dict(os.environ, GITHUB_OUTPUT=out))
+            self.assertEqual(done.returncode, 0, done.stderr)
+            with open(out, encoding="utf-8") as fh:
+                return dict(line.rstrip("\n").split("=") for line in fh), done.stdout
+        for name in ("test_archmap.py", "test_session_tool.py"):
+            got, said = plan(heads[name])
+            self.assertEqual((got["suite"], got["attack"], got["founder"], got["attack_after_merge"], got["run_attack"]),
+                             ("true", "true", "false", "false", "true"), name)
+            self.assertIn("INSTRUMENT 1", said)
+            # the attack job, with the reviewer's file closed: no status counts, and `road` does not pass
+            passes, words = decide.attack(True, False, [status("success", commit=heads[name])], NOBODY, heads[name], "the-maker")
+            self.assertFalse(passes); self.assertIn("no reviewer identity is named", words)
+            self.assertFalse(decide.verdict("success", {"attack": True}, {"attack": "failure"})[0])
+            self.assertTrue(decide.attack(True, False, [status("success", "ok", "reviewer-bot", heads[name])], BOT, heads[name], "the-maker")[0])
+        got, _ = plan(heads["test_new_name.py"])  # the control: a new name follows class TEST, which this map has widened
+        self.assertEqual((got["attack"], got["attack_after_merge"]), ("false", "true"))
+
     def test_trust_is_read_at_mains_tip_not_where_the_change_was_cut(self):
         repo = os.path.join(self.dir, "repo")
         os.makedirs(repo); git(repo, "init", "-q", "-b", "main")
@@ -843,9 +880,10 @@ class Fast(Tmp):
     def test_a_file_that_replaces_or_adds_to_the_entry_file_is_seen_by_the_code_owner_file(self):
         base = self.repo()
         both = [("A", "AGENTS.override.md"), ("A", "CLAUDE.local.md"), ("A", "packages/spine/AGENTS.override.md"),
-                ("A", "exchange/SEATED_SENTENCES_2026-09-24.md"), ("M", "road/attack_identity.toml")]
+                ("A", "exchange/SEATED_SENTENCES_2026-09-24.md"), ("M", "road/attack_identity.toml"),
+                ("M", "WIRE_GATE_CHECKLIST.md"), ("M", "exchange/MERGED_DRAFTS_PROPOSAL.md")]
         self.assertEqual(codeowners.unseen([p for _s, p in both], tier.load_map()), [])
-        self.assertEqual(fast.check_scan(self.dir, (base, both, [])), ("ok", "5 changed paths, 0 messages: clean"))
+        self.assertEqual(fast.check_scan(self.dir, (base, both, [])), ("ok", "7 changed paths, 0 messages: clean"))
         self.assertIn("founder", fast.check_tier((base, both[:2], []))[1])  # and the tier line asks for him
         verdict, words = fast.check_scan(self.dir, (base, [("A", "agents.override.md")], []))  # a twin in another case
         self.assertEqual(verdict, "FAIL"); self.assertIn("cannot see (letter case): 'agents.override.md'", words)

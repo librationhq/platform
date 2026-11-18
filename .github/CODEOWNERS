@@ -50,6 +50,8 @@
 /exchange/SEATED_SENTENCES_2026-09-24.md                       @librationhq/keepers
 /exchange/MERGED_FLOORS_PROPOSAL.md                            @librationhq/keepers
 /exchange/ACTIVATION_SHEET.md                                  @librationhq/keepers
+/WIRE_GATE_CHECKLIST.md                                        @librationhq/keepers
+/exchange/MERGED_DRAFTS_PROPOSAL.md                            @librationhq/keepers
 /packages/spine/tests/test_prompts.py                          @librationhq/keepers
 /packages/spine/tests/test_notice_templates.py                 @librationhq/keepers
 /packages/spine/tests/test_console_panel_sentences.py          @librationhq/keepers

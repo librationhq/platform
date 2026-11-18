@@ -28,7 +28,8 @@ WALLS = {
                    "A45_NOTICE_TEMPLATES.md", "design/console/DESIGN.md",
                    "design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html",
                    "exchange/SEATED_SENTENCES_2026-09-24.md", "exchange/MERGED_FLOORS_PROPOSAL.md",
-                   "exchange/ACTIVATION_SHEET.md", T + "test_prompts.py",
+                   "exchange/ACTIVATION_SHEET.md", "WIRE_GATE_CHECKLIST.md", "exchange/MERGED_DRAFTS_PROPOSAL.md",
+                   T + "test_prompts.py",
                    T + "test_notice_templates.py", T + "test_console_panel_sentences.py", T + "test_console_lexicon.py"],
     "FLOOR-TEST": ["db/apply_harness.py"] + [T + n for n in ("test_appeal_permanence.py", "test_fictional_register.py",
                                                              "test_policy_floors.py", "test_schema_immutability.py")],
@@ -174,6 +175,13 @@ class OnePath(unittest.TestCase):
         ("exchange/merged_floors_proposal.md", SF, "WALL-WORDS"),
         ("EXCHANGE/Activation_Sheet.md", SF, "WALL-WORDS"),
         ("exchange/SEATED_SENTENCES_2026-09-25.md", NONE, "PROSE"),  # that file, not its neighbours
+        # two more of that kind: his one-sitting checklist, and the ratified contracts of the build's start
+        ("WIRE_GATE_CHECKLIST.md", SF, "WALL-WORDS"),
+        ("exchange/MERGED_DRAFTS_PROPOSAL.md", SF, "WALL-WORDS"),
+        ("wire_gate_checklist.md", SF, "WALL-WORDS"),
+        ("Exchange/Merged_Drafts_Proposal.md", SF, "WALL-WORDS"),
+        ("docs/WIRE_GATE_CHECKLIST.md", NONE, "PROSE"),  # at the root, not a namesake below it
+        ("exchange/MERGED_DRAFTS_PROPOSAL_2.md", NONE, "PROSE"),
         # the architecture and its decisions, at the root, change like product code
         ("ARCHITECTURE.md", SA, "PRODUCT"),
         ("DECISIONS.md", SA, "PRODUCT"),
@@ -255,8 +263,13 @@ class OnePath(unittest.TestCase):
         ("infra/rds.tf", SA, "PRODUCT"),
         ("infra/README.md", SA, "PRODUCT"),
         ("evals/tranche/run_tranche.py", SA, "PRODUCT"),
-        ("tools/landing/gate.py", S, "INSTRUMENT"),
-        (T + "test_landing_engine.py", S, "INSTRUMENT"),
+        # the retired names: a change at one is attacked (twelve of them are names in the tests folder)
+        ("tools/landing/gate.py", SA, "INSTRUMENT"),
+        ("tools/landing/engine.py", SA, "INSTRUMENT"),
+        (T + "test_landing_engine.py", SA, "INSTRUMENT"),
+        (T + "test_archmap.py", SA, "INSTRUMENT"),
+        (T + "test_session_tool.py", SA, "INSTRUMENT"),
+        (T + "test_new_name.py", SA, "TEST"),  # ...as a new name beside them is
         ("fix_plan.md", NONE, "PROSE"),
         ("evidence/doors/x/README.md", NONE, "PROSE"),
         ("docs/anything.md", NONE, "PROSE"),
@@ -289,6 +302,52 @@ class OnePath(unittest.TestCase):
         both = tier.compute([("M", "road/attack_identity.toml"), ("M", "road/decide.py")], M, widened)
         self.assertEqual(both["needs"], {"suite": True, "attack": True, "founder": True, "attack_after_merge": False})
 
+    def test_nothing_that_can_sit_in_a_tests_folder_is_lighter_than_attack(self):
+        """A run over the map itself. Every rule's glob is filled and placed under the folders the suite and the
+        web tests run from; whatever class the road then gives a path there must need attack. The only rules that
+        give a class without attack there are the eleven below, and each of those needs the founder: the four
+        pinning tests (his approval and the suite), the three any-place rules of his own wall and the four of the
+        entry files. No rule gives such a path a class that needs neither a reviewer nor an approval."""
+        dirs = [T, T + "deep/", "packages/other/tests/", "packages/other/tests/a/b/", "web/src/", "web/src/console/"]
+
+        def fillings(glob):
+            many = [""]
+            for piece, options in (("**/", ["", "x/"] + dirs), ("**", ["x", "x/y", "spine/tests/test_x.py", "src/a.test.tsx"]),
+                                   ("*", ["x", "test_x", "a.test", "spine", "src"]), ("?", ["x"])):
+                glob = glob.replace(piece, "\0" + str(len(many)) + "\0")
+                many.append(options)
+            parts = [many[int(tok)] if i % 2 else [tok] for i, tok in enumerate(glob.split("\0"))]
+            out = [""]
+            for options in parts:
+                out = [o + x for o in out for x in options][:600]
+            return out
+
+        def under(path):
+            seg = (tier._norm(path) or "").split("/")
+            return (len(seg) >= 4 and seg[0] == "packages" and seg[2] == "tests") or (len(seg) >= 3 and seg[:2] == ["web", "src"])
+        samples = {d + n for d in dirs for n in ("test_new_name.py", "helper.py", "conftest.py", "data.json", "notes.md", "a.ts",
+                                                 "new.test.tsx", "README.md", "seed.py", "boot.sh", "check_x.py", "loop.sh")}
+        for r in M["rules"]:
+            for s in fillings(r["glob"]):
+                samples |= {s} | {d + s for d in dirs} | {d + s.rsplit("/", 1)[-1] for d in dirs}
+        inside = [s for s in samples if under(s)]
+        self.assertGreater(len(inside), 5000)
+        light = {}
+        for path in inside:
+            klass, rule = tier.classify(path, M)
+            if "attack" not in tier.NEEDS[klass]:
+                light.setdefault(rule["glob"], set()).add(klass)
+                self.assertIn("founder", tier.NEEDS[klass], path)  # never a class with neither a reviewer nor an approval
+        self.assertEqual({g: sorted(k) for g, k in light.items()}, {
+            T + "test_prompts.py": ["WALL-WORDS"], T + "test_notice_templates.py": ["WALL-WORDS"],
+            T + "test_console_panel_sentences.py": ["WALL-WORDS"], T + "test_console_lexicon.py": ["WALL-WORDS"],
+            "**DOSSIER**": ["WALL-FOUNDER"], "**/.env*": ["WALL-FOUNDER"], "**/.env*/**": ["WALL-FOUNDER"],
+            "**/CLAUDE.md": ["WALL-LAW"], "**/AGENTS.md": ["WALL-LAW"], "**/CLAUDE.*.md": ["WALL-LAW"], "**/AGENTS.*.md": ["WALL-LAW"]})
+        # and the classes themselves: all that a rule under a tests folder can give, but the founder's, need attack
+        for klass in ("TEST", "PRODUCT", "INSTRUMENT", "FLOOR", "FLOOR-TEST", "WALL-CHECKS", "UNKNOWN"):
+            self.assertIn("attack", tier.NEEDS[klass], klass)
+        self.assertEqual(tier.LADDER_CLASSES, ("PRODUCT", "TEST"))  # a retired name is off the ladder: attacked before the merge
+
     def test_the_cases_the_amendments_review_ran(self):
         needs = lambda *paths: needs_of([("A", p) for p in paths])  # noqa: E731
         self.assertEqual(needs("AGENTS.override.md", "CLAUDE.local.md"), F)   # was: PROSE 2, only the fast checks
@@ -297,6 +356,11 @@ class OnePath(unittest.TestCase):
         self.assertEqual(needs("ARCHITECTURE.md"), SA)                        # was: PROSE
         self.assertEqual(needs("DECISIONS.md"), SA)
         self.assertEqual(needs("ARCHITECTURE.md", "DECISIONS.md", "docs/notes.md"), SA)  # and not the founder
+        # its second reading: a new module at a retired test name was class INSTRUMENT, the suite alone
+        self.assertEqual(needs(T + "test_archmap.py"), SA)
+        self.assertEqual(needs(T + "test_session_tool.py"), SA)
+        self.assertEqual(needs("WIRE_GATE_CHECKLIST.md"), SF)
+        self.assertEqual(needs("exchange/MERGED_DRAFTS_PROPOSAL.md"), SF)
 
     def test_a_new_test_file_needs_attack(self):
         """A brand-new, undecorated test module is not free of the reviewer: only trust lightens a test."""
@@ -424,7 +488,7 @@ class NamedByATest(unittest.TestCase):
                 ("evidence/x/notes.md", tier.UNREADABLE, S, "could not be scanned"),  # the scan cannot run: fail closed
                 ("tools/seed.py", tier.UNREADABLE, S, "could not be scanned"),
                 (T + "test_api.py", tier.UNREADABLE, SA, None),  # only the free classes are touched by --tree
-                ("tools/landing/gate.py", self.tests, S, None)):
+                ("tools/landing/gate.py", self.tests, SA, None)):
             with self.subTest(path=path, tests=type(tests).__name__):
                 r = tier.compute([("M", path)], M, None, tests)
                 self.assertEqual(tuple(f for f in tier.FLAGS if r["needs"][f]), needs)
@@ -600,7 +664,10 @@ class Trust(unittest.TestCase):
                 (probe, after, SAF),
                 ([("M", ".github/x.yml")] + prod, after, SAF),  # a check path is attacked before the merge, always
                 ([("M", "PROMPTS_RATIFICATION.md")] + prod, after, ("suite", "founder", "attack_after_merge")),  # his words need no attack
-                ([("M", "tools/landing/gate.py")], after, S),   # needs no attack at all: nothing is owed
+                ([("M", "tools/landing/gate.py")], after, SA),  # a retired name: attacked before the merge, off the ladder
+                ([("A", T + "test_archmap.py")], after, SA),    # ...the same for a new module at a retired test name,
+                ([("A", T + "test_archmap.py")] + test, after, SA),
+                ([("A", T + "test_new_name.py")], after, LATER),  # where a new name beside it follows class TEST
                 ([("M", "fix_plan.md")], after, NONE)):
             with self.subTest(changes=changes, states=states):
                 r = tier.compute(changes, M, states)
