@@ -8,10 +8,11 @@
 #
 # NO CODE OF THE CHANGE RUNS HERE. Nothing of the pull request's head is checked out, installed or executed. Its
 # commits are fetched as objects only; the tier compares two trees by status and path name and reads no file.
-# No cache is restored or saved. This file names no secret; every job's token is read-only.
+# No cache is restored or saved. This file names no secret; every job's token is read-only. Actions are named by commit id.
 #
 #   tier    what the change needs, by main's road/tier.py: suite, attack, founder, attack_after_merge; in the summary
-#   attack  the head commit's newest `attack` status that counts must be success (road/attack_identity.toml: whose counts)
+#   attack  the head commit's newest `attack` status that counts must be success (road/attack_identity.toml: whose
+#           counts; never the pull request's own author's when a reviewer is named)
 #   road    passes when the tier was computed and, where an attack was needed, the attack job passed
 # Every decision is road/decide.py's, so the same decisions run without GitHub.
 #
@@ -40,10 +41,10 @@ jobs:
       attack_after_merge: ${{ steps.plan.outputs.attack_after_merge }}
       run_attack: ${{ steps.plan.outputs.run_attack }}
     steps:
-      # No ref: under this trigger that is main. Trust is read from main's history, so the history is fetched
-      # whole (a shallow one would read as "attack on every change"), and without file contents.
+      # No ref: under this trigger that is main, at its tip. Trust is read from main's history, so the history
+      # is fetched whole (a shallow one would read as "attack on every change"), and without file contents.
       - name: Main's programs and main's history, names only
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
           fetch-depth: 0
           filter: blob:none
@@ -52,15 +53,17 @@ jobs:
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: git fetch --no-tags --filter=blob:none origin "$HEAD_SHA"
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with:
           python-version: "3.12"
+      # The base is HEAD, the checkout itself: main's tip as GitHub gave it to this run. The change is read from
+      # where the pull request left main; trust is read at the tip, so a change cut from an old commit of main
+      # does not carry that old commit's trust.
       - name: What this change needs
         id: plan
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: python3 road/decide.py plan --event pull_request_target --base "$BASE_SHA" --head "$HEAD_SHA"
+        run: python3 road/decide.py plan --event pull_request_target --base HEAD --head "$HEAD_SHA"
 
   attack:
     name: attack
@@ -73,11 +76,11 @@ jobs:
       statuses: read
     steps:
       - name: Main's programs
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
           sparse-checkout: road
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with:
           python-version: "3.12"
       - name: Read the head commit's statuses
@@ -91,9 +94,10 @@ jobs:
           ATTACK: ${{ needs.tier.outputs.attack }}
           AFTER: ${{ needs.tier.outputs.attack_after_merge }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
         run: >
           python3 road/decide.py attack --attack "$ATTACK" --after "$AFTER"
-          --statuses "$RUNNER_TEMP/statuses.json" --head "$HEAD_SHA"
+          --statuses "$RUNNER_TEMP/statuses.json" --head "$HEAD_SHA" --author "$AUTHOR"
 
   road:
     name: road
@@ -105,11 +109,11 @@ jobs:
       contents: read
     steps:
       - name: Main's programs
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
           sparse-checkout: road
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with:
           python-version: "3.12"
       - name: Did every needed job pass?

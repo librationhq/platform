@@ -31,6 +31,11 @@ rules = [
   { glob = "web/vitest.config.*", class = "WALL-CHECKS" },
   { glob = "**/.gitignore", class = "WALL-CHECKS" },
   { glob = ".claude/**", class = "WALL-CHECKS" },
+  # A harness reads its settings from the folder a session starts in, so these are walls at any depth: a file
+  # that switches a harness's sandbox, adds tools to every session, or changes what the second harness may do.
+  { glob = "**/.claude/**", class = "WALL-CHECKS" },
+  { glob = "**/.mcp.json", class = "WALL-CHECKS" },
+  { glob = "**/.codex/**", class = "WALL-CHECKS" },
 
   # WALL-LAW: the law and the entry files an agent reads at its start.
   { glob = "1_Vision.md", class = "WALL-LAW" },
@@ -48,6 +53,7 @@ rules = [
   # WALL-WORDS: the founder-ratified words. The live strings sit in product files; these are the sheets and
   # sources the pinning tests read, and the pinning tests themselves (which carry the ratified bytes).
   { glob = "PROMPTS_RATIFICATION.md", class = "WALL-WORDS" },
+  { glob = "PRODUCT_RULINGS.md", class = "WALL-WORDS" },  # the founder's product rulings, word for word
   { glob = "A35_RATIFICATION.md", class = "WALL-WORDS" },
   { glob = "A43_PANEL_SENTENCES.md", class = "WALL-WORDS" },
   { glob = "A44_PANEL_SENTENCES_2.md", class = "WALL-WORDS" },
@@ -178,9 +184,14 @@ rules = [
 
 # Trust (road/trust.py). A class of PRODUCT or TEST moves from attack before the merge to attack after the merge
 # once `widen_after` landings have touched it with no defect signal; one signal returns it to attack before the
-# merge for `narrow_for` landings. Trust starts closed: only landings after `since` count (at enactment `since`
-# becomes the enacting commit).
+# merge for `narrow_for` landings. Trust starts closed: only landings after `since` count. `since` is the commit
+# trust counts from: main's tip when the road was built. No act of enactment moves it.
 [trust]
+# The switch of section 5 of the law. Off: no class is ever attacked after the merge, whatever its count (the
+# counts are still computed and printed). It is turned on only by a change the founder approves that brings the
+# sweeper's schedule, the stop for an overdue sweep, and the judging again of an open pull request at its merge.
+# A missing value, or anything but a plain `true`, reads as off.
+widening = false
 widen_after = 40
 narrow_for = 20
 since = "26aeddcf171f41c6f088bbb0d23c2dc4167eae81"

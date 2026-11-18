@@ -10,6 +10,7 @@ Exit code 0 unless it could not compute (2): it reports, the workflow decides.
 
 `attack`: a reviewer's attack is required before the merge. `attack_after_merge`: every path that needs attack is
 in a class road/trust.py has widened, so the change may merge without the reviewer and the attack is owed after.
+While the map's `[trust] widening` is off (as the road lands) no class is widened and this flag is never true.
 `--trust-at`: the revision at which trust is read (the workflow names main's tip). Without it trust is read at
 `--base`, and the output says so: a change cut from an old commit would otherwise carry that old commit's trust.
 
@@ -73,11 +74,13 @@ def load_map(path=None):
         raw = tomllib.load(fh)
     if set(raw) != {"rules", "trust"}:
         raise ValueError(f"path map: keys must be rules, trust; found {sorted(raw)}")
-    trust = raw["trust"]
-    if (set(trust) != {"widen_after", "narrow_for", "since"} or type(trust["since"]) is not str
+    trust = dict(raw["trust"])
+    if (set(trust) - {"widening"} != {"widen_after", "narrow_for", "since"} or type(trust["since"]) is not str
             or not re.fullmatch(r"[0-9a-f]{40}", trust["since"])
             or not all(type(trust[k]) is int and trust[k] >= 1 for k in ("widen_after", "narrow_for"))):
-        raise ValueError("path map: [trust] must hold exactly widen_after and narrow_for (integers >= 1) and since (a commit, 40 hex)")
+        raise ValueError("path map: [trust] must hold widen_after and narrow_for (integers >= 1), since (a commit, 40 hex) "
+                         "and may hold widening; nothing else")
+    trust["widening"] = trust.get("widening") is True  # the switch: missing, or anything but a plain true, is OFF
     rules = []
     for r in raw["rules"]:
         if not set(r) <= {"glob", "class", "retired"} or r.get("class") not in NEEDS or r["class"] == "UNKNOWN":
@@ -118,14 +121,14 @@ def classify(path, m):
 
 def read_tests(tree, m):
     """-> {test file, relative to `tree`: its text}. The only file contents this program reads. A test file whose
-    own name the map classes WALL-FOUNDER is never opened."""
+    own name the map classes WALL-FOUNDER is never opened, and a symbolic link is never followed."""
     found = {}
     for top, wanted in (("packages", lambda rel: re.fullmatch(r"packages/[^/]+/tests/.*\.py", rel)),
                         ("web/src", lambda rel: re.fullmatch(r"web/src/(?:.*/)?[^/]*\.test\.[^/]*", rel))):
         for folder, _dirs, names in os.walk(os.path.join(tree, top)):
             for name in names:
                 rel = os.path.relpath(os.path.join(folder, name), tree).replace(os.sep, "/")
-                if wanted(rel) and classify(rel, m)[0] != "WALL-FOUNDER":
+                if wanted(rel) and classify(rel, m)[0] != "WALL-FOUNDER" and not os.path.islink(os.path.join(folder, name)):
                     with open(os.path.join(folder, name), encoding="utf-8", errors="replace") as fh:
                         found[rel] = fh.read()
     if not found:

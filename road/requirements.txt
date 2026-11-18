@@ -1,0 +1,8 @@
+# road/requirements.txt: the Python toolchain the tests run with, pinned. The ONE home of these pins: the three
+# install steps of .github/workflows/checks.yml read this file, and road/clone-for-agents prints the line that
+# installs it on an agent's machine.
+psycopg[binary]==3.3.4
+fastapi==0.141.1
+uvicorn==0.52.0
+procrastinate==3.9.0
+httpx==0.28.1
