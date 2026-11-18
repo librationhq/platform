@@ -94,6 +94,7 @@ def attack(needs_attack, after_merge, statuses, who, head, author=""):
     unbound_allowed) as road/attack_status.py's `identity()` gives it; author: the login that opened the pull
     request. Every word of a status is printed through `shown`."""
     creator, unbound_allowed = who
+    author = author.strip()  # blanks only: not given
     bound = (f"Only a status created by `{shown(creator)}` counts (road/attack_identity.toml)." if creator
              else f"Note: {UNBOUND}." if unbound_allowed else f"Note: {UNNAMED}.")
     if not needs_attack:

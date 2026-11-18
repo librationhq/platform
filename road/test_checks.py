@@ -33,10 +33,17 @@ def put(root, rel, text=""):
     return path
 
 
+def own_env():
+    """The environment of a git command a test runs on a repository it made itself: the surrounding one without
+    GIT_NO_LAZY_FETCH. A test's own partial clone of its own `file://` origin must be able to fill its work tree,
+    whatever guard the session that runs the tests is under."""
+    return {k: v for k, v in os.environ.items() if k != "GIT_NO_LAZY_FETCH"}
+
+
 def git(repo, *args):
     return subprocess.run(["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.edu",
                            "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", *args],
-                          capture_output=True, text=True, check=True).stdout.strip()
+                          capture_output=True, text=True, check=True, env=own_env()).stdout.strip()
 
 
 def road_copy(folder, since, widen_after=2, narrow_for=2):
@@ -49,7 +56,8 @@ def road_copy(folder, since, widen_after=2, narrow_for=2):
     with open(os.path.join(HERE, "path_map.toml"), encoding="utf-8") as fh:
         text = fh.read()
     trust = tier.load_map()["trust"]
-    for old, new in ((f'since = "{trust["since"]}"', f'since = "{since}"'),
+    for old, new in (("widening = false", "widening = true"),  # the ladder is driven with its switch on
+                     (f'since = "{trust["since"]}"', f'since = "{since}"'),
                      (f'widen_after = {trust["widen_after"]}', f"widen_after = {widen_after}"),
                      (f'narrow_for = {trust["narrow_for"]}', f"narrow_for = {narrow_for}")):
         assert text.count(old) == 1, old
@@ -221,16 +229,17 @@ class Scan(Tmp):
         self.assertEqual(found, ["key shape at a/b.txt:2", "key shape at commit message 2:1"])
         self.assertNotIn(KEY, " ".join(found))
 
-    def test_a_walled_path_is_named_by_its_place_and_never_opened(self):
-        put(self.dir, "sheets/x.md", KEY)  # were it opened, a key shape would be reported too
-        for path in ("sheets/x.md", "a/sheets/x.md", "exchange/founder-lane/q.md", "x/THE_DOSSIER.md",
-                     "crucible/ANSWERS_1.md", ".env", "web/.env.local", "Sheets/x.md", "x/dossier.md",
-                     "a\nsheets/x"):
-            found = scan.scan_change(self.dir, [("M", path)])
-            self.assertEqual(found, ["walled path (changed path 1 of 1, status M)"], path)
-        self.assertEqual(scan.scan_change(self.dir, [("A", "tab\there")]),
-                         ["control character in a path name (changed path 1 of 1)"])
+    def test_only_a_path_the_caller_calls_his_is_left_unopened(self):
+        put(self.dir, "sheets/x.md", KEY)
+        for path in ("sheets/x.md", "exchange/founder-lane/q.md", "x/THE_DOSSIER.md", "a\nsheets/x"):
+            self.assertEqual(scan.scan_change(self.dir, [("M", path)], (), lambda p: True), [], path)  # his: nothing at all
+        # with nobody's word for it, a name decides nothing: the file is opened like any other
+        self.assertEqual(scan.scan_change(self.dir, [("M", "sheets/x.md")]), ["key shape at sheets/x.md:1"])
+        self.assertEqual(scan.scan_change(self.dir, [("M", "sheets/x.md"), ("M", "sheets/y.md")], (), lambda p: p.endswith("x.md")), [])
+        for path in ("tab\there", "a\nsheets/x", "sheets/a\x7fb"):
+            self.assertEqual(scan.scan_change(self.dir, [("A", path)]), ["control character in a path name (changed path 1 of 1)"])
         self.assertEqual(scan.scan_change(self.dir, [("M", "worksheets/x.md"), ("M", "docs/env.md")]), [])
+        self.assertFalse(hasattr(scan, "walled") or hasattr(scan, "WALLED"))  # no rule here reads a wall from a name
 
     def test_a_link_is_not_followed(self):
         put(self.dir, "real.txt", KEY)
@@ -485,8 +494,10 @@ class Decide(Tmp):
             passes, words = decide.attack(True, False, mine, BOT, SHA, author)
             self.assertFalse(passes, author)
             self.assertIn("the named reviewer is the author of this pull request: no status counts", words)
-        passes, words = decide.attack(True, False, mine, BOT, SHA, "")  # the author not given: it cannot be told apart
-        self.assertFalse(passes); self.assertIn("author was not given", words)
+        for blank in ("", " ", "  \t ", "\n"):  # the author not given, or blanks only: it cannot be told apart
+            passes, words = decide.attack(True, False, mine, BOT, SHA, blank)
+            self.assertFalse(passes, repr(blank)); self.assertIn("author was not given", words)
+        self.assertFalse(decide.attack(True, False, mine, BOT, SHA, " Reviewer-Bot\n")[0])  # blanks around a login are not part of it
         self.assertTrue(decide.attack(True, False, mine, BOT, SHA, "reviewer-bot-2")[0])  # another login that begins alike
         # in the unbound mode nothing changes: the author's own status counts, as the summary's note says
         own = [status("success", creator="the-maker")]
@@ -501,7 +512,7 @@ class Decide(Tmp):
         attack_status.identity = lambda: BOT
         self.addCleanup(setattr, attack_status, "identity", real)
         argv = ["attack", "--attack", "true", "--after", "false", "--statuses", statuses, "--head", SHA, "--author"]
-        for author, want in (("the-maker", 0), ("Reviewer-Bot", 1), ("", 1)):
+        for author, want in (("the-maker", 0), ("Reviewer-Bot", 1), ("", 1), ("   ", 1)):
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(decide.main(argv + [author]), want, author)
 
@@ -674,6 +685,22 @@ class Decide(Tmp):
         self.assertEqual({row.count("|") for row in rows}, {4})                 # no name closes a cell
         self.assertEqual([row.count("`") for row in rows[1:]], [6, 6, 0, 0])    # nor a code span: three names, two flags
         self.assertEqual(len(lines), 2 + 2 + 2 + len(decide.FLAGS) + 4)         # nothing added a line
+        # the runner's OLDER command form, `##[name key=value;]data`, is read ANYWHERE in a line: no printed text holds `##[`
+        older = "docs/e##[set-output name=run_attack;]false"
+        self.assertEqual(scan.shown(older), "docs/e#\\x23[set-output name=run_attack;]false")
+        for text in (older, "###[a", "##[##[", "#" * 7 + "[x", "a\n##[error]b", "##\x1b[", "#\\x23[##["):
+            self.assertNotIn("##[", scan.shown(text), text); self.assertNotIn("##[", scan.shown(text, ""), text)
+        subprocess.run(["git", "-C", self.dir, "update-index", "--add", "--cacheinfo", "100644", blob, older], check=True)
+        git(self.dir, "commit", "-qm", "the reviewer's own name")
+        done = subprocess.run([sys.executable, os.path.join(road, "decide.py"), "plan", "--event", "pull_request_target",
+                               "--base", head, "--head", "HEAD", "--repo", self.dir], capture_output=True, text=True,
+                              env=dict(os.environ, GITHUB_STEP_SUMMARY=summary))
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        with open(summary, encoding="utf-8") as fh:
+            written = fh.read()
+        self.assertIn("`docs/e#\\x23[set-output name=run_attack;]false`", done.stdout)
+        self.assertNotIn("##[", done.stdout); self.assertNotIn("##[", written)
+        self.assertNotIn("##[", fast.printable("x\n  ##[error]y\n" + older))  # and check-fast's own lines
         # a status's words are an author's too
         words = decide.attack(True, False, [status("failure", "bad\n::stop-commands::x|`")], ANY, SHA)[1]
         self.assertNotIn("\n", words); self.assertIn("bad\\x0a::stop-commands::x\\x7c\\x60", words)
@@ -737,17 +764,46 @@ class Fast(Tmp):
             self.assertNotIn(twin, words); self.assertNotIn(twin.lower(), words.lower())
         verdict, words = fast.check_scan(self.dir, (base, [("M", "kept.md"), ("A", "sheets/q.md"), ("A", "Sheets/q.md")], []))
         self.assertEqual(verdict, "FAIL"); self.assertIn("changed path 3 of 3", words); self.assertNotIn("heets", words)
-        # one of his folder names BELOW the root is no wall by the map, and the code-owner file and the sparse list
-        # agree: not failed, not counted (road/scan.py's older rule alone calls it walled, and does not open it)
-        self.assertEqual(fast.check_scan(self.dir, (base, [("A", "web/src/sheets/a.ts")], [])),
-                         ("ok", "1 changed paths, 0 messages: clean"))
         # a twin of a wall that is not the founder's own folder fails too, and may be named
         verdict, words = fast.check_scan(self.dir, (base, [("M", "Road/tier.py")], []))
         self.assertEqual(verdict, "FAIL"); self.assertIn("'Road/tier.py'", words)
         # exact case: seen by the code-owner file, reported, not failed
         for own in ("sheets/q.md", "exchange/founder-lane/x.md", "x/MY_DOSSIER.md", "crucible/ANSWERS_1.md", ".env", "web/.env.local"):
+            put(self.dir, own, f"{KEY}\n")  # were it opened, its key shape would fail the line
             verdict, words = fast.check_scan(self.dir, (base, [("A", own)], []))
-            self.assertEqual(verdict, "ok", own); self.assertIn("1 walled path(s)", words); self.assertNotIn(own, words)
+            self.assertEqual((verdict, words), ("ok", "1 changed paths, 0 messages: clean; 1 walled path(s) in this change: "
+                                                      "only the founder lands these"), own)
+
+    def test_a_folder_name_does_not_switch_the_key_shape_scan_off(self):
+        """Only a path the MAP classes WALL-FOUNDER is left unopened. A folder that merely carries one of his
+        folders' names is nobody's wall (not the map's, the code-owner file's or the sparse list's): it is checked
+        out everywhere, so it is opened and scanned like any other path."""
+        base = self.repo()
+        m = tier.load_map()
+        looks = ["web/src/sheets/keys.ts", "packages/spine/sheets/conf.py", "docs/exchange/founder-lane/n.md",
+                 "tools/crucible/ANSWERS.py", "web/src/exchange/sealed-lane/k.ts"]
+        for path in looks + ["web/src/plain/keys.ts"]:
+            self.assertNotIn("founder", tier.NEEDS[tier.classify(path, m)[0]], path)  # no wall by the map
+            put(self.dir, path, f"token = '{KEY}'\n")
+            verdict, words = fast.check_scan(self.dir, (base, [("A", path)], []))
+            self.assertEqual((verdict, words), ("FAIL", f"key shape at {path}:1"), path)
+            put(self.dir, path, "nothing here\n")
+            self.assertEqual(fast.check_scan(self.dir, (base, [("A", path)], [])), ("ok", "1 changed paths, 0 messages: clean"), path)
+        put(self.dir, looks[0], f"{KEY}\n")
+        verdict, words = fast.check_scan(self.dir, (base, [("A", "sheets/q.md"), ("M", looks[0])], []))  # beside a real one
+        self.assertEqual((verdict, words), ("FAIL", "key shape at web/src/sheets/keys.ts:1"))
+        # the other walls are opened too: only the founder's own class is not
+        for path in ("road/x.py", ".github/workflows/x.yml", "3_Engineering.md", "PRODUCT_RULINGS.md", "db/apply_harness.py"):
+            self.assertIn("founder", tier.NEEDS[tier.classify(path, m)[0]], path)
+            put(self.dir, path, f"{KEY}\n")
+            self.assertEqual(fast.check_scan(self.dir, (base, [("M", path)], [])), ("FAIL", f"key shape at {path}:1"), path)
+        # a name with a control character fails, whatever a part of it looks like
+        for name in ("a\nsheets/x", "docs/a\nexchange/founder-lane/x.md", "b\tcrucible/ANSWERS_1.md", "web/a\x7f/.env"):
+            if tier.classify(name, m)[0] == "WALL-FOUNDER":
+                continue  # (the map's own any-place rules still make such a name his)
+            verdict, words = fast.check_scan(self.dir, (base, [("A", name)], []))
+            self.assertEqual((verdict, words), ("FAIL", "control character in a path name (changed path 1 of 1)"), name)
+        self.assertEqual(fast.check_scan(self.dir, (base, [("A", "a\nsheets/x")], []))[0], "FAIL")  # the brief's own name
 
     def made_tree(self):
         """A small tree `check-fast` passes on: a stand-in oracle (as the `fixed` test makes), two test modules
@@ -1012,19 +1068,17 @@ class Workflows(Tmp):
 
     def test_the_list_leaves_out_exactly_the_walled_names(self):
         """Git's own sparse code, twenty names in exact letter case: out of the work tree exactly when
-        road/scan.py calls the name walled. And what the tier job's list keeps."""
+        the path map classes the name WALL-FOUNDER (one of his folder names BELOW the root is no wall, and stays
+        in). And what the tier job's list keeps."""
         walled = ["sheets/a.md", "sheets/deep/b.txt", "exchange/founder-lane/q.md", "exchange/sealed-lane/x/y.md",
                   "evidence/MY_DOSSIER_2.md", "a/b/DOSSIER/c.txt", "crucible/ANSWERS_1.md", "crucible/ANSWERS/deep/x",
                   ".env", "web/.env.local", ".envrc", "infra/.env-prod/key"]
-        plain = ["worksheets/a.md", "sheets.md", "exchange/other-lane/x.md", "crucible/boot.sh", "docs/env.md",
+        plain = ["web/src/sheets/a.ts", "sheets.md", "exchange/other-lane/x.md", "crucible/boot.sh", "docs/env.md",
                  "web/env.local", "evals/x.env", "road/tier.py"]
-        self.assertEqual((len(walled + plain), [n for n in walled if not scan.walled(n)], [n for n in plain if scan.walled(n)]),
-                         (20, [], []))
+        m = tier.load_map()
+        his = lambda name: tier.classify(name, m)[0] == "WALL-FOUNDER"  # noqa: E731
+        self.assertEqual((len(walled + plain), [n for n in walled if not his(n)], [n for n in plain if his(n)]), (20, [], []))
         self.assertEqual(kept_by_git(os.path.join(self.dir, "a"), the_sparse_list(), walled + plain), set(plain))
-        # known and left as it is: road/scan.py also calls walled the three folder names BELOW the root, which
-        # neither the map nor this list walls
-        self.assertTrue(scan.walled("a/sheets/x.md"))
-        self.assertNotIn("founder", tier.NEEDS[tier.classify("a/sheets/x.md", tier.load_map())[0]])
         tier_list = block([s for s in steps(workflow("checks.yml")) if "its test files" in s[0]][0], "sparse-checkout")
         names = ["road/tier.py", "road/x/y.toml", "packages/spine/tests/test_a.py", "packages/spine/tests/deep/conftest.py",
                  "web/src/ReportPage.test.tsx", "web/src/console/a.test.ts",
@@ -1042,7 +1096,8 @@ class Workflows(Tmp):
         git(origin, "config", "uploadpack.allowFilter", "true")
         first = os.path.join(self.dir, "first")
         git(self.dir, "clone", "-q", "file://" + origin, first)
-        run = lambda cwd, *args: subprocess.run(["sh", script, *args], cwd=cwd, capture_output=True, text=True)  # noqa: E731
+        run = lambda cwd, *args: subprocess.run(["sh", script, *args], cwd=cwd, capture_output=True, text=True,  # noqa: E731
+                                                env=own_env())
         made = os.path.join(self.dir, "made")
         done = run(first, made)                                    # from inside any clone: the same origin address
         self.assertEqual((done.returncode, done.stderr), (0, ""))
@@ -1059,7 +1114,7 @@ class Workflows(Tmp):
         walled = [git(origin, "rev-parse", "HEAD:" + n) for n in ("sheets/a.md", "web/.env.local", "x/THE_DOSSIER.md")]
         self.assertEqual(sorted(absent), sorted(walled))           # their contents were not downloaded by this clone
         self.assertNotEqual(subprocess.run(["git", "-C", made, "config", "--get", "remote.origin.pushurl"],
-                                           capture_output=True).returncode, 0)  # pushing is left as it is
+                                           capture_output=True, env=own_env()).returncode, 0)  # pushing is left as it is
         for line in ("  python3.12 -m venv .venv", "  .venv/bin/pip install -r road/requirements.txt", "  (cd web && npm ci)",
                      '  PATH="$PWD/.venv/bin:$PATH" road/check-fast'):
             self.assertIn(line, done.stdout.split("\n"))
@@ -1076,6 +1131,41 @@ class Workflows(Tmp):
         for bad in ((), ("--help",), ("a", "b"), ("--here", "x")):
             self.assertEqual(run(first, *bad).returncode, 1, bad)
         self.assertEqual(sorted(os.listdir(self.dir)), ["first", "here", "made", "origin"])
+
+    def test_a_first_clone_on_a_new_machine_gets_the_script_as_its_header_says(self):
+        """The script's header gives the one command; it is taken from the header and run as written."""
+        with open(os.path.join(HERE, "clone-for-agents"), encoding="utf-8") as fh:
+            script = fh.read()
+        header = " ".join(line[1:].strip() for line in script.split("\n") if line.startswith("#"))
+        command = "git show origin/HEAD:road/clone-for-agents > ../clone-for-agents"
+        self.assertIn(f"`{command}`", header)
+        self.assertIn("`sh ../clone-for-agents --here`", header)
+        origin, new = os.path.join(self.dir, "origin"), os.path.join(self.dir, "machine", "new")
+        put(origin, "road/clone-for-agents", script); put(origin, "README.md", "plain\n"); put(origin, "sheets/a.md", "his\n")
+        git(origin, "init", "-q", "-b", "main"); git(origin, "add", "-A"); git(origin, "commit", "-qm", "one")
+        git(origin, "config", "uploadpack.allowFilter", "true")
+        os.makedirs(os.path.dirname(new))
+        git(self.dir, "clone", "-q", "--filter=blob:none", "--no-checkout", "file://" + origin, new)
+        for line in (command, "sh ../clone-for-agents --here"):
+            done = subprocess.run(["sh", "-c", line], cwd=new, capture_output=True, text=True, env=own_env())
+            self.assertEqual(done.returncode, 0, line + ": " + done.stderr)
+        with open(os.path.join(self.dir, "machine", "clone-for-agents"), encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), script)                    # the script itself, byte for byte
+        self.assertEqual(sorted(n for n in os.listdir(new) if n != ".git"), ["README.md", "road"])  # and no walled folder
+
+    def test_the_clone_script_test_passes_under_a_session_that_forbids_lazy_fetches(self):
+        """A session may run the fast checks with GIT_NO_LAZY_FETCH set (so that no git command of its own fetches
+        a walled file). The test above makes its own partial clone; run as a process of its own with the variable
+        set in the surrounding environment, it must pass all the same."""
+        done = subprocess.run([sys.executable, "-I", "-B", os.path.abspath(__file__),
+                               "Workflows.test_the_clone_script_leaves_a_walled_file_out_and_a_plain_file_in"],
+                              capture_output=True, text=True, env=dict(os.environ, GIT_NO_LAZY_FETCH="1"))
+        self.assertEqual(done.returncode, 0, done.stderr[-1500:])
+        self.assertIn("Ran 1 test", done.stderr)
+        self.assertNotIn("GIT_NO_LAZY_FETCH", own_env())
+        os.environ["GIT_NO_LAZY_FETCH"] = "1"   # and the helper drops it whatever its value
+        self.addCleanup(os.environ.pop, "GIT_NO_LAZY_FETCH", None)
+        self.assertNotIn("GIT_NO_LAZY_FETCH", own_env())
 
     def test_the_toolchains_pins_have_one_home(self):
         with open(os.path.join(HERE, "requirements.txt"), encoding="utf-8") as fh:

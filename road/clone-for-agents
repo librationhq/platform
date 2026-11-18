@@ -6,6 +6,10 @@
 #   sh clone-for-agents --here            run inside a clone made with
 #                                         `git clone --filter=blob:none --no-checkout <address> <folder>`
 #
+# A first clone on a new machine has no copy of this script yet: make the `--no-checkout` clone, take the script
+# out of it with `git show origin/HEAD:road/clone-for-agents > ../clone-for-agents`, then run
+# `sh ../clone-for-agents --here` inside it.
+#
 # It sets the sparse list below (not cone mode), checks out the default branch, and prints how the toolchain is
 # installed. It leaves pushing as it is, and changes nothing outside the new clone.
 #

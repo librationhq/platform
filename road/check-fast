@@ -11,8 +11,8 @@ history: the change is then read from REPO, up to its HEAD, which is DIR's commi
 One line per check with its seconds; exit 0 when none failed, else 1.
 
   tier            what the change needs, by road/tier.py: printed, never failing
-  scan            the change's paths and contents for key shapes and walled paths (road/scan.py), and for wall
-                  paths the code-owner file cannot see
+  scan            the change's paths and contents for key shapes (road/scan.py), and for wall paths the
+                  code-owner file cannot see; the founder's own paths, by the map, are counted and not opened
   road tests      road/test_road.py and road/test_checks.py of the tree
   card, pins      the Card's hash and the pins, as the oracle (evals/run_evals.py) runs them
   pii-lint        the oracle's row of that name, less its modules that need a database
@@ -124,24 +124,24 @@ def check_owners(tree):
 
 
 def check_scan(tree, found):
-    """A key shape, a control character in a name, and a wall path the code-owner file cannot see FAIL. A walled
-    path the code-owner file does see is REPORTED, not failed: it is the founder's own, and what holds it is the
-    code-owner rule (GitHub asks him) and each harness's refusal. A walled path is named by its place, never by
-    its name."""
+    """A key shape, a control character in a name, and a wall path the code-owner file cannot see FAIL. Every
+    changed path is scanned but the ones the MAP classes WALL-FOUNDER: those are not opened, and when the
+    code-owner file sees them they are REPORTED, not failed (they are the founder's own; what holds them is the
+    code-owner rule and each harness's refusal). Such a path is named by its place, never by its name. A folder
+    that only looks like one of his is no wall: it is opened and scanned like any other."""
     if isinstance(found, Exception):
         return "FAIL", str(found)
     _start, changes, messages = found
     m = tier.load_map()
-    bad = [b for b in scan.scan_change(tree, changes, messages) if not b.startswith("walled path")]
+    his = lambda path: tier.classify(path, m)[0] == "WALL-FOUNDER"  # noqa: E731  (the map's word, never a name's look)
+    bad = scan.scan_change(tree, changes, messages, his)
     blind = set(codeowners.unseen([p for _s, p in changes], m))  # every changed path, the walled ones too
     seen = 0
     for k, (_status, path) in enumerate(changes, 1):
-        klass = tier.classify(path, m)[0]
-        his = scan.walled(path) or klass == "WALL-FOUNDER"  # the founder's own: by its place, never by its name
         if path in blind:
             bad.append("a wall path the code-owner file cannot see (letter case): " + (
-                f"changed path {k} of {len(changes)}" if his else f"'{scan.shown(path)}'"))
-        elif his and "founder" in tier.NEEDS[klass]:
+                f"changed path {k} of {len(changes)}" if his(path) else f"'{scan.shown(path)}'"))
+        elif his(path):
             seen += 1
     if bad:
         return "FAIL", "; ".join(bad[:20])

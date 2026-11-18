@@ -65,11 +65,30 @@ class TheMap(unittest.TestCase):
 
     def test_the_map_names_every_class_and_the_numbers(self):
         self.assertEqual({r["class"] for r in M["rules"]}, set(tier.NEEDS) - {"UNKNOWN"})
-        self.assertEqual(M["trust"], {"widen_after": 40, "narrow_for": 20, "since": "26aeddcf171f41c6f088bbb0d23c2dc4167eae81"})
+        self.assertEqual(M["trust"], {"widening": False, "widen_after": 40, "narrow_for": 20,
+                                      "since": "26aeddcf171f41c6f088bbb0d23c2dc4167eae81"})
         self.assertEqual(tier.LADDER_CLASSES, ("PRODUCT", "TEST"))  # FLOOR and the probes are never on the ladder
         for r in M["rules"]:  # the reform retires the campaign's instruments, every one
             if r["class"] == "INSTRUMENT":
                 self.assertTrue(r["retired"], r["glob"])
+
+    def test_the_widening_of_trust_is_switched_off_as_the_road_lands(self):
+        """Locked, like the wall list: the switch of the law's section 5 is OFF in the map as it lands, and a
+        missing value, or anything but a plain `true`, reads as off."""
+        self.assertIs(M["trust"]["widening"], False)
+        with open(os.path.join(HERE, "path_map.toml"), encoding="utf-8") as fh:
+            good = fh.read()
+        self.assertEqual([line for line in good.split("\n") if line.startswith("widening")], ["widening = false"])
+
+        def loaded(text):
+            with tempfile.NamedTemporaryFile("w", suffix=".toml", encoding="utf-8") as fh:
+                fh.write(text); fh.flush()
+                return tier.load_map(fh.name)["trust"]["widening"]
+        self.assertIs(loaded(good), False)
+        self.assertIs(loaded(good.replace("widening = false", "widening = true")), True)   # only a plain true is on
+        self.assertIs(loaded(good.replace("widening = false\n", "")), False)               # a missing value is off
+        for other in ('"true"', "1", '"on"', "[true]", '"yes"', "0", '""'):
+            self.assertIs(loaded(good.replace("widening = false", f"widening = {other}")), False, other)
 
     def test_in_a_tests_folder_only_a_file_named_test_is_a_test(self):
         """At any depth: `test_*.py` is TEST; a helper, a conftest, an __init__, a data file is PRODUCT."""
@@ -293,6 +312,24 @@ class NamedByATest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as empty, self.assertRaises(ValueError):
             tier.read_tests(empty, M)
 
+    def test_a_test_file_that_is_a_symbolic_link_is_not_followed(self):
+        with tempfile.TemporaryDirectory() as tree, tempfile.TemporaryDirectory() as outside:
+            folder = os.path.join(tree, "packages", "spine", "tests")
+            os.makedirs(folder); os.makedirs(os.path.join(tree, "web", "src"))
+            with open(os.path.join(folder, "test_real.py"), "w", encoding="utf-8") as fh:
+                fh.write('open("GUIDE.md")\n')
+            with open(os.path.join(outside, "secret.py"), "w", encoding="utf-8") as fh:
+                fh.write('open("CHANGELOG.md")\n')
+            os.symlink(os.path.join(outside, "secret.py"), os.path.join(folder, "test_link.py"))   # out of the tree
+            os.symlink("test_real.py", os.path.join(folder, "test_twin.py"))                       # and inside it
+            os.symlink(os.path.join(outside, "secret.py"), os.path.join(tree, "web", "src", "a.test.ts"))
+            tests = tier.read_tests(tree, M)
+            self.assertEqual(sorted(tests), ["packages/spine/tests/test_real.py"])
+            self.assertIsNone(tier.named_by("CHANGELOG.md", tests))
+            os.remove(os.path.join(folder, "test_real.py"))  # only links are left: no test file to read
+            with self.assertRaises(ValueError):
+                tier.read_tests(tree, M)
+
     def test_the_lookup_answers_as_a_search_of_every_test_would(self):
         """The words of the tests are collected once; each answer must be the one a plain search gives: the first
         test file, in order, whose text holds the path or its base name."""
@@ -398,7 +435,7 @@ class Trust(unittest.TestCase):
 
     def setUp(self):
         self.m = copy.copy(M)
-        self.m["trust"] = {"widen_after": 3, "narrow_for": 2, "since": "0" * 40}
+        self.m["trust"] = {"widening": True, "widen_after": 3, "narrow_for": 2, "since": "0" * 40}  # the ladder, switched on
 
     def state(self, landings):
         return {c: v["state"] for c, v in trust.final(landings, self.m).items()}
@@ -448,6 +485,22 @@ class Trust(unittest.TestCase):
         hist = [landing(n, [self.P]) for n in (1, 2, 3, 4)]
         before = [s["PRODUCT"]["state"] for l, s, _ in trust.walk(hist, self.m)]
         self.assertEqual(before, ["EVERY", "EVERY", "EVERY", "AFTER", "AFTER"])
+
+    def test_with_the_switch_off_no_count_widens_a_class(self):
+        hundred = [landing(n, [self.P, self.TST]) for n in range(1, 101)]  # one hundred clean landings in both classes
+        self.assertEqual(self.state(hundred), {"PRODUCT": "AFTER", "TEST": "AFTER"})  # the ladder, on: long since widened
+        for off in (False, None, "true", 1, "on"):  # off; and whatever is not a plain true reads as off
+            self.m["trust"]["widening"] = off
+            final = trust.final(hundred, self.m)
+            self.assertEqual({c: v["state"] for c, v in final.items()}, {"PRODUCT": "EVERY", "TEST": "EVERY"}, off)
+            # the counts are still computed, and say what the state would be with the switch on
+            self.assertEqual({c: (v["clean"], v["threshold"], v["counted"]) for c, v in final.items()},
+                             {"PRODUCT": (100, 3, "AFTER"), "TEST": (100, 3, "AFTER")})
+            self.assertEqual({s[c]["state"] for _l, s, _h in trust.walk(hundred, self.m) for c in s}, {"EVERY"})  # at no landing
+        del self.m["trust"]["widening"]  # a map with no such line at all
+        self.assertEqual(self.state(hundred), {"PRODUCT": "EVERY", "TEST": "EVERY"})
+        self.m["trust"]["widening"] = True
+        self.assertEqual(self.state(hundred), {"PRODUCT": "AFTER", "TEST": "AFTER"})
 
     def test_nothing_is_drawn(self):
         """Nothing a change's author can re-roll decides its attack: no hash, no draw, no pull request number."""
@@ -559,7 +612,7 @@ class WithGit(unittest.TestCase):
         for name in ("tier.py", "trust.py"):
             shutil.copy(os.path.join(HERE, name), cls.road)
         with open(os.path.join(HERE, "path_map.toml"), encoding="utf-8") as fh:
-            text = fh.read().replace(M["trust"]["since"], cls.c0)
+            text = fh.read().replace(M["trust"]["since"], cls.c0).replace("widening = false", "widening = true")
         with open(os.path.join(cls.road, "path_map.toml"), "w", encoding="utf-8") as fh:
             fh.write(text)
 
@@ -591,7 +644,7 @@ class WithGit(unittest.TestCase):
         self.assertNotIn("sheets/a.md", hist[1]["paths"])  # the founder's wall is left out of the walk
         self.assertTrue(hist[3]["subject"].startswith('Revert "second (#2)"'))
         m = copy.copy(M)
-        m["trust"] = {"widen_after": 1, "narrow_for": 9, "since": self.c0}
+        m["trust"] = {"widening": True, "widen_after": 1, "narrow_for": 9, "since": self.c0}
         steps = [(l["subject"][:6] if l else None, s["PRODUCT"]["state"], s["TEST"]["state"], sorted(hit))
                  for l, s, hit in trust.walk(hist, m)]
         self.assertEqual(steps, [("first ", "EVERY", "EVERY", []), ("second", "AFTER", "AFTER", []),
@@ -664,9 +717,11 @@ class TrustOnTheCommandLine(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
-    def needs(self, base, head, *more, since=None, widen_after=3):
+    def needs(self, base, head, *more, since=None, widen_after=3, widening=True):
         m = REAL_LOAD_MAP()
         m["trust"] = {"widen_after": widen_after, "narrow_for": 2, "since": since or self.s0}
+        if widening is not None:  # None: the line is missing from the map
+            m["trust"]["widening"] = widening
         tier.load_map = lambda path=None: m
         try:
             code, out, err = run(tier.cli, self.repo, "--base", base, "--head", head, *more)
@@ -682,6 +737,29 @@ class TrustOnTheCommandLine(unittest.TestCase):
         self.assertEqual(self.needs(self.rv, self.from_rv)[0], SA)        # after a revert: before the merge again
         self.assertEqual(self.needs(self.p3, self.probe)[0], SAF)         # a probe in the change is never moved
         self.assertEqual(self.needs(self.p3, self.from_p3, widen_after=4)[0], SA)
+
+    def test_with_the_switch_off_a_product_change_needs_attack_before_the_merge(self):
+        self.assertEqual(self.needs(self.p3, self.from_p3)[0], LATER)                   # on: after the merge (the control)
+        for off in (False, None, "true"):
+            needs, out = self.needs(self.p3, self.from_p3, widening=off)                # off, missing, not a boolean
+            self.assertEqual((needs, out["needs"]["attack_after_merge"]), (SA, False), off)
+            needs, out = self.needs(self.p2, self.from_p2, "--trust-at", self.p3, widening=off)
+            self.assertEqual(needs, SA, off)
+        # trust.py's own answer says the switch is off, and still prints the counts
+        m = REAL_LOAD_MAP()
+        m["trust"] = {"widening": False, "widen_after": 3, "narrow_for": 2, "since": self.s0}
+        tier.load_map = lambda path=None: m
+        try:
+            code, out, err = run(trust.cli, self.repo, "--rev", self.p3)
+            self.assertEqual(code, 0, err)
+            self.assertIn("switched OFF", out["line"])
+            self.assertEqual((out["classes"]["PRODUCT"]["state"], out["classes"]["PRODUCT"]["counted"],
+                              out["classes"]["PRODUCT"]["clean"]), ("EVERY", "AFTER", 3))
+            m["trust"]["widening"] = True
+            code, out, err = run(trust.cli, self.repo, "--rev", self.p3)
+            self.assertIn("switched ON", out["line"]); self.assertEqual(out["classes"]["PRODUCT"]["state"], "AFTER")
+        finally:
+            tier.load_map = REAL_LOAD_MAP
 
     def test_trust_starts_closed(self):
         self.assertEqual(self.needs(self.p3, self.from_p3, since=self.p1)[0], SA)   # only 2 landings after the start

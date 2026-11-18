@@ -3,6 +3,11 @@
 
     trust.py [--rev <commit>]      prints one JSON object: for PRODUCT and TEST the state and the count behind it
 
+THE SWITCH. The map's `[trust] widening` is OFF as the road lands (missing, or anything but a plain `true`, is
+off). Off: every class reads EVERY, whatever its count, and no change is ever attacked after its merge; the
+counts below are still computed and printed (`counted`: what the state would be with the switch on), and the
+answer says the switch is off. What follows describes the ladder with the switch ON.
+
 Trust starts CLOSED: only landings after the map's `[trust] since` commit count, and every class starts at EVERY.
 A LANDING is one first-parent commit after `since` (so the merge queue must squash: one commit per change).
 A class is touched by a landing that changes a path of the class.
@@ -80,15 +85,19 @@ def narrowed_by(landing, earlier, m):
 
 def walk(landings, m):
     """Yield (landing, state BEFORE it, the classes it narrows) for each landing, then (None, final state, set()).
-    A state is {class: {"state", "clean", "threshold"}}; `clean` counts landings in the class since the last signal."""
+    A state is {class: {"state", "clean", "threshold", "counted"}}; `clean` counts landings in the class since the
+    last signal; `counted` is what the counts alone say (EVERY or AFTER); `state` is `counted` when the map's
+    switch `widening` is on and EVERY when it is off."""
     t = m["trust"]
+    on = t.get("widening") is True
     clean = {c: 0 for c in tier.LADDER_CLASSES}
     threshold = {c: t["widen_after"] for c in tier.LADDER_CLASSES}
     ever = {c: False for c in tier.LADDER_CLASSES}  # has the class been AFTER at least once
 
     def state():
-        return {c: {"state": "AFTER" if clean[c] >= threshold[c] else "EVERY", "clean": clean[c],
-                    "threshold": threshold[c]} for c in tier.LADDER_CLASSES}
+        counted = {c: "AFTER" if clean[c] >= threshold[c] else "EVERY" for c in tier.LADDER_CLASSES}
+        return {c: {"state": counted[c] if on else "EVERY", "clean": clean[c], "threshold": threshold[c],
+                    "counted": counted[c]} for c in tier.LADDER_CLASSES}
     for i, landing in enumerate(landings):
         hit = narrowed_by(landing, landings[:i], m)
         yield landing, state(), hit
@@ -112,8 +121,11 @@ def cli(argv=None):
     try:
         m = tier.load_map()
         landings = read_history(a.rev, ".", m["trust"]["since"])
-        print(json.dumps({"rev": a.rev, "landings": len(landings), "trust": m["trust"], "classes": final(landings, m)},
-                         indent=1))
+        on = m["trust"].get("widening") is True
+        print(json.dumps({"rev": a.rev, "landings": len(landings), "trust": m["trust"], "classes": final(landings, m),
+                          "line": "the widening of trust is switched ON (road/path_map.toml, [trust] widening)" if on else
+                                  "the widening of trust is switched OFF (road/path_map.toml, [trust] widening): every "
+                                  "class is attacked before the merge, whatever its count"}, indent=1))
         return 0
     except Exception as e:
         print(f"trust.py: could not compute: {type(e).__name__}: {e}", file=sys.stderr)
