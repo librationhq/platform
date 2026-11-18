@@ -1094,5 +1094,15 @@ class Workflows(Tmp):
             self.assertNotIn("pip install", workflow("road.yml"))
 
 
+
+class Weekly(unittest.TestCase):
+    """road/weekly.py is the kit's reviewed file, byte for byte; here only that it still passes its own self-test."""
+
+    def test_the_weekly_pages_own_self_test_passes_and_makes_no_call(self):
+        done = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "weekly.py"), "--self-test"],
+                              capture_output=True, text=True, env={"PATH": "/usr/bin:/bin"})  # no gh on this PATH
+        self.assertEqual(done.returncode, 0, done.stdout[-400:] + done.stderr[-400:])
+        self.assertIn("self-test: OK", done.stdout)
+
 if __name__ == "__main__":
     unittest.main()

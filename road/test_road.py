@@ -19,7 +19,8 @@ WALLS = {
     "WALL-FOUNDER": ["sheets", "exchange/founder-lane", "exchange/sealed-lane", "sheets/**", "exchange/founder-lane/**",
                      "exchange/sealed-lane/**", "**DOSSIER**", "crucible/ANSWERS**", "**/.env*", "**/.env*/**"],
     "WALL-CHECKS": [".github/**", "road/**", "REVIEW.md", "CODEOWNERS", "docs/CODEOWNERS", "evals/run_evals.py",
-                    "evals/check_pins.py", "evals/statespec_shards.py", "web/vitest.config.*", "**/.gitignore", ".claude/**"],
+                    "evals/check_pins.py", "evals/statespec_shards.py", "web/vitest.config.*", "**/.gitignore", ".claude/**",
+                    "**/.claude/**", "**/.mcp.json", "**/.codex/**"],
     "WALL-LAW": ["1_Vision.md", "3_Engineering.md", "GOAL.md", "OPERATIONS.md", "**/CLAUDE.md", "**/AGENTS.md", ".cursor/**", ".devin/**", ".windsurf/**",
                  "session/harness", "session/harness/**"],
     "WALL-WORDS": ["PROMPTS_RATIFICATION.md", "PRODUCT_RULINGS.md", "A35_RATIFICATION.md", "A43_PANEL_SENTENCES.md", "A44_PANEL_SENTENCES_2.md",
@@ -113,6 +114,13 @@ class OnePath(unittest.TestCase):
         (".github/workflows/ai-code-gates.yml", SF, "WALL-CHECKS"),
         ("road/path_map.toml", SF, "WALL-CHECKS"),  # the map itself changed
         ("road/tier.py", SF, "WALL-CHECKS"),
+        (".claude/settings.json", SF, "WALL-CHECKS"),
+        ("web/.claude/settings.local.json", SF, "WALL-CHECKS"),  # a session started in web/ would load it
+        (".mcp.json", SF, "WALL-CHECKS"),
+        ("packages/spine/.mcp.json", SF, "WALL-CHECKS"),
+        (".codex/config.toml", SF, "WALL-CHECKS"),
+        ("web/.codex/config.toml", SF, "WALL-CHECKS"),
+        ("docs/mcp.json", SA, "UNKNOWN"),  # a file that only looks like it: not a wall; unknown, so the full weight
         ("evals/run_evals.py", SF, "WALL-CHECKS"),
         ("3_Engineering.md", F, "WALL-LAW"),
         ("GOAL.md", F, "WALL-LAW"),
