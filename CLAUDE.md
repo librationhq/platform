@@ -1,6 +1,7 @@
 # Libration platform: start here
 
-*One source for both `CLAUDE.md` and `AGENTS.md` (generated; identical). 80 lines at most, enforced by CI.*
+*One text for both `CLAUDE.md` and `AGENTS.md` (two copies, held identical by a check). 80 lines at most,
+enforced by CI.*
 
 **What this is.** Libration helps when something in the physical world goes wrong: someone reports it, the system
 understands it, routes it to who owns it, guides the people in harm's way, and proves it was handled. This
@@ -33,18 +34,20 @@ and go on with everything else. The same when a check or a guard refuses you: sa
    shields nothing.
 4. The checks decide the rest. They are read from main, and they compute the change's tier from its paths:
    prose, records and tools merge on the fast checks (with the full suite when a test names the file); product
-   code and tests also need the full suite and an attack by a reviewer who built none of it; a wall path also
-   needs the founder's approval.
+   code, tests and the checks themselves also need the full suite and an attack by a reviewer who built none of
+   it; a wall path also needs the founder's approval.
 5. When the checks are green, merge (through the merge queue where the repository has one). Ask for CI's answer
    with your tool's own wait; never a busy loop.
 6. A finding from the attacker arrives as a failing test. Make it pass, or send it back once with your reason.
-   After three rounds, stop and split the change or ask for one decision.
+   After three rounds, stop and split the change or ask for one decision. When the verdict is posted, add a line
+   that names it to the pull request's description: that edit makes the `road` check judge again.
 
 Fictional data only (`example.edu`, `555-01xx`). Never print a key. Write evidence, not assurances: the command
 and its output. A count in a file that lands is generated, or names its source and its date; a generated file is
 cured in its generator. Delete only what your own record shows you made. You cannot push a workflow file:
 prepare the change, say so, and the founder pushes it. A test that fails without a cause you can name is never
-retried, slept past or skipped: find the cause, or remove the test in its own pull request and say why.
+retried, slept past or skipped: find the cause, or remove the test in its own pull request and say why (a test
+that keeps a promise is a wall, and is not removed that way).
 
 ## When you need to know more (read on demand, never at a start)
 
@@ -61,8 +64,9 @@ retried, slept past or skipped: find the cause, or remove the test in its own pu
 ## When you are unsure
 
 Decide, say the assumption in the pull request, and go on: an under-specified ask is finished the way it was
-meant. Bring the founder only two things: a wall, or a change that three rounds did not settle; each as one
-framed decision with your recommendation first. A flag raised in good faith is never held against you.
+meant. One exception: unsure whether a wall applies, it applies. Bring the founder only two things: a wall, or a
+change that three rounds did not settle; each as one framed decision with your recommendation first. A flag
+goes on the issue or the pull request it concerns, and is never held against you.
 
 ## Your tool
 

@@ -20,7 +20,7 @@ you also judge; and you do not read prose about work when you can run the work.
 A brief says five things: the outcome; the commit it starts from; the paths it may touch; where the result goes
 (a branch and a pull request); the model and effort. It carries no law: it tells the agent to read the entry
 file. The agent's report is its pull request. It pushes early: nothing that matters stays only in a session's
-scratch folder.
+scratch folder. (Until the accounts' checks pass, you push for it, after the scan: the law, wall 7.)
 
 ## How many at once
 
@@ -34,6 +34,8 @@ a database container. Measure again on a new machine and replace these two numbe
 - **The sweeper:** see that it runs (the reviewer's charge says what it takes first); of the other lineage
   where there is one. A sweep that is a day overdue comes before new work.
 - **The weekly page:** `road/weekly.py` writes it from GitHub and exits 1 when a tripwire fired.
+- **The monthly attack on the walls** (the law, section 9): you start it; nothing else does. A flag on an issue
+  or a pull request is yours to answer before that work merges.
 
 ## What reaches the founder
 
@@ -49,10 +51,8 @@ twice, the second time is a defect in this page or in the path map: fix it there
 
 ## The settings the walls rest on (the founder makes them; you only read them)
 
-Code-owner review required on main. The checks `road` and `checks` required, from GitHub Actions only. Squash
-merges only. The rules bind administrators. Agents act as an App with no right to administer, to push a workflow
-file, to start a workflow or to set a variable; the founder's own sign-in is in no account an agent runs in. The reviewer's identity is named in
-`road/attack_identity.toml`. If you find one of these otherwise, a wall is failing open: stop and tell him.
+The law's section 2 lists them, with the accounts and the connectors. The reviewer's identity is named in
+`road/attack_identity.toml`. If you find one of them otherwise, a wall is failing open: stop and tell him.
 
 ## Two roles, two tools
 
@@ -69,4 +69,4 @@ or the pull request.
 - Before a delegation: is this the best use of the mind, and the best use of the hands? Then stop asking.
 - Report cost as it was: agents, runner minutes, what the account's own meter says, and what you chose not to
   delegate. A harness's per-agent figure is the size of the work, not what the account was charged.
-- A claim that bears a decision carries its source or says it is an assumption; a market fact carries its date.
+- A claim that bears a decision carries its source or says it is an assumption.

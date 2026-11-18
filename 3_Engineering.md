@@ -1,7 +1,7 @@
 # Libration: the engineering law
 
-*Version 2.0, a draft for the founder to ratify or refuse. Above this file stands only the Vision
-(`1_Vision.md`). This file binds every agent and every person who builds Libration, under any tool.*
+*Version 2.0. Above this file stands only the Vision (`1_Vision.md`). This file binds every agent and every
+person who builds Libration, under any tool.*
 
 *It is short on purpose. What a machine can hold, a machine holds, and this file names the machine. A line marked
 OWED names a promise whose mechanism does not exist yet, and who must act. Nothing here is kept by being read
@@ -68,33 +68,36 @@ records.
 
 | # | the wall | what holds it | who opens it |
 |---|---|---|---|
-| 1 | Real people's data; going live | no production credential, and no connector or browser signed in as a person, exists where agents run; a deploy is a manual dispatch that acts only once the founder seats a repository variable, and the agents' identity has no right to start a workflow or to set a variable; the fictional-data test runs on every pull request. OWED (the founder, with one wall-path change): a deploy that waits for him as required reviewer | the founder |
-| 2 | Money, accounts, paid services | agents hold no payment credential, no account-owner sign-in, and no browser or connector that has one | the founder |
-| 3 | Anything published or sent in Libration's name | no sending credential outside tests, and no connector that can send where agents run; the founder's ratified words are pinned by tests, and the pins and the texts they read are wall paths. His are the words about safety, consent and privacy, rights and appeals, and anything promised; routine labels, confirmations and errors inside approved behaviour are the builder's. OWED: a pin for those of his texts that have none | the founder |
+| 1 | Real people's data; going live | no production credential exists where agents run; a deploy is a manual dispatch that acts only once the founder seats a repository variable, and the agents' identity has no right to start a workflow or to set a variable; the fictional-data test runs on every pull request. OWED: no connector or browser signed in as a person where agents run (the connectors, below). OWED (the founder, with one wall-path change): a deploy that waits for him as required reviewer | the founder |
+| 2 | Money, accounts, paid services | no payment credential and no account-owner sign-in is where agents run (the accounts, below). OWED: no browser or connector that has one (the connectors, below) | the founder |
+| 3 | Anything published or sent in Libration's name | no sending credential outside tests; the founder's ratified words are pinned by tests, and the pins and the texts they read are wall paths. His are the words about safety, consent and privacy, rights and appeals, and anything promised; routine labels, confirmations and errors inside approved behaviour are the builder's. OWED: no connector that can send where agents run (the connectors, below). OWED: a pin for those of his texts that have none | the founder |
 | 4 | Keys and tokens | none of the founder's is where agents run (the accounts, below); key files are ignored by git; a key-shape scan runs in the fast checks; the repository holds no secret. OWED: GitHub's push protection (a paid add-on) | the founder mints, alone |
 | 5 | Main's history | GitHub: pull request required, no force-push, no deletion, the rules bind administrators; agents act as an App with no administration right; the founder's administrator sign-in is not where agents run (the accounts) | nobody |
 | 6 | The founder's own paths: his sheets, his lanes, dossiers, answer files, his marks | they are absent from an agent's work tree (`road/clone-for-agents`) and from the trees in which the road's own workflow runs a change's code; a change to one needs his approval (code-owner review); the same name in other letter case fails the fast checks. Not held: a git command that asks the server for them gets them; and the old test workflow, while it stays to watch, checks out the whole tree. OWED (the founder): move them and their history out of the repository agents can read | the founder |
-| 7 | Hold-close material never enters the repository or GitHub | it is not where agents run (the accounts); for paraphrase, this sentence. OWED: a home outside the repository for the scan before a push, whose patterns would themselves disclose | the founder |
-| 8 | The product's promises (the Card; section 7; `PRODUCT_RULINGS.md`) | their tests run on every change that can alter them; the floors' own probes are a wall path; every change to one of those tests is attacked before the merge, whatever trust says | the founder |
-| 9 | The checks themselves: the two workflows, the path map, the code-owner file, the programs the checks run, sections 0, 2 and 9 of this file | the deciding workflow is read from main and never runs the change's code; a change to a check path needs the founder's approval (code-owner review); agents cannot push a workflow file. OWED where the plan has it: the organisation rule that requires the two workflow files from main | the founder |
+| 7 | Hold-close material never enters the repository or GitHub | it is not where agents run (the accounts); for paraphrase, this sentence. Until the accounts' checks pass, only the orchestrator pushes, after the scan it runs today. OWED: a home outside the repository for that scan, whose patterns would themselves disclose | the founder |
+| 8 | The product's promises (the Card; section 7; `PRODUCT_RULINGS.md`) | their tests run on every change that can alter them; the floors' own probes are a wall path; every change to one of the other promise tests is attacked before the merge, whatever trust says: held by the reviewer, and by the orchestrator alone while any agent's token may post the verdict (section 4) | the founder |
+| 9 | The checks and the law themselves: the two workflows, the path map, the code-owner file, the programs the checks run, the reviewer's charge; this file and the entry files, with any file a harness reads in their place | the deciding workflow is read from main and never runs the change's code; a change to one of these paths needs the founder's approval (code-owner review), and a change to a check is attacked first (the file that names the reviewer excepted: it is his alone); agents cannot push a workflow file. OWED where the plan has it: the organisation rule that requires the two workflow files from main | the founder |
 | 10 | The machine outside an agent's own work folder: other folders, other processes, global settings | the accounts, below; inside each, the harness's sandbox, set where a session cannot switch it off, keeps a session to its work folder. Shown by running for one harness's shell and file tools and for the other's shell only. Open: `docker` and `gh` run outside the sandbox, and a harness's file tool or connector may not be bound by its shell's sandbox. An agent ends only a process it started itself | the founder |
 | 11 | Other people's and other projects' private material, the other role's session records | the accounts (one for each role); the sandbox's deny list | its owner |
 | 12 | The Vision | its own amendment clause; code-owner review; a hash test | its keepers |
 
-**The accounts.** Walls 4, 5, 7, 10 and 11 rest on one thing the founder makes: each role's agents run in an
+**The accounts.** Walls 2, 4, 5, 7, 10 and 11 rest on one thing the founder makes: each role's agents run in an
 account of the machine that is theirs alone, not an administrator's, in which none of his keys, sign-ins, vault
 or other folders exist, and none of the other role's. The system then refuses, to whatever runs as that account,
 a change to another account's file and a signal to another account's process; a folder is closed to it only
 where its owner has closed it. OWED until he makes them and their checks pass, for each role and for each kind
 of tool a harness has (its shell, its file tool); until then those walls are held by each harness's deny list
-and by their own sentences. A connector or a remote service acts wherever it is signed in: no account of the
-machine holds it (walls 1 to 3).
+and by their own sentences.
+
+**The connectors.** A connector, a signed-in browser or a remote service acts wherever it is signed in: no
+account of the machine holds it. Walls 1 to 3 rest on its being off in each harness's own settings. OWED (the
+founder, in each harness): until a session of each harness lists its tools and none can send, pay, publish or
+act as a person, those clauses are sentences.
 
 **The settings.** Walls 1, 5, 6 and 9 rest on settings the founder makes on GitHub at enactment: code-owner
 review on; the checks `road` and `checks` required, from GitHub Actions only; squash merges only; the rules
 binding administrators; the agents' App with no right to administer, to push a workflow file, to start a
-workflow or to set a variable. `OPERATIONS.md` lists them.
-One found otherwise is a wall failing open.
+workflow or to set a variable. One found otherwise is a wall failing open.
 
 A wall whose mechanism fails open is repaired before any other work. A new wall is added only by the founder.
 
@@ -109,79 +112,65 @@ manifest, no signing, no second record.
 | tier | what it is | what it needs to merge |
 |---|---|---|
 | FREE | prose, records, tools off the check path | the fast checks (minutes); the full suite too when a test names the file |
-| PRODUCT | product code, migrations, tests and what the tests load | the fast checks, the full suite, and attack (section 4) |
-| WALL | a path of section 2 | all of the above that apply, and the founder's approval, which GitHub requires |
+| PRODUCT | product code, migrations, tests and what the tests load; the architecture and its decisions | the fast checks, the full suite, and attack (section 4) |
+| WALL | a path of section 2 | the founder's approval, which GitHub requires; with it, what the path map gives its kind (a check: the suite and attack; his words: the suite; the floors' probes: the suite and attack) |
 
 - **A change cannot alter the check that judges it.** The tier and the walls are decided by main's own copy of
   the road, which never runs the change's code. The checks that run code are main's own too, unless the change
   touches a check path, and that is a wall. No agent can push a workflow file: the founder pushes one, and an
   agent opens its pull request.
-- **The full suite runs on the exact candidate that will land**: in the merge queue where the repository has
-  one, and on the pull request where it has none; and on main after the merge in both cases, until a queue has
-  been seen to run it. Agents do not run the heavy suite on their own machine and do not wait in busy loops:
-  they ask for CI's answer.
-- **A pull request says four things**: what changed; why; how it was verified (the commands and what they
-  returned); how to undo it. That, the CI run and the attacker's tests are the whole record of a landing.
+- **The full suite runs on the pull request, merged with main as main stood when the run began, and again on
+  main after the merge.** If main moved in between, the second run is the one that tells, and a red main is
+  reverted (below). Where the repository has a merge queue the first run is of the exact candidate; the run on
+  main stays until a queue has been seen to run it. Agents do not run the heavy suite on their own machine and
+  do not wait in busy loops: they ask for CI's answer.
+- **The record of a landing** is its pull request (the four statements the entry file asks for), its CI run and
+  the attacker's tests. Nothing else is kept.
 - **One concern per pull request**, landed as one commit.
 - **Undo is a revert** through the same road. A red main is reverted first and understood second: it is the
   orchestrator's next act.
 - **Nothing is append-only by law** except what the product's own proof needs (section 7). A stale sentence is
-  deleted, not corrected by another sentence. A count in a file that lands is generated, or names its source and
-  its date.
+  deleted, not corrected by another sentence.
 
 ## 4. Attack
 
-Review means attack: a reviewer who built none of the change builds cases against it and runs them.
+Review means attack: a reviewer who built none of the change builds cases against it and runs them. The
+reviewer's whole charge is `REVIEW.md`, read from main: what blocks, what is recorded and does not block, what
+it hands back, its rounds, the sweeper. This section holds what binds everyone else.
 
-- **Where.** Every PRODUCT change before it merges; and main itself, afterwards, by a sweeper that takes first
-  the changes that merged ahead of their attack (section 5) and then the product's people-paths in turn; of the
-  other lineage where there is one. Not records, not form. OWED: the sweeper's schedule.
-- **What blocks.** A shown failure of what the product is built to do today, on fictional data: the supported
-  way of running, and whatever this change itself claims to support; or a broken promise of section 7; or a
-  breach of a wall. Shown by a failing test or a reproduced run with file and line. Wording, counts and style
-  never block and are not reported.
-- **What is recorded and does not block.** A real defect under a condition nobody has said we support (a second
-  worker on one campus, a table larger than any test campus, a provider not wired), and a fault that was there
-  before the change and that the change neither touches nor makes reachable. Each stays in the tree as a test
-  marked an expected failure. The mark names what it waits for and the paths likely to bring it about; a change
-  that touches those paths, claims that condition, or makes it reachable by any road, makes the test pass or
-  brings the founder the decision. A search for the mark lists them all; a test that starts passing must lose
-  its mark. OWED: the line in the fast checks that names the marks a change touches.
-- **Its product is tests.** A finding arrives as a failing test in the change (or, from the sweeper, as a pull
-  request that adds one and names the commit that brought the fault). The maker's cure is to make it pass. Three
-  kinds of finding no run can show are written in three lines instead (the requirement, where the change breaks
-  it, what follows for a person): a power with no restraint, a required mechanism that is absent, an acceptance
-  condition that cannot be shown.
-- **The verdict is the reviewer's.** A limit the change declares is context for the reviewer, never a shield.
-  The maker or the orchestrator may send a finding back once, with a reason; a dispute that stands is the
-  founder's. The verdict is a status on the exact commit, posted by the reviewer's identity
-  (`road/attack_identity.toml`): closed until the founder names it. If he allows any agent's token to post
-  it, keeping maker and reviewer apart rests on the orchestrator, and the check says so each time; if he names
-  an identity whose key makers can read, it rests on the orchestrator all the same, and only this sentence says so.
-- **It converges.** The same reviewer returns for the cure: it runs its own tests again and attacks only what
-  changed. After three rounds the work stops: split the change, or bring the founder one framed decision.
-- **Cannot judge is neither a pass nor a refusal.** The change waits: repair what kept the reviewer from
-  running, or split the change. Nobody reads a could-not-judge as an approval.
+- **Where.** Every PRODUCT change and every change to a check, before it merges; and main itself, afterwards,
+  by a sweeper, of the other lineage where there is one. Not records, not form. OWED: the sweeper's schedule.
+- **A finding is a failing test** in the change; three kinds that no run can show are written instead (the
+  charge names them). The maker's cure is to make it pass.
+- **A defect that does not block stays in the tree** as a test marked an expected failure. The mark names what
+  it waits for and the paths likely to bring it about; a change that touches those paths, claims that condition,
+  or makes it reachable by any road, makes the test pass or brings the founder the decision. A search for the
+  mark lists them all; a test that starts passing must lose its mark. OWED: the line in the fast checks that
+  names the marks a change touches.
+- **The verdict is the reviewer's**, and a limit the change declares is never a shield. It is a status on the
+  exact commit, posted by the reviewer's identity (`road/attack_identity.toml`): closed until the founder names
+  it. If he allows any agent's token to post it, keeping maker and reviewer apart rests on the orchestrator,
+  and the check says so each time; if he names an identity whose key makers can read, it rests on the
+  orchestrator all the same, and only this sentence says so.
+- **Cannot judge is never a pass.** The status stays pending and the change waits: repair what kept the
+  reviewer from running, or split the change.
 - **How many.** One reviewer before the merge, and the sweeper after it. Two before every merge from the day
   section 8 names.
 
 ## 5. Trust
 
 Trust is a number a program computes from main's own history, per class of paths in the path map: landings, and
-defects found later (a revert; a landing that names the earlier one with `Defect-in:`).
+defects found later (a revert; a landing that names the earlier one with `Defect-in:`). It is built to narrow by
+itself (one later defect in a class returns it to attack before the merge for a set number of landings) and to
+widen (after a set number of landings with no later defect, attack on that class moves to after the merge, by
+the sweeper within a day; no attack is skipped).
 
-- **It narrows by itself:** one later defect in a class returns it to attack before the merge for a set number of
-  landings. No one is asked. It is read at main's tip each time a pull request is judged.
-- **It widens, when its switch is on:** after a set number of landings in a class with no later defect, attack
-  on that class moves from before the merge to after it: the change merges on the checks, and the sweeper
-  attacks it within a day. No attack is skipped.
-- **The switch is off as this law lands** (it is a line of the path map, a wall path): every PRODUCT and TEST
-  change is attacked before the merge, whatever the count. It is turned on only by a change that brings, built
-  and exercised: the sweeper's schedule; the stop that returns a class to attack before the merge while a sweep
-  is overdue, for pull requests already open too; and the judging again of an open pull request at its merge, so
-  that one judged before a narrowing does not keep its answer. All three are OWED.
-- The two numbers and the commit the count starts from live in the path map. Walls are outside this ladder, and
-  so are the tests that keep a promise of section 7: a change to one of them is always attacked before the merge.
+**Widening is switched off as this law lands** (a line of the path map, a wall path): every PRODUCT and TEST
+change is attacked before the merge, whatever the count. It is turned on only by a change that brings, built
+and exercised: the sweeper's schedule; the stop that returns a class to attack before the merge while a sweep
+is overdue, for pull requests already open too; and the judging again of an open pull request at its merge, so
+that one judged before a narrowing does not keep its answer. All three are OWED. Walls are outside this ladder,
+and so are the tests that keep a promise of section 7.
 
 ## 6. Rules: how one enters and how one leaves
 
@@ -193,25 +182,24 @@ defects found later (a revert; a landing that names the earlier one with `Defect
   longer: the pull request that removes it stands unless someone says in one line what it guards. A wall, a
   promise and a product test are not rules in this sense and do not expire. OWED: the program that lists what
   is due.
-- **A liberty is kept by removing the heavier instrument,** not by a sentence that permits the lighter one.
-- A change whose only purpose is to restore a rule is not refused by that rule; it says so.
 
 ## 7. The product's promises, and what keeps each
 
 The product must never do these to a person. Each is kept by tests that run on every change that can alter
-them, or it is OWED.
+them, or it is OWED. The four floors are code, not configuration: no customer can configure one away, at any
+price.
 
 | the promise | kept by | state |
 |---|---|---|
-| A judgment of a person is bounded, recorded and appealable to a named human (Gate 1) | the appeals and appeal-permanence tests; floor 3's probe | OWED before the first feature that can judge a person: the judgment check is declared and waived today (no judging surface exists) |
+| A judgment of a person is bounded, recorded and appealable to a named human (Gate 1). Durable state attached to a person that lowers their access to help or the weight of their voice is a judgment; in doubt, it is one | the appeals and appeal-permanence tests; floor 3's probe; one line for the reviewer, triggered by state kept about a person | OWED before the first feature that can judge a person: the judgment check is declared and waived today (no judging surface exists) |
 | Every escalation of our power is paired with its restraint in the same change (Gate 2) | one line for the reviewer, triggered by a new send path, permission, data class or model | kept by attack; no machine can hold it |
 | Due process at any scale: notice, appeal, correction, no secret verdict (Gate 3) | the appeals, appeal-permanence and confession tests; the member's receipt test | kept |
 | Built to be left (Gate 4) | the proof-export, third-party-verifier and process-export tests | kept for the proof export; OWED before going live: the export-and-rebuild drill (waived today) |
 | Truth before action: what comes in is information, not truth (Gate 5) | the understand test (the oracle's typed-edge row); the pipeline, damper, corpus and verification tests | kept |
 | Targeted help, not mass action (Gate 6) | the send-policy, criteria and audience tests | kept; OWED: a test of the windowed, aggregate cap |
-| Refusal is real (Gate 7) | none | OWED before the first customer: no refusal log and no stop exist in code |
+| Refusal is real (Gate 7) | none | OWED before the first customer: no refusal log and no stop exist in code; until then the founder's own record (below this table) |
 | No silent suffering (floor 1) | the policy-floors test; the consent carve-out and member-surface tests | kept |
-| The reporter is shielded (floor 2) | the policy-floors test; the access-matrix and route-guard tests | kept |
+| The reporter is shielded: no configuration reaches it (floor 2) | the policy-floors test; the access-matrix and route-guard tests | kept |
 | No unbounded verdict; the human appeal cannot be removed (floor 3) | the policy-floors test; the appeal-permanence test; the schema's refusal probe | kept |
 | Stale silence escalates (floor 4) | the policy-floors test; the stale-clock test | kept |
 | No path from raw outside content to an action except through the typed layer | the understand test (the oracle's typed-edge row) | kept for the edge; OWED: a reach check over every route |
@@ -222,13 +210,19 @@ them, or it is OWED.
 | Proof without hostage data: content can be destroyed, proof stays | the intake, console and damper tests | kept; OWED before going live: the deletion drill |
 | What we could be forced to surrender stays small | one line for the reviewer, triggered by a new data store | kept by attack; no machine can hold it |
 | Person-data never trains a shared model silently | none | OWED: no test; no training path is known to exist |
-| The affected may see their own record | the journey, member-door and report-page tests | kept; OWED: redaction of other people's data in the record handed over |
-| Libration is not an emergency-number replacement, a dispatch or evidence system, a public feed, mass notification or surveillance | the goal's own lines; one line for the reviewer, triggered by a new surface | kept by attack; the scope is the founder's judgment |
+| The affected may see their own record, redacted of other people's data, honoured directly by us if the institution will not | the journey, member-door and report-page tests | kept for the member's own door; OWED: redaction of other people's data in the record handed over, and the direct road when an institution refuses (not established in code) |
+| Libration is not an emergency-number replacement, a dispatch or evidence system, a public feed, mass notification or surveillance: it senses conditions, never identity | the goal's own lines; one line for the reviewer, triggered by a new surface, sensor, feed or audience | kept by attack; OWED: a test that the schema holds no place for a person's location; the scope is the founder's judgment |
+| The gravest powers take two humans: a send beyond the caps, a structural edit of the decision graph, a bulk export of person-data, a capability grant | the send-policy test (the cap and the kill switch); the freeze tests (a named human) | kept for the cap and the freeze; OWED before the first real person (section 8): the second human, and tests for bulk export and for capability grants (no test names either today) |
 | Each product ruling of the founder | `PRODUCT_RULINGS.md` names, under each ruling, the tests that cite it | a ruling with no test is marked OWED there |
 
 Product knowledge a builder reads on demand: the Goal, the architecture and its decisions, the founder's
 ratified words and his product rulings. The entry file names which file to read for which part of the tree.
 None of it is loaded at a start.
+
+Three words of the Card, until the product has its own. "The Registry": the named human for every domain is the
+founder, until he names another in this file. "The refusal log": the founder writes each refusal (who or what
+was refused, the date, who decided) in his own record, and it is kept forever. A flag is raised on the issue or
+the pull request it concerns; the orchestrator answers it, or brings it to the founder, before that work merges.
 
 ## 8. Before the first real person
 
@@ -238,6 +232,11 @@ authorized to hold a real campus's reports or a real member's data, shadow use i
 this list (OWED: the deploy workflow checks it):
 - attack blocks every PRODUCT change before merge, by two reviewers, one of each lineage;
 - every OWED line of this file has its mechanism, or the founder's dated waiver;
+- each of these has its mechanism, or his dated waiver: two humans for the gravest powers (section 7) and for a
+  change to this law; a named outside human witness of the first production deployment, who is not the founder
+  and not under the company's keys; a surge drill and a degraded-mode drill (a channel, a model or a campus
+  system down: toward human review, never toward silence); paging on harm-risk (stale guidance, an
+  unacknowledged critical card, a notify anomaly, a collapse of model confidence);
 - every test marked as an expected failure (section 4) passes, or carries the founder's dated waiver;
 - real credentials exist only by the founder's hand, each with the act recorded when it is done;
 - the Vision's own conditions for that day (the second keeper's seat; the outside reader) are met;
@@ -255,4 +254,5 @@ this list (OWED: the deploy workflow checks it):
 - This file has one home, this repository. Nothing is embedded in it, sealed to it or copied from it.
 - Once a month, and after any change to a wall path, an agent of the other lineage attacks the walls'
   mechanisms and nothing else. Its findings are issues marked `wall`; the orchestrator puts the open ones at the
-  head of its lines on the weekly page.
+  head of its lines on the weekly page. OWED: nothing starts it but the orchestrator; until a schedule does, it
+  is a duty and not a mechanism.

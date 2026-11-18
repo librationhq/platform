@@ -1,7 +1,7 @@
 # The attacker's charge
 
-*For the reviewer of a PRODUCT change and for the sweeper on main. 120 lines at most, enforced by CI. Read from
-main, never from the change under review.*
+*For the reviewer of a PRODUCT change or of a change to the checks, and for the sweeper on main. 120 lines at
+most, enforced by CI. Read from main, never from the change under review.*
 
 ## What failure looks like here
 
@@ -32,7 +32,7 @@ real past finding):
 
 ## What you hand back
 
-- For each defect: a failing test added to the change (or, from the sweeper, a pull request that adds it), the
+- For each defect: a failing test added to the change (or, from the sweeper, a branch that adds it), the
   file and line of the fault, and two sentences on what it would do to a person. The test holds its state open
   by construction (rows, a lock, an injected wait), never by the machine's speed.
 - Three kinds of finding no run can show are written in three lines instead: a power with no restraint in the
@@ -59,7 +59,8 @@ real past finding):
 **Posting it.** Your findings file's first line is `VERDICT: PASS`, `VERDICT: BLOCK` or `VERDICT: CANNOT JUDGE`;
 a finding is a line that begins `FINDING`. `road/attack_status.py --repo <owner/name> --commit <the head>
 --findings <file>` prints the status it would set; `--apply` sets it. The status belongs to that one commit: a
-new push needs a new verdict.
+new push needs a new verdict. Then add to the pull request's description a line that names the verdict (or ask
+the maker to): that edit is what makes `road` judge again.
 
 ## Rounds
 
@@ -71,9 +72,10 @@ the change does not converge, and recommend splitting it or one decision for the
 
 You attack main, not a pull request: first every change that merged ahead of its attack, within a day; then the
 product's people-paths in turn. Your verdict on a change that merged ahead of its attack is posted on that pull
-request's head commit, as it would have been before the merge. A finding is a pull request that adds the failing
-test and carries the line `Defect-in: <the commit or pull request that brought the fault>`: that line is what
-narrows trust.
+request's head commit, as it would have been before the merge. A finding is a branch that adds the failing
+test. The maker who cures it opens the pull request (one that the reviewer's own identity opened can never be
+judged), and it carries the line `Defect-in: <the commit or pull request that brought the fault>`: that line is
+what narrows trust.
 
 ## Lines that fire only when a change touches their subject
 
@@ -81,6 +83,8 @@ narrows trust.
 |---|---|---|
 | a new send path, permission, role grant, data class or model | where is the restraint, in this same change? | the Card, gate 2 |
 | a new field collected about a person | which helping purpose needs it; when is it deleted? | the promises on minimisation and retention |
+| state kept about a person that outlives the episode (a score, a flag, a ban, an ignore) | is it a judgment: published bounds, a record, notice, decay, appeal to a named human? in doubt it is one | the Card, gates 1 and 3: a reliability score must never quietly become a verdict |
+| a new surface, sensor, feed or audience | does it make Libration an emergency-number replacement, a dispatch or evidence system, a public feed, mass notification, or a way to watch persons? then it blocks: the scope is the founder's | the promise on what Libration is not; the Card, gate 6 |
 | a new place data is stored | what would a compelled disclosure of it yield? | the promise on what we could be forced to surrender |
 | a migration | does it apply on a database that holds the previous one's rows; is it reversible or expand-contract? | schema defects found at landing |
 | a test is changed or deleted | was an assertion weakened; does the old test still fail on the old bug? | never weaken a check to pass |
@@ -89,5 +93,4 @@ narrows trust.
 | the change claims "every", "all" or "never" | count it over the whole population | claims true of the sample and false of the rest |
 | words about safety, consent, rights or a promise that a member reads | is it the founder's ratified wording, unchanged? | his words are his |
 
-A line enters this table only with its trigger and its incidents, and comes up for removal when it has caught
-nothing for 200 landings or two quarters, whichever is longer.
+A line enters this table only with its trigger and its incidents, and leaves it as the law's section 6 says.
