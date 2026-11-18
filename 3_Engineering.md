@@ -91,8 +91,9 @@ and by their own sentences.
 
 **The connectors.** A connector, a signed-in browser or a remote service acts wherever it is signed in: no
 account of the machine holds it. Walls 1 to 3 rest on its being off in each harness's own settings. OWED (the
-founder, in each harness): until a session of each harness lists its tools and none can send, pay, publish or
-act as a person, those clauses are sentences.
+founder, in each harness): until the whole of what a harness can reach has been read, with nothing called, and
+none of it can send, pay, publish or act as a person, those clauses are sentences; a part that could not be read
+stays OWED.
 
 **The settings.** Walls 1, 5, 6 and 9 rest on settings the founder makes on GitHub at enactment: code-owner
 review on; the checks `road` and `checks` required, from GitHub Actions only; squash merges only; the rules
@@ -112,7 +113,7 @@ manifest, no signing, no second record.
 | tier | what it is | what it needs to merge |
 |---|---|---|
 | FREE | prose, records, tools off the check path | the fast checks (minutes); the full suite too when a test names the file |
-| PRODUCT | product code, migrations, tests and what the tests load; the architecture and its decisions | the fast checks, the full suite, and attack (section 4) |
+| PRODUCT | product code, migrations, tests and everything else in a tests folder; the architecture and its decisions | the fast checks, the full suite, and attack (section 4) |
 | WALL | a path of section 2 | the founder's approval, which GitHub requires; with it, what the path map gives its kind (a check: the suite and attack; his words: the suite; the floors' probes: the suite and attack) |
 
 - **A change cannot alter the check that judges it.** The tier and the walls are decided by main's own copy of
@@ -222,7 +223,8 @@ None of it is loaded at a start.
 Three words of the Card, until the product has its own. "The Registry": the named human for every domain is the
 founder, until he names another in this file. "The refusal log": the founder writes each refusal (who or what
 was refused, the date, who decided) in his own record, and it is kept forever. A flag is raised on the issue or
-the pull request it concerns; the orchestrator answers it, or brings it to the founder, before that work merges.
+the pull request it concerns; the orchestrator answers it, or brings it to the founder, before that work merges;
+one that names the Card or a wall is the founder's.
 
 ## 8. Before the first real person
 

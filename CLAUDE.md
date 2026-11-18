@@ -31,7 +31,8 @@ and go on with everything else. The same when a check or a guard refuses you: sa
    whole suite on this machine: CI does.
 3. Open a pull request that says four things: what changed; why; how you verified it (the commands and what
    they returned); how to undo it. If you know a limit of your change, say it there: the reviewer weighs it; it
-   shields nothing.
+   shields nothing. Until your role's account has passed its checks, you do not push: the orchestrator pushes
+   your branch, after its scan.
 4. The checks decide the rest. They are read from main, and they compute the change's tier from its paths:
    prose, records and tools merge on the fast checks (with the full suite when a test names the file); product
    code, tests and the checks themselves also need the full suite and an attack by a reviewer who built none of

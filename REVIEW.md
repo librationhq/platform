@@ -59,8 +59,8 @@ real past finding):
 **Posting it.** Your findings file's first line is `VERDICT: PASS`, `VERDICT: BLOCK` or `VERDICT: CANNOT JUDGE`;
 a finding is a line that begins `FINDING`. `road/attack_status.py --repo <owner/name> --commit <the head>
 --findings <file>` prints the status it would set; `--apply` sets it. The status belongs to that one commit: a
-new push needs a new verdict. Then add to the pull request's description a line that names the verdict (or ask
-the maker to): that edit is what makes `road` judge again.
+new push needs a new verdict. Then add to the pull request's description a line that names the verdict: that
+edit is what makes `road` judge again. For a BLOCK do it yourself, at once; for a PASS the maker may.
 
 ## Rounds
 

@@ -35,7 +35,8 @@ a database container. Measure again on a new machine and replace these two numbe
   where there is one. A sweep that is a day overdue comes before new work.
 - **The weekly page:** `road/weekly.py` writes it from GitHub and exits 1 when a tripwire fired.
 - **The monthly attack on the walls** (the law, section 9): you start it; nothing else does. A flag on an issue
-  or a pull request is yours to answer before that work merges.
+  or a pull request is yours to answer before that work merges, or to bring to the founder: one that names the
+  Card or a wall is his.
 
 ## What reaches the founder
 
