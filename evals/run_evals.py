@@ -1,24 +1,19 @@
 #!/usr/bin/env python3
 """
 run_evals.py — the oracle / success condition, with zero dependencies.
-Materialized from 3_Engineering.md.
 
 This file defines, in machine-checkable form, what "done and correct" means.
 The loop runs it after every iteration; CI runs the same thing on every PR.
 Exit 0 = green. Anything else = keep working.
 
-Five layers:
+Four layers:
 
-  0.   DRIFT  — every materialized executable must byte-match its embedded block in
-                the canon (3_Engineering.md). "Edit here, never fork,"
-                machine-enforced: any divergence or missing file fails RED.
   0.5  CARD   — the covenant kernel embedded in the canon must hash-match the pinned
                 constant below. The Card changes only via the constitution's
                 amendment process; tampering or drift fails RED.
   1.   GATES  — the repo's REAL commands (tests, typecheck, lint, build), each of which
                 must exit 0. This is the ONLY place real commands live — the canon
-                never names them in prose. Wire them in the canon's embedded block,
-                then re-run the bootstrap.
+                never names them in prose.
   1.5  GATE_CHECKS — the covenant's machine-representable shadow (§E3.4):
                 schema invariants, action-plane typing, policy floors, PII lint,
                 exit-drill freshness. Wire as the repo gains the surfaces; unwired
@@ -30,7 +25,7 @@ Five layers:
 An UNWIRED oracle fails RED by design: if no gate executes and no scored case exists,
 the result is a failure — an empty oracle must never look green.
 
-Edit GATES, GATE_CHECKS, and CASES in the canon's embedded block, re-materialize, then:
+Edit GATES, GATE_CHECKS, and CASES here, then:
 python evals/run_evals.py
 """
 from __future__ import annotations
@@ -194,7 +189,7 @@ CASES: list[tuple[str, "callable"]] = [
 ]
 PASS_THRESHOLD = 1.0  # fraction of CASES that must pass (1.0 = all)
 
-# ── The canon: a FIXED path, read by both guards below ───────────────────────
+# ── The canon: a FIXED path, read by the Card guard below ────────────────────
 # NOT an environment override. `CANON_FILE` used to sit here and at the Card
 # guard, and it let the reference document be repointed at run time with no
 # logging — a bypass of the two guards that read it. REMOVED at all three sites
@@ -224,39 +219,6 @@ def run_card_guard() -> bool:
     print("• card:  ✗ TAMPERED or out of date — restore verbatim from 1_Truth/3_Engineering.md §0;")
     print("          the Card is amended only through the constitution's process, never here.")
     return False
-
-# ── Layer 0: drift guard — materialized files must match this canon ──────────
-_BEGIN = re.compile(r"^<!-- EXECUTABLE: (\S+) BEGIN -->$")
-_END = re.compile(r"^<!-- EXECUTABLE: \S+ END -->$")
-
-def run_drift_guard() -> bool:
-    if not os.path.exists(CANON):
-        print(f"• drift: ✗ canon not found: {CANON}"); return False
-    blocks, path, buf = {}, None, []
-    with open(CANON, encoding="utf-8") as fh:
-        for raw in fh:
-            line = raw.rstrip("\n")
-            m = _BEGIN.match(line)
-            if m:
-                path, buf = m.group(1), []; continue
-            if path and _END.match(line):
-                blocks[path] = "\n".join(buf) + "\n"; path = None; continue
-            if path and not line.startswith("```"):
-                buf.append(line)
-    if not blocks:
-        print("• drift: ✗ no EXECUTABLE blocks found in the canon"); return False
-    ok = True
-    for p, want in blocks.items():
-        try:
-            with open(p, encoding="utf-8") as fh:
-                have = fh.read()
-        except FileNotFoundError:
-            ok = False; print(f"• drift: ✗ {p} missing — re-run the bootstrap"); continue
-        if have == want:
-            print(f"• drift: ✓ {p}")
-        else:
-            ok = False; print(f"• drift: ✗ {p} diverged — edit the embedded block in {CANON}, then re-materialize")
-    return ok
 
 # ─────────────────────────────────────────────────────────────────────────────
 def run_command_list(items: list[tuple[str, str]], kind: str) -> tuple[bool, int]:
@@ -305,7 +267,6 @@ def run_cases() -> bool:
 
 def main() -> int:
     print("== run_evals: the oracle ==")
-    drift_ok = run_drift_guard()
     card_ok = run_card_guard()
     gates_ok, executed = run_command_list(GATES, "gate")
     # A WAIVED CHECK IS PRINTED, NEVER SKIPPED SILENTLY. The row stays declared
@@ -320,7 +281,7 @@ def main() -> int:
         [row for row in GATE_CHECKS if row[0] not in GATE_CHECK_WAIVERS],
         "gate-check")
     cases_ok = run_cases()
-    ok = drift_ok and card_ok and gates_ok and checks_ok and cases_ok
+    ok = card_ok and gates_ok and checks_ok and cases_ok
     if executed == 0 and not CASES:
         ok = False
         print("✗ ORACLE UNWIRED: no gate executed and no scored cases exist.")

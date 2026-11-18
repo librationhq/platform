@@ -1,9 +1,0 @@
-*Saved verbatim from the report of maker 9013 on F-1; nothing below this line is added or removed.*
-
-# Read-only audit: render capability response shape
-
-The new `ReportOut.render_token` field does not require edits to Python test modules beyond the seven assigned callback fixtures. I searched all Python test modules for report-route calls, whole JSON or key-set equality, schema expectations, and direct callback calls. Outside those seven, tests of admitted web intake read selected response fields rather than comparing the whole `ReportOut`. The whole-JSON comparisons found in `test_appeals.py` are fixed 422 refusals, not admitted report replies. `test_member_door.py` checks the receipt and page bytes, not the full intake JSON shape. `test_process_export.py` saves the entire initial POST response to a local `receipt.json` artifact, which will now include the render token, but its assertions read selected fields; no fixture change is required.
-
-Serialization path: `app.py` declares `render_token` nullable on `ReportOut`. `create_report` mints it for the admitted web report and returns it in that initial `POST /api/reports` reply, including a calm report. Its queued branch does not mint one. `_appeal` returns `ReportOut` without a token, so appealed and queued replies serialize a null field. `GET /r/{receipt}` renders HTML from stored status and does not return `ReportOut`; its contest POST also returns HTML and seals internally. SMS inbound has its own response model. A source search found no other `ReportOut` constructor or route issuing a non-null render token. OpenAPI exposes the field definition, not a capability value.
-
-Conclusion: the initial admitted web POST is the only anonymous/public response here that carries a non-null render capability. No later public read reissues it. This is source inspection only; integrated tests await gate clearance. No additional repository files were edited for this audit.

@@ -1,1 +1,0 @@
-prove-on-throwaway.sh: line 42: ANTHROPIC_API_KEY: export ANTHROPIC_API_KEY
