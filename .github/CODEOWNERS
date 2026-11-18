@@ -12,6 +12,7 @@
 **/.env*                                                       @librationhq/keepers
 **/.env*/                                                      @librationhq/keepers
 /.github/                                                      @librationhq/keepers
+/road/attack_identity.toml                                     @librationhq/keepers
 /road/                                                         @librationhq/keepers
 /REVIEW.md                                                     @librationhq/keepers
 /CODEOWNERS                                                    @librationhq/keepers
@@ -31,6 +32,8 @@
 /OPERATIONS.md                                                 @librationhq/keepers
 **/CLAUDE.md                                                   @librationhq/keepers
 **/AGENTS.md                                                   @librationhq/keepers
+**/CLAUDE.*.md                                                 @librationhq/keepers
+**/AGENTS.*.md                                                 @librationhq/keepers
 /.cursor/                                                      @librationhq/keepers
 /.devin/                                                       @librationhq/keepers
 /.windsurf/                                                    @librationhq/keepers
@@ -44,6 +47,9 @@
 /A45_NOTICE_TEMPLATES.md                                       @librationhq/keepers
 /design/console/DESIGN.md                                      @librationhq/keepers
 /design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html @librationhq/keepers
+/exchange/SEATED_SENTENCES_2026-09-24.md                       @librationhq/keepers
+/exchange/MERGED_FLOORS_PROPOSAL.md                            @librationhq/keepers
+/exchange/ACTIVATION_SHEET.md                                  @librationhq/keepers
 /packages/spine/tests/test_prompts.py                          @librationhq/keepers
 /packages/spine/tests/test_notice_templates.py                 @librationhq/keepers
 /packages/spine/tests/test_console_panel_sentences.py          @librationhq/keepers

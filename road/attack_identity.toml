@@ -8,5 +8,7 @@
 #                                              separation of maker and reviewer rests on the orchestrator.
 creator = ""
 # CLOSED as it lands: no status counts until the founder names the reviewer's identity above, or changes the
-# next line to true knowingly (then any agent's token can post the reviewer's verdict). This file is a wall path.
+# next line to true knowingly (then any agent's token can post the reviewer's verdict). This file is a wall path
+# with a rule of its own in road/path_map.toml: a change to it needs the founder and, alone of the check paths,
+# no attack (while it is closed nobody's attack counts, so its own change could not wait for one).
 unbound_allowed = false

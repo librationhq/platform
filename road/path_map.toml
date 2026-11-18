@@ -19,8 +19,12 @@ rules = [
   { glob = "**/.env*", class = "WALL-FOUNDER" },
   { glob = "**/.env*/**", class = "WALL-FOUNDER" },
 
-  # WALL-CHECKS: the checks themselves.
+  # WALL-CHECKS: the checks themselves. A change to them needs the suite, attack and the founder: attack before
+  # the merge, always (trust never moves this class).
   { glob = ".github/**", class = "WALL-CHECKS" },
+  # The ONE check path that is not attacked (the founder alone, class WALL-LAW): this file says whose attack
+  # counts, and while it is closed nobody's does, so a change to it cannot wait for an attack.
+  { glob = "road/attack_identity.toml", class = "WALL-LAW" },
   { glob = "road/**", class = "WALL-CHECKS" },
   { glob = "REVIEW.md", class = "WALL-CHECKS" },
   { glob = "CODEOWNERS", class = "WALL-CHECKS" },
@@ -42,8 +46,13 @@ rules = [
   { glob = "3_Engineering.md", class = "WALL-LAW" },
   { glob = "GOAL.md", class = "WALL-LAW" },        # the goal's digest: the founder's goal, not an agent's to reword
   { glob = "OPERATIONS.md", class = "WALL-LAW" },  # the orchestrator's page: it says what reaches the founder
+  # Not only the entry file: one harness reads `AGENTS.override.md` INSTEAD of `AGENTS.md`; the other loads
+  # `CLAUDE.local.md` after `CLAUDE.md`. A file that replaces or adds to the entry file is the entry file's wall:
+  # the name, a dot, anything, `.md`. (Not every name that begins so: a note named `claude-<x>.md` is no entry file.)
   { glob = "**/CLAUDE.md", class = "WALL-LAW" },
   { glob = "**/AGENTS.md", class = "WALL-LAW" },
+  { glob = "**/CLAUDE.*.md", class = "WALL-LAW" },
+  { glob = "**/AGENTS.*.md", class = "WALL-LAW" },
   { glob = ".cursor/**", class = "WALL-LAW" },
   { glob = ".devin/**", class = "WALL-LAW" },
   { glob = ".windsurf/**", class = "WALL-LAW" },
@@ -60,6 +69,12 @@ rules = [
   { glob = "A45_NOTICE_TEMPLATES.md", class = "WALL-WORDS" },
   { glob = "design/console/DESIGN.md", class = "WALL-WORDS" },
   { glob = "design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html", class = "WALL-WORDS" },
+  # Three texts of the founder's that tests or pins read from disk: the register of his seated member-facing
+  # sentences (two promise tests take it as their source of truth), the ratified floors of record
+  # (evals/check_pins.py pins it), and his own acts at activation (a test reads it).
+  { glob = "exchange/SEATED_SENTENCES_2026-09-24.md", class = "WALL-WORDS" },
+  { glob = "exchange/MERGED_FLOORS_PROPOSAL.md", class = "WALL-WORDS" },
+  { glob = "exchange/ACTIVATION_SHEET.md", class = "WALL-WORDS" },
   { glob = "packages/spine/tests/test_prompts.py", class = "WALL-WORDS" },
   { glob = "packages/spine/tests/test_notice_templates.py", class = "WALL-WORDS" },
   { glob = "packages/spine/tests/test_console_panel_sentences.py", class = "WALL-WORDS" },
@@ -152,6 +167,9 @@ rules = [
   { glob = "web/src/**/*.test.*", class = "TEST" },
 
   # PRODUCT: product code, migrations, the web app, the image, manifests and lock files.
+  # The architecture and its decisions, at the root, change like product code: the suite and attack.
+  { glob = "ARCHITECTURE.md", class = "PRODUCT" },
+  { glob = "DECISIONS.md", class = "PRODUCT" },
   { glob = "packages/**", class = "PRODUCT" },
   { glob = "db/**", class = "PRODUCT" },
   { glob = "web/**", class = "PRODUCT" },

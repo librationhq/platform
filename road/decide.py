@@ -122,8 +122,10 @@ def attack(needs_attack, after_merge, statuses, who, head, author=""):
         missing += f"; behind it a failure stands ({shown(stands.get('description'))})"
     return False, (f"the tier asks for an attack before the merge and the head commit has none that passed: {missing}. "
                    "What is missing: a reviewer who built none of this change attacks it, and "
-                   "`road/attack_status.py --apply` records PASS on this very commit; then re-run this job. "
-                   f"{bound}")
+                   "`road/attack_status.py --apply` records PASS on this very commit. Then add a line that names the "
+                   "verdict to the pull request's description: an edit of the description starts `road` again, and "
+                   "it judges again (closing and reopening the pull request does it too, at the price of a second "
+                   f"run of `checks`). {bound}")
 
 
 def tier_flags(repo, base, head, tree=None):

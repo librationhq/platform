@@ -21,11 +21,14 @@ WALLS = {
     "WALL-CHECKS": [".github/**", "road/**", "REVIEW.md", "CODEOWNERS", "docs/CODEOWNERS", "evals/run_evals.py",
                     "evals/check_pins.py", "evals/statespec_shards.py", "web/vitest.config.*", "**/.gitignore", ".claude/**",
                     "**/.claude/**", "**/.mcp.json", "**/.codex/**"],
-    "WALL-LAW": ["1_Vision.md", "3_Engineering.md", "GOAL.md", "OPERATIONS.md", "**/CLAUDE.md", "**/AGENTS.md", ".cursor/**", ".devin/**", ".windsurf/**",
-                 "session/harness", "session/harness/**"],
+    "WALL-LAW": ["1_Vision.md", "3_Engineering.md", "GOAL.md", "OPERATIONS.md", "**/CLAUDE.md", "**/AGENTS.md", "**/CLAUDE.*.md", "**/AGENTS.*.md", ".cursor/**", ".devin/**", ".windsurf/**",
+                 "session/harness", "session/harness/**",
+                 "road/attack_identity.toml"],  # the one check path that is not attacked: the founder alone
     "WALL-WORDS": ["PROMPTS_RATIFICATION.md", "PRODUCT_RULINGS.md", "A35_RATIFICATION.md", "A43_PANEL_SENTENCES.md", "A44_PANEL_SENTENCES_2.md",
                    "A45_NOTICE_TEMPLATES.md", "design/console/DESIGN.md",
-                   "design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html", T + "test_prompts.py",
+                   "design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html",
+                   "exchange/SEATED_SENTENCES_2026-09-24.md", "exchange/MERGED_FLOORS_PROPOSAL.md",
+                   "exchange/ACTIVATION_SHEET.md", T + "test_prompts.py",
                    T + "test_notice_templates.py", T + "test_console_panel_sentences.py", T + "test_console_lexicon.py"],
     "FLOOR-TEST": ["db/apply_harness.py"] + [T + n for n in ("test_appeal_permanence.py", "test_fictional_register.py",
                                                              "test_policy_floors.py", "test_schema_immutability.py")],
@@ -130,17 +133,17 @@ class OnePath(unittest.TestCase):
         ("sheets/any/thing.md", F, "WALL-FOUNDER"),
         ("evidence/x/THE_DOSSIER_2.md", F, "WALL-FOUNDER"),
         ("web/.env.local", F, "WALL-FOUNDER"),
-        (".github/workflows/ai-code-gates.yml", SF, "WALL-CHECKS"),
-        ("road/path_map.toml", SF, "WALL-CHECKS"),  # the map itself changed
-        ("road/tier.py", SF, "WALL-CHECKS"),
-        (".claude/settings.json", SF, "WALL-CHECKS"),
-        ("web/.claude/settings.local.json", SF, "WALL-CHECKS"),  # a session started in web/ would load it
-        (".mcp.json", SF, "WALL-CHECKS"),
-        ("packages/spine/.mcp.json", SF, "WALL-CHECKS"),
-        (".codex/config.toml", SF, "WALL-CHECKS"),
-        ("web/.codex/config.toml", SF, "WALL-CHECKS"),
+        (".github/workflows/ai-code-gates.yml", SAF, "WALL-CHECKS"),
+        ("road/path_map.toml", SAF, "WALL-CHECKS"),  # the map itself changed
+        ("road/tier.py", SAF, "WALL-CHECKS"),
+        (".claude/settings.json", SAF, "WALL-CHECKS"),
+        ("web/.claude/settings.local.json", SAF, "WALL-CHECKS"),  # a session started in web/ would load it
+        (".mcp.json", SAF, "WALL-CHECKS"),
+        ("packages/spine/.mcp.json", SAF, "WALL-CHECKS"),
+        (".codex/config.toml", SAF, "WALL-CHECKS"),
+        ("web/.codex/config.toml", SAF, "WALL-CHECKS"),
         ("docs/mcp.json", SA, "UNKNOWN"),  # a file that only looks like it: not a wall; unknown, so the full weight
-        ("evals/run_evals.py", SF, "WALL-CHECKS"),
+        ("evals/run_evals.py", SAF, "WALL-CHECKS"),
         ("3_Engineering.md", F, "WALL-LAW"),
         ("GOAL.md", F, "WALL-LAW"),
         ("OPERATIONS.md", F, "WALL-LAW"),
@@ -149,6 +152,42 @@ class OnePath(unittest.TestCase):
         ("PRODUCT_RULINGS.md", SF, "WALL-WORDS"),  # the founder's product rulings, word for word
         ("product_rulings.md", SF, "WALL-WORDS"),
         ("docs/PRODUCT_RULINGS.md", (), "PROSE"),
+        # a file that replaces or adds to the entry file is the entry file's wall: at the root, at depth, in any case
+        ("AGENTS.override.md", F, "WALL-LAW"),   # one harness reads it INSTEAD of AGENTS.md
+        ("CLAUDE.local.md", F, "WALL-LAW"),      # the other loads it after CLAUDE.md
+        ("packages/spine/AGENTS.override.md", F, "WALL-LAW"),
+        ("web/src/console/CLAUDE.local.md", F, "WALL-LAW"),
+        ("agents.override.md", F, "WALL-LAW"),
+        ("docs/Claude.Local.md", F, "WALL-LAW"),
+        ("AGENTS.md", F, "WALL-LAW"),
+        ("AGENTS.override.txt", SA, "UNKNOWN"),  # not a file a harness reads as its entry file: unknown, the full weight
+        ("docs/THE_AGENTS.md", NONE, "PROSE"),   # the name must BEGIN so,
+        ("evidence/identity/harness/research/claude-code-github.md", NONE, "PROSE"),  # and go on with a dot: a note
+        ("docs/agents-overview.md", NONE, "PROSE"),                                   # that begins with the word is no entry file
+        ("CLAUDE.local.txt", SA, "UNKNOWN"),
+        ("packages/spine/CLAUDE.anything.at.all.md", F, "WALL-LAW"),
+        # three texts of the founder's that tests or pins read from disk are his words, in any letter case
+        ("exchange/SEATED_SENTENCES_2026-09-24.md", SF, "WALL-WORDS"),
+        ("exchange/MERGED_FLOORS_PROPOSAL.md", SF, "WALL-WORDS"),
+        ("exchange/ACTIVATION_SHEET.md", SF, "WALL-WORDS"),
+        ("Exchange/seated_sentences_2026-09-24.md", SF, "WALL-WORDS"),
+        ("exchange/merged_floors_proposal.md", SF, "WALL-WORDS"),
+        ("EXCHANGE/Activation_Sheet.md", SF, "WALL-WORDS"),
+        ("exchange/SEATED_SENTENCES_2026-09-25.md", NONE, "PROSE"),  # that file, not its neighbours
+        # the architecture and its decisions, at the root, change like product code
+        ("ARCHITECTURE.md", SA, "PRODUCT"),
+        ("DECISIONS.md", SA, "PRODUCT"),
+        ("docs/ARCHITECTURE.md", NONE, "PROSE"),
+        ("specs/DECISIONS.md", NONE, "PROSE"),
+        # a change to the checks is attacked; the ONE check path that is not: it says whose attack counts
+        ("road/decide.py", SAF, "WALL-CHECKS"),
+        (".github/workflows/road.yml", SAF, "WALL-CHECKS"),
+        ("REVIEW.md", SAF, "WALL-CHECKS"),
+        (".github/CODEOWNERS", SAF, "WALL-CHECKS"),
+        ("road/attack_identity.toml", F, "WALL-LAW"),
+        ("Road/Attack_Identity.toml", F, "WALL-LAW"),
+        ("road/attack_identity.toml.bak", SAF, "WALL-CHECKS"),  # that file alone
+        ("road/x/attack_identity.toml", SAF, "WALL-CHECKS"),
         ("packages/spine/CLAUDE.md", F, "WALL-LAW"),
         ("session/harness/claude-code.md", F, "WALL-LAW"),  # the entry file sends an agent there at its start
         ("session/harness", F, "WALL-LAW"),  # ...and a file or a link named like that folder, in any letter case
@@ -171,12 +210,12 @@ class OnePath(unittest.TestCase):
         ("Exchange/Founder-Lane/a.md", F, "WALL-FOUNDER"),
         ("claude.md", F, "WALL-LAW"),
         ("./CLAUDE.md", F, "WALL-LAW"),
-        ("././.GitHub/workflows/x.yml", SF, "WALL-CHECKS"),
-        ("road//tier.py", SF, "WALL-CHECKS"),
+        ("././.GitHub/workflows/x.yml", SAF, "WALL-CHECKS"),
+        ("road//tier.py", SAF, "WALL-CHECKS"),
         ("sheets//a.md", F, "WALL-FOUNDER"),
         (T[:-1] + "//test_policy_floors.py", SAF, "FLOOR-TEST"),  # a doubled slash must not turn a probe into a plain test
         ("design//console//DESIGN.md", SF, "WALL-WORDS"),
-        ("web/../Road/tier.py", SF, "WALL-CHECKS"),
+        ("web/../Road/tier.py", SAF, "WALL-CHECKS"),
         (T + "TEST_policy_floors.py", SAF, "FLOOR-TEST"),
         # a control character in a name: never a light class, and still a wall under a wall
         ("evidence/a\nb.md", SA, "UNKNOWN"),
@@ -233,6 +272,31 @@ class OnePath(unittest.TestCase):
                 with self.subTest(path=path, status=status):
                     self.assertEqual(tier.classify(path, M)[0], klass)
                     self.assertEqual(needs_of([(status, path)]), needs)
+
+    def test_a_change_to_the_checks_is_attacked_whatever_trust_says(self):
+        widened = dict.fromkeys(tier.NEEDS, "AFTER")  # even told that every class is widened
+        for path in ("road/decide.py", ".github/workflows/road.yml", ".github/workflows/checks.yml", "REVIEW.md",
+                     "road/tier.py", "road/path_map.toml", "evals/run_evals.py", ".claude/settings.json"):
+            for states in (None, widened):
+                r = tier.compute([("M", path)], M, states)
+                self.assertEqual(r["needs"], {"suite": True, "attack": True, "founder": True, "attack_after_merge": False}, path)
+                self.assertEqual(r["reasons"]["attack"], [path])
+        self.assertNotIn("WALL-CHECKS", tier.LADDER_CLASSES)
+        # the one exempt check path, alone: the founder and no attack; with any other check path: the attack again
+        alone = tier.compute([("M", "road/attack_identity.toml")], M, widened)
+        self.assertEqual(alone["needs"], {"suite": False, "attack": False, "founder": True, "attack_after_merge": False})
+        self.assertEqual(alone["classes"], {"WALL-LAW": 1})
+        both = tier.compute([("M", "road/attack_identity.toml"), ("M", "road/decide.py")], M, widened)
+        self.assertEqual(both["needs"], {"suite": True, "attack": True, "founder": True, "attack_after_merge": False})
+
+    def test_the_cases_the_amendments_review_ran(self):
+        needs = lambda *paths: needs_of([("A", p) for p in paths])  # noqa: E731
+        self.assertEqual(needs("AGENTS.override.md", "CLAUDE.local.md"), F)   # was: PROSE 2, only the fast checks
+        self.assertEqual(needs("exchange/SEATED_SENTENCES_2026-09-24.md", "packages/spine/api/receipt_door.py"), SAF)  # was: no founder
+        self.assertEqual(needs("exchange/notes.md"), NONE)
+        self.assertEqual(needs("ARCHITECTURE.md"), SA)                        # was: PROSE
+        self.assertEqual(needs("DECISIONS.md"), SA)
+        self.assertEqual(needs("ARCHITECTURE.md", "DECISIONS.md", "docs/notes.md"), SA)  # and not the founder
 
     def test_a_new_test_file_needs_attack(self):
         """A brand-new, undecorated test module is not free of the reviewer: only trust lightens a test."""
@@ -347,7 +411,8 @@ class NamedByATest(unittest.TestCase):
     def test_table(self):
         named = "named by packages/spine/tests/"
         for path, tests, needs, reason in (
-                ("ARCHITECTURE.md", self.tests, S, named + "test_reads.py"),          # PROSE, named by its path
+                ("ARCHITECTURE.md", self.tests, SA, None),                            # PRODUCT at the root: by its class
+                ("docs/ARCHITECTURE.md", self.tests, S, named + "test_reads.py"),     # PROSE, named by its base name
                 ("docs/old/ARCHITECTURE.md", self.tests, S, named + "test_reads.py"),  # ...or by its base name
                 ("tools/seed.py", self.tests, S, named + "test_reads.py"),             # TOOL
                 ("exchange/SEATED_SENTENCES.md", self.tests, S, named + "deep/helper.py"),
@@ -355,7 +420,7 @@ class NamedByATest(unittest.TestCase):
                 ("fix_plan.md", self.tests, NONE, None),       # named by product code only: not by a test
                 ("CHANGELOG.md", self.tests, NONE, None),
                 ("evidence/x/notes.md", self.tests, NONE, None),
-                ("ARCHITECTURE.md", None, NONE, None),         # without --tree nothing changes
+                ("docs/ARCHITECTURE.md", None, NONE, None),    # without --tree nothing changes
                 ("evidence/x/notes.md", tier.UNREADABLE, S, "could not be scanned"),  # the scan cannot run: fail closed
                 ("tools/seed.py", tier.UNREADABLE, S, "could not be scanned"),
                 (T + "test_api.py", tier.UNREADABLE, SA, None),  # only the free classes are touched by --tree
@@ -369,7 +434,7 @@ class NamedByATest(unittest.TestCase):
 
     def test_the_command_line(self):
         with tempfile.NamedTemporaryFile("w", encoding="utf-8") as fh:
-            fh.write("M\tARCHITECTURE.md\n"); fh.flush()
+            fh.write("M\tdocs/ARCHITECTURE.md\n"); fh.flush()
             for extra, suite in (((), False), (("--tree", self.tree), True), (("--tree", self.tree + "/absent"), True)):
                 out = io.StringIO()
                 with contextlib.redirect_stdout(out):
@@ -533,7 +598,8 @@ class Trust(unittest.TestCase):
                 (prod + [("M", "db/apply_harness.py")], after, SAF),
                 (prod + probe, after, SAF),    # nor a floor probe
                 (probe, after, SAF),
-                ([("M", ".github/x.yml")] + prod, after, ("suite", "founder", "attack_after_merge")),
+                ([("M", ".github/x.yml")] + prod, after, SAF),  # a check path is attacked before the merge, always
+                ([("M", "PROMPTS_RATIFICATION.md")] + prod, after, ("suite", "founder", "attack_after_merge")),  # his words need no attack
                 ([("M", "tools/landing/gate.py")], after, S),   # needs no attack at all: nothing is owed
                 ([("M", "fix_plan.md")], after, NONE)):
             with self.subTest(changes=changes, states=states):
