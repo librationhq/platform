@@ -16,7 +16,7 @@ WHAT A RUN NEEDS (`plan`), from the event, the one mode line and the tier's flag
       attack, when the tier asks for it or says it is owed after the merge. The mode does not bear on it.
   checks.yml, where the change's code runs:
       a pull request      the fast checks; the suite when the tier asks for it AND the mode is NO-QUEUE
-      a merge group       the fast checks; the suite when the tier asks for it (the exact candidate, once)
+      a merge group       the fast checks; the suite when the tier asks for it (the exact candidate)
       a push to main      the fast checks, and the suite when the tier asks: in BOTH modes. A mode line set
                           without a queue must not leave the suite unrun; dropping the run on main is a later
                           change, made when the queue has been seen to run it.
