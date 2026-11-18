@@ -21,33 +21,39 @@ and go on with everything else. The same when a check or a guard refuses you: sa
 
 ## How a change reaches main
 
-1. Work on a branch in your own clone or worktree. Keep a change to one concern.
-2. Write the test that fails first, then the code. The primary proof is a test that drives the feature through
-   its public entry to something a stranger could verify; a test that cannot fail is not a test.
-   Check it yourself: `road/check-fast` (seconds to minutes: lint, types, the tests that need no database, the
-   scans). Run the tests of the part you changed. Do not run the whole suite on this machine: CI does.
+1. Work on a branch in your own clone: `road/clone-for-agents <folder>` makes one without the founder's paths
+   and prints the three lines that install the toolchain. Keep a change to one concern.
+2. For behaviour, write the test that fails first, then the code. The primary proof is a test that drives the
+   feature through its public entry to something a stranger could verify; a test that cannot fail is not a test.
+   Check it yourself: `road/check-fast` (minutes: the scans, the road's own tests, the Card and the pins, the
+   fictional-data test, the tests that need no database). Run the tests of the part you changed. Do not run the
+   whole suite on this machine: CI does.
 3. Open a pull request that says four things: what changed; why; how you verified it (the commands and what
-   they returned); how to undo it. If you know a limit of your change, declare it there: a declared limit is
-   decided once, an undeclared one is found later.
+   they returned); how to undo it. If you know a limit of your change, say it there: the reviewer weighs it; it
+   shields nothing.
 4. The checks decide the rest. They are read from main, and they compute the change's tier from its paths:
-   prose, records and tools merge on the fast checks; product code and tests also need the full suite and an
-   attack by a reviewer who built none of it; a wall path also needs the founder's approval.
-5. When the checks are green, merge (through the merge queue where the repository has one). Ask for CI's
-   answer; do not poll in a loop.
-6. A finding from the attacker arrives as a failing test. Make it pass. After three rounds, stop and split the
-   change or ask for one decision.
+   prose, records and tools merge on the fast checks (with the full suite when a test names the file); product
+   code and tests also need the full suite and an attack by a reviewer who built none of it; a wall path also
+   needs the founder's approval.
+5. When the checks are green, merge (through the merge queue where the repository has one). Ask for CI's answer
+   with your tool's own wait; never a busy loop.
+6. A finding from the attacker arrives as a failing test. Make it pass, or send it back once with your reason.
+   After three rounds, stop and split the change or ask for one decision.
 
 Fictional data only (`example.edu`, `555-01xx`). Never print a key. Write evidence, not assurances: the command
-and its output. A count a command can print is never typed into a file; a generated file is cured in its
-generator. Delete only what your own record shows you made.
+and its output. A count in a file that lands is generated, or names its source and its date; a generated file is
+cured in its generator. Delete only what your own record shows you made. You cannot push a workflow file:
+prepare the change, say so, and the founder pushes it. A test that fails without a cause you can name is never
+retried, slept past or skipped: find the cause, or remove the test in its own pull request and say why.
 
 ## When you need to know more (read on demand, never at a start)
 
 | if you touch | read |
 |---|---|
 | any product behaviour toward a person | `3_Engineering.md` section 7, then the tests it names |
+| a behaviour the founder has ruled on | `PRODUCT_RULINGS.md`: search it for the area before you change it |
 | a stage of the loop (intake, understand, route, notify, prove) | `ARCHITECTURE.md`, that stage's section |
-| words a member or the model will read | they are the founder's: `PROMPTS_RATIFICATION.md`, the notice templates |
+| words about safety, consent or privacy, rights or appeals, or anything promised | they are the founder's: `PROMPTS_RATIFICATION.md`, the notice templates. Routine labels, confirmations and errors inside approved behaviour are yours |
 | the database | `db/migrations/` (numbered, never edited once landed) |
 | the console | `web/` and `design/console/DESIGN.md` |
 | what we are building first, and the lines it will not cross | `GOAL.md` (the dated digest of the current goal) |
@@ -60,7 +66,8 @@ framed decision with your recommendation first. A flag raised in good faith is n
 
 ## Your tool
 
-- Claude Code reads `CLAUDE.md`; Codex reads `AGENTS.md`; they are the same text.
+- Claude Code reads `CLAUDE.md`; Codex reads `AGENTS.md`; they are the same text. A session started outside
+  this repository does not load either: read this file first.
 - Sub-agents: give each a brief that states the goal, the commit it starts from, and where its result goes (a
-  branch and a pull request, or a file). Name the model and effort on the spawn.
+  branch and a pull request, or a file), and tells it to read this file. Name the model and effort on the spawn.
 - Long commands: use your tool's own background runs; never end a process you did not start.
