@@ -75,6 +75,10 @@ rules = [
   { glob = "exchange/SEATED_SENTENCES_2026-09-24.md", class = "WALL-WORDS" },
   { glob = "exchange/MERGED_FLOORS_PROPOSAL.md", class = "WALL-WORDS" },
   { glob = "exchange/ACTIVATION_SHEET.md", class = "WALL-WORDS" },
+  # Two more of that kind: his one-sitting checklist on the way from the sandbox to a real phone (the same test
+  # reads it), and the ratified contracts of the build's start (no test names it).
+  { glob = "WIRE_GATE_CHECKLIST.md", class = "WALL-WORDS" },
+  { glob = "exchange/MERGED_DRAFTS_PROPOSAL.md", class = "WALL-WORDS" },
   { glob = "packages/spine/tests/test_prompts.py", class = "WALL-WORDS" },
   { glob = "packages/spine/tests/test_notice_templates.py", class = "WALL-WORDS" },
   { glob = "packages/spine/tests/test_console_panel_sentences.py", class = "WALL-WORDS" },
@@ -136,7 +140,9 @@ rules = [
   { glob = "packages/spine/tests/test_workorder.py", class = "FLOOR" },
   { glob = "web/src/ReportPage.test.tsx", class = "FLOOR" },
 
-  # INSTRUMENT: what exists to run, land and record the campaign, and its tests. The reform retires it.
+  # INSTRUMENT: what exists to run, land and record the campaign, and its tests. The reform retires it. A change
+  # at one of these names needs the suite and attack (twelve are names in the tests folder: a new module there
+  # runs in the process that runs the other tests); trust never moves this class.
   { glob = "tools/landing/**", class = "INSTRUMENT", retired = true },
   { glob = "scripts/land.sh", class = "INSTRUMENT", retired = true },
   { glob = "loop.sh", class = "INSTRUMENT", retired = true },
