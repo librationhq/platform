@@ -210,14 +210,22 @@ class GovernedFakeReceiptTest(unittest.TestCase):
         # the write lock before the accept is called and gives it up only
         # after the accept has answered. A slower machine makes the fake's
         # wait longer; it cannot change the answer.
+        import time
         before = self.rows()
         with closing(sqlite3.connect(self.path, isolation_level=None)) as holder:
             holder.execute("BEGIN IMMEDIATE")
+            started = time.monotonic()
             held = self.accept()
+            waited = time.monotonic() - started
             read_while_held = self.lookup()
             holder.execute("ROLLBACK")
         self.assertEqual((held.status, held.receipt, held.replay),
                          ("unavailable", None, False))
+        # The fake waited at the held lock before it gave up: its designed
+        # 100 ms at the least. A lower bound only: a slower machine lengthens
+        # the wait, and nothing here bounds it from above. This is what tells
+        # a fake that waits from one that gives up at once.
+        self.assertGreaterEqual(waited, 0.1)
         # The store itself was there and readable: only the lock was refused.
         self.assertEqual(read_while_held.status, "not_seen")
         self.assertEqual(self.rows(), before)
