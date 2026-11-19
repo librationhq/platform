@@ -1,0 +1,429 @@
+#!/usr/bin/env python3
+"""prog/weekly.py: the road, measured for one week from GitHub alone. One page, under 60 lines; exit 1 if a
+tripwire fired (2 if GitHub could not be read).
+
+    weekly.py                          the last whole week (Monday to Sunday, UTC)
+    weekly.py --end 2026-11-16         the week that ends before that day (00:00 UTC)
+    weekly.py --weeks 4 --out DIR      four weeks, oldest first; each page (and its table of landings) kept in DIR
+    weekly.py --data FILE              also keep what was read, cut down to the fields used (no person's login)
+    weekly.py --from FILE              compute from such a file: no call
+    weekly.py --self-test              the arithmetic and the tripwires on a small made-up week: no call
+
+WHAT IS READ (reads only; `gh api`): merged pull requests and their commits and reviews (a GraphQL query);
+workflow runs by creation date (REST list); the jobs and commit statuses of the runs' commits (GraphQL queries,
+40 commits a call). No call per pull request and none per run.
+
+DEFINITIONS
+  landing            a pull request merged into main inside the week (by its merge time)
+  hours              from the pull request's opening to its merge
+  commits after      commits of the pull request, as merged, dated after its opening (a commit that a force-push
+                     replaced is not seen)
+  runs               workflow runs on the landing's branch up to its merge, on its merge group, and on main at its
+                     merge commit
+  runner-minutes     the sum over those runs' jobs of (finished - started). GitHub bills each job rounded up; this
+                     is not rounded. Only the latest attempt of a re-run job is seen
+  reverted           a later merged pull request titled `Revert "..."` that names this one's number or title
+  needed him         the landing carries an approving review by a person (not an App). Before the reform agents
+                     acted under his own sign-in, so GitHub cannot show what needed him: the number reads 0
+  needed attack      a commit of the landing carries the commit status `attack`, or the `attack` job of the `road`
+                     workflow ran on its head (new road only)
+  attack verdicts    the landing's commits that carry an `attack` status (GitHub shows the newest per commit here)
+  attack overdue     a landing that needed attack whose landed head commit carries no `attack` status in state
+                     success one day after it merged: the attack owed after the merge is late, or the change
+                     merged while its verdict was still pending. Each landing is judged once, on the page of the
+                     week in which its day runs out. Whose status counts (road/attack_identity.toml) is NOT read:
+                     any creator's success counts here
+  red main           a run of a suite workflow on a push to main that ended failure, timed_out, cancelled or
+                     startup_failure, OR that was re-run (GitHub lists only the last attempt, so a run on main with
+                     an attempt above 1 was red once, even if it reads green now); "reverted" if a revert merged
+                     within the limit after it ended (for a re-run: at any time from its start to the limit after)
+  slowest job        per successful run of a suite workflow, its longest job; the page shows the median and the worst
+
+Standard library only; Python 3.9 or newer."""
+import argparse, datetime, hashlib, json, os, re, statistics, subprocess, sys
+
+# ---- THE TRIPWIRES (root's first values). A tripwire fires when its number is OVER its limit. ----
+TRIPWIRES = {
+    "attack_hours":   6,     # median hours from opened to merged, for a landing that needed attack
+    "attack_rounds":  2,     # median attack verdicts on a landing that needed attack
+    "red_main_min":   30,    # a red main must be reverted within this many minutes
+    "slowest_job":    10,    # minutes: the median, over the week's suite runs, of the run's slowest job
+    "wall_approvals": 3,     # approvals asked of the founder in the week
+    "attack_overdue": 0,     # landings that needed attack with no `attack` success on the landed head a day after
+}
+SUITE_WORKFLOWS = ("checks", "ai-code-gates")   # the new road's workflow that runs the suite, and today's
+ATTACK_DUE = datetime.timedelta(days=1)        # how long after its merge a landing may stand without its attack
+RED = ("failure", "timed_out", "cancelled", "startup_failure")   # how a run on main ends when main is red
+LEAD_DAYS = 14                                  # runs older than this before the first week are not read
+
+REPO = os.environ.get("ENACT_REPO", "librationhq/platform")
+HERE = os.path.dirname(os.path.abspath(__file__))
+CALLS = 0
+T = lambda s: datetime.datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc) if s else None
+
+
+def gh(args, what):
+    global CALLS
+    CALLS += 1
+    logs = os.path.join(os.path.dirname(HERE), "logs")
+    if os.path.isdir(logs):
+        with open(os.path.join(logs, "api-calls.log"), "a", encoding="utf-8") as fh:
+            fh.write(f"{datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\tweekly.py\t{what}\n")
+    done = subprocess.run(["gh", "api"] + args, capture_output=True, text=True)
+    if done.returncode != 0:
+        raise RuntimeError(f"GitHub could not be read ({what}): {done.stderr.strip()[:200]}")
+    return json.loads(done.stdout)
+
+
+def graphql(query, what):
+    if re.search(r"\bmutation\b", query):
+        raise RuntimeError("this program only reads")
+    out = gh(["graphql", "-f", "query=" + query], "GRAPHQL-QUERY\t" + what)
+    if out.get("errors") and not out.get("data"):
+        raise RuntimeError(f"GitHub refused the query ({what}): {json.dumps(out['errors'])[:200]}")
+    return out["data"]
+
+
+# ---------------------------------------------------------------- reading
+
+def key(title):
+    return hashlib.sha256(re.sub(r"\W+", " ", title or "").strip().lower().encode()).hexdigest()[:16]
+
+
+def fetch(start, end):
+    """Everything the pages need for [start, end), cut down to the fields used. No person's login is kept."""
+    owner, name = REPO.split("/")
+    prs, after = [], None
+    while True:
+        q = ('query{repository(owner:"%s",name:"%s"){pullRequests(first:50%s,states:MERGED,baseRefName:"main",'
+             'orderBy:{field:UPDATED_AT,direction:DESC}){pageInfo{hasNextPage endCursor} nodes{number title bodyText '
+             'createdAt mergedAt updatedAt headRefName headRefOid mergeCommit{oid} '
+             'commits(first:100){totalCount nodes{commit{oid committedDate}}} '
+             'reviews(first:40){nodes{state author{__typename ... on Bot{login}}}}}}}}'
+             % (owner, name, ', after:"%s"' % after if after else ""))
+        page = graphql(q, f"merged pull requests, page {len(prs) // 50 + 1}")["repository"]["pullRequests"]
+        for n in page["nodes"]:
+            m = re.match(r'Revert "(.*)"\s*$', n["title"] or "")
+            prs.append({
+                "number": n["number"], "created": n["createdAt"], "merged": n["mergedAt"], "branch": n["headRefName"],
+                "head": n["headRefOid"], "merge_commit": (n["mergeCommit"] or {}).get("oid"),
+                "title_key": key(n["title"]),             # a digest: titles are compared, never kept or printed
+                "reverts_title_key": key(m.group(1)) if m else None,
+                "reverts_numbers": [int(x) for x in re.findall(r"#(\d+)", n["bodyText"] or "")][:20] if m else [],
+                "commits": [(c["commit"]["oid"], c["commit"]["committedDate"]) for c in n["commits"]["nodes"]],
+                "commit_count": n["commits"]["totalCount"],
+                "reviews": [(r["state"], (r["author"] or {}).get("__typename"), (r["author"] or {}).get("login"))
+                            for r in n["reviews"]["nodes"]]})
+        last = page["nodes"][-1]["updatedAt"] if page["nodes"] else None
+        if not page["pageInfo"]["hasNextPage"] or not last or T(last) < start - ATTACK_DUE:
+            break
+        after = page["pageInfo"]["endCursor"]
+    landings = [p for p in prs if start - ATTACK_DUE <= T(p["merged"]) < end]   # with those whose day runs out in the span
+    lo = min([T(p["created"]) for p in landings] + [start])
+    lo = max(lo, start - datetime.timedelta(days=LEAD_DAYS)).date()
+    runs = []
+
+    def read_runs(a, b):
+        first = gh([f"repos/{REPO}/actions/runs?created={a}..{b}&per_page=100&page=1"], f"GET\truns created {a}..{b}, page 1")
+        if first["total_count"] > 1000 and a < b:    # GitHub lists at most 1,000 runs for one query: halve the span
+            mid = a + (b - a) // 2
+            read_runs(a, mid)
+            read_runs(mid + datetime.timedelta(days=1), b)
+            return
+        got, page = first["workflow_runs"], 1
+        while len(got) < min(first["total_count"], 1000):
+            page += 1
+            more = gh([f"repos/{REPO}/actions/runs?created={a}..{b}&per_page=100&page={page}"],
+                      f"GET\truns created {a}..{b}, page {page}")["workflow_runs"]
+            if not more:
+                break
+            got += more
+        runs.extend({"id": r["id"], "workflow": r["name"], "event": r["event"], "branch": r["head_branch"],
+                     "sha": r["head_sha"], "conclusion": r["conclusion"], "created": r["created_at"],
+                     "started": r.get("run_started_at") or r["created_at"], "updated": r["updated_at"],
+                     "attempt": r.get("run_attempt", 1)} for r in got)
+
+    read_runs(lo, end.date())
+    shas = sorted({r["sha"] for r in runs} | {p["head"] for p in landings})
+    commits = {}
+    frag = ("fragment C on Commit{oid checkSuites(first:30){totalCount nodes{workflowRun{url} "
+            "checkRuns(first:60){totalCount nodes{name startedAt completedAt conclusion}}}} "
+            "status{contexts{context state description creator{__typename ... on Bot{login}}}}}")
+    for i in range(0, len(shas), 40):
+        batch = shas[i:i + 40]
+        q = 'query{repository(owner:"%s",name:"%s"){%s}} %s' % (
+            owner, name, " ".join('c%d:object(oid:"%s"){...C}' % (k, s) for k, s in enumerate(batch)), frag)
+        data = graphql(q, f"jobs and statuses of commits {i + 1} to {i + len(batch)} of {len(shas)}")["repository"]
+        for k, s in enumerate(batch):
+            c = data.get(f"c{k}")
+            if not c:
+                continue
+            suites = {}
+            for su in c["checkSuites"]["nodes"]:
+                m = re.search(r"/actions/runs/(\d+)", (su["workflowRun"] or {}).get("url") or "")
+                if m:
+                    suites[m.group(1)] = [(j["name"], j["startedAt"], j["completedAt"], j["conclusion"])
+                                          for j in su["checkRuns"]["nodes"]]
+            commits[s] = {"jobs": suites, "suites": c["checkSuites"]["totalCount"],
+                          "statuses": [(x["context"], x["state"], x["description"], (x["creator"] or {}).get("__typename"),
+                                        (x["creator"] or {}).get("login")) for x in ((c["status"] or {}).get("contexts") or [])]}
+    return {"repo": REPO, "read_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "runs_from": str(lo), "prs": prs, "runs": runs, "commits": commits, "calls": CALLS}
+
+
+# ---------------------------------------------------------------- computing
+
+def minutes(a, b):
+    return max(0.0, (T(b) - T(a)).total_seconds() / 60) if a and b else 0.0
+
+
+def run_jobs(data, run):
+    """-> [(job name, minutes)] of one run, or None when its jobs could not be read."""
+    jobs = (data["commits"].get(run["sha"]) or {}).get("jobs", {}).get(str(run["id"]))
+    if jobs is None:
+        return None
+    return [(n, minutes(s, e)) for n, s, e, c in jobs if c != "SKIPPED" and s and e]
+
+
+def p90(xs):
+    xs = sorted(xs)
+    return xs[max(0, -(-len(xs) * 9 // 10) - 1)] if xs else None
+
+
+def med(xs):
+    return statistics.median(xs) if xs else None
+
+
+def week(data, start, end):
+    """-> (the page's lines, the table's rows, tripwires fired)"""
+    prs, runs = data["prs"], data["runs"]
+    landings = sorted((p for p in prs if start <= T(p["merged"]) < end), key=lambda p: p["merged"])
+    by_branch = {}
+    for p in sorted(prs, key=lambda p: p["merged"]):
+        by_branch.setdefault(p["branch"], []).append(p)
+    by_merge = {p["merge_commit"]: p for p in prs if p["merge_commit"]}
+    slack = datetime.timedelta(minutes=5)
+
+    def owner_of(r):
+        if r["event"] == "push" and r["branch"] == "main":
+            p = by_merge.get(r["sha"])
+            return p["number"] if p else None
+        m = re.match(r"gh-readonly-queue/main/pr-(\d+)-", r["branch"] or "")
+        if m:
+            return int(m.group(1))
+        for p in by_branch.get(r["branch"], []):       # the earliest landing of that branch that merged after the run
+            if T(r["created"]) <= T(p["merged"]) + slack:
+                return p["number"]
+        return None
+
+    unread, reruns = 0, 0
+    cost, owner = {}, {}
+    for r in runs:
+        jobs = run_jobs(data, r)
+        this_week = start <= T(r["created"]) < end
+        if jobs is None:
+            unread += this_week
+            jobs = [("(the run, by its own clock)", minutes(r["started"], r["updated"]))]
+        reruns += this_week and r["attempt"] > 1
+        cost[r["id"]], owner[r["id"]] = jobs, owner_of(r)
+    read_at = T(data["read_at"])
+
+    def attack_of(p):
+        """-> (needed attack, its commits that carry an `attack` status, the landed head has an `attack` success, head's jobs)"""
+        st = {}
+        for oid, _ in p["commits"] + [(p["head"], None)]:
+            for ctx, state, desc, typ, login in (data["commits"].get(oid) or {}).get("statuses", []):
+                if ctx == "attack":
+                    st[oid] = (state or "").upper()
+        head_jobs = [(r["workflow"], n) for r in runs if r["sha"] == p["head"] for n, _ in cost[r["id"]]]
+        return bool(st) or ("road", "attack") in head_jobs, st, st.get(p["head"]) == "SUCCESS", head_jobs
+
+    rows = []
+    for p in landings:
+        mine = [r for r in runs if owner[r["id"]] == p["number"]]
+        attack, st, attacked, head_jobs = attack_of(p)
+        later = [q for q in prs if T(q["merged"]) > T(p["merged"]) and q["reverts_title_key"] is not None
+                 and (p["number"] in q["reverts_numbers"] or q["reverts_title_key"] == p["title_key"])]
+        rows.append({
+            "number": p["number"], "merged": p["merged"], "hours": minutes(p["created"], p["merged"]) / 60,
+            "commits_after": sum(1 for _, d in p["commits"] if d and T(d) > T(p["created"])),
+            "runs": len(mine), "runner_min": sum(m for r in mine for _, m in cost[r["id"]]),
+            "suite": any(w == "checks" and n.startswith("suite ") for w, n in head_jobs),
+            "attack": attack, "verdicts": len(st),
+            "overdue": attack and not attacked and read_at >= T(p["merged"]) + ATTACK_DUE,
+            "founder": any(s == "APPROVED" and typ == "User" for s, typ, _ in p["reviews"]),
+            "reverted": bool(later),
+            "revert_minutes": min((minutes(p["merged"], q["merged"]) for q in later), default=None)})
+    in_week = [r for r in runs if start <= T(r["created"]) < end]
+    total_min = sum(m for r in in_week for _, m in cost[r["id"]])
+    stray_min = sum(m for r in in_week if owner[r["id"]] is None for _, m in cost[r["id"]])
+    n = len(rows)
+    num = lambda x, d=1: "n/a" if x is None else f"{x:,.{d}f}"
+    L = [f"THE ROAD, WEEK {start.date()} to {(end - datetime.timedelta(days=1)).date()} (Monday to Sunday, UTC)   {data['repo']}",
+         f"from GitHub alone, read {data['read_at']}; definitions: prog/weekly.py, first lines", "",
+         f"landings (pull requests merged into main)      {n}",
+         f"hours from opened to merged                    median {num(med([r['hours'] for r in rows]))}   p90 {num(p90([r['hours'] for r in rows]))}",
+         f"commits after opening, per landing             median {num(med([r['commits_after'] for r in rows]), 0)}   most {num(max([r['commits_after'] for r in rows], default=None), 0)}",
+         f"workflow runs on the landings                  {sum(r['runs'] for r in rows)}   ({num(sum(r['runs'] for r in rows) / n if n else None)} a landing)",
+         f"runner-minutes on the landings                 {num(sum(r['runner_min'] for r in rows), 0)}   ({num(sum(r['runner_min'] for r in rows) / n if n else None, 0)} a landing; median {num(med([r['runner_min'] for r in rows]), 0)})",
+         f"runner-minutes of every run started this week  {num(total_min, 0)}   ({num(stray_min, 0)} on no landing of main; {len(in_week)} runs)",
+         f"reverted later                                 {sum(r['reverted'] for r in rows)}",
+         f"needed him (a person's approving review)       {sum(r['founder'] for r in rows)}",
+         f"needed attack (the new road's statuses)        {sum(r['attack'] for r in rows)}" + ("" if any(r["attack"] for r in rows) else "   (no landing carried them)"),
+         "", "BY WORKFLOW (runs started this week)        runs  runner-min  run's own clock, median min  slowest job, median min"]
+    names = sorted({r["workflow"] for r in in_week}, key=lambda w: -sum(m for r in in_week if r["workflow"] == w for _, m in cost[r["id"]]))
+    for w in names[:6]:
+        rs = [r for r in in_week if r["workflow"] == w]
+        good = [r for r in rs if r["conclusion"] == "success"]
+        L.append(f"  {w[:40]:<40} {len(rs):>5}  {sum(m for r in rs for _, m in cost[r['id']]):>10,.0f}  {num(med([minutes(r['started'], r['updated']) for r in good])):>27}  {num(med([max([m for _, m in cost[r['id']]], default=0) for r in good])):>23}")
+    if len(names) > 6:
+        L.append(f"  and {len(names) - 6} more workflow(s)")
+    # the tripwires
+    att = [r for r in rows if r["attack"]]
+    suite_runs = [r for r in in_week if r["workflow"] in SUITE_WORKFLOWS and r["conclusion"] == "success"]
+    slow = [max([m for _, m in cost[r["id"]]], default=0) for r in suite_runs]
+    reds = [r for r in in_week if r["workflow"] in SUITE_WORKFLOWS and r["event"] == "push" and r["branch"] == "main"
+            and (r["conclusion"] in RED or r["attempt"] > 1)]
+    late = 0
+    for r in reds:
+        since = T(r["created"]) if r["attempt"] > 1 else T(r["updated"])   # a re-run's red moment is not listed
+        fix = [q for q in prs if q["reverts_title_key"] is not None and since <= T(q["merged"]) <= T(r["updated"]) + datetime.timedelta(minutes=TRIPWIRES["red_main_min"])]
+        late += not fix
+    due = [p for p in prs if start <= T(p["merged"]) + ATTACK_DUE < end and attack_of(p)[0]]   # their day ran out this week
+    overdue = sorted(p["number"] for p in due if not attack_of(p)[2])
+    wires = [
+        ("hours to merge where attack was needed, median", med([r["hours"] for r in att]), TRIPWIRES["attack_hours"], "no landing needed attack"),
+        ("attack verdicts on such a landing, median", med([r["verdicts"] for r in att]), TRIPWIRES["attack_rounds"], "no landing needed attack"),
+        (f"red mains not reverted within {TRIPWIRES['red_main_min']} minutes ({len(reds)} red, {sum(r['attempt'] > 1 for r in reds)} of them re-run)", late, 0, None),
+        (f"the suite's slowest job, minutes, median of {len(slow)} runs (worst {num(max(slow, default=None))})", med(slow), TRIPWIRES["slowest_job"], "no successful suite run"),
+        ("approvals asked of him this week", sum(r["founder"] for r in rows), TRIPWIRES["wall_approvals"], None),
+        (f"needed attack, and no `attack` success on the landed head a day after the merge{''.join(' #%d' % n for n in overdue[:12])}",
+         len(overdue) if due else None, TRIPWIRES["attack_overdue"], "no landing whose day ran out this week needed attack"),
+    ]
+    fired = 0
+    L += ["", "TRIPWIRES (fires when over its limit)"]
+    for i, (what, value, limit, empty) in enumerate(wires, 1):
+        state = f"not evaluated: {empty}" if value is None else ("FIRED" if value > limit else "quiet")
+        fired += state == "FIRED"
+        L.append(f"  {i}. {what}: {num(value, 2) if isinstance(value, float) else value if value is not None else '-'} (limit {limit}): {state}")
+    L += ["", f"THE COSTLIEST LANDINGS ({min(n, 12)} of {n})   pull request  hours  commits after  runs  runner-min  marks"]
+    for r in sorted(rows, key=lambda r: -r["runner_min"])[:12]:
+        marks = "".join(k for k, f in (("S", "suite"), ("A", "attack"), ("F", "founder"), ("N", "overdue"), ("R", "reverted")) if r[f]) or "-"
+        L.append(f"  #{r['number']:<6} {r['hours']:>8.1f} {r['commits_after']:>6} {r['runs']:>6} {r['runner_min']:>9.0f}   {marks}")
+    L += ["  marks: S the new suite ran, A needed attack, F needed him, N no attack success a day after the merge, R reverted later",
+          f"notes: of this week's runs, {unread} whose jobs GitHub did not show are counted by the run's own clock and {reruns} "
+          f"were re-run (only the last attempt's jobs are counted); runs before {data['runs_from']} are not read"]
+    assert len(L) < 60, len(L)
+    return L, rows, fired
+
+
+# ---------------------------------------------------------------- the self-test (made-up data, no call)
+
+def self_test():
+    z = lambda d, h=0, m=0: f"2026-01-{d:02d}T{h:02d}:{m:02d}:00Z"
+    pr = lambda n, c, m, **k: {"number": n, "created": c, "merged": m, "branch": f"b{n}", "head": f"h{n}", "merge_commit": f"m{n}",
+                              "title_key": f"change {n}", "reverts_title_key": None, "reverts_numbers": [],
+                              "commits": [(f"h{n}", c)], "commit_count": 1, "reviews": [], **k}
+    run = lambda i, w, e, b, s, c, t, concl="success", attempt=1: {"id": i, "workflow": w, "event": e, "branch": b, "sha": s, "conclusion": concl,
+                                                                  "created": c, "started": c, "updated": t, "attempt": attempt}
+    data = {"repo": "made/up", "read_at": z(20), "runs_from": "2026-01-01", "calls": 0,
+            "prs": [pr(1, z(5, 0), z(5, 2)),
+                    pr(2, z(6, 0), z(6, 10), commits=[("h2a", z(5, 23)), ("h2", z(6, 5))], reviews=[("APPROVED", "User", None), ("APPROVED", "Bot", "x[bot]")]),
+                    pr(3, z(7, 0), z(7, 8)),
+                    pr(4, z(7, 9), z(7, 9, 20), title_key="revert change 3", reverts_title_key="change 3", reverts_numbers=[3]),
+                    pr(5, z(7, 17), z(8, 1)),      # merged while its verdict was pending
+                    pr(6, z(7, 18), z(8, 3)),      # attack owed after the merge, never done
+                    pr(7, z(4, 11), z(4, 12)),     # merged the day before this week, pending: its day runs out IN this week
+                    pr(8, z(11, 5), z(11, 15))],   # pending too, but its day runs out NEXT week: not on this page's row
+            "runs": [run(10, "checks", "pull_request", "b1", "h1", z(5, 0), z(5, 0, 30)),
+                     run(11, "checks", "push", "main", "m1", z(5, 2), z(5, 2, 12), "failure"),
+                     run(20, "checks", "pull_request", "b2", "h2", z(6, 5), z(6, 5, 30)),
+                     run(21, "road", "pull_request_target", "b2", "h2", z(6, 5), z(6, 5, 2)),
+                     run(22, "checks", "push", "main", "m2", z(6, 10), z(6, 10, 40), "success", 2),      # red, then re-run to green
+                     run(41, "checks", "push", "main", "m4", z(7, 9, 20), z(7, 9, 50), "timed_out"),
+                     run(60, "road", "pull_request_target", "b6", "h6", z(7, 18), z(7, 18, 1)),
+                     run(30, "checks", "pull_request", "b3", "h3", z(7, 0), z(7, 0, 30)),
+                     run(31, "checks", "push", "main", "m3", z(7, 8), z(7, 9), "failure"),
+                     run(99, "other", "push", "stray", "s", z(8), z(8, 0, 7))],
+            "commits": {"h1": {"jobs": {"10": [("suite 1 of 8", z(5, 0), z(5, 0, 12), "SUCCESS"), ("fast", z(5, 0), z(5, 0, 3), "SUCCESS")]}, "statuses": []},
+                        "m1": {"jobs": {"11": [("suite 1 of 8", z(5, 2), z(5, 2, 12), "FAILURE")]}, "statuses": []},
+                        "h2": {"jobs": {"20": [("suite 1 of 8", z(6, 5), z(6, 5, 11), "SUCCESS"), ("skipped one", None, None, "SKIPPED")],
+                                        "21": [("attack", z(6, 5), z(6, 5, 1), "SUCCESS")]},
+                               "statuses": [("attack", "SUCCESS", "attacked: no blocking finding", "Bot", "x[bot]")]},   # attacked in time
+                        "h5": {"jobs": {}, "statuses": [("attack", "PENDING", "cannot judge: the suite would not start", "Bot", "x[bot]")]},
+                        "h6": {"jobs": {"60": [("attack", z(7, 18), z(7, 18, 1), "SUCCESS")]}, "statuses": []},
+                        "h7": {"jobs": {}, "statuses": [("attack", "PENDING", "cannot judge", "Bot", "x[bot]")]},
+                        "h8": {"jobs": {}, "statuses": [("attack", "PENDING", "cannot judge", "Bot", "x[bot]")]},
+                        "h2a": {"jobs": {}, "statuses": [("attack", "FAILURE", "2 findings", "Bot", "x[bot]")]},
+                        "m2": {"jobs": {"22": [("suite 1 of 8", z(6, 10), z(6, 10, 13), "SUCCESS")]}, "statuses": []},
+                        "m4": {"jobs": {"41": [("suite 1 of 8", z(7, 9, 20), z(7, 9, 50), "TIMED_OUT")]}, "statuses": []},
+                        "h3": {"jobs": {"30": [("suite 1 of 8", z(7, 0), z(7, 0, 4), "SUCCESS")]}, "statuses": []},
+                        "m3": {"jobs": {"31": [("suite 1 of 8", z(7, 8), z(7, 9), "FAILURE")]}, "statuses": []}}}
+    lines, rows, fired = week(data, T(z(5)), T(z(12)))
+    by = {r["number"]: r for r in rows}
+    ok = [sorted(by) == [1, 2, 3, 4, 5, 6, 8], by[1]["hours"] == 2 and by[2]["hours"] == 10, by[1]["runs"] == 2 and by[1]["runner_min"] == 27,
+          by[2]["commits_after"] == 1 and by[2]["founder"] and by[2]["attack"] and by[2]["verdicts"] == 2 and not by[2]["overdue"],
+          # tripwire 6: #5 (merged pending), #6 (owed after the merge, not done) and #7 (carried in from the day before)
+          # fire it; #2 was attacked in time and does not; #8's day runs out next week, so it is not on this row
+          any("a day after the merge #5 #6 #7: 3 (limit 0): FIRED" in l for l in lines),
+          by[5]["overdue"] and by[6]["overdue"] and by[6]["attack"] and by[6]["verdicts"] == 0 and by[8]["overdue"] and not by[1]["attack"],
+          by[2]["runner_min"] == 25 and by[2]["runs"] == 3, by[3]["reverted"] and not by[1]["reverted"], by[3]["runs"] == 2 and by[3]["runner_min"] == 64,
+          by[4]["runs"] == 1 and by[4]["runner_min"] == 30,
+          # four red mains: m1 failed, not reverted; m2 re-run to green, no revert; m3 failed, reverted 20 minutes
+          # later; m4 timed out, not reverted. Three count against the tripwire.
+          any("(4 red, 1 of them re-run): 3 (limit 0): FIRED" in l for l in lines),
+          any("7 on no landing" in l for l in lines),
+          # fired: attack hours (10, 8, 9, 10 -> 9.5) > 6; red mains; the slowest job's median (4, 11, 12, 13 -> 11.5)
+          # > 10; three landings without their attack. Quiet: verdicts (2, 1, 0, 1 -> 1), approvals 1.
+          fired == 4, sum("FIRED" in l for l in lines) == 4, len(lines) < 60]
+    print("\n".join(lines))
+    print("\nself-test: " + ("OK" if all(ok) else f"FAILED {[i for i, x in enumerate(ok) if not x]}"))
+    return 0 if all(ok) else 1
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--end"); ap.add_argument("--days", type=int, default=7); ap.add_argument("--weeks", type=int, default=1)
+    ap.add_argument("--out"); ap.add_argument("--data"); ap.add_argument("--from", dest="source")
+    ap.add_argument("--self-test", action="store_true")
+    a = ap.parse_args(argv)
+    if a.self_test:
+        return self_test()
+    utc = datetime.timezone.utc
+    if a.end:
+        end = datetime.datetime.strptime(a.end, "%Y-%m-%d").replace(tzinfo=utc)
+    else:
+        today = datetime.datetime.now(utc).replace(hour=0, minute=0, second=0, microsecond=0)
+        end = today - datetime.timedelta(days=today.weekday())     # the last Monday, 00:00 UTC
+    span = datetime.timedelta(days=a.days)
+    try:
+        if a.source:
+            with open(a.source, encoding="utf-8") as fh:
+                data = json.load(fh)
+        else:
+            data = fetch(end - a.weeks * span, end)
+            if a.data:
+                with open(a.data, "w", encoding="utf-8") as fh:
+                    json.dump(data, fh, indent=0, sort_keys=True)
+    except RuntimeError as e:
+        print(f"weekly.py: {e}", file=sys.stderr)
+        return 2
+    any_fired = 0
+    for i in range(a.weeks - 1, -1, -1):
+        start, stop = end - (i + 1) * span, end - i * span
+        lines, rows, fired = week(data, start, stop)
+        lines.append(f"({data['calls']} calls to GitHub for the whole reading)")
+        any_fired += fired
+        print("\n".join(lines) + "\n")
+        if a.out:
+            os.makedirs(a.out, exist_ok=True)
+            with open(os.path.join(a.out, f"weekly-{start.date()}.txt"), "w", encoding="utf-8") as fh:
+                fh.write("\n".join(lines) + "\n")
+            with open(os.path.join(a.out, f"weekly-{start.date()}.tsv"), "w", encoding="utf-8") as fh:
+                keys = list(rows[0]) if rows else []
+                fh.write("\t".join(keys) + "\n" + "".join("\t".join(str(r[k]) for k in keys) + "\n" for r in rows))
+    return 1 if any_fired else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+"""road/decide.py: the decisions of the two required workflows, outside the YAML so that they can be run and
+tabled without GitHub. The workflows call these three verbs and decide nothing themselves.
+
+    decide.py plan --event E [--mode QUEUE|NO-QUEUE] --base COMMIT --head COMMIT [--repo DIR] [--tree DIR]
+        runs road/tier.py (beside this file) on the change in DIR and says which jobs this run needs.
+        Trust is read at COMMIT, the base as given (main's tip), never at the point the change was cut from.
+        --tree: a checkout whose tests are read, so that a prose or tool file a test names gets the suite.
+    decide.py attack --attack true|false --after true|false --statuses FILE --head <40 hex> --author LOGIN
+        road.yml's `attack` job: FILE is GitHub's list of the head commit's statuses; LOGIN opened the pull request
+    decide.py verdict --jobs a,b,c
+        a result job (`road`, `checks`): reads the named jobs' results from $NEEDS (JSON)
+
+WHAT A RUN NEEDS (`plan`), from the event, the one mode line and the tier's flags:
+  road.yml, a pull request to main (pull_request_target; no code of the change runs):
+      attack, when the tier asks for it or says it is owed after the merge. The mode does not bear on it.
+  checks.yml, where the change's code runs:
+      a pull request      the fast checks; the suite when the tier asks for it AND the mode is NO-QUEUE
+      a merge group       the fast checks; the suite when the tier asks for it (the exact candidate)
+      a push to main      the fast checks, and the suite when the tier asks: in BOTH modes. A mode line set
+                          without a queue must not leave the suite unrun; dropping the run on main is a later
+                          change, made when the queue has been seen to run it.
+  `fixed` (the checks run once beside the suite's jobs) goes with the suite.
+When the tier cannot be computed the change carries the full weight: suite, attack and founder.
+
+THE VERDICT of a result job: it passes when the tier job succeeded and every NEEDED job's result is `success`.
+A job that was not needed counts as passed, whatever GitHub calls it. `founder` is not a job: GitHub asks for
+the founder through the code-owner file; the flag is shown in the summary.
+
+THE ATTACK: the status that decides is the newest `attack` status on the head commit itself that counts
+(road/attack_status.py: `counting`); it must be `success`. Nothing else passes: a pending one (a reviewer that
+could not judge) never does, and a failure stands until a later success on the same commit.
+road/attack_identity.toml says whose status counts: the named creator's, unless that creator is the pull
+request's own author (then nobody's); with none named, nobody's (the default), or anybody's where the file
+allows the unbound mode.
+
+WHAT IS PRINTED: every text an author chose (a file name, a status's words) goes through road/scan.py's `shown`.
+Standard library only; runs on Python 3.12."""
+import argparse, json, os, re, subprocess, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import attack_status  # noqa: E402  (the status's name, whose counts, and which is the newest)
+from scan import shown  # noqa: E402  (how an author-chosen text is printed)
+
+FLAGS = ("suite", "attack", "founder", "attack_after_merge")
+FULL = {"suite": True, "attack": True, "founder": True, "attack_after_merge": False}
+MODES = ("QUEUE", "NO-QUEUE")
+JOBS = ("fast", "suite", "fixed", "attack")
+UNBOUND = ("the attack status is not bound to an identity: the separation of maker and reviewer rests on the "
+           "orchestrator")
+UNNAMED = ("no reviewer identity is named: the founder names one in road/attack_identity.toml, or allows the "
+           "unbound mode there")
+OWN = ("the named reviewer is the author of this pull request: no status counts, because a reviewer attacks only "
+       "what it did not build")
+
+
+def plan(event, mode, flags):
+    """-> {job: needed} for JOBS."""
+    if event == "pull_request_target":
+        need = (False, False, flags["attack"] or flags["attack_after_merge"])
+    elif mode not in MODES:
+        raise ValueError(f"the mode line must be one of {MODES}, found {mode!r}")
+    elif event == "pull_request":
+        need = (True, flags["suite"] and mode == "NO-QUEUE", False)
+    elif event == "merge_group":
+        need = (True, flags["suite"], False)
+    elif event == "push":  # in QUEUE mode too: see the header
+        need = (True, flags["suite"], False)
+    else:
+        raise ValueError(f"no plan for the event {event!r}")
+    fast, suite, attack = (bool(x) for x in need)
+    return {"fast": fast, "suite": suite, "fixed": suite, "attack": attack}
+
+
+def verdict(tier_result, needed, results):
+    """needed: {job: bool} for the jobs this result job answers for; results: {job: GitHub's word}.
+    -> (passes, lines)"""
+    if tier_result != "success":
+        return False, [f"tier: {tier_result}: without the tier no job can be called unneeded: this fails"]
+    ok, lines = True, []
+    for j in needed:
+        if needed[j]:
+            good = results.get(j) == "success"
+            ok = ok and good
+            lines.append(f"{j}: needed: {results.get(j)}" + ("" if good else "   <- this fails"))
+        else:
+            lines.append(f"{j}: not needed for this change ({results.get(j)}): counts as passed")
+    return ok, lines
+
+
+def attack(needs_attack, after_merge, statuses, who, head, author=""):
+    """-> (passes, words). statuses: GitHub's list for the commit `head`, newest first; who: (creator,
+    unbound_allowed) as road/attack_status.py's `identity()` gives it; author: the login that opened the pull
+    request. Every word of a status is printed through `shown`."""
+    creator, unbound_allowed = who
+    author = author.strip()  # blanks only: not given
+    bound = (f"Only a status created by `{shown(creator)}` counts (road/attack_identity.toml)." if creator
+             else f"Note: {UNBOUND}." if unbound_allowed else f"Note: {UNNAMED}.")
+    if not needs_attack:
+        if after_merge:
+            return True, ("every path that needs attack is in a class trust has widened: this change may merge "
+                          "without the reviewer and an attack is OWED AFTER THE MERGE. Nothing is stored: the sweep "
+                          "of main finds what is owed by running road/tier.py over merged changes and looking for "
+                          f"the `{attack_status.CONTEXT}` status. {bound}")
+        return True, "the tier asks for no attack"
+    if not creator and not unbound_allowed:
+        return False, f"the tier asks for an attack before the merge and no status can count: {UNNAMED}."
+    if creator and (not author or creator.casefold() == author.casefold()):  # GitHub compares logins without case
+        return False, ("the tier asks for an attack before the merge and no status can count: "
+                       + (f"{OWN} (`{shown(creator)}`)." if author else
+                          "the pull request's author was not given, so the named reviewer cannot be told from it."))
+    counted = attack_status.counting(statuses, who, head)
+    s = counted[0] if counted else None
+    if s and s.get("state") == "success":
+        return True, (f"the head commit's newest `{attack_status.CONTEXT}` status that counts is success "
+                      f"({shown(s.get('description'))}). {bound}")
+    missing = (f"its newest `{attack_status.CONTEXT}` status that counts is {shown(s.get('state'))} "
+               f"({shown(s.get('description'))})" if s else f"it carries no `{attack_status.CONTEXT}` status that counts")
+    stands = next((x for x in counted[1:] if s.get("state") == "pending" and x.get("state") in ("failure", "error")), None)
+    if stands:
+        missing += f"; behind it a failure stands ({shown(stands.get('description'))})"
+    return False, (f"the tier asks for an attack before the merge and the head commit has none that passed: {missing}. "
+                   "What is missing: a reviewer who built none of this change attacks it, and "
+                   "`road/attack_status.py --apply` records PASS on this very commit. Then add a line that names the "
+                   "verdict to the pull request's description: an edit of the description starts `road` again, and "
+                   "it judges again (closing and reopening the pull request does it too, at the price of a second "
+                   f"run of `checks`). {bound}")
+
+
+def tier_flags(repo, base, head, tree=None):
+    """Run road/tier.py on the change from the merge base of base and head to head: two commits' trees are
+    compared, nothing is checked out. Trust is read at `base` itself (the caller names main's tip), not at the
+    merge base: a change cut from an old commit must not carry that old commit's trust. tree: a checkout whose
+    test files tier.py reads. -> (flags, tier's answer). Any failure gives the full weight, and says why."""
+    try:
+        def commit(name):
+            return subprocess.run(["git", "-C", repo, "rev-parse", "--verify", "--quiet", "--end-of-options",
+                                   name + "^{commit}"], capture_output=True, text=True, check=True).stdout.strip()
+        base, head = commit(base), commit(head)
+        start = subprocess.run(["git", "-C", repo, "merge-base", base, head], capture_output=True, text=True,
+                               check=True).stdout.strip()
+        done = subprocess.run([sys.executable, os.path.join(HERE, "tier.py"), "--base", start, "--head", head,
+                               "--trust-at", base, *(["--tree", os.path.abspath(tree)] if tree else [])],
+                              cwd=repo, capture_output=True, text=True)
+        if done.returncode != 0:
+            raise RuntimeError(done.stderr.strip()[-300:] or f"tier.py exit {done.returncode}")
+        answer = json.loads(done.stdout)
+        return {f: answer["needs"][f] is True for f in FLAGS}, answer
+    except Exception as e:  # could not compute: the full weight
+        return dict(FULL), {"line": f"the tier could not be computed ({type(e).__name__}: {e}): "
+                                    "the change carries the full weight", "reasons": {}}
+
+
+def _say(text, key="GITHUB_STEP_SUMMARY"):
+    print(text)
+    if os.environ.get(key):
+        with open(os.environ[key], "a", encoding="utf-8") as fh:
+            fh.write(text + "\n")
+
+
+def cmd_plan(a):
+    plan(a.event, a.mode, FULL)  # an event or a mode with no plan is refused before anything runs
+    flags, answer = tier_flags(a.repo or ".", a.base, a.head, a.tree or None)
+    need = plan(a.event, a.mode, flags)
+    out = {**{f: flags[f] for f in FLAGS}, **{"run_" + j: need[j] for j in JOBS}}
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+            fh.writelines(f"{k}={'true' if v else 'false'}\n" for k, v in out.items())
+    reasons = answer.get("reasons", {})
+    text = [f"### The tier of this change ({shown(a.event)}{', mode ' + shown(a.mode) if a.mode else ''})", "",
+            shown(answer.get("line", "")), "", "| flag | | first paths that ask |", "|---|---|---|"]
+    text += [f"| {f} | {'YES' if flags[f] else 'no'} | {', '.join(f'`{shown(p)}`' for p in reasons.get(f, []))} |"
+             for f in FLAGS]
+    text += ["", "This run needs: " + (", ".join(j for j in JOBS if need[j]) or "nothing beyond the tier") + ".",
+             "`founder` is asked by GitHub through the code-owner file, not by a job."]
+    if not a.tree:
+        text.append("`suite` is by the paths' classes alone here: checks.yml also reads which files the tests name.")
+    _say("\n".join(text))
+    return 0
+
+
+def cmd_attack(a):
+    if not re.fullmatch(r"[0-9a-f]{40}", a.head):
+        raise ValueError("--head is the head commit's id, forty hex digits")
+    with open(a.statuses, encoding="utf-8") as fh:
+        statuses = json.load(fh)
+    if not isinstance(statuses, list):
+        raise ValueError("the statuses file does not hold a list")
+    ok, words = attack(a.attack == "true", a.after == "true", statuses, attack_status.identity(), a.head, a.author)
+    _say(f"### attack: {'passes' if ok else 'FAILS'}\n\n{words}")
+    return 0 if ok else 1
+
+
+def cmd_verdict(a):
+    jobs = [j for j in a.jobs.split(",") if j]
+    if not jobs or set(jobs) - set(JOBS):
+        raise ValueError(f"--jobs names jobs of {JOBS}")
+    needs = json.loads(os.environ["NEEDS"])
+    outputs = needs.get("tier", {}).get("outputs") or {}
+    needed = {j: outputs.get("run_" + j) != "false" for j in jobs}  # anything but a plain `false` is needed
+    ok, lines = verdict(needs.get("tier", {}).get("result"), needed, {j: needs.get(j, {}).get("result") for j in jobs})
+    _say(f"### {'passes' if ok else 'FAILS'}\n\n" + "\n".join(f"- {shown(line)}" for line in lines))
+    return 0 if ok else 1
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("verb", choices=("plan", "attack", "verdict"))
+    for name in ("event", "mode", "base", "head", "repo", "tree", "attack", "after", "statuses", "author", "jobs"):
+        ap.add_argument("--" + name, default="")
+    a = ap.parse_args(argv)
+    try:
+        return {"plan": cmd_plan, "attack": cmd_attack, "verdict": cmd_verdict}[a.verb](a)
+    except Exception as e:  # a decision that cannot be made fails its job, and so the result job
+        print(f"decide.py {a.verb}: {type(e).__name__}: {shown(e)}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

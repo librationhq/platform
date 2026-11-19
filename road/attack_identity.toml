@@ -1,0 +1,16 @@
+# road/attack_identity.toml: WHOSE commit status `attack` counts. Read by road/decide.py (the `attack` job of the
+# required workflow road.yml, which reads main's copy of this file) and by road/attack_status.py.
+#   creator = "<a GitHub login>"   a status counts only when that login created it; and none counts on a pull
+#                                  request that login itself opened (a reviewer attacks only what it did not build).
+#   creator = "" and unbound_allowed = false   no status can count: a change that needs attack cannot pass.
+#                                              This is also what a missing or unreadable file means.
+#   creator = "" and unbound_allowed = true    any creator's status counts, and the job's summary says that the
+#                                              separation of maker and reviewer rests on the orchestrator.
+creator = ""
+# ANY AGENT'S TOKEN, by the founder's own choice of 2026-11-18, for the first week: no reviewer's identity is
+# named above, so any creator's status counts. Keeping maker and reviewer apart then rests on the orchestrator,
+# and the check says so each time; he decides on binding from the first weekly page. To close it again: false.
+# This file is a wall path with a rule of its own in road/path_map.toml: a change to it needs the founder and,
+# alone of the check paths, no attack (while it is closed nobody's attack counts, so its own change could not
+# wait for one).
+unbound_allowed = true

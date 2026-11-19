@@ -1,0 +1,221 @@
+# The path map: the weight a change must carry, computed from the paths it touches. Read by road/tier.py and
+# road/trust.py. Ordered; the FIRST rule whose glob matches a path gives its class; a path no rule names is UNKNOWN
+# and carries the full weight. Globs: `*` and `?` stay inside one path segment, `**` crosses segments, `**/` also
+# matches nothing. Rules of the classes that need the founder (WALL-*, FLOOR-TEST) and of FLOOR match without
+# regard to letter case. `retired = true`: a path the reform sets aside. What each class needs is the table in
+# road/tier.py; it is the same for every kind of change (added, modified, deleted, renamed).
+
+rules = [
+  # WALL-FOUNDER: the founder's own paths (the patterns of the clone's sparse-checkout wall). The bare names
+  # come first: a file or a link named like one of his folders, in any letter case, is his.
+  { glob = "sheets", class = "WALL-FOUNDER" },
+  { glob = "exchange/founder-lane", class = "WALL-FOUNDER" },
+  { glob = "exchange/sealed-lane", class = "WALL-FOUNDER" },
+  { glob = "sheets/**", class = "WALL-FOUNDER" },
+  { glob = "exchange/founder-lane/**", class = "WALL-FOUNDER" },
+  { glob = "exchange/sealed-lane/**", class = "WALL-FOUNDER" },
+  { glob = "**DOSSIER**", class = "WALL-FOUNDER" },
+  { glob = "crucible/ANSWERS**", class = "WALL-FOUNDER" },
+  { glob = "**/.env*", class = "WALL-FOUNDER" },
+  { glob = "**/.env*/**", class = "WALL-FOUNDER" },
+
+  # WALL-CHECKS: the checks themselves. A change to them needs the suite, attack and the founder: attack before
+  # the merge, always (trust never moves this class).
+  { glob = ".github/**", class = "WALL-CHECKS" },
+  # The ONE check path that is not attacked (the founder alone, class WALL-LAW): this file says whose attack
+  # counts, and while it is closed nobody's does, so a change to it cannot wait for an attack.
+  { glob = "road/attack_identity.toml", class = "WALL-LAW" },
+  { glob = "road/**", class = "WALL-CHECKS" },
+  { glob = "REVIEW.md", class = "WALL-CHECKS" },
+  { glob = "CODEOWNERS", class = "WALL-CHECKS" },
+  { glob = "docs/CODEOWNERS", class = "WALL-CHECKS" },
+  { glob = "evals/run_evals.py", class = "WALL-CHECKS" },
+  { glob = "evals/check_pins.py", class = "WALL-CHECKS" },
+  { glob = "evals/statespec_shards.py", class = "WALL-CHECKS" },
+  { glob = "web/vitest.config.*", class = "WALL-CHECKS" },
+  { glob = "**/.gitignore", class = "WALL-CHECKS" },
+  { glob = ".claude/**", class = "WALL-CHECKS" },
+  # A harness reads its settings from the folder a session starts in, so these are walls at any depth: a file
+  # that switches a harness's sandbox, adds tools to every session, or changes what the second harness may do.
+  { glob = "**/.claude/**", class = "WALL-CHECKS" },
+  { glob = "**/.mcp.json", class = "WALL-CHECKS" },
+  { glob = "**/.codex/**", class = "WALL-CHECKS" },
+
+  # WALL-LAW: the law and the entry files an agent reads at its start.
+  { glob = "1_Vision.md", class = "WALL-LAW" },
+  { glob = "3_Engineering.md", class = "WALL-LAW" },
+  { glob = "GOAL.md", class = "WALL-LAW" },        # the goal's digest: the founder's goal, not an agent's to reword
+  { glob = "OPERATIONS.md", class = "WALL-LAW" },  # the orchestrator's page: it says what reaches the founder
+  # Not only the entry file: one harness reads `AGENTS.override.md` INSTEAD of `AGENTS.md`; the other loads
+  # `CLAUDE.local.md` after `CLAUDE.md`. A file that replaces or adds to the entry file is the entry file's wall:
+  # the name, a dot, anything, `.md`. (Not every name that begins so: a note named `claude-<x>.md` is no entry file.)
+  { glob = "**/CLAUDE.md", class = "WALL-LAW" },
+  { glob = "**/AGENTS.md", class = "WALL-LAW" },
+  { glob = "**/CLAUDE.*.md", class = "WALL-LAW" },
+  { glob = "**/AGENTS.*.md", class = "WALL-LAW" },
+  { glob = ".cursor/**", class = "WALL-LAW" },
+  { glob = ".devin/**", class = "WALL-LAW" },
+  { glob = ".windsurf/**", class = "WALL-LAW" },
+  { glob = "session/harness", class = "WALL-LAW" },
+  { glob = "session/harness/**", class = "WALL-LAW" },
+
+  # WALL-WORDS: the founder-ratified words. The live strings sit in product files; these are the sheets and
+  # sources the pinning tests read, and the pinning tests themselves (which carry the ratified bytes).
+  { glob = "PROMPTS_RATIFICATION.md", class = "WALL-WORDS" },
+  { glob = "PRODUCT_RULINGS.md", class = "WALL-WORDS" },  # the founder's product rulings, word for word
+  { glob = "A35_RATIFICATION.md", class = "WALL-WORDS" },
+  { glob = "A43_PANEL_SENTENCES.md", class = "WALL-WORDS" },
+  { glob = "A44_PANEL_SENTENCES_2.md", class = "WALL-WORDS" },
+  { glob = "A45_NOTICE_TEMPLATES.md", class = "WALL-WORDS" },
+  { glob = "design/console/DESIGN.md", class = "WALL-WORDS" },
+  { glob = "design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html", class = "WALL-WORDS" },
+  # Three texts of the founder's that tests or pins read from disk: the register of his seated member-facing
+  # sentences (two promise tests take it as their source of truth), the ratified floors of record
+  # (evals/check_pins.py pins it), and his own acts at activation (a test reads it).
+  { glob = "exchange/SEATED_SENTENCES_2026-09-24.md", class = "WALL-WORDS" },
+  { glob = "exchange/MERGED_FLOORS_PROPOSAL.md", class = "WALL-WORDS" },
+  { glob = "exchange/ACTIVATION_SHEET.md", class = "WALL-WORDS" },
+  # Two more of that kind: his one-sitting checklist on the way from the sandbox to a real phone (the same test
+  # reads it), and the ratified contracts of the build's start (no test names it).
+  { glob = "WIRE_GATE_CHECKLIST.md", class = "WALL-WORDS" },
+  { glob = "exchange/MERGED_DRAFTS_PROPOSAL.md", class = "WALL-WORDS" },
+  { glob = "packages/spine/tests/test_prompts.py", class = "WALL-WORDS" },
+  { glob = "packages/spine/tests/test_notice_templates.py", class = "WALL-WORDS" },
+  { glob = "packages/spine/tests/test_console_panel_sentences.py", class = "WALL-WORDS" },
+  { glob = "packages/spine/tests/test_console_lexicon.py", class = "WALL-WORDS" },
+
+  # FLOOR-TEST: the floors' own probes: four test modules and the schema's harness, which holds the schema's
+  # refusal probes. Any change needs the suite, attack and the founder. (Owed: the harness is split, so that a
+  # new migration's probes go to a new file and only a change of an existing probe file needs him.)
+  { glob = "db/apply_harness.py", class = "FLOOR-TEST" },
+  { glob = "packages/spine/tests/test_appeal_permanence.py", class = "FLOOR-TEST" },
+  { glob = "packages/spine/tests/test_fictional_register.py", class = "FLOOR-TEST" },
+  { glob = "packages/spine/tests/test_policy_floors.py", class = "FLOOR-TEST" },
+  { glob = "packages/spine/tests/test_schema_immutability.py", class = "FLOOR-TEST" },
+
+  # FLOOR: the tests that keep a product promise. Any change needs the suite and attack, before the merge,
+  # always: trust never moves this class.
+  { glob = "packages/spine/tests/test_ac10_crash_replay.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_access_matrix.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_appeals.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_audience_delta.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_confession.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_confession_told_first.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_consent_carveout.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_console.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_console_freeze.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_console_holds.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_console_ledger.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_console_notices.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_console_route_guard.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_corpus.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_correction.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_criteria_declared.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_criteria_dedupe.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_criteria_expand.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_criteria_people.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_criteria_seal.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_damper.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_delivery_receipt_matrix.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_epoch_hold.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_freeze.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_intake.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_journey_5_verifier_establishes.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_living_audience.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_member_door.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_member_surface_floor.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_migrations.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_notify_dispatch.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_notify_token.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_pii.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_pipeline.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_process_export.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_proof_export.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_proof_verify.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_send_policy.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_stale_clock.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_third_party_verifier.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_understand.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_verification.py", class = "FLOOR" },
+  { glob = "packages/spine/tests/test_workorder.py", class = "FLOOR" },
+  { glob = "web/src/ReportPage.test.tsx", class = "FLOOR" },
+
+  # INSTRUMENT: what exists to run, land and record the campaign, and its tests. The reform retires it. A change
+  # at one of these names needs the suite and attack (twelve are names in the tests folder: a new module there
+  # runs in the process that runs the other tests); trust never moves this class.
+  { glob = "tools/landing/**", class = "INSTRUMENT", retired = true },
+  { glob = "scripts/land.sh", class = "INSTRUMENT", retired = true },
+  { glob = "loop.sh", class = "INSTRUMENT", retired = true },
+  { glob = "tools/session.py", class = "INSTRUMENT", retired = true },
+  { glob = "evals/check_landing.py", class = "INSTRUMENT", retired = true },
+  { glob = "tools/door.py", class = "INSTRUMENT", retired = true },
+  { glob = "evals/check_record.py", class = "INSTRUMENT", retired = true },
+  { glob = "evals/t3_trail.py", class = "INSTRUMENT", retired = true },
+  { glob = "tools/mirror_check.py", class = "INSTRUMENT", retired = true },
+  { glob = "packages/spine/tests/test_adapter_sources.py", class = "INSTRUMENT", retired = true },
+  { glob = "packages/spine/tests/test_archmap.py", class = "INSTRUMENT", retired = true },
+  { glob = "packages/spine/tests/test_capability_ledger.py", class = "INSTRUMENT", retired = true },
+  { glob = "packages/spine/tests/test_check_landing.py", class = "INSTRUMENT", retired = true },
+  { glob = "packages/spine/tests/test_check_record.py", class = "INSTRUMENT", retired = true },
+  { glob = "packages/spine/tests/test_door_files.py", class = "INSTRUMENT", retired = true },
+  { glob = "packages/spine/tests/test_door_verdict.py", class = "INSTRUMENT", retired = true },
+  { glob = "packages/spine/tests/test_landing_control.py", class = "INSTRUMENT", retired = true },
+  { glob = "packages/spine/tests/test_landing_engine.py", class = "INSTRUMENT", retired = true },
+  { glob = "packages/spine/tests/test_section22_seal.py", class = "INSTRUMENT", retired = true },
+  { glob = "packages/spine/tests/test_session_tool.py", class = "INSTRUMENT", retired = true },
+  { glob = "packages/spine/tests/test_t3_trail.py", class = "INSTRUMENT", retired = true },
+
+  # TEST: any other test module, at any depth of a tests folder, and the web tests. Any change, a new file too,
+  # needs the suite and attack. Everything else in a tests folder (a helper, a conftest, an __init__, a data
+  # file) is PRODUCT: the same weight, the honest class.
+  { glob = "packages/*/tests/**/test_*.py", class = "TEST" },
+  { glob = "packages/*/tests/**", class = "PRODUCT" },
+  { glob = "web/src/**/*.test.*", class = "TEST" },
+
+  # PRODUCT: product code, migrations, the web app, the image, manifests and lock files.
+  # The architecture and its decisions, at the root, change like product code: the suite and attack.
+  { glob = "ARCHITECTURE.md", class = "PRODUCT" },
+  { glob = "DECISIONS.md", class = "PRODUCT" },
+  { glob = "packages/**", class = "PRODUCT" },
+  { glob = "db/**", class = "PRODUCT" },
+  { glob = "web/**", class = "PRODUCT" },
+  { glob = "verifier/**", class = "PRODUCT" },
+  { glob = "infra/**", class = "PRODUCT" },
+  { glob = "evals/tranche/**", class = "PRODUCT" },
+  { glob = "Dockerfile", class = "PRODUCT" },
+  { glob = ".dockerignore", class = "PRODUCT" },
+
+  # TOOL: a script off the check path (the product's examination, the leave-and-rebuild rehearsal, the map drawer).
+  { glob = "crucible/boot.sh", class = "TOOL" },
+  { glob = "crucible/check_*.py", class = "TOOL" },
+  { glob = "tools/**", class = "TOOL" },
+  { glob = "scripts/**", class = "TOOL" },
+
+  # PROSE: documents and records. The campaign's ledgers and records are retired.
+  { glob = "fix_plan.md", class = "PROSE", retired = true },
+  { glob = "session/HANDOFF_LOG.md", class = "PROSE", retired = true },
+  { glob = "evidence/**", class = "PROSE", retired = true },
+  { glob = "evals/records/**", class = "PROSE", retired = true },
+  { glob = "exchange/**", class = "PROSE", retired = true },
+  { glob = "crucible/**", class = "PROSE" },
+  { glob = "briefs/**", class = "PROSE" },
+  { glob = "specs/**", class = "PROSE" },
+  { glob = "design/**", class = "PROSE" },
+  { glob = "research/**", class = "PROSE" },
+  { glob = "session/**", class = "PROSE" },
+  { glob = "**/*.md", class = "PROSE" },
+]
+
+# Trust (road/trust.py). A class of PRODUCT or TEST moves from attack before the merge to attack after the merge
+# once `widen_after` landings have touched it with no defect signal; one signal returns it to attack before the
+# merge for `narrow_for` landings. Trust starts closed: only landings after `since` count. `since` is the commit
+# trust counts from: main's tip when the road was built. No act of enactment moves it.
+[trust]
+# The switch of section 5 of the law. Off: no class is ever attacked after the merge, whatever its count (the
+# counts are still computed and printed). It is turned on only by a change the founder approves that brings the
+# sweeper's schedule, the stop for an overdue sweep, and the judging again of an open pull request at its merge.
+# A missing value, or anything but a plain `true`, reads as off.
+widening = false
+widen_after = 40
+narrow_for = 20
+since = "26aeddcf171f41c6f088bbb0d23c2dc4167eae81"

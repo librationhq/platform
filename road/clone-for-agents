@@ -1,0 +1,69 @@
+#!/bin/sh
+# road/clone-for-agents: the clone an agent works in. It leaves the founder's walled paths out of the work tree.
+#
+#   road/clone-for-agents <new folder>    run from inside any clone of this repository: a new clone of the same
+#                                         origin address is made in <new folder>, which must not exist
+#   sh clone-for-agents --here            run inside a clone made with
+#                                         `git clone --filter=blob:none --no-checkout <address> <folder>`
+#
+# A first clone on a new machine has no copy of this script yet: make the `--no-checkout` clone, take the script
+# out of it with `git show origin/HEAD:road/clone-for-agents > ../clone-for-agents`, then run
+# `sh ../clone-for-agents --here` inside it.
+#
+# It sets the sparse list below (not cone mode), checks out the default branch, and prints how the toolchain is
+# installed. It leaves pushing as it is, and changes nothing outside the new clone.
+#
+# WHAT IT IS NOT. It is not a wall. The walled files are absent from the work tree and are not downloaded by
+# this clone; a git command that asks the server for them (`git show`, `git log -p`, `git checkout` of another
+# sparse list) still gets them. What keeps an agent from asking is its harness's own refusal of those paths.
+# The list reads names in exact letter case.
+#
+# THE ONE SPARSE LIST. The lines between the two marks are also the list of the three jobs of
+# .github/workflows/checks.yml that run a change's code; road/test_checks.py holds them equal.
+set -eu
+
+refuse() { echo "clone-for-agents: $*" >&2; exit 1; }
+
+case "${1:-}" in
+  --here) [ $# -eq 1 ] || refuse "--here takes nothing after it" ;;
+  ""|-*) refuse "usage: road/clone-for-agents <new folder>   or, inside a clone made with --no-checkout: sh clone-for-agents --here" ;;
+  *)
+    [ $# -eq 1 ] || refuse "one new folder, nothing after it"
+    [ ! -e "$1" ] && [ ! -L "$1" ] || refuse "$1 exists already: name a folder that does not"
+    address=$(git config --get remote.origin.url) || refuse "run this from inside a clone: no origin address here"
+    git clone --quiet --filter=blob:none --no-checkout -- "$address" "$1"
+    cd "$1"
+    ;;
+esac
+
+top=$(git rev-parse --show-toplevel 2>/dev/null) || refuse "not inside a clone"
+cd "$top"
+[ -z "$(git ls-files | head -n 1)" ] || refuse "this clone already has a checkout: start from a clone made with --no-checkout"
+head=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD) || refuse "the origin's default branch is not known here"
+branch=${head#origin/}
+
+git config core.sparseCheckout true
+git config core.sparseCheckoutCone false
+mkdir -p "$(git rev-parse --git-path info)"
+cat > "$(git rev-parse --git-path info/sparse-checkout)" <<'SPARSE'
+/*
+!/sheets/
+!/exchange/founder-lane/
+!/exchange/sealed-lane/
+!*DOSSIER*
+!/crucible/ANSWERS*
+!.env*
+SPARSE
+# the toolchain's folder below is the agent's own and never part of a change
+grep -qx '.venv/' "$(git rev-parse --git-path info/exclude)" 2>/dev/null || echo '.venv/' >> "$(git rev-parse --git-path info/exclude)"
+git checkout --quiet "$branch"
+
+cat <<DONE
+clone-for-agents: $top is on $branch; the founder's walled paths are not in the work tree.
+Install the toolchain, from inside it:
+  python3.12 -m venv .venv
+  .venv/bin/pip install -r road/requirements.txt
+  (cd web && npm ci)
+Then the fast checks, with .venv/bin first on PATH:
+  PATH="\$PWD/.venv/bin:\$PATH" road/check-fast
+DONE
