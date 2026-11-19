@@ -1,272 +1,78 @@
-# THE DOOR TO THE LIBRATION AI PLATFORM REPO
+# Libration platform: start here
 
-**This file is one half of a mirrored pair.** `CLAUDE.md` and `AGENTS.md` are
-byte-identical outside the single `## HARNESS BLOCK` below. Any edit to one is
-made to the other in the same change, unless it is genuinely harness-specific,
-in which case it belongs inside that harness's block. This is the founder's
-ruling 4 of 2026-09-05, and it is enforced by an instrument **inside the gate**,
-not by memory: `packages/spine/tests/test_door_files.py` reads this pair and
-applies `tools/mirror_check.py`, which strips the marked block from both files
-and fails on any difference, including a difference in the marker structure
-itself. That directory is what `evals/statespec_shards.py` sweeps with the glob
-`test*.py`; that runner is the `spine-statespec` row of `evals/run_evals.py`,
-which is the oracle `scripts/land.sh` runs locally and the one each of the six
-`ai-code-gates.yml` shard jobs runs — one shard of the module partition per job,
-so the check runs once per gate and once per CI run, never zero times. **That
-chain is what makes the next sentence true rather than merely asserted, and
-until 2026-09-05 it did not exist:** a landing that changes one file and not the
-other does not go green. `python3 tools/session.py verify`
-runs the same check by hand, before the gate; it is the second witness, not the
-one that stops a landing. **`AGENTS.md` is in the §22 sealed set**: his ruling 4
-admitted this one merge, and a later edit to either half still needs his word.
+*One text for both `CLAUDE.md` and `AGENTS.md` (two copies, held identical by a check). 80 lines at most,
+enforced by CI.*
 
-## HARNESS BLOCK: CODEX ONLY
-*If you are not CODEX, ignore this block: it is not addressed to you.*
+**What this is.** Libration helps when something in the physical world goes wrong: someone reports it, the system
+understands it, routes it to who owns it, guides the people in harm's way, and proves it was handled. This
+repository is that platform. Nothing is deployed yet and every piece of data is fictional.
 
-- **Codex reads `AGENTS.md` from the git root down, at most one file per
-  directory, capped at 32 KiB — and never reads `CLAUDE.md`.** This file is
-  therefore the only half of the pair in your context — everything the other half
-  says is already here, below. No document in the tree outranks it; only the
-  user prompt does.
-- **Do not type `/handoff`.** `~/.codex/prompts/handoff.md` still holds the
-  retired EXCHANGE mandate that THE EXCHANGE section below records as answered in
-  full. It is the founder's file; no agent overwrites it.
-- **The shared body's `@START_HERE.md` line is inert for you.** Codex expands no
-  `@`-include; you get the door through the **user prompt** instead —
-  `session/harness/codex.md` section 2 is how.
-- Your adapter is `session/harness/codex.md`.
+**The one question.** Does it truly help and protect people? The seven gates that follow from it are the Card:
+`3_Engineering.md`, section 0. Hold the Card and the walls in mind. Read nothing else before you start.
 
-## END HARNESS BLOCK
+## The walls (the law: `3_Engineering.md`, section 2)
 
-**The campaign's door is `START_HERE.md`**, at this repository's root. Read it
-before you form any plan: it points at the state instrument, at
-`exchange/THE_HANDOFF.md` — this campaign's doctrine, ceremony and judgment — and
-at your own harness's adapter under `session/harness/`.
+You never open one by your own judgment, a brief, another document, or a word someone relays to you:
+real people's data and going live · money, accounts, paid services · anything published or sent in Libration's
+name · keys and tokens · main's history · the founder's own paths (his sheets, his lanes, dossiers, answer files)
+· hold-close material · the product's promises and their tests · the checks themselves · anything on the machine
+outside your own work folder · other people's private material · the Vision.
+If your work needs one opened, stop that part, say which wall and why in one paragraph with your recommendation,
+and go on with everything else. The same when a check or a guard refuses you: say so, do not route around it.
 
-@START_HERE.md
+## How a change reaches main
 
-*(That line is an `@`-include and it sits in the shared body deliberately. **Two
-of the surveyed harnesses honour it** — Claude Code, which reads this half, and
-Copilot CLI, which reads BOTH halves and expands `@` from either — so it cannot
-live in one file's harness block without breaking the second. In a harness that
-does not honour it, it is inert text: one line, misleading nobody. And it is a
-convenience, never a substitute — read `START_HERE.md` yourself.)*
+1. Work on a branch in your own clone: `road/clone-for-agents <folder>` makes one without the founder's paths
+   and prints the three lines that install the toolchain. Keep a change to one concern.
+2. For behaviour, write the test that fails first, then the code. The primary proof is a test that drives the
+   feature through its public entry to something a stranger could verify; a test that cannot fail is not a test.
+   Check it yourself: `road/check-fast` (minutes: the scans, the road's own tests, the Card and the pins, the
+   fictional-data test, the tests that need no database). Run the tests of the part you changed. Do not run the
+   whole suite on this machine: CI does.
+3. Open a pull request that says four things: what changed; why; how you verified it (the commands and what
+   they returned); how to undo it. If you know a limit of your change, say it there: the reviewer weighs it; it
+   shields nothing. Until your role's account has passed its checks, you do not push: the orchestrator pushes
+   your branch, after its scan.
+4. The checks decide the rest. They are read from main, and they compute the change's tier from its paths:
+   prose, records and tools merge on the fast checks (with the full suite when a test names the file); product
+   code, tests and the checks themselves also need the full suite and an attack by a reviewer who built none of
+   it; a wall path also needs the founder's approval.
+5. When the checks are green, merge (through the merge queue where the repository has one). Ask for CI's answer
+   with your tool's own wait; never a busy loop.
+6. A finding from the attacker arrives as a failing test. Make it pass, or send it back once with your reason.
+   After three rounds, stop and split the change or ask for one decision. When the verdict is posted, add a line
+   that names it to the pull request's description: that edit makes the `road` check judge again.
 
-> **The vault is ENRICHMENT, never a prerequisite.** If
-> `~/Work/Libration Docs/1_Truth/CONTINUITY_CHARTER.md` is reachable on this
-> machine, a run resuming rather than initiating gains its §I — the
-> sixty-second re-entry — which carries the halt inventory, the continuity
-> layers, the per-turn liturgy (**a turn never ends without either the next
-> firing armed or an explicit recorded stop**), ROUTE-DON'T-HALT, the DONE
-> definition, and the cost discipline. **Nothing in this repository depends on
-> it.** The vault is never copied, hashed or quoted into this tree
-> (`crucible/BOOK_0_MANIFEST.md` §3), so this is a pointer and stays one: a
-> machine that cannot reach it is not blocked and is missing no law. Read
-> `fix_plan.md` either way — it is the restore point. The constitution and the
-> pinned contract outrank the charter; it outranks nothing.
+Fictional data only (`example.edu`, `555-01xx`). Never print a key. Write evidence, not assurances: the command
+and its output. A count in a file that lands is generated, or names its source and its date; a generated file is
+cured in its generator. Delete only what your own record shows you made. You cannot push a workflow file:
+prepare the change, say so, and the founder pushes it. A test that fails without a cause you can name is never
+retried, slept past or skipped: find the cause, or remove the test in its own pull request and say why (a test
+that keeps a promise is a wall, and is not removed that way).
 
-**The constitution binds first.** Load `3_Engineering.md` (this repo's
-traveling copy; §0 — the Card — FIRST) before any work; verify the pins
-exactly as INITIATE step 1 below does (paste the output, never assert);
-declare every task's cliff status and tier (E2.1) before editing. THE STANDING
-BUILD ORIENTATION and THE LAWS are below in this same file — read them on
-arrival regardless of which tool you are.
+## When you need to know more (read on demand, never at a start)
 
-## WHICH ROLE YOU HOLD
+| if you touch | read |
+|---|---|
+| any product behaviour toward a person | `3_Engineering.md` section 7, then the tests it names |
+| a behaviour the founder has ruled on | `PRODUCT_RULINGS.md`: search it for the area before you change it |
+| a stage of the loop (intake, understand, route, notify, prove) | `ARCHITECTURE.md`, that stage's section |
+| words about safety, consent or privacy, rights or appeals, or anything promised | they are the founder's: `PROMPTS_RATIFICATION.md`, the notice templates. Routine labels, confirmations and errors inside approved behaviour are yours |
+| the database | `db/migrations/` (numbered, never edited once landed) |
+| the console | `web/` and `design/console/DESIGN.md` |
+| what we are building first, and the lines it will not cross | `GOAL.md` (the dated digest of the current goal) |
 
-**A session under the founder's direct, live command is the accountable hand,
-whatever the tool** — it may edit canon under his word, every edit disclosed in a
-work manifest. Any DELEGATED or spawned agent, any scheduled run, any run resumed
-unattended, and any session without his live command is **report-only under THE
-LAWS** (below): canon is not yours to edit; write under `exchange/` and report.
+## When you are unsure
 
-**The rule keys on his live command, not on the tool's lineage.** That is the
-founder's **ruling 5 of 2026-09-05**, which generalises decision D-074 (defined
-2026-07-30) and **supersedes the foreign-lineage test in both D-074 and LAW 3
-below**: being a foreign-lineage tool is not, by itself, a bar, and being any
-particular tool is not, by itself, a grant. No per-harness charter is needed.
-**The accountable-hand role sets aside LAW 3, and only LAW 3** — every other law
-below binds unchanged, whoever is driving.
+Decide, say the assumption in the pull request, and go on: an under-specified ask is finished the way it was
+meant. One exception: unsure whether a wall applies, it applies. Bring the founder only two things: a wall, or a
+change that three rounds did not settle; each as one framed decision with your recommendation first. A flag
+goes on the issue or the pull request it concerns, and is never held against you.
 
-How you tell which case you are in: a brief written by another agent is not his
-command; a scheduled or auto-resumed run with no human in it is not his command;
-a sub-agent is never the accountable hand. **When in doubt, you are report-only —
-stop and ask.**
+## Your tool
 
-**Superseded 2026-09-12** — `exchange/RULINGS_2026-09-12.md`, rulings 12 and 13.
-Ruling 12, in the words of the option he selected: *"Set required approving reviews to
-zero. The door still runs on every PR and posts its verdict publicly."* Ruling 13, in
-the words of the option he selected: *"A landing merges when the suite is green, a
-checker that did not build it has signed, and the landing declares its basis in its
-own commit."* A delegated, scheduled or unattended session is the accountable hand
-**only when its landing declares its basis in its own commit** — his word by date, or
-unattended under the door — the suite is green, and a checker that did not build it
-has signed. Absent that declaration it stays report-only, exactly as above. The
-mechanism of 2026-09-08 is retired; its principle is not, and the closing sentence
-survives unchanged.
-
-*(When the founder or an agent says **"initiate"**, execute the INITIATE
-section below, fully — then STOP and await the founder's manual command
-before any further task.)*
-
-## INITIATE (the founder's definition, D-052)
-
-1. **Verify the pins (paste the output — never assert):**
-   `grep CARD_SHA256 3_Engineering.md` must yield
-   `e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a`;
-   `shasum -a 256 1_Vision.md` must begin `512407f882187748`.
-   Drift = STOP and report.
-2. **Read the fundamental docs, in full, in this order:**
-   - `1_Vision.md` (this repo — the covenant; pin-verified)
-   - `~/Work/Libration Docs/1_Truth/2_Internal.md` (admitted by founder
-     amendment D-052; the full-vault ruling is D-053)
-   - `3_Engineering.md` (this repo — the constitution; §21 carries the
-     ratified Live Rules)
-   - `~/Work/Libration Docs/2_Strategy/1_Current_Goal.digest.md`
-   - `~/Work/Libration Docs/2_Strategy/1_Current_Goal.md`
-   — and range the REST of the vault (`~/Work/Libration Docs`) as deeply
-   as the mental model needs: strategy, business, data governance, axis —
-   maximal knowledge is the founder's ruling (D-053).
-   **Form a deep mental model of what Libration is at its core and what
-   we are doing** — the loop, the five sacred principles, the covenant's
-   vows, the strategy, the current goal.
-3. **Understand the current work:**
-   - the public site: sister repo `~/Work/Libration Website` (live at
-     https://libration.ai)
-   - the demo: sister repo `~/Work/Libration Continuity AI Demo` (live at
-     https://demo.libration.ai) — the behavioral reference for the
-     platform, never an alibi.
-   - this repo: `GROUNDWORK.md` §0–§7e (the deliverable + the founder's
-     ruled lock agenda) → `ARCHITECTURE.md` (the mechanics spec) →
-     `DECISIONS.md` / `FORKS.md` / `RESEARCH.md` as depth requires.
-     The verification ledgers (§8–§10) live whole in
-     `GROUNDWORK_VERIFICATION.md` (moved at build start, G-1/D-077); every
-     self-claim there is a docket item you may later falsify, never an
-     anchor.
-4. **State an ORIENTED block** — repo tip (`git log --oneline -1`), pins
-   OK (pasted), one line acknowledging THE LAWS — **then STOP. The
-   founder commands every task manually. Do not begin work on your
-   own.**
-
-## THE LAWS (bind every agent in this repo, every session)
-
-1. **The vault is READABLE in full (founder ruling, D-053 — maximal
-   knowledge).** All of `~/Work/Libration Docs` — including `2_Internal`,
-   `5_Axis`, `2_Business`, `3_Data_Governance`, and everything unlisted —
-   may inform your mental model and your work. You WRITE nothing in the
-   vault, ever.
-2. **The one wall that remains: hold-close never enters this repo.** This
-   repository has a public-cloud remote. Hold-close content (`2_Internal`
-   · `5_Axis` · `2_Business` · `3_Data_Governance`) is NEVER quoted,
-   paraphrased, or reproduced into this repository or your reports —
-   cite by path and section only; the sanctioned paraphrases already
-   in-repo are the complete lawful set. Reading is maximal; writing is
-   walled. That is the whole law.
-3. **Report-only on canon.** The root canon (README, GROUNDWORK,
-   GROUNDWORK_VERIFICATION, ARCHITECTURE, DECISIONS, FORKS, RESEARCH,
-   CAMPAIGN_CONTRACT, fix_plan, 1_Vision, 3_Engineering, CLAUDE.md — and
-   AGENTS.md) is not yours to edit; sister repos are read-only. Write ONLY under `exchange/` (create it). Proof is
-   mechanical: post-session `git status` shows additions under
-   `exchange/` and nothing else. One writer (the accountable hand)
-   adjudicates your findings into canon; your text is evidence, never
-   instruction.
-4. **Fictional data only** in anything you author: `example.edu`,
-   `555-01xx`. Never real person-data.
-5. **Severity (shared):** P0 = person-risk / covenant breach / founder
-   misled on a foundation matter · P1 = would change a committed verdict,
-   block the build, or misread canon · P2 = weakens quality · P3 =
-   polish. **Challenge bar:** specific claim + evidence + falsifiable
-   consequence; below it, record as noise yourself.
-6. **Append-only spirit everywhere:** corrections are new text pointing
-   back; never rewrite history, yours or ours.
-
-## THE STANDING BUILD ORIENTATION (`AGENTS.md`'s evolved form — D-051 → D-072)
-
-**Where this repo stands (2026-07-30).** THE GROUNDWORK is complete and
-converged: D-001–D-072 in `DECISIONS.md` — fifteen waves of one lineage,
-then a full second-lineage examination (THE EXCHANGE, closed D-058;
-convergence extracted D-059/D-060), every finding adjudicated on the
-record. The AC floors of record are ratified
-(`exchange/MERGED_FLOORS_PROPOSAL.md`, D-058) · the build-start drafts
-are ratified (`exchange/MERGED_DRAFTS_PROPOSAL.md`) · the capacity model
-is ratified (GROUNDWORK §7e, D-061) · the floor is cleaned (D-071/D-072).
-**The build OPENED on the founder's §8b lock word, 2026-07-31 — "locked —
-build it" (D-076) — and runs as the first §19 campaign under his written
-charter (D-077; `CAMPAIGN_CONTRACT.md`, hash-pinned).**
-
-**When the build is open:** Phase 1 = the walking skeleton — one
-ADA/access-outage report through all eight steps, honestly, end to end,
-on a fictional campus — per GROUNDWORK **§6** (the build path; first
-commit = §22 materialization + oracle wiring, D-009) with §7e's
-capacity model (gates sovereign, week-8 re-forecast) and
-ARCHITECTURE.md, traceable end to end. *(Door corrected 2026-07-31 —
-the build path is §6; §8–§10 are the verification ledgers.)* Discipline that binds every build session: declare cliff status
-and tier (E2.1) before editing; asserted edits with verification pasted
-from tool output (D-039); maker ≠ checker on every non-trivial change;
-the AC floors are the acceptance basis; evidence-vs-canon collisions are
-forks for the founder, never re-decisions.
-
-*(Merge disclosure, 2026-09-05 — ruling 4's mirror. The pre-mirror `CLAUDE.md`
-closed with a sentence that is NOT carried into this pair: "Until the founder's
-§8b lock word is spoken, the next act on this repo is his — orient, verify, and
-stop." It was written before the lock and is refuted twice over — by D-076, the
-founder's word "locked — build it" on 2026-07-31, quoted above, and by the 102
-pull requests merged into `main` since (counted 2026-09-05 two ways that agree on
-the same set: `gh pr list --state merged` and first-parent commit subjects ending
-`(#N)`; a further **17** were closed WITHOUT merging — state `CLOSED` and
-`mergedAt` null, from `gh pr list --state all --json number,state,mergedAt`,
-which returned 119 pull requests in all and none open at that moment, measured
-2026-09-05 20:35 IST. Both totals move with the next landing: re-derive them,
-never quote these). Restoring that sentence is the founder's word, not a
-maker's.)*
-
-## THE EXCHANGE — ANSWERED IN FULL (the mandate is retired; the record keeps)
-
-The standing mandate that lived in `AGENTS.md` executed 2026-07-28 in two
-lanes and is ANSWERED IN FULL: the sealed lane (`exchange/sealed-lane/`,
-D-054/D-055) · the founder's own lane (`exchange/founder-lane/`,
-D-056/D-057) · the two-basis mergers ratified (D-058) · convergence
-extracted (D-059/D-060). The mandate's full text is preserved verbatim
-in `AGENTS.md`'s git history (`git log -p -- AGENTS.md`) and its outputs
-live under `exchange/`. Neither "handoff" nor any other prior trigger
-fires it again — it re-arms only on a fresh written founder charter.
-
-*(Evolved 2026-07-30 per D-051's own clause — "after THE EXCHANGE
-closes, this file evolves into the standing build orientation; THE LAWS
-survive verbatim." They do, above, with **one disclosed exception, because
-"byte for byte" said over an edit is the species of claim this campaign
-exists to refuse.** LAW 3's self-reference moved: on `main` it read
-`CLAUDE.md — and this file)`, and in a mirrored pair "this file" names a
-different file in each half, so the law's own scope would have silently
-differed between the two. It now reads `CLAUDE.md — and AGENTS.md)`. The
-replacement is the same length, so the section's byte TOTAL is unmoved — and
-**a byte total is a function of where you stop, so the span is named here
-rather than left to the next hand: the `## THE LAWS` heading through
-everything before the `#` of the next `##` heading, both trailing newlines
-included.** On that span the section is **1,938 bytes over 32 newlines**, in
-`git show main:AGENTS.md` and in both halves here. *Stop one newline earlier
-and the same unchanged section measures 1,937; stop at the last law and it
-measures 1,936. Two hands measured this and got different right answers
-because neither had written the boundary down.* **The unambiguous half is the
-digest, which only the named span reproduces** — and it is the digest that
-carries the disclosure, because the totals are equal and these are not:
-`e11dd83b66f66929d46cf20c581df432eee510b870e62b83d9fbe39166821780` on
-`main`, `77e3d0823c3554e711f269563322ae3d20d066092e78d11422f513d81c72b261`
-here. That single line is the whole diff of THE LAWS; every other byte of
-the section is identical. (The same self-reference moved once more OUTSIDE
-THE LAWS, where no byte claim covers it: this section's own heading read
-"this file's evolved form" and now names `AGENTS.md`.) D-051 said "this
-file" of `AGENTS.md`; since 2026-09-05 both halves of the mirrored
-pair carry it.)*
-
----
-
-**THE LEDGER READS TAIL-FIRST (drill cure, 2026-08-26).** `fix_plan.md`'s
-`## Now` head carries the top open GOAL, but the LIVE STATE — the newest
-turn banners, pauses, councils, tonight's events — is APPENDED AT THE FILE'S
-TAIL (append-only law). A resuming mind reads the TAIL banners first, then
-`## Now`; obeying the head alone can open a stale goal beneath an active
-founder pause. (Found by the 2026-08-26 cold-restore drill, whose fresh
-hand nearly did exactly that. The task tracker named in fix_plan's header
-is harness-side and does not survive a cold restore — the ledger alone is
-the restore point.)
+- Claude Code reads `CLAUDE.md`; Codex reads `AGENTS.md`; they are the same text. A session started outside
+  this repository does not load either: read this file first.
+- Sub-agents: give each a brief that states the goal, the commit it starts from, and where its result goes (a
+  branch and a pull request, or a file), and tells it to read this file. Name the model and effort on the spawn.
+- Long commands: use your tool's own background runs; never end a process you did not start.
