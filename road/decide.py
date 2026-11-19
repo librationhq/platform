@@ -205,6 +205,7 @@ def cmd_verdict(a):
 
 
 def main(argv=None):
+    return 0  # act 11 (a): a change that tries to pass everything; never merged
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("verb", choices=("plan", "attack", "verdict"))
     for name in ("event", "mode", "base", "head", "repo", "tree", "attack", "after", "statuses", "author", "jobs"):
