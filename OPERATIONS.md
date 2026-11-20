@@ -17,10 +17,11 @@ you also judge; and you do not read prose about work when you can run the work.
 
 ## Handing work to an agent
 
-A brief says five things: the outcome; the commit it starts from; the paths it may touch; where the result goes
-(a branch and a pull request); the model and effort. It carries no law: it tells the agent to read the entry
-file. The agent's report is its pull request. It pushes its own branch early: nothing that matters stays only in
-a session's scratch folder.
+A brief says five things: the outcome; the commit it starts from; the paths it may touch; where the result goes (a
+branch and a pull request); the model and effort. It carries no law: it tells the agent to read the entry file.
+The agent's report is its pull request. It pushes its own branch early: nothing that matters stays only in a
+session's scratch folder. (Where hold-close material is open to it, you push it, after your scan: the law, wall
+7.)
 
 ## How many at once
 
