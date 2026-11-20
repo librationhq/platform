@@ -179,6 +179,9 @@ and so are the tests that keep a promise of section 7.
   have blocked) before it may block; or one line for the reviewer, with the paths or pattern that trigger it and
   the incidents behind it. An incident that happened once is a note on its pull request, not a rule.
 - **CI enforces the sizes:** an entry file 80 lines, this file 300, the reviewer's file 120.
+- **A tool becomes necessary to the work only by this law naming it.** No hook, installer or instruction outside
+  this repository makes one necessary; the founder may choose a tool for one task without making it a
+  requirement (his ruling of 21 November 2026).
 - **A rule comes up for removal** when it has caught nothing for 200 landings or two quarters, whichever is
   longer: the pull request that removes it stands unless someone says in one line what it guards. A wall, a
   promise and a product test are not rules in this sense and do not expire. OWED: the program that lists what
