@@ -595,6 +595,7 @@ class CrashReplay(unittest.TestCase):
             f"the first: {failures[:5]}")
 
     # ── the five kill points (BOUNDARIES' default) ───────────────────
+    # acceptance-floor: AC-10 functional
     def test_K1_killed_BEFORE_the_durable_claim(self):
         self._boundary(BOUNDARIES[0])
 

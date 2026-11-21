@@ -365,6 +365,7 @@ class EntranceOpener(unittest.TestCase):
         return out, wire
 
     # ── THE STORY ────────────────────────────────────────────────────────
+    # acceptance-floor: AC-1 functional
     def test_the_ENTRANCE_OPENER_is_REPORTED_by_WEB_and_ENDS_RESOLVED_by_ROUTES_and_BEATS_alone(  # noqa: E501
             self):
         # ── (a) THE BELT, then A FRESH TENANT: no card, no card-bearing
