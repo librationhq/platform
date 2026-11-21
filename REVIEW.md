@@ -51,6 +51,8 @@ real past finding):
   A dispute that stands is the founder's.
 - If you found none: say what you attacked, what you ran and what you did not run, in ten lines.
 - If you could not run or could not decide: say `CANNOT JUDGE` and why. The change then waits; it is not a pass.
+  Name the served model as reported by the harness. If it is missing or differs from the model the brief
+  requested, record `CANNOT JUDGE` and give that reason.
   The orchestrator assigns one independent reviewer on another harness to the same commit. That reviewer works
   under this charge and posts its verdict through the same reviewer identity. If it also cannot judge, the
   change waits for repair or splitting.
