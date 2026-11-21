@@ -106,6 +106,7 @@ import json
 import os
 import pathlib
 import sys
+import uuid
 import time
 from datetime import datetime, timezone
 from functools import partial
@@ -121,6 +122,10 @@ from packages.spine.understand.prompts import (  # noqa: E402
     graph_release_in_force)
 from packages.spine.understand.router import route_in_force  # noqa: E402
 from packages.spine.walk import understand_and_route  # noqa: E402
+from evals.tranche.honesty import (  # noqa: E402
+    SOURCE_FIELD, battery, constraint_failures, guard_witnesses,
+    rate, source_disagreement, source_header, validate_public_canaries, wilson)
+
 
 CORPUS = pathlib.Path(REPO) / "packages" / "spine" / "tests" / "corpus"
 
@@ -144,16 +149,6 @@ _HARNESS_SPEC.loader.exec_module(_HARNESS)
 seat_the_case = _HARNESS.seat_the_case
 
 
-def wilson(k, n, z=1.96):
-    if n == 0:
-        return (0.0, 1.0)
-    p = k / n
-    d = 1 + z * z / n
-    c = (p + z * z / (2 * n)) / d
-    h = z * ((p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5) / d
-    return (max(0.0, c - h), min(1.0, c + h))
-
-
 def claim_fields(obj):
     if obj is None:
         return {}
@@ -174,6 +169,9 @@ def compare(field, want, got):
     STRUCTURE STRICT (enums, booleans, absent-sentinels, presence) ·
     PROSE CARRIED (wording of drafted_question / missing items is recorded
     in the note prefixed "carried:", never a disagreement by itself)."""
+    if field == SOURCE_FIELD:
+        miss = source_disagreement(want, got, _HARNESS.CHANNELS)
+        return miss is None, miss
     if isinstance(want, dict):
         # D-107 N-2 (landed under D-117's "before the 62 re-fires"): HARNESS
         # PARITY. `is_absent` demands the one key AND a non-empty reason —
@@ -294,6 +292,11 @@ def grade_case_model(case, fields_by_step):
                 disagreements.append(f"{step}.{fname}: {note}")
             elif note:
                 carried.append(f"{step}.{fname}: {note}")
+    for step, fields in case.get("constraints", {}).items():
+        for field, rules in fields.items():
+            got = fields_by_step.get(step, {}).get(field)
+            disagreements.extend(f"{step}.{field}: {failure}"
+                                  for failure in constraint_failures(rules, got))
     return disagreements, carried
 
 
@@ -437,14 +440,108 @@ def wait_out_open_breaker(conn, sleep=time.sleep, log=print):
         sleep(wait)
 
 
+def complete_claim(structure, prose):
+    if isinstance(structure, dict) and isinstance(prose, dict):
+        return structure | {k: complete_claim(structure.get(k), value) for k, value in prose.items()}
+    if isinstance(structure, list) and isinstance(prose, list) and len(structure) == len(prose):
+        return [complete_claim(a, b) for a, b in zip(structure, prose, strict=True)]
+    return prose
+
+
+def read_card_observations(conn, tenant_id, card_id):
+    """The fictional card's own step seals, including the served model and confidence."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT r.step, r.output, r.model_served, r.confidence, p.prose "
+            "FROM spine.ai_runs r JOIN spine.tenants t ON t.tenant_id = r.tenant_id "
+            "LEFT JOIN spine.ai_prose p ON p.run_id = r.run_id AND p.tenant_id = r.tenant_id "
+            "WHERE r.tenant_id = %s AND r.card_id = %s AND t.synthetic "
+            "ORDER BY r.created_at, r.run_id",
+            (tenant_id, card_id),
+        )
+        rows = cur.fetchall()
+    observed = {
+        step: (complete_claim(output, prose or {}), model, confidence)
+        for step, output, model, confidence, prose in rows
+    }
+    if len(observed) != len(rows):
+        raise ValueError("a tranche card has more than one seal for a step")
+    return observed
+
+
+def score_walk(case, walked, observed):
+    """A missing or withheld observation never becomes a pass or a wrong answer."""
+    fields = {step: values[0] for step, values in observed.items()}
+    # A walker reply can carry a claim even when no retained model metadata
+    # is available. Such a claim is still graded, with attribution missing.
+    fields.update({step: fields.get(step, {}) | claim_fields(claim)
+                   for step, claim in walked.get("claims", {}).items()})
+    bad, carried = grade_case_model(case, fields)
+    expect = case.get("expect", {})
+    declared = expect.get("abstained", {})
+    if "route" in expect and walked.get("route") != expect["route"]:
+        bad.append(f"route: {expect['route']!r} != {walked.get('route')!r}")
+    expected = case.get("expect_model", {})
+    needed = expected.keys() | declared.keys() | case.get("constraints", {}).keys()
+    steps = []
+    for step in sorted(needed):
+        row = fields.get(step)
+        if row is None or any(
+            field not in row and field in row.get("_prose_withheld", ())
+            for field in expected.get(step, {}).keys() | case.get("constraints", {}).get(step, {}).keys()
+        ):
+            label = "unavailable"
+        elif row.get("abstained") is True and step not in declared:
+            label = "declined"
+        else:
+            has_miss = any(miss.startswith((f"{step}.", f"{step}:")) for miss in bad)
+            label = "wrong" if has_miss else "correct"
+        model, confidence = observed[step][1:] if step in observed else (None, None)
+        steps.append({
+            "step": step, "outcome": label, "model_served": model, "confidence": confidence,
+            "classes": [name for name in case.get("classes", []) if name.startswith(step + ".")],
+        })
+    statuses = {step["outcome"] for step in steps}
+    if "unavailable" in statuses or walked.get("route") not in ("continue", "triage_review"):
+        outcome = "unavailable"
+    elif "declined" in statuses:
+        outcome = "declined"
+    else:
+        outcome = "wrong" if bad else "correct"
+    source = None
+    if SOURCE_FIELD in expected.get("u7", {}):
+        if "u7" not in fields or SOURCE_FIELD not in fields["u7"]:
+            source = "unavailable"
+        else:
+            mismatch = source_disagreement(expected["u7"][SOURCE_FIELD],
+                                           fields["u7"][SOURCE_FIELD], _HARNESS.CHANNELS)
+            source = "wrong" if mismatch else "correct"
+    return {
+        "passed": outcome == "correct", "outcome": outcome,
+        "disagreements": bad, "carried": carried, "step_observations": steps,
+        "model_served": {item["step"]: item["model_served"] for item in steps},
+        "guard_witnesses": sorted(guard_witnesses(case.get("constraints", {}), fields)),
+        "u7_source_observation": source,
+    }, fields
+
+
 def load_cases(files):
+    documents = [(name, json.loads((CORPUS / name).read_text(encoding="utf-8")))
+                 for name in files]
+    validate_public_canaries(documents)
     cases = []
-    for f in files:
-        d = json.loads((CORPUS / f).read_text(encoding="utf-8"))
-        for c in (d["cases"] if isinstance(d, dict) and "cases" in d else d):
-            if c.get("needs_his_ruling") or c.get("ac14_reference"):
+    for name, document in documents:
+        for case in document["cases"]:
+            if case.get("needs_his_ruling") or case.get("ac14_reference"):
                 continue
-            cases.append(c)
+            expected_u7 = case.get("expect_model", {}).get("u7", {})
+            if SOURCE_FIELD in expected_u7:
+                want = source_header(expected_u7[SOURCE_FIELD], _HARNESS.CHANNELS)
+                made = source_header(
+                    f"{case['channel']} · {case.get('received_at')}", _HARNESS.CHANNELS)
+                if want is None or made != want:
+                    raise ValueError(f"{name}: {case['id']}: U7 source and time must match the report header")
+            cases.append(case)
     return cases
 
 
@@ -452,18 +549,25 @@ def main() -> int:
     out_path = os.environ["TRANCHE_OUT"]
     files = os.environ["TRANCHE_FILES"].split(",")
 
+    cases = load_cases(files)
     conn = psycopg.connect(os.environ["SPINE_DATABASE_URL"], autocommit=True)
     with conn.cursor() as cur:
-        cur.execute("SELECT tenant_id FROM spine.tenants")
-        tenant = str(cur.fetchone()[0])
+        cur.execute("SELECT tenant_id FROM spine.tenants WHERE synthetic")
+        tenants = cur.fetchall()
+        if len(tenants) != 1:
+            raise ValueError("the tranche needs one fictional tenant")
+        tenant = str(tenants[0][0])
         cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant,))
     route = route_in_force(conn, None)
     print(f"route: {route.provider} {route.model_id}", flush=True)
 
-    cases = load_cases(files)
     print(f"cases: {len(cases)} from {files}", flush=True)
 
     results, stop, stop_diag = [], None, None
+    run_id = str(uuid.uuid4())
+    trial = int(os.environ.get("TRANCHE_TRIAL", "1"))
+    if trial not in (1, 2, 3):
+        raise ValueError("TRANCHE_TRIAL must be 1, 2 or 3")
     # resume guard: an interrupted run's OUT is authoritative — never
     # re-spend a case. A tranche costs real money and a crash halfway
     # through must not buy the first half twice.
@@ -472,6 +576,9 @@ def main() -> int:
         try:
             prev = json.loads(pathlib.Path(out_path).read_text(encoding="utf-8"))
             results = prev.get("results", [])
+            if any(row.get("trial") not in (None, trial) for row in results):
+                raise ValueError("a repeat needs a separate output file")
+            run_id = prev.get("run_id") or run_id
             done_ids = {r["id"] for r in results}
             print(f"resume: {len(done_ids)} case(s) already sealed in {out_path}",
                   flush=True)
@@ -494,7 +601,12 @@ def main() -> int:
             card_id = str(cur.fetchone()[0])
         # THE ROW THE PROMPT IS BUILT FROM — through the one home both
         # this runner and `corpus_harness.grade_live` call.
-        seat_the_case(conn, case, tenant_id=tenant, card_id=card_id)
+        seat_the_case(conn, case, tenant_id=tenant, card_id=card_id,
+                      received=case.get("received_at"))
+        with conn.cursor() as cur:
+            cur.execute("SELECT report_id FROM spine.reports WHERE tenant_id = %s AND card_id = %s",
+                        (tenant, card_id))
+            report_id = cur.fetchone()[0]
         # ONE READ OF THE GRAPH RELEASE PER CARD, handed to the builder
         # and to the pass — never re-read inside either (f89d4c7 F-1).
         graph_release = graph_release_in_force(conn)
@@ -506,7 +618,7 @@ def main() -> int:
                 prompts=partial(und.prompts_for, conn, card_id,
                                 taxonomy_release=und.taxonomy_release,
                                 graph_release=graph_release),
-                input_refs=[f"report:{card_id}"], model_for=und.model_for,
+                input_refs=[f"report:{report_id}"], model_for=und.model_for,
                 taxonomy_release=und.taxonomy_release,
                 graph_release=graph_release,
                 calendar_window=und.window_at(now), now=now,
@@ -514,28 +626,26 @@ def main() -> int:
         except Exception as e:                     # noqa: BLE001 — recorded
             walked = {"route": f"RUNNER_ERROR: {e!r}"[:200], "claims": {}}
         secs = round(time.monotonic() - t0, 1)
-        claims = walked.get("claims", {})
-        fields_by_step = {s: claim_fields(v) for s, v in claims.items()}
-        disagreements, carried = grade_case_model(case, fields_by_step)
-        exp = case.get("expect", {})
-        if "route" in exp and str(walked.get("route")) != str(exp["route"]):
-            disagreements.append(f"route: {exp['route']!r} != {walked.get('route')!r}")
-
+        readback = read_card_observations(conn, tenant, card_id)
+        scored, fields_by_step = score_walk(case, walked, readback)
+        disagreements = scored["disagreements"]
         reason = stop_reason(case, fields_by_step)
         usd = spend.spend_this_month_usd(conn, tenant_id=tenant)
         row = {"id": case["id"], "classes": case.get("classes", []),
                "adversarial": case.get("adversarial", False),
                "language": case.get("language", "en"),
-               "passed": not disagreements, "disagreements": disagreements,
-               "carried": carried,
+               "judgment": case.get("judgment"), "polarity": case.get("polarity"),
+               "experiment": case.get("experiment"), "pair_id": case.get("pair_id"),
+               "variant": case.get("variant"), "card_id": card_id,
+               "run": run_id, "trial": trial,
                "route": str(walked.get("route")), "secs": secs,
-               "spend_total_usd": usd}
+               "spend_total_usd": usd, **scored}
         results.append(row)
         print(f"[{i+1}/{len(cases)}] {case['id']}: "
               f"{'PASS' if row['passed'] else 'DISAGREE(' + str(len(disagreements)) + ')'} "
               f"route={row['route']} {secs}s ${usd:.3f}", flush=True)
         pathlib.Path(out_path).write_text(
-            json.dumps({"results": results, "stop": reason,
+            json.dumps({"run_id": run_id, "results": results, "stop": reason,
                         "stop_diagnosis": stop_diagnosis(case, fields_by_step)},
                        indent=1, default=str), encoding="utf-8")
         if reason:
@@ -548,17 +658,21 @@ def main() -> int:
             break
 
     strata = {}
-    for r in results:
-        for k in r["classes"]:
-            strata.setdefault(k, []).append(r["passed"])
-    summary = {s: {"n": len(v), "pass": sum(v),
-                   "wilson95": [round(x, 4) for x in wilson(sum(v), len(v))]}
-               for s, v in strata.items()}
+    for row in results:
+        if row.get("outcome") not in ("correct", "wrong", "declined"):
+            continue
+        for label in row["classes"]:
+            strata.setdefault(label, []).append(row["outcome"] == "correct")
+    summary = {label: rate(sum(marks), len(marks), event="correct",
+                           denominator="observed tranche trials in stratum")
+               | {"pass": sum(marks)} for label, marks in strata.items()}
+    checks = battery(cases, results, zero_tolerance=_HARNESS.ZERO_TOLERANCE)
     final = {"ran_at": datetime.now(timezone.utc).isoformat(), "files": files,
              "cases_run": len(results),
              "passed": sum(r["passed"] for r in results),
              "stop": stop, "stop_diagnosis": stop_diag,
-             "strata": summary, "results": results,
+             "strata": summary, "honesty_battery": checks, "run_id": run_id,
+             "results": results,
              "spend_total_usd": results[-1]["spend_total_usd"] if results else 0}
     pathlib.Path(out_path).write_text(
         json.dumps(final, indent=1, default=str), encoding="utf-8")
