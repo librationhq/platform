@@ -114,19 +114,24 @@ import json
 import math
 import os
 import pathlib
+from datetime import datetime
 from functools import lru_cache, partial
 
+from packages.spine.console.queue import read_queue
+from packages.spine.intake.intake import PRIORITY_ORDER, _ALLOWED_TIERS
 from packages.spine.pii import non_fictional_pii
+from packages.spine.statespec.model import Overlay
 from packages.spine.understand.contracts import (
     CLAIM_TYPES, STEPS, Abstained, U4Urgency, person_implicating,
 )
-from packages.spine.understand.pipeline import STEPS_WITHOUT_AN_INPUT
+from packages.spine.understand.pipeline import ProviderHealth, STEPS_WITHOUT_AN_INPUT
 #: **THE PRODUCTION BUILDER, UNDER THE NAME `worker.py` GIVES IT.** Mode two
 #: grades a MIND, so the prompt it is graded against must be the one
 #: production sends — never this module's `prompts_for`, which is scaffolding
 #: for grading CASES.
 from packages.spine.understand.prompts import (
     STEP_TURNS, graph_release_in_force, prompts_for as ratified_prompts)
+from packages.spine.walk import understand_and_route
 
 CORPUS = pathlib.Path(__file__).resolve().parent / "corpus"
 #: The RECORDED case — a different artifact with a different law (see the
@@ -393,7 +398,8 @@ def validate(case: dict) -> None:
     truth `taxonomy.py` exists to refuse.
     """
     cid = case.get("id", "<unnamed>")
-    for key in ("id", "classes", "channel", "report", "expect_model",
+    report_keys = ("reports", "expect_after_each") if "reports" in case else ("channel", "report")
+    for key in ("id", "classes", *report_keys, "expect_model",
                 "expect", "cites", "provenance"):
         if key not in case:
             raise DefectiveCase(f"{cid}: missing {key!r}")
@@ -402,10 +408,17 @@ def validate(case: dict) -> None:
             f"{cid}: provenance must carry mark {AUTHORED_MARK!r} — his "
             "review rides his clock (D-061) and no case may imply it has "
             "happened")
-    if case["channel"] not in CHANNELS:
-        raise DefectiveCase(
-            f"{cid}: channel {case['channel']!r} is outside the ratified "
-            f"source-channel vocabulary {sorted(CHANNELS)}")
+    if "reports" in case:
+        _report_times(case)
+        if case["expect"].keys() != {"route"}:
+            raise DefectiveCase(f"{cid}: a scenario's expect contains only the final route")
+    else:
+        if "expect_after_each" in case:
+            raise DefectiveCase(f"{cid}: expect_after_each requires reports")
+        if case["channel"] not in CHANNELS:
+            raise DefectiveCase(
+                f"{cid}: channel {case['channel']!r} is outside the ratified "
+                f"source-channel vocabulary {sorted(CHANNELS)}")
     if not case["classes"]:
         raise DefectiveCase(f"{cid}: no class tags — an untagged case "
                             "cannot count toward any floor")
@@ -464,6 +477,55 @@ def validate(case: dict) -> None:
         raise DefectiveCase(unaskable[0])
 
 
+def _report_times(case: dict) -> list[datetime]:
+    """Validate the report series and its paired, complete checkpoints."""
+    cid = case["id"]
+    reports, expected = case["reports"], case["expect_after_each"]
+    if "report" in case or "channel" in case:
+        raise DefectiveCase(f"{cid}: use reports or the legacy report and channel, not both")
+    if not isinstance(reports, list) or not reports:
+        raise DefectiveCase(f"{cid}: reports must be a non-empty array")
+    if not isinstance(expected, list) or len(expected) != len(reports):
+        raise DefectiveCase(f"{cid}: expect_after_each needs one checkpoint per report")
+
+    times = []
+    for index, (report, checkpoint) in enumerate(zip(reports, expected, strict=True), 1):
+        where = f"{cid}: report {index}"
+        if not isinstance(report, dict):
+            raise DefectiveCase(f"{where} must be an object")
+        fields = {"report", "received_at", "channel", "tier"}
+        if not fields <= report.keys() or report.keys() - fields - {"lane"}:
+            raise DefectiveCase(f"{where} needs report, received_at, channel and tier, with optional lane")
+        if any(not isinstance(value, str) or not value.strip() for value in report.values()):
+            raise DefectiveCase(f"{where} fields must be non-blank strings")
+        for key, allowed, default in (
+            ("channel", CHANNELS, None),
+            ("tier", _ALLOWED_TIERS, None),
+            ("lane", PRIORITY_ORDER, "normal"),
+        ):
+            if report.get(key, default) not in allowed:
+                raise DefectiveCase(f"{where} has an unsupported {key}")
+        try:
+            received = datetime.fromisoformat(report["received_at"])
+        except ValueError:
+            raise DefectiveCase(f"{where} received_at must be an ISO 8601 timestamp") from None
+        if received.utcoffset() is None or (times and received < times[-1]):
+            raise DefectiveCase(f"{where} received_at must be timezone-aware and in arrival order")
+        times.append(received)
+
+        if not isinstance(checkpoint, dict) or checkpoint.keys() != {
+            "overlay", "queue_tier", "deflection_seal",
+        }:
+            raise DefectiveCase(f"{where} checkpoint needs overlay, queue_tier and deflection_seal")
+        if checkpoint["overlay"] not in tuple(state.value for state in Overlay):
+            raise DefectiveCase(f"{where} checkpoint has an unsupported overlay")
+        if checkpoint["queue_tier"] not in (*PRIORITY_ORDER, None):
+            raise DefectiveCase(f"{where} checkpoint has an unsupported queue_tier")
+        if not isinstance(checkpoint["deflection_seal"], bool):
+            raise DefectiveCase(f"{where} checkpoint deflection_seal must be true or false")
+    return times
+
+
 def _no_person_data(case: dict) -> None:
     """D-018, at the door. The shared register, never a second one."""
     for where, text in _strings(case):
@@ -480,7 +542,11 @@ def _no_person_data(case: dict) -> None:
 
 
 def _strings(case: dict):
-    yield "report", case["report"]
+    if "reports" in case:
+        for index, report in enumerate(case["reports"]):
+            yield f"reports[{index}].report", report["report"]
+    else:
+        yield "report", case["report"]
     if case.get("note"):
         yield "note", case["note"]
     for step, fields in case["expect_model"].items():
@@ -2119,7 +2185,10 @@ def scripted(case: dict):
 
 
 def run(conn, case: dict, *, tenant_id: str, card_id: str) -> dict:
-    """The case, through the REAL `run_pipeline`.
+    """The legacy case through `run_pipeline`, or a report series through the walk.
+
+    For a series, return the final walk result and the observed checkpoints
+    in `after_each`. The first checkpoint mismatch raises `DefectiveCase`.
 
     **THE SEALED ROW SAYS NO MODEL ANSWERED, AND THAT IS DELIBERATE.**
     `spine.ai_runs` is immutable at rest and its `model_id` is the answer
@@ -2128,12 +2197,82 @@ def run(conn, case: dict, *, tenant_id: str, card_id: str) -> dict:
     `("corpus-scripted", "structural")` is the truth, and a reader of the
     row can tell a structural pass from a live one without asking anyone.
     """
+    if "reports" in case:
+        validate(case)
+        return _run_report_series(conn, case, tenant_id=tenant_id, card_id=card_id)
+
     from packages.spine.understand.pipeline import run_pipeline
     return run_pipeline(
         conn, tenant_id=tenant_id, card_id=card_id, call=scripted(case),
         prompts=prompts_for(case), input_refs=[f"report:{case['id']}"],
         taxonomy_release=TAXONOMY_RELEASE,
         model_for=lambda step: ("corpus-scripted", "structural"))
+
+
+def _scenario_checkpoint(conn, *, tenant_id: str, card_id: str) -> dict:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT overlay, EXISTS (SELECT 1 FROM spine.event_staging "
+            "WHERE tenant_id = c.tenant_id AND card_id = c.card_id "
+            "AND literal = 'redirect.deflection_sealed' AND NOT folded) "
+            "OR EXISTS (SELECT 1 FROM spine.events "
+            "WHERE tenant_id = c.tenant_id AND card_id = c.card_id "
+            "AND literal = 'redirect.deflection_sealed') "
+            "FROM spine.cards c WHERE tenant_id = %s AND card_id = %s",
+            (tenant_id, card_id),
+        )
+        overlay, deflection = cur.fetchone()
+
+    after = None
+    while True:
+        page = read_queue(conn, tenant_id=tenant_id, after=after)
+        row = next((row for row in page.rows if row.card_id == card_id), None)
+        if row is not None:
+            # The operator's projected intake tier. The separate intake rank
+            # can be floored by provider health.
+            tier = row.intake_priority
+            break
+        if not page.truncated:
+            tier = None
+            break
+        after = page.rows[-1]
+    return {"overlay": overlay, "queue_tier": tier, "deflection_seal": deflection}
+
+
+def _run_report_series(conn, case: dict, *, tenant_id: str, card_id: str) -> dict:
+    """Seat and walk each fictional report before admitting the next."""
+    times = _report_times(case)
+    after_each = []
+    refs = []
+    health = ProviderHealth()
+    call = scripted(case)
+    steps = zip(case["reports"], case["expect_after_each"], times, strict=True)
+    for index, (report, expected, received) in enumerate(steps, 1):
+        report_id = seat_the_case(
+            conn, report, tenant_id=tenant_id, card_id=card_id,
+            received=report["received_at"], tier=report["tier"],
+            lane=report.get("lane", "normal"),
+        )
+        refs.append(f"report:{report_id}")
+        graph_release = graph_release_in_force(conn)
+        result = understand_and_route(
+            conn, tenant_id=tenant_id, card_id=card_id, call=call,
+            prompts=partial(ratified_prompts, conn, card_id,
+                            taxonomy_release=TAXONOMY_RELEASE,
+                            graph_release=graph_release),
+            input_refs=list(refs), model_for=lambda step: ("corpus-scripted", "structural"),
+            taxonomy_release=TAXONOMY_RELEASE, graph_release=graph_release,
+            calendar_window="business_hours", now=received, health=health,
+        )
+        actual = _scenario_checkpoint(conn, tenant_id=tenant_id, card_id=card_id)
+        for field, value in expected.items():
+            if actual[field] != value:
+                raise DefectiveCase(
+                    f"{case['id']}: report {index} {field}: "
+                    f"expected {value!r}, observed {actual[field]!r}"
+                )
+        after_each.append(actual)
+    return {**result, "after_each": after_each}
 
 
 def disagreements(case: dict, out: dict) -> list[str]:
@@ -2145,11 +2284,16 @@ def disagreements(case: dict, out: dict) -> list[str]:
     checked for before a mind is ever asked.
     """
     bad: list[str] = []
-    cid, expect, claims = case["id"], case["expect"], out["claims"]
+    cid, expect = case["id"], case["expect"]
 
     if out["route"] != expect["route"]:
         bad.append(f"{cid}: route — case says {expect['route']!r}, the "
                    f"machine says {out['route']!r}")
+    if "reports" in case:
+        # Scenario checkpoints have already been checked by run; the walk
+        # does not return the lower-layer pipeline's degradation report.
+        return bad
+    claims = out["claims"]
     want_degraded = sorted(expect.get("degraded", []))
     if sorted(out["degraded"]) != want_degraded:
         bad.append(f"{cid}: degraded — case says {want_degraded}, the "
@@ -2320,6 +2464,9 @@ def countable(case: dict) -> bool:
     `u4.urgency_enum` now counts only while it carries the cite — the
     same rule for the cases that converted and for any that join them.
     """
+    # Scenarios exercise the structural walk. They buy no model-grading floor.
+    if "reports" in case:
+        return False
     if not case.get("needs_his_ruling") and not case.get("ac14_reference"):
         return (CONVERTED_ON_A_CITE not in case.get("classes", ())
                 or bool(case.get("provenance", {}).get("band_ratified")))
@@ -2484,7 +2631,8 @@ def grade(results: list[dict]) -> dict:
 # ── mode two: the live seam ──────────────────────────────────────────
 
 def seat_the_case(conn, case: dict, *, tenant_id: str, card_id: str,
-                  received: str | None = None) -> None:
+                  received: str | None = None,
+                  tier: str = "authenticated_member", lane: str = "normal") -> str:
     """Put the case's REPORT on the card — **the one place the reporter's
     own words enter the machine.**
 
@@ -2506,20 +2654,22 @@ def seat_the_case(conn, case: dict, *, tenant_id: str, card_id: str,
     now call. A second copy of a row this load-bearing is a second chance
     to omit it.
 
-    `received` is the one value a caller may name: the cost estimator
-    pins his ratified REPORT-block stamp so an unchanged corpus digests
-    identically every run, and a live grading run wants the wall clock.
-    Everything else is the case's own or the register's fixed answer.
+    Single-report callers keep the wall clock and authenticated-member normal
+    lane by default. A scenario supplies each arrival's time, verification tier
+    and intake lane and uses the returned report ID as a real input reference.
     """
+    if "reports" in case:
+        raise DefectiveCase(f"{case['id']}: multi-report scenarios must run through corpus_harness.run")
     with conn.cursor() as cur:
         cur.execute(
             "INSERT INTO spine.reports (tenant_id, card_id, source_channel, "
             "verification_tier, content_text, received_at, provenance, "
             "intake_priority) "
-            "VALUES (%s, %s, %s, 'authenticated_member', %s, "
-            "COALESCE(%s::timestamptz, now()), '{}', 'normal')",
+            "VALUES (%s, %s, %s, %s, %s, "
+            "COALESCE(%s::timestamptz, now()), '{}', %s) RETURNING report_id",
             (tenant_id, card_id, case.get("channel", "member_web"),
-             case["report"], received))
+             tier, case["report"], received, lane))
+        return str(cur.fetchone()[0])
 
 
 def grade_live(cases: list[dict], conn, *, call=None, prompts=ratified_prompts,
