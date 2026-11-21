@@ -11,6 +11,7 @@ history: the change is then read from REPO, up to its HEAD, which is DIR's commi
 One line per check with its seconds; exit 0 when none failed, else 1.
 
   tier            what the change needs, by road/tier.py: printed, never failing
+  twin canary     configured fingerprint watches changed file names and bytes for the held-out canary
   scan            the change's paths and contents for key shapes (road/scan.py), and for wall paths the
                   code-owner file cannot see; the founder's own paths, by the map, are counted and not opened
   road tests      road/test_road.py and road/test_checks.py of the tree
@@ -25,7 +26,8 @@ One line per check with its seconds; exit 0 when none failed, else 1.
 change starts from) already breaks the rule, as the old files do, the line is a report; once main keeps the
 rule a change that breaks it fails. A copy of main's that cannot be read binds.
 Standard library only; runs on Python 3.12; the tests need the tree's own toolchain on PATH."""
-import argparse, concurrent.futures, json, os, shlex, subprocess, sys, tempfile, time
+import argparse, concurrent.futures, hashlib, json, os, re, shlex, stat, subprocess, sys, tempfile, time
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -123,6 +125,61 @@ def check_owners(tree):
         "FAIL", "is not what `python3 road/codeowners.py` prints from the tree's map: write its output there")
 
 
+TWIN_CANARY_SETTING = "TWIN_CANARY_SHA256"
+GUID_BYTES = re.compile(rb"(?=([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}))", re.IGNORECASE)
+
+
+def check_twin_canary(tree, found):
+    """Watch for the SHA-256 of the lowercase, hyphenated canary GUID.
+
+    The fingerprint holder supplies the digest. The check never prints the
+    digest, matching GUID, filename or operating-system diagnostic. It reads
+    the net changed files, including binary bytes and Git's symlink text.
+    """
+    fingerprint = os.environ.get(TWIN_CANARY_SETTING)
+    if not fingerprint:
+        return "note", "no fingerprint configured; changed file evidence unavailable"
+    if not re.fullmatch(r"[0-9a-f]{64}", fingerprint):
+        return "FAIL", "configured fingerprint must be 64 lowercase hexadecimal characters"
+    if isinstance(found, Exception):
+        return "FAIL", "changed file evidence unavailable"
+
+    def matched(data):
+        return any(hashlib.sha256(match.group(1).lower()).hexdigest() == fingerprint
+                   for match in GUID_BYTES.finditer(data))
+
+    _, changes, _ = found
+    root = Path(tree).resolve()
+    mapping = tier.load_map()
+    walled = 0
+    for status, name in changes:
+        if status.startswith("D"):
+            continue
+        if tier.classify(name, mapping)[0] == "WALL-FOUNDER":
+            walled += 1
+            continue
+        if matched(os.fsencode(name)):
+            return "FAIL", "configured canary found in a changed file name"
+        path = root / name
+        try:
+            if not path.parent.resolve().is_relative_to(root):
+                return "FAIL", "changed file evidence unavailable"
+            mode = path.lstat().st_mode
+            if stat.S_ISLNK(mode):
+                data = os.fsencode(os.readlink(path))
+            elif stat.S_ISREG(mode):
+                data = path.read_bytes()
+            else:
+                return "FAIL", "changed file evidence unavailable"
+        except (OSError, RuntimeError):
+            return "FAIL", "changed file evidence unavailable"
+        if matched(data):
+            return "FAIL", "configured canary found in a changed file"
+    if walled:
+        return "note", "no match in inspected changes; evidence unavailable for founder paths"
+    return "ok", "no match in inspected changed names and bytes"
+
+
 def check_scan(tree, found):
     """A key shape, a control character in a name, and a wall path the code-owner file cannot see FAIL. Every
     changed path is scanned but the ones the MAP classes WALL-FOUNDER: those are not opened, and when the
@@ -210,6 +267,11 @@ def main(argv=None):
         found = change(tree, a.base, a.history)
     except Exception as e:
         found = e
+    # A finding stops before another check can print a changed file name.
+    line("twin canary", lambda: check_twin_canary(tree, found))
+    if failed:
+        print(f"check-fast: FAIL in {time.monotonic() - began:.0f} s ({failed} failed)")
+        return 1
     start = None if isinstance(found, Exception) else found[0]
     rows = suite.oracle_rows(tree)
     lean = suite.no_database(tree)
