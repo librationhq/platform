@@ -1312,5 +1312,79 @@ class Weekly(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout[-400:] + done.stderr[-400:])
         self.assertIn("self-test: OK", done.stdout)
 
+
+class WeeklyComputeCredit(Tmp):
+    def snapshot(self, **fields):
+        return {"kind": "github-included-compute-credit-usd", "billing_account": "example-billing",
+                "billing_month": "2026-06", "as_of": "2026-06-01T10:00:00Z",
+                "used_usd": "80.00", "included_usd": "100.00", **fields}
+
+    def report(self, snapshot=None, *, end="2026-06-01", read_at="2026-06-01T11:00:00Z", weeks=1):
+        reading = put(self.dir, "reading.json", json.dumps(
+            {"repo": "example/work", "read_at": read_at, "runs_from": "2026-05-01",
+             "calls": 0, "prs": [], "runs": [], "commits": {}}))
+        args = ["--from", reading, "--end", end, "--weeks", str(weeks)]
+        if snapshot is not None:
+            credit = put(self.dir, "credit.json", json.dumps(snapshot))
+            args += ["--compute-credit", credit]
+        return subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "weekly.py"), *args],
+                              capture_output=True, text=True, env={"PATH": "/usr/bin:/bin"})
+
+    def credit_lines(self, report):
+        return [line for line in report.stdout.splitlines() if "monthly included compute credit" in line]
+
+    def test_alert_is_inclusive_and_accepts_monday_after_month_rollover(self):
+        for used, code, status in [("79.90", 0, "quiet"), ("80.00", 1, "FIRED"), ("83.00", 1, "FIRED")]:
+            with self.subTest(used=used):
+                report = self.report(self.snapshot(used_usd=used))
+                self.assertEqual(report.returncode, code, report.stdout + report.stderr)
+                line, = self.credit_lines(report)
+                self.assertIn("2026-06, billing account example-billing, as of 2026-06-01T10:00:00Z", line)
+                self.assertIn(f"${used} of $100.00 used", line)
+                self.assertTrue(line.endswith(status), line)
+
+    def test_missing_owner_snapshot_is_unknown_for_old_offline_readings(self):
+        report = self.report()
+        self.assertEqual(report.returncode, 0, report.stderr)
+        line, = self.credit_lines(report)
+        self.assertIn("unknown", line)
+        self.assertIn("--compute-credit", line)
+
+    def test_stale_snapshot_flags_unknown_and_preserves_an_observed_threshold(self):
+        for used, code in [("79.90", 0), ("83.00", 1)]:
+            with self.subTest(used=used):
+                report = self.report(self.snapshot(used_usd=used, as_of="2026-06-06T10:00:00Z"),
+                                     end="2026-06-08", read_at="2026-06-08T11:00:00Z")
+                self.assertEqual(report.returncode, code, report.stdout + report.stderr)
+                line, = self.credit_lines(report)
+                self.assertIn("unknown", line)
+                self.assertIn("stale", line)
+                self.assertEqual("FIRED" in line, code == 1)
+
+    def test_wrong_units_future_and_invalid_amounts_are_unknown(self):
+        for fields in [{"kind": "runner-minutes"}, {"as_of": "2026-06-01T11:00:01Z"},
+                       {"billing_month": "2026-05"}, {"used_usd": "NaN"}, {"included_usd": "0"}]:
+            with self.subTest(fields=fields):
+                report = self.report(self.snapshot(**fields))
+                self.assertEqual(report.returncode, 0, report.stdout + report.stderr)
+                line, = self.credit_lines(report)
+                self.assertIn("unknown", line)
+                self.assertNotIn("quiet", line)
+
+    def test_later_owner_snapshot_does_not_supply_an_earlier_week(self):
+        report = self.report(self.snapshot(), weeks=2)
+        self.assertEqual(report.returncode, 1, report.stdout + report.stderr)
+        old, latest = self.credit_lines(report)
+        self.assertIn("2026-05", old)
+        self.assertIn("unknown", old)
+        self.assertTrue(latest.endswith("FIRED"), latest)
+        archived = self.report(self.snapshot(billing_month="2026-05", as_of="2026-06-01T00:00:00Z"),
+                               read_at="2026-06-08T11:00:00Z")
+        self.assertEqual(archived.returncode, 1, archived.stdout + archived.stderr)
+        line, = self.credit_lines(archived)
+        self.assertIn("2026-05, billing account example-billing", line)
+        self.assertTrue(line.endswith("FIRED"), line)
+
+
 if __name__ == "__main__":
     unittest.main()
