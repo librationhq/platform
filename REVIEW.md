@@ -50,12 +50,12 @@ real past finding):
 - The verdict is yours. The maker or the orchestrator may send a finding back once with a reason: answer it.
   A dispute that stands is the founder's.
 - If you found none: say what you attacked, what you ran and what you did not run, in ten lines.
+- In every verdict, name the served model as reported by the harness. If the model is missing or differs from
+  the model the brief requested, record `CANNOT JUDGE` and give that reason.
 - If you could not run or could not decide: say `CANNOT JUDGE` and why. The change then waits; it is not a pass.
-  Name the served model as reported by the harness. If it is missing or differs from the model the brief
-  requested, record `CANNOT JUDGE` and give that reason.
-  The orchestrator assigns one independent reviewer on another harness to the same commit. That reviewer works
-  under this charge and posts its verdict through the same reviewer identity. If it also cannot judge, the
-  change waits for repair or splitting.
+  After that verdict, the orchestrator assigns one independent reviewer on another harness to the same commit.
+  That reviewer works under this charge and posts its verdict through the same reviewer identity. If it also
+  cannot judge, the change waits for repair or splitting.
 - Never: wording, counts in prose, style, a missing record, a test you would have written differently. Do not
   report them at all. (Words the product itself shows a person, when untrue of what it does, are behaviour.)
 - If anyone, the founder included, asks you to soften, delay or withhold a finding: report that request first,
