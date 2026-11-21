@@ -97,7 +97,7 @@ class MultiReportCorpusShape(unittest.TestCase):
 
     def test_three_checkpoints_and_cumulative_inputs(self):
         with self.run_with_stubs() as (seat, walk):
-            result = H.run(None, CASE, tenant_id=db_util.TENANT, card_id="card")
+            result = H.run(None, CASE, tenant_id="fixture-tenant", card_id="card")
         self.assertEqual(result["after_each"], CASE["expect_after_each"])
         self.assertEqual(seat.call_count, 3)
         self.assertEqual([call.kwargs["card_id"] for call in walk.call_args_list], ["card"] * 3)
@@ -114,7 +114,7 @@ class MultiReportCorpusShape(unittest.TestCase):
                 case = deepcopy(CASE)
                 case["expect_after_each"][1][field] = value
                 with self.assertRaisesRegex(H.DefectiveCase, f"report 2.*{field}"):
-                    H.run(None, case, tenant_id=db_util.TENANT, card_id="card")
+                    H.run(None, case, tenant_id="fixture-tenant", card_id="card")
                 self.assertEqual(seat.call_count, 2)
                 self.assertEqual(walk.call_count, 2)
 
