@@ -121,7 +121,8 @@ its acting sibling, making the gated reads SIX. **SEVEN since 2026-08-29:**
 `/dispatch` (the dispatcher lane's pages-and-assignments read,
 `console/dispatch_read.py`) was born gated beside its three acts — no member
 data on it, but the seat that answers is the seat that sees; its own module
-carries the reasoning.
+carries the reasoning. `/beat-alarm` (0141) was born gated too, because it names
+a seat and who answered: `api/console_api.py` keeps the current count.
 
 **The gate is the ROUTE's, not this function's, deliberately** — this stays
 a pure read that any worker or

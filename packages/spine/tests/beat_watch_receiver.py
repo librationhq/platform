@@ -18,7 +18,7 @@ from packages.spine.operations.alert_port import BOUNDARY, canonical, read_line
 def accept(conn, message, receiver_id, refuse_first):
     required = ('message_id', 'episode_id', 'kind', 'boundary')
     if (not isinstance(message, dict) or any(k not in message for k in required)
-            or message['kind'] not in ('opening', 'recovery') or message['boundary'] != BOUNDARY):
+            or message['kind'] not in ('opening', 'recovery', 'page') or message['boundary'] != BOUNDARY):
         return dict(outcome='refused', reason='invalid_message')
     body = canonical(message)
     conn.execute('BEGIN IMMEDIATE')
@@ -72,6 +72,8 @@ def serve(args):
             with client:
                 try:
                     message = read_line(client, min(deadline, time.monotonic() + 1))
+                    if args.page_delay and isinstance(message, dict) and message.get('kind') == 'page':
+                        time.sleep(args.page_delay)  # a send in flight, for the resume race
                     response = accept(conn, message, args.receiver_id, args.refuse_first)
                     client.settimeout(1)
                     client.sendall((canonical(response) + '\n').encode())
@@ -94,6 +96,7 @@ def main():
     parser.add_argument('--receiver-id')
     parser.add_argument('--budget', type=float)
     parser.add_argument('--refuse-first', type=int, default=0)
+    parser.add_argument('--page-delay', type=float, default=0)
     args = parser.parse_args()
     if args.command == 'serve':
         if args.budget is None or not 0 < args.budget <= 60 or not args.socket or not args.receiver_id:

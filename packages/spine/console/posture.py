@@ -249,3 +249,86 @@ def read_send_posture(conn, *, tenant_id: str) -> SendPosture:
                 "scope": scope, "thrown_by": actor_ref,
                 "reason": reason, "at": at})
     return posture
+
+
+class BeatAlarm(BaseModel):
+    """The stopped-beat alarm, as the rail may say it (0141). FACTS ONLY,
+    read from what the observer and the page lane wrote: when a `stopped_beat`
+    page was raised (an unanswered one first, then the newest, so an answered
+    page never hides one still standing), how far its delivery got, who
+    answered it, and when the observer last looked. **This read never decides how
+    long is too long**: the observer decided the stop, by its own policy,
+    when it wrote the page; this model has no threshold, no age and no
+    verdict. Every field is `None` when there is nothing to say.
+
+    `delivery` names the newest attempt's state, or, with no attempt, why
+    none was made as far as the database can tell, in the pass's own gate
+    order: no on-call seat set, held by a standing send freeze, or not yet
+    delivered (no pass has reached it; a missing seam is not a database fact,
+    so it reads the same).
+    `handed_to_wire` means the (fake) wire took it, never that anyone read
+    it (ruling 302)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page_id: str | None = None
+    raised_at: datetime | None = None
+    delivery: Literal["handed_to_wire", "refused", "unknown", "in_flight",
+                      "held_by_send_freeze", "no_seat_set",
+                      "not_yet_delivered"] | None = None
+    seat_ref: str | None = None
+    hold_scope: Literal["platform", "campus"] | None = None
+    acknowledged_by: str | None = None
+    acknowledged_at: datetime | None = None
+    observer_looked_at: datetime | None = None
+
+
+_DELIVERY = {"accepted": "handed_to_wire", "refused": "refused",
+             "unknown": "unknown", "submitting": "in_flight"}
+
+
+def read_beat_alarm(conn, *, tenant_id: str) -> BeatAlarm:
+    """The standing stopped-beat page, its newest attempt, and the observer's
+    last look. Read-only; opens no transaction."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT observer_looked_at FROM spine.tenants "
+                    "WHERE tenant_id = %(t)s", {"t": tenant_id})
+        row = cur.fetchone()
+        alarm = BeatAlarm(observer_looked_at=row[0] if row else None)
+        cur.execute(
+            "SELECT page_id, sent_at, acked_by, acked_at FROM spine.pages "
+            "WHERE tenant_id = %(t)s AND subject_kind = 'stopped_beat' "
+            "ORDER BY acked_at IS NOT NULL, sent_at DESC, page_id DESC LIMIT 1",
+            {"t": tenant_id})
+        page = cur.fetchone()
+        if page is None:
+            return alarm
+        page_id, sent_at, acked_by, acked_at = page
+        update = {"page_id": str(page_id), "raised_at": sent_at,
+                  "acknowledged_by": acked_by, "acknowledged_at": acked_at}
+        cur.execute(
+            "SELECT a.state, r.seat_ref FROM spine.page_delivery_attempts a "
+            "JOIN spine.oncall_roster r ON r.tenant_id = a.tenant_id "
+            "  AND r.revision = a.roster_revision AND r.slot = a.slot "
+            "WHERE a.tenant_id = %(t)s AND r.tenant_id = %(t)s "
+            "  AND a.page_id = %(p)s ORDER BY a.created_at DESC, "
+            "  (a.slot = 'backup') DESC, a.try_no DESC, a.attempt_id DESC LIMIT 1",
+            {"t": tenant_id, "p": page_id})
+        attempt = cur.fetchone()
+        if attempt is not None:
+            update.update(delivery=_DELIVERY[attempt[0]], seat_ref=attempt[1])
+        else:
+            cur.execute("SELECT 1 FROM spine.oncall_roster WHERE "
+                        "tenant_id = %(t)s AND slot = 'primary' LIMIT 1",
+                        {"t": tenant_id})
+            seat_set = cur.fetchone() is not None
+            cur.execute(f"SELECT {_FENCE}", {"t": tenant_id})
+            frozen_globally, frozen_for_campus = cur.fetchone()
+            if not seat_set:
+                update["delivery"] = "no_seat_set"
+            elif frozen_globally or frozen_for_campus:
+                update["delivery"] = "held_by_send_freeze"
+                update["hold_scope"] = "platform" if frozen_globally else "campus"
+            else:
+                update["delivery"] = "not_yet_delivered"
+    return alarm.model_copy(update=update)
