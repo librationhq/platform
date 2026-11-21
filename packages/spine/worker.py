@@ -1679,7 +1679,9 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
         rows = cur.fetchall()
         # THE WINDOW'S END (U-CU): the cards whose newest ride-back ask
         # lapsed, each with that ask.
-        closing = ride_back.closable(cur, tenant_id)
+        candidates = ride_back.terminal_close_candidates(cur, tenant_id)
+    enclosure = {"enclosure": "not_fictional"} if candidates is None else {}
+    closing = candidates or {}
     held, pending = [], []
     for card_id, base in rows:
         if base == "active":
@@ -1712,7 +1714,7 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     returning = _corrected(conn, tenant_id=tenant_id)
     reentering = _verdict_errors(conn, tenant_id=tenant_id)
     if not pending and not returning and not reentering and not closing:
-        return {"resolved": 0, "returned": 0, "held": held,
+        return {"resolved": 0, "returned": 0, "held": held, **enclosure,
                 **({"recalled": recalled} if recalled else {})}
     try:
         with tempfile.TemporaryDirectory() as d:
@@ -1745,7 +1747,8 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                 for card_id in reentering]
              + [(card_id, "close_unverified",
                  lambda _card, ask=ask: {"ask_id": ask},
-                 {"expect_base": "active", "expect_resolve": "work_done"})
+                 {"expect_base": "active", "expect_resolve": "work_done",
+                  "belt": partial(ride_back.terminal_close_belt, conn, tenant_id)})
                 for card_id, ask in closing.items()])
     done = {"seal_proof": 0, "reterminalize": 0, "reopen_verdict_error": 0,
             "close_unverified": 0}
@@ -1770,6 +1773,9 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                               **_actor("worker.terminal")},
                           **expect)
             done[action] += 1
+        except ride_back.TerminalCloseRefused:
+            held.append({"card_id": card_id, "layer": "enclosure",
+                         "detail": "not_fictional"})
         except ActionRefused:
             held.append({"card_id": card_id, "layer": "guard",
                          "detail": action})
@@ -1786,7 +1792,7 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     # that omitted it could not say whether the return leg ran at all.
     # `closed` rides out only when non-zero (`recalled`'s shape), so every
     # beat that closed nothing reads exactly as before.
-    out = {"resolved": resolved, "returned": returned, "held": held,
+    out = {"resolved": resolved, "returned": returned, "held": held, **enclosure,
            **({"closed": closed} if closed else {}),
            **({"recalled": recalled} if recalled else {})}
     # and one over the TENANT chain whenever the beat moves a card: every
