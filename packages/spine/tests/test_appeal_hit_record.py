@@ -224,7 +224,10 @@ class AnchoredAppealHitRecord(unittest.TestCase):
         self.assertEqual([row[0] for row in self._answers(answered_now)],
                          [answer_stage],
                          "the second answer touched the first answer")
-        self.assertEqual(len(self._answers(still_open)), 1)
+        [(_, second_payload)] = self._answers(still_open)
+        self.assertEqual(second_payload["_actor"],
+                         {"type": "human", "ref": SEAT},
+                         "the second appeal's answer is not the seat's act")
         for aid, record in opened.items():
             self.assertEqual((self._stage(aid), self._chain(aid)), record,
                              "an answer rewrote an opened act")
@@ -259,6 +262,19 @@ class AnchoredAppealHitRecord(unittest.TestCase):
         else:
             old_event = None
         [old_stage] = self._stage(first["appeal_id"])
+        # The state the true hit meets, asserted before it arrives: pending
+        # means the false act's stage is unfolded and the chain holds no
+        # sealed appeal.opened for it; folded means both are true the other
+        # way round.
+        if fold_first:
+            self.assertTrue(old_stage[4],
+                            "fixture: the fold left the false act unfolded")
+        else:
+            self.assertFalse(old_stage[4],
+                             "fixture: the pending false act was folded")
+            self.assertEqual(self._chain(first["appeal_id"]), [],
+                             "fixture: the pending false act is already "
+                             "sealed in the chain")
 
         second_response = self._contest(report["receipt"], plain)
         self.assertEqual(second_response.status_code, 200,
@@ -438,6 +454,13 @@ class AnchoredAppealHitRecord(unittest.TestCase):
         sealed_payload = {k: v for k, v in source[2].items() if k != "_actor"}
         self.assertEqual(source[2]["tripwire"]["hit"], True,
                          "fixture: the source act is not a recorded true hit")
+        self.assertEqual((source[2]["appeal_id"], source[2]["via"]),
+                         (appeal_id, "receipt"),
+                         "fixture: the source act is not this receipt's")
+        self.assertIsInstance(sealed_payload.get("tier"), str,
+                              "fixture: the source act carries no tier")
+        sealed = ("sealed", card_id, sealed_payload, None, "human", actor)
+        folded_stage = ("staged", source[1], source[2], True, None, None)
         cases = {
             "missing": FaultCursor(()),
             "duplicate": FaultCursor((valid, valid)),
@@ -477,6 +500,46 @@ class AnchoredAppealHitRecord(unittest.TestCase):
                   dict(sealed_payload, concerns={"kind": "report",
                                                  "report_id": other_report}),
                   None, "human", actor),)),
+            "duplicate sealed": FaultCursor(
+                (sealed, sealed)),
+            "duplicate sealed beside its folded stage": FaultCursor(
+                (folded_stage, sealed, sealed)),
+            "stage not folded beside a sealed act": FaultCursor(
+                (valid, sealed)),
+            "stage folded with no sealed act": FaultCursor(
+                (folded_stage,)),
+            "sealed payload differs outside the verdict": FaultCursor(
+                (folded_stage,
+                 ("sealed", card_id,
+                  dict(sealed_payload, tier=sealed_payload["tier"] + "-other"),
+                  None, "human", actor))),
+            "another appeal's id": FaultCursor(
+                (("staged", source[1],
+                  dict(source[2], appeal_id=str(uuid.uuid4())),
+                  False, None, None),)),
+            "another door than the receipt": FaultCursor(
+                (("staged", source[1], dict(source[2], via="self_asserted"),
+                  False, None, None),)),
+            "verdict with no version": FaultCursor(
+                (("staged", source[1], dict(source[2], tripwire={"hit": True}),
+                  False, None, None),)),
+            "verdict whose version is not text": FaultCursor(
+                (("staged", source[1],
+                  dict(source[2], tripwire={"version": 17, "hit": True}),
+                  False, None, None),)),
+            "verdict with an empty version": FaultCursor(
+                (("staged", source[1],
+                  dict(source[2], tripwire={"version": "", "hit": True}),
+                  False, None, None),)),
+            "hit that is not a boolean": FaultCursor(
+                (("staged", source[1],
+                  dict(source[2], tripwire={"version": TRIPWIRE_VERSION,
+                                            "hit": "true"}),
+                  False, None, None),)),
+            "no tripwire verdict at all": FaultCursor(
+                (("staged", source[1],
+                  {k: v for k, v in source[2].items() if k != "tripwire"},
+                  False, None, None),)),
         }
         for name, fault in cases.items():
             with self.subTest(evidence=name):
@@ -790,17 +853,36 @@ class AnchoredAppealHitRecord(unittest.TestCase):
                 return [self.row]
 
         good_actor = f"reporter-of:{report['report_id']}"
-        cases = (
-            CandidateCursor(str(uuid.uuid4()), good_actor),
-            CandidateCursor(report["card_id"], "other-fictional-actor"),
-        )
-        with mock.patch.object(damper, "record_content_key", return_value=2), \
-                mock.patch.object(appeal, "_recorded_appeal_hit",
-                                  return_value=True):
-            for candidate in cases:
-                self.assertIsNone(appeal._same_words(
+
+        def same_words(candidate, recorded):
+            with mock.patch.object(damper, "record_content_key",
+                                   return_value=2), \
+                    mock.patch.object(appeal, "_recorded_appeal_hit",
+                                      return_value=recorded):
+                return appeal._same_words(
                     candidate, TENANT, key, report["report_id"], True,
-                    report["card_id"]))
+                    report["card_id"])
+
+        # The accepting control: the receipt's own card, opened by the
+        # receipt's holder, with a recorded true hit, collapses. So each
+        # refusal below is the named mismatch and not fixture drift.
+        self.assertEqual(
+            same_words(CandidateCursor(report["card_id"], good_actor), True),
+            (appeal_id, report["card_id"], None),
+            "a matching candidate with a recorded true hit did not collapse")
+        cases = {
+            "another card": (CandidateCursor(str(uuid.uuid4()), good_actor),
+                             True),
+            "another actor": (CandidateCursor(report["card_id"],
+                                              "other-fictional-actor"), True),
+            "a recorded false verdict": (
+                CandidateCursor(report["card_id"], good_actor), False),
+            "an unestablished verdict": (
+                CandidateCursor(report["card_id"], good_actor), None),
+        }
+        for name, (candidate, recorded) in cases.items():
+            with self.subTest(candidate=name):
+                self.assertIsNone(same_words(candidate, recorded))
 
     def test_bad_receipt_writes_no_appeal_or_opened_act(self):
         report, tag = self._report()

@@ -92,6 +92,17 @@ un-anchored.
     appeals, so one receipt's identical alarms wrote a row each. The content
     leg runs on the SAME ANCHOR too: a receipt's identical words inside the
     burst are its one appeal; it never crosses to another anchor's card.
+    (2026-11-22, AP1, issue #481; the sentence above stands as written but
+    for this: ~~"a receipt's identical words inside the burst are its one
+    appeal"~~: an equal content key is not an equal danger verdict. When
+    the newer words trip the wire, they collapse only into an open appeal
+    of the same receipt, on the receipt's card and opened by its holder,
+    whose own `appeal.opened` recorded a true hit, read in one statement
+    over staging, the chain and quarantine (`_recorded_appeal_hit`). An
+    earlier appeal whose recorded verdict was false, or cannot be
+    established, keeps its act as sealed, and the hit opens its own appeal
+    and act. Calm words, and a hit that repeats a recorded true hit,
+    collapse as before.)
     What bounds a flood is the web door's cap (door 5050's B1,
     `submit_appeal`): every appeal counts against it, and an un-anchored
     appeal or an anchored alarm is gated by it.
@@ -418,7 +429,15 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
     un-anchored `hit` skips a card that holds no live overlay. A bare card can
     end now, and joining one would give a frightened person the 911 reply
     with no hold and no page; she falls through to her own engaged card, or
-    joins a later card whose hold is live. Calm words join as they did.)"""
+    joins a later card whose hold is live. Calm words join as they did.)
+    (2026-11-22, AP1, issue #481: ~~"names the earliest open appeal ON THE
+    SAME ANCHOR with the same words"~~, for an anchored `hit`: it names the
+    earliest such appeal on the receipt's own card (`anchor_card`), opened
+    by the receipt's holder, whose own `appeal.opened` recorded a true hit
+    (`_recorded_appeal_hit`); an earlier appeal whose recorded verdict is
+    false or unestablished is passed over, and with none left the hit opens
+    its own appeal. Calm words, and un-anchored appeals, match as they
+    did.)"""
     namespace = "appeal" if report_id is None else f"appeal:{report_id}"
     if damper.record_content_key(cur.connection, tenant_id=tenant_id,
                                  source_channel=namespace, key=key) < 2:

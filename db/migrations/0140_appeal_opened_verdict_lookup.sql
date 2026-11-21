@@ -1,21 +1,22 @@
--- 0140 — AN APPEAL'S RECORDED HIT IS FOUND BY ITS ID.
+-- 0140 — AN APPEAL'S RECORDED HIT IS FOUND BY ITS ID (AP1, issue #481).
 --
--- NUMBER: the next free ordinal on main 2320cf0a, whose migrations end at
--- 0139. This unit (AP1, issue #481) carried the same three indexes as an
--- unlanded 0135 on main ee6dc5920 and then as an unlanded 0136 on main
--- 4f1b8157; main has since landed its own 0135 to 0139, so it is re-keyed
--- here. If main takes 0140 first, this file is re-keyed again on its
--- branch. This file changes only three indexes.
+-- An anchored appeal whose words trip the wire collapses into an earlier
+-- appeal of the same receipt only when that appeal's own appeal.opened act
+-- recorded a true hit (`packages/spine/appeal.py`, `_recorded_appeal_hit`).
+-- The reader looks for that act in retained staging, the sealed chain and
+-- quarantine, by tenant and appeal ID, in one statement. Same-ID evidence on
+-- another card must remain visible: a card filter could hide a
+-- contradictory record and falsely allow a collapse. Tenant and appeal ID
+-- are therefore the lookup keys, one partial expression index per source.
+-- The indexes are nonunique: duplicate historical evidence remains readable
+-- and makes the current hit open its own appeal.
 --
--- F-AP1's anchored true-hit collapse checks the prior appeal.opened act in
--- retained staging, the sealed chain, and quarantine under one statement
--- snapshot. Same-ID evidence on another card must remain visible: a card
--- filter could hide a contradictory record and falsely allow collapse.
--- Tenant and appeal ID are therefore the lookup keys. These indexes are
--- nonunique: duplicate historical evidence remains readable and makes the
--- current hit open its own appeal. No row, column, grant, trigger, payload,
--- literal, or history is changed. A small fictional tenant does not measure
--- the planner's latency on a long chain.
+-- This file adds three indexes, their comments and its own row in
+-- spine.schema_migrations, and nothing else. No other row, and no column,
+-- grant, trigger, payload, literal, or history, is changed.
+-- CREATE INDEX runs inside this file's transaction (CONCURRENTLY cannot), so
+-- writes to the three tables wait while each index builds. A small fictional
+-- tenant does not measure the planner's latency or choice on a long chain.
 BEGIN;
 
 CREATE INDEX appeal_opened_staging_by_id
