@@ -1214,7 +1214,7 @@ class Workflows(Tmp):
             self.assertEqual(len(used), text.count("uses:") - text.count("statuses:"), name)  # none was passed over
 
     def test_no_expression_is_written_into_a_script_and_the_workflows_own_token_is_none(self):
-        for name, scripts in (("road.yml", 5), ("checks.yml", 13)):
+        for name, scripts in (("road.yml", 5), ("checks.yml", 14)):
             text = workflow(name)
             runs = [run_of(step) for step in steps(text)]
             self.assertEqual(sum(1 for r in runs if r), scripts, name)
@@ -1226,10 +1226,12 @@ class Workflows(Tmp):
 
     def test_where_the_changes_code_runs_no_checkout_keeps_its_credentials(self):
         checkouts = [step for step in steps(workflow("checks.yml")) if any("uses: actions/checkout@" in line for line in step)]
-        self.assertEqual(len(checkouts), 6)
+        self.assertEqual(len(checkouts), 7)
         for step in checkouts:
             self.assertEqual([line.strip() for line in step].count("persist-credentials: false"), 1, step[0])
-            self.assertFalse([line for line in step if re.match(r" +(ref|repository|token):", line)], step[0])
+            refs = [line.strip() for line in step if re.match(r" +(ref|repository|token):", line)]
+            self.assertEqual(refs, ["ref: ${{ steps.fast_base.outputs.sha }}"]
+                             if step[0] == "      - name: The base's test source" else [], step[0])
         self.assertNotIn("github.token", workflow("checks.yml")); self.assertNotIn("GH_TOKEN", workflow("checks.yml"))
 
     def test_the_triggers_are_what_the_road_says_and_no_others(self):
@@ -1277,10 +1279,31 @@ class Workflows(Tmp):
         blocks = [block(step, "sparse-checkout") for step in steps(workflow("checks.yml"))]
         whole = [b for b in blocks if b and b[0] == "/*"]
         self.assertEqual(whole, [listed] * 3)
-        self.assertEqual(sum(1 for b in blocks if b), 4)  # the fourth is the tier job's, held by the test above
+        self.assertEqual(sum(1 for b in blocks if b), 5)  # includes the tier and fast jobs' narrow checkouts
         for step in steps(workflow("checks.yml")):
             if block(step, "sparse-checkout"):
                 self.assertIn("sparse-checkout-cone-mode: false", [line.strip() for line in step], step[0])
+
+    def test_the_fast_job_checks_out_only_eligible_test_sources_at_its_exact_base(self):
+        named = {step[0].split("name:", 1)[-1].strip(): step for step in steps(workflow("checks.yml"))}
+        resolver = named["Resolve the base of the fast checks"]
+        snapshot = named["The base's test source"]
+        check = named["The fast checks"]
+        order = list(named)
+        self.assertLess(order.index("Its history, names only"), order.index("Resolve the base of the fast checks"))
+        self.assertLess(order.index("Resolve the base of the fast checks"), order.index("The base's test source"))
+        self.assertLess(order.index("The base's test source"), order.index("Install toolchain"))
+        self.assertIn('git -C history merge-base "$BASE" HEAD >> "$GITHUB_OUTPUT"', run_of(resolver))
+        self.assertIn("          BASE_SHA: ${{ steps.fast_base.outputs.sha }}", check)
+        self.assertIn('--base "$BASE_SHA" --base-tests base-tests', run_of(check))
+        patterns = block(snapshot, "sparse-checkout")
+        self.assertEqual(patterns, ["/packages/spine/tests/test*.py", "!/packages/spine/tests/test*.py/"]
+                         + WALLS_OUT + ["!*[Dd][Oo][Ss][Ss][Ii][Ee][Rr]*"])
+        allowed = ["packages/spine/tests/testReceipt.py", "packages/spine/tests/test_receipt.py"]
+        omitted = ["packages/spine/tests/test_dossier.py", "packages/spine/tests/test_DOSSIER.py",
+                   "packages/spine/tests/test_nested.py/other.py", "packages/spine/tests/helper.py",
+                   "packages/spine/tests/.env.example", "packages/elsewhere/tests/test_one.py", "sheets/note.md"]
+        self.assertEqual(kept_by_git(os.path.join(self.dir, "base-sparse"), patterns, allowed + omitted), set(allowed))
 
     def test_the_list_leaves_out_exactly_the_walled_names(self):
         """Git's own sparse code, twenty names in exact letter case: out of the work tree exactly when
