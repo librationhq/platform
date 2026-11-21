@@ -83,8 +83,8 @@ records.
 
 **The accounts.** Both roles use one working account on the agents' machine, as the founder directed on
 20 November 2026. Walls 2, 4 and 5 require his payment credentials, keys, tokens and GitHub sign-in to be
-absent. Agents act on GitHub as the App. The founder signs in, approves and takes administrator actions on
-GitHub only on his own phone or computer. Nobody gives an agent the working account's password. Where a
+absent. Agents act on GitHub as the App. The founder signs in, approves, pushes and takes administrator actions
+on GitHub only on his own phone or computer. Nobody gives an agent the working account's password. Where a
 personal sign-in exists, its private files and services must be closed to agents by the sandbox and connector
 restrictions. Wall 7 requires hold-close material to be absent or closed to the session. The shared account is
 a machine administrator. The account itself supplies no work-folder boundary. Walls 10 and 11 depend on
