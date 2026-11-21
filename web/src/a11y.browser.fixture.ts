@@ -1,48 +1,14 @@
 import { createMemoryHistory } from '@tanstack/react-router'
-import axe, { type Result } from 'axe-core'
+import axe from 'axe-core'
+import { auditDocument, visibleAtFocus } from './a11y.browser.scan'
 import { CONSOLE_READS, declaredRoutes } from './a11y.fixtures'
 import { router } from './router'
 
-const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa']
-const OUTCOMES = ['violations', 'incomplete', 'passes', 'inapplicable'] as const
-const EXPECTED_RULES = axe.getRules(TAGS)
-  .filter((rule) => !rule.tags.includes('experimental') && !rule.tags.includes('deprecated'))
-  .map((rule) => rule.ruleId)
-const FOCUSABLE = 'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable=true]'
-
-function describeRule(rule: Result) {
-  return `${rule.id}: ${rule.nodes.map((node) => JSON.stringify(node.target)).join(', ')}`
-}
-
-function visibleAtFocus(element: HTMLElement) {
-  // Hit-test the laid-out pixels within viewport-clipped boxes. This detects
-  // complete obstruction by hit-testable author overlays, including fixed
-  // chrome. A partly visible target can satisfy 2.4.11.
-  for (const rect of element.getClientRects()) {
-    const right = Math.min(window.innerWidth, rect.right)
-    const bottom = Math.min(window.innerHeight, rect.bottom)
-    for (let y = Math.max(0, rect.top) + 0.5; y < bottom; y += 1) {
-      for (let x = Math.max(0, rect.left) + 0.5; x < right; x += 1) {
-        if (element.contains(document.elementFromPoint(x, y))) return true
-      }
-    }
-  }
-  return false
-}
-
-function auditFocus() {
-  const controls = Array.from(document.querySelectorAll<HTMLElement>(FOCUSABLE))
-    .filter((element) => element.tabIndex >= 0 && !element.matches(':disabled')
-      && element.getClientRects().length && getComputedStyle(element).visibility === 'visible')
-  if (!controls.length) throw new Error('No rendered focus targets were found.')
-  const failures: string[] = []
-  for (const element of controls) {
-    element.focus()
-    if (document.activeElement !== element || !visibleAtFocus(element)) {
-      failures.push(element.id || element.getAttribute('href') || element.textContent?.trim() || element.tagName)
-    }
-  }
-  return { targets: controls.length, failures }
+const REPORT_ID = '20000000-0000-4000-8000-000000000054'
+const admitted = {
+  disposition: 'admitted', report_id: REPORT_ID, card_id: REPORT_ID,
+  receipt: 'fictional-accessibility-receipt', render_token: 'fictional-render-capability',
+  emergency_redirect: false,
 }
 
 async function scan(surface: string) {
@@ -51,24 +17,7 @@ async function scan(surface: string) {
     || !Array.from(main.getClientRects()).some((rect) => rect.width > 0 && rect.height > 0)) {
     throw new Error(`${surface}: no visible main surface to audit.`)
   }
-  const result = await axe.run(document, {
-    runOnly: { type: 'tag', values: TAGS },
-    resultTypes: [...OUTCOMES],
-  })
-  const evaluated = new Set(OUTCOMES.flatMap((group) => result[group].map((rule) => rule.id)))
-  const missing = EXPECTED_RULES.filter((rule) => !evaluated.has(rule))
-  if (missing.length) throw new Error(`${surface}: missing axe rules ${missing.join(', ')}.`)
-  const targetSize = OUTCOMES.find((group) => result[group].some((rule) => rule.id === 'target-size'))
-  if (!targetSize) throw new Error(`${surface}: axe did not run target-size.`)
-  return {
-    surface,
-    violations: result.violations.map(describeRule),
-    incomplete: result.incomplete.map(describeRule),
-    targetSize,
-    passes: result.passes.length,
-    inapplicable: result.inapplicable.length,
-    focus: auditFocus(),
-  }
+  return auditDocument(surface, document, axe, true)
 }
 
 async function controlCases() {
@@ -113,14 +62,43 @@ async function until(test: () => unknown, label: string) {
   }
 }
 
+async function sendReport(field: string) {
+  const input = document.querySelector<HTMLTextAreaElement>(field)
+  const submit = input?.form?.querySelector<HTMLButtonElement>('button[type=submit]')
+  if (!input || !submit) throw new Error(`${field}: report control not found.`)
+  input.focus()
+  if (document.activeElement !== input || !visibleAtFocus(input)) {
+    throw new Error(`${field}: focused report field is obscured.`)
+  }
+  const value = 'The fictional north ramp light is out.'
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input, value)
+  input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: value }))
+  await until(() => !submit.disabled, field)
+  submit.focus()
+  if (document.activeElement !== submit || !visibleAtFocus(submit)) {
+    throw new Error(`${field}: focused submit control is obscured.`)
+  }
+  submit.click()
+}
+
 async function audit() {
   const controls = await controlCases()
   const surfaces = [await scan('served help before scripts')]
   const readErrors: string[] = []
+  const reportReplies: (object | 'pending')[] = []
+  let sealRequested = false
   let consoleState: 'in' | 'out' | 'degraded' = 'in'
   window.fetch = async (input) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     if (url === '/api/intake/safety-posture') return Response.json({ elevate_safety_line: false })
+    if (url === '/api/reports' && reportReplies.length) {
+      const reply = reportReplies.shift()
+      return reply === 'pending' ? new Promise<Response>(() => {}) : Response.json(reply)
+    }
+    if (url === `/api/reports/${REPORT_ID}/deflection-rendered`) {
+      sealRequested = true
+      return new Promise<Response>(() => {})
+    }
     if (Object.hasOwn(CONSOLE_READS, url)) {
       if (consoleState === 'degraded') return Response.json({}, { status: 503 })
       if (consoleState === 'out' && url !== '/api/console/queue' && url !== '/api/console/send-posture') {
@@ -155,9 +133,51 @@ async function audit() {
     surfaces.push(await scan(path))
   }
 
-  for (const state of ['out', 'degraded'] as const) {
+  async function freshReport() {
+    await router.navigate({ href: '/emergency-help' })
+    await until(() => document.querySelector('[data-emergency-help]'), '/emergency-help')
     await router.navigate({ href: '/' })
-    await until(() => document.querySelector('#report-status'), '/')
+    await until(() => document.querySelector('#content'), '/')
+  }
+  const statusContains = (words: string) => document.querySelector('#report-status')?.textContent?.includes(words)
+
+  await freshReport()
+  reportReplies.push('pending')
+  await sendReport('#content')
+  await until(() => statusContains('Not yet received'), 'report sending')
+  surfaces.push(await scan('report sending'))
+
+  await freshReport()
+  reportReplies.push({ disposition: 'queued', card_id: null, report_id: null, receipt: null })
+  await sendReport('#content')
+  await until(() => statusContains('waiting in line') && document.activeElement?.id === 'report-status', 'report queued')
+  if (!visibleAtFocus(document.activeElement! as HTMLElement)) throw new Error('The focused queue status is obscured.')
+  surfaces.push(await scan('report queued'))
+
+  await freshReport()
+  reportReplies.push(admitted, 'pending')
+  await sendReport('#content')
+  await until(() => document.querySelector('#contest-why'), 'report admitted')
+  const statusBeforeContest = document.querySelector('#report-status')?.textContent
+  await sendReport('#contest-why')
+  await until(() => reportReplies.length === 0 && !document.querySelector('#contest-why'), 'contest sending')
+  const contestStatus = document.querySelector<HTMLElement>('#report-status')!
+  const pendingContest = {
+    statusChanged: contestStatus.textContent !== statusBeforeContest,
+    focusRetained: document.activeElement === contestStatus && visibleAtFocus(contestStatus),
+  }
+  surfaces.push(await scan('contest sending'))
+
+  await freshReport()
+  reportReplies.push({ ...admitted, emergency_redirect: true })
+  await sendReport('#content')
+  const deflection = () => document.querySelector<HTMLElement>('main.deflection h1')
+  await until(() => sealRequested && deflection() === document.activeElement, 'deflection seal pending')
+  if (!visibleAtFocus(deflection()!)) throw new Error('The focused deflection heading is obscured.')
+  surfaces.push(await scan('deflection seal pending'))
+
+  for (const state of ['out', 'degraded'] as const) {
+    await freshReport()
     consoleState = state
     await router.navigate({ href: '/console' })
     const witness = state === 'out' ? '.console .signin form' : '.console .refused, .console .escrefused'
@@ -167,7 +187,7 @@ async function audit() {
   await router.navigate({ href: '/fictional-missing-page' })
   await until(() => document.querySelector('[data-standing-safety-fallback]'), 'router not found')
   surfaces.push(await scan('router not found'))
-  return { paths, viewport: window.innerWidth, controls, surfaces, readErrors }
+  return { paths, viewport: window.innerWidth, controls, surfaces, readErrors, pendingContest }
 }
 
 const output = document.querySelector<HTMLOutputElement>('#browser-audit')!

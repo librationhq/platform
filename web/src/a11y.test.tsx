@@ -351,6 +351,10 @@ it('WCAG 2.2 3.3.8: the local sign-in accepts standard credential input', async 
     field.focus()
     expect(document.activeElement).toBe(field)
     expect(field.readOnly).toBe(false)
+    for (const modifier of [{ ctrlKey: true }, { metaKey: true }]) {
+      const shortcut = new KeyboardEvent('keydown', { ...modifier, key: 'v', bubbles: true, cancelable: true })
+      expect(fireEvent(field, shortcut), 'the form must allow keyboard paste shortcuts').toBe(true)
+    }
     const paste = new Event('paste', { bubbles: true, cancelable: true })
     Object.defineProperty(paste, 'clipboardData', { value: { getData: () => value } })
     expect(fireEvent(field, paste), 'the form must allow paste').toBe(true)
