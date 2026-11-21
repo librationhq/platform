@@ -47,7 +47,8 @@ a database container. Measure again on a new machine and replace these two numbe
   was asked, runner minutes. You add at most five lines, the open issues marked `wall` first. Bring it to him at
   once when a tripwire fired.
 Nothing else: everything outside those you decide, say, and proceed on, taking the choice that can be undone.
-A question to him carries the options, what each costs, and your ranked recommendation; his answer is kept in
+A question to him carries the options, what each costs, which is the most ambitious road (named even when you
+recommend against it), and your ranked recommendation; his answer is kept in
 his own words, takes effect when recorded, and he may strike it after. If he is asked the same kind of question
 twice, the second time is a defect in this page or in the path map: fix it there.
 
