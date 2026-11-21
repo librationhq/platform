@@ -95,6 +95,7 @@ Knobs:
 """
 from __future__ import annotations
 
+import argparse
 import ast
 import fcntl
 import os
@@ -418,7 +419,18 @@ def _die(signum, _frame) -> None:
                      "containers")
 
 
-def main() -> int:
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Run the state-spec suite in sharded processes.",
+        epilog="Environment: SPINE_SHARDS, SPINE_TESTS_ROOT, SPINE_SHARD_LOCK, SPINE_SHARD_INDEX.",
+        add_help=False, allow_abbrev=False,
+    )
+    parser.add_argument("-h", "--help", action="store_true",
+                        help="show this help message and exit")
+    if parser.parse_args(argv).help:
+        parser.print_help()
+        return 0
+
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, _die)
 
