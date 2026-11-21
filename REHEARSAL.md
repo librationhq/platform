@@ -1,5 +1,50 @@
 # REHEARSAL.md — the full loop, by hand, in one sitting
 
+## Start the fictional campus
+
+From the repository root, with the development dependencies installed
+(`.venv/bin/pip install -r road/requirements.txt` and `npm --prefix web ci`),
+run this command. It needs Docker on the local Unix socket
+`/var/run/docker.sock`, Node and OpenSSL.
+
+```bash
+.venv/bin/python -m tools.fictional_journey
+```
+
+The command builds the web app and starts the member door, console and workers
+on a fresh copy of the migration-seeded Meridian Ridge campus. The browser
+and database ports bind to loopback. The model uses a scripted answer for the
+report below. The SMS adapter records the one fictional recipient's message
+in the terminal. The proof signer uses a temporary local test authority.
+Stopping with Ctrl+C discards this run's database and authority.
+
+1. Open [the member form](http://127.0.0.1:8000/) and submit
+   `Aspen elevator 3 is out of service. The doors stay closed.` Open the
+   receipt link to see the report go to the Vertical transport duty desk.
+2. Copy the report's `card_id` from [the console queue API](http://127.0.0.1:8000/api/console/queue).
+   Open [the console](http://127.0.0.1:8000/console) with `?card=<card_id>`
+   appended to its URL. Sign in as `dean-rivera` with the seeded sandbox
+   password `meridian-sandbox` and approve the draft notice with a reason.
+3. Read the fictional SMS in the terminal and open its notice link. In the
+   console, the case's delivery ladder shows the gateway acceptance and the
+   ledger supplies the proof export.
+4. With the harness still running, verify the export using the CA path
+   printed at startup. Replace both paths with your export and CA paths.
+
+   ```bash
+   .venv/bin/python verifier/verify_libration_export.py proof.json --ca /path/to/ca.crt
+   ```
+
+The automated journey drives the same member and console API routes via
+the app's in-process HTTP client. It pins the test CA and chain head when
+checking the console's export with the standalone verifier.
+
+```bash
+.venv/bin/python -m unittest -v packages.spine.tests.test_fictional_journey
+```
+
+## Original R4(c) walkthrough
+
 **R4(c), frontier council 2026-08-12: *"a human-runnable console
 walkthrough."*** This is the same story `packages/spine/tests/test_full_loop_rehearsal.py`
 walks every time the oracle runs, done with your own hands: one fictional
