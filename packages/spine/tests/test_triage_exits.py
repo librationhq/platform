@@ -35,6 +35,7 @@ import psycopg  # noqa: E402
 from packages.spine.statespec.model import CLOSED_LITERALS  # noqa: E402
 from packages.spine.store.fold import HUMAN_ACT_LITERALS, fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import install_app_login
 from packages.spine.triage.ratify import (  # noqa: E402
     dispose_not_campus, ratify)
 from packages.spine.worker import (  # noqa: E402
@@ -49,7 +50,7 @@ class TriageExits(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = TENANT
         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
@@ -848,7 +849,7 @@ class TriageExits(unittest.TestCase):
         """No campus calendar is wired anywhere. An organ reporting
         `{"routed": 0}` would read like a calm campus; the beat's law is
         that an unconfigured seam says its own name out loud."""
-        out = beat(self.conn, tenant_id=TENANT, window_at=None)
+        out = beat(self.conn, fold_conn=self.conn, tenant_id=TENANT, window_at=None)
         self.assertIn("ratified", out)
         self.assertEqual(set(out["ratified"]), {"unconfigured"},
                          f"the organ reported a zero, not a gap: "

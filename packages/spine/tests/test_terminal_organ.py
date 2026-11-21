@@ -126,6 +126,9 @@ from packages.spine.store.anchor import checkpoint_card  # noqa: E402
 from packages.spine.store.fold import _canonical  # noqa: E402
 from packages.spine.store.merkle import leaf_hash, merkle_root  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import (  # noqa: E402
+    install_app_login, install_fold_login)
+from packages.spine.tests.fold_guard_util import assert_guard_census  # noqa: E402
 # The CA ceremony IMPORTED, never re-typed (`test_worker_seams.py`'s rule).
 from packages.spine.tests.test_proof_export import (  # noqa: E402
     _generate_local_tsa)
@@ -150,6 +153,20 @@ class TheTerminalHolds(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         db_util.stop_db()
+
+    def _assert_terminal(self, beat_report, expected, message=None):
+        """Keep each existing action assertion and pin trailing seal counts."""
+        actual = beat_report["terminal"]
+        moves = (expected.get("resolved", 0) + expected.get("returned", 0)
+                 + expected.get("closed", 0))
+        if moves:
+            self.assertIn("sealing", actual, message)
+            self.assertGreaterEqual(actual["sealing"]["sealed"], moves,
+                                    message)
+        else:
+            self.assertNotIn("sealing", actual, message)
+        self.assertEqual({key: value for key, value in actual.items()
+                          if key != "sealing"}, expected, message)
 
     def _campus(self, tenant, slug):
         conn = psycopg.connect(db_util.DSN, autocommit=True)
@@ -268,7 +285,12 @@ class TheTerminalHolds(unittest.TestCase):
     def _flip(conn, tenant, card, checkpoint=None):
         """The last byte of `card`'s own stored token, flipped at rest — the
         `checkpoint` named, where its root carries two."""
+        before = conn.execute(
+            "SELECT current_setting('event_triggers')").fetchone()[0]
         with conn.transaction(), conn.cursor() as cur:
+            # Administrator-only sabotage fixture: the protected row is
+            # corrupted, but the event guard is suspended only for this tx.
+            cur.execute("SET LOCAL event_triggers = off")
             cur.execute(
                 "SELECT c.checkpoint_id::text, c.tsa1_ref, c.root_hash, "
                 "c.seq_to FROM spine.checkpoints c "
@@ -288,6 +310,9 @@ class TheTerminalHolds(unittest.TestCase):
                          checkpoint))
             cur.execute("ALTER TABLE spine.checkpoints "
                         "ENABLE ALWAYS TRIGGER checkpoints_insert_only")
+        if conn.execute("SELECT current_setting('event_triggers')").fetchone()[0] != before:
+            raise AssertionError("admin fixture left event triggers suspended")
+        assert_guard_census(conn)
 
     @staticmethod
     def _notice(conn, tenant, card, state):
@@ -311,20 +336,133 @@ class TheTerminalHolds(unittest.TestCase):
                 "now() + interval '2 days')",
                 (tenant, card, state, cur.fetchone()[0]))
 
+    def test_direct_app_and_fold_logins_complete_terminal_proof_and_replay(self):
+        """One fictional production-path beat crosses both authenticated roles."""
+        tenant = "00000000-0000-4000-8000-000000000f41"
+        owner, bystander, card = self._gate(tenant, "terminal-split-roles")
+        app_dsn = install_app_login(self)
+        fold_dsn = install_fold_login(self)
+        app = worker._connect(app_dsn, tenant)
+        self.addCleanup(app.close)
+        fold = worker._connect_fold(fold_dsn, tenant)
+        self.addCleanup(fold.close)
+        with app.cursor() as cur:
+            cur.execute("SELECT session_user, current_user")
+            self.assertEqual(cur.fetchone(), ("spine_app", "spine_app"))
+            # Four legitimate producer columns. The malformed actor is
+            # quarantined by the fold, without blocking the two valid rows.
+            cur.execute(
+                "INSERT INTO spine.event_staging "
+                "(tenant_id, card_id, literal, payload) "
+                "VALUES (%s,%s,'understand.pipeline_completed',%s)",
+                (tenant, bystander,
+                 '{"_actor":{"type":"unknown","ref":"fictional"}}'))
+        first = worker.beat(app, fold_conn=fold, tenant_id=tenant,
+                            sign=self.sign, trusted_ca_pem=self.ca)
+        self.assertEqual(first["errors"], {}, first)
+        self.assertGreaterEqual(first["chain"]["sealed"], 2)
+        self.assertEqual(first["chain"]["quarantined"], 1)
+        self.assertEqual(first["chain"]["anchored"], 2)
+        self.assertEqual(first["chain"]["tenant_anchored"], 1)
+        self.assertEqual(first["terminal"]["resolved"], 1)
+        self.assertEqual(first["terminal"]["sealing"]["sealed"], 1)
+        self.assertEqual(first["terminal"]["sealing"]["anchored"], 1)
+        self.assertEqual(first["terminal"]["sealing"]["tenant_anchored"], 1)
+        self.assertEqual(self._base(owner, tenant, card), "resolved")
+        with owner.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.staging_quarantine "
+                        "WHERE tenant_id=%s", (tenant,))
+            self.assertEqual(cur.fetchone()[0], 1)
+            cur.execute("SELECT count(*) FROM spine.events WHERE "
+                        "tenant_id=%s AND literal='card.proof_finalized'",
+                        (tenant,))
+            self.assertEqual(cur.fetchone()[0], 1,
+                             "the terminal's trailing seal did not fold")
+        anchors = self._checkpoints(owner, tenant)
+        self.assertGreaterEqual(anchors, 5)
+        second = worker.beat(app, fold_conn=fold, tenant_id=tenant,
+                             sign=self.sign, trusted_ca_pem=self.ca)
+        self.assertEqual(second["errors"], {}, second)
+        self.assertEqual(second["chain"]["sealed"], 0)
+        self.assertNotIn("sealing", second["terminal"])
+        self.assertEqual(self._checkpoints(owner, tenant), anchors,
+                         "replay duplicated a card or tenant anchor")
+        with owner.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.events WHERE "
+                        "tenant_id=%s AND literal='card.proof_finalized'",
+                        (tenant,))
+            self.assertEqual(cur.fetchone()[0], 1)
+
+    def test_terminal_trailing_seal_world_failure_keeps_committed_counts(self):
+        """A closed fold socket after terminal commit carries its own report."""
+        tenant = "00000000-0000-4000-8000-000000000f42"
+        owner, _, card = self._gate(tenant, "terminal-world-after-seal")
+        app_dsn = install_app_login(self)
+        fold_dsn = install_fold_login(self)
+        app = worker._connect(app_dsn, tenant)
+        self.addCleanup(app.close)
+        fold = worker._connect_fold(fold_dsn, tenant)
+        self.addCleanup(fold.close)
+        worker._verify_connection_pair(app, fold)
+        real_seal = worker._seal
+        calls = 0
+
+        def close_after_terminal_seal(*args, **kwargs):
+            nonlocal calls
+            report = real_seal(*args, **kwargs)
+            calls += 1
+            if calls == 2:
+                kwargs["fold_conn"].close()
+            return report
+
+        with mock.patch.object(worker, "_seal",
+                               side_effect=close_after_terminal_seal):
+            with self.assertRaises(worker._WorldFailure) as failure:
+                worker.beat(app, fold_conn=fold, tenant_id=tenant,
+                            sign=self.sign, trusted_ca_pem=self.ca)
+        self.assertEqual(calls, 2)
+        partial = failure.exception.report
+        self.assertEqual(partial["terminal"]["resolved"], 1)
+        self.assertEqual(partial["terminal"]["sealing"]["sealed"], 1)
+        self.assertEqual(partial["terminal"]["sealing"]["anchored"], 1)
+        self.assertEqual(partial["terminal"]["sealing"]["tenant_anchored"], 1)
+        self.assertIn("world", partial["errors"])
+        self.assertEqual(self._base(owner, tenant, card), "resolved")
+        with owner.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.events WHERE "
+                        "tenant_id=%s AND literal='card.proof_finalized'",
+                        (tenant,))
+            self.assertEqual(cur.fetchone()[0], 1)
+        anchors = self._checkpoints(owner, tenant)
+        with worker._connect_fold(fold_dsn, tenant) as fresh:
+            worker._verify_connection_pair(app, fresh)
+            replay = worker.beat(app, fold_conn=fresh, tenant_id=tenant,
+                                 sign=self.sign, trusted_ca_pem=self.ca)
+        self.assertEqual(replay["errors"], {}, replay)
+        self.assertEqual(replay["chain"]["sealed"], 0)
+        self.assertEqual(replay["terminal"]["resolved"], 0)
+        self.assertNotIn("sealing", replay["terminal"])
+        self.assertEqual(self._checkpoints(owner, tenant), anchors)
+        with owner.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.events WHERE "
+                        "tenant_id=%s AND literal='card.proof_finalized'",
+                        (tenant,))
+            self.assertEqual(cur.fetchone()[0], 1)
+
     def test_a_FLIPPED_BYTE_in_a_stored_token_HOLDS_the_card_and_NAMES_the_layer(
             self):
         tenant = "00000000-0000-4000-8000-0000000000e1"
         conn, bystander, card = self._gate(tenant, "terminal-tamper")
         # The chain anchors both cards; with no pinned authority the
         # terminal is `unconfigured` and the card does not move.
-        out = worker.beat(conn, tenant_id=tenant, sign=self.sign)
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign)
         self.assertEqual(out["errors"], {})
         self.assertEqual(out["chain"]["anchored"], 2)
         self.assertEqual(set(out["terminal"]), {"unconfigured"})
         self.assertEqual(self._base(conn, tenant, card), "active")
 
         self._flip(conn, tenant, bystander)
-        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
         self.assertEqual(out["terminal"]["resolved"], 0)
@@ -347,13 +485,13 @@ class TheTerminalHolds(unittest.TestCase):
         verdict now, so the verdict sees the flip."""
         tenant = "00000000-0000-4000-8000-0000000000e3"
         conn, _, card = self._gate(tenant, "terminal-own-token")
-        worker.beat(conn, tenant_id=tenant, sign=self.sign)
+        worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign)
         anchored = self._checkpoints(conn, tenant)
         # the two cards' rows and the tenant's over the head (D11)
         self.assertEqual((anchored, self._tenant_rows(conn, tenant)), (3, 1))
 
         self._flip(conn, tenant, card)
-        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
         self.assertEqual(out["terminal"]["resolved"], 0,
@@ -378,8 +516,10 @@ class TheTerminalHolds(unittest.TestCase):
         verdict finds no checkpoint over it and the card holds."""
         tenant = "00000000-0000-4000-8000-0000000000e4"
         conn, _, card = self._gate(tenant, "terminal-launder")
-        worker.beat(conn, tenant_id=tenant, sign=self.sign)
+        worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign)
         anchored = self._checkpoints(conn, tenant)
+        before = conn.execute(
+            "SELECT current_setting('event_triggers')").fetchone()[0]
         with conn.transaction(), conn.cursor() as cur:
             cur.execute(
                 "SELECT event_id, card_id::text, canonical_bytes, prev_hash "
@@ -391,6 +531,8 @@ class TheTerminalHolds(unittest.TestCase):
             envelope["payload"]["degraded"] = True  # the rewrite
             canonical = _canonical(envelope)
             row_hash = hashlib.sha256(bytes(prev) + canonical).digest()
+            # Administrator-only sabotage; SET LOCAL ends at this commit.
+            cur.execute("SET LOCAL event_triggers = off")
             for table in ("events", "card_merkle"):
                 cur.execute(f"ALTER TABLE spine.{table} "
                             f"DISABLE TRIGGER {table}_insert_only")
@@ -407,8 +549,11 @@ class TheTerminalHolds(unittest.TestCase):
             for table in ("events", "card_merkle"):
                 cur.execute(f"ALTER TABLE spine.{table} "
                             f"ENABLE ALWAYS TRIGGER {table}_insert_only")
+        self.assertEqual(conn.execute(
+            "SELECT current_setting('event_triggers')").fetchone()[0], before)
+        assert_guard_census(conn)
 
-        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["terminal"]["resolved"], 0,
                          "the card resolved over a laundered root")
@@ -464,10 +609,10 @@ class TheTerminalHolds(unittest.TestCase):
                         (tenant, card))
         counts = []
         for _ in range(3):
-            out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+            out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                               trusted_ca_pem=self.ca)
             self.assertEqual(out["errors"], {})
-            self.assertEqual(out["terminal"], {"resolved": 0, "returned": 0, "held": [
+            self._assert_terminal(out, {"resolved": 0, "returned": 0, "held": [
                 {"card_id": card, "layer": "guard", "detail": "seal_proof"}]})
             counts.append(self._checkpoints(conn, tenant))
         # two cards' rows and the tenant's, from the first beat (D11)
@@ -503,7 +648,7 @@ class TheTerminalHolds(unittest.TestCase):
                              overlay="engaged")
         control = self._card(conn, tenant)
 
-        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
         self.assertEqual(out["terminal"]["resolved"], 1)
@@ -530,7 +675,7 @@ class TheTerminalHolds(unittest.TestCase):
             with conn.cursor() as cur:
                 cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
                             "audience_idx) VALUES (%s,%s,0)", (tenant, unserved))
-            guarded = worker._terminal(conn, tenant_id=tenant, sign=self.sign,
+            guarded = worker._terminal(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                                        trusted_ca_pem=self.ca)
             self.assertEqual(guarded["resolved"], 0)
             self.assertEqual(
@@ -557,10 +702,10 @@ class TheTerminalHolds(unittest.TestCase):
             cur.execute("UPDATE spine.cards SET stale_pending = true "
                         "WHERE tenant_id = %s AND card_id = %s",
                         (tenant, card))
-        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"], {"resolved": 0, "returned": 0, "held": [
+        self._assert_terminal(out, {"resolved": 0, "returned": 0, "held": [
             {"card_id": card, "layer": "guard",
              "detail": "resolve_pending_proof"}]})
         self.assertEqual(self._base(conn, tenant, card), "active")
@@ -568,10 +713,10 @@ class TheTerminalHolds(unittest.TestCase):
         resolve_stale_task(conn, tenant_id=tenant, task_id=task,
                            actor_ref="dean-rivera",
                            reason="the all-clear draft was signed at the seat")
-        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"], {"resolved": 1, "returned": 0, "held": []})
+        self._assert_terminal(out, {"resolved": 1, "returned": 0, "held": []})
         self.assertEqual(self._base(conn, tenant, card), "resolved")
 
     def test_the_SEAL_names_only_a_checkpoint_that_VERIFIES_in_either_order(
@@ -590,14 +735,14 @@ class TheTerminalHolds(unittest.TestCase):
         line over the sealing card is reported, never dropped."""
         tenant = "00000000-0000-4000-8000-0000000000e7"
         conn, _, card = self._gate(tenant, "terminal-seal-newer")
-        worker.beat(conn, tenant_id=tenant, sign=self.sign)
+        worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign)
         self._flip(conn, tenant, card)  # its only checkpoint, now the OLDER
         newer = checkpoint_card(conn, tenant_id=tenant, card_id=card,
                                 sign=self.sign)
         self.assertEqual(worker._checkpoint_over(
             conn, tenant_id=tenant, card_id=card, trusted_ca_pem=self.ca),
             newer)
-        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
         self.assertEqual((out["terminal"]["resolved"],
@@ -606,7 +751,7 @@ class TheTerminalHolds(unittest.TestCase):
 
         tenant = "00000000-0000-4000-8000-0000000000e8"
         conn, bystander, card = self._gate(tenant, "terminal-seal-older")
-        worker.beat(conn, tenant_id=tenant, sign=self.sign)
+        worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign)
         [older] = self._over(conn, tenant, card)
         newer = checkpoint_card(conn, tenant_id=tenant, card_id=card,
                                 sign=self.sign)
@@ -624,10 +769,10 @@ class TheTerminalHolds(unittest.TestCase):
             f"anchored: card {card} at 2026-09-24T09:00:00Z "
             f"(checkpoint {older})", stray]))
         with mock.patch.object(worker, "verify_export", return_value=green):
-            out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+            out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                               trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"],
+        self._assert_terminal(out,
                          {"resolved": 1, "returned": 0, "held": [], "unverified": [stray]})
         self.assertEqual(self._named(conn, tenant), [older],
                          "the seal named a checkpoint that does not verify")
@@ -643,18 +788,18 @@ class TheTerminalHolds(unittest.TestCase):
         tenant = "00000000-0000-4000-8000-0000000000e9"
         conn = self._campus(tenant, "terminal-seal-words")
         tampered = self._card(conn, tenant)
-        worker.beat(conn, tenant_id=tenant, sign=self.sign)
+        worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign)
         self._flip(conn, tenant, tampered)
         unsigned = self._card(conn, tenant)
-        worker._seal(conn, tenant_id=tenant, sign=None)  # folded, unanchored
+        worker._seal(conn, fold_conn=conn, tenant_id=tenant, sign=None)  # folded, unanchored
 
-        out = worker._terminal(conn, tenant_id=tenant, sign=self.sign,
+        out = worker._terminal(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                                trusted_ca_pem=self.ca)
         self.assertEqual([(h["card_id"], h["layer"]) for h in out["held"]],
                          [(tampered, "timestamp"), (unsigned, "timestamp")])
         green = VerifyResult(True, None, "2 anchored card(s)")
         with mock.patch.object(worker, "verify_export", return_value=green):
-            out = worker._terminal(conn, tenant_id=tenant, sign=self.sign,
+            out = worker._terminal(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                                    trusted_ca_pem=self.ca)
         self.assertEqual(out, {"resolved": 0, "returned": 0, "held": [
             {"card_id": tampered, "layer": "seal",
@@ -692,10 +837,10 @@ class TheTerminalHolds(unittest.TestCase):
         red = VerifyResult(False, "timestamp",
                            "\n".join([first, own[a], own[b], other]))
         with mock.patch.object(worker, "verify_export", return_value=red):
-            out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+            out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                               trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"], {"resolved": 0, "returned": 0, "held": [
+        self._assert_terminal(out, {"resolved": 0, "returned": 0, "held": [
             {"card_id": a, "layer": "timestamp",
              "detail": f"{first}\n{own[a]}"},
             {"card_id": b, "layer": "timestamp",
@@ -705,10 +850,10 @@ class TheTerminalHolds(unittest.TestCase):
             "3 anchored card(s); all 3 events covered and verified (HEAD "
             "NOT PINNED)", own[a], own[b], other]))
         with mock.patch.object(worker, "verify_export", return_value=green):
-            out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+            out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                               trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"],
+        self._assert_terminal(out,
                          {"resolved": 2, "returned": 0, "held": [], "unverified": [own[b]]})
 
     def test_the_ANCHOR_REFUSED_after_the_SEAL_keeps_RESOLVED_and_NAMES_it(
@@ -729,21 +874,24 @@ class TheTerminalHolds(unittest.TestCase):
         self.addCleanup(shutil.rmtree, tsa.parent, ignore_errors=True)
         shutil.copytree(self.tsa, tsa)
         sign, _ = worker.assemble_signer({"SPINE_LOCAL_TSA_DIR": str(tsa)})
-        worker.beat(conn, tenant_id=tenant, sign=sign)  # both anchored
+        worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=sign)  # both anchored
         anchored = self._checkpoints(conn, tenant)
         # and the tenant's row over the head (D11)
         self.assertEqual((anchored, self._tenant_rows(conn, tenant)), (3, 1))
 
         (tsa / "tsa.key").unlink()
-        out = worker.beat(conn, tenant_id=tenant, sign=sign,
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {"terminal": "CalledProcessError"})
-        self.assertEqual(out["terminal"], {"resolved": 1, "returned": 0, "held": []})
+        self._assert_terminal(out, {"resolved": 1, "returned": 0, "held": []})
+        self.assertEqual(out["terminal"]["sealing"]["sealed"], 1)
+        self.assertEqual(out["terminal"]["sealing"]["anchored"], 0)
+        self.assertNotIn("tenant_anchored", out["terminal"]["sealing"])
         self.assertEqual(self._base(conn, tenant, card), "resolved")
         self.assertEqual(self._checkpoints(conn, tenant), anchored)
 
         shutil.copy(pathlib.Path(self.tsa) / "tsa.key", tsa)
-        out = worker.beat(conn, tenant_id=tenant, sign=sign,
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
         # the card's row, and the tenant's over the head the seal moved
@@ -916,11 +1064,11 @@ class TheTerminalHolds(unittest.TestCase):
         tenant = "00000000-0000-4000-8000-0000000000f1"
         conn = self._campus(tenant, "terminal-return-early")
         card, _ = self._reopened(conn, tenant, served_before_reopen=True)
-        worker.beat(conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
-        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+        worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"], {"resolved": 0, "returned": 0, "held": []})
+        self._assert_terminal(out, {"resolved": 0, "returned": 0, "held": []})
         self.assertEqual(self._base(conn, tenant, card),
                          "reopened_for_correction",
                          "a confession served BEFORE the reopen returned the "
@@ -928,10 +1076,10 @@ class TheTerminalHolds(unittest.TestCase):
         self.assertEqual(self._returned(conn, tenant), [])
 
         correction = self._confession(conn, tenant, card)  # served after
-        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"],
+        self._assert_terminal(out,
                          {"resolved": 0, "returned": 1, "held": []})
         self.assertEqual(self._base(conn, tenant, card), "resolved")
         [back] = self._returned(conn, tenant)
@@ -949,7 +1097,7 @@ class TheTerminalHolds(unittest.TestCase):
         tenant = "00000000-0000-4000-8000-0000000000f2"
         conn = self._campus(tenant, "terminal-return-race")
         card, _ = self._reopened(conn, tenant)
-        worker.beat(conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
+        worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
         real = worker.verify_export
 
         def approved_meanwhile(*args, **kwargs):
@@ -958,10 +1106,10 @@ class TheTerminalHolds(unittest.TestCase):
 
         with mock.patch.object(worker, "verify_export",
                                side_effect=approved_meanwhile):
-            out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+            out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                               trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"], {"resolved": 0, "returned": 0, "held": [
+        self._assert_terminal(out, {"resolved": 0, "returned": 0, "held": [
             {"card_id": card, "layer": "guard", "detail": "reterminalize"}]})
         self.assertEqual(self._base(conn, tenant, card),
                          "reopened_for_correction",
@@ -978,9 +1126,9 @@ class TheTerminalHolds(unittest.TestCase):
         conn = self._campus(tenant, "terminal-return-tamper")
         bystander = self._card(conn, tenant, "triaged", "none", "none")
         card, _ = self._reopened(conn, tenant)
-        worker.beat(conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
+        worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
         self._flip(conn, tenant, bystander)
-        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
         [held] = out["terminal"]["held"]
@@ -1006,11 +1154,11 @@ class TheTerminalHolds(unittest.TestCase):
         conn = self._campus(tenant, "terminal-return-pending")
         card, _ = self._reopened(conn, tenant,
                                  prior="resolved_pending_proof")
-        worker.beat(conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
-        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+        worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"],
+        self._assert_terminal(out,
                          {"resolved": 0, "returned": 1, "held": []})
         self.assertEqual(self._base(conn, tenant, card),
                          "resolved_pending_proof")
@@ -1022,10 +1170,10 @@ class TheTerminalHolds(unittest.TestCase):
                          "the proof sealed in the beat that returned the "
                          "card, over a checkpoint that cannot cover it")
 
-        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"], {"resolved": 1, "returned": 0, "held": []})
+        self._assert_terminal(out, {"resolved": 1, "returned": 0, "held": []})
         self.assertEqual(self._base(conn, tenant, card), "resolved")
         with conn.cursor() as cur:
             cur.execute("SELECT literal FROM spine.events WHERE "
@@ -1053,11 +1201,11 @@ class TheTerminalHolds(unittest.TestCase):
         tenant = "00000000-0000-4000-8000-0000000000f5"
         conn = self._campus(tenant, "terminal-return-unreadable")
         card, correction = self._reopened(conn, tenant, reach="unreadable")
-        worker.beat(conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
-        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+        worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"],
+        self._assert_terminal(out,
                          {"resolved": 0, "returned": 0, "held": []})
         self.assertEqual(self._base(conn, tenant, card),
                          "reopened_for_correction",
@@ -1085,7 +1233,7 @@ class TheTerminalHolds(unittest.TestCase):
         # its human-set clock already past
         mine = self._confession(conn, tenant, card, state="notice_active",
                                 reach="queued", expiry="-1 minute")
-        out = worker.beat(conn, tenant_id=tenant, sign=self.sign)
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign)
         self.assertEqual(out["errors"], {})
         self.assertEqual(out["lifecycle"], {"expired": 1})
         with conn.cursor() as cur:
@@ -1103,10 +1251,10 @@ class TheTerminalHolds(unittest.TestCase):
         self.assertIn(": never sent", detail)
         self.assertEqual(tasks, 0, "the never-sent shape opened a task")
 
-        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"],
+        self._assert_terminal(out,
                          {"resolved": 0, "returned": 0, "held": []})
         self.assertEqual(self._base(conn, tenant, card),
                          "reopened_for_correction",
@@ -1138,11 +1286,11 @@ class TheTerminalHolds(unittest.TestCase):
         under, _ = self._reopened(conn, tenant,
                                   prior="resolved_pending_proof",
                                   overlay="engaged")
-        worker.beat(conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
-        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+        worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"], {"resolved": 0, "returned": 3,
+        self._assert_terminal(out, {"resolved": 0, "returned": 3,
                                            "held": [
             {"card_id": held, "layer": "guard", "detail": "reterminalize"}]})
         with conn.cursor() as cur:
@@ -1177,11 +1325,11 @@ class TheTerminalHolds(unittest.TestCase):
         tenant = "00000000-0000-4000-8000-0000000000f8"
         conn = self._campus(tenant, "terminal-return-sealed-before")
         card, served = self._reopened(conn, tenant, sealed_before_reopen=True)
-        worker.beat(conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
-        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+        worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"],
+        self._assert_terminal(out,
                          {"resolved": 0, "returned": 0, "held": []})
         self.assertEqual(self._base(conn, tenant, card),
                          "reopened_for_correction",
@@ -1205,10 +1353,10 @@ class TheTerminalHolds(unittest.TestCase):
         tenant = "00000000-0000-4000-8000-0000000000f9"
         conn = self._campus(tenant, "terminal-return-staged")
         card, _ = self._reopened(conn, tenant)
-        worker._seal(conn, tenant_id=tenant, sign=self.sign)  # the fold
+        worker._seal(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign)  # the fold
         self._stage(conn, tenant, card, "correction.issued",
                     self._harm_correction())
-        out = worker._terminal(conn, tenant_id=tenant, sign=self.sign,
+        out = worker._terminal(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                                trusted_ca_pem=self.ca)
         self.assertEqual(out, {"resolved": 0, "returned": 0, "held": []})
         self.assertEqual(self._base(conn, tenant, card),
@@ -1218,10 +1366,10 @@ class TheTerminalHolds(unittest.TestCase):
         self.assertEqual(self._returned(conn, tenant), [])
         self.assertEqual(self._holds(conn, tenant, card),
                          [(None, "correction_not_sealed", 1)])
-        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"],
+        self._assert_terminal(out,
                          {"resolved": 0, "returned": 0, "held": []})
         [staged] = self._sealed_corrections(conn, tenant, card)
         self.assertEqual(self._holds(conn, tenant, card),
@@ -1242,11 +1390,11 @@ class TheTerminalHolds(unittest.TestCase):
         revoked, c_revoked = self._reopened(conn, tenant,
                                             reach="declaration_revoked")
         rowless, c_rowless = self._reopened(conn, tenant, reach=None)
-        worker.beat(conn, tenant_id=tenant, sign=self.sign)  # fold, sweep
-        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+        worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign)  # fold, sweep
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"],
+        self._assert_terminal(out,
                          {"resolved": 0, "returned": 0, "held": []})
         with conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM spine.restore_reach_tasks "
@@ -1276,7 +1424,7 @@ class TheTerminalHolds(unittest.TestCase):
         card, before = self._reopened(conn, tenant, served_before_reopen=True,
                                       reach="failed")
         after = self._confession(conn, tenant, card)  # this stretch's, reached
-        out = worker.beat(conn, tenant_id=tenant, sign=self.sign)
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign)
         self.assertEqual(out["errors"], {})
         with conn.cursor() as cur:
             cur.execute("SELECT task_id::text, resolved_at FROM "
@@ -1284,10 +1432,10 @@ class TheTerminalHolds(unittest.TestCase):
                         (tenant,))
             [(task, resolved)] = cur.fetchall()
         self.assertIsNone(resolved, "the sweep opened no OPEN task")
-        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"],
+        self._assert_terminal(out,
                          {"resolved": 0, "returned": 0, "held": []})
         self.assertEqual(self._base(conn, tenant, card),
                          "reopened_for_correction",
@@ -1300,10 +1448,10 @@ class TheTerminalHolds(unittest.TestCase):
         resolve_restore_reach_task(conn, tenant_id=tenant, task_id=task,
                                    resolver_ref="dean-rivera",
                                    reason="reached the resident at the desk")
-        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"],
+        self._assert_terminal(out,
                          {"resolved": 0, "returned": 1, "held": []})
         self.assertEqual(self._base(conn, tenant, card), "resolved")
         [back] = self._returned(conn, tenant)
@@ -1331,14 +1479,14 @@ class TheTerminalHolds(unittest.TestCase):
         self._stage(conn, tenant, card, "correction.issued",
                     {**self._harm_correction(),
                      "harmed_recipients": "rt-not-a-list"})
-        out = worker.beat(conn, tenant_id=tenant, sign=self.sign)
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign)
         self.assertEqual(out["errors"], {})
         self.assertEqual(out["chain"]["quarantined"], 1)
-        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {},
                          "an unreadable correction took the organ down")
-        self.assertEqual(out["terminal"],
+        self._assert_terminal(out,
                          {"resolved": 0, "returned": 0, "held": []})
         self.assertEqual(self._base(conn, tenant, card),
                          "reopened_for_correction",
@@ -1360,11 +1508,11 @@ class TheTerminalHolds(unittest.TestCase):
         conn = self._campus(tenant, "terminal-return-untied")
         card, _ = self._reopened(conn, tenant)
         self._confession(conn, tenant, card, reach="failed", tied=False)
-        worker.beat(conn, tenant_id=tenant, sign=self.sign)  # fold, sweep
-        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+        worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign)  # fold, sweep
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"],
+        self._assert_terminal(out,
                          {"resolved": 0, "returned": 0, "held": []})
         self.assertEqual(self._base(conn, tenant, card),
                          "reopened_for_correction",
@@ -1405,9 +1553,9 @@ class TheTerminalHolds(unittest.TestCase):
         conn = self._campus(tenant, "terminal-triage-tamper")
         bystander = self._card(conn, tenant, "triaged", "none", "none")
         card = self._turned_away(conn, tenant)
-        worker.beat(conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
+        worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
         self._flip(conn, tenant, bystander)
-        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
         self.assertEqual([(h["card_id"], h["layer"])
@@ -1435,17 +1583,17 @@ class TheTerminalHolds(unittest.TestCase):
         waiting = self._turned_away(conn, tenant, prior="resolved",
                                     resolve="verified_resolved",
                                     protect="protect_complete")
-        worker.beat(conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
+        worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
         self.assertEqual(self._holds(conn, tenant, card),
                          [(None, "returns_to_triage", 0)],
                          "the card's read says it waits for a confession "
                          "nobody owes; it goes back to triage")
         self.assertEqual(self._holds(conn, tenant, waiting),
                          [(None, "awaiting_confession", 0)])
-        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"],
+        self._assert_terminal(out,
                          {"resolved": 0, "returned": 1, "held": []},
                          "a card reopened from another terminal was taken "
                          "for G-4's reporter-facing branch")
@@ -1578,10 +1726,10 @@ class TheTerminalHolds(unittest.TestCase):
              for c in (nothing, armed, served)},
             dict.fromkeys((nothing, armed, served), "protect_complete"))
 
-        out = worker.beat(conn, tenant_id=tenant, adapter=FakeWire(),
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, adapter=FakeWire(),
                           sign=self.sign, trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"], {
+        self._assert_terminal(out, {
             "resolved": 2, "returned": 0,
             "held": [{"card_id": armed, "layer": "rest",
                       "detail": f"draft_armed {n1}"}]})
@@ -1624,10 +1772,10 @@ class TheTerminalHolds(unittest.TestCase):
         self.assertEqual(self._protect(conn, tenant, card), "protect_complete")
 
         wire = FakeWire()
-        out = worker.beat(conn, tenant_id=tenant, adapter=wire,
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, adapter=wire,
                           sign=self.sign, trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"], {
+        self._assert_terminal(out, {
             "resolved": 0, "returned": 0,
             "held": [{"card_id": card, "layer": "rest",
                       "detail": f"recall_in_flight {notice}"}]})
@@ -1640,10 +1788,10 @@ class TheTerminalHolds(unittest.TestCase):
         with self.assertRaises(EpochStale):
             proceed_to_wire(conn, tenant_id=tenant, outbox_id=item,
                             claimant="terminal-stalled")
-        out = worker.beat(conn, tenant_id=tenant, adapter=wire,
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, adapter=wire,
                           sign=self.sign, trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"],
+        self._assert_terminal(out,
                          {"resolved": 1, "returned": 0, "held": [],
                           "recalled": 1})
         self.assertEqual(self._base(conn, tenant, card), "resolved")
@@ -1699,11 +1847,11 @@ class TheTerminalHolds(unittest.TestCase):
         self.assertEqual(self._waits(conn, tenant, card),
                          [(notice, "withdrawn", "recall_in_flight")])
 
-        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
         self.assertIn("unconfigured", out["dispatch"])
-        self.assertEqual(out["terminal"], {"resolved": 1, "returned": 0,
+        self._assert_terminal(out, {"resolved": 1, "returned": 0,
                                            "held": [], "recalled": 1})
         self.assertEqual(self._base(conn, tenant, card), "resolved")
         self.assertEqual(self._rail(conn, tenant, notice),

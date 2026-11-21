@@ -51,6 +51,7 @@ import os
 import pathlib
 import sys
 import unittest
+from unittest.mock import patch
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -65,6 +66,7 @@ from packages.spine.notify.restore_reach import (  # noqa: E402
 from packages.spine.notify.send import (  # noqa: E402
     release_deferred, resume_send, run_send)
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import install_app_login  # noqa: E402
 
 T1 = db_util.TENANT
 RELEASE = "revoked-during-hold-graph/v1"
@@ -93,10 +95,16 @@ class Adapter:
 class RevokedDuringHold(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
         db_util.start_db()
         # the real STOP writer opens its own connection from this.
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        app_dsn = install_app_login(cls)
+        env = patch.dict(os.environ, SPINE_DATABASE_URL=app_dsn,
+                         SPINE_TENANT_ID=T1)
+        env.start()
+        cls.addClassCleanup(env.stop)
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        cls.addClassCleanup(cls.conn.close)
         with cls.conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
             cur.execute("SELECT release_id FROM spine.ontology_types "
@@ -124,7 +132,6 @@ class RevokedDuringHold(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.conn.close()
-        db_util.stop_db()
 
     # ── fixture ──────────────────────────────────────────────────────
     def _approved(self, sfx, *, urgency=None, safety_adjacent=False,

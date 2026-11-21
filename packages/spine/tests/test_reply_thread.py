@@ -38,6 +38,7 @@ from packages.spine.notify.draft import assess_and_draft
 from packages.spine.notify.send import run_send
 from packages.spine.store.fold import fold_staging
 from packages.spine.tests import db_util
+from packages.spine.tests.app_role_fixture import install_app_login
 
 T1 = db_util.TENANT
 RELEASE = "reply-thread-graph/v1"
@@ -56,7 +57,7 @@ class Adapter:
 def _campus(cls):
     """The campus every class builds on its own fresh database (the
     caller's `setUpClass` calls `start_db()` first)."""
-    env = mock.patch.dict(os.environ, {"SPINE_DATABASE_URL": db_util.DSN,
+    env = mock.patch.dict(os.environ, {"SPINE_DATABASE_URL": install_app_login(cls),
                                        "SPINE_TENANT_ID": T1})
     env.start()
     cls.addClassCleanup(env.stop)

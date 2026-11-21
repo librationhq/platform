@@ -1173,11 +1173,11 @@ class AmbiguityReconciles(unittest.TestCase):
         """In ONE rolled-back transaction on `conn`: resend `delivery` (the
         schema stages its seal), try `tamper` on that seal inside a savepoint,
         then drive the row, lose it and resend it again (door 5075's round-2
-        chain). Returns (the tamper's refusal or its rowcount, the second
-        resend's refusal or None)."""
+        chain). Returns (the tamper's refusal or its rowcount, its SQLSTATE,
+        the second resend's refusal or None)."""
         move = ("UPDATE spine.delivery_projections SET state = %s "
                 "WHERE tenant_id = %s AND delivery_id = %s")
-        tampered = second = None
+        tampered = second = tamper_sqlstate = None
         with conn.transaction(force_rollback=True), conn.cursor() as cur:
             cur.execute(move, ("queued", T1, delivery))
             try:
@@ -1187,13 +1187,14 @@ class AmbiguityReconciles(unittest.TestCase):
                     tampered = cur.rowcount
             except psycopg.Error as exc:
                 tampered = str(exc).splitlines()[0]
+                tamper_sqlstate = exc.sqlstate
             try:
                 with conn.transaction():
                     for state in ("sending", "outcome_ambiguous", "queued"):
                         cur.execute(move, (state, T1, delivery))
             except (CheckViolation, RaiseException) as exc:
                 second = str(exc).splitlines()[0]
-        return tampered, second
+        return tampered, tamper_sqlstate, second
 
     def test_the_SCHEMA_holds_the_once_the_live_notice_and_the_rung(self):
         """Door 5075's A1, the hand's decision: the wall stays in the schema,
@@ -1238,9 +1239,9 @@ class AmbiguityReconciles(unittest.TestCase):
                 # admitted, for contrast — its seal is staged with the move.
                 self.assertIsNone(self._as(conn, [(move, ("queued", T1, sms))]))
             # door 5075's round-2 B1: the seal itself is what the once-bound
-            # reads, so a writer that rewrites or removes it between two
-            # resends must meet a refusal by name, and the second resend is
-            # still refused.
+            # reads: the owner's tamper meets the named trigger, while the
+            # app's narrower ACL returns 42501. The second resend is still
+            # refused on both paths.
             seal = ("spine.event_staging WHERE tenant_id = %s AND literal = "
                     "'delivery.resent_on_ambiguity' AND "
                     "payload->>'delivery_id' = %s")
@@ -1259,11 +1260,16 @@ class AmbiguityReconciles(unittest.TestCase):
                                 "TRUNCATE spine.event_staging"))
             for label, tamper in tampers:
                 with self.subTest(who=who, probe=label):
-                    tampered, second = self._tamper(conn, sms, tamper)
+                    tampered, tamper_sqlstate, second = self._tamper(
+                        conn, sms, tamper)
                     self.assertIsInstance(
                         tampered, str, f"{who}: {label} ADMITTED "
                         f"(rowcount {tampered})")
-                    self.assertIn("resend_seal_immutable", tampered)
+                    if who == "owner":
+                        self.assertIn("resend_seal_immutable", tampered)
+                    else:
+                        self.assertEqual(tamper_sqlstate, "42501",
+                                         f"{who}: {label}: {tampered}")
                     self.assertIsNotNone(
                         second, f"{who}: a second resend admitted after "
                                 f"{label}")
@@ -1293,7 +1299,7 @@ class AmbiguityReconciles(unittest.TestCase):
         # one seam per channel carries both providers' message lists, as
         # one real provider account would.
         lost_sms.log, lost_email.log = sms.log, email.log
-        out = worker.beat(self.conn, tenant_id=T1, adapter=lost_sms,
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T1, adapter=lost_sms,
                           email_adapter=lost_email)
         self.assertNotIn("dispatch", out["errors"], out["errors"])
         self.assertNotIn("chain", out["errors"], out["errors"])

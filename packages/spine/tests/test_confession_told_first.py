@@ -91,6 +91,7 @@ from packages.spine.notify.token import issue_token
 from packages.spine.store.anchor import checkpoint_card, local_tsa_signer
 from packages.spine.store.fold import fold_staging
 from packages.spine.tests import db_util
+from packages.spine.tests.app_role_fixture import install_app_login
 from packages.spine.tests.local_tsa import _generate_local_tsa
 
 T = db_util.TENANT
@@ -203,7 +204,7 @@ class ConfessionToldFirst(unittest.TestCase):
         cls.addClassCleanup(lambda: getattr(cls, "client", None)
                             and cls.client.close())
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = T
         os.environ["SPINE_SESSION_SECRET"] = "told-first-session-secret"
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
@@ -1066,7 +1067,8 @@ class ConfessionToldFirst(unittest.TestCase):
             cls.beat_sign = staticmethod(local_tsa_signer(tsa))
             with open(os.path.join(tsa, "ca.crt"), "rb") as f:
                 cls.beat_ca = f.read()
-        out = worker.beat(self.conn, tenant_id=T, sign=cls.beat_sign,
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T,
+                          sign=cls.beat_sign,
                           trusted_ca_pem=cls.beat_ca, **seams)
         self.assertEqual(out["errors"], {})
         return out

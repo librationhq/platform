@@ -94,6 +94,8 @@ from packages.spine.route.apply import (  # noqa: E402
 from packages.spine.route.resolve import Assignment  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.enclosure_fixture import leave_fictional_enclosure
+from packages.spine.tests.app_role_fixture import install_app_login
 from packages.spine.triage.ratify import (  # noqa: E402
     dispose_not_campus, ratify)
 from packages.spine.understand.runs import record_step  # noqa: E402
@@ -143,7 +145,7 @@ class Attestation(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = T
         # A FIXED signing secret (the test_console_approve.py protocol).
         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
@@ -1299,7 +1301,7 @@ class RideBack(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = T
         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
         from fastapi.testclient import TestClient
@@ -1461,7 +1463,7 @@ class RideBack(unittest.TestCase):
         (N3's after-hours beat alone) configures the page organ."""
         from packages.spine import worker
         sign, ca, _path = self._authority() if proof else (None, None, None)
-        return worker.beat(self.conn, tenant_id=T, adapter=adapter,
+        return worker.beat(self.conn, fold_conn=self.conn, tenant_id=T, adapter=adapter,
                            understanding=self._mind() if mind else None,
                            sign=sign, trusted_ca_pem=ca, window_at=window_at,
                            now=self.STORY)
@@ -1669,10 +1671,17 @@ class RideBack(unittest.TestCase):
         return r.json()
 
     def _synthetic(self, flag):
-        """A fixture write to the enclosure's own column, in this test's
-        own database (0001's `synthetic`; nothing guards it)."""
-        self._q("UPDATE spine.tenants SET synthetic = %s "
-                "WHERE tenant_id = %s", flag, T)
+        """Fixture flag transition, respecting Fold's shield enclosure guard.
+
+        Earlier fixtures changed the unguarded column directly. Withdraw only
+        this fictional tenant's shield seats and restore their exact fields.
+        """
+        if flag:
+            restore = getattr(self, '_restore_enclosure', None)
+            if restore is not None:
+                restore()
+        else:
+            self._restore_enclosure = leave_fictional_enclosure(self, self.conn, T)
 
     def _overlay(self, card, overlay):
         """A fixture move of the card's overlay axis. The only production

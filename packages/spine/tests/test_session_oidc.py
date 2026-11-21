@@ -242,7 +242,8 @@ class OidcCrossingTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        from packages.spine.tests.app_role_fixture import install_app_login
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = db_util.TENANT
         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
         # F4: the plain-http exception in `oidc._assert_reachable` is gated to
@@ -844,7 +845,8 @@ class UnconfiguredPostureTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        from packages.spine.tests.app_role_fixture import install_app_login
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = db_util.TENANT
         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
         OidcCrossingTest._unconfigure()

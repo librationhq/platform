@@ -35,6 +35,8 @@ import httpx
 import psycopg
 
 from packages.spine.tests import db_util
+from packages.spine.tests.app_role_fixture import (install_app_login,
+                                                   install_fold_login)
 
 REPO = Path(__file__).resolve().parents[3]
 VERIFIER = REPO / "verifier" / "verify_libration_export.py"
@@ -58,15 +60,18 @@ class ProcessExport(unittest.TestCase):
             # fixture's.
             db_util.remove_container()
             db_util.start_db()
+        app_dsn = install_app_login(self)
+        fold_dsn = install_fold_login(self)
         bound = self._db_command(
             "docker", "inspect", "--format", "{{json .HostConfig.PortBindings}}",
             db_util.CONTAINER)
         self.assertEqual(bound.returncode, 0, bound.stderr.decode())
         self.assertEqual(json.loads(bound.stdout)["5432/tcp"],
                          [{"HostIp": "127.0.0.1", "HostPort": str(db_util.PORT)}])
-        self.env.update(SPINE_DATABASE_URL=db_util.DSN,
+        self.env.update(SPINE_DATABASE_URL=app_dsn,
                         SPINE_TENANT_ID=db_util.TENANT,
                         SPINE_SESSION_SECRET="fictional-process-session-secret")
+        self.worker_env = {**self.env, "SPINE_FOLD_DATABASE_URL": fold_dsn}
 
     def _record_commands(self):
         (self.artifacts / "commands.json").write_text(
@@ -133,7 +138,7 @@ class ProcessExport(unittest.TestCase):
 
     def _worker(self, name, **authority):
         child = self._spawn(name, [sys.executable, "-m", "packages.spine.worker",
-                                   "--once"], env={**self.env, **authority})
+                                   "--once"], env={**self.worker_env, **authority})
         said = self._wait(child, name)
         beats = [json.loads(line.split("beat: ", 1)[1])
                  for line in said.splitlines() if line.startswith("beat: {")]

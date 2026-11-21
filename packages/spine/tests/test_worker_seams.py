@@ -65,6 +65,8 @@ from packages.spine.store.anchor import (  # noqa: E402
     checkpoint_digest, local_tsa_signer, make_query, verify_reply,
     verify_token)
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import (  # noqa: E402
+    install_app_login, install_fold_login)
 # The CA ceremony IMPORTED, never re-typed — `test_console_ledger.py` says
 # why: a drifted copy would be a test-local CA proving a test-local claim.
 from packages.spine.tests.test_proof_export import (  # noqa: E402
@@ -74,6 +76,13 @@ VAR = "SPINE_LOCAL_TSA_DIR"
 PIN = "SPINE_TSA_CA"
 TENANT = "00000000-0000-4000-8000-0000000000a5"
 REPO = pathlib.Path(__file__).resolve().parents[3]
+FOLD_DSN = (f"postgresql://spine_fold:fictional-fold@127.0.0.1:"
+            f"{db_util.PORT}/postgres")
+
+
+def _fictional_fold_login(cls):
+    """The isolated DB enables the migration's NOLOGIN role for this test."""
+    cls.fold_dsn = install_fold_login(cls)
 
 
 def _local_tsa(cls):
@@ -240,6 +249,7 @@ class AssembleSigner(unittest.TestCase):
             with mock.patch.dict(os.environ, {
                     "SPINE_DATABASE_URL":
                         "postgresql://fictional.invalid/none",
+                    "SPINE_FOLD_DATABASE_URL": "fictional-unused",
                     "SPINE_TENANT_ID": TENANT}), \
                     mock.patch.object(worker, "_install_signal_handlers"), \
                     mock.patch.object(worker, "_connect",
@@ -269,6 +279,8 @@ class ProcessEntryAnchors(unittest.TestCase):
     def setUpClass(cls):
         cls.addClassCleanup(db_util.stop_db)  # even if database setup fails
         db_util.start_db()
+        cls.app_dsn = install_app_login(cls)
+        _fictional_fold_login(cls)
         cls.tsa_dir = _local_tsa(cls)
         cls.other_tsa = _local_tsa(cls)  # another authority, for the swaps
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
@@ -286,7 +298,8 @@ class ProcessEntryAnchors(unittest.TestCase):
             beats.append(real(*a, **kw))
             return beats[-1]
 
-        with mock.patch.dict(os.environ, {"SPINE_DATABASE_URL": db_util.DSN,
+        with mock.patch.dict(os.environ, {"SPINE_DATABASE_URL": self.app_dsn,
+                                          "SPINE_FOLD_DATABASE_URL": FOLD_DSN,
                                           "SPINE_TENANT_ID": TENANT}), \
                 mock.patch.object(worker, "run_forever", spy), \
                 contextlib.redirect_stdout(io.StringIO()) as boot:
@@ -376,7 +389,7 @@ class ProcessEntryAnchors(unittest.TestCase):
         conn, tsa, sign = self._booted(tenant, slug)
         for name in swapped:
             shutil.copy(os.path.join(self.other_tsa, name), tsa)
-        out = worker.beat(conn, tenant_id=tenant, sign=sign)
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=sign)
         self.assertEqual(out["errors"], {
             "chain": "ValueError: the pinned authority refused the token"})
         # ~~`_seal` is untouched and raised, so `beat` carries no `chain`
@@ -392,7 +405,7 @@ class ProcessEntryAnchors(unittest.TestCase):
         self.assertEqual(self._events(conn, tenant), line["chain"]["sealed"])
         for name in swapped:  # restored: the same card, the next beat
             shutil.copy(os.path.join(self.tsa_dir, name), tsa)
-        out = worker.beat(conn, tenant_id=tenant, sign=sign)
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=sign)
         self.assertEqual(out["errors"], {})
         self.assertEqual(out["chain"]["anchoring"], "on")
         # Nothing new was folded: the card was RETRIED, not re-triggered.
@@ -439,7 +452,7 @@ class ProcessEntryAnchors(unittest.TestCase):
                 shutil.copy(os.path.join(self.other_tsa, name), tsa)
             return token
 
-        out = worker.beat(conn, tenant_id=tenant, sign=first_then_swapped)
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=first_then_swapped)
         self.assertEqual(out["errors"], {
             "chain": "ValueError: the pinned authority refused the token"})
         self.assertEqual(out["chain"], {"sealed": 2, "quarantined": 0,
@@ -457,7 +470,7 @@ class ProcessEntryAnchors(unittest.TestCase):
 
         for name in ("tsa.crt", "tsa.key"):  # restored: the refused card
             shutil.copy(os.path.join(self.tsa_dir, name), tsa)
-        out = worker.beat(conn, tenant_id=tenant, sign=sign)
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=sign)
         self.assertEqual(out["errors"], {})
         # and the tenant's row over the head, now owed (D11)
         self.assertEqual(out["chain"], {"sealed": 0, "quarantined": 0,
@@ -475,7 +488,7 @@ class ProcessEntryAnchors(unittest.TestCase):
         tenant = "00000000-0000-4000-8000-0000000000a7"
         conn, tsa, sign = self._booted(tenant, "worker-seams-ca")
         shutil.copy(os.path.join(self.other_tsa, "ca.crt"), tsa)
-        out = worker.beat(conn, tenant_id=tenant, sign=sign)
+        out = worker.beat(conn, fold_conn=conn, tenant_id=tenant, sign=sign)
         self.assertEqual(out["errors"], {})
         self.assertEqual(out["chain"]["anchored"], 1)
         # the card's row and the tenant's over the moved head (D11): each
@@ -560,6 +573,8 @@ class StandingWorkerReconnects(unittest.TestCase):
     def setUpClass(cls):
         cls.addClassCleanup(db_util.stop_db)  # even if database setup fails
         db_util.start_db()
+        cls.app_dsn = install_app_login(cls)
+        _fictional_fold_login(cls)
 
     def _mark(self):
         """The campus's mark, read on a connection of its own every time:
@@ -593,7 +608,8 @@ class StandingWorkerReconnects(unittest.TestCase):
             [sys.executable, "-m", "packages.spine.worker", "--interval", "1"],
             cwd=REPO, stdout=subprocess.DEVNULL, stderr=err, text=True,
             env={"PATH": os.environ["PATH"],
-                 "SPINE_DATABASE_URL": db_util.DSN,
+                 "SPINE_DATABASE_URL": self.app_dsn,
+                 "SPINE_FOLD_DATABASE_URL": FOLD_DSN,
                  "SPINE_TENANT_ID": db_util.TENANT})
 
         def reap():
@@ -608,19 +624,53 @@ class StandingWorkerReconnects(unittest.TestCase):
         self.assertIsNotNone(self._moved(first, 30),
                              "the standing worker never beat twice")
 
-        # F1. Its backend terminated and WAITED for, so nothing it had in
-        # flight can move the mark after the read that follows.
+        def said():
+            return os.pread(err.fileno(), os.fstat(err.fileno()).st_size, 0).decode(
+                errors='replace')
+
+        def sockets():
+            with psycopg.connect(db_util.DSN, autocommit=True) as c:
+                rows = c.execute(
+                    "SELECT usename,pid,backend_start FROM pg_stat_activity "
+                    "WHERE backend_type='client backend' AND usename IN ('spine_app','spine_fold')"
+                ).fetchall()
+            return {role: {(pid, started) for name, pid, started in rows if name == role}
+                    for role in ('spine_app', 'spine_fold')}
+
+        def reconnected(since, old_sockets, offset):
+            # One original timing bound covers mark, pair replacement and log
+            # adoption together; the mark can commit just before its log line.
+            deadline = time.monotonic() + bound
+            while time.monotonic() < deadline:
+                mark, current, phase_log = self._mark(), sockets(), said()[offset:]
+                if (mark is not None and (since is None or mark > since)
+                        and all(current[role] and old_sockets[role].isdisjoint(current[role])
+                                for role in old_sockets)
+                        and 'the world failed (_WorldFailure) — reconnecting' in phase_log):
+                    reports = [json.loads(line.split('beat: ', 1)[1])
+                               for line in phase_log.splitlines() if line.startswith('beat: {')]
+                    self.assertTrue(any(report.get('errors', {}).get('world')
+                                        for report in reports), phase_log)
+                    self.assertIsNone(standing.poll())
+                    return current
+                time.sleep(0.5)
+            self.fail(f'no mark + replacement pair + world report within {bound}s: {said()[offset:]}')
+
+        original_sockets = sockets()
+        self.assertTrue(all(original_sockets.values()), original_sockets)
+        first_log = len(said())
+        # F1. Only the fold backend is terminated. The app connection stays
+        # live; the worker must still close and reopen the pair.
         with psycopg.connect(db_util.DSN, autocommit=True) as c:
             killed = c.execute(
                 "SELECT count(*) FILTER (WHERE pg_terminate_backend(pid, "
                 "5000)) FROM pg_stat_activity WHERE pid <> pg_backend_pid() "
-                "AND backend_type = 'client backend'").fetchone()[0]
+                "AND backend_type = 'client backend' "
+                "AND usename = 'spine_fold'").fetchone()[0]
         self.assertGreaterEqual(killed, 1)
         dead = self._mark()
-        self.assertIsNotNone(
-            self._moved(dead, bound),
-            f"its connection terminated, the worker never reconnected: the "
-            f"mark stood at {dead} for {bound} s")
+        after_kill = reconnected(dead, original_sockets, first_log)
+        second_log = len(said())
 
         # F2. Its server restarted under it.
         restarted = subprocess.run(["docker", "restart", db_util.CONTAINER],
@@ -628,10 +678,7 @@ class StandingWorkerReconnects(unittest.TestCase):
                                    timeout=120)
         self.assertEqual(restarted.returncode, 0, restarted.stderr)
         down = self._mark()
-        self.assertIsNotNone(
-            self._moved(down, bound),
-            f"its server restarted, the worker never reconnected: the mark "
-            f"stood at {down} for {bound} s")
+        reconnected(down, after_kill, second_log)
 
         # F4. The same process did it, said so, and still stops clean.
         self.assertIsNone(standing.poll(),
@@ -640,9 +687,9 @@ class StandingWorkerReconnects(unittest.TestCase):
         self.assertEqual(standing.wait(timeout=120), 0)
         err.seek(0)
         said = err.read()
-        self.assertGreaterEqual(
-            said.count("the world failed (OperationalError) — reconnecting"),
-            2, said[-3000:])
+        self.assertIn("the world failed (_WorldFailure) — reconnecting", said)
+        self.assertGreaterEqual(said.count(
+            "the world failed (_WorldFailure) — reconnecting"), 2)
 
     def test_a_STOP_BETWEEN_BEATS_EXITS_0_and_the_MARK_STAYS(self):
         err = tempfile.TemporaryFile("w+")  # a file, never a pipe that fills
@@ -659,7 +706,8 @@ class StandingWorkerReconnects(unittest.TestCase):
              "--interval", str(interval)],
             cwd=REPO, stdout=subprocess.DEVNULL, stderr=err, text=True,
             env={"PATH": os.environ["PATH"],
-                 "SPINE_DATABASE_URL": db_util.DSN,
+                 "SPINE_DATABASE_URL": self.app_dsn,
+                 "SPINE_FOLD_DATABASE_URL": FOLD_DSN,
                  "SPINE_TENANT_ID": db_util.TENANT})
 
         def reap():
@@ -725,7 +773,8 @@ class StandingWorkerReconnects(unittest.TestCase):
             [sys.executable, "-m", "packages.spine.worker", "--interval", "1"],
             cwd=REPO, stdout=subprocess.DEVNULL, stderr=err, text=True,
             env={"PATH": os.environ["PATH"],
-                 "SPINE_DATABASE_URL": db_util.DSN,
+                 "SPINE_DATABASE_URL": self.app_dsn,
+                 "SPINE_FOLD_DATABASE_URL": FOLD_DSN,
                  "SPINE_TENANT_ID": db_util.TENANT})
 
         def reap():
@@ -777,13 +826,15 @@ class StandingWorkerReconnects(unittest.TestCase):
                       said.getvalue())
 
     def test_an_ERROR_on_a_LIVE_connection_stays_ONE_ORGANS(self):
-        conn = worker._connect(db_util.DSN, db_util.TENANT)  # the worker's
+        conn = worker._connect(self.app_dsn, db_util.TENANT)
         self.addCleanup(conn.close)
+        fold = worker._connect_fold(FOLD_DSN, db_util.TENANT)
+        self.addCleanup(fold.close)
         timeout = psycopg.errors.QueryCanceled(
             "canceling statement due to statement timeout")
         self.assertIsInstance(timeout, worker.WORLD)  # F3 bites on the class
         with mock.patch.object(worker, "_expire", side_effect=timeout):
-            out = worker.beat(conn, tenant_id=db_util.TENANT)
+            out = worker.beat(conn, fold_conn=fold, tenant_id=db_util.TENANT)
         self.assertEqual(out["errors"].get("lifecycle"),
                          "QueryCanceled: canceling statement due to "
                          "statement timeout")
@@ -799,7 +850,7 @@ class DatabaseFixtureCleanup(unittest.TestCase):
         Run the actual setup through unittest's class-cleanup lifecycle.
         """
         for fixture in (ProcessEntryAnchors, StandingWorkerReconnects):
-            phases = ("complete", "start")
+            phases = ("complete", "start", "app_login", "fold_login")
             if fixture is ProcessEntryAnchors:
                 phases += ("campus",)
             for phase in phases:
@@ -820,6 +871,15 @@ class DatabaseFixtureCleanup(unittest.TestCase):
                         events.append("connect")
                         return mock.Mock(close=lambda: events.append("close"))
 
+                    def login(role):
+                        def install(cls):
+                            events.append(role + '_login')
+                            cls.addClassCleanup(lambda: events.append(role + '_restore'))
+                            if phase == role + '_login':
+                                raise RuntimeError('fictional ' + role + ' login setup failed')
+                            return 'fictional-' + role + '-dsn'
+                        return install
+
                     # A fresh class gets its own cleanup stack, without
                     # running or changing the fixture's product tests.
                     probe = type("FixtureProbe", (unittest.TestCase,), {
@@ -830,6 +890,8 @@ class DatabaseFixtureCleanup(unittest.TestCase):
                     with mock.patch.object(db_util, "start_db", start), \
                             mock.patch.object(db_util, "stop_db",
                                               lambda: events.append("stop")), \
+                            mock.patch(__name__ + '.install_app_login', login('app')), \
+                            mock.patch(__name__ + '.install_fold_login', login('fold')), \
                             mock.patch(__name__ + "._local_tsa",
                                        return_value="fictional-local-tsa"), \
                             mock.patch.object(psycopg, "connect", connect), \
@@ -842,14 +904,22 @@ class DatabaseFixtureCleanup(unittest.TestCase):
                     if result.errors:
                         self.assertIn("fictional", result.errors[0][1])
                     expected = ["start"]
+                    if phase != 'start':
+                        expected.append('app_login')
+                    if phase not in ('start', 'app_login'):
+                        expected.append('fold_login')
                     connected = (fixture is ProcessEntryAnchors
-                                 and phase != "start")
+                                 and phase in ('complete', 'campus'))
                     if connected:
                         expected += ["connect", "campus"]
                     if phase == "complete":
                         expected.append("test")
                     if connected:
                         expected.append("close")
+                    if phase not in ('start', 'app_login'):
+                        expected.append('fold_restore')
+                    if phase != 'start':
+                        expected.append('app_restore')
                     self.assertEqual(events, expected + ["stop"])
 
 

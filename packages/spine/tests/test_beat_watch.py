@@ -62,9 +62,11 @@ class ProcessFixture:
     def command(self, module, *args):
         return [sys.executable, '-m', module, *map(str, args)]
 
-    def run_child(self, module, *args, expected=0):
+    def run_child(self, module, *args, expected=0, env=None):
         cmd = self.command(module, *args)
-        p = subprocess.run(cmd, cwd=ROOT, env=self.env, capture_output=True, text=True, timeout=45)
+        p = subprocess.run(cmd, cwd=ROOT,
+                           env=self.env if env is None else env,
+                           capture_output=True, text=True, timeout=45)
         self.child_records.append(dict(command=cmd, exit=p.returncode, stdout=p.stdout, stderr=p.stderr))
         self.assertEqual(p.returncode, expected, p.stderr)
         return p
@@ -119,10 +121,17 @@ class BeatWatchProcesses(ProcessFixture, unittest.TestCase):
     def setUpClass(cls):
         cls.addClassCleanup(db_util.stop_db)
         db_util.start_db()
+        from packages.spine.tests.app_role_fixture import (install_app_login,
+                                                           install_fold_login)
+        cls.app_dsn = install_app_login(cls)
+        cls.fold_dsn = install_fold_login(cls)
 
     def setUp(self):
         super().setUp()
-        self.env.update(SPINE_DATABASE_URL=db_util.DSN, BEAT_WATCH_DSN=db_util.DSN)
+        self.env.update(
+            SPINE_DATABASE_URL=self.app_dsn,
+            BEAT_WATCH_DSN=db_util.DSN)
+        self.worker_env = {**self.env, "SPINE_FOLD_DATABASE_URL": self.fold_dsn}
 
     def sample(self):
         with psycopg.connect(db_util.DSN, autocommit=True) as conn:
@@ -139,7 +148,7 @@ class BeatWatchProcesses(ProcessFixture, unittest.TestCase):
         # This exact public-entry assertion is the initial committed red.
         self.observer('init')
         receiver = self.receiver(seconds=20, refuse=1)
-        self.run_child('packages.spine.worker', '--once')
+        self.run_child('packages.spine.worker', '--once', env=self.worker_env)
         first = self.sample()
         self.assertIsNotNone(first['mark'])
         watcher = self.spawn(ENTRY, 'run', '--config', self.config_path, '--run-budget', 6)
@@ -148,7 +157,7 @@ class BeatWatchProcesses(ProcessFixture, unittest.TestCase):
         self.assertGreaterEqual(len(opened['attempts']), 2)
         self.assertEqual(opened['attempts'][0]['outcome'], 'refused')
         opening_id = opened['messages'][0]['message_id']
-        self.run_child('packages.spine.worker', '--once')
+        self.run_child('packages.spine.worker', '--once', env=self.worker_env)
         fresh = self.sample()
         self.assertGreater(fresh['mark'], first['mark'])
         recovered = self.until(lambda a: any(m['kind'] == 'recovery' and m['status'] == 'accepted' for m in a['messages']))
@@ -180,11 +189,11 @@ class BeatWatchProcesses(ProcessFixture, unittest.TestCase):
 
     def test_continued_real_beats_do_not_open_stale_episode(self):
         self.observer('init')
-        self.run_child('packages.spine.worker', '--once')
+        self.run_child('packages.spine.worker', '--once', env=self.worker_env)
         marks = [self.sample()]
         watcher = self.spawn(ENTRY, 'run', '--config', self.config_path, '--run-budget', 5)
         for _ in range(7):
-            self.run_child('packages.spine.worker', '--once')
+            self.run_child('packages.spine.worker', '--once', env=self.worker_env)
             marks.append(self.sample())
             time.sleep(0.35)
         watcher.wait(timeout=8)

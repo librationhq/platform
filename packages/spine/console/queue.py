@@ -31,15 +31,17 @@ readable by this role at all. What this file contributes is that the
 query runs AS that role — `SET LOCAL ROLE` inside the read transaction,
 so the reduced privilege cannot outlive it.
 
-**AND THE ROLE IS WHAT MAKES TENANCY REAL HERE.** Measured while writing
-this: the application connects as `postgres`, which is `rolsuper` and
-`rolbypassrls`, so RLS is bypassed on its path — a foreign tenant
-context AND no context at all both return rows. The policies are sound
+**AND THE ROLE IS WHAT MAKES TENANCY REAL HERE.** At the original 0015
+measurement, the application connected as `postgres`, which is `rolsuper`
+and `rolbypassrls`, so RLS was bypassed on its path — a foreign tenant
+context AND no context at all both returned rows. The policies were sound
 (the same probe under a NOSUPERUSER role gives own=1, foreign=0,
 none=0); the role was the gap. `db/apply_harness.py` already proved this
 for a role it creates itself, but that role exists only inside the gate
 that proves it — `db_util` applies the migrations directly, so a fresh
-database has no such role at all. 0015 puts one where the schema is.
+database had no such role at all. 0015 put one where the schema is.
+0116 established `spine_app`; 0141 grants that role SET-only access to this
+reader so both console reads still execute under the reduced role.
 The witness in `test_console.py` asserts BOTH sides: the reader sees no
 foreign card, and a superuser on the same query sees them all — so the
 test is measuring the role, not a policy that would bind anyone.
@@ -305,10 +307,9 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200,
     data — it is a caller believing its connection is what it was.
 
     Refusing here fails LOUDLY at the seam instead of quietly at the
-    next write. It also matters beyond this function: Q-12 recommends
-    reaching a future `spine_app_writer` "the same way", and without
-    this guard that recommendation would carry the defect onto the write
-    path.
+    next write. The current `spine_app` credential also uses this read path;
+    without the IDLE guard the next app operation could inherit the read
+    transaction's reduced role and tenant context.
     """
     # A door found `truncated=True` carrying no way to reach what it
     # named: the operator is told rows exist and handed nothing. `after`
@@ -352,26 +353,13 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200,
             try:
                 _assume_reader(cur)
             except psycopg.errors.InsufficientPrivilege as exc:
-                # P1-4, MADE LEGIBLE RATHER THAN DECIDED. 0015 grants the
-                # reader `TO CURRENT_USER` — whoever APPLIED the
-                # migration. Under a superuser that grant is a no-op
-                # (a superuser may assume any role), so nothing exercises
-                # it. The day migrations run as a role the application is
-                # not — Q-7 rec 1, which is the recommended posture —
-                # this raises IN FRONT OF AN OPERATOR, from a line that
-                # looks like boilerplate.
-                #
-                # Naming the grantee means the schema must create the
-                # application's role, and WHICH role that is belongs to
-                # the founder (Q-12, parked). So this does not decide it;
-                # it makes the failure name its own cause instead of
-                # arriving as a 500 nobody can read.
+                # 0015's installer membership is not the app credential.
+                # 0141 admits spine_app to this reduced reader with SET
+                # only; a missing or drifted edge is a configuration fault.
                 raise RuntimeError(
                     f"the connected role cannot assume {READER_ROLE!r}: "
-                    "0015 grants it to CURRENT_USER at MIGRATION time, so "
-                    "it only works while the migrating role and the "
-                    "application role are the same. Naming the grantee "
-                    "needs the app-role decision (Q-12)."
+                    "the spine_app SET-only reader membership is missing "
+                    "or was changed."
                 ) from exc
             cur.execute("SELECT set_config('app.tenant_id', %s, true)",
                         (tenant_id,))
@@ -451,14 +439,11 @@ def read_evidence(conn, *, tenant_id: str, card_id: str) -> list[EvidenceRow]:
             try:
                 _assume_reader(cur)
             except psycopg.errors.InsufficientPrivilege as exc:
-                # The same Q-12 cause as `read_queue`'s, named the same
-                # way so an operator meets one explanation, not two.
+                # Match read_queue's named configuration refusal.
                 raise RuntimeError(
                     f"the connected role cannot assume {READER_ROLE!r}: "
-                    "0015 grants it to CURRENT_USER at MIGRATION time, so "
-                    "it only works while the migrating role and the "
-                    "application role are the same. Naming the grantee "
-                    "needs the app-role decision (Q-12)."
+                    "the spine_app SET-only reader membership is missing "
+                    "or was changed."
                 ) from exc
             cur.execute("SELECT set_config('app.tenant_id', %s, true)",
                         (tenant_id,))

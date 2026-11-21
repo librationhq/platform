@@ -214,8 +214,10 @@ def _start(cur, tenant_id, operator=None):
     cur.execute("SET LOCAL statement_timeout = '2000ms'")
     # All writers take table locks in the contract's order, before row locks.
     for table in ("emergency_handoff_settings", "send_policy", "tenant_send_freeze",
-                  "releases", "graph_releases", "operators", "tenants"):
+                  "releases", "graph_releases", "operators"):
         cur.execute("LOCK TABLE spine." + table + " IN SHARE MODE")
+    cur.execute("SELECT spine_guard.lock_handoff_tenants(%s::uuid)",
+                (tenant_id,))
     _fictional(cur, tenant_id)
     if operator is not None:
         if not isinstance(operator, WitnessedOperator) or str(operator.tenant_id) != tenant_id:
@@ -750,7 +752,8 @@ def claim_handoff(conn, *, tenant_id, operator, episode_id, body):
         cur.execute("SET LOCAL lock_timeout='250ms'")
         cur.execute("SET LOCAL statement_timeout='2000ms'")
         cur.execute("LOCK TABLE spine.operators IN SHARE MODE")
-        cur.execute("LOCK TABLE spine.tenants IN SHARE MODE")
+        cur.execute("SELECT spine_guard.lock_handoff_tenants(%s::uuid)",
+                    (tenant_id,))
         if not isinstance(operator, WitnessedOperator) or operator.tenant_id != tenant_id:
             _fail("store_refused", "A witnessed tenant operator must claim the task.")
         cur.execute("SELECT 1 FROM spine.operators o JOIN spine.tenants t ON t.tenant_id=o.tenant_id "

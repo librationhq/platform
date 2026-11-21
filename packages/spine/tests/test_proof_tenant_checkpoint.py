@@ -91,6 +91,8 @@ from packages.spine.store.anchor import (  # noqa: E402
     checkpoint_card, local_tsa_signer)
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import install_app_login  # noqa: E402
+from packages.spine.tests.fold_guard_util import assert_guard_census  # noqa: E402
 from packages.spine.worker import _seal  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
@@ -799,7 +801,7 @@ class CardFreeEventsOnARealCampus(unittest.TestCase):
         _campus(self.conn, T1, "tenant-checkpoint")
         card = _card_event(self.conn, T1)
         _card_free_page(self.conn, T1)
-        out = _seal(self.conn, tenant_id=T1, sign=self.sign)
+        out = _seal(self.conn, fold_conn=self.conn, tenant_id=T1, sign=self.sign)
         self.assertEqual(out["sealed"], 2, out)
         with self.conn.cursor() as cur:
             cur.execute("SELECT seq FROM spine.events WHERE tenant_id = %s "
@@ -832,7 +834,7 @@ class CardFreeEventsOnARealCampus(unittest.TestCase):
         _campus(self.conn, tenant, slug)
 
         def seal():
-            return _seal(self.conn, tenant_id=tenant, sign=self.sign)
+            return _seal(self.conn, fold_conn=self.conn, tenant_id=tenant, sign=self.sign)
 
         def rows():
             """(card rows, tenant rows): a row is the tenant's when its
@@ -907,7 +909,7 @@ class CardFreeEventsOnARealCampus(unittest.TestCase):
         card_a = _card_event(self.conn, tenant, "n-w11-alpha")
         card_b = _card_event(self.conn, tenant, "n-w11-bravo")
         _card_free_page(self.conn, tenant)
-        _seal(self.conn, tenant_id=tenant, sign=self.sign)
+        _seal(self.conn, fold_conn=self.conn, tenant_id=tenant, sign=self.sign)
 
         def scoped(name):
             path = os.path.join(self.workdir, name)
@@ -930,7 +932,7 @@ class CardFreeEventsOnARealCampus(unittest.TestCase):
             self.assertTrue(res.detail.startswith("SCOPED proof"), said)
             self.assertTrue(out.startswith("GREEN (SCOPED)"), said)
         self._stage(tenant, card_b, "notice.approved", "n-w11-bravo-2")
-        self.assertEqual(_seal(self.conn, tenant_id=tenant, sign=None)
+        self.assertEqual(_seal(self.conn, fold_conn=self.conn, tenant_id=tenant, sign=None)
                          ["sealed"], 1)
         after = scoped("w11-a-after.json")
         res = verify_export(read_export(after), trusted_ca_pem=self.ca)
@@ -954,15 +956,15 @@ class CardFreeEventsOnARealCampus(unittest.TestCase):
         tenant = "00000000-0000-4000-8000-000000762716"
         _campus(self.conn, tenant, "card-scoped-refusals")
         card = _card_event(self.conn, tenant, "n-w16-1")
-        _seal(self.conn, tenant_id=tenant, sign=self.sign)
+        _seal(self.conn, fold_conn=self.conn, tenant_id=tenant, sign=self.sign)
         late = _card_event(self.conn, tenant, "n-w16-2")
-        _seal(self.conn, tenant_id=tenant, sign=None)  # folded, unsigned
+        _seal(self.conn, fold_conn=self.conn, tenant_id=tenant, sign=None)  # folded, unsigned
         with self.assertRaisesRegex(ValueError, "no tenant checkpoint "
                                     "covers card .* newest event"):
             export_card_scoped(self.conn, tenant_id=tenant, card_id=late)
         export_card_scoped(self.conn, tenant_id=tenant, card_id=card)  # ok
         self._stage(tenant, card, "card.merged", "n-w16-merge")
-        _seal(self.conn, tenant_id=tenant, sign=self.sign)
+        _seal(self.conn, fold_conn=self.conn, tenant_id=tenant, sign=self.sign)
         with self.assertRaisesRegex(ValueError, "linked by a card.merged "
                                     "event"):
             export_card_scoped(self.conn, tenant_id=tenant, card_id=card)
@@ -1022,7 +1024,10 @@ def _rewrite_at_rest(conn, tenant, seq):
     chain stays consistent; only the rows already signed can say it
     changed."""
     from packages.spine.store.fold import _canonical
+    before = conn.execute("SELECT current_setting('event_triggers')").fetchone()[0]
     with conn.transaction(), conn.cursor() as cur:
+        # Administrator-only sabotage fixture; SET LOCAL ends at commit.
+        cur.execute("SET LOCAL event_triggers = off")
         cur.execute("SELECT event_id, canonical_bytes, prev_hash FROM "
                     "spine.events WHERE tenant_id = %s AND seq >= %s "
                     "ORDER BY seq", (tenant, seq))
@@ -1047,6 +1052,9 @@ def _rewrite_at_rest(conn, tenant, seq):
                     "WHERE tenant_id = %s", (prev, tenant))
         cur.execute("ALTER TABLE spine.events "
                     "ENABLE ALWAYS TRIGGER events_insert_only")
+    if conn.execute("SELECT current_setting('event_triggers')").fetchone()[0] != before:
+        raise AssertionError("admin fixture left event triggers suspended")
+    assert_guard_census(conn)
 
 
 def _drop_first_at_rest(conn, tenant, delete_leaves=False):
@@ -1058,7 +1066,10 @@ def _drop_first_at_rest(conn, tenant, delete_leaves=False):
     `card_merkle` leaf of the tenant deleted too, its trigger handled the
     same way. `checkpoints_insert_only` is never touched."""
     from packages.spine.store.fold import _canonical
+    before = conn.execute("SELECT current_setting('event_triggers')").fetchone()[0]
     with conn.transaction(), conn.cursor() as cur:
+        # Administrator-only sabotage fixture; SET LOCAL ends at commit.
+        cur.execute("SET LOCAL event_triggers = off")
         cur.execute("SELECT event_id, canonical_bytes FROM spine.events "
                     "WHERE tenant_id = %s ORDER BY seq", (tenant,))
         rows = cur.fetchall()
@@ -1092,6 +1103,9 @@ def _drop_first_at_rest(conn, tenant, delete_leaves=False):
                         "ENABLE ALWAYS TRIGGER card_merkle_insert_only")
         cur.execute("ALTER TABLE spine.events "
                     "ENABLE ALWAYS TRIGGER events_insert_only")
+    if conn.execute("SELECT current_setting('event_triggers')").fetchone()[0] != before:
+        raise AssertionError("admin fixture left event triggers suspended")
+    assert_guard_census(conn)
 
 
 class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
@@ -1139,14 +1153,16 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
         _campus(self.conn, T_W2, "terminal-page")
         card = _gate_card(self.conn, T_W2)
         _card_free_page(self.conn, T_W2)
-        out = worker.beat(self.conn, tenant_id=T_W2, sign=self.sign)
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T_W2, sign=self.sign)
         self.assertEqual(out["errors"], {}, out)
-        out = worker.beat(self.conn, tenant_id=T_W2, sign=self.sign,
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T_W2, sign=self.sign,
                           trusted_ca_pem=self.ca)
         said = f"terminal: {out.get('terminal')!r}; errors: {out['errors']!r}"
         print(f"\nW2 terminal — {said}", file=sys.stderr)
         self.assertEqual(out["errors"], {}, said)
-        self.assertEqual(out["terminal"], {"resolved": 1, "returned": 0,
+        self.assertEqual(out["terminal"]["sealing"]["sealed"], 1, said)
+        self.assertEqual({k: v for k, v in out["terminal"].items()
+                          if k != "sealing"}, {"resolved": 1, "returned": 0,
                                            "held": []}, said)
         self.assertEqual(self._base(T_W2, card), "resolved")
         with self.conn.cursor() as cur:
@@ -1177,11 +1193,15 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
         _campus(self.conn, T_STRAY, "terminal-stray")
         card = _gate_card(self.conn, T_STRAY)
         _card_free_page(self.conn, T_STRAY)
-        worker.beat(self.conn, tenant_id=T_STRAY, sign=self.sign)
+        worker.beat(self.conn, fold_conn=self.conn, tenant_id=T_STRAY, sign=self.sign)
         _card_event(self.conn, T_STRAY, "n-stray")  # the head moves on
-        out = worker.beat(self.conn, tenant_id=T_STRAY, sign=self.sign)
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T_STRAY, sign=self.sign)
         self.assertEqual(out["errors"], {}, out)
+        before = self.conn.execute(
+            "SELECT current_setting('event_triggers')").fetchone()[0]
         with self.conn.transaction(), self.conn.cursor() as cur:
+            # Administrator-only tamper: guard suspension is transaction-local.
+            cur.execute("SET LOCAL event_triggers = off")
             cur.execute("SELECT checkpoint_id::text, seq_to, tsa1_ref FROM "
                         "spine.checkpoints WHERE tenant_id = %s AND seq_from "
                         "= (SELECT min(seq) FROM spine.events WHERE "
@@ -1198,12 +1218,17 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
                          newest))
             cur.execute("ALTER TABLE spine.checkpoints "
                         "ENABLE ALWAYS TRIGGER checkpoints_insert_only")
-        out = worker.beat(self.conn, tenant_id=T_STRAY, sign=self.sign,
+        self.assertEqual(self.conn.execute(
+            "SELECT current_setting('event_triggers')").fetchone()[0], before)
+        assert_guard_census(self.conn)
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T_STRAY, sign=self.sign,
                           trusted_ca_pem=self.ca)
         stray = (f"unverified: checkpoint {newest} [timestamp] over the "
                  f"tenant chain through seq {seq_to}")
         self.assertEqual(out["errors"], {}, out)
-        self.assertEqual(out["terminal"], {"resolved": 1, "returned": 0,
+        self.assertEqual(out["terminal"]["sealing"]["sealed"], 1)
+        self.assertEqual({k: v for k, v in out["terminal"].items()
+                          if k != "sealing"}, {"resolved": 1, "returned": 0,
                                            "held": [],
                                            "unverified": [stray]})
         self.assertEqual(self._base(T_STRAY, card), "resolved")
@@ -1221,13 +1246,14 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
         _campus(self.conn, T_W10, "console-route-page")
         card = _card_event(self.conn, T_W10, "n-w10")
         _card_free_page(self.conn, T_W10)
-        _seal(self.conn, tenant_id=T_W10, sign=self.sign)
+        _seal(self.conn, fold_conn=self.conn, tenant_id=T_W10, sign=self.sign)
         with self.conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.operators (tenant_id, handle, "
                 "display_name, password_hash) VALUES (%s,%s,'Registrar "
                 "Quill',crypt(%s,gen_salt('bf')))", (T_W10, SEAT, SEAT_PW))
-        for k, v in (("SPINE_DATABASE_URL", db_util.DSN),
+        app_dsn = install_app_login(self)
+        for k, v in (("SPINE_DATABASE_URL", app_dsn),
                      ("SPINE_TENANT_ID", T_W10),
                      ("SPINE_SESSION_SECRET", "test-session-secret")):
             if k in os.environ:
@@ -1298,7 +1324,7 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
         for i in range(pages + 1):
             if i:
                 _card_free_page(self.conn, tenant)
-            out = worker.beat(self.conn, tenant_id=tenant, sign=self.sign)
+            out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=tenant, sign=self.sign)
             self.assertEqual(out["errors"], {}, out)
         with self.conn.cursor() as cur:
             cur.execute("SELECT seq FROM spine.events WHERE tenant_id = %s "
@@ -1315,7 +1341,7 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
             # and range, so it does not verify for this row's
             from packages.spine.store.anchor import tenant_root
             _card_free_page(self.conn, tenant)
-            out = worker.beat(self.conn, tenant_id=tenant)
+            out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=tenant)
             self.assertEqual(out["errors"], {}, out)
             with self.conn.cursor() as cur:
                 cur.execute("SELECT seq, row_hash FROM spine.events WHERE "
@@ -1333,7 +1359,7 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
         if staged_after:
             _card_free_page(self.conn, tenant)
         before = self._count(tenant)
-        out = worker.beat(self.conn, tenant_id=tenant, sign=self.sign,
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         after = self._count(tenant)
         path = os.path.join(self.workdir, f"{slug}.json")
@@ -1412,7 +1438,11 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
         def flip_newest():
             [newest, *_] = sorted(self._tenant_ranges(t),
                                   key=lambda r: r[2], reverse=True)
+            before = self.conn.execute(
+                "SELECT current_setting('event_triggers')").fetchone()[0]
             with self.conn.transaction(), self.conn.cursor() as cur:
+                # Administrator-only tamper: guard suspension is tx-local.
+                cur.execute("SET LOCAL event_triggers = off")
                 cur.execute("SELECT tsa1_ref FROM spine.checkpoints WHERE "
                             "tenant_id = %s AND checkpoint_id = %s",
                             (t, newest[0]))
@@ -1426,6 +1456,9 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
                              newest[0]))
                 cur.execute("ALTER TABLE spine.checkpoints "
                             "ENABLE ALWAYS TRIGGER checkpoints_insert_only")
+            self.assertEqual(self.conn.execute(
+                "SELECT current_setting('event_triggers')").fetchone()[0], before)
+            assert_guard_census(self.conn)
         steps = (
             ("landed: A's rows from the first seq, no tenant row", None, 1),
             ("a page", lambda: _card_free_page(self.conn, t), 1),
@@ -1440,7 +1473,7 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
             if before:
                 before()
             rows = len(self._tenant_ranges(t))
-            out = worker.beat(self.conn, tenant_id=t, sign=self.sign)
+            out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=t, sign=self.sign)
             seen.append((label, out["errors"],
                          out["chain"].get("tenant_anchored"),
                          len(self._tenant_ranges(t)) - rows))
@@ -1458,21 +1491,21 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
         for text in (res.detail, cli):
             self.assertIn("anchored: tenant chain seq 1..6 at ", text, said)
 
-    def test_W22_a_sealing_beat_signs_two_tenant_rows_and_reports_one(self):
+    def test_W22_a_sealing_beat_signs_two_tenant_rows_and_reports_each(self):
         """F13 (door 7647 B3, the lead's D30): ONE `worker.beat` with the
         signer and the pinned CA, on a fresh campus with a card at the gate
         and a card-free page. The chain organ folds both and signs a tenant
         row over its head h1; the terminal seals the card, and its trailing
         `_seal` folds the seal and signs a second one over h2 > h1, the
         lead's D11 at work (the head moved again inside the beat). The
-        beat's chain report counts the first only, and the terminal's
-        report carries no such key. A second beat with nothing staged signs
+        beat's chain report counts the first; the terminal's nested sealing
+        report counts the second. A second beat with nothing staged signs
         nothing."""
         from packages.spine import worker
         _campus(self.conn, T_W22, "sealing-beat")
         card = _gate_card(self.conn, T_W22)
         _card_free_page(self.conn, T_W22)
-        out = worker.beat(self.conn, tenant_id=T_W22, sign=self.sign,
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T_W22, sign=self.sign,
                           trusted_ca_pem=self.ca)
         with self.conn.cursor() as cur:
             cur.execute("SELECT seq, card_id::text, literal FROM spine.events "
@@ -1492,10 +1525,14 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
         self.assertEqual(out["chain"], {"sealed": 2, "quarantined": 0,
                                         "anchored": 1, "anchoring": "on",
                                         "tenant_anchored": 1}, said)
-        self.assertEqual(out["terminal"], {"resolved": 1, "returned": 0,
+        self.assertEqual(out["terminal"]["sealing"],
+                         {"sealed": 1, "quarantined": 0, "anchored": 1,
+                          "anchoring": "on", "tenant_anchored": 1}, said)
+        self.assertEqual({k: v for k, v in out["terminal"].items()
+                          if k != "sealing"}, {"resolved": 1, "returned": 0,
                                            "held": []}, said)
         rows = self._count(T_W22)
-        out = worker.beat(self.conn, tenant_id=T_W22, sign=self.sign,
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T_W22, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {}, out)
         self.assertNotIn("tenant_anchored", out["chain"], out)
@@ -1530,7 +1567,7 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
                 _card_event(self.conn, tenant, f"n-{slug}")
             else:
                 card = _gate_card(self.conn, tenant)
-            out = worker.beat(self.conn, tenant_id=tenant, sign=self.sign)
+            out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=tenant, sign=self.sign)
             self.assertEqual(out["errors"], {},
                              f"setup beat {i + 1} ({step}): {out!r}")
         with self.conn.cursor() as cur:
@@ -1542,7 +1579,7 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
             kept = {k for (k,) in cur.fetchall()}
         _drop_first_at_rest(self.conn, tenant, delete_leaves)
         before = self._count(tenant)
-        out = worker.beat(self.conn, tenant_id=tenant, sign=self.sign,
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         after = self._count(tenant)
         with self.conn.cursor() as cur:
@@ -1624,7 +1661,7 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
                 cards["B"] = _card_event(self.conn, t, "n-w28-b")
             else:
                 cards[label[0]] = _gate_card(self.conn, t)
-            out = worker.beat(self.conn, tenant_id=t, sign=self.sign)
+            out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=t, sign=self.sign)
             self.assertEqual(out["errors"], {}, f"step {i + 1}, {label}: "
                              f"{out!r}")
         with self.conn.cursor() as cur:
@@ -1638,21 +1675,23 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
         self.assertGreater(h_rows[0][0], 1, h_rows)  # from a later seq
         _card_free_page(self.conn, t)
         ranges = len(self._tenant_ranges(t))
-        out = worker.beat(self.conn, tenant_id=t, sign=self.sign,
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=t, sign=self.sign,
                           trusted_ca_pem=self.ca)
         said = (f"H's rows {h_rows!r}; sealing beat {out!r}; tenant rows "
                 f"{ranges} -> {len(self._tenant_ranges(t))}")
         print(f"\nW28 — {said}", file=sys.stderr)
         self.assertEqual(out["errors"], {}, said)
         self.assertEqual(out["chain"].get("tenant_anchored"), 1, said)
-        self.assertEqual(out["terminal"], {"resolved": 2, "returned": 0,
+        self.assertEqual(out["terminal"]["sealing"]["sealed"], 2, said)
+        self.assertEqual({k: v for k, v in out["terminal"].items()
+                          if k != "sealing"}, {"resolved": 2, "returned": 0,
                                            "held": []}, said)
         self.assertEqual(len(self._tenant_ranges(t)) - ranges, 2, said)
         for name in ("G", "H"):
             self.assertEqual(self._base(t, cards[name]), "resolved", name)
         for idle in (1, 2):
             rows = self._count(t)
-            out = worker.beat(self.conn, tenant_id=t, sign=self.sign,
+            out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=t, sign=self.sign,
                               trusted_ca_pem=self.ca)
             self.assertEqual(out["errors"], {}, f"idle {idle}: {out!r}")
             self.assertNotIn("tenant_anchored", out["chain"], out)
@@ -1693,7 +1732,7 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
                 card = _gate_card(self.conn, t)
             else:
                 _card_free_page(self.conn, t)
-            out = worker.beat(self.conn, tenant_id=t, sign=self.sign)
+            out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=t, sign=self.sign)
             self.assertEqual(out["errors"], {}, f"setup, {step}: {out!r}")
         [genuine, *_] = sorted(self._tenant_ranges(t), key=lambda r: r[2],
                                reverse=True)
@@ -1721,7 +1760,7 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
             if name == "B":
                 _card_free_page(self.conn, t)
             before = self._count(t)
-            out = worker.beat(self.conn, tenant_id=t, sign=self.sign,
+            out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=t, sign=self.sign,
                               trusted_ca_pem=self.ca)
             seen.append((name, before, self._count(t), out["errors"],
                          out.get("terminal")))
@@ -1772,14 +1811,14 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
                 return set(cur.fetchall())
         _campus(self.conn, t, "w30-refused-then-idle")
         _card_event(self.conn, t, "n-w30")
-        out = worker.beat(self.conn, tenant_id=t, sign=self.sign)
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=t, sign=self.sign)
         self.assertEqual(out["errors"], {}, out)
         landed = [(f, to) for _k, f, to in self._tenant_ranges(t)]
         _card_free_page(self.conn, t)
         before = rows()
-        refused = worker.beat(self.conn, tenant_id=t, sign=refusing)
+        refused = worker.beat(self.conn, fold_conn=self.conn, tenant_id=t, sign=refusing)
         after_refusal = rows()
-        idle = worker.beat(self.conn, tenant_id=t, sign=self.sign)
+        idle = worker.beat(self.conn, fold_conn=self.conn, tenant_id=t, sign=self.sign)
         new = sorted((f, to) for _k, f, to in rows() - after_refusal)
         with self.conn.cursor() as cur:
             cur.execute("SELECT min(seq), max(seq) FROM spine.events WHERE "

@@ -55,7 +55,8 @@ class SmsInbound(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        from packages.spine.tests.app_role_fixture import install_app_login
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = T1
         from fastapi.testclient import TestClient
         from packages.spine.api.app import app
@@ -964,7 +965,8 @@ class ReservedWordTextIsHeldAndPaged(unittest.TestCase):
         the ordinary lane, behind every ordinary and LEP row, or deferred.
 
         Construction: one fresh isolated campus; distinct ordinary texts
-        until one is queued (bound 25; reaching it is a FIXTURE failure) —
+        under a fixture-only long window, fill exactly the available cap20 slots
+        then require an ordinary queued control —
         that row, undeferred and `normal`, is the control; then one text
         carrying SOS as its own word.
 
@@ -977,23 +979,30 @@ class ReservedWordTextIsHeldAndPaged(unittest.TestCase):
         self.assertEqual(damper.ADMISSION["unverified_per_window"], 20,
                          "FIXTURE: the cap moved")
         gh.handoff_isolated_store_fixture(self)
-        for _ in range(25):
-            lamp = "The fictional lamp in hall " + orl._label() + " is out"
-            if self._sms("+15550158", lamp)["disposition"] == "queued":
-                break
-        else:
-            self.fail("FIXTURE: 25 distinct texts never reached the cap")
-        self.assertEqual(self._queued(lamp), ("normal", None),
-                         "FIXTURE: the control is not an undeferred "
-                         "ordinary row")
-        words = "Fictional SOS by the " + orl._label() + " east door"
-        answer = self._sms("+15550159", words)
-        self.assertEqual(self._queued(words), ("tripwire_lexicon", None),
-                         "a queued SOS waits behind ordinary rows")
-        self.assertEqual(answer, {
-            "reply": self.api.SMS_EMERGENCY_REDIRECT + " Your report was "
-                     "received and is queued — not yet processed.",
-            "disposition": "queued", "emergency_redirect": True})
+        # Fixture-only window; cap20 and every actual HTTP/store path stay real.
+        with mock.patch.dict(damper.ADMISSION, {'window_seconds': 3600}):
+            slots = damper.headroom(self.conn, tenant_id=db_util.TENANT,
+                                    source_channel='member_sms')
+            self.assertTrue(0 <= slots <= 20)
+            for _ in range(slots):
+                lamp = 'The fictional lamp in hall ' + orl._label() + ' is out'
+                self.assertEqual(self._sms('+15550158', lamp)['disposition'], 'admitted')
+            self.assertEqual(damper.headroom(
+                self.conn, tenant_id=db_util.TENANT, source_channel='member_sms'),
+                0, 'FIXTURE: bounded fill missed cap')
+            lamp = 'The fictional control in hall ' + orl._label() + ' is out'
+            self.assertEqual(self._sms('+15550158', lamp)['disposition'], 'queued')
+            self.assertEqual(self._queued(lamp), ("normal", None),
+                             "FIXTURE: the control is not an undeferred "
+                             "ordinary row")
+            words = "Fictional SOS by the " + orl._label() + " east door"
+            answer = self._sms("+15550159", words)
+            self.assertEqual(self._queued(words), ("tripwire_lexicon", None),
+                             "a queued SOS waits behind ordinary rows")
+            self.assertEqual(answer, {
+                "reply": self.api.SMS_EMERGENCY_REDIRECT + " Your report was "
+                         "received and is queued — not yet processed.",
+                "disposition": "queued", "emergency_redirect": True})
 
     def test_a_RESERVED_WORD_text_QUEUED_BEFORE_the_rule_DRAINS_HELD_into_the_EMERGENCY_LANE(self):
         """W5 — door 4738's A1, as the hand adjudicated it.

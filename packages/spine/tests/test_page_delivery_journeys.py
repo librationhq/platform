@@ -155,7 +155,7 @@ class DeliveredAfterHours(_Journey):
             taxonomy_release="issue-taxonomy/v0", window_at=self.window,
             health=DbProviderHealth(
                 lambda: psycopg.connect(db_util.DSN, autocommit=True)))
-        out = worker.beat(self.conn, tenant_id=T1,
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T1,
                           adapter=wire or pd.FakeWire(), understanding=mind,
                           sign=self.sign, window_at=self.window, now=NOW)
         self.assertEqual(out["errors"], {}, out)
@@ -220,7 +220,7 @@ class DeliveredAnyHour(_Journey):
         cls._open()
 
     def _beat(self, *, wire=None, sign=None):
-        out = worker.beat(self.conn, tenant_id=T1, adapter=wire,
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T1, adapter=wire,
                           understanding=self._understanding(), sign=sign,
                           window_at=lambda now: "business_hours", now=NOW)
         self.assertEqual(out["errors"], {}, out)
