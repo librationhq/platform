@@ -79,7 +79,7 @@ function withinViewport(html, width) {
     </script></body></html>`
 }
 
-export async function runChromium(command, html, width) {
+export async function runChromium(command, html, width, dark = false) {
   const directory = await mkdtemp(join(tmpdir(), 'libration-wcag-'))
   try {
     const page = join(directory, 'audit.html')
@@ -92,6 +92,7 @@ export async function runChromium(command, html, width) {
       '--disable-background-networking',
       '--disable-component-update',
       '--disable-sync',
+      ...(dark ? ['--force-dark-mode'] : []),
       '--host-resolver-rules=MAP * ~NOTFOUND',
       `--user-data-dir=${join(directory, 'profile')}`,
       `--window-size=${Math.max(width, 640)},900`,

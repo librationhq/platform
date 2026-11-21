@@ -1,7 +1,7 @@
 import { createMemoryHistory } from '@tanstack/react-router'
 import axe from 'axe-core'
 import { auditDocument, visibleAtFocus } from './a11y.browser.scan'
-import { CONSOLE_READS, declaredRoutes } from './a11y.fixtures'
+import { CARD, CARD_NOTICE, CARD_REPORT, CONSOLE_READS, declaredRoutes, SELECTED_CONSOLE_READS } from './a11y.fixtures'
 import { router } from './router'
 
 const REPORT_ID = '20000000-0000-4000-8000-000000000054'
@@ -62,6 +62,12 @@ async function until(test: () => unknown, label: string) {
   }
 }
 
+function enterText(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
+  const prototype = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+  Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(input, value)
+  input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: value }))
+}
+
 async function sendReport(field: string) {
   const input = document.querySelector<HTMLTextAreaElement>(field)
   const submit = input?.form?.querySelector<HTMLButtonElement>('button[type=submit]')
@@ -70,9 +76,7 @@ async function sendReport(field: string) {
   if (document.activeElement !== input || !visibleAtFocus(input)) {
     throw new Error(`${field}: focused report field is obscured.`)
   }
-  const value = 'The fictional north ramp light is out.'
-  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input, value)
-  input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: value }))
+  enterText(input, 'The fictional north ramp light is out.')
   await until(() => !submit.disabled, field)
   submit.focus()
   if (document.activeElement !== submit || !visibleAtFocus(submit)) {
@@ -81,23 +85,56 @@ async function sendReport(field: string) {
   submit.click()
 }
 
+function selectCard() {
+  const url = window.location.href
+  if (!url.startsWith('about:srcdoc')) {
+    const selected = new URL(url)
+    selected.searchParams.set('card', CARD)
+    window.history.replaceState(null, '', selected)
+    return () => { window.history.replaceState(null, '', url) }
+  }
+  // The exact-width srcdoc has an immutable document URL. Supply only the
+  // selected-card value at the query-reader seam while this state renders.
+  const read = URLSearchParams.prototype.get
+  URLSearchParams.prototype.get = function (name) {
+    return name === 'card' && !this.toString() ? CARD : read.call(this, name)
+  }
+  return () => { URLSearchParams.prototype.get = read }
+}
+
 async function audit() {
   const controls = await controlCases()
   const surfaces = [await scan('served help before scripts')]
   const readErrors: string[] = []
-  const reportReplies: (object | 'pending')[] = []
-  let sealRequested = false
+  type Reply = object | 'pending' | 'failed'
+  const reportReplies: Reply[] = []
+  const sealReplies: Reply[] = []
+  const loginReplies: Reply[] = []
+  let sealRequests = 0
+  let elevated = false
+  let selectedCard = false
   let consoleState: 'in' | 'out' | 'degraded' = 'in'
-  window.fetch = async (input) => {
+  function response(reply: Reply, failedStatus = 503) {
+    if (reply === 'pending') return new Promise<Response>(() => {})
+    return reply === 'failed' ? Response.json({}, { status: failedStatus }) : Response.json(reply)
+  }
+  window.fetch = async (input, init) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-    if (url === '/api/intake/safety-posture') return Response.json({ elevate_safety_line: false })
-    if (url === '/api/reports' && reportReplies.length) {
-      const reply = reportReplies.shift()
-      return reply === 'pending' ? new Promise<Response>(() => {}) : Response.json(reply)
+    if (url === '/api/intake/safety-posture') return Response.json({ elevate_safety_line: elevated })
+    if (url === '/api/reports' && init?.method === 'POST' && reportReplies.length) {
+      return response(reportReplies.shift()!)
     }
-    if (url === `/api/reports/${REPORT_ID}/deflection-rendered`) {
-      sealRequested = true
-      return new Promise<Response>(() => {})
+    if (url === `/api/reports/${REPORT_ID}/deflection-rendered` && init?.method === 'POST' && sealReplies.length) {
+      ++sealRequests
+      return response(sealReplies.shift()!)
+    }
+    if (url === '/api/console/session/login' && init?.method === 'POST' && loginReplies.length) {
+      const reply = loginReplies.shift()!
+      if (typeof reply === 'object' && 'detail' in reply) return Response.json(reply, { status: 410 })
+      return response(reply, 401)
+    }
+    if (selectedCard && Object.hasOwn(SELECTED_CONSOLE_READS, url)) {
+      return Response.json(SELECTED_CONSOLE_READS[url])
     }
     if (Object.hasOwn(CONSOLE_READS, url)) {
       if (consoleState === 'degraded') return Response.json({}, { status: 503 })
@@ -141,11 +178,30 @@ async function audit() {
   }
   const statusContains = (words: string) => document.querySelector('#report-status')?.textContent?.includes(words)
 
+  elevated = true
+  await freshReport()
+  await until(() => document.querySelector('#intake-emergency-heading'), 'intake guidance elevated')
+  surfaces.push(await scan('intake guidance elevated'))
+  elevated = false
+
   await freshReport()
   reportReplies.push('pending')
   await sendReport('#content')
   await until(() => statusContains('Not yet received'), 'report sending')
   surfaces.push(await scan('report sending'))
+
+  await freshReport()
+  reportReplies.push('failed')
+  await sendReport('#content')
+  await until(() => statusContains('We could not confirm that your report was'), 'report failed')
+  surfaces.push(await scan('report failed'))
+
+  await freshReport()
+  reportReplies.push({ ...admitted, receipt: null, render_token: null })
+  await sendReport('#content')
+  await until(() => statusContains('Received. Your report is on the record.'), 'report admitted without receipt')
+  if (document.querySelector('#contest-why')) throw new Error('A receiptless report shows a contest form.')
+  surfaces.push(await scan('report admitted without receipt'))
 
   await freshReport()
   reportReplies.push({ disposition: 'queued', card_id: null, report_id: null, receipt: null })
@@ -158,6 +214,7 @@ async function audit() {
   reportReplies.push(admitted, 'pending')
   await sendReport('#content')
   await until(() => document.querySelector('#contest-why'), 'report admitted')
+  surfaces.push(await scan('report admitted with receipt'))
   const statusBeforeContest = document.querySelector('#report-status')?.textContent
   await sendReport('#contest-why')
   await until(() => reportReplies.length === 0 && !document.querySelector('#contest-why'), 'contest sending')
@@ -168,14 +225,83 @@ async function audit() {
   }
   surfaces.push(await scan('contest sending'))
 
+  const appealReply = { disposition: 'appealed', words: 'A person will look at this fictional appeal.', emergency_redirect: false }
+  for (const [name, reply] of [
+    ['contest request failed', 'failed'], ['contest reply', appealReply],
+  ] as const) {
+    await freshReport()
+    reportReplies.push(admitted, reply)
+    await sendReport('#content')
+    await until(() => document.querySelector('#contest-why'), 'report admitted')
+    await sendReport('#contest-why')
+    if (reply === 'failed') {
+      // Both the pinned wording and #445 have this complete retry sentence.
+      await until(() => statusContains('Please try again.') && document.querySelector('#contest-why'), name)
+    } else {
+      await until(() => statusContains(appealReply.words) && !document.querySelector('#contest-why'), name)
+    }
+    surfaces.push(await scan(name))
+  }
+
+  const deflection = () => document.querySelector<HTMLElement>('main.deflection h1')
+  for (const [name, reply] of [
+    ['deflection queued', { ...admitted, disposition: 'queued', receipt: null, report_id: null, card_id: null, render_token: null }],
+    ['deflection without receipt', { ...admitted, receipt: null, render_token: null }],
+  ] as const) {
+    await freshReport()
+    reportReplies.push({ ...reply, emergency_redirect: true })
+    await sendReport('#content')
+    await until(() => deflection() === document.activeElement, name)
+    if (!visibleAtFocus(deflection()!)) throw new Error(`${name}: the focused heading is obscured.`)
+    surfaces.push(await scan(name))
+  }
+
   await freshReport()
   reportReplies.push({ ...admitted, emergency_redirect: true })
+  sealReplies.push('pending')
   await sendReport('#content')
-  const deflection = () => document.querySelector<HTMLElement>('main.deflection h1')
-  await until(() => sealRequested && deflection() === document.activeElement, 'deflection seal pending')
+  await until(() => sealRequests === 1 && deflection() === document.activeElement, 'deflection seal pending')
   if (!visibleAtFocus(deflection()!)) throw new Error('The focused deflection heading is obscured.')
   surfaces.push(await scan('deflection seal pending'))
 
+  await freshReport()
+  reportReplies.push({ ...admitted, emergency_redirect: true })
+  sealReplies.push('failed', 'pending')
+  await sendReport('#content')
+  const retry = () => document.querySelector<HTMLButtonElement>('main.deflection [role=status] button')
+  await until(() => retry() && !retry()!.disabled, 'deflection seal failed')
+  surfaces.push(await scan('deflection seal failed'))
+  retry()!.click()
+  await until(() => retry()?.disabled && sealRequests === 3, 'deflection seal retrying')
+  surfaces.push(await scan('deflection seal retrying'))
+
+  await freshReport()
+  reportReplies.push(admitted, { ...appealReply, emergency_redirect: true })
+  sealReplies.push({ sealed: true, already_sealed: false })
+  await sendReport('#content')
+  await until(() => document.querySelector('#contest-why'), 'report admitted')
+  await sendReport('#contest-why')
+  await until(() => document.querySelector('main.deflection [role=status]')?.textContent?.includes('This guidance was recorded.'), 'appeal deflection confirmed')
+  surfaces.push(await scan('appeal deflection confirmed'))
+
+  await freshReport()
+  selectedCard = true
+  const clearCard = selectCard()
+  try {
+    await router.navigate({ href: `/console?card=${CARD}` })
+    await until(() => {
+      const main = document.querySelector('.console')
+      return main?.textContent?.includes(CARD_REPORT)
+        && main.querySelector('.caseroom .draftwell')?.textContent?.includes(CARD_NOTICE)
+        && main.querySelector('.lentry') && main.textContent.includes('Late completion is not available.')
+    }, 'populated console and selected card')
+    surfaces.push(await scan('populated console and selected card'))
+  } finally {
+    selectedCard = false
+    clearCard()
+  }
+
+  let retiredFocus: { activeTag: string | null; visibleCampusLink: boolean } | null = null
   for (const state of ['out', 'degraded'] as const) {
     await freshReport()
     consoleState = state
@@ -183,11 +309,47 @@ async function audit() {
     const witness = state === 'out' ? '.console .signin form' : '.console .refused, .console .escrefused'
     await until(() => document.querySelector(witness), `/console ${state}`)
     surfaces.push(await scan(`/console ${state}`))
+    if (state === 'out') {
+      const handle = document.querySelector<HTMLInputElement>('#op-handle')!
+      const password = document.querySelector<HTMLInputElement>('#op-password')!
+      const login = handle.form?.querySelector<HTMLButtonElement>('button[type=submit]')
+      if (!login || !password) throw new Error('The signed-out console login is missing.')
+      enterText(handle, 'fictional-operator')
+      enterText(password, 'fictional-password')
+      await until(() => !login.disabled, 'sandbox login ready')
+      loginReplies.push('failed', { detail: 'The fictional sandbox sign-in was retired.' })
+      login.click()
+      await until(() => document.querySelector('.signin [role=status]')?.textContent?.includes('did not match'), 'sandbox sign-in refused')
+      surfaces.push(await scan('sandbox sign-in refused'))
+      login.focus()
+      login.click()
+      const start = () => document.querySelector<HTMLAnchorElement>('.signin a[href="/api/console/session/oidc/start"]')
+      await until(() => start() && !document.querySelector('.signin form'), 'retired sign-in campus handoff')
+      const campus = start()!
+      retiredFocus = { activeTag: document.activeElement?.tagName ?? null,
+        visibleCampusLink: document.activeElement === campus && visibleAtFocus(campus) }
+      surfaces.push(await scan('retired sign-in campus handoff'))
+    }
   }
   await router.navigate({ href: '/fictional-missing-page' })
   await until(() => document.querySelector('[data-standing-safety-fallback]'), 'router not found')
   surfaces.push(await scan('router not found'))
-  return { paths, viewport: window.innerWidth, controls, surfaces, readErrors, pendingContest }
+  const previousRoot = router.routeTree.options.component
+  const error = new Error('Fictional accessibility render failure')
+  try {
+    router.routeTree.update({ component: () => { throw error } })
+    await router.navigate({ href: '/' })
+    await until(() => document.querySelector('[data-standing-safety-fallback] h1')?.textContent
+      === 'Something went wrong here', 'registered render error')
+    surfaces.push(await scan('registered render error'))
+  } finally {
+    router.routeTree.update({ component: previousRoot })
+  }
+  if (reportReplies.length || sealReplies.length || loginReplies.length) {
+    throw new Error('An expected fictional response did not reach its route.')
+  }
+  const colorScheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  return { paths, viewport: window.innerWidth, colorScheme, controls, surfaces, readErrors, pendingContest, retiredFocus }
 }
 
 const output = document.querySelector<HTMLOutputElement>('#browser-audit')!

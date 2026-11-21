@@ -7,14 +7,19 @@ import shutil
 import subprocess
 import unittest
 from datetime import datetime, timedelta, timezone
+from tempfile import TemporaryDirectory
 from unittest.mock import MagicMock, patch
+from urllib.parse import parse_qs, urlsplit
 
 import psycopg
+from fastapi import FastAPI
+from fastapi.responses import HTMLResponse
+from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 from packages.spine import ride_back
 from packages.spine.api import app as api
-from packages.spine.api import receipt_door
+from packages.spine.api import receipt_door, session
 
 WEB = pathlib.Path(__file__).resolve().parents[3] / "web"
 FIXTURE_ID = "20000000-0000-4000-8000-000000000054"
@@ -22,6 +27,8 @@ RECEIPT = "fictional-accessibility-receipt"
 STOP = "fictional-accessibility-email-link"
 PLACE = "Fictional north ramp"
 REPLY = "The fictional ramp light is still out."
+APPEAL = "fictional-accessibility-appeal-receipt"
+ISSUER = "https://campus-login.example.edu"
 
 
 class ServerAccessibilityPages(unittest.TestCase):
@@ -33,6 +40,7 @@ class ServerAccessibilityPages(unittest.TestCase):
         self.cursor = self.conn.cursor.return_value.__enter__.return_value
         self.connect = self.enterContext(patch.object(api, "_conn", return_value=self.conn))
         self.pages = {}
+        self.html_routes = set()
 
     def capture(self, name, response, status, *markers):
         self.assertEqual(response.status_code, status, name)
@@ -40,6 +48,12 @@ class ServerAccessibilityPages(unittest.TestCase):
         for marker in markers:
             self.assertIn(marker, response.text, name)
         self.pages[name] = response.text
+        path = (response.request.url.path.replace(RECEIPT, "{receipt}")
+                .replace(APPEAL, "{receipt}").replace("fictional-unknown", "{receipt}")
+                .replace(STOP, "{token}").replace(FIXTURE_ID, "{token}"))
+        if path == "/n/{token}/no":
+            path = "/n/{token}/{word}"
+        self.html_routes.add((response.request.method, path))
 
     def receipt_pages(self):
         state = receipt_door.Status("received", FIXTURE_ID, PLACE, None)
@@ -57,6 +71,18 @@ class ServerAccessibilityPages(unittest.TestCase):
                          self.client.post(f"/r/{RECEIPT}", data={"why": REPLY}), 200,
                          REPLY, "id=why")
             self.assertEqual(submit.call_args.kwargs["words"], REPLY)
+            for key in (*receipt_door.DRAFTS, "returned"):
+                if key == "received":
+                    continue
+                read_status.return_value = state._replace(key=key, role="Fictional facilities desk")
+                sentence = (receipt_door.REENTERED_TRIAGE if key == "returned" else
+                            receipt_door.SEATED.get(key, receipt_door.DRAFTS[key])
+                            .replace("{place}", PLACE).replace("{owner role}", "Fictional facilities desk"))
+                self.capture(f"receipt {key}", self.client.get(f"/r/{RECEIPT}"), 200,
+                             html.escape(sentence), "id=why")
+            read_status.return_value = state._replace(place=None)
+            self.capture("receipt missing place", self.client.get(f"/r/{RECEIPT}"), 200,
+                         html.escape(receipt_door.DRAFTS["received"]), "id=why")
             self.capture("receipt refused", self.client.get("/r/fictional-unknown"), 404,
                          html.escape(receipt_door.REFUSED))
             self.connect.side_effect = psycopg.OperationalError("fictional storage outage")
@@ -65,6 +91,32 @@ class ServerAccessibilityPages(unittest.TestCase):
                              html.escape(receipt_door.UNAVAILABLE))
             finally:
                 self.connect.side_effect = None
+
+        with (patch.object(receipt_door, "read", side_effect=lambda value, _, domain=None:
+                           FIXTURE_ID if value == APPEAL and domain == receipt_door.APPEAL_DOMAIN else None),
+              patch.object(receipt_door, "appeal_said", return_value=REPLY)):
+            self.capture("unanchored appeal receipt", self.client.get(f"/r/{APPEAL}"), 200,
+                         REPLY, html.escape(receipt_door.ANYONE_WITH_THE_APPEAL_LINK))
+            self.assertNotIn("<form", self.pages["unanchored appeal receipt"])
+
+        with (patch.object(receipt_door, "read", return_value=FIXTURE_ID),
+              patch.object(receipt_door, "status", return_value=state),
+              patch.object(api, "tripwire_hit", return_value=True),
+              patch.object(api, "_seal_deflection") as seal,
+              patch.object(api.appeal, "submit_appeal") as submit):
+            for queued in (False, True):
+                submit.return_value = {"disposition": "queued" if queued else "appealed"}
+                name = "queued" if queued else "admitted"
+                marker = receipt_door.CONTEST_QUEUED if queued else receipt_door.CONTEST_RECEIVED
+                self.capture(f"receipt emergency contest {name}",
+                             self.client.post(f"/r/{RECEIPT}", data={"why": REPLY}), 200,
+                             html.escape(receipt_door.DEFLECTION_HEADING), html.escape(marker))
+            seal.assert_called_once()
+
+        with patch.object(api.appeal, "submit_appeal", side_effect=api.appeal.NotYours):
+            self.capture("report API appeal refusal", self.client.post("/api/reports", json={
+                "content_text": REPLY, "appeal": {"receipt": RECEIPT},
+            }), 404, html.escape(receipt_door.REFUSED))
 
     def notice_pages(self):
         now = datetime.now(timezone.utc)
@@ -80,6 +132,11 @@ class ServerAccessibilityPages(unittest.TestCase):
             self.cursor.fetchone.return_value = delivery(now - timedelta(days=1), "notice_active")
             self.capture("notice expired", self.client.get(f"/n/{FIXTURE_ID}"), 200,
                          "This notice has expired")
+            record.assert_called_once()
+            for state, message in (*api.OVER_STATES.items(), ("unknown", api.UNKNOWN_STATE)):
+                self.cursor.fetchone.return_value = delivery(now + timedelta(days=1), state)
+                self.capture(f"notice state {state}", self.client.get(f"/n/{FIXTURE_ID}"),
+                             200, html.escape(message))
             record.assert_called_once()
 
         # The first lookup misses a delivery and the actual ride-back renderer
@@ -129,6 +186,96 @@ class ServerAccessibilityPages(unittest.TestCase):
         self.receipt_pages()
         self.notice_pages()
         self.email_pages()
+        declared = {
+            (method, route.path)
+            for route in api.app.routes
+            if isinstance(route, APIRoute) and route.response_class is HTMLResponse
+            for method in route.methods
+        }
+        self.assertEqual(self.html_routes, declared | {("POST", "/api/reports")})
+
+    def test_server_mount_serves_the_same_shell_for_every_spa_entry(self):
+        shell = (WEB / "index.html").read_bytes()
+        with TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            (root / "index.html").write_bytes(shell)
+            app = FastAPI()
+            api.mount_console(app, root)
+            with TestClient(app, base_url="https://example.edu") as client:
+                for path in ("/", "/emergency-help", "/console", "/n/malformed/link", "/missing"):
+                    with self.subTest(path=path):
+                        response = client.get(path)
+                        self.assertEqual(response.status_code, 200)
+                        self.assertTrue(response.headers["content-type"].startswith("text/html"))
+                        self.assertEqual(response.content, shell)
+                for path in ("/api/missing", "/webhooks/missing"):
+                    refused = client.get(path)
+                    self.assertEqual(refused.status_code, 404)
+                    self.assertTrue(refused.headers["content-type"].startswith("application/json"))
+
+    def test_campus_sign_in_start_and_return_are_redirects_with_json_failures(self):
+        prefix = "/api/console/session"
+        provider = session.oidc.Provider(ISSUER, "fictional-console", "fictional-client")
+        discovery = {"authorization_endpoint": f"{ISSUER}/authorize"}
+        operator = session.WitnessedOperator(
+            operator_id=FIXTURE_ID, tenant_id=FIXTURE_ID, handle="fictional-operator",
+            display_name="Fictional Operator", campus="Fictional Campus", seat="dean")
+        with (TestClient(api.app, base_url="https://example.edu", follow_redirects=False) as client,
+              patch.object(session, "_secret", return_value=b"fictional-accessibility-cookie-fixture"),
+              patch.dict(os.environ, {"SPINE_OIDC_REDIRECT_URI": ""}),
+              patch.object(session.oidc, "provider", return_value=provider) as configured,
+              patch.object(session.oidc, "required", return_value=False) as required,
+              patch.object(session.oidc, "discover", return_value=discovery) as discover,
+              patch.object(session.oidc, "exchange_code", return_value="fictional-id-result") as exchange,
+              patch.object(session.oidc, "fetch_jwks", return_value={}),
+              patch.object(session.oidc, "validate_id_token", return_value="fictional-subject"),
+              patch.object(session, "_resolve_by_subject", return_value=operator),
+              patch.object(session, "_resolve_operator", return_value=operator) as seat):
+            retired = client.post(f"{prefix}/login", json={"handle": "fictional", "password": "fictional"})
+            self.assertEqual((retired.status_code, retired.json()),
+                             (410, {"detail": session._PASSWORD_RETIRED.detail}))
+            start = client.get(f"{prefix}/oidc/start")
+            self.assertEqual(start.status_code, 307)
+            target = urlsplit(start.headers["location"])
+            self.assertEqual(f"{target.scheme}://{target.netloc}", ISSUER)
+            query = parse_qs(target.query)
+            self.assertEqual(query["redirect_uri"], [f"https://example.edu{prefix}/oidc/callback"])
+            self.assertIn(session.OIDC_FLOW_COOKIE, client.cookies)
+
+            missing = client.get(f"{prefix}/oidc/callback", params={"state": query["state"][0]})
+            self.assertEqual((missing.status_code, missing.json()),
+                             (401, {"detail": session._OIDC_REFUSED.detail}))
+            exchange.assert_not_called()
+
+            returned = client.get(f"{prefix}/oidc/callback", params={
+                "state": query["state"][0], "code": "fictional-code",
+            })
+            self.assertEqual((returned.status_code, returned.headers["location"]),
+                             (303, session.OIDC_LANDING))
+            self.assertIn(session.SESSION_COOKIE, client.cookies)
+            self.assertNotIn(session.OIDC_FLOW_COOKIE, client.cookies)
+            exchange.assert_called_once()
+            who = client.get(f"{prefix}/whoami")
+            self.assertEqual(who.status_code, 200)
+            self.assertEqual(who.json()["operator_id"], FIXTURE_ID)
+            seat.assert_called_once_with(FIXTURE_ID, FIXTURE_ID)
+
+            discover.side_effect = session.oidc.IssuerMismatch("fictional mismatch")
+            mismatch = client.get(f"{prefix}/oidc/start")
+            self.assertEqual((mismatch.status_code, mismatch.json()),
+                             (503, {"detail": session._IDP_ISSUER_MISMATCH.detail}))
+            discover.side_effect = OSError("fictional provider unavailable")
+            inaccessible = client.get(f"{prefix}/oidc/start")
+            self.assertEqual((inaccessible.status_code, inaccessible.json()),
+                             (503, {"detail": session._IDP_UNREACHABLE.detail}))
+
+            configured.return_value = None
+            for required_flag, detail in ((False, session._NO_IDP.detail),
+                                          (True, session._OIDC_MISCONFIGURED.detail)):
+                required.return_value = required_flag
+                for endpoint in ("start", "callback"):
+                    refusal = client.get(f"{prefix}/oidc/{endpoint}")
+                    self.assertEqual((refusal.status_code, refusal.json()), (503, {"detail": detail}))
 
     def test_member_routes_serve_the_html_used_in_the_accessibility_audit(self):
         self.collect()
