@@ -307,7 +307,8 @@ export function ReportPage() {
         </div>
         {contest === 'failed' && (
           <div className="banner banner--pending">
-            <strong>Not received.</strong> Please try again.
+            <strong>We could not confirm that we received your request for review.</strong>{' '}
+            Please try again.
           </div>
         )}
         {contest && typeof contest === 'object' && (

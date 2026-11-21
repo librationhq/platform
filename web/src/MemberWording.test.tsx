@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { cleanup, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { admitted, at, closedFetch, dispose, errorLedger, norm, submit } from './FrontDoor.fixture'
@@ -7,37 +7,6 @@ import { router } from './router'
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
-})
-
-it('a lost contest response keeps the original report receipt and the contest available', async () => {
-  const receipt = 'fictional-report-receipt-445'
-  const contest = 'The fictional ramp is still blocked.'
-  const received: unknown[] = []
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
-    if (url === '/api/intake/safety-posture') return Response.json({ elevate_safety_line: false })
-    expect(url).toBe('/api/reports')
-    const body = JSON.parse(String(init?.body))
-    if (!body.appeal) return Response.json(admitted({ receipt }))
-    received.push(body)
-    throw new TypeError('Fictional connection closed before the contest reply')
-  })
-
-  const view = await at('/')
-  await submit(view.container)
-  const link = await screen.findByRole('link', { name: "Your report's status" })
-  expect(link.getAttribute('href')).toBe(`/r/${receipt}`)
-  fireEvent.change(screen.getByLabelText('What is wrong with how this was handled?'),
-    { target: { value: contest } })
-  fireEvent.click(screen.getByRole('button', { name: 'Say this is wrong' }))
-  await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Please try again.'))
-
-  const status = norm(screen.getByRole('status').textContent)
-  expect(status).toContain('Received. Your report is on the record.')
-  expect(status).not.toContain('A named human holds that.')
-  expect(screen.getByRole('link', { name: "Your report's status" })).toBe(link)
-  expect((screen.getByLabelText('What is wrong with how this was handled?') as HTMLTextAreaElement)
-    .value).toBe(contest)
-  expect(received).toEqual([{ content_text: contest, appeal: { receipt } }])
 })
 
 it('a queued confirmation makes no promise about a future reference number', async () => {
