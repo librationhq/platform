@@ -74,20 +74,20 @@ records.
 | 4 | Keys and tokens | none of the founder's is where agents run (the accounts, below); key files are ignored by git; a key-shape scan runs in the fast checks; the repository holds no secret. OWED: GitHub's push protection (a paid add-on) | the founder mints, alone |
 | 5 | Main's history | GitHub: pull request required, no force-push, no deletion, the rules bind administrators; agents act as an App with no administration right; the founder's administrator sign-in is not where agents run (the accounts) | nobody |
 | 6 | The founder's own paths: his sheets, his lanes, dossiers, answer files, his marks | they are absent from an agent's work tree (`road/clone-for-agents`) and from the trees in which the road's own workflow runs a change's code; a change to one needs his approval (code-owner review); the same name in other letter case fails the fast checks. Not held: a git command that asks the server for them gets them; and the old test workflow, while it stays to watch, checks out the whole tree. OWED (the founder): move them and their history out of the repository agents can read | the founder |
-| 7 | Hold-close material never enters the repository or GitHub | it is not where agents run (the accounts); for paraphrase, this sentence. Until the accounts' checks pass, only the orchestrator pushes, after the scan it runs today. OWED: a home outside the repository for that scan, whose patterns would themselves disclose | the founder |
+| 7 | Hold-close material never enters the repository or GitHub | it is not where agents run, or is closed to them there (the accounts; the sandbox's deny list); for paraphrase, this sentence. Each session pushes only its own branches (the founder's ruling of 20 November 2026); where hold-close material is open to an agent, only its orchestrator pushes, after its scan. OWED: a check against hold-close terms, from a list no agent can read, that refuses a push before it enters GitHub (a check on pull requests keeps them out of main only, and sees no branch without one) | the founder |
 | 8 | The product's promises (the Card; section 7; `PRODUCT_RULINGS.md`) | their tests run on every change that can alter them; the floors' own probes are a wall path; every change to one of the other promise tests is attacked before the merge, whatever trust says: held by the reviewer, and by the orchestrator alone while any agent's token may post the verdict (section 4) | the founder |
 | 9 | The checks and the law themselves: the two workflows, the path map, the code-owner file, the programs the checks run, the reviewer's charge; this file and the entry files, with any file a harness reads in their place | the deciding workflow is read from main and never runs the change's code; a change to one of these paths needs the founder's approval (code-owner review), and a change to a check is attacked first (the file that names the reviewer excepted: it is his alone); agents cannot push a workflow file. OWED where the plan has it: the organisation rule that requires the two workflow files from main | the founder |
-| 10 | The machine outside an agent's own work folder: other folders, other processes, global settings | the accounts, below; inside each, the harness's sandbox, set where a session cannot switch it off, keeps a session to its work folder. Shown by running for one harness's shell and file tools and for the other's shell only. Open: `docker` and `gh` run outside the sandbox, and a harness's file tool or connector may not be bound by its shell's sandbox. An agent ends only a process it started itself | the founder |
-| 11 | Other people's and other projects' private material, the other role's session records | the accounts (one for each role); the sandbox's deny list | its owner |
+| 10 | The machine outside an agent's own work folder: other folders, other processes, global settings | the accounts, below; inside each, the harness's sandbox, set where a session cannot switch it off, keeps a session to its work folder. Shown by running for one harness's shell and file tools and for another's shell only. Open: `docker` and `gh` run outside the sandbox, and a harness's file tool or connector may not be bound by its shell's sandbox. An agent ends only a process it started itself | the founder |
+| 11 | Other people's and other projects' private material, another orchestrator's session records | the accounts (one for each orchestrator); the sandbox's deny list | its owner |
 | 12 | The Vision | its own amendment clause; code-owner review; a hash test | its keepers |
 
-**The accounts.** Walls 2, 4, 5, 7, 10 and 11 rest on one thing the founder makes: each role's agents run in an
-account of the machine that is theirs alone, not an administrator's, in which none of his keys, sign-ins, vault
-or other folders exist, and none of the other role's. The system then refuses, to whatever runs as that account,
-a change to another account's file and a signal to another account's process; a folder is closed to it only
-where its owner has closed it. OWED until he makes them and their checks pass, for each role and for each kind
-of tool a harness has (its shell, its file tool); until then those walls are held by each harness's deny list
-and by their own sentences.
+**The accounts.** Walls 2, 4, 5, 7, 10 and 11 rest on one thing the founder makes: each orchestrator's agents run
+in an account of the machine that is theirs alone, not an administrator's, in which none of his keys, sign-ins,
+vault or other folders exist, and none of another orchestrator's. The system then refuses, to whatever runs as
+that account, a change to another account's file and a signal to another account's process; a folder is closed to
+it only where its owner has closed it. OWED until he makes them and their checks pass, for each orchestrator and
+for each kind of tool a harness has (its shell, its file tool); until then those walls are held by each harness's
+deny list and by their own sentences.
 
 **The connectors.** A connector, a signed-in browser or a remote service acts wherever it is signed in: no
 account of the machine holds it. Walls 1 to 3 rest on its being off in each harness's own settings. OWED (the
@@ -140,7 +140,7 @@ reviewer's whole charge is `REVIEW.md`, read from main: what blocks, what is rec
 it hands back, its rounds, the sweeper. This section holds what binds everyone else.
 
 - **Where.** Every PRODUCT change and every change to a check, before it merges; and main itself, afterwards,
-  by a sweeper, of the other lineage where there is one. Not records, not form. OWED: the sweeper's schedule.
+  by a sweeper, of another lineage where there is one. Not records, not form. OWED: the sweeper's schedule.
 - **A finding is a failing test** in the change; three kinds that no run can show are written instead (the
   charge names them). The maker's cure is to make it pass.
 - **A defect that does not block stays in the tree** as a test marked an expected failure. The mark names what
@@ -216,9 +216,10 @@ price.
 | The gravest powers take two humans: a send beyond the caps, a structural edit of the decision graph, a bulk export of person-data, a capability grant | the send-policy test (the cap and the kill switch); the freeze tests (a named human) | kept for the cap and the freeze; OWED before the first real person (section 8): the second human, and tests for bulk export and for capability grants (no test names either today) |
 | Each product ruling of the founder | `PRODUCT_RULINGS.md` names, under each ruling, the tests that cite it | a ruling with no test is marked OWED there |
 
-Product knowledge a builder reads on demand: the Goal, the architecture and its decisions, the founder's
-ratified words and his product rulings. The entry file names which file to read for which part of the tree.
-None of it is loaded at a start.
+Product knowledge a builder reads on demand: the Goal (`GOAL.md`), the architecture and its decisions
+(`ARCHITECTURE.md`), the founder's ratified words (`PROMPTS_RATIFICATION.md`, the notice templates), his product
+rulings (`PRODUCT_RULINGS.md`) and the console's design (`design/console/DESIGN.md`). None of it is loaded at a
+start.
 
 Three words of the Card, until the product has its own. "The Registry": the named human for every domain is the
 founder, until he names another in this file. "The refusal log": the founder writes each refusal (who or what
@@ -232,7 +233,7 @@ Nothing is deployed and all data is fictional. That is why the road is this open
 phase may be built now; acceptance in the field is a separate gate. Before Libration is first
 authorized to hold a real campus's reports or a real member's data, shadow use included, the founder signs
 this list (OWED: the deploy workflow checks it):
-- attack blocks every PRODUCT change before merge, by two reviewers, one of each lineage;
+- attack blocks every PRODUCT change before merge, by two reviewers of different lineages;
 - every OWED line of this file has its mechanism, or the founder's dated waiver;
 - each of these has its mechanism, or his dated waiver: two humans for the gravest powers (section 7) and for a
   change to this law; a named outside human witness of the first production deployment, who is not the founder
@@ -254,7 +255,7 @@ this list (OWED: the deploy workflow checks it):
   in for him, a change that only widens a protection becomes final after seven silent days; one that narrows or
   withdraws a promise waits for his own word.
 - This file has one home, this repository. Nothing is embedded in it, sealed to it or copied from it.
-- Once a month, and after any change to a wall path, an agent of the other lineage attacks the walls'
+- Once a month, and after any change to a wall path, an agent of another lineage attacks the walls'
   mechanisms and nothing else. Its findings are issues marked `wall`; the orchestrator puts the open ones at the
   head of its lines on the weekly page. OWED: nothing starts it but the orchestrator; until a schedule does, it
   is a duty and not a mechanism.

@@ -19,8 +19,9 @@ you also judge; and you do not read prose about work when you can run the work.
 
 A brief says five things: the outcome; the commit it starts from; the paths it may touch; where the result goes
 (a branch and a pull request); the model and effort. It carries no law: it tells the agent to read the entry
-file. The agent's report is its pull request. It pushes early: nothing that matters stays only in a session's
-scratch folder. (Until the accounts' checks pass, you push for it, after the scan: the law, wall 7.)
+file. The agent's report is its pull request. It pushes its own branch early: nothing that matters stays only in
+a session's scratch folder. (Where hold-close material is open to it, you push it, after your scan: the law,
+wall 7.)
 
 ## How many at once
 
@@ -31,7 +32,7 @@ a database container. Measure again on a new machine and replace these two numbe
 ## Your standing acts
 
 - **A red main:** your next act is the revert.
-- **The sweeper:** see that it runs (the reviewer's charge says what it takes first); of the other lineage
+- **The sweeper:** see that it runs (the reviewer's charge says what it takes first); of another lineage
   where there is one. A sweep that is a day overdue comes before new work.
 - **The weekly page:** `road/weekly.py` writes it from GitHub and exits 1 when a tripwire fired.
 - **The monthly attack on the walls** (the law, section 9): you start it; nothing else does. A flag on an issue
@@ -55,12 +56,12 @@ twice, the second time is a defect in this page or in the path map: fix it there
 The law's section 2 lists them, with the accounts and the connectors. The reviewer's identity is named in
 `road/attack_identity.toml`. If you find one of them otherwise, a wall is failing open: stop and tell him.
 
-## Two roles, two tools
+## Beside other orchestrators
 
-Each role works in its own clones and its own session folders, and reads the other's only on GitHub. Branch
-names carry the role. Either may review the other's change: a reviewer of another lineage is preferred where
-the choice exists. There is no private channel: what one role must tell the other is a comment on the issue
-or the pull request.
+Each orchestrating session works in its own clones and its own session folders, pushes only its own branches,
+and reads another's work only on GitHub. Branch names say which session made them. Any may review another's
+change: a reviewer of another lineage is preferred where the choice exists. There is no private channel: what
+one must tell another is a comment on the issue or the pull request.
 
 ## Your own habits (the measured ones)
 
@@ -71,3 +72,6 @@ or the pull request.
 - Report cost as it was: agents, runner minutes, what the account's own meter says, and what you chose not to
   delegate. A harness's per-agent figure is the size of the work, not what the account was charged.
 - A claim that bears a decision carries its source or says it is an assumption.
+- A durable file (the law, this page, the entry file, the checks) names functions, never today's sessions,
+  tools, models or their number (the files a harness reads, which a wall must name, excepted); a temporary
+  arrangement lives in a session's prompt, an issue or a record.
