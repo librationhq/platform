@@ -28,6 +28,7 @@ wall 7.)
 As many as the machine and the account carry, measured, not guessed: agents write code in their own clones and
 leave the heavy suite to CI. Measured in November 2026 on a 16 GB laptop: five agents at once, two of them with
 a database container. Measure again on a new machine and replace these two numbers and their date.
+As an account's limit nears, finish the reviews and merges in flight first and start no new maker.
 
 ## Your standing acts
 
