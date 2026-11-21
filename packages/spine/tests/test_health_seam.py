@@ -52,6 +52,7 @@ import re
 import shutil
 import sys
 import tempfile
+import tomllib
 import unittest
 from datetime import datetime, timedelta, timezone
 
@@ -784,72 +785,26 @@ class HealthSeam(unittest.TestCase):
 
 
 class DockerfileDeclaration(unittest.TestCase):
-    """The image's pins, held to the declaration they mirror.
-
-    §III.1 asks for *"the four pinned deps from
-    `packages/spine/pyproject.toml`"*, and the Dockerfile spells them again
-    because pip cannot read that file without a build backend — the same
-    duplication `.github/workflows/ai-code-gates.yml` already carries. A
-    duplicated pin drifts silently and is discovered in production, so it is
-    held here instead. No database, no docker daemon: this reads two files.
-    """
-
-    def _pins(self, text):
-        return set(re.findall(r'"([A-Za-z0-9_.\[\]-]+==[0-9][^"]*)"', text))
+    """Hold the runtime install and its lock to the dependency declaration."""
 
     def test_the_Dockerfiles_pins_MATCH_the_declared_dependencies(self):
-        pyproject = (REPO / "packages" / "spine" / "pyproject.toml"
-                     ).read_text(encoding="utf-8")
-        # `[project] dependencies` only — the `test` extra is deliberately
-        # absent from the runtime image.
-        # Split on "\n]" and not on "]" — the first `]` in this block is
-        # inside `psycopg[binary]`, which truncated the parse to nothing and
-        # made this witness pass a set of zero pins against a set of zero
-        # pins. It was caught on the first run; it is written down because a
-        # parser that reads NOTHING is the failure mode a drift witness dies
-        # of, and this one nearly shipped that way.
-        declared = self._pins(
-            pyproject.split("dependencies = [")[1].split("\n]")[0])
-        self.assertEqual(len(declared), 4, f"expected 4 runtime deps: "
-                                           f"{sorted(declared)}")
-        image = self._pins((REPO / "Dockerfile").read_text(encoding="utf-8"))
-        self.assertEqual(
-            image, declared,
-            "the Dockerfile's pins and pyproject.toml's have drifted — the "
-            "deployed image would run a different spine than every witness "
-            "did. Move both, in one commit, or neither.")
+        project_path = REPO / "packages/spine/pyproject.toml"
+        project = tomllib.loads(project_path.read_text(encoding="utf-8"))["project"]
+        declared = set(project["dependencies"])
+        self.assertTrue(declared)
+        contents = (REPO / "packages/spine/requirements-runtime.txt").read_text(encoding="utf-8")
+        pins = set(re.findall(r"^(\S+==\S+)\s", contents, re.M))
+        self.assertLessEqual(declared, pins)
+        image = (REPO / "Dockerfile").read_text(encoding="utf-8")
+        self.assertIn("COPY packages/spine/requirements-runtime.txt /tmp/spine-requirements.txt\n", image)
+        commands = re.findall(r"^RUN\b[^\n]*", image.replace("\\\n", " "), re.M)
+        installs = [line for line in commands if re.search(r"\bpip[0-9.]*\b[\s,\x22']+install\b", line)]
+        self.assertEqual(installs, ["RUN pip install --no-cache-dir --require-hashes -r /tmp/spine-requirements.txt"])
 
     def test_the_test_only_dep_is_NOT_INSTALLED_in_the_image(self):
-        """Asserted on the INSTALLED PINS, not on the file's text: the
-        Dockerfile's comment names `httpx` in order to explain why it is
-        absent, and a witness that read raw text would fail on the sentence
-        that documents the very thing it is checking.
-
-        **RE-GRADED (the A-pass, 2026-08-21). THE OLD EXPECTATION WAS THE
-        PIN SET ALONE, AND IT WAS VACUOUS FOR THE SAME DEP IN ANOTHER
-        SHAPE.** `_pins` only matches a DOUBLE-QUOTED `name==version`, so
-        `pip install ... httpx==0.28.1` written unquoted — which pip
-        installs exactly the same — left the set unchanged. DRIVEN: the
-        unquoted install returned **OK**, with httpx really in the image.
-        The scope was the fix, not the regex: the ban is now read off the
-        `RUN pip install` BLOCK, where the comment above it cannot reach and
-        no quoting convention can hide a dep.
-        """
-        image = (REPO / "Dockerfile").read_text(encoding="utf-8")
-        installed = self._pins(image)
-        self.assertFalse(
-            [p for p in installed if p.startswith("httpx")],
-            "`httpx` is `[project.optional-dependencies].test`; nothing in "
-            "packages/ imports it at runtime, and a production image carrying "
-            "its test tooling is attack surface wearing convenience's clothes")
-        # The install block: everything from the RUN to the blank line that
-        # ends its backslash continuations. The explanatory comment sits
-        # ABOVE the RUN, so it is outside this slice by construction.
-        block = image.split("RUN pip install", 1)[1].split("\n\n", 1)[0]
-        self.assertNotIn(
-            "httpx", block,
-            "`httpx` is installed by the runtime image's pip line — quoted "
-            "or not, pinned or not, it is in the deployed image")
+        """The lock used by the single runtime pip install omits the test extra."""
+        contents = (REPO / "packages/spine/requirements-runtime.txt").read_text(encoding="utf-8")
+        self.assertNotRegex(contents, r"(?mi)^\s*httpx(?:\[.*?\])?\s*==")
 
     def test_the_image_runs_as_NON_ROOT(self):
         """§III.1, verbatim: *"runs as non-root"*. Asserted on the file

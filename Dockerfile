@@ -28,7 +28,7 @@
 # Node is pinned to the version that produced the measured build (v26 local),
 # and it is BUILD-ONLY: nothing from this stage but `dist/` reaches the
 # runtime, and no node process exists in the deployed image.
-FROM node:26-slim AS console
+FROM node:26-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS console
 
 WORKDIR /web
 
@@ -55,7 +55,7 @@ RUN npm run build
 # ships manylinux (glibc) wheels. On musl there is no wheel, so the build
 # would fall back to compiling libpq — a C toolchain in the runtime image and
 # a different psycopg than the one every witness ran against.
-FROM python:3.14-slim
+FROM python:3.14-slim@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916788d80f04802f
 
 # Unbuffered stdout/stderr: without it the process's own log lines sit in a
 # 8 KB pipe buffer and the CloudWatch stream is empty during exactly the
@@ -65,23 +65,14 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
-# THE FOUR PINNED DEPS. `packages/spine/pyproject.toml` is the human-readable
-# declaration (D-081.4) and these pins MIRROR it — the same duplication, with
-# the same comment, that `.github/workflows/ai-code-gates.yml` already
-# carries. The duplication is not left on trust:
-# `packages/spine/tests/test_health_seam.py::test_the_Dockerfiles_pins_MATCH_
-# the_declared_dependencies` parses both files and fails RED the day one moves
-# without the other.
+# The runtime lock holds the declared dependencies and their transitive wheels.
 #
 # The test-only dep (`httpx==0.28.1`) is deliberately NOT installed: it is
 # `[project.optional-dependencies].test`, nothing in `packages/` imports it at
 # runtime, and a production image carrying its test tooling is a bigger
 # attack surface pretending to be convenience.
-RUN pip install --no-cache-dir \
-      "psycopg[binary]==3.3.4" \
-      "fastapi==0.141.1" \
-      "uvicorn==0.52.0" \
-      "procrastinate==3.9.0"
+COPY packages/spine/requirements-runtime.txt /tmp/spine-requirements.txt
+RUN pip install --no-cache-dir --require-hashes -r /tmp/spine-requirements.txt
 
 # The spine itself. `packages/` is copied whole and WORKDIR is its parent, so
 # `packages.spine.api.app` resolves exactly as it does for every witness
