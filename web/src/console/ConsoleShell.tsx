@@ -150,9 +150,17 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
   const [state, setState] = useState<
     'idle' | 'sending' | 'refused' | 'failed' | 'retired'
   >('idle')
+  const campusLink = useRef<HTMLAnchorElement>(null)
+  const continueFocus = useRef(false)
 
-  async function submit(e: React.FormEvent) {
+  useEffect(() => {
+    if (state === 'retired' && continueFocus.current) campusLink.current?.focus()
+  }, [state])
+
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    const form = e.currentTarget
+    const startedWithFocus = form.contains(document.activeElement)
     setState('sending')
     try {
       const r = await fetch('/api/console/session/login', {
@@ -167,6 +175,9 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
       }
       if (r.status === 410) {
         const body = (await r.json().catch(() => ({}))) as { detail?: unknown }
+        const active = document.activeElement
+        // Disabled controls can lose focus while the request is pending.
+        continueFocus.current = startedWithFocus && (form.contains(active) || active === document.body)
         setRetired(
           typeof body.detail === 'string'
             ? body.detail
@@ -205,7 +216,7 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
               the founder's — DESIGN.md §11-A41. The drawn candidate has no SSO
               affordance, so this invents no visual language: it is the drawn
               `.fill` slab, laid out as an anchor. */}
-          <a className="fill" href={OIDC_START}>
+          <a className="fill" href={OIDC_START} ref={campusLink}>
             Sign in with your campus account
           </a>
         </>
