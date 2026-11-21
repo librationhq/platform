@@ -60,7 +60,7 @@ rules = [
   { glob = "session/harness/**", class = "WALL-LAW" },
 
   # WALL-WORDS: the founder-ratified words. The live strings sit in product files; these are the sheets and
-  # sources the pinning tests read, and the pinning tests themselves (which carry the ratified bytes).
+  # sources the pinning tests read.
   { glob = "PROMPTS_RATIFICATION.md", class = "WALL-WORDS" },
   { glob = "PRODUCT_RULINGS.md", class = "WALL-WORDS" },  # the founder's product rulings, word for word
   { glob = "A35_RATIFICATION.md", class = "WALL-WORDS" },
@@ -79,14 +79,14 @@ rules = [
   # reads it), and the ratified contracts of the build's start (no test names it).
   { glob = "WIRE_GATE_CHECKLIST.md", class = "WALL-WORDS" },
   { glob = "exchange/MERGED_DRAFTS_PROPOSAL.md", class = "WALL-WORDS" },
-  { glob = "packages/spine/tests/test_prompts.py", class = "WALL-WORDS" },
-  { glob = "packages/spine/tests/test_notice_templates.py", class = "WALL-WORDS" },
-  { glob = "packages/spine/tests/test_console_panel_sentences.py", class = "WALL-WORDS" },
-  { glob = "packages/spine/tests/test_console_lexicon.py", class = "WALL-WORDS" },
 
-  # FLOOR-TEST: the floors' own probes: four test modules and the schema's harness, which holds the schema's
-  # refusal probes. Any change needs the suite, attack and the founder. (Owed: the harness is split, so that a
+  # FLOOR-TEST: the floors' own probes, including the tests that pin ratified words and the schema's refusal
+  # probes. Any change needs the suite, attack and the founder. (Owed: the harness is split, so that a
   # new migration's probes go to a new file and only a change of an existing probe file needs him.)
+  { glob = "packages/spine/tests/test_prompts.py", class = "FLOOR-TEST" },
+  { glob = "packages/spine/tests/test_notice_templates.py", class = "FLOOR-TEST" },
+  { glob = "packages/spine/tests/test_console_panel_sentences.py", class = "FLOOR-TEST" },
+  { glob = "packages/spine/tests/test_console_lexicon.py", class = "FLOOR-TEST" },
   { glob = "db/apply_harness.py", class = "FLOOR-TEST" },
   { glob = "packages/spine/tests/test_appeal_permanence.py", class = "FLOOR-TEST" },
   { glob = "packages/spine/tests/test_fictional_register.py", class = "FLOOR-TEST" },
@@ -165,10 +165,9 @@ rules = [
   { glob = "packages/spine/tests/test_session_tool.py", class = "INSTRUMENT", retired = true },
   { glob = "packages/spine/tests/test_t3_trail.py", class = "INSTRUMENT", retired = true },
 
-  # TEST: any other test module, at any depth of a tests folder, and the web tests. Any change, a new file too,
-  # needs the suite and attack. Everything else in a tests folder (a helper, a conftest, an __init__, a data
-  # file) is PRODUCT: the same weight, the honest class.
-  { glob = "packages/*/tests/**/test_*.py", class = "TEST" },
+  # TEST: Python test modules at the top of a tests folder, as the flat runners discover them, and web tests.
+  # Other files under Python tests are PRODUCT. Both classes need the suite and attack.
+  { glob = "packages/*/tests/test*.py", class = "TEST" },
   { glob = "packages/*/tests/**", class = "PRODUCT" },
   { glob = "web/src/**/*.test.*", class = "TEST" },
 
@@ -182,11 +181,16 @@ rules = [
   { glob = "verifier/**", class = "PRODUCT" },
   { glob = "infra/**", class = "PRODUCT" },
   { glob = "evals/tranche/**", class = "PRODUCT" },
+  { glob = "crucible/boot.sh", class = "PRODUCT" },
   { glob = "Dockerfile", class = "PRODUCT" },
   { glob = ".dockerignore", class = "PRODUCT" },
+  # Test fixtures kept in the evaluation records.
+  { glob = "evals/records/the-62-2026-08-20-stopped.json", class = "PRODUCT" },
+  { glob = "evals/records/tsa/DIGEST.txt", class = "PRODUCT" },
+  { glob = "evals/records/tsa/digicert.tsr", class = "PRODUCT" },
+  { glob = "evals/records/tsa/sectigo.tsr", class = "PRODUCT" },
 
   # TOOL: a script off the check path (the product's examination, the leave-and-rebuild rehearsal, the map drawer).
-  { glob = "crucible/boot.sh", class = "TOOL" },
   { glob = "crucible/check_*.py", class = "TOOL" },
   { glob = "tools/**", class = "TOOL" },
   { glob = "scripts/**", class = "TOOL" },

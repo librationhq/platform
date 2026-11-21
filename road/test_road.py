@@ -28,11 +28,11 @@ WALLS = {
                    "A45_NOTICE_TEMPLATES.md", "design/console/DESIGN.md",
                    "design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html",
                    "exchange/SEATED_SENTENCES_2026-09-24.md", "exchange/MERGED_FLOORS_PROPOSAL.md",
-                   "exchange/ACTIVATION_SHEET.md", "WIRE_GATE_CHECKLIST.md", "exchange/MERGED_DRAFTS_PROPOSAL.md",
-                   T + "test_prompts.py",
-                   T + "test_notice_templates.py", T + "test_console_panel_sentences.py", T + "test_console_lexicon.py"],
+                   "exchange/ACTIVATION_SHEET.md", "WIRE_GATE_CHECKLIST.md", "exchange/MERGED_DRAFTS_PROPOSAL.md"],
     "FLOOR-TEST": ["db/apply_harness.py"] + [T + n for n in ("test_appeal_permanence.py", "test_fictional_register.py",
-                                                             "test_policy_floors.py", "test_schema_immutability.py")],
+                                                             "test_policy_floors.py", "test_schema_immutability.py",
+                                                             "test_prompts.py", "test_notice_templates.py",
+                                                             "test_console_panel_sentences.py", "test_console_lexicon.py")],
 }
 # THE FLOOR LIST, likewise: the tests that keep a product promise.
 FLOOR = ["web/src/ReportPage.test.tsx"] + [T + f"test_{n}.py" for n in (
@@ -64,7 +64,7 @@ class TheMap(unittest.TestCase):
                 self.assertIn("founder", tier.NEEDS[klass])
         self.assertEqual(set(WALLS), {k for k, v in tier.NEEDS.items() if "founder" in v})
         self.assertEqual(sorted(r["glob"] for r in M["rules"] if r["class"] == "FLOOR"), sorted(FLOOR))
-        self.assertEqual((len(FLOOR), len(WALLS["FLOOR-TEST"])), (44, 5))
+        self.assertEqual((len(FLOOR), len(WALLS["FLOOR-TEST"])), (44, 9))  # wording pins added by #442, 2026-11-19
         self.assertFalse([r["glob"] for r in M["rules"] if r["retired"] and (r["class"] in WALLS or r["class"] == "FLOOR")])
 
     def test_the_map_names_every_class_and_the_numbers(self):
@@ -94,16 +94,32 @@ class TheMap(unittest.TestCase):
         for other in ('"true"', "1", '"on"', "[true]", '"yes"', "0", '""'):
             self.assertIs(loaded(good.replace("widening = false", f"widening = {other}")), False, other)
 
-    def test_in_a_tests_folder_only_a_file_named_test_is_a_test(self):
-        """At any depth: `test_*.py` is TEST; a helper, a conftest, an __init__, a data file is PRODUCT."""
-        for path, want in ((T + "test_x.py", "TEST"), (T + "deep/er/test_x.py", "TEST"),
+    def test_python_test_classification_follows_flat_discovery(self):
+        """A top-level `test*.py` module is TEST. Other files under tests are PRODUCT."""
+        for path, want in ((T + "test_x.py", "TEST"), (T + "testexample.py", "TEST"),
+                           (T + "deep/er/test_x.py", "PRODUCT"),
                            (T + "helper.py", "PRODUCT"), (T + "conftest.py", "PRODUCT"), (T + "__init__.py", "PRODUCT"),
                            (T + "deep/helper.py", "PRODUCT"), (T + "deep/er/conftest.py", "PRODUCT"),
                            (T + "deep/__init__.py", "PRODUCT"), (T + "corpus/shapes.json", "PRODUCT"),
                            (T + "deep/testing.py", "PRODUCT"), (T + "deep/my_test_x.py", "PRODUCT"),
-                           ("packages/other/tests/a/b/util.py", "PRODUCT"), ("packages/other/tests/a/test_b.py", "TEST")):
+                           ("packages/other/tests/test_b.py", "TEST"), ("packages/other/tests/a/b/util.py", "PRODUCT"),
+                           ("packages/other/tests/a/test_b.py", "PRODUCT")):
             with self.subTest(path=path):
                 self.assertEqual(tier.classify(path, M)[0], want)
+
+    def test_records_used_by_kept_tests_are_product_fixtures(self):
+        for path in ("evals/records/the-62-2026-08-20-stopped.json", "evals/records/tsa/DIGEST.txt",
+                     "evals/records/tsa/digicert.tsr", "evals/records/tsa/sectigo.tsr"):
+            with self.subTest(path=path):
+                klass, rule = tier.classify(path, M)
+                self.assertEqual(klass, "PRODUCT")
+                self.assertEqual(rule["glob"], path)
+                self.assertFalse(rule["retired"])
+        for path in ("evals/records/tsa/digicert.txt", "evals/records/tsa/sectigo.txt"):
+            with self.subTest(path=path):
+                klass, rule = tier.classify(path, M)
+                self.assertEqual(klass, "PROSE")
+                self.assertTrue(rule["retired"])
 
     def test_a_bad_map_is_refused(self):
         with open(os.path.join(HERE, "path_map.toml"), encoding="utf-8") as fh:
@@ -203,7 +219,10 @@ class OnePath(unittest.TestCase):
         ("Session/HARNESS", F, "WALL-LAW"),
         ("session/harness.md", NONE, "PROSE"),
         ("PROMPTS_RATIFICATION.md", SF, "WALL-WORDS"),
-        (T + "test_prompts.py", SF, "WALL-WORDS"),  # a pinning test is a wall
+        (T + "test_prompts.py", SAF, "FLOOR-TEST"),
+        (T + "test_notice_templates.py", SAF, "FLOOR-TEST"),
+        (T + "test_console_panel_sentences.py", SAF, "FLOOR-TEST"),
+        (T + "test_console_lexicon.py", SAF, "FLOOR-TEST"),
         # the bare name of one of his folders (a file or a link named like it), and its letter-case twin
         ("sheets", F, "WALL-FOUNDER"),
         ("Sheets", F, "WALL-FOUNDER"),
@@ -233,7 +252,7 @@ class OnePath(unittest.TestCase):
         # case matters outside the walls and floors: a twin of a light path is not that path
         ("Evidence/x.md", NONE, "PROSE"),  # ...but any .md is prose
         ("Evidence/x.txt", SA, "UNKNOWN"),
-        # the five floor probes: four test modules and the schema's harness (its refusal probes)
+        # the floor probes for the schema and product promises
         ("db/apply_harness.py", SAF, "FLOOR-TEST"),
         ("DB/Apply_Harness.py", SAF, "FLOOR-TEST"),
         (T + "test_policy_floors.py", SAF, "FLOOR-TEST"),
@@ -248,7 +267,7 @@ class OnePath(unittest.TestCase):
         # every other test
         (T + "test_api.py", SA, "TEST"),
         (T + "test_brand_new.py", SA, "TEST"),
-        (T + "deep/test_brand_new.py", SA, "TEST"),
+        (T + "deep/test_brand_new.py", SA, "PRODUCT"),
         ("web/src/console/New.test.tsx", SA, "TEST"),
         (T + "db_util.py", SA, "PRODUCT"),
         (T + "corpus/new_shapes.json", SA, "PRODUCT"),
@@ -275,7 +294,7 @@ class OnePath(unittest.TestCase):
         ("docs/anything.md", NONE, "PROSE"),
         ("session/STATE.toml", NONE, "PROSE"),
         ("tools/seed.py", NONE, "TOOL"),
-        ("crucible/boot.sh", NONE, "TOOL"),
+        ("crucible/boot.sh", SA, "PRODUCT"),
     ]
 
     def test_table(self):
@@ -305,9 +324,8 @@ class OnePath(unittest.TestCase):
     def test_nothing_that_can_sit_in_a_tests_folder_is_lighter_than_attack(self):
         """A run over the map itself. Every rule's glob is filled and placed under the folders the suite and the
         web tests run from; whatever class the road then gives a path there must need attack. The only rules that
-        give a class without attack there are the eleven below, and each of those needs the founder: the four
-        pinning tests (his approval and the suite), the three any-place rules of his own wall and the four of the
-        entry files. No rule gives such a path a class that needs neither a reviewer nor an approval."""
+        give a class without attack there cover the founder's own any-place rules and the entry files.
+        Each of those needs the founder."""
         dirs = [T, T + "deep/", "packages/other/tests/", "packages/other/tests/a/b/", "web/src/", "web/src/console/"]
 
         def fillings(glob):
@@ -339,8 +357,6 @@ class OnePath(unittest.TestCase):
                 light.setdefault(rule["glob"], set()).add(klass)
                 self.assertIn("founder", tier.NEEDS[klass], path)  # never a class with neither a reviewer nor an approval
         self.assertEqual({g: sorted(k) for g, k in light.items()}, {
-            T + "test_prompts.py": ["WALL-WORDS"], T + "test_notice_templates.py": ["WALL-WORDS"],
-            T + "test_console_panel_sentences.py": ["WALL-WORDS"], T + "test_console_lexicon.py": ["WALL-WORDS"],
             "**DOSSIER**": ["WALL-FOUNDER"], "**/.env*": ["WALL-FOUNDER"], "**/.env*/**": ["WALL-FOUNDER"],
             "**/CLAUDE.md": ["WALL-LAW"], "**/AGENTS.md": ["WALL-LAW"], "**/CLAUDE.*.md": ["WALL-LAW"], "**/AGENTS.*.md": ["WALL-LAW"]})
         # and the classes themselves: all that a rule under a tests folder can give, but the founder's, need attack
@@ -930,7 +946,11 @@ class TheRealTree(unittest.TestCase):
               + ", ".join(f"{k} {len(v)}" for k, v in sorted(classes.items())), file=sys.stderr)
         self.assertGreater(len(classes.get("WALL-CHECKS", [])), 0)
         for p in classes.get("TEST", []):  # nothing but a test module (or a web test) is TEST
-            self.assertTrue(os.path.basename(p).startswith("test_") and p.endswith(".py") or ".test." in p, p)
+            seg = p.split("/")
+            python_test = (len(seg) == 4 and seg[0] == "packages" and seg[2] == "tests"
+                           and seg[3].startswith("test") and p.endswith(".py"))
+            web_test = seg[:2] == ["web", "src"] and ".test." in seg[-1]
+            self.assertTrue(python_test or web_test, p)
 
     def test_two_thousand_changed_paths_against_the_real_tests(self):
         """--tree on a large change (the reform's own landing removes about 1,900 documents): seconds, not minutes."""
