@@ -311,7 +311,95 @@ def _named_human(cur, tenant_id, card_id) -> str | None:
     return row[0] if row else None
 
 
-def _same_words(cur, tenant_id, key, report_id=None, hit=False):
+_RECORDED_HIT_SQL = (
+    "SELECT 'quarantine'::text, NULL::text, NULL::jsonb, "
+    "NULL::boolean, NULL::text, NULL::text "
+    "FROM (SELECT 1 FROM spine.staging_quarantine WHERE tenant_id = %s "
+    "AND staging_row->>'literal' = 'appeal.opened' "
+    "AND staging_row->'payload'->>'appeal_id' = %s LIMIT 1) q "
+    "UNION ALL SELECT 'staged', s.card_id::text, s.payload, s.folded, "
+    "NULL::text, NULL::text FROM ("
+    "SELECT card_id, payload, folded FROM spine.event_staging "
+    "WHERE tenant_id = %s AND literal = 'appeal.opened' "
+    "AND payload->>'appeal_id' = %s LIMIT 2) s "
+    "UNION ALL SELECT 'sealed', e.card_id::text, e.payload, "
+    "NULL::boolean, e.actor_type, e.actor_ref FROM ("
+    "SELECT card_id, payload, actor_type, actor_ref FROM spine.events "
+    "WHERE tenant_id = %s AND literal = 'appeal.opened' "
+    "AND payload->>'appeal_id' = %s LIMIT 2) e"
+)
+
+
+def _recorded_appeal_hit(cur, tenant_id, appeal_id, card_id, report_id):
+    """The prior anchored appeal's recorded hit, or None if unestablished.
+
+    The staging row is retained after folding (0131); older chain-only acts
+    can also be read. A folded stage must agree with its chain event. Neither
+    the old words nor today's lexicon can stand in for the verdict that was
+    recorded when the human appealed. Ambiguity never suppresses a new hit.
+    """
+    appeal_id, card_id = str(appeal_id), str(card_id)
+    actor_ref = f"reporter-of:{report_id}"
+    # One READ COMMITTED statement means a concurrent fold cannot appear as
+    # an unfolded stage in one read and a sealed event in the next. A true
+    # repeat must not gain a second appeal merely because the fold committed
+    # between two queries. The rows are scoped to this tenant and act by
+    # 0140's three partial expression indexes. Off-card rows
+    # remain visible so a contradiction cannot hide behind a card filter.
+    # Two rows already prove ambiguity in a source; one quarantine row
+    # suffices to refuse the candidate.
+    cur.execute(
+        _RECORDED_HIT_SQL,
+        (tenant_id, appeal_id, tenant_id, appeal_id,
+         tenant_id, appeal_id))
+    rows = cur.fetchall()
+    quarantined = [row for row in rows if row[0] == "quarantine"]
+    staged = [row[1:] for row in rows if row[0] == "staged"]
+    sealed = [row[1:] for row in rows if row[0] == "sealed"]
+    if (quarantined or len(staged) > 1 or len(sealed) > 1
+            or not (staged or sealed)):
+        return None
+
+    def verdict(payload, recorded_card, actor):
+        if (recorded_card != card_id or not isinstance(payload, dict)
+                or payload.get("appeal_id") != appeal_id
+                or payload.get("via") != "receipt"
+                or payload.get("concerns") != {
+                    "kind": "report", "report_id": str(report_id)}
+                or actor != {"type": "human", "ref": actor_ref}):
+            return None
+        tripwire = payload.get("tripwire")
+        if (not isinstance(tripwire, dict)
+                or not isinstance(tripwire.get("version"), str)
+                or not tripwire["version"]
+                or type(tripwire.get("hit")) is not bool):
+            return None
+        return tripwire["hit"]
+
+    staged_hit = sealed_hit = None
+    if staged:
+        staged_card, staged_payload, folded, _, _ = staged[0]
+        staged_actor = (staged_payload.get("_actor")
+                        if isinstance(staged_payload, dict) else None)
+        staged_hit = verdict(staged_payload, staged_card, staged_actor)
+        if staged_hit is None or folded != bool(sealed):
+            return None
+    if sealed:
+        sealed_card, sealed_payload, _, actor_type, sealed_ref = sealed[0]
+        sealed_hit = verdict(
+            sealed_payload, sealed_card,
+            {"type": actor_type, "ref": sealed_ref})
+        if sealed_hit is None:
+            return None
+    if staged and sealed:
+        if ({k: v for k, v in staged_payload.items() if k != "_actor"}
+                != sealed_payload or staged_hit != sealed_hit):
+            return None
+    return sealed_hit if sealed else staged_hit
+
+
+def _same_words(cur, tenant_id, key, report_id=None, hit=False,
+                anchor_card=None):
     """THE CONTENT LEG, on 0011's short clock (door 5049's A5), and on ONE
     ANCHOR: the digest lives in `intake_meta.content_keys` under the
     namespace `appeal` (un-anchored) or `appeal:<report id>` (anchored) and
@@ -336,7 +424,8 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False):
                                  source_channel=namespace, key=key) < 2:
         return None
     cur.execute(
-        "SELECT a.appeal_id, a.card_id, a.routed_to, a.concerns, c.overlay "
+        "SELECT a.appeal_id, a.card_id, a.routed_to, a.concerns, c.overlay, "
+        "a.opened_by "
         "FROM spine.appeals a JOIN spine.cards c "
         "ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id "
         "WHERE a.tenant_id = %s AND a.state <> 'answered' "
@@ -345,13 +434,22 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False):
         "ORDER BY a.created_at, a.appeal_id",
         (tenant_id, str(report_id) if report_id else None,
          APPEAL_BURST["window_seconds"]))
-    for appeal_id, card, held_by, concerns, overlay in cur.fetchall():
+    for appeal_id, card, held_by, concerns, overlay, opened_by in cur.fetchall():
         if (hit and report_id is None
                 and overlay not in ("engaged", "contact_attempted")):
             continue
         said = concerns.get("uncovered_claim", concerns)
         parts = (said.get("description"), said.get("where"), said.get("when"))
         if content_key(" ".join(p for p in parts if p)) == key:
+            if (hit and report_id is not None
+                    and (str(card) != str(anchor_card)
+                         or opened_by != f"reporter-of:{report_id}"
+                         or _recorded_appeal_hit(cur, tenant_id, appeal_id,
+                                                 card, report_id) is not True)):
+                # An equal digest is not an equal recorded danger verdict.
+                # A false or unestablished earlier act cannot inherit this
+                # hit; continue to a later true act, or open one now.
+                continue
             return appeal_id, card, held_by
     return None
 
@@ -408,7 +506,7 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                 return {"appeal_id": str(held[0]), "card_id": str(held[1]),
                         "report_id": held[3], "held_by": held[2],
                         "collapsed": True}
-        same = _same_words(cur, tenant_id, key, report_id, hit)
+        same = _same_words(cur, tenant_id, key, report_id, hit, card_id)
         if same is not None and report_id is not None:
             # THE SAME RECEIPT, the same words, inside the burst (doors 5063
             # and 5064, B1): a hit steps the identity leg aside, never this
