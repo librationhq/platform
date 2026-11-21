@@ -8,7 +8,10 @@ from unittest.mock import MagicMock, patch
 
 import psycopg
 from psycopg.pq import TransactionStatus
+from fastapi.routing import APIRoute
+from fastapi.staticfiles import StaticFiles
 from fastapi.testclient import TestClient
+from starlette.routing import Mount, Route
 
 from packages.spine import access
 from packages.spine.api import console_api, oncall_roster, receipt_door, session
@@ -88,12 +91,78 @@ class AccessRecords(unittest.TestCase):
         self.assertEqual(self.staged(self.cursor), [])
 
 
-    def test_current_routes_have_exactly_one_access_class(self):
+    def assert_access_census(self):
         resolved, unknown = _resolved()
-        self.assertEqual(unknown, [])
         routes = [key for key, _guard, _source in resolved]
-        self.assertCountEqual(routes, [
-            *access._SEAL, *access._OWN, *access._NONE])
+        expected = [*access._SEAL, *access._OWN, *access._NONE]
+        built = api.CONSOLE_DIST.is_dir()
+        # The shared census reports opaque mounts separately. Count only
+        # the exact console mount, with the same source and ordering as
+        # mount_console. Any other unresolved shape remains a failure.
+        self.assertEqual([path for path, _reason in unknown],
+                         ["/assets"] if built else [], unknown)
+        if built:
+            assets, shell = api.app.routes[-2:]
+            self.assertIs(type(assets), Mount)
+            self.assertEqual((assets.path, assets.name), ("/assets", "console-assets"))
+            self.assertIs(type(assets.app), StaticFiles)
+            self.assertEqual(assets.app.all_directories, [api.CONSOLE_DIST / "assets"])
+            self.assertFalse(assets.app.html)
+            self.assertFalse(assets.app.follow_symlink)
+
+            self.assertIs(type(shell), APIRoute)
+            self.assertEqual((shell.path, shell.methods), ("/{spa_path:path}", {"GET"}))
+            self.assertFalse(shell.include_in_schema)
+            self.assertEqual(shell.endpoint.__module__, api.__name__)
+            self.assertEqual(shell.endpoint.__qualname__, "mount_console.<locals>.console_spa")
+            routes.append("MOUNT /assets")
+            expected.extend(access._CONSOLE_STATIC)
+        self.assertCountEqual(routes, expected)
+
+    def test_current_routes_have_exactly_one_access_class(self):
+        self.assert_access_census()
+        self.assertEqual(access.ROUTES["MOUNT /assets"], access.NO_PERSON_DATA)
+        self.assertEqual(access.ROUTES["GET /{spa_path:path}"], access.NO_PERSON_DATA)
+
+    def test_the_public_console_shell_matches_the_build_state(self):
+        shell = self.client.get("/console")
+        if not api.CONSOLE_DIST.is_dir():
+            self.assertEqual(shell.status_code, 404)
+            self.assertEqual(self.client.get("/assets/console.js").status_code, 404)
+            return
+        self.assertEqual(shell.status_code, 200)
+        self.assertEqual(shell.content, (api.CONSOLE_DIST / "index.html").read_bytes())
+        asset = next((api.CONSOLE_DIST / "assets").glob("*.js"))
+        response = self.client.get(f"/assets/{asset.name}")
+        self.assertEqual((response.status_code, response.content), (200, asset.read_bytes()))
+        self.assertEqual(self.staged(self.cursor), [])
+
+    def test_an_unclassified_route_is_rejected_by_the_access_census(self):
+        async def fixture(request):
+            raise AssertionError("the census should only enumerate this route")
+
+        extra = Route("/classification-fixture", fixture)
+        with patch.object(api.app.router, "routes", [extra, *api.app.routes]):
+            with self.assertRaisesRegex(AssertionError, r"GET /classification-fixture"):
+                self.assert_access_census()
+
+    def test_an_unrecognized_mount_is_rejected_by_the_access_census(self):
+        async def fixture(scope, receive, send):
+            raise AssertionError("the census should only enumerate this mount")
+
+        for path in ("/classification-fixture", "/assets"):
+            with self.subTest(path=path):
+                routes = list(api.app.routes)
+                extra = Mount(path, app=fixture, name="console-assets")
+                if path == "/assets" and api.CONSOLE_DIST.is_dir():
+                    routes[-2] = extra
+                    refusal = r"StaticFiles"
+                else:
+                    routes.insert(0, extra)
+                    refusal = path
+                with patch.object(api.app.router, "routes", routes):
+                    with self.assertRaisesRegex(AssertionError, refusal):
+                        self.assert_access_census()
 
     def test_manual_queue_serves_only_page_metadata(self):
         now = datetime(2026, 11, 21, tzinfo=timezone.utc)

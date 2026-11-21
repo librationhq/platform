@@ -89,8 +89,8 @@ NO_PERSON_DATA = "no_person_data"
 #: (literal, scope, purpose). own_ratified_seal and no_person_data: the
 #: reason, with the path:line of the evidence (the response model's fields or
 #: the return expression). The census test derives the served set from the
-#: resolved route table and refuses a route missing here, and an entry here
-#: the app does not serve.
+#: resolved route table and refuses undeclared routes or stale entries.
+#: The console build adds the two optional static registrations below.
 _SEAL = {
     "GET /api/console/escalations": (
         MEMBER_VIEW, "console.escalations",
@@ -254,9 +254,17 @@ _NONE = {
         f"SafetyPostureOut: one boolean ({_A}:1726)",
     "GET /healthz": f"LivenessOut: a fixed word ({_A}:1788)",
 }
+# These registrations exist only when the application ships web/dist.
+# The shell and its bundled assets are files from that build.
+_CONSOLE_STATIC = {
+    "MOUNT /assets": f"StaticFiles serves the built assets directory ({_A}:mount_console)",
+    "GET /{spa_path:path}": f"FileResponse serves the built index.html ({_A}:mount_console)",
+}
+
 ROUTES = {**{k: PERSON_DATA for k in _SEAL},
           **{k: OWN_RATIFIED_SEAL for k in _OWN},
-          **{k: NO_PERSON_DATA for k in _NONE}}
+          **{k: NO_PERSON_DATA for k in _NONE},
+          **{k: NO_PERSON_DATA for k in _CONSOLE_STATIC}}
 
 _log = logging.getLogger(__name__)
 
