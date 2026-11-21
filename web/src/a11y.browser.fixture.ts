@@ -87,14 +87,14 @@ async function sendReport(field: string) {
 
 function selectCard() {
   const url = window.location.href
-  if (!url.startsWith('about:srcdoc')) {
+  if (window.location.protocol === 'https:' || window.location.protocol === 'http:') {
     const selected = new URL(url)
     selected.searchParams.set('card', CARD)
     window.history.replaceState(null, '', selected)
     return () => { window.history.replaceState(null, '', url) }
   }
-  // The exact-width srcdoc has an immutable document URL. Supply only the
-  // selected-card value at the query-reader seam while this state renders.
+  // Offline file and srcdoc documents restrict history URL changes.
+  // Supply only this query value while the selected state renders.
   const read = URLSearchParams.prototype.get
   URLSearchParams.prototype.get = function (name) {
     return name === 'card' && !this.toString() ? CARD : read.call(this, name)
@@ -109,7 +109,7 @@ async function audit() {
   type Reply = object | 'pending' | 'failed'
   const reportReplies: Reply[] = []
   const sealReplies: Reply[] = []
-  const loginReplies: Reply[] = []
+  const loginReplies: Response[] = []
   let sealRequests = 0
   let elevated = false
   let selectedCard = false
@@ -129,9 +129,7 @@ async function audit() {
       return response(sealReplies.shift()!)
     }
     if (url === '/api/console/session/login' && init?.method === 'POST' && loginReplies.length) {
-      const reply = loginReplies.shift()!
-      if (typeof reply === 'object' && 'detail' in reply) return Response.json(reply, { status: 410 })
-      return response(reply, 401)
+      return loginReplies.shift()!
     }
     if (selectedCard && Object.hasOwn(SELECTED_CONSOLE_READS, url)) {
       return Response.json(SELECTED_CONSOLE_READS[url])
@@ -317,7 +315,7 @@ async function audit() {
       enterText(handle, 'fictional-operator')
       enterText(password, 'fictional-password')
       await until(() => !login.disabled, 'sandbox login ready')
-      loginReplies.push('failed', { detail: 'The fictional sandbox sign-in was retired.' })
+      loginReplies.push(Response.json({}, { status: 401 }), Response.json({}, { status: 410 }))
       login.click()
       await until(() => document.querySelector('.signin [role=status]')?.textContent?.includes('did not match'), 'sandbox sign-in refused')
       surfaces.push(await scan('sandbox sign-in refused'))
