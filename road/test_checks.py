@@ -1019,6 +1019,60 @@ class Sample(unittest.TestCase):
         self.assertIn("The sample writer produces a receipt.", output)
         self.assertNotIn("test_unrelated", output)
 
+    def test_check_fast_reports_current_trigger_matches_when_history_omits_test_blobs(self):
+        tree = self.made_tree()
+        path = f"{suite.TESTS}/test_plain.py"
+        removed = f"{suite.TESTS}/test_old.py"
+        base = commit(tree, "base", **{removed: textwrap.dedent('''
+            import unittest
+            class Previous(unittest.TestCase):
+                @unittest.expectedFailure
+                def test_receipt(self):
+                    """EXPECTED_FAILURE: The original fictional writer produces a receipt.
+                    EXPECTED_FAILURE_PATH: packages/spine/writer.py
+                    """
+                    self.fail("fictional receipt missing")
+        ''')})
+        candidate = commit(tree, "candidate", **{
+            "packages/spine/writer.py": "pass\n",
+            removed: "import unittest\nclass Corrected(unittest.TestCase):\n    def test_receipt(self): pass\n",
+            path: textwrap.dedent('''
+                import unittest
+                class Sample(unittest.TestCase):
+                    @unittest.expectedFailure
+                    def testCurrent(self):
+                        """EXPECTED_FAILURE: The fictional writer produces a receipt.
+                        EXPECTED_FAILURE_PATH: packages/spine/writer.py
+                        """
+                        self.fail("fictional receipt missing")
+            '''),
+        })
+        git(tree, "config", "uploadpack.allowFilter", "true")
+        history = os.path.join(self.dir, "history")
+        git(self.dir, "clone", "-q", "--no-checkout", "--filter=blob:none", "file://" + tree, history)
+        git(history, "remote", "set-url", "origin", "file://" + os.path.join(self.dir, "absent"))
+        self.assertEqual(git(history, "rev-parse", "HEAD"), candidate)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(fast.main(["--tree", tree, "--history", history, "--base", base]), 0)
+        output = out.getvalue()
+        self.assertIn("test_plain.Sample.testCurrent: The fictional writer produces a receipt.", output)
+        self.assertIn(f"base test source unavailable: {path}", output)
+        self.assertIn(f"base test source unavailable: {removed}", output)
+        self.assertNotIn("test_old.Previous.test_receipt", output)
+
+        base_tests = os.path.join(self.dir, "base-tests")
+        git(self.dir, "clone", "-q", "--no-checkout", "--filter=blob:none", "file://" + tree, base_tests)
+        git(base_tests, "sparse-checkout", "set", "--no-cone", f"/{suite.TESTS}/test*.py")
+        git(base_tests, "checkout", "-q", base)
+        git(base_tests, "remote", "set-url", "origin", "file://" + os.path.join(self.dir, "absent"))
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(fast.main([
+                "--tree", tree, "--history", history, "--base", base, "--base-tests", base_tests,
+            ]), 0)
+        output = out.getvalue()
+        self.assertIn("test_old.Previous.test_receipt: The original fictional writer produces a receipt.", output)
+        self.assertNotIn("base test source unavailable:", output)
+
     def test_the_tests_line_fails_on_a_red_module_and_on_a_module_that_runs_no_test(self):
         tree = os.path.join(self.dir, "tree")
         put(tree, f"{suite.TESTS}/test_green.py", "import unittest\nclass T(unittest.TestCase):\n    def test_ok(self): pass\n")
@@ -1355,9 +1409,9 @@ class Weekly(unittest.TestCase):
         hidden_oid, link_oid = "c" * 40, "d" * 40
         marked_source = textwrap.dedent('''
             import unittest
-            class Sample(unittest.TestCase):
+            class Sample(unittest.IsolatedAsyncioTestCase):
                 @unittest.expectedFailure
-                def test_deferred(self):
+                async def testDeferred(self):
                     """EXPECTED_FAILURE: The fictional writer produces a receipt.
                     EXPECTED_FAILURE_PATH: packages/spine/writer.py
                     """

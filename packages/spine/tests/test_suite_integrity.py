@@ -30,6 +30,7 @@
 # sufficient" shape the accessibility floor and the fictional register
 # both carry.
 import ast
+import inspect
 import pathlib
 import unittest
 
@@ -226,29 +227,35 @@ class SuiteIntegrityTest(unittest.TestCase):
         failures still need review.
         """
         loader = unittest.TestLoader()
-        muted = []
-        for path in sorted(TESTS.glob(_SUITE_GLOB)):
+        files = sorted(TESTS.glob(_SUITE_GLOB))
+        muted, marked = [], {}
+        for path in files:
             try:
-                marked = read_marks(path.read_text(encoding="utf-8"),
-                                    f"packages/spine/tests/{path.name}")
+                marked.update(read_marks(path.read_text(encoding="utf-8"),
+                                         f"packages/spine/tests/{path.name}"))
             except ValueError as exc:
                 muted.append(str(exc))
-                continue
+        collected_marks = set()
+        for path in files:
             for case in _collected(loader, f"packages.spine.tests.{path.stem}"):
                 method = getattr(case, case._testMethodName, None)
                 name = case.id()
-                mark = marked.pop(name, None)
+                original = inspect.unwrap(method)
+                definition = f"{getattr(original, '__module__', '')}.{getattr(original, '__qualname__', '')}"
+                is_marked = definition in marked
+                if is_marked:
+                    collected_marks.add(definition)
                 if (getattr(case.__class__, "__unittest_skip__", False)
                         or getattr(method, "__unittest_skip__", False)):
                     muted.append(f"{name}: SKIPPED")
                 if getattr(case.__class__, "__unittest_expecting_failure__", False):
                     muted.append(f"{name}: EXPECTED TO FAIL by a class-wide decorator")
                 elif getattr(method, "__unittest_expecting_failure__", False):
-                    if mark is None:
+                    if not is_marked:
                         muted.append(f"{name}: EXPECTED TO FAIL without a documented mark")
-                elif mark is not None:
+                elif is_marked:
                     muted.append(f"{name}: documented mark has no expectedFailure decorator")
-            muted.extend(f"{name}: marked test was not collected" for name in marked)
+        muted.extend(f"{name}: marked test was not collected" for name in marked.keys() - collected_marks)
         self.assertEqual(sorted(muted), [], "skips and undocumented expected failures are refused")
 
     def test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE(self):

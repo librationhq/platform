@@ -39,7 +39,7 @@ DEFINITIONS
                      an attempt above 1 was red once, even if it reads green now); "reverted" if a revert merged
                      within the limit after it ended (for a re-run: at any time from its start to the limit after)
   slowest job        per successful run of a suite workflow, its longest job; the page shows the median and the worst
-  expected failures  tests with a documented mark on main at the end of the week; outstanding defects
+  expected failures  documented marks on main at the end of the week, counted once per defining test method
 
 Standard library only. A fresh reading uses the road's Python 3.12 toolchain.
 Saved input and --self-test also run on Python 3.9 or newer."""
@@ -319,7 +319,7 @@ def week(data, start, end):
          f"reverted later                                 {sum(r['reverted'] for r in rows)}",
          f"needed him (a person's approving review)       {sum(r['founder'] for r in rows)}",
          f"needed attack (the new road's statuses)        {sum(r['attack'] for r in rows)}" + ("" if any(r["attack"] for r in rows) else "   (no landing carried them)"),
-         f"tests marked expected failure at week end     {deferred}",
+         f"test methods marked expected failure at week end  {deferred}",
          "", "BY WORKFLOW (runs started this week)        runs  runner-min  run's own clock, median min  slowest job, median min"]
     names = sorted({r["workflow"] for r in in_week}, key=lambda w: -sum(m for r in in_week if r["workflow"] == w for _, m in cost[r["id"]]))
     for w in names[:6]:
@@ -424,7 +424,7 @@ def self_test():
           # later; m4 timed out, not reverted. Three count against the tripwire.
           any("(4 red, 1 of them re-run): 3 (limit 0): FIRED" in l for l in lines),
           any("7 on no landing" in l for l in lines),
-          any(l.split() == ["tests", "marked", "expected", "failure", "at", "week", "end", "2"] for l in lines),
+          any(l.split() == ["test", "methods", "marked", "expected", "failure", "at", "week", "end", "2"] for l in lines),
           # fired: attack hours (10, 8, 9, 10 -> 9.5) > 6; red mains; the slowest job's median (4, 11, 12, 13 -> 11.5)
           # > 10; three landings without their attack. Quiet: verdicts (2, 1, 0, 1 -> 1), approvals 1.
           fired == 4, sum("FIRED" in l for l in lines) == 4, len(lines) < 60]

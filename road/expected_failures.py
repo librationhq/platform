@@ -8,14 +8,17 @@ Put the wait condition and one or more exact repository-relative paths in the te
         EXPECTED_FAILURE_PATH: packages/spine/writer.py
         """
 
-The suite guard checks the collected test's decorator. The reports only read source.
+The suite guard checks the collected test's decorator. Each mark belongs to its defining method,
+regardless of how many subclasses or aliases unittest collects. The reports only read source.
 '''
 import ast
 from typing import NamedTuple
+from unittest import TestLoader
 
 TESTS = "packages/spine/tests"
 CONDITION = "EXPECTED_FAILURE:"
 PATH = "EXPECTED_FAILURE_PATH:"
+TEST_PREFIX = TestLoader.testMethodPrefix
 
 
 class Mark(NamedTuple):
@@ -29,7 +32,7 @@ def is_test_source(path):
 
 
 def read_marks(source, path):
-    """Return test ID -> mark. Raise ValueError for incomplete or malformed marks."""
+    """Return defining method ID -> mark. Raise ValueError for malformed marks."""
     if "EXPECTED_FAILURE" not in source:
         return {}
     marks = {}
@@ -38,7 +41,7 @@ def read_marks(source, path):
         if not isinstance(cls, ast.ClassDef):
             continue
         for method in cls.body:
-            if not isinstance(method, ast.FunctionDef) or not method.name.startswith("test_"):
+            if not isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef)) or not method.name.startswith(TEST_PREFIX):
                 continue
             lines = (ast.get_docstring(method) or "").splitlines()
             conditions = [line[len(CONDITION):].strip() for line in lines if line.startswith(CONDITION)]
