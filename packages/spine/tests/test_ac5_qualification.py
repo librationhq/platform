@@ -78,7 +78,7 @@ class AC5Qualification(unittest.TestCase):
         self.replace_last_report(visible_ns=last.arrival_ns + 5_000_000_001)
         stats, failures = ac5.check_campaign(self.runs)
         self.assertEqual(stats[-1]["p95_ns"], 4_500_000_000)
-        self.assertTrue(any("5000000001 ns exceeds" in failure for failure in failures))
+        self.assertTrue(any(f"{5_000_000_001} ns exceeds" in failure for failure in failures))
 
     def test_a_blocked_report_cannot_be_counted_as_an_admitted_failed_probe(self):
         self.replace_last_report(breaker="open", disposition="blocked", outcome="no_provider_call")
