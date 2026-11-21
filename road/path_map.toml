@@ -92,6 +92,13 @@ rules = [
   { glob = "packages/spine/tests/test_fictional_register.py", class = "FLOOR-TEST" },
   { glob = "packages/spine/tests/test_policy_floors.py", class = "FLOOR-TEST" },
   { glob = "packages/spine/tests/test_schema_immutability.py", class = "FLOOR-TEST" },
+  # Exact-word checks and their expected text for the founder-marked member messages in issue 444.
+  { glob = "packages/spine/tests/member_word_expectations_python.json", class = "FLOOR-TEST" },
+  { glob = "packages/spine/tests/ratified_member_words_records.json", class = "FLOOR-TEST" },
+  { glob = "packages/spine/tests/test_founder_browser_design_text_pins.py", class = "FLOOR-TEST" },
+  { glob = "packages/spine/tests/test_member_words_python.py", class = "FLOOR-TEST" },
+  { glob = "packages/spine/tests/test_ratified_member_words_records.py", class = "FLOOR-TEST" },
+  { glob = "web/src/founder-browser-text-pins.test.tsx", class = "FLOOR-TEST" },
 
   # FLOOR: the tests that keep a product promise. Any change needs the suite and attack, before the merge,
   # always: trust never moves this class.

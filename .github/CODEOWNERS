@@ -61,3 +61,9 @@
 /packages/spine/tests/test_fictional_register.py               @librationhq/keepers
 /packages/spine/tests/test_policy_floors.py                    @librationhq/keepers
 /packages/spine/tests/test_schema_immutability.py              @librationhq/keepers
+/packages/spine/tests/member_word_expectations_python.json     @librationhq/keepers
+/packages/spine/tests/ratified_member_words_records.json       @librationhq/keepers
+/packages/spine/tests/test_founder_browser_design_text_pins.py @librationhq/keepers
+/packages/spine/tests/test_member_words_python.py              @librationhq/keepers
+/packages/spine/tests/test_ratified_member_words_records.py    @librationhq/keepers
+/web/src/founder-browser-text-pins.test.tsx                    @librationhq/keepers
