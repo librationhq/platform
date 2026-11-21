@@ -42,12 +42,22 @@ class Fixture:
 
 def fixtures():
     """Stable fictional identifiers for each of the public report counts."""
-    return tuple(
-        Fixture(f"{group}-{index:03}", group,
-                f"Fictional north ramp light is out. AC-5 case {group}-{index:03}.")
-        for group, shape in GROUPS.items()
-        for index in range(1, shape.count + 1)
-    )
+    def text(index, key):
+        # Keep older ordinary reports beside the first priority reports.
+        if index % 20 in {2, 12}:
+            body = "There is smoke at the north entrance of fictional Cedar Hall."
+        elif index % 20 in {3, 9, 16}:
+            body = "La puerta automática no abre y nadie puede entrar."
+        else:
+            body = "The light at the north ramp of fictional Cedar Hall is out."
+        return f"{body} AC-5 {key}."
+
+    roster = []
+    for group, shape in GROUPS.items():
+        for index in range(1, shape.count + 1):
+            key = f"{group}-{index:03}"
+            roster.append(Fixture(key, group, text(index, key)))
+    return tuple(roster)
 
 
 @dataclass(frozen=True)
