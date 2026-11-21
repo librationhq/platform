@@ -1233,7 +1233,7 @@ class Workflows(Tmp):
         self.assertEqual(sorted(absent), sorted(walled))           # their contents were not downloaded by this clone
         self.assertNotEqual(subprocess.run(["git", "-C", made, "config", "--get", "remote.origin.pushurl"],
                                            capture_output=True, env=own_env()).returncode, 0)  # pushing is left as it is
-        for line in ("  python3.12 -m venv .venv", "  .venv/bin/pip install -r road/requirements.txt", "  (cd web && npm ci)",
+        for line in ("  python3.14 -m venv .venv", "  .venv/bin/pip install -r road/requirements.txt", "  (cd web && npm ci)",
                      '  PATH="$PWD/.venv/bin:$PATH" road/check-fast'):
             self.assertIn(line, done.stdout.split("\n"))
         put(made, ".venv/x", "the toolchain\n")
