@@ -22,6 +22,8 @@ A brief says five things: the outcome; the commit it starts from; the paths it m
 file. The agent's report is its pull request. It pushes its own branch early: nothing that matters stays only in
 a session's scratch folder. (Where hold-close material is open to it, you push it, after your scan: the law,
 wall 7.)
+A reviewer runs on the most capable model its harness offers, at the highest or second-highest effort; no file
+names that model as a fixed fact.
 
 ## How many at once
 
