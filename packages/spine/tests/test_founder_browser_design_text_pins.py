@@ -2,6 +2,7 @@
 
 from html.parser import HTMLParser
 from pathlib import Path
+from unicodedata import normalize
 import unittest
 
 
@@ -54,7 +55,7 @@ class _DrawingCopy(HTMLParser):
 
 
 def _words(pieces):
-    return " ".join("".join(pieces).split())
+    return " ".join(normalize("NFC", "".join(pieces)).split())
 
 
 class FounderBrowserDesignTextPins(unittest.TestCase):
@@ -75,9 +76,8 @@ class FounderBrowserDesignTextPins(unittest.TestCase):
         ])
 
     def test_both_quoted_halves_of_the_correction(self):
-        # T-257 and T-258 cite the same line. Pin both quotes.
-        self.assertEqual(_words(self.copy.prior), "“Rooms 200–340 affected.”")
-        self.assertEqual(
+        self.assertEqual(_words(self.copy.prior), "“Rooms 200–340 affected.”")  # T-257
+        self.assertEqual(  # T-258
             _words(self.copy.corrected),
             "→ “Rooms 300–340 affected. We wrote the wrong range; this corrects the record.”",
         )

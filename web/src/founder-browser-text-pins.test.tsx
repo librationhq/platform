@@ -28,16 +28,17 @@ function element(root: ParentNode, selector: string) {
 }
 
 function words(node: HTMLElement, omit?: string) {
-  if (!omit) return norm(node.textContent)
+  if (!omit) return norm(node.textContent?.normalize('NFC'))
   const copy = node.cloneNode(true) as HTMLElement
   for (const part of copy.querySelectorAll(omit)) part.remove()
-  return norm(copy.textContent)
+  return norm(copy.textContent?.normalize('NFC'))
 }
 
 function standing(line: HTMLElement) {
   expect(line.getAttribute('aria-label')).toBe('Emergency guidance') // T-002
-  // T-003/T-191 cite the same source location. Their combined copy is exact.
-  expect(words(line, 'a[href="/emergency-help"]')).toBe(`${safetyCall} ${safetyNoWait}`)
+  const speech = `${safetyCall} ${safetyNoWait}`
+  expect(words(line, 'a[href="/emergency-help"]')).toBe(speech) // T-003
+  expect(words(line)).toBe(`${speech} ${safetyLink}`) // T-191
   expect(words(element(line, 'a[href="/emergency-help"]'))).toBe(safetyLink) // T-004
 }
 
@@ -243,7 +244,11 @@ describe('founder browser text placements at the #444 inventory pin', () => {
     report.checked()
   })
 
-  it.each(['Fictional reply from the server.', 'A different fictional reply.', null])(
+  it.each([
+    'You said this was wrong.',
+    'You said this was wrong. A named human holds that.',
+    null,
+  ])(
     'pins the browser appeal reply slot and draft mark with server words %s', async (replyWords) => {
       const report = await reportWith({ reports: [
         admitted(capability), { disposition: 'appealed', words: replyWords, emergency_redirect: false },
