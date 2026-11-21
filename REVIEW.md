@@ -87,7 +87,7 @@ what narrows trust.
 | a new surface, sensor, feed or audience | does it make Libration an emergency-number replacement, a dispatch or evidence system, a public feed, mass notification, or a way to watch persons? then it blocks: the scope is the founder's | the promise on what Libration is not; the Card, gate 6 |
 | a new place data is stored | what would a compelled disclosure of it yield? | the promise on what we could be forced to surrender |
 | a migration | does it apply on a database that holds the previous one's rows; is it reversible or expand-contract? | schema defects found at landing |
-| a test is changed or deleted | was an assertion weakened; does the old test still fail on the old bug? | never weaken a check to pass |
+| a test is changed or deleted | was an assertion weakened; does the old test still fail on the old bug? A change that deletes a test that witnesses a security refusal or a privacy boundary, or the only witness of a ratified floor, blocks: ruling 99 (3) keeps them | never weaken a check to pass |
 | a guard, a scan or a parser is changed | can the input itself cause a pass, a skip or a default that admits? reach the behaviour from outside the guard | two readers once cleared a complete bypass of the checker they were reading |
 | a path named in an expected-failure mark, or a change that claims or newly reaches the condition it waits for | does that test now pass? if not, it blocks or goes to the founder | a deferred defect must not outlive its reason |
 | the change claims "every", "all" or "never" | count it over the whole population | claims true of the sample and false of the rest |
