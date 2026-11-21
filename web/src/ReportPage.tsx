@@ -153,6 +153,8 @@ export function ReportPage() {
   async function contestIt(e: React.FormEvent) {
     e.preventDefault()
     if (!result?.receipt) return
+    // The pending state removes the form that currently has focus.
+    statusRef.current?.focus()
     setContest('sending')
     try {
       const r = await fetch('/api/reports', {
