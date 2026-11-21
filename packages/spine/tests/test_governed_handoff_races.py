@@ -3126,3 +3126,4 @@ class GovernedHandoffCutCDrivenPaths(unittest.TestCase):
         receipts, store_calls = gh.cutc_store(path, db_util.TENANT)
         self.assertEqual((len(receipts), store_calls), (1, {'accepted': 1}), later)
         self.assertEqual(receipts[0]['entry']['lease_generation'], 2)
+# Fictional pull request for the review status check on issue 563.
