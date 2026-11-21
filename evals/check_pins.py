@@ -1,21 +1,20 @@
 #!/usr/bin/env python3
 """check_pins.py — the canon-pins gate (Build Phase 1's first testable unit; D-009/D-076).
 
-Real checks only (E3.3): the Vision pin, the pin of the ratified floors, and
-the presence of the canonical file set. Workspace gates (tests, typecheck, lint,
-build) join GATES as D-009 items 2–4 create the surfaces they run against.
+Check the Vision and ratified floor pins and the presence of the canonical
+files. The fast checks call this program on the road to main
+(3_Engineering.md, section 3).
 """
 from __future__ import annotations
 import hashlib, os, sys
 
 # Changes ONLY when 1_Vision.md is amended through the covenant's own process;
-# re-seat here in the same act that re-seats the constitution's pin (E4.1).
+# Re-pin here in the same change under 3_Engineering.md, sections 2 and 9.
 VISION_SHA256 = "512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21"
 
 # The ratified AC floors of record (exchange/MERGED_FLOORS_PROPOSAL.md, D-058)
-# — a START MANIFEST member (v1.20, D-078): the acceptance basis may not
-# drift; lowering any floor requires a founder-recorded amendment with
-# evidence (the artifact's own law), re-pinned here in that same act.
+# Its pin keeps the acceptance basis fixed. A change to a product promise
+# needs the founder's own word under 3_Engineering.md, section 9.
 FLOORS_SHA256 = "a82123745586a55fa4476d06895274d45a9e3048bc6fc14615d603a45d513024"
 
 CANONICAL = [
@@ -45,7 +44,7 @@ def main() -> int:
     )
     ok = _pin(
         "exchange/MERGED_FLOORS_PROPOSAL.md", FLOORS_SHA256, "floors pin",
-        "the ratified AC floors are a START MANIFEST member (D-058/D-078); lowering a floor requires a founder-recorded amendment with evidence, re-pinned in the same act",
+        "restore the ratified floors, or obtain the founder's own approval under 3_Engineering.md, sections 2 and 9, and update the pin in that change",
     ) and ok
     missing = [f for f in CANONICAL if not os.path.exists(f)]
     if missing:
