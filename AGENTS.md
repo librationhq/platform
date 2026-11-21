@@ -30,8 +30,10 @@ Unsure whether a wall applies: it applies.
    safety, consent, privacy, rights, appeals or anything promised are his (`PROMPTS_RATIFICATION.md`, the notice
    templates); routine labels, confirmations and errors inside approved behaviour are yours. A migration in
    `db/migrations/` is never edited once landed.
-3. For behaviour, write the test that fails first, then the code. The primary proof is a test that drives the
-   feature through its public entry to something a stranger could verify; a test that cannot fail is not a test.
+3. For behaviour, name the ways it can fail, then write the test that fails first, then the code. The primary
+   proof is a test that drives the feature through its public entry to something a stranger could verify;
+   a test that cannot fail is not a test. A test of one part alone exists only as the witness of a failure
+   you named; none is written after the code to decorate it.
    Check it yourself: `road/check-fast` (minutes: the scans, the road's own tests, the Card and the pins, the
    fictional-data test, the tests that need no database). Run the tests of the part you changed. Do not run the
    whole suite on this machine: CI does.
