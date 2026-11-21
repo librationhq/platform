@@ -4,16 +4,18 @@
 # over-ceiling pass calls the model); the sabotage notes in the campaign
 # ledger record which line each test kills.
 #
-# The immutable model ledger has a shared monthly breaker. Each test
-# rolls its fictional costs back so they cannot gate the next test.
-# Tenant subtotal and UTC month math are witnessed directly. The
-# breaker's refusal-to-call is witnessed through the real pipeline.
+# The immutable model ledger has a shared monthly breaker. Large fictional
+# costs use disjoint historical months. The real pipeline retains its
+# idle-autocommit lease and consults that month's SQL reading through an
+# injected test clock. Campus subtotals and UTC boundaries also run here.
 import json
 import pathlib
 import sys
 import unittest
 import uuid
 from datetime import datetime, timedelta, timezone
+from functools import partial
+from unittest.mock import patch
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -38,9 +40,6 @@ class SpendTest(unittest.TestCase):
     def tearDownClass(cls):
         cls.conn.close()
         db_util.stop_db()
-
-    def setUp(self):
-        self.enterContext(self.conn.transaction(force_rollback=True))
 
     # ── fixtures ──────────────────────────────────────────────────────
     def _use(self, tid):
@@ -197,17 +196,18 @@ class SpendTest(unittest.TestCase):
         the wall and its DIRECTION, not the `>=` equal case.)"""
         tid = self._fresh_tenant()
         card = self._card(tid)
-        self._run_row(tid, card, tokens_out=13_333_333)
-        self.assertFalse(S.spend_ceiling_reached(self.conn, tenant_id=tid),
+        at = datetime(2000, 1, 15, tzinfo=timezone.utc)
+        self._run_row(tid, card, tokens_out=13_333_333, created_at=at)
+        self.assertFalse(S.spend_ceiling_reached(self.conn, tenant_id=tid, now=at),
                          "$199.999995 is under the $200 wall and must pass")
-        self._run_row(tid, card, tokens_out=2)
-        self.assertTrue(S.spend_ceiling_reached(self.conn, tenant_id=tid),
+        self._run_row(tid, card, tokens_out=2, created_at=at)
+        self.assertTrue(S.spend_ceiling_reached(self.conn, tenant_id=tid, now=at),
                         "$200.000025 is over the $200 wall and must trip")
 
     def test_one_platform_breaker_spans_campuses_and_resets_at_utc_month_end(self):
         first = self._fresh_tenant()
         second = self._fresh_tenant()
-        boundary = datetime(2026, 11, 1, tzinfo=timezone.utc)
+        boundary = datetime(2000, 4, 1, tzinfo=timezone.utc)
         before = boundary - timedelta(microseconds=1)
         self._use(first)
         first_card = self._card(first)
@@ -231,8 +231,9 @@ class SpendTest(unittest.TestCase):
         every other test."""
         tid = self._fresh_tenant()
         card = self._card(tid)
-        self._run_row(tid, card, tokens_out=100_000_000)  # $1,500, far over
-        self.assertTrue(S.spend_ceiling_reached(self.conn, tenant_id=tid),
+        at = datetime(2000, 2, 15, tzinfo=timezone.utc)
+        self._run_row(tid, card, tokens_out=100_000_000, created_at=at)  # $1,500
+        self.assertTrue(S.spend_ceiling_reached(self.conn, tenant_id=tid, now=at),
                         "sanity: with the ceiling row, this over-spend gates")
         with psycopg.connect(db_util.DSN, autocommit=False) as c2:
             with c2.cursor() as cur:
@@ -241,7 +242,7 @@ class SpendTest(unittest.TestCase):
                 cur.execute("DELETE FROM spine.send_policy "
                             "WHERE policy_key = 'ai_spend_ceiling'")
                 self.assertFalse(
-                    S.spend_ceiling_reached(c2, tenant_id=tid),
+                    S.spend_ceiling_reached(c2, tenant_id=tid, now=at),
                     "no ratified ceiling must NEVER read as $0 and gate")
             c2.rollback()
 
@@ -252,18 +253,21 @@ class SpendTest(unittest.TestCase):
         own recorded cause — never stranded, never silently dropped."""
         tid = self._fresh_tenant()
         card = self._card(tid)
-        self._run_row(tid, card, tokens_out=20_000_000)  # $300 > $200
+        at = datetime(2000, 5, 15, tzinfo=timezone.utc)
+        self._run_row(tid, card, tokens_out=20_000_000, created_at=at)  # $300
 
         calls = []
         def spy(step, prompt, on_progress):
             calls.append(step)
             raise AssertionError("the model was called over the ceiling")
 
-        out = P.run_pipeline(
-            self.conn, tenant_id=tid, card_id=card, call=spy,
-            prompts=self._prompts(), input_refs=["report:1"],
-            taxonomy_release="issue-taxonomy/v0",
-            model_for=lambda step: ("claude-haiku-4-5", "20251001"))
+        with patch.object(P, "spend_ceiling_reached",
+                          partial(S.spend_ceiling_reached, now=at)):
+            out = P.run_pipeline(
+                self.conn, tenant_id=tid, card_id=card, call=spy,
+                prompts=self._prompts(), input_refs=["report:1"],
+                taxonomy_release="issue-taxonomy/v0",
+                model_for=lambda step: ("claude-haiku-4-5", "20251001"))
 
         self.assertEqual(calls, [],
                          "OVER THE CEILING THE MODEL MUST NOT BE CALLED")
