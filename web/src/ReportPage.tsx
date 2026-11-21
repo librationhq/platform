@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { SafetyLine } from './SafetyLine'
+import reviewResponseWords from './review_response_words.json'
 
 // The member report surface — §6 step 1's daylight half. Laws carried
 // here: the standing safety line above everything (SafetyLine) · the
@@ -307,8 +308,8 @@ export function ReportPage() {
         </div>
         {contest === 'failed' && (
           <div className="banner banner--pending">
-            <strong>We could not confirm that we received your request for review.</strong>{' '}
-            Please try again.
+            <strong>{reviewResponseWords.unconfirmed}</strong>{' '}
+            {reviewResponseWords.retry}
           </div>
         )}
         {contest && typeof contest === 'object' && (

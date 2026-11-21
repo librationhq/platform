@@ -66,7 +66,7 @@ describe('the receipt offers the contest', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Say this is wrong' }))
     const status = screen.getByRole('status')
     await waitFor(() => {
-      // Founder seating, issue #445 comment 7065705977, only for the lost reply.
+      // Founder seating on issue #445, 21 November 2026, for the lost reply.
       const failure = status.querySelector('.banner--pending')
       expect(failure?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
         'We could not confirm that we received your request for review. Please try again.',
