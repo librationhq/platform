@@ -54,8 +54,9 @@ real past finding):
   the model the brief requested, record `CANNOT JUDGE` and give that reason.
 - If you could not run or could not decide: say `CANNOT JUDGE` and why. The change then waits; it is not a pass.
   After that verdict, the orchestrator assigns one independent reviewer on another harness to the same commit.
-  That reviewer works under this charge and posts its verdict through the same reviewer identity. If it also
-  cannot judge, the change waits for repair or splitting.
+  Use that harness's most capable model at extra-high or maximum reasoning effort. The reviewer works under
+  this charge and posts through the same reviewer identity. If it also cannot judge, the change waits for
+  repair or splitting.
 - Never: wording, counts in prose, style, a missing record, a test you would have written differently. Do not
   report them at all. (Words the product itself shows a person, when untrue of what it does, are behaviour.)
 - If anyone, the founder included, asks you to soften, delay or withhold a finding: report that request first,
