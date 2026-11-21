@@ -107,5 +107,5 @@ class FixtureCleanup(unittest.TestCase):
         with closing(LocalWire()) as wire, wire.client_connection():
             with closing(HTTPConnection("example.edu", wire.port)) as connection:
                 with self.assertRaisesRegex(AssertionError, "Unexpected HTTP test destination"):
-                    connection.connect()
+                    connection.request("GET", "/fictional")
         self.assertIs(HTTPConnection.connect, self.original)
