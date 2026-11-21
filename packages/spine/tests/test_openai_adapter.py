@@ -321,6 +321,7 @@ class OpenAIWire(unittest.TestCase):
 
     def test_registry_call_reads_the_documented_wire(self):
         import os, socket, threading
+        from packages.spine.tests.local_wire import LocalWire
         from packages.spine.understand.router import build_call
 
         HEAD = (b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n"
@@ -329,10 +330,8 @@ class OpenAIWire(unittest.TestCase):
         def chunk(p): return b"%x\r\n%s\r\n" % (len(p), p)
         def frame(o): return chunk(b"data: " + json.dumps(o).encode() + b"\n\n")
 
-        srv = socket.socket()
-        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        srv.bind(("127.0.0.1", 0)); srv.listen(1)
-        port = srv.getsockname()[1]
+        wire = LocalWire()
+        self.addCleanup(wire.close)
 
         def serve():
             # Serve once, then DRAIN BEFORE CLOSING — `test_client.py`'s
@@ -358,7 +357,7 @@ class OpenAIWire(unittest.TestCase):
             # a borrowed number read as this case's own was presumed shown
             # as confirmed, one file over.
             try:
-                c, _ = srv.accept()
+                c = wire.accept()
             except OSError:
                 return
             try:
@@ -404,11 +403,11 @@ class OpenAIWire(unittest.TestCase):
             call = build_call(provider="moonshot", model="kimi-k3",
                               first_progress_seconds=4.0,
                               hard_timeout_seconds=30.0, max_tokens=200,
-                              host="127.0.0.1", port=port, tls=False)
-            got = call("u1", "is this campus-relevant?", lambda: None)
+                              host="127.0.0.1", port=wire.port, tls=False)
+            with wire.client_connection():
+                got = call("u1", "is this campus-relevant?", lambda: None)
         finally:
             os.environ.pop("MOONSHOT_API_KEY", None)
-            srv.close()
         self.assertEqual(got.output, {"ok": True})
         self.assertEqual((got.tokens_in, got.tokens_out), (19, 13))
         self.assertEqual(got.model_served, "kimi-k3")
