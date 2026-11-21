@@ -856,6 +856,54 @@ class Fast(Tmp):
         self.assertEqual(verdict, "ok"); self.assertIn("1 walled path(s) in this change", words)
         self.assertNotIn("sheets", words)
 
+    def test_vendor_keys_fail_the_fast_scan_without_showing_the_value(self):
+        base = self.repo()
+        # Repeated dummy blocks make these fictional. Assemble the shapes only inside the test.
+        openai_short = "a_" * 29 + "T3BlbkFJ" + "B-" * 29
+        openai_long = "a_" * 37 + "T3BlbkFJ" + "B-" * 37
+        anthropic_body = "a_-" * 31 + "AA"
+        cases = {
+            "OpenAI project": "sk-proj-" + openai_long,
+            "OpenAI project (shorter)": "sk-proj-" + openai_short,
+            "OpenAI service account": "sk-svcacct-" + openai_short,
+            "OpenAI service account (alternate prefix)": "sk-service-" + openai_short,
+            "OpenAI admin": "sk-admin-" + openai_short,
+            "Anthropic API": "sk-ant-api03-" + anthropic_body,
+            "Anthropic admin": "sk-ant-admin01-" + anthropic_body,
+            "Claude Code setup token": "sk-ant-oat01-" + anthropic_body,
+        }
+        for kind, key in cases.items():
+            with self.subTest(kind=kind):
+                put(self.dir, "kept.md", f"plain text\nkey = {key!r}\n")
+                verdict, words = fast.check_scan(self.dir, (base, [("M", "kept.md")], [f"token: {key}"]))
+                self.assertFalse(key in words, "the finding exposed the matched value")
+                self.assertEqual((verdict, words), ("FAIL", "key shape at kept.md:2; key shape at commit message 1:1"))
+
+    def test_vendor_names_and_placeholders_pass_the_fast_scan(self):
+        base = self.repo()
+        text = ("OpenAI project keys begin with sk-proj-.\n"
+                "Use sk-svcacct-example or sk-service-example for documentation.\n"
+                "Anthropic: sk-ant-api03-, sk-ant-admin01-, sk-ant-oat01-example.\n"
+                "Set OPENAI_API_KEY, ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN.\n"
+                "An example without key structure: sk-proj-" + "ab_-" * 39 + "\n")
+        put(self.dir, "kept.md", text)
+        self.assertEqual(fast.check_scan(self.dir, (base, [("M", "kept.md")], [])),
+                         ("ok", "1 changed paths, 0 messages: clean"))
+
+    def test_a_key_shape_in_a_path_is_redacted_from_every_finding(self):
+        base = self.repo()
+        name = f"{KEY}.txt"
+        put(self.dir, name, KEY)
+        for path, expected in (
+            (name, "key shape at the name of '[redacted].txt':1; key shape at [redacted].txt:1"),
+            (f"Road/{name}", ("key shape at the name of 'Road/[redacted].txt':1; "
+                              "a wall path the code-owner file cannot see (letter case): 'Road/[redacted].txt'")),
+        ):
+            with self.subTest(expected=expected):
+                verdict, words = fast.check_scan(self.dir, (base, [("A", path)], []))
+                self.assertFalse(KEY in words, "the finding exposed the matched value")
+                self.assertEqual((verdict, words), ("FAIL", expected))
+
     def test_a_letter_case_twin_of_a_walled_path_fails_the_scan_and_is_not_named(self):
         """The map walls it in any letter case; GitHub reads the code-owner file in exact case and asks nobody."""
         base = self.repo()
