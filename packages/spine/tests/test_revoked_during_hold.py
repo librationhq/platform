@@ -12,7 +12,7 @@ competitor to the hedge that this is audience resolution, not consent,
 is the module's own words: *"a revocation that only bound future
 assessments would be a lie to the person who performed it"*
 (`run_send`) and *"A REVOKED DECLARATION DOES NOT NOTIFY"*
-(`criteria/people.py`, E10.6) — the same promise one word over.
+(`criteria/people.py` and migration 0054) — the same promise one word over.
 
 The cure is the mint's own derivation extracted (`send.py::
 _signed_audience`) and asked again at the drive, whose answer rides the

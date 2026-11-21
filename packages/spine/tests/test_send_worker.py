@@ -525,7 +525,7 @@ class SendWorker(unittest.TestCase):
 
     def test_a_REVOKED_declaration_is_WITHHELD_and_recorded(self):
         """F7 (the re-door's new P1): a member who REVOKED their own
-        declaration (E10.6 — their act, which `0054` makes un-undoable)
+        declaration (their act, which `0054` makes un-undoable)
         must NOT be messaged, even though the approver signed a snapshot
         that included them. `criteria/people.py` states the law in bold —
         *a revoked declaration does not notify* — and a revocation that
