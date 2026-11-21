@@ -212,7 +212,7 @@ from typing import Annotated, Literal
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 from packages.spine import ride_back
 from packages.spine.appeal import answer_appeal, open_appeals
@@ -2770,7 +2770,7 @@ class ConfessIn(BaseModel):
     """
     model_config = ConfigDict(extra="forbid")
     correction_event_id: uuid.UUID
-    expiry: datetime
+    expiry: AwareDatetime
 
 
 @router.post("/cards/{card_id}/confessions")
@@ -2790,20 +2790,15 @@ def console_authorize_confession(
     suppressed person's obligation opens a restore-reach task for a named
     human to carry by hand.
 
-    **THE HUMAN WHO POSTS THIS IS NOT NECESSARILY THE HUMAN WHO SIGNS IT, AND
-    THE ASYMMETRY IS THE RULED LAW RATHER THAN A HOLE I LEFT.** The approver
-    is the correction's actor, off the chain. This seat chooses the EXPIRY —
-    §5.6's third triad leg — and nothing else. Whether one operator may seat
-    the clock on a colleague's confession is a question canon does not answer
-    and this route does not decide: it is **flagged §11-A39** rather than
-    settled by a rule I invented. What is NOT in doubt is the one that matters: no
-    caller, witnessed or not, can put a name on a confession.
+    The approver is the human recorded in the sealed correction. Under C3-3
+    any witnessed seat may choose the expiry, including the approver. The
+    approval records the posting seat and selected window. The response reads
+    both names from the approval record.
 
     The refusals, each its own honest answer:
       * no session → 401 (the guard, before this body runs);
       * a body naming an approver or a reason → 422 (`extra="forbid"`);
-      * an expiry that is not in the future → 422 (an apology that is over
-        before it is sent);
+      * an expiry without a timezone or already past → 422;
       * a correction id that is not a FOLDED `correction.issued` on this card
         in this campus → 404, FLAT (`_FLAT_MISS_CORRECTION`), asked of the
         database HERE for the reason `console_approve_notice` documents: the
@@ -2846,22 +2841,32 @@ def console_authorize_confession(
             notice_id = authorize_confession_send(
                 conn, tenant_id=tenant_id, card_id=str(card_id),
                 correction_event_id=str(body.correction_event_id),
-                expiry=body.expiry)
+                expiry=body.expiry,
+                authorizer={"operator_id": operator.operator_id,
+                            "handle": operator.handle})
         except ValueError as e:
             raise HTTPException(status_code=409, detail=str(e)) from None
         with conn.cursor() as cur:
-            # WHO IT FLIES UNDER, read from the record rather than assumed.
-            # The seat that posted this must not be able to read its own
-            # handle back and believe it signed the apology.
+            # Staging keeps the original payload after the worker folds it.
             cur.execute(
-                "SELECT a.approver_ref FROM spine.notices n "
+                "SELECT a.approver_ref, s.payload->'authorized_by'->>'handle' "
+                "FROM spine.notices n "
                 "JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
                 "  AND a.approval_id = n.approval_id "
+                "JOIN spine.event_staging s ON s.tenant_id = n.tenant_id "
+                "  AND s.card_id = n.card_id AND s.literal = 'notice.approved' "
+                "  AND s.payload->>'notice_id' = n.notice_id::text "
+                "  AND s.payload->>'approval_id' = a.approval_id::text "
                 "WHERE n.tenant_id = %s AND n.notice_id = %s",
                 (tenant_id, notice_id))
-            approved_by = cur.fetchone()[0]
+            recorded = cur.fetchone()
+            if recorded is None or recorded[1] is None:
+                raise RuntimeError(
+                    f"confession {notice_id!r} was approved with no recorded "
+                    f"authorizer in its notice.approved")
+            approved_by, authorized_by = recorded
     return {"notice_id": notice_id, "state": "approved",
-            "approved_by": approved_by, "authorized_by": operator.handle}
+            "approved_by": approved_by, "authorized_by": authorized_by}
 
 
 class ReopenIn(BaseModel):

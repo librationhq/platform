@@ -45,6 +45,8 @@ from packages.spine.tests import db_util  # noqa: E402
 T1 = db_util.TENANT
 RELEASE = "cascade-wire-graph/v1"
 NOW = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
+_NA1_AUTHORIZER = {"operator_id": "00000000-0000-4000-8000-0000000000a1",
+                   "handle": "ops-lead"}
 TZ = "America/Los_Angeles"
 
 
@@ -303,7 +305,8 @@ class CascadeWire(unittest.TestCase):
         cnotice = compose_and_approve_confession(
             self.conn, tenant_id=T1, card_id=card, confession_snapshot_id=conf,
             approver_ref="dean-rivera",
-            reason="we sent Wire Hall the wrong exit; telling them now")
+            reason="we sent Wire Hall the wrong exit; telling them now",
+            authorizer=_NA1_AUTHORIZER, expiry=NOW + timedelta(days=2))
         with self.conn.cursor() as cur:
             cur.execute("UPDATE spine.notices SET urgency = 'routine', "
                         "safety_adjacent = false WHERE notice_id = %s",
