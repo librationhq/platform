@@ -855,6 +855,22 @@ class DependencyLocks(Tmp):
         self.assertIn("npm advisories: 0 matches", message)
         self.assertIn("image advisories: unknown", message)
 
+    def test_pypi_advisories_distinguish_available_and_missing_results(self):
+        from unittest.mock import patch
+        def read(request, timeout):
+            self.assertEqual(timeout, 8)
+            if request.full_url == "https://pypi.org/pypi/example/1.0/json":
+                return io.StringIO(json.dumps({"vulnerabilities": [
+                    {"id": "PYSEC-2026-1000"}, {"id": "PYSEC-2026-1001", "withdrawn": "2026-11-20"}
+                ]}))
+            self.assertEqual(request.full_url, "https://pypi.org/pypi/other/2.0/json")
+            raise OSError("fictional offline response")
+        with patch.object(self.dependencies, "urlopen", side_effect=read):
+            report = self.dependencies.python_advisories({("example", "1.0"), ("other", "2.0")})
+        self.assertIn("unknown for 1 of 2 locked versions", report)
+        self.assertIn("Available PyPI matches: 1 (PYSEC-2026-1000)", report)
+        self.assertNotIn("PYSEC-2026-1001", report)
+
 
 class Fast(Tmp):
     def repo(self):

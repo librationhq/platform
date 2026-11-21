@@ -1,10 +1,11 @@
 """Check package locks and report advisory matches without blocking on the watch."""
+from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPException
 import json
 from pathlib import Path
 import re
 import subprocess
-from urllib.parse import urlencode
+from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 
@@ -13,7 +14,7 @@ OPTIONS = {"--require-hashes", "--only-binary=:all:"}
 PIN = re.compile(r"([A-Za-z0-9_.-]+)(?:\[[A-Za-z0-9_,.-]+\])?==([0-9][A-Za-z0-9_.!+-]*)")
 HASH = re.compile(r"--hash=sha256:[0-9a-f]{64}")
 IMAGE = re.compile(r"[^@\s]+@sha256:[0-9a-f]{64}")
-ADVISORY_ID = re.compile(r"GHSA-(?:[a-z0-9]{4}-){2}[a-z0-9]{4}")
+ADVISORY_ID = re.compile(r"[A-Za-z0-9-]+")
 
 
 def locked_packages(path):
@@ -53,25 +54,33 @@ def check_locks(tree):
     return "ok", "both Python locks require wheel hashes and the Dockerfile base images carry digests"
 
 
-def python_advisories(packages):
-    query = urlencode({"ecosystem": "pip", "affects": ",".join(f"{name}@{version}" for name, version in sorted(packages)),
-                       "per_page": 100})
-    request = Request("https://api.github.com/advisories?" + query,
-                      headers={"User-Agent": "Libration-road", "Accept": "application/vnd.github+json"})
+def _version_advisories(package):
+    name, version = package
+    url = f"https://pypi.org/pypi/{quote(name, safe='')}/{quote(version, safe='')}/json"
+    request = Request(url, headers={"User-Agent": "Libration-road", "Accept": "application/json"})
     try:
         with urlopen(request, timeout=8) as response:
-            advisories = json.load(response)
-            more = 'rel="next"' in response.headers.get("Link", "")
-        if not isinstance(advisories, list):
-            return "Python advisories: unknown"
-        identifiers = [item.get("ghsa_id") if isinstance(item, dict) else None for item in advisories]
+            advisories = json.load(response)["vulnerabilities"]
+        if not isinstance(advisories, list) or any(not isinstance(item, dict) for item in advisories):
+            return None
+        identifiers = [item.get("id") for item in advisories if not item.get("withdrawn")]
         if any(not isinstance(item, str) or not ADVISORY_ID.fullmatch(item) for item in identifiers):
-            return "Python advisories: unknown (incomplete advisory response)"
-        suffix = " in the first page" if more else ""
-        names = f" ({', '.join(sorted(set(identifiers)))})" if identifiers else ""
-        return f"Python advisories: {len(advisories)} matches{suffix} for {len(packages)} locked versions{names}"
-    except (OSError, ValueError, HTTPException):
-        return "Python advisories: unknown (advisory API unavailable)"
+            return None
+        return set(identifiers)
+    except (OSError, ValueError, KeyError, TypeError, HTTPException):
+        return None
+
+
+def python_advisories(packages):
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        responses = list(pool.map(_version_advisories, sorted(packages)))
+    identifiers = sorted({identifier for response in responses if response is not None for identifier in response})
+    missing = sum(response is None for response in responses)
+    names = f" ({', '.join(identifiers)})" if identifiers else ""
+    if missing:
+        return (f"Python advisories: unknown for {missing} of {len(packages)} locked versions. "
+                f"Available PyPI matches: {len(identifiers)}{names}")
+    return f"Python advisories: {len(identifiers)} matches for {len(packages)} locked versions{names}"
 
 
 def node_advisories(tree):
