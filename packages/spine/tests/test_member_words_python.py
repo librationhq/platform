@@ -219,6 +219,13 @@ class MemberWordsPython(unittest.TestCase):
                     if banner:
                         expected.insert(0, words[banner].format(**values))
                     self.assertEqual(text, expected)
+                    raw_keys = ["owner", "unpublished", "counted" if counted else "not_counted",
+                                "device", "notice_safety"]
+                    if banner in ("state_banner", "clock_banner"):
+                        raw_keys.append(banner)
+                    raw_values = {**values, "esc(expiry)": expiry, "esc(owner_ref)": OWNER}
+                    for key in raw_keys:
+                        self.assertIn(WORDS["app_html"][key].format_map(raw_values), response.text, key)
 
     def test_flat_notice_refusals_and_generic_validation_through_http(self):
         words = WORDS["app"]
@@ -250,8 +257,12 @@ class MemberWordsPython(unittest.TestCase):
                 self.assertEqual((response.status_code, response.json()),
                                  (404, {"detail": words["EMAIL_STOP_REFUSED"]}))
             with patch.object(api, "_email_stop"):
-                confirmation = Visible(client.get(path).text)
-                result = Visible(client.post(path).text)
+                confirmation_html = client.get(path).text
+                result_html = client.post(path).text
+        confirmation, result = Visible(confirmation_html), Visible(result_html)
+        self.assertIn(WORDS["app_html"]["stop_button"], confirmation_html)
+        for markup in (confirmation_html, result_html):
+            self.assertIn(WORDS["app_html"]["stop_safety"], markup)
         self.assertEqual(confirmation["h1"], [words["stop_title"]])
         self.assertEqual(confirmation["button"], [words["stop_button"]])
         self.assertEqual(confirmation["p"], [words[k] for k in ("stop_about", "stop_get", "stop_safety")])

@@ -131,5 +131,17 @@
     "unpinned": " (HEAD NOT PINNED — a deleted trailing card is undetectable; pass --head SEQ:ROWHASH_HEX to close it)",
     "scoped": "GREEN (SCOPED): as of tenant checkpoint {name} (tenant chain seq {a}..{b} at {when}): {len(verified)} anchored card(s); all {len(events)} carried events covered and verified against your CA bundle(s), each gap placed by an audit path into that checkpoint; the events it omits are committed by its signed root, never shown, so this proves neither their contents nor that the signed tree is the whole chain{head_note}",
     "green": "GREEN: {len(verified)} anchored card(s); all {len(events)} events covered and verified against your CA bundle(s){head_note}"
+  },
+  "app_html": {
+    "state_banner": "<p><strong>{over_by_state}</strong> It is shown so the record of what you were told does not vanish.</p>",
+    "clock_banner": "<p><strong>This notice has expired</strong> — it expired on {esc(expiry)}. It is shown so the record of what you were told does not vanish.</p>",
+    "owner": "<p>Owner: {esc(owner_ref)}.</p>",
+    "unpublished": "<p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p>",
+    "counted": "<p>Opening this page was counted as a page fetch on this notice's delivery record. A fetch is not a claim that anyone read it.",
+    "not_counted": "<p>Opening this page was not added to this notice's delivery record.",
+    "device": "Nothing about your device or location is added to that record.</p>",
+    "notice_safety": "<p>If this is an emergency, call 911.</p>",
+    "stop_safety": "<p>If this is an emergency, call 911.</p>",
+    "stop_button": "<form method=post><button type=submit>Stop routine email</button></form>"
   }
 }
