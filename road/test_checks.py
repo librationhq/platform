@@ -2,12 +2,13 @@
 """road/test_checks.py: tests of road/check-fast, road/suite.py, road/scan.py, road/codeowners.py,
 road/attack_status.py, road/decide.py, road/clone-for-agents, and of the two workflow files as text. No network;
 small git repositories and small trees in a temporary folder.     python3 road/test_checks.py"""
-import contextlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
+import contextlib, csv, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import attack_status, codeowners, decide, scan, suite, tier  # noqa: E402
+import attack_status, codeowners, decide, scan, suite, tier, weekly  # noqa: E402
 
 _loader = importlib.machinery.SourceFileLoader("check_fast", os.path.join(HERE, "check-fast"))
 fast = importlib.util.module_from_spec(importlib.util.spec_from_loader("check_fast", _loader))
@@ -1303,8 +1304,94 @@ class Workflows(Tmp):
 
 
 
-class Weekly(unittest.TestCase):
-    """road/weekly.py is the kit's reviewed file, byte for byte; here only that it still passes its own self-test."""
+class Weekly(Tmp):
+    """Drive the weekly report on fictional GitHub responses and saved readings."""
+
+    def files(self, statuses, cursor=None):
+        return {"nodes": [{"changeType": status} for status in statuses],
+                "pageInfo": {"hasNextPage": cursor is not None, "endCursor": cursor}}
+
+    def pr(self, number, additions, deletions, statuses, *, cursor=None, changed_files=None):
+        return {"number": number, "title": f"Change {number}", "bodyText": "",
+                "createdAt": "2026-01-05T00:00:00Z", "mergedAt": "2026-01-06T00:00:00Z",
+                "updatedAt": "2026-01-06T00:00:00Z", "headRefName": f"change-{number}",
+                "headRefOid": f"{number:040x}", "mergeCommit": None,
+                "commits": {"totalCount": 0, "nodes": []}, "reviews": {"nodes": []},
+                "additions": additions, "deletions": deletions,
+                "changedFiles": len(statuses) if changed_files is None else changed_files,
+                "files": self.files(statuses, cursor)}
+
+    def github(self, prs, *, next_prs=None, next_files=None):
+        def read(args, what):
+            if args[0].startswith("repos/example/work/actions/runs?"):
+                return {"total_count": 0, "workflow_runs": []}
+            self.assertEqual(args[:2], ["graphql", "-f"])
+            query = args[2]
+            if "pullRequests(first:50" in query:
+                nodes = next_prs if 'after:"pr-page"' in query else prs
+                cursor = "pr-page" if next_prs is not None and nodes is prs else None
+                data = {"pullRequests": {"nodes": nodes, "pageInfo": {
+                    "hasNextPage": cursor is not None, "endCursor": cursor}}}
+            elif 'pullRequest(number:1)' in query and 'after:"file-page"' in query:
+                data = {"pullRequest": {"files": next_files}}
+            elif "fragment C on Commit" in query:
+                data = {}
+            else:
+                self.fail(f"unexpected GitHub request: {what}")
+            return {"data": {"repository": data}}
+
+        return read
+
+    def report(self, *args):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(weekly.main(["--end", "2026-01-12", "--out", self.dir, *args]), 0)
+        with open(os.path.join(self.dir, "weekly-2026-01-05.tsv"), encoding="utf-8") as fh:
+            rows = list(csv.DictReader(fh, delimiter="\t"))
+        return output.getvalue(), rows
+
+    def test_change_counts_for_two_prs_across_pr_and_file_pages(self):
+        first_file_page = ["ADDED", "DELETED", "RENAMED", "COPIED"] + ["MODIFIED"] * 96
+        prs = [self.pr(1, 107, 52, first_file_page, cursor="file-page", changed_files=102)]
+        next_prs = [self.pr(2, 9, 1, ["DELETED", "DELETED", "CHANGED"])]
+        next_files = self.files(["ADDED", "DELETED"])
+        with mock.patch.multiple(weekly, REPO="example/work", gh=self.github(
+                prs, next_prs=next_prs, next_files=next_files)):
+            page, rows = self.report()
+
+        fields = ("number", "lines_added", "lines_removed", "files_added", "files_removed")
+        self.assertEqual([tuple(row.get(field) for field in fields) for row in rows],
+                         [("1", "107", "52", "2", "2"), ("2", "9", "1", "0", "2")])
+        self.assertRegex(page, r"(?m)^lines added / removed +116 / 53$")
+        self.assertRegex(page, r"(?m)^files added / removed +2 / 4$")
+        landing = next(line.split() for line in page.splitlines() if line.startswith("  #2 "))
+        self.assertEqual(landing, ["#2", "24.0", "0", "0", "0", "9", "1", "0", "2", "-"])
+        self.assertEqual(page.count("(limit "), 6)
+
+    def test_full_table_keeps_thirteenth_landing_and_page_points_to_it(self):
+        prs = [self.pr(n, n, 0, ["ADDED"]) for n in range(1, 14)]
+        with mock.patch.multiple(weekly, REPO="example/work", gh=self.github(prs)):
+            page, rows = self.report()
+        self.assertRegex(page, r"(?m)^lines added / removed +91 / 0$")
+        self.assertRegex(page, r"(?m)^files added / removed +13 / 0$")
+        self.assertNotRegex(page, r"(?m)^  #13\s")
+        self.assertIn("--out DIR writes all 13 landings to weekly-2026-01-05.tsv", page)
+        self.assertLess(len(page.splitlines()), 60)
+        self.assertEqual([(row["number"], row.get("lines_added")) for row in rows],
+                         [(str(n), str(n)) for n in range(1, 14)])
+
+    def test_saved_reading_without_change_counts_still_reports_with_unknown_totals(self):
+        capture = os.path.join(self.dir, "reading.json")
+        prs = [self.pr(1, 0, 0, [])]
+        with mock.patch.multiple(weekly, REPO="example/work", gh=self.github(prs)):
+            data = weekly.fetch(weekly.T("2026-01-05T00:00:00Z"), weekly.T("2026-01-12T00:00:00Z"))
+        for field in ("lines_added", "lines_removed", "files_added", "files_removed"):
+            data["prs"][0].pop(field, None)
+        put(self.dir, "reading.json", json.dumps(data))
+        with mock.patch.object(weekly, "gh", side_effect=AssertionError("saved readings make no call")):
+            page, _ = self.report("--from", capture)
+        self.assertRegex(page, r"(?m)^lines added / removed +n/a / n/a$")
+        self.assertRegex(page, r"(?m)^files added / removed +n/a / n/a$")
 
     def test_the_weekly_pages_own_self_test_passes_and_makes_no_call(self):
         done = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "weekly.py"), "--self-test"],
