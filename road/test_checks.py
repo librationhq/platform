@@ -845,31 +845,136 @@ class DependencyLocks(Tmp):
                 self.assertEqual(verdict, "FAIL")
                 self.assertIn("digest", message)
 
-    def test_advisory_outcomes_are_reported_as_watch_notes(self):
-        from unittest.mock import patch
-        with (patch.object(self.dependencies, "python_advisories", return_value="Python advisories: 1 match"),
-              patch.object(self.dependencies, "node_advisories", return_value="npm advisories: 0 matches")):
-            verdict, message = self.dependencies.watch(self.dir)
-        self.assertEqual(verdict, "note")
-        self.assertIn("Python advisories: 1 match", message)
-        self.assertIn("npm advisories: 0 matches", message)
-        self.assertIn("image advisories: unknown", message)
+    def advisory_fixture(self, version):
+        put(self.dir, "road/requirements.txt", self.options + self.pin.replace("1.0", version))
+        resolved = "https://registry.npmjs.org/fictional-web-library/-/fictional-web-library-"
+        packages = {"": {"name": "fictional-web"},
+                    "node_modules/fictional-web-library": {"version": version,
+                                                          "resolved": resolved + version + ".tgz"},
+                    "node_modules/fixture/node_modules/fictional-web-library": {
+                        "version": "5.0.0", "resolved": resolved + "5.0.0.tgz"}}
+        lock = json.dumps({"lockfileVersion": 3, "packages": packages})
+        put(self.dir, "web/package.json", '{"name":"fictional-web","private":true}')
+        put(self.dir, "web/package-lock.json", lock)
+        for path in ("db/apply_harness.py", "packages/spine/tests/db_util.py"):
+            put(self.dir, path, 'IMAGE = "fictional/service:testing"\n')
+        return lock
 
-    def test_pypi_advisories_distinguish_available_and_missing_results(self):
+    def test_changed_locks_report_affected_exact_versions_without_blocking(self):
         from unittest.mock import patch
-        def read(request, timeout):
-            self.assertEqual(timeout, 8)
-            if request.full_url == "https://pypi.org/pypi/example/1.0/json":
-                return io.StringIO(json.dumps({"vulnerabilities": [
-                    {"id": "PYSEC-2026-1000"}, {"id": "PYSEC-2026-1001", "withdrawn": "2026-11-20"}
-                ]}))
-            self.assertEqual(request.full_url, "https://pypi.org/pypi/other/2.0/json")
-            raise OSError("fictional offline response")
-        with patch.object(self.dependencies, "urlopen", side_effect=read):
-            report = self.dependencies.python_advisories({("example", "1.0"), ("other", "2.0")})
-        self.assertIn("unknown for 1 of 2 locked versions", report)
-        self.assertIn("Available PyPI matches: 1 (PYSEC-2026-1000)", report)
-        self.assertNotIn("PYSEC-2026-1001", report)
+        from pathlib import Path
+
+        def pypi(request, timeout):
+            version = request.full_url.split("/")[-2]
+            advisories = ([{"id": "PYSEC-2026-1000"},
+                           {"id": "PYSEC-2026-1001", "withdrawn": "2026-11-20"}]
+                          if version == "2.0.0" else [])
+            return io.StringIO(json.dumps({"info": {"name": "example", "version": version},
+                                           "vulnerabilities": advisories}))
+
+        def audit(command, **kwargs):
+            self.assertIn("--ignore-scripts", command)
+            self.assertIn("--package-lock-only", command)
+            self.assertIn("--registry=https://registry.npmjs.org", command)
+            sandbox = Path(kwargs["cwd"])
+            self.assertNotEqual(sandbox, Path(self.dir) / "web")
+            direct = json.loads((sandbox / "package-lock.json").read_text())["packages"]
+            bad = direct["node_modules/fictional-web-library"]["version"] == "2.0.0"
+            vuln = {"fictional-web-library": {"name": "fictional-web-library",
+                    "via": [{"source": 12345, "dependency": "fictional-web-library"}],
+                    "nodes": ["node_modules/fictional-web-library"]}} if bad else {}
+            report = {"metadata": {"vulnerabilities": {"total": len(vuln)}, "dependencies": {"total": 2}},
+                      "vulnerabilities": vuln}
+            return subprocess.CompletedProcess(command, int(bad), json.dumps(report).encode(), b"")
+
+        with (patch.object(self.dependencies, "urlopen", side_effect=pypi),
+              patch.object(self.dependencies.subprocess, "run", side_effect=audit)):
+            original = self.advisory_fixture("2.0.0")
+            verdict, report = self.dependencies.watch(self.dir)
+            self.assertEqual(verdict, "note")
+            self.assertIn("WARN PyPI example==2.0.0", report)
+            self.assertIn("road/requirements.txt", report)
+            self.assertIn("PYSEC-2026-1000", report)
+            self.assertNotIn("PYSEC-2026-1001", report)
+            self.assertIn("WARN npm registry fictional-web-library==2.0.0", report)
+            self.assertIn("12345", report)
+            self.assertNotIn("fictional-web-library==5.0", report)
+            self.assertIn("UNKNOWN OCI", report)
+            self.assertIn("fictional/service:testing", report)
+            self.assertIn("missing immutable digest", report)
+            self.assertEqual((Path(self.dir) / "web/package-lock.json").read_text(), original)
+            self.advisory_fixture("3.0.0")
+            verdict, report = self.dependencies.watch(self.dir)
+            self.assertEqual(verdict, "note")
+            self.assertIn("PyPI: 0 advisory matches across 2 checked locked versions", report)
+            self.assertIn("npm registry: 0 affected packages reported", report)
+            self.assertNotIn("WARN", report)
+            self.assertIn("UNKNOWN OCI", report)
+
+    def test_unavailable_sources_or_inconsistent_audit_cannot_report_clean(self):
+        from unittest.mock import patch
+
+        def pypi(request, timeout):
+            version = request.full_url.split("/")[-2]
+            if version != "1.0":
+                return io.StringIO(json.dumps({"info": {"name": "wrong", "version": version},
+                                               "vulnerabilities": []}))
+            return io.StringIO(json.dumps({"info": {"name": "example", "version": version},
+                                           "vulnerabilities": [{"id": "PYSEC-2026-1000"}]}))
+
+        self.advisory_fixture("2.0.0")
+        clean_looking_error = json.dumps({
+            "metadata": {"vulnerabilities": {"total": 0}},
+            "vulnerabilities": {},
+            "error": {"code": "unavailable"},
+        }).encode()
+        with (patch.object(self.dependencies, "urlopen", side_effect=pypi),
+              patch.object(self.dependencies.subprocess, "run", return_value=subprocess.CompletedProcess(
+                  [], 1, clean_looking_error, b"unavailable"))):
+            verdict, report = self.dependencies.watch(self.dir)
+        self.assertEqual(verdict, "note")
+        self.assertIn("UNKNOWN PyPI example==2.0.0", report)
+        self.assertIn("WARN PyPI example==1.0", report)
+        self.assertIn("UNKNOWN npm registry", report)
+        self.assertNotIn("npm registry: 0 affected packages reported", report)
+
+    def test_npm_report_for_an_unmatched_package_node_is_unknown(self):
+        from unittest.mock import patch
+
+        self.advisory_fixture("2.0.0")
+        data = {"metadata": {"vulnerabilities": {"total": 1}, "dependencies": {"total": 2}},
+                "vulnerabilities": {
+            "fictional-web-library": {"name": "fictional-web-library",
+                "via": [{"source": 12345, "dependency": "fictional-web-library"}],
+                "nodes": ["node_modules/another-package"]}}}
+        with patch.object(self.dependencies.subprocess, "run", return_value=subprocess.CompletedProcess(
+                [], 1, json.dumps(data).encode(), b"")):
+            report = "\n".join(self.dependencies.node_advisories(self.dir))
+        self.assertIn("UNKNOWN npm registry", report)
+        self.assertNotIn("WARN npm registry fictional-web-library", report)
+
+    def test_npm_zero_count_requires_coverage_of_every_locked_node(self):
+        from unittest.mock import patch
+
+        self.advisory_fixture("2.0.0")
+        partial = json.dumps({"metadata": {"vulnerabilities": {"total": 0},
+                                            "dependencies": {"total": 1}},
+                              "vulnerabilities": {}}).encode()
+        with patch.object(self.dependencies.subprocess, "run", return_value=subprocess.CompletedProcess(
+                [], 0, partial, b"")):
+            report = "\n".join(self.dependencies.node_advisories(self.dir))
+        self.assertIn("UNKNOWN npm registry", report)
+        self.assertNotIn("0 affected packages reported", report)
+
+    def test_npm_does_not_audit_a_lock_resolved_outside_the_public_registry(self):
+        from unittest.mock import patch
+
+        lock = self.advisory_fixture("2.0.0")
+        put(self.dir, "web/package-lock.json", lock.replace("registry.npmjs.org", "example.edu"))
+        with patch.object(self.dependencies.subprocess, "run") as audit:
+            report = "\n".join(self.dependencies.node_advisories(self.dir))
+        audit.assert_not_called()
+        self.assertIn("UNKNOWN npm registry", report)
 
 
 class Fast(Tmp):
