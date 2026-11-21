@@ -1,11 +1,13 @@
 """Exact words in the founder's marked records, issue #444.
 
 The fixture holds only the words under review. Selectors use a stable row,
-section, or label so surrounding prose and Markdown line wrapping can move.
+section, or label so surrounding prose can move. Some rows keep their
+Markdown marks, as specified in the founder's published digest table.
 """
 import json
 import re
 import unittest
+import unicodedata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -47,9 +49,7 @@ def words_at(text, row):
         return "".join(
             token[1:-1].replace("''", "'") for token in re.findall(SQL_STRING, words)
         )
-    if row.get("strip_bold"):
-        words = words.replace("**", "")
-    return re.sub(r"[ \t]*\n(?:[ \t]*>[ \t]*)?[ \t]*", " ", words).strip()
+    return " ".join(unicodedata.normalize("NFC", words).split())
 
 
 class RatifiedMemberWordsRecords(unittest.TestCase):
