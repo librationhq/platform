@@ -298,8 +298,7 @@ export function ReportPage() {
               <strong>Received, and waiting in line.</strong> Campus is
               getting an unusual number of reports right now, so yours is
               queued rather than opened yet — it is saved, it is not lost,
-              and it will be picked up. It does not have a reference
-              number until then.{' '}
+              and it will be picked up.{' '}
               <strong>If this is urgent, do not wait for us.</strong> Call
               Campus Facilities <strong><a href="tel:555-0100">555-0100 (demo)</a></strong>, or <a href="tel:911">911</a> if
               anyone is in danger.
@@ -485,7 +484,6 @@ function Deflection({
               </button>
             </>
           )}
-          {confirmationState !== 'pending' && <small>DRAFT — not seated</small>}
         </div>
       )}
       <p className="dim">

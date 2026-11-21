@@ -172,7 +172,13 @@ describe('the rendered emergency guidance confirmation', () => {
     const seal = vi.fn().mockImplementationOnce(failure)
       .mockImplementationOnce(() => new Promise<Response>((resolve) => { resolveRetry = resolve }))
     const view = await send(seal)
-    await screen.findByText(unconfirmed, { exact: false })
+    const unconfirmedMessage = await screen.findByText(unconfirmed, { exact: false })
+    expect(unconfirmedMessage.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'We could not confirm that this guidance was recorded. Do not wait for confirmation — call the numbers above.',
+    )
+    const guidanceStatus = unconfirmedMessage.closest('[role="status"]')!
+    expect(guidanceStatus.textContent).not.toContain('DRAFT — not seated')
+    expect(guidanceStatus.querySelector('button')?.textContent).toBe(retryName)
     expect(screen.getByRole('main').textContent).toContain('Call 911')
     expect(screen.getByRole('main').textContent).toContain('555-0199')
     expect(screen.queryByText('This guidance was recorded.')).toBeNull()
@@ -182,7 +188,8 @@ describe('the rendered emergency guidance confirmation', () => {
     expect((screen.getByRole('button', { name: retryName }) as HTMLButtonElement).disabled).toBe(true)
     expect(view.seals()).toHaveLength(2)
     await act(async () => { resolveRetry(json({ sealed: true, already_sealed: true })) })
-    await screen.findByText('This guidance was recorded.')
+    const confirmed = await screen.findByText('This guidance was recorded.')
+    expect(confirmed.closest('[role="status"]')?.textContent).toBe('This guidance was recorded.')
     expect(screen.queryByText(unconfirmed, { exact: false })).toBeNull()
     expect(screen.queryByRole('button', { name: retryName })).toBeNull()
     view.renderAgain()
@@ -368,7 +375,7 @@ describe('the rendered emergency guidance confirmation', () => {
       expect(first?.aborted).toBe(true)
       expect(retryButton().disabled).toBe(false)
       expect(screen.getByText(unconfirmed, { exact: false }).closest('[role="status"]')
-        ?.textContent).toContain('DRAFT — not seated')
+        ?.textContent).not.toContain('DRAFT — not seated')
       expect(screen.queryByText(recorded)).toBeNull()
       expect(screen.getByRole('main').textContent).not.toContain(recordStep)
       realTimeouts()
