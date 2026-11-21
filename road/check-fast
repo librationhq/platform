@@ -13,6 +13,7 @@ One line per check with its seconds; exit 0 when none failed, else 1.
   tier            what the change needs, by road/tier.py: printed, never failing
   scan            the change's paths and contents for key shapes (road/scan.py), and for wall paths the
                   code-owner file cannot see; the founder's own paths, by the map, are counted and not opened
+  expected failures  the deferred test marks whose declared paths or marks changed
   road tests      road/test_road.py and road/test_checks.py of the tree
   card, pins      the Card's hash and the pins, as the oracle (evals/run_evals.py) runs them
   pii-lint        the oracle's row of that name, less its modules that need a database
@@ -29,7 +30,7 @@ import argparse, concurrent.futures, json, os, shlex, subprocess, sys, tempfile,
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import codeowners, scan, suite  # noqa: E402
+import codeowners, expected_failures, scan, suite  # noqa: E402
 from codeowners import tier  # noqa: E402
 
 CAPS = {"AGENTS.md": 80, "CLAUDE.md": 80, "3_Engineering.md": 300, "REVIEW.md": 120}
@@ -149,6 +150,38 @@ def check_scan(tree, found):
     return "ok", f"{len(changes)} changed paths, {len(messages)} messages: clean" + note
 
 
+def check_expected_failures(tree, found, history=None):
+    if isinstance(found, Exception):
+        return "FAIL", str(found)
+    start, changes, _messages = found
+    changed = {path for _status, path in changes}
+    path_map = tier.load_map()
+
+    def public_test(path):
+        return expected_failures.is_test_source(path) and tier.classify(path, path_map)[0] != "WALL-FOUNDER"
+
+    now, before = {}, {}
+    for module in suite.discover(tree):
+        path = f"{suite.TESTS}/{module}.py"
+        source = os.path.join(tree, path)
+        if public_test(path) and not os.path.islink(source):
+            with open(source, encoding="utf-8") as fh:
+                now.update(expected_failures.read_marks(fh.read(), path))
+    for status, path in changes:
+        if status != "A" and public_test(path):
+            old = on_main(history or tree, start, path)
+            if old is None:
+                raise RuntimeError(f"cannot read the base test source: {path}")
+            before.update(expected_failures.read_marks(old.decode("utf-8"), path))
+
+    affected = {name for name, mark in (before | now).items() if changed.intersection(mark.paths)}
+    affected.update(name for name, mark in before.items() if mark != now.get(name))
+    affected.update(name for name, mark in now.items()
+                    if f"{name.rsplit('.', 2)[0].replace('.', '/')}.py" in changed and mark != before.get(name))
+    marks = before | now
+    return "note", "\n".join(f"{name}: {marks[name].condition}" for name in sorted(affected)) or "none touched"
+
+
 def check_tier(found):
     if isinstance(found, Exception):
         return "note", str(found)
@@ -220,6 +253,7 @@ def main(argv=None):
         running = pool.submit(tests, tree, [m for m in lean if m not in pii], os.cpu_count() or 2)
         line("tier", lambda: check_tier(found))
         line("scan", lambda: check_scan(tree, found))
+        line("expected failures", lambda: check_expected_failures(tree, found, a.history))
         for name in ("road/test_road.py", "road/test_checks.py"):
             line(name, lambda: command(tree, [sys.executable, name]))
         line("card", lambda: command(tree, [sys.executable, "-c", CARD]))

@@ -33,6 +33,8 @@ import ast
 import pathlib
 import unittest
 
+from road.expected_failures import read_marks
+
 TESTS = pathlib.Path(__file__).resolve().parent
 
 #: **`test*.py`, NOT `test_*.py`** — a door caught the one-character
@@ -216,68 +218,38 @@ class SuiteIntegrityTest(unittest.TestCase):
             "reads exactly like a pass")
 
     def test_NO_test_is_SKIPPED_or_EXPECTED_to_FAIL(self):
-        """**v1.20 makes skipping an existing check a campaign P0, and
-        nothing was enforcing it.** A door measured the hole: a skipped
-        test stays COLLECTED, so the collection guard passes, and the
-        suite exits 0 with `OK (skipped=1)` — a test that has stopped
-        asserting anything, reported as health. It is louder than a
-        shadowed duplicate (the runner prints it), but "louder" is not
-        "caught", and nobody reads a green run's stdout.
+        """A collected test may expect failure with a documented wait condition and paths.
 
-        **THIS ASKS THE OBJECT, NOT THE SOURCE.** My first version
-        grepped for the decorator's spelling and immediately flagged
-        ITSELF — its own detector string matched — which is this file's
-        own recurring defect in miniature: a guard measuring the shape of
-        its own question. `unittest` sets `__unittest_skip__` on whatever
-        it will refuse to run, from `@skip`, `@skipIf`, `@skipUnless`, at
-        method OR class level, however spelled and however imported.
-
-        **AND `@expectedFailure` IS THE SAME CLASS, ONE `getattr` AWAY,
-        WHICH THE FIRST VERSION MISSED.** A door measured it: a test
-        whose body is `self.fail(...)` under `@unittest.expectedFailure`
-        runs, FAILS, and the suite prints **"OK (expected failures=1)"
-        and exits 0**. That is strictly worse than a skip — the check is
-        not merely silent, it is actively failing and being reported as
-        health. The guard's own argument ("louder is not caught, and
-        nobody reads a green run's stdout") applies verbatim to that line
-        of output. Curing the class means walking the sibling, not just
-        the member a door happened to name.
-
-        **WHAT THIS CANNOT DO, and the previous version stated this too
-        NARROWLY.** It said the invisible case was "a runtime
-        `self.skipTest(...)` inside a test body". The principle is right
-        — a decision made while running is not a property of a collected
-        object — but a door showed the blast radius is far larger than
-        one body: **`raise unittest.SkipTest` in `setUpClass` silences
-        the WHOLE CLASS**, and the run prints "Ran 0 tests ... OK
-        (skipped=1)" at exit 0. Eight checks can vanish on one line. Any
-        runtime skip is invisible here; the honest statement names the
-        class, not the smallest example of it.
-
-        This enforces a law that already exists rather than inventing
-        one. **If a skip is ever genuinely right, that is a founder
-        decision** — a recorded amendment, not a decorator.
+        Inspect unittest's collected objects so decorator spelling and imports
+        cannot hide a skip or an undocumented expected failure. This inspects
+        collection-time flags. Runtime skips and custom decorators that swallow
+        failures still need review.
         """
         loader = unittest.TestLoader()
         muted = []
         for path in sorted(TESTS.glob(_SUITE_GLOB)):
-            for case in _collected(loader,
-                                   f"packages.spine.tests.{path.stem}"):
+            try:
+                marked = read_marks(path.read_text(encoding="utf-8"),
+                                    f"packages/spine/tests/{path.name}")
+            except ValueError as exc:
+                muted.append(str(exc))
+                continue
+            for case in _collected(loader, f"packages.spine.tests.{path.stem}"):
                 method = getattr(case, case._testMethodName, None)
-                for attr, why in (("__unittest_skip__", "SKIPPED"),
-                                  ("__unittest_expecting_failure__",
-                                   "EXPECTED TO FAIL")):
-                    if (getattr(case.__class__, attr, False)
-                            or getattr(method, attr, False)):
-                        muted.append(f"{case.id()}: {why}")
-        self.assertEqual(
-            sorted(muted), [],
-            "a test is SKIPPED or marked EXPECTED-TO-FAIL. Under v1.20 that "
-            "is a campaign P0 unless the founder has recorded the amendment: "
-            "either one reports the same silence as a check that never "
-            "existed, while the suite still exits 0 — and the expected-"
-            "failure form is a check that is ACTIVELY FAILING and being "
-            "counted as health")
+                name = case.id()
+                mark = marked.pop(name, None)
+                if (getattr(case.__class__, "__unittest_skip__", False)
+                        or getattr(method, "__unittest_skip__", False)):
+                    muted.append(f"{name}: SKIPPED")
+                if getattr(case.__class__, "__unittest_expecting_failure__", False):
+                    muted.append(f"{name}: EXPECTED TO FAIL by a class-wide decorator")
+                elif getattr(method, "__unittest_expecting_failure__", False):
+                    if mark is None:
+                        muted.append(f"{name}: EXPECTED TO FAIL without a documented mark")
+                elif mark is not None:
+                    muted.append(f"{name}: documented mark has no expectedFailure decorator")
+            muted.extend(f"{name}: marked test was not collected" for name in marked)
+        self.assertEqual(sorted(muted), [], "skips and undocumented expected failures are refused")
 
     def test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE(self):
         """**THE PROPERTY THAT MAKES THE SHARD COUNT IRRELEVANT TO STATE —

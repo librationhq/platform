@@ -3,11 +3,12 @@
 road/attack_status.py, road/decide.py, road/clone-for-agents, and of the two workflow files as text. No network;
 small git repositories and small trees in a temporary folder.     python3 road/test_checks.py"""
 import contextlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
+from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import attack_status, codeowners, decide, scan, suite, tier  # noqa: E402
+import attack_status, codeowners, decide, scan, suite, tier, weekly  # noqa: E402
 
 _loader = importlib.machinery.SourceFileLoader("check_fast", os.path.join(HERE, "check-fast"))
 fast = importlib.util.module_from_spec(importlib.util.spec_from_loader("check_fast", _loader))
@@ -951,7 +952,7 @@ class Fast(Tmp):
 
     def test_check_fast_itself_exits_1_when_a_line_fails_or_a_check_cannot_run(self):
         tree = self.made_tree()
-        every = ["tier", "scan", "road/test_road.py", "road/test_checks.py", "card", "pins", "pii-lint", "entry files",
+        every = ["tier", "scan", "expected failures", "road/test_road.py", "road/test_checks.py", "card", "pins", "pii-lint", "entry files",
                  "size caps", "code owners", "tests"]
         code, checks, last = self.run_fast(tree)
         self.assertEqual((code, list(checks)), (0, every))        # every line is run, the scan among them
@@ -974,6 +975,49 @@ class Fast(Tmp):
         self.assertEqual((code, [c for c, v in checks.items() if v == "FAIL"]), (1, ["tests"]))
         git(tree, "checkout", "-q", "--", f"{suite.TESTS}/test_plain.py")
         self.assertEqual(self.run_fast(tree)[0], 0)                # and the tree as it was passes again
+
+    def test_check_fast_names_only_affected_marks_including_one_removed_with_its_path(self):
+        tree = self.made_tree()
+        changed = f"{suite.TESTS}/test_marks.py"
+        removed = f"{suite.TESTS}/test_removed.py"
+        marked_test = '''\
+import unittest
+
+class Sample(unittest.TestCase):
+    @unittest.expectedFailure
+    def test_changed(self):
+        """EXPECTED_FAILURE: The sample writer produces a receipt.
+        EXPECTED_FAILURE_PATH: packages/spine/writer.py
+        """
+        self.fail('fictional receipt pending')
+
+    @unittest.expectedFailure
+    def test_unrelated(self):
+        """EXPECTED_FAILURE: The sample reader produces a receipt.
+        EXPECTED_FAILURE_PATH: packages/spine/reader.py
+        """
+        self.fail('fictional receipt pending')
+'''
+        commit(tree, "marks", **{
+            changed: marked_test,
+            removed: marked_test.split("\n    @unittest.expectedFailure\n    def test_unrelated", 1)[0]
+            .replace("test_changed", "test_removed").replace("writer.py", "old_writer.py"),
+            "packages/spine/old_writer.py": "pass\n",
+        })
+        git(tree, "update-ref", "refs/remotes/origin/main", "HEAD")
+        put(tree, "packages/spine/writer.py", "pass\n")
+        put(tree, "packages/spine/writer.py.bak", "pass\n")
+        os.remove(os.path.join(tree, removed))
+        os.remove(os.path.join(tree, "packages/spine/old_writer.py"))
+
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(fast.main(["--tree", tree]), 0)
+        output = out.getvalue()
+        self.assertIn("expected failures:", output)
+        self.assertIn("test_marks.Sample.test_changed", output)
+        self.assertIn("test_removed.Sample.test_removed", output)
+        self.assertIn("The sample writer produces a receipt.", output)
+        self.assertNotIn("test_unrelated", output)
 
     def test_the_tests_line_fails_on_a_red_module_and_on_a_module_that_runs_no_test(self):
         tree = os.path.join(self.dir, "tree")
@@ -1304,7 +1348,48 @@ class Workflows(Tmp):
 
 
 class Weekly(unittest.TestCase):
-    """road/weekly.py is the kit's reviewed file, byte for byte; here only that it still passes its own self-test."""
+    """The page counts deferred tests from merged source and still replays saved input offline."""
+
+    def test_week_end_counts_reuse_blobs_and_never_read_founder_paths_or_symlinks(self):
+        marked_oid, plain_oid = "a" * 40, "b" * 40
+        hidden_oid, link_oid = "c" * 40, "d" * 40
+        marked_source = textwrap.dedent('''
+            import unittest
+            class Sample(unittest.TestCase):
+                @unittest.expectedFailure
+                def test_deferred(self):
+                    """EXPECTED_FAILURE: The fictional writer produces a receipt.
+                    EXPECTED_FAILURE_PATH: packages/spine/writer.py
+                    """
+                    self.fail("fictional receipt missing")
+        ''')
+        files = [
+            {"name": "test_marked.py", "mode": 33188, "oid": marked_oid},
+            {"name": "test_plain.py", "mode": 33188, "oid": plain_oid},
+            {"name": "test_DOSSIER.py", "mode": 33188, "oid": hidden_oid},
+            {"name": "test_link.py", "mode": 40960, "oid": link_oid},
+        ]
+        first = weekly.T("2026-01-05T00:00:00Z")
+        second = weekly.T("2026-01-12T00:00:00Z")
+        third = weekly.T("2026-01-19T00:00:00Z")
+        first_sha, second_sha, third_sha = "1" * 40, "2" * 40, "3" * 40
+        with (patch.object(weekly, "gh", side_effect=[[{"sha": first_sha}], [{"sha": second_sha}], [{"sha": third_sha}]]) as api,
+              patch.object(weekly, "graphql", side_effect=[
+                  {"repository": {"object": {"entries": files[:1]}}},
+                  {"repository": {"object": {"entries": files}}},
+                  {"repository": {"object": {"entries": files[1:2]}}},
+                  {"repository": {
+                      "b0": {"text": marked_source, "isTruncated": False},
+                      "b1": {"text": "", "isTruncated": False}}},
+              ]) as query):
+            self.assertEqual(weekly.fetch_expected_failure_counts([first, second, third]),
+                             {"2026-01-05": 1, "2026-01-12": 1, "2026-01-19": 0})
+        self.assertIn("until=2026-01-04T23:59:59Z", api.call_args_list[0].args[0][0])
+        blob_query = query.call_args_list[-1].args[0]
+        self.assertEqual(blob_query.count(marked_oid), 1)
+        self.assertEqual(blob_query.count(plain_oid), 1)
+        self.assertNotIn(hidden_oid, blob_query)
+        self.assertNotIn(link_oid, blob_query)
 
     def test_the_weekly_pages_own_self_test_passes_and_makes_no_call(self):
         done = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "weekly.py"), "--self-test"],
