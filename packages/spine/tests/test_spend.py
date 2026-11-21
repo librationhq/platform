@@ -4,11 +4,10 @@
 # over-ceiling pass calls the model); the sabotage notes in the campaign
 # ledger record which line each test kills.
 #
-# `spine.ai_runs` is immutable-at-rest and the spend sum is tenant+month
-# scoped, so isolation here is a FRESH TENANT per test (a truncation is
-# impossible and a shared tenant would let one test's tokens gate the
-# next). The reader's month math is witnessed directly; the breaker's
-# refusal-to-call is witnessed through the real pipeline.
+# The immutable model ledger has a shared monthly breaker. Each test
+# rolls its fictional costs back so they cannot gate the next test.
+# Tenant subtotal and UTC month math are witnessed directly. The
+# breaker's refusal-to-call is witnessed through the real pipeline.
 import json
 import pathlib
 import sys
@@ -40,15 +39,16 @@ class SpendTest(unittest.TestCase):
         cls.conn.close()
         db_util.stop_db()
 
+    def setUp(self):
+        self.enterContext(self.conn.transaction(force_rollback=True))
+
     # ── fixtures ──────────────────────────────────────────────────────
     def _use(self, tid):
         with self.conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
 
     def _fresh_tenant(self):
-        """A brand-new synthetic tenant, so this test's `ai_runs` rows
-        never sum into another's — the only isolation an immutable,
-        month-bucketed ledger allows."""
+        """A synthetic campus for subtotal and cross-campus controls."""
         tid = str(uuid.uuid4())
         self._use(tid)
         with self.conn.cursor() as cur:
@@ -203,6 +203,26 @@ class SpendTest(unittest.TestCase):
         self._run_row(tid, card, tokens_out=2)
         self.assertTrue(S.spend_ceiling_reached(self.conn, tenant_id=tid),
                         "$200.000025 is over the $200 wall and must trip")
+
+    def test_one_platform_breaker_spans_campuses_and_resets_at_utc_month_end(self):
+        first = self._fresh_tenant()
+        second = self._fresh_tenant()
+        boundary = datetime(2026, 11, 1, tzinfo=timezone.utc)
+        before = boundary - timedelta(microseconds=1)
+        self._use(first)
+        first_card = self._card(first)
+        self._run_row(first, first_card, tokens_out=8_000_000, created_at=before)
+        self._run_row(first, first_card, tokens_out=1_000_000, created_at=boundary)
+        self._use(second)
+        self._run_row(second, self._card(second), tokens_out=6_000_000, created_at=before)
+
+        local = timezone(timedelta(hours=5, minutes=30))
+        self.assertEqual(S.spend_this_month_usd(self.conn, tenant_id=first, now=before), 120.0)
+        self.assertTrue(S.spend_ceiling_reached(
+            self.conn, tenant_id=first, now=before.astimezone(local)))
+        self.assertFalse(S.spend_ceiling_reached(
+            self.conn, tenant_id=first, now=boundary.astimezone(local)))
+        self.assertEqual(S.spend_this_month_usd(self.conn, tenant_id=first, now=boundary), 15.0)
 
     def test_an_unratified_ceiling_never_silently_gates(self):
         """No `ai_spend_ceiling` row means no one has set a budget — the
@@ -412,7 +432,7 @@ class SpendTest(unittest.TestCase):
         # demands; the price basis did not move.
         self.assertEqual(
             (value["usd_per_mtok_in"], value["usd_per_mtok_out"], version),
-            (3.0, 15.0, 3),
+            (3.0, 15.0, 4),
             "THE PRICE BASIS OR ITS VERSION MOVED. A rate change is lawful "
             "— it is a vendor's published number, not a values call — but "
             "it rides a policy-version bump and a re-seat of this pin in "
@@ -420,6 +440,14 @@ class SpendTest(unittest.TestCase):
         # AND THE $200 IS HIS — card 7 (2026-08-08), re-affirmed with the
         # Gate-B re-ratification mandate 2026-08-27 (0117).
         self.assertEqual(value["usd_month"], 200)
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT ratified_by FROM spine.send_policy "
+                "WHERE policy_key = 'ai_spend_ceiling'")
+            (authority,) = cur.fetchone()
+        self.assertIn("ruling 255(a)", authority)
+        self.assertIn("USD 200 per calendar month", authority)
+        self.assertIn("MANDATORY re-ratification row at Gate B", authority)
 
     def test_a_RE_PRICE_cannot_land_without_the_version_MOVING(self):
         """The schema half, DRIVEN rather than asserted from the migration.

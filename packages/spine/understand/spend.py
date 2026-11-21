@@ -6,7 +6,7 @@ and `tokens_out` per run with a `created_at`, and it is immutable-at-rest
 SUM over that immutable record — there is nothing new to store and nothing
 that can drift. This module only READS it, prices it by the seeded rates on
 the `ai_spend_ceiling` policy row (0080), and answers one question: has
-this tenant's calendar-month spend reached the ratified ceiling?
+the shared UTC calendar-month model spend reached the ratified ceiling?
 
 **AND SINCE 0117 THE SUM INCLUDES THE STORM (H5, the founder's one-meter
 ruling).** ~~"an abstained run records no tokens"~~ — that sentence made
@@ -81,21 +81,16 @@ schema act with its own door.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime, timezone
 
 
 def _month_window(now: datetime) -> tuple[datetime, datetime]:
-    """[first-of-this-month 00:00, first-of-next-month 00:00) in `now`'s
-    own tz. Computed in Python so the month boundary is ONE explicit
-    place a reviewer can see — not a `date_trunc` buried in SQL whose
-    result would silently follow the database session's timezone."""
-    # `now` must be tz-aware, or the bounds compare naive against a
-    # `timestamptz` column and silently mis-bucket a run at the month
-    # boundary. Every caller passes UTC (the public readers default to
-    # `datetime.now(timezone.utc)`); a naive `now` is a caller bug, so
-    # fail loud rather than miscount a budget.
-    assert now.tzinfo is not None, "spend month window needs a tz-aware `now`"
-    start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    """UTC calendar month as a half-open interval."""
+    if now.utcoffset() is None:
+        raise ValueError("spend month window needs a timezone-aware clock")
+    start = now.astimezone(timezone.utc).replace(
+        day=1, hour=0, minute=0, second=0, microsecond=0)
     if start.month == 12:
         nxt = start.replace(year=start.year + 1, month=1)
     else:
@@ -120,6 +115,20 @@ def _ceiling(conn) -> tuple[float, float, float] | None:
     return (float(row[0]), float(row[1]), float(row[2]))
 
 
+_PRICED_RUNS = """SELECT a.tenant_id,
+        coalesce(a.tokens_in, 0) / 1e6 * coalesce(p.usd_per_mtok_in, %s::numeric)
+      + coalesce(a.tokens_out, 0) / 1e6 * coalesce(p.usd_per_mtok_out, %s::numeric) AS usd
+    FROM spine.ai_runs a
+    LEFT JOIN LATERAL (
+        SELECT usd_per_mtok_in, usd_per_mtok_out
+        FROM spine.ai_model_prices
+        WHERE authority = 'FOUNDER_RATIFIED' AND a.provider IS NOT NULL
+          AND provider = a.provider AND model_id = a.model_id
+        ORDER BY ratified_at DESC, price_id DESC LIMIT 1
+    ) p ON true
+    WHERE a.created_at >= %s AND a.created_at < %s"""
+
+
 def _priced_spend(conn, tenant_id: str, start: datetime, nxt: datetime,
                   rate_in: float, rate_out: float) -> float:
     """`tenant_id`'s spend in `[start, nxt)`, priced PER ROW (D-094, 0105):
@@ -141,65 +150,71 @@ def _priced_spend(conn, tenant_id: str, start: datetime, nxt: datetime,
     them, the count gets its own sealed column FIRST; this sum changes only
     after that.
 
-    The tenant is filtered EXPLICITLY, not left to RLS alone: a
-    budget total must be right no matter who reads it, and a superuser or
-    a BYPASSRLS role (a platform-admin console, a migration) silently
-    reads EVERY tenant's rows through `ai_runs`' FORCE'd policy — a
-    cross-tenant sum that would gate the wrong campus. RLS stays a second
-    fence under `spine_app`; this filter is the first. `coalesce(...,0)`
-    turns 'no rows' and 'all-NULL tokens' into `0`, never NULL.
-    ~~"(an abstained run records no tokens)"~~ — RETIRED 2026-08-27 (H5):
-    a TERMINATED run now records best-available tokens with
-    `tokens_estimated = true` (0117), so the storm is priced; a NULL here
-    is only the never-dispatched/skipped class the ceiling truly owes
-    nothing for."""
+    This projection is tenant-scoped even on a role that can see all rows.
+    The breaker uses the same price expression for the shared total.
+    """
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT coalesce(sum("
-            "         coalesce(a.tokens_in, 0) / 1e6"
-            "           * coalesce(p.usd_per_mtok_in, %s)"
-            "       + coalesce(a.tokens_out, 0) / 1e6"
-            "           * coalesce(p.usd_per_mtok_out, %s)), 0) "
-            "FROM spine.ai_runs a "
-            "LEFT JOIN LATERAL ("
-            "  SELECT usd_per_mtok_in, usd_per_mtok_out "
-            "  FROM spine.ai_model_prices "
-            "  WHERE authority = 'FOUNDER_RATIFIED' "
-            "    AND a.provider IS NOT NULL "
-            "    AND provider = a.provider AND model_id = a.model_id "
-            "  ORDER BY ratified_at DESC, price_id DESC LIMIT 1"
-            ") p ON true "
-            "WHERE a.tenant_id = %s "
-            "  AND a.created_at >= %s AND a.created_at < %s",
-            (rate_in, rate_out, tenant_id, start, nxt))
+            "SELECT coalesce(sum(usd), 0) FROM (" + _PRICED_RUNS +
+            " AND a.tenant_id = %s) priced",
+            (rate_in, rate_out, start, nxt, tenant_id),
+        )
         (usd,) = cur.fetchone()
     return float(usd)
 
 
+class SpendScopeUnavailable(RuntimeError):
+    """The connection's row-level scope cannot witness a platform ceiling."""
+
+
+@dataclass(frozen=True)
+class MonthSpend:
+    amount_usd: float
+    reached: bool | None
+
+
+def month_spend(conn, *, tenant_id: str,
+                now: datetime | None = None) -> MonthSpend | None:
+    """Campus subtotal and shared U-pipeline breaker state from one read.
+
+    The operator sees only the campus amount and a coarse shared state.
+    If row security hides rows from the connection, the shared state is
+    unknown. No cross-tenant amount or run provenance leaves this query.
+    """
+    ceiling = _ceiling(conn)
+    if ceiling is None:
+        return None
+    ceiling_usd, rate_in, rate_out = ceiling
+    start, end = _month_window(now or datetime.now(timezone.utc))
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT coalesce(sum(usd) FILTER (WHERE tenant_id = %s), 0), "
+            "CASE WHEN row_security_active('spine.ai_runs'::regclass) "
+            "THEN NULL ELSE coalesce(sum(usd), 0) >= %s::numeric END "
+            "FROM (" + _PRICED_RUNS + ") priced",
+            (tenant_id, ceiling_usd, rate_in, rate_out, start, end),
+        )
+        amount, reached = cur.fetchone()
+    return MonthSpend(float(amount), reached)
+
+
 def spend_this_month_usd(conn, *, tenant_id: str,
                          now: datetime | None = None) -> float:
-    """`tenant_id`'s model spend for `now`'s calendar month, in USD.
-    Returns `0.0` when no ceiling row exists (no price basis to value the
-    tokens against). Public so the operator console can SHOW the figure,
-    not only gate on it."""
+    """UTC month-to-date estimate for one campus, with zero when policy is absent."""
     ceiling = _ceiling(conn)
     if ceiling is None:
         return 0.0
     _, rate_in, rate_out = ceiling
-    start, nxt = _month_window(now or datetime.now(timezone.utc))
-    return _priced_spend(conn, tenant_id, start, nxt, rate_in, rate_out)
+    start, end = _month_window(now or datetime.now(timezone.utc))
+    return _priced_spend(conn, tenant_id, start, end, rate_in, rate_out)
 
 
 def spend_ceiling_reached(conn, *, tenant_id: str,
                           now: datetime | None = None) -> bool:
-    """True iff `tenant_id`'s month-to-date spend is AT OR ABOVE the
-    ratified ceiling. `>=` makes the ceiling a wall — a pass that would
-    land exactly on it does not run. No ceiling row → `False` (nothing to
-    enforce)."""
-    ceiling = _ceiling(conn)
-    if ceiling is None:
+    """Whether the shared UTC month's recorded model spend has reached its limit."""
+    reading = month_spend(conn, tenant_id=tenant_id, now=now)
+    if reading is None:
         return False
-    usd_month, rate_in, rate_out = ceiling
-    start, nxt = _month_window(now or datetime.now(timezone.utc))
-    return _priced_spend(conn, tenant_id, start, nxt,
-                         rate_in, rate_out) >= usd_month
+    if reading.reached is None:
+        raise SpendScopeUnavailable("shared model spend could not be read")
+    return reading.reached

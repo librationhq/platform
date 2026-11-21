@@ -258,8 +258,7 @@ from packages.spine.reasons import has_visible_character
 from packages.spine.understand.health_store import (
     HEALTH_PROVIDER, DbProviderHealth, health_provider)
 from packages.spine.understand.router import PROVIDERS
-from packages.spine.understand.spend import (spend_ceiling_reached,
-                                             spend_this_month_usd)
+from packages.spine.understand.spend import month_spend
 from packages.spine.verification import attest_verification
 from packages.spine.workorder.store import CLOSE_CAUSES, close_work_order
 
@@ -501,38 +500,16 @@ class ConsoleHealth(BaseModel):
     #: `None` when `db_reachable` is false — not read, never "closed".
     provider_breaker_open: bool | None = None
 
-    #: **THE $200/mo MODEL-SPEND BREAKER (D5 piece 1).** True means the
-    #: month's priced spend is AT OR ABOVE the ceiling and every
-    #: understanding pass is abstaining in front of a named human — a fact
-    #: the seat must be able to see without reading a worker's logs.
-    #:
-    #: **THE CEILING IS RATIFIED AND THIS FIELD IS THEREFORE REAL.** Measured
-    #: at this tip rather than assumed: 0080 SEEDS the `ai_spend_ceiling` row
-    #: (`usd_month: 200`) and 0082 records the founder's ratification of it
-    #: (*"founder RATIFIED the $200/mo ceiling and the spend_ceiling cause
-    #: word (card 7, 2026-08-08)"*). **`DEPLOY_RUNBOOK.md` §I still describes
-    #: the ceiling as awaiting ratification; the migrations disagree with it
-    #: and they are the record.** Had the row been absent, this field would
-    #: have been left off entirely — `spend_ceiling_reached` answers a bare
-    #: `False` both for "under budget" and for "no budget is set", so on an
-    #: unratified platform it could only ever have said one thing, which is a
-    #: constant wearing a measurement's clothes.
-    #:
-    #: `None` when `db_reachable` is false.
+    #: Whether the shared model ledger reached the UTC calendar month's
+    #: ratified USD 200 ceiling (ruling 255(a)). Incomplete visibility,
+    #: an absent policy or an unreadable database leaves this unknown.
     spend_ceiling_reached: bool | None = None
 
-    #: The month-to-date figure the boolean above is a threshold ON, in USD —
-    #: `spend.py` makes it public for exactly this (*"Public so the operator
-    #: console can SHOW the figure, not only gate on it"*). A breaker state
-    #: with no number tells an operator nothing about whether they are at $3
-    #: or $199, and the number is a FACT, not the verdict the field above
-    #: already carries.
-    #:
-    #: **IT IS OUR PRICING OF OUR OWN TOKEN COUNTS, NEVER AN INVOICE.** The
-    #: UTC calendar month's `ai_runs` tokens, priced by the per-MTok rates on
-    #: the same policy row — rates 0082 records as *"per-route facts
-    #: maintained from published vendor prices"*, not as a billed amount. A
-    #: surface rendering this as money owed would be overclaiming.
+    #: The campus subtotal from the same reading as the shared breaker.
+    #: The estimate prices ledger tokens, including flagged estimates,
+    #: using the policy and model prices. The API returns the campus amount
+    #: and shared breaker state only. A missing policy or an
+    #: unreadable database leaves the amount unknown.
     spend_this_month_usd: float | None = None
 
     #: The mind: **`configured` or `unconfigured`, and `unconfigured` is not
@@ -614,13 +591,7 @@ def console_health(
             # primary-key-shaped read on an operator-only route, against a
             # class of disagreement that costs a campus its trust.
             beat = read_send_posture(conn, tenant_id=tenant_id).last_beat_at
-            # Two reads of `ai_runs` where one scan could serve both, and
-            # deliberately so: `_ceiling` is private to `spend.py`, and
-            # reaching past a module's own seam to save one indexed sum on an
-            # operator-only route would buy microseconds with the boundary
-            # that keeps the ceiling's pricing in one place.
-            over = spend_ceiling_reached(conn, tenant_id=tenant_id)
-            spent = spend_this_month_usd(conn, tenant_id=tenant_id)
+            spend = month_spend(conn, tenant_id=tenant_id)
             # The breaker takes a CONNECT FACTORY, not a connection (its ops
             # each want their own short transaction) —
             # `app._safety_line_elevated` constructs it the identical way,
@@ -636,8 +607,9 @@ def console_health(
     return ConsoleHealth(db_reachable=True, last_beat_at=beat,
                          last_beat_age_seconds=age,
                          provider_breaker_open=breaker,
-                         spend_ceiling_reached=over,
-                         spend_this_month_usd=spent, mind=mind)
+                         spend_ceiling_reached=None if spend is None else spend.reached,
+                         spend_this_month_usd=None if spend is None else spend.amount_usd,
+                         mind=mind)
 
 
 @router.get("/escalations", response_model=OpenEscalations)
