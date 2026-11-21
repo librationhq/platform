@@ -151,11 +151,96 @@ class GovernedFakeReceiptTest(unittest.TestCase):
         self.assertEqual(len(self.rows()["receipts"]), 1)
 
     def test_two_concurrent_accepts_have_one_receipt(self):
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            results = list(pool.map(lambda _: self.accept(), range(2)))
+        # The overlap is built, not raced. Each accept's own connection
+        # watches its statements: the first stops at its COMMIT, holding the
+        # write lock over an uncommitted receipt; the second connects and
+        # reads beside it, and stops as it asks for the write lock; the first
+        # commits; the second goes on. No step waits on a clock, so the
+        # fake's 100 ms busy wait decides nothing here (its own answer has
+        # the test below). Every pause is also released when its accept
+        # ends, so a broken fake turns this red and cannot hang it.
+        import threading
+        from unittest import mock
+        holding, asking, committed = (threading.Event() for _ in range(3))
+        role, seen, connect = threading.local(), [], sqlite3.connect
+
+        class Watched(sqlite3.Connection):
+            def execute(conn, sql, *params):
+                name = getattr(role, "name", None)
+                if name == "first" and sql == "COMMIT":
+                    seen.append("first holds the write lock, uncommitted")
+                    holding.set()
+                    asking.wait()
+                    done = super().execute(sql, *params)
+                    seen.append("first committed")
+                    committed.set()
+                    return done
+                if name == "second" and sql == "BEGIN IMMEDIATE":
+                    seen.append("second has connected and asks for the lock")
+                    asking.set()
+                    committed.wait()
+                return super().execute(sql, *params)
+
+        def accept(name, *released_at_end):
+            role.name = name
+            try:
+                return self.accept()
+            finally:
+                for event in released_at_end:
+                    event.set()
+
+        with mock.patch.object(
+                sqlite3, "connect",
+                lambda *a, **k: connect(*a, factory=Watched, **k)), \
+                ThreadPoolExecutor(max_workers=2) as pool:
+            first = pool.submit(accept, "first", holding, committed)
+            holding.wait()
+            second = pool.submit(accept, "second", asking)
+            results = [first.result(), second.result()]
+        self.assertEqual(seen, ["first holds the write lock, uncommitted",
+                                "second has connected and asks for the lock",
+                                "first committed"])
         self.assertEqual([r.status for r in results], ["accepted", "accepted"])
-        self.assertEqual(sorted(r.replay for r in results), [False, True])
+        self.assertEqual([r.replay for r in results], [False, True])
         self.assertEqual(results[0].receipt, results[1].receipt)
+        self.assertEqual(len(self.rows()["receipts"]), 1)
+
+    def test_a_store_held_busy_answers_unavailable_and_writes_nothing(self):
+        # The busy state is held, not raced: this test's own connection takes
+        # the write lock before the accept is called and gives it up only
+        # after the accept has answered. A slower machine makes the fake's
+        # wait longer; it cannot change the answer.
+        from unittest import mock
+        carried, connect = [], sqlite3.connect
+
+        class Asking(sqlite3.Connection):
+            def execute(conn, sql, *params):
+                if sql == "BEGIN IMMEDIATE":
+                    carried.extend(
+                        super().execute("PRAGMA busy_timeout").fetchone())
+                return super().execute(sql, *params)
+
+        before = self.rows()
+        with closing(sqlite3.Connection(self.path, isolation_level=None)) as holder:
+            holder.execute("BEGIN IMMEDIATE")
+            with mock.patch.object(
+                    sqlite3, "connect",
+                    lambda *a, **k: connect(*a, factory=Asking, **k)):
+                held = self.accept()
+            read_while_held = self.lookup()
+            holder.execute("ROLLBACK")
+        self.assertEqual((held.status, held.receipt, held.replay),
+                         ("unavailable", None, False))
+        # The fake asked for the held lock, once, on a connection set to wait
+        # its designed 100 ms for it: read from that connection as it asked,
+        # not from a clock. This is what tells a fake that waits at the lock
+        # from one that gives up at once, on a slow machine as on a fast one.
+        self.assertEqual(carried, [100])
+        # The store itself was there and readable: only the lock was refused.
+        self.assertEqual(read_while_held.status, "not_seen")
+        self.assertEqual(self.rows(), before)
+        after = self.accept()
+        self.assertEqual((after.status, after.replay), ("accepted", False))
         self.assertEqual(len(self.rows()["receipts"]), 1)
 
     def test_receipt_survives_actual_process_exit(self):
