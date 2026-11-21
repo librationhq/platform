@@ -194,6 +194,7 @@ from packages.spine.store.anchor import (  # noqa: E402
     checkpoint_card, local_tsa_signer)
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import install_app_login
 from packages.spine.understand.contracts import STEPS  # noqa: E402
 from packages.spine.understand.health_store import DbProviderHealth  # noqa: E402
 from packages.spine.understand.pipeline import NO_INPUT_KIND  # noqa: E402
@@ -325,7 +326,7 @@ class FullLoopRehearsal(unittest.TestCase):
         # sign-in deterministic (unset, `session.py` signs with an ephemeral
         # per-run key and no cookie survives its own request) — the
         # `test_console_approve.py` protocol.
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = T1
         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
         from fastapi.testclient import TestClient

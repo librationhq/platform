@@ -24,6 +24,7 @@ from packages.spine.intake.tripwire import (  # noqa: E402
     TRIPWIRE_VERSION, tripwire_hit)
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import install_app_login  # noqa: E402
 
 
 TENANT = db_util.TENANT
@@ -43,6 +44,7 @@ class AnchoredAppealHitRecord(unittest.TestCase):
         cls.addClassCleanup(env.stop)
         cls.addClassCleanup(db_util.stop_db)
         db_util.start_db()
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         from fastapi.testclient import TestClient
         from packages.spine.api.app import app
         cls.client = TestClient(app)

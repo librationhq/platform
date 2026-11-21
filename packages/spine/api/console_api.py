@@ -213,6 +213,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated, Literal
 
 import psycopg
+from packages.spine.runtime_identity import open_app_connection
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -362,28 +363,9 @@ def _dsn() -> str:
 
 @contextmanager
 def _conn():
-    conn = psycopg.connect(_dsn(), autocommit=True)
+    conn = open_app_connection(_dsn(), os.environ["SPINE_TENANT_ID"])
     try:
-        # THE SESSION TENANT IS SET HERE, ONCE, FOR EVERY CONSOLE READ.
-        # ~~"spine.events and the send tables are FORCE-RLS: with
-        # app.tenant_id unset, RLS returns EMPTY and a reader reports a
-        # card's whole sealed chain as 'nothing sealed'"~~ — RETIRED
-        # 2026-08-21 (the re-door's quarantine F-2, whose class this is):
-        # this connection is `postgres`, rolsuper/rolbypassrls — measured
-        # true on the live database — so RLS does not bind on ANY read this
-        # `_conn` opens. Three sibling reads retired that same sentence in
-        # the same diff; THIS file was edited in that diff and kept the
-        # claim, so the cure that called itself a class stopped short of the
-        # file it was standing in.
-        # WHAT THE GUC IS REALLY FOR: each read's `assert_session_tenant`
-        # proves the SESSION may see the tenant it was handed, and the
-        # explicit `WHERE tenant_id = %s` in every statement is the belt.
-        # Set here, once, so that guard has a tenant to see — the export
-        # route already set it inline; the ledger and posture reads relied
-        # on it never being unset.
-        with conn.cursor() as cur:
-            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                        (os.environ["SPINE_TENANT_ID"],))
+        # Admission already set and checked the tenant for this exact socket.
         yield conn
     except psycopg.errors.CheckViolation as exc:
         # Includes a performer's final outer COMMIT, after nested savepoints
@@ -629,7 +611,8 @@ def console_health(
             # under the identical key symbol: `health_provider(conn)`, the
             # ROUTED provider (D-094).
             breaker = DbProviderHealth(
-                lambda: psycopg.connect(_dsn(), autocommit=True),
+                lambda: open_app_connection(
+                    _dsn(), os.environ["SPINE_TENANT_ID"]),
                 provider=health_provider(conn)).is_open
     except psycopg.Error:
         return ConsoleHealth(db_reachable=False, mind=mind)

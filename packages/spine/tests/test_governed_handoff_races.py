@@ -363,6 +363,7 @@ from psycopg.conninfo import make_conninfo
 
 from packages.spine.tests import db_util
 from packages.spine.tests import test_governed_handoff as gh
+from packages.spine.tests.app_role_fixture import install_fold_login
 
 
 class CutCCursor(psycopg.Cursor):
@@ -485,30 +486,60 @@ def cutc_child_main(spec):
             threading.Timer(1.5, holder.close).start()  # door 4659 A10: the named release
             return real_accept(self, request, entry=entry)
         GovernedHandoffFake.accept = accept
-    if mode in ('ack_lost_intent', 'exit_before_intent_commit'):
-        verdict = 'exit' if mode == 'exit_before_intent_commit' else 'lose_ack'
-        conn = cutc_watch(args['dsn'], args['tenant'], at_commit=lambda seen:
-                          verdict if any(_CUTC_INTENT.search(s) for s in seen) else None)
-    elif mode == 'ack_lost_outcome':
-        conn = cutc_watch(args['dsn'], args['tenant'], at_commit=lambda seen:
-                          'lose_ack' if any('eh_validate_entry' in s for s in seen) else None)
-    else:
-        conn = worker._connect(args['dsn'], args['tenant'])
+    def app_connection(*, watched):
+        hooks = {}
+        if watched and mode in ('ack_lost_intent', 'exit_before_intent_commit'):
+            verdict = 'exit' if mode == 'exit_before_intent_commit' else 'lose_ack'
+            hooks['at_commit'] = lambda seen: verdict if any(
+                _CUTC_INTENT.search(sql) for sql in seen) else None
+        elif watched and mode == 'ack_lost_outcome':
+            hooks['at_commit'] = lambda seen: 'lose_ack' if any(
+                'eh_validate_entry' in sql for sql in seen) else None
+        # Replace only construction with a real observing subclass. Production
+        # admission still checks the actual authenticated principal and rights.
+        def observing_connect(dsn, **kwargs):
+            conn = CutCWatch.connect(dsn, **kwargs)
+            conn.cursor_factory = CutCCursor
+            conn.cutc_seen = []
+            for name, hook in hooks.items():
+                setattr(conn, 'cutc_' + name, hook)
+            return conn
+        with patch.object(worker.psycopg, 'connect', observing_connect):
+            return worker._connect(args['app_dsn'], args['tenant'])
+
     fake = GovernedHandoffFake(Path(args['path']), store_uuid=args['store_uuid'])
     beats = []
+    conn = fold = None
     try:
-        beats.append(worker.beat(conn, tenant_id=args['tenant'], adapter=fake, claimant='fictional-cutc-child'))
-    except psycopg.OperationalError as exc:
-        beats.append({'world': f'{type(exc).__name__}: {exc}'})
-        again = worker._connect(args['dsn'], args['tenant'])  # plan v2: reconnect, then beat again
-        beats.append(worker.beat(again, tenant_id=args['tenant'], adapter=fake, claimant='fictional-cutc-child'))
-        again.close()
+        conn = app_connection(watched=True)
+        fold = worker._connect_fold(args['fold_dsn'], args['tenant'])
+        worker._verify_connection_pair(conn, fold)
+        try:
+            beats.append(worker.beat(conn, fold_conn=fold, tenant_id=args['tenant'], adapter=fake, claimant='fictional-cutc-child'))
+        except psycopg.OperationalError as exc:
+            beats.append({'world': f'{type(exc).__name__}: {exc}'})
+            # The intended pair is retired before either physical socket is
+            # reopened; the same production admission runs on recovery.
+            conn.close()
+            fold.close()
+            conn = app_connection(watched=False)
+            fold = worker._connect_fold(args['fold_dsn'], args['tenant'])
+            worker._verify_connection_pair(conn, fold)
+            beats.append(worker.beat(conn, fold_conn=fold, tenant_id=args['tenant'], adapter=fake, claimant='fictional-cutc-child'))
+    finally:
+        if fold is not None:
+            fold.close()
+        if conn is not None:
+            conn.close()
     print('CUTC_CHILD_BEATS ' + json.dumps(beats, default=str), flush=True)
     return 0
 
 
-def cutc_child_spec(path, fake, mode, **extra):
-    return json.dumps({'mode': mode, 'dsn': db_util.DSN, 'tenant': db_util.TENANT,
+def cutc_child_spec(case, path, fake, mode, **extra):
+    return json.dumps({'mode': mode, 'dsn': db_util.DSN,
+                       'app_dsn': case.app_dsn,
+                       'fold_dsn': install_fold_login(case),
+                       'tenant': db_util.TENANT,
                        'path': str(path), 'store_uuid': fake.store_uuid, **extra})
 
 
@@ -516,7 +547,7 @@ def cutc_child(case, path, fake, mode):
     """One child to completion; `subprocess.run` reaps it, and a timeout kills,
     reaps and fails."""
     try:
-        return subprocess.run([sys.executable, '-B', '-c', CUTC_CHILD, cutc_child_spec(path, fake, mode)],
+        return subprocess.run([sys.executable, '-B', '-c', CUTC_CHILD, cutc_child_spec(case, path, fake, mode)],
                               cwd=db_util.REPO, capture_output=True, text=True, timeout=120)
     except subprocess.TimeoutExpired as exc:
         case.fail(f'bound reached: the {mode} child did not finish in 120 s ({exc})')
@@ -538,7 +569,8 @@ class GovernedHandoffCutCProcessDeath(unittest.TestCase):
 
     A worker process dies, or loses an acknowledgment, at each named kill
     point of plan v2 §5 (A, B, C1, C2, C3, D). The child is a real
-    `worker.beat` in a `python -c` process on the owner DSN; the parent reads
+    `worker.beat` in a `python -c` process on separate admitted app/Fold
+    logins; the parent reads
     the database and the fake's SQLite store, waits out the real 10-s lease
     on the database clock, and beats once itself. Fresh fictional campus per
     method; more campuses from B's `_second_tenant` recipe.
@@ -730,7 +762,7 @@ class GovernedHandoffCutCProcessDeath(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         marker = Path(folder.name) / 'entered'
         proc = subprocess.Popen([sys.executable, '-B', '-c', CUTC_CHILD,
-                                 cutc_child_spec(path, fake, 'slow_accept', marker=str(marker))],
+                                 cutc_child_spec(self, path, fake, 'slow_accept', marker=str(marker))],
                                 cwd=db_util.REPO, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.addCleanup(cutc_reap, proc)
         deadline = time.monotonic() + 60
@@ -806,12 +838,22 @@ class GovernedHandoffCutCConcurrency(unittest.TestCase):
         self.addCleanup(conn.close)
         return conn
 
+    def _fold_fixture(self):
+        # This legacy concurrency witness keeps spine_app on its app path;
+        # its fold path is explicitly trusted setup, never app authority.
+        conn = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(conn.close)
+        conn.execute("SELECT set_config('app.tenant_id',%s,false)",
+                     (db_util.TENANT,))
+        return conn
+
     def _thread(self, results, name, conn, fake):
         from packages.spine.worker import beat
+        fold = self._fold_fixture()
 
         def run():
             try:
-                results[name] = beat(conn, tenant_id=db_util.TENANT, adapter=fake, claimant='fictional-cutc-' + name)
+                results[name] = beat(conn, fold_conn=fold, tenant_id=db_util.TENANT, adapter=fake, claimant='fictional-cutc-' + name)
             except Exception as exc:  # the witness asserts on it; a thread must not swallow it
                 results[name] = {'raised': f'{type(exc).__name__}: {exc}'}
         thread = threading.Thread(target=run, name='fictional-cutc-' + name)
@@ -938,20 +980,21 @@ class GovernedHandoffCutCConcurrency(unittest.TestCase):
         path, fake = gh.cutc_fake(self)
         self._discovered(card)
         app = self._app()
+        fold = self._fold_fixture()
         from packages.spine.worker import beat
         holder = psycopg.connect(db_util.DSN)  # not autocommit: the lock lasts until rollback
         self.addCleanup(holder.close)
         holder.execute("SELECT set_config('app.tenant_id',%s,false)", (db_util.TENANT,))
         holder.execute('LOCK TABLE spine.emergency_handoff_heads IN ROW EXCLUSIVE MODE')
         try:
-            held = beat(app, tenant_id=db_util.TENANT, adapter=fake, claimant='fictional-cutc-w17')
+            held = beat(app, fold_conn=fold, tenant_id=db_util.TENANT, adapter=fake, claimant='fictional-cutc-w17')
         finally:
             holder.rollback()
         self.assertEqual(gh.cutc_organ(held).get('contention'), 1, held)
         self.assertNotIn('emergency_handoff', held['errors'])
         self.assertEqual((gh.cutc_store(path, db_util.TENANT), gh.cutc_attempts(self, card)), (([], {}), []))
         self.assertEqual(gh.cutc_episode(self, card)['phase'], 'queued')
-        free = beat(app, tenant_id=db_util.TENANT, adapter=fake, claimant='fictional-cutc-w17')
+        free = beat(app, fold_conn=fold, tenant_id=db_util.TENANT, adapter=fake, claimant='fictional-cutc-w17')
         self.assertEqual(len(gh.cutc_store(path, db_util.TENANT)[0]), 1, free)
 
 
@@ -1428,24 +1471,29 @@ class GovernedHandoffCutCCap(unittest.TestCase):
         performer transaction deadlocks against `_mark_beat`, and a pause
         before BEGIN would serialize the two and race nothing).
         σ: as C-W21(a) → asserts on STATE.
-        Role: owner DSN. First RED on B: "9 receipts" after the first beat (0).
+        Role: authenticated app/Fold contenders; owner fixture seeds/reads. First RED on B: "9 receipts" after the first beat (0).
         """
-        from packages.spine.worker import _connect, beat
+        from packages.spine.worker import _connect, _connect_fold, _verify_connection_pair, beat
         gh.cutc_ratify(self)
         self._cards(9)
         path, fake = gh.cutc_fake(self)
         first = gh.cutc_beat(self, fake, 'fictional-cutc-w21')
         self.assertEqual(len(gh.cutc_store(path, db_util.TENANT)[0]), 9, first)
         more = self._cards(2)
+        fold_dsn = install_fold_login(self)
         start, results, threads = threading.Barrier(2), {}, []
         for name in ('left', 'right'):
-            conn = _connect(db_util.DSN, db_util.TENANT)
+            conn = _connect(self.app_dsn, db_util.TENANT)
             self.addCleanup(conn.close)
 
-            def run(name=name, conn=conn):
+            fold = _connect_fold(fold_dsn, db_util.TENANT)
+            self.addCleanup(fold.close)
+            _verify_connection_pair(conn, fold)
+
+            def run(name=name, conn=conn, fold=fold):
                 try:
                     start.wait(30)
-                    results[name] = beat(conn, tenant_id=db_util.TENANT, adapter=fake, claimant='fictional-cutc-' + name)
+                    results[name] = beat(conn, fold_conn=fold, tenant_id=db_util.TENANT, adapter=fake, claimant='fictional-cutc-' + name)
                 except Exception as exc:  # asserted below, never swallowed
                     results[name] = {'raised': f'{type(exc).__name__}: {exc}'}
             threads.append(threading.Thread(target=run, name='fictional-cutc-' + name))
@@ -1800,7 +1848,7 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
         from packages.spine.worker import beat
         pid = conn.info.backend_pid
         try:
-            left = beat(conn, tenant_id=db_util.TENANT, adapter=fake, claimant=claimant)
+            left = beat(conn, fold_conn=conn, tenant_id=db_util.TENANT, adapter=fake, claimant=claimant)
         except psycopg.OperationalError as exc:
             left = exc
         return left, pid
@@ -1877,7 +1925,7 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
         _, card = gh.cutc_card(self)
         conn, flipped = self._flipping()
         from packages.spine.worker import beat
-        out = beat(conn, tenant_id=db_util.TENANT, adapter=None, claimant='fictional-cure-w1b')
+        out = beat(conn, fold_conn=conn, tenant_id=db_util.TENANT, adapter=None, claimant='fictional-cure-w1b')
         census = self._census()
         self.assertEqual((census['pages'], census['page_sent']), ([(0,)], [(0,)]), out.get('emergency_handoff'))
         self.assertEqual(census['episodes'], [('manual_required', 'artifact_missing', 'not_due', None)])
@@ -1920,7 +1968,7 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
         _, card = gh.cutc_card(self)
         conn, flipped = self._flipping()
         from packages.spine.worker import beat
-        out = beat(conn, tenant_id=db_util.TENANT, adapter=None, claimant='fictional-cure-w3')
+        out = beat(conn, fold_conn=conn, tenant_id=db_util.TENANT, adapter=None, claimant='fictional-cure-w3')
         self.assertEqual(self._census()['episodes'], [('manual_required', 'artifact_missing', 'not_due', None)],
                          out.get('emergency_handoff'))
         self.assertEqual(flipped, [1], 'the hook never fired: the flag was not flipped mid-beat')
@@ -2386,8 +2434,9 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
             conn.execute('INSERT INTO spine.emergency_handoff_permits(tenant_id,attempt_id) VALUES(%s,%s)',
                          (db_util.TENANT, attempt))
 
-    def _watching(self, **hooks):
-        conn = cutc_watch(db_util.DSN, db_util.TENANT, **hooks)
+    def _watching(self, *, direct_app=False, **hooks):
+        conn = cutc_watch(self.app_dsn if direct_app else db_util.DSN,
+                          db_util.TENANT, **hooks)
         self.addCleanup(conn.close)
         return conn
 
@@ -2436,7 +2485,9 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
                 gate['paused'].set()
                 if not gate['go'].wait(30) or gate['abort']:
                     raise RuntimeError('the claim was not released on an observation')
-        B = self._watching(before_statement=before)
+        B = self._watching(direct_app=True, before_statement=before)
+        self.assertEqual(B.execute('SELECT session_user,current_user').fetchone(),
+                         ('spine_app', 'spine_app'))
         op = self._claimant()
         t, res = self._thread(lambda: H.claim_handoff(B, tenant_id=db_util.TENANT, operator=op, episode_id=episode,
                               body={'request_id': str(uuid4()), 'reason': 'Fictional duty officer takes the task.'}))

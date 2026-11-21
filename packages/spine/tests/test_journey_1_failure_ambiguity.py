@@ -76,6 +76,7 @@ from psycopg import sql  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import install_app_login
 from packages.spine.tests import test_living_loop as living  # noqa: E402
 from packages.spine.understand.health_store import (  # noqa: E402
     DbProviderHealth)
@@ -112,7 +113,7 @@ class JourneyOneAbstention(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = T1
         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
         from fastapi.testclient import TestClient
@@ -191,7 +192,7 @@ class JourneyOneAbstention(unittest.TestCase):
             taxonomy_release="issue-taxonomy/v0", window_at=WINDOW,
             health=DbProviderHealth(
                 lambda: psycopg.connect(db_util.DSN, autocommit=True)))
-        out = worker.beat(self.conn, tenant_id=T1,
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T1,
                           adapter=living.FakeWire(), understanding=mind,
                           sign=self.sign, window_at=WINDOW, now=NOW,
                           trusted_ca_pem=None)

@@ -87,6 +87,7 @@ from packages.spine.notify import draft
 from packages.spine.notify.audience_delta import _SEEDS
 from packages.spine.notify.compose import record_approval
 from packages.spine.tests import db_util
+from packages.spine.tests.enclosure_fixture import leave_fictional_enclosure
 from packages.spine.tests import test_living_loop as loop
 
 T1, HALL, NOW = loop.T1, loop.HALL, loop.NOW
@@ -142,7 +143,7 @@ class _Campus:
 
     def _beat(self, *, wire=None, understanding=True, sign=None):
         return worker.beat(
-            self.conn, tenant_id=T1, adapter=wire,
+            self.conn, fold_conn=self.conn, tenant_id=T1, adapter=wire,
             understanding=self._understanding() if understanding else None,
             sign=sign, window_at=lambda now: "business_hours", now=NOW)
 
@@ -409,12 +410,7 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         """W6. A carve-out under the doctrine's §5: a privacy boundary."""
         card, notice = self._own_notice(self.PLACES["d"])
         self._newcomers("d", "abc")
-        with self.conn.cursor() as cur:
-            cur.execute("UPDATE spine.tenants SET synthetic = false "
-                        "WHERE tenant_id = %s", (T1,))
-        self.addCleanup(self.conn.execute,
-                        "UPDATE spine.tenants SET synthetic = true "
-                        "WHERE tenant_id = %s", (T1,))
+        leave_fictional_enclosure(self, self.conn, T1)
         out = self._beat()
         self.assertEqual(out["last_inch"]["living_audience"],
                          {"enclosed": "not_fictional"}, out["last_inch"])

@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 
 from packages.spine.api import receipt_door
 from packages.spine.tests import db_util
+from packages.spine.tests.app_role_fixture import install_app_login
 
 
 class DeflectionCapability(unittest.TestCase):
@@ -22,6 +23,7 @@ class DeflectionCapability(unittest.TestCase):
     def setUpClass(cls):
         cls.addClassCleanup(db_util.stop_db)
         db_util.start_db()
+        cls.app_dsn = install_app_login(cls)
         cls.api = importlib.import_module("packages.spine.api.app")
 
     def setUp(self):
@@ -32,7 +34,7 @@ class DeflectionCapability(unittest.TestCase):
             "INSERT INTO spine.tenants (tenant_id,slug,display_name,synthetic) "
             "VALUES (%s,%s,'Fictional Receipt Campus',true)",
             (self.tenant, "receipt-" + uuid4().hex))
-        env = patch.dict(os.environ, SPINE_DATABASE_URL=db_util.DSN,
+        env = patch.dict(os.environ, SPINE_DATABASE_URL=self.app_dsn,
                          SPINE_TENANT_ID=self.tenant)
         env.start()
         self.addCleanup(env.stop)

@@ -33,6 +33,7 @@ from packages.spine.notify.provider import (  # noqa: E402
 from packages.spine.paging import sweep_pages  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import install_app_login
 
 A = db_util.TENANT                                  # synthetic (0001 seed)
 B = "00000000-0000-4000-8000-0000000006b2"          # synthetic, minted here
@@ -156,7 +157,7 @@ class Delivery(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = A
         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
         from fastapi.testclient import TestClient
@@ -607,7 +608,7 @@ class Delivery(unittest.TestCase):
             def beat(raises):
                 page, _, _ = _breach_page(self.conn, A)
                 wire = CarrierWire(raises)
-                out = worker.beat(self.conn, tenant_id=A, adapter=wire)
+                out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=A, adapter=wire)
                 worker._log_beat(out)
                 self.assertTrue(wire.sent, "the wire was never driven")
                 self.assertEqual(_carried(json.dumps(out, default=str)), [],
@@ -974,7 +975,7 @@ class Enclosure(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = C
         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
         from fastapi.testclient import TestClient
@@ -1142,7 +1143,7 @@ class Escalation(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = A
         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
         from fastapi.testclient import TestClient
@@ -1802,8 +1803,8 @@ class Escalation(unittest.TestCase):
             page, _ = self._overdue(wire=wires[0])
             outs = []
             for wire in wires[1:]:
-                outs.append(worker.beat(self.conn, tenant_id=A,
-                                        adapter=wire))
+                outs.append(worker.beat(self.conn, fold_conn=self.conn,
+                                        tenant_id=A, adapter=wire))
                 worker._log_beat(outs[-1])
                 if len(outs) == 1:
                     self._backdate_backup(page)
@@ -1971,7 +1972,8 @@ class Escalation(unittest.TestCase):
         moved = [{**GATE, "escalated": 1, "manual": 0, "failed": {}},
                  {**GATE, "escalated": 0, "manual": 1, "failed": {}}]
         for expected in moved:
-            out = worker.beat(self.conn, tenant_id=A, adapter=None)
+            out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=A,
+                              adapter=None)
             self.assertEqual(out["page_delivery"], expected, out)
             with self.assertLogs(worker.log, "INFO") as logs:
                 worker._log_beat(out)
@@ -1981,7 +1983,8 @@ class Escalation(unittest.TestCase):
             if expected["escalated"]:
                 self._backdate_backup(page)
         self.assertIn(page, self._listed())
-        out = worker.beat(self.conn, tenant_id=A, adapter=None)
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=A,
+                          adapter=None)
         self.assertEqual(out["page_delivery"], GATE, out)
         # Another organ's report (`emergency_handoff`: a dict of zeros, not
         # empty) makes the worker log this beat anyway, so only page

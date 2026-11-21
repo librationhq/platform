@@ -170,6 +170,7 @@ from packages.spine.api.session import (  # noqa: E402
     SESSION_COOKIE, SESSION_TTL_SECONDS, mint_token)
 from packages.spine.store.fold import HUMAN_ACT_LITERALS  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import install_app_login
 # Modules, not classes: a TestCase imported here would be run here too.
 from packages.spine.tests import test_human_act_actor as actors  # noqa: E402,E501
 from packages.spine.tests import test_living_loop as loop  # noqa: E402
@@ -241,7 +242,7 @@ class OperatorAccepts(unittest.TestCase):
         db_util.start_db()
         # The routes and the worker read the same database; a fixed signing
         # secret makes sign-in deterministic (the living loop's protocol).
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = T1
         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
         from fastapi.testclient import TestClient
@@ -322,7 +323,7 @@ class OperatorAccepts(unittest.TestCase):
             taxonomy_release="issue-taxonomy/v0", window_at=self.window,
             health=DbProviderHealth(
                 lambda: psycopg.connect(db_util.DSN, autocommit=True)))
-        out = worker.beat(self.conn, tenant_id=T1,
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T1,
                           adapter=wire or loop.FakeWire(), understanding=mind,
                           sign=self.sign, window_at=self.window, now=NOW)
         self.assertEqual(out["errors"], {}, out)

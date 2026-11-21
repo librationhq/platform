@@ -22,6 +22,7 @@ from packages.spine.api.app import SMS_HELP_REPLY, app
 from packages.spine.intake import damper
 from packages.spine.intake.worker import drain_tick
 from packages.spine.tests import db_util
+from packages.spine.tests.app_role_fixture import install_app_login
 
 
 class SmsHelp(unittest.TestCase):
@@ -29,8 +30,9 @@ class SmsHelp(unittest.TestCase):
     def setUpClass(cls):
         cls.addClassCleanup(db_util.stop_db)
         db_util.start_db()
+        cls.app_dsn = install_app_login(cls)
         cls.environment = mock.patch.dict(os.environ, {
-            "SPINE_DATABASE_URL": db_util.DSN,
+            "SPINE_DATABASE_URL": cls.app_dsn,
             "SPINE_TENANT_ID": db_util.TENANT,
         })
         cls.environment.start()
@@ -129,39 +131,46 @@ class SmsHelp(unittest.TestCase):
         self.assertEqual(self._reports("+15550163"), [])
 
     def test_queued_HELP_keeps_its_intent_until_the_real_drain_files_it(self):
-        # Fill the real structural window. Emergency content avoids the
-        # distinct content-burst limiter; its structural cap still binds.
-        while damper.headroom(self.conn, tenant_id=db_util.TENANT,
-                              source_channel="member_sms") > 0:
-            response = self._post("+15550164", "fire in Fictional Hall")
+        # Only this fixture's window is extended. Keep the real cap20 and
+        # real webhook admissions; a missed precondition fails, never loops.
+        self.assertEqual(damper.ADMISSION['unverified_per_window'], 20)
+        with mock.patch.dict(damper.ADMISSION, {'window_seconds': 3600}):
+            slots = damper.headroom(self.conn, tenant_id=db_util.TENANT,
+                                    source_channel='member_sms')
+            self.assertTrue(0 <= slots <= 20)
+            for _ in range(slots):
+                response = self._post('+15550164', 'fire in Fictional Hall')
+                self.assertEqual(response.status_code, 200, response.text)
+                self.assertEqual(response.json()['disposition'], 'admitted')
+            self.assertEqual(damper.headroom(
+                self.conn, tenant_id=db_util.TENANT,
+                source_channel='member_sms'), 0, 'FIXTURE: bounded fill missed cap')
+            response = self._post("+15550165", " help ")
             self.assertEqual(response.status_code, 200, response.text)
-            self.assertEqual(response.json()["disposition"], "admitted")
-        response = self._post("+15550165", " help ")
-        self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(response.json(), {
-            "reply": SMS_HELP_REPLY, "disposition": "queued",
-            "emergency_redirect": True})
-        self.assertEqual(self._reports("+15550165"), [],
-                         "queued HELP falsely acquired an immediate card")
-        with self.conn.cursor() as cur:
-            cur.execute(
-                "SELECT payload, priority FROM spine.intake_overflow "
-                "WHERE tenant_id = %s AND payload->>'reporter_ref' = %s",
-                (db_util.TENANT, "+15550165"))
-            rows = cur.fetchall()
-        payloads = [row[0] for row in rows]
-        self.assertEqual(len(payloads), 1)
-        # past the cap a bare HELP waits in the emergency lane, as a queued
-        # SOS does (test_sms_inbound W3)
-        self.assertEqual(rows[0][1], "tripwire_lexicon")
-        self.assertEqual(payloads[0]["content_text"], " help ")
-        self.assertEqual(payloads[0]["provenance"]["sms_keyword"], "HELP")
-        self.assertEqual(payloads[0]["provenance"]["chain"], "relay")
-        self.assertIs(payloads[0]["provenance"]["endpoint_matched"], False)
-        self.assertEqual(payloads[0]["verification_tier"], "unverified")
-        queue = self.client.get("/api/console/queue")
-        self.assertEqual(queue.status_code, 200, queue.text)
-        self.assertEqual(queue.json()["backlog"]["waiting"], 1)
+            self.assertEqual(response.json(), {
+                "reply": SMS_HELP_REPLY, "disposition": "queued",
+                "emergency_redirect": True})
+            self.assertEqual(self._reports("+15550165"), [],
+                             "queued HELP falsely acquired an immediate card")
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "SELECT payload, priority FROM spine.intake_overflow "
+                    "WHERE tenant_id = %s AND payload->>'reporter_ref' = %s",
+                    (db_util.TENANT, "+15550165"))
+                rows = cur.fetchall()
+            payloads = [row[0] for row in rows]
+            self.assertEqual(len(payloads), 1)
+            # past the cap a bare HELP waits in the emergency lane, as a queued
+            # SOS does (test_sms_inbound W3)
+            self.assertEqual(rows[0][1], "tripwire_lexicon")
+            self.assertEqual(payloads[0]["content_text"], " help ")
+            self.assertEqual(payloads[0]["provenance"]["sms_keyword"], "HELP")
+            self.assertEqual(payloads[0]["provenance"]["chain"], "relay")
+            self.assertIs(payloads[0]["provenance"]["endpoint_matched"], False)
+            self.assertEqual(payloads[0]["verification_tier"], "unverified")
+            queue = self.client.get("/api/console/queue")
+            self.assertEqual(queue.status_code, 200, queue.text)
+            self.assertEqual(queue.json()["backlog"]["waiting"], 1)
         # Advance the fixture's window without changing stored timestamps
         # or mocking a successful drain. All storage/reader paths stay real.
         with mock.patch.dict(damper.ADMISSION, {"window_seconds": 0}):

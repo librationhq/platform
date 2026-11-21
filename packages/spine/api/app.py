@@ -24,6 +24,8 @@ from typing import Literal
 from urllib.parse import parse_qs
 
 import psycopg
+from packages.spine.runtime_identity import (AppConnectionRefused,
+                                             open_app_connection)
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
@@ -157,7 +159,7 @@ def _dsn() -> str:
 
 @contextmanager
 def _conn():
-    conn = psycopg.connect(_dsn(), autocommit=True)
+    conn = open_app_connection(_dsn(), os.environ["SPINE_TENANT_ID"])
     try:
         yield conn
     finally:
@@ -177,7 +179,7 @@ def _safety_line_elevated() -> bool:
     read explicitly returns false. The earlier "not built" description
     applied before this change. It does not consume the report response's
     `safety_line_elevated` field. Read from the DURABLE breaker
-    (piece 1) — a GLOBAL table this owner connection may read directly, no
+    (piece 1) — a GLOBAL table this app connection may read directly, no
     tenant scope.
 
     **FAIL TOWARD OPEN (the piece-1 door's rule):** ANY error reading the
@@ -195,8 +197,11 @@ def _safety_line_elevated() -> bool:
         # keeps its own factory (each op wants its own transaction).
         with _conn() as conn:
             return DbProviderHealth(
-                lambda: psycopg.connect(_dsn(), autocommit=True),
+                lambda: open_app_connection(
+                    _dsn(), os.environ["SPINE_TENANT_ID"]),
                 provider=health_provider(conn)).is_open
+    except AppConnectionRefused:
+        raise
     except Exception:  # noqa: BLE001 — uncertainty elevates, never hides
         return True
 

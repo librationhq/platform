@@ -77,6 +77,7 @@ from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.send import record_dlr  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import install_app_login
 
 T1 = db_util.TENANT
 NOW = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
@@ -86,7 +87,7 @@ class CascadeCancel(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = T1
         from fastapi.testclient import TestClient
         from packages.spine.api.app import app

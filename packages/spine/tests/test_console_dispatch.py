@@ -88,7 +88,8 @@ class Dispatch(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        from packages.spine.tests.app_role_fixture import install_app_login
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = TENANT
         # A FIXED signing secret (the test_console_approve.py protocol) —
         # unset, session.py signs with an ephemeral per-process key and the

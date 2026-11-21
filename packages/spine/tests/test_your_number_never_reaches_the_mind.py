@@ -88,7 +88,7 @@ class YourNumberNeverReachesTheMind(unittest.TestCase):
         seen = []
         mind = self._mind(seen)
         self.assertIs(mind.prompts_for, ratified_prompts)
-        out = worker.beat(self.conn, tenant_id=T1, understanding=mind,
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T1, understanding=mind,
                           now=living.NOW)
         # 1 — THE FAILURE MODE ITSELF: a step whose prompt carried the number.
         self.assertEqual([step for step, leaked in seen if leaked], [])

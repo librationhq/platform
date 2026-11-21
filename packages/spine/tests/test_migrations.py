@@ -1502,6 +1502,41 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # the admitted PostgreSQL environment. No universal collation claim.
     # Provisional number: re-key together with the migration at integration.
     "0138": ["DROP CONSTRAINT"],
+    # FOLD-ROLE-1 (0141): three NOLOGIN/non-bypass principals separate the
+    # fold, protected ownership and handoff's fixed table-lock capability.
+    # The new app-to-reader edge permits SET only; the exact membership
+    # options are pinned below and by the actual-app socket witness.
+    # The GRANT spellings are reviewed individually in 0141's source:
+    # app four-column staging/heartbeat/mutable quarantine, fold proof
+    # writes/reads, protected-owner temporary schema CREATE while ownership
+    # is moved, and one app DELETE on the RLS-bound mutable intake_overflow.
+    # The latter is necessary for the existing claim-and-delete/poison
+    # drain and crypto-shred behavior; actual app RED is recorded in
+    # unit9004 runtime evidence and GREEN is still required. Ten ALTER
+    # FUNCTION spellings move keeper ownership to the protected non-login
+    # role; an eleventh moves the handoff helper to its inert limited owner.
+    # Three OR REPLACE statements narrow artifact-proof reads to the four
+    # and six columns actually compared, strengthen shield serialization,
+    # and preserve the 0127 handoff lock's position through that wrapper.
+    # Transient schema CREATE and installer SET access for non-superuser
+    # ownership transfer are revoked in the same migration transaction.
+    # The wrapper's definer body/owner/ACL and role privileges are checked
+    # independently after apply and restore; an unrelated definer refuses.
+    # Named role/owner/column/guard refusals and source body hashes are
+    # re-witnessed by test_fold_role_boundary and the full apply harness.
+    # The real acts are three role creations, 29 grants, three replacements
+    # and eleven ownership alterations. The scanner also retains nine
+    # inert "grant " occurrences inside assert_protected_catalog's dollar
+    # body (comments and refusal messages); they confer no privilege. Keep
+    # them explicit in this conservative lexical inventory, without changing
+    # the scanner or the guard's tested refusal messages/body attestations.
+    # The final eleven lexical GRANTs are those nine followed by the two
+    # real PUBLIC EXECUTEs on the read-only invoker guard functions.
+    "0141": (["CREATE ROLE"] * 3 + ["GRANT"] * 18
+             + ["CREATE OR REPLACE FUNCTION"] * 2 + ["GRANT"] * 3
+             + ["ALTER FUNCTION"] * 10 + ["GRANT"] * 6
+             + ["ALTER FUNCTION", "CREATE OR REPLACE FUNCTION"]
+             + ["GRANT"] * 11),
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
@@ -1702,6 +1737,19 @@ def _authorization_comments() -> dict[str, str]:
 
 
 class TestMigrationCorpus(unittest.TestCase):
+    def test_fold_console_membership_is_set_only(self):
+        migration = next(p for p in MIGRATIONS if p.name.startswith("0141_"))
+        sql = strip_comments(migration.read_text())
+        statements = [" ".join(part.split()).upper()
+                      for part in sql.split(";")]
+        edges = [statement for statement in statements
+                 if statement.startswith("GRANT SPINE_CONSOLE_READER TO ")]
+        self.assertEqual(
+            edges,
+            ["GRANT SPINE_CONSOLE_READER TO SPINE_APP "
+             "WITH ADMIN FALSE, INHERIT FALSE, SET TRUE"],
+            "0141 must grant the actual app only SET on the console reader")
+
     def test_migrations_exist_and_gapless(self):
         self.assertTrue(MIGRATIONS, "db/migrations is empty")
         numbers = [int(p.name.split("_")[0]) for p in MIGRATIONS]
@@ -2002,6 +2050,12 @@ class TestMigrationCorpus(unittest.TestCase):
         REG-1, planned provisional0137, adds its enclosure ALWAYS trigger
         and operator_roles RLS table; planned 0138 only replaces the zone
         CHECK. The full 138-file union therefore carries 116 and 69.
+        **FOLD-ROLE-1, 0141 (after AP1's 0140):** one new named
+        `tenants_synthetic_shield_guard` ALWAYS row trigger raises the
+        comment-stripped count from 116 to 117; the event trigger's
+        `ENABLE ALWAYS` spelling is different and does not enter this
+        row-trigger count. No new table or ENABLE RLS statement: 69
+        remains.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -2037,9 +2091,11 @@ class TestMigrationCorpus(unittest.TestCase):
         # RLS tables: 115 ALWAYS and 68 RLS before REG-1. Planned 0137
         # adds one enclosure ALWAYS trigger and one RLS table; planned 0138
         # adds neither. Union: 113 + 1 + 1 + 1 = 116; 66 + 0 + 2 + 1 = 69.
+        # FOLD-ROLE-1 (0141, after AP1's index-only 0140) adds the one
+        # `tenants_synthetic_shield_guard` ALWAYS row trigger: 117; RLS 69.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 116,
+                for s in stripped), 117,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")

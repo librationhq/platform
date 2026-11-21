@@ -158,6 +158,7 @@ from packages.spine.notify.dispatch import (  # noqa: E402
     EpochStale, claim_for_send, proceed_to_wire)
 # Modules, not classes: a TestCase imported here would be run here too.
 from packages.spine.tests import test_living_loop as loop  # noqa: E402
+from packages.spine.tests.app_role_fixture import install_fold_login  # noqa: E402
 from packages.spine.tests import test_third_party_verifier as tpv  # noqa: E402
 from packages.spine.understand.health_store import health_provider  # noqa: E402
 from packages.spine.understand.router import PROVIDERS  # noqa: E402
@@ -173,7 +174,8 @@ import psycopg
 from packages.spine import worker
 from packages.spine.understand.health_store import DbProviderHealth
 dsn, tenant = sys.argv[1:3]
-worker.beat(worker._connect(dsn, tenant), tenant_id=tenant,
+conn = worker._connect(dsn, tenant)  # deliberately killed before cleanup
+worker.beat(conn, fold_conn=conn, tenant_id=tenant,
             understanding=worker.Understanding(
                 call=lambda step, prompt, on_progress:
                     os.kill(os.getpid(), signal.SIGKILL),
@@ -211,8 +213,9 @@ class MaintainerRecovers(unittest.TestCase):
 
     def _process(self, *args, **extra):
         """A real OS process, as a maintainer starts one: this interpreter,
-        the repository as its directory, and only the two variables it
-        cannot run without — no provider key, no authority, no wire — plus
+        the repository as its directory, and the app, fold and tenant
+        variables it cannot run without — no provider key, no authority,
+        no wire — plus
         `extra`. The database is the one the borrowed `setUpClass` built
         (`start_db()`) and seated in the environment the API reads."""
         return subprocess.Popen(
@@ -220,6 +223,7 @@ class MaintainerRecovers(unittest.TestCase):
             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             env={"PATH": os.environ["PATH"],
                  "SPINE_DATABASE_URL": os.environ["SPINE_DATABASE_URL"],
+                 "SPINE_FOLD_DATABASE_URL": self.fold_dsn,
                  "SPINE_TENANT_ID": loop.T1, **extra})
 
     def _boot(self, **extra):
@@ -244,6 +248,7 @@ class MaintainerRecovers(unittest.TestCase):
 
     def test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night(  # noqa: E501
             self):
+        self.fold_dsn = install_fold_login(self)
         routed_key = PROVIDERS[health_provider(self.conn)].key_env
         self.enterContext(mock.patch.dict(os.environ))
         os.environ.pop(routed_key, None)
@@ -331,7 +336,7 @@ class MaintainerRecovers(unittest.TestCase):
             "The Loop Hall laundry room is dark and the machines are dead.",
             "The Loop Hall study lounge has no power at any outlet.")]
         lifts = outage[0]
-        out = worker.beat(self.conn, tenant_id=loop.T1,
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=loop.T1,
                           understanding=self._assemble(dead), now=loop.NOW)
         self.assertEqual(out["errors"], {}, out)
         self.assertEqual(out["understanding"]["to_a_human"], 4,
@@ -362,7 +367,7 @@ class MaintainerRecovers(unittest.TestCase):
         # … and the open breaker spares the provider: not one connection.
         back = loop.FakeProvider()
         self.addCleanup(back.close)
-        out = worker.beat(self.conn, tenant_id=loop.T1,
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=loop.T1,
                           understanding=self._assemble(back), now=loop.NOW)
         self.assertEqual(out["errors"], {}, out)
         self.assertEqual(back.connections, 0)
@@ -383,7 +388,7 @@ class MaintainerRecovers(unittest.TestCase):
         ratified = self.client.post(f"/api/console/cards/{lifts}/ratify",
                                     json=claims)
         self.assertEqual(ratified.status_code, 200, ratified.text)
-        out = worker.beat(self.conn, tenant_id=loop.T1,
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=loop.T1,
                           window_at=lambda now: "business_hours", now=loop.NOW)
         self.assertEqual(out["errors"], {}, out)
         self.assertIn("unconfigured", out["understanding"])
