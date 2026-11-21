@@ -30,7 +30,8 @@ WALLS = {
                    "exchange/SEATED_SENTENCES_2026-09-24.md", "exchange/MERGED_FLOORS_PROPOSAL.md",
                    "exchange/ACTIVATION_SHEET.md", "WIRE_GATE_CHECKLIST.md", "exchange/MERGED_DRAFTS_PROPOSAL.md",
                    T + "test_prompts.py",
-                   T + "test_notice_templates.py", T + "test_console_panel_sentences.py", T + "test_console_lexicon.py"],
+                   T + "test_notice_templates.py", T + "test_console_panel_sentences.py", T + "test_console_lexicon.py",
+                   "web/src/review_response_words.json", T + "test_review_response_words.py"],
     "FLOOR-TEST": ["db/apply_harness.py"] + [T + n for n in ("test_appeal_permanence.py", "test_fictional_register.py",
                                                              "test_policy_floors.py", "test_schema_immutability.py")],
 }
@@ -341,6 +342,8 @@ class OnePath(unittest.TestCase):
         self.assertEqual({g: sorted(k) for g, k in light.items()}, {
             T + "test_prompts.py": ["WALL-WORDS"], T + "test_notice_templates.py": ["WALL-WORDS"],
             T + "test_console_panel_sentences.py": ["WALL-WORDS"], T + "test_console_lexicon.py": ["WALL-WORDS"],
+            "web/src/review_response_words.json": ["WALL-WORDS"],
+            T + "test_review_response_words.py": ["WALL-WORDS"],
             "**DOSSIER**": ["WALL-FOUNDER"], "**/.env*": ["WALL-FOUNDER"], "**/.env*/**": ["WALL-FOUNDER"],
             "**/CLAUDE.md": ["WALL-LAW"], "**/AGENTS.md": ["WALL-LAW"], "**/CLAUDE.*.md": ["WALL-LAW"], "**/AGENTS.*.md": ["WALL-LAW"]})
         # and the classes themselves: all that a rule under a tests folder can give, but the founder's, need attack
