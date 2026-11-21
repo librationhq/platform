@@ -65,12 +65,17 @@ Hand-run: `SPINE_TEST_WORKER=3703 python3 -m unittest
 packages.spine.tests.test_reason_visible -v`.
 """
 import ast
+import json
 import os
 import pathlib
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 import uuid
+from unittest.mock import patch
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -288,11 +293,9 @@ def blocks(src: str) -> list[tuple[str, str]]:
     reds. Naming the block after the file keeps the failure message able to
     say where it is.
 
-    **WHY NOT PARSE.** `_BLOCK` is a pattern where a parser belongs, and the
-    honest answer is that Python's stdlib has no JavaScript parser and this
-    module may not grow a dependency to get one. The fallback makes the
-    pattern's failure LOUD instead of silent, which is the property that was
-    missing; a real parser stays owed.
+    The lexical block census retains this fallback. The TypeScript parser
+    checks the whole file's syntax and reads the arming expressions collected
+    from these blocks.
     """
     masked = _mask_noncode(src)
     starts = [(m.start(), m.group(1) or m.group(2))
@@ -529,201 +532,118 @@ def arming_edges(src: str, block: str) -> list[str]:
 #: information that tells them apart is not where the `||` sits, it is what
 #: the `&&` and the `||` are operands OF.
 #:
-#: So the expression is PARSED — `!`, `&&`, `||`, parentheses and `? :`,
-#: over atoms this module deliberately does not look inside — and put in
-#: DISJUNCTIVE NORMAL FORM. The law then states itself in one line: **the
-#: control is armed only when the reason is visible IFF every disjunct of
-#: its armed condition contains the gate.**
+#: TypeScript supplies the syntax tree for !, &&, || and conditional
+#: expressions. Only a direct call to the shared predicate with an identifier
+#: argument can establish a reason check. Other atoms add no reason evidence.
+#: If the predicate is inside an operator or wrapper the checker cannot
+#: interpret, refuse the condition instead of inferring what the wrapper does.
 #:
-#:     A && (draft || pending)     -> [A,draft] [A,pending]      GREEN
-#:     (A || draft) && !sending    -> [A,!S]    [draft,!S]       RED
-#:     !S && (draft || A)          -> [!S,draft] [!S,A]          RED
-#:     draft ? false : !ready      -> a disjunct with no A at all RED
-#:
-#: **TWO CEILINGS, NAMED — AND THE FIRST ONE IS ORDINARY, NOT EXOTIC.**
-#: ~~`negate(hasVisibleCharacter(reason))`~~ was the example here until
-#: 2026-08-30, and it flattered the ceiling: nobody writes `negate()`. The
-#: honest example is **`useMemo`, which is the standard React idiom for
-#: exactly this gate.** `atom()` stops looking at bracket depth zero, so a
-#: disjunction carried INSIDE brackets is invisible and the whole call reads
-#: as one atom containing the gate's spelling. Six one-line shapes, all
-#: driven at this tip against the real pipeline, all four legs GREEN before
-#: the `|` rule below:
-#:
-#:     useMemo(() => hasVisibleCharacter(reason) || draft, [reason, draft])
-#:     Boolean(hasVisibleCharacter(reason) || draft)
-#:     (hasVisibleCharacter(reason), true)          <- ARMS ALWAYS
-#:     [hasVisibleCharacter(reason), true][pick]    <- ARMS ON `pick`
-#:     const check = () => …|| draft; const ready = check()
-#:     draft | hasVisibleCharacter(reason)          <- ONE CHARACTER from `||`
-#:
-#: (`??`, destructuring, an optional call and a ternary gated on the
-#: CONDITION only all fail CLOSED — driven, all four RED.)
-#:
-#: **THE `|` RULE, TAKEN BECAUSE IT IS ONE LINE AND FAIL-CLOSED.** An atom
-#: only counts as carrying the gate if what SURROUNDS the gate inside it
-#: holds no `|`. That reds four of the six — `useMemo`, `Boolean`, the arrow
-#: indirection and the single `|` — and it cannot invent a GREEN, because it
-#: only ever REMOVES a certification. Measured before shipping, exactly as a
-#: widening must be: **50 atoms across every arming edge in `web/src`, 0
-#: carry the gate beside a `|`,** so it reds nothing lawful today. A lawful
-#: `useMemo(() => hasVisibleCharacter(reason) && !sending, [reason])` stays
-#: GREEN — it has no `|` — which is the shape that made the comma too broad
-#: to use: the deps array puts a comma in every lawful `useMemo`.
-#:
-#: **~~SO TWO OF THE SIX SURVIVE, AND THEY ARE THE TWO THAT ARM ALWAYS.~~
-#: STRUCK 2026-08-30 — A CLOSED ACCOUNTING OF AN OPEN CLASS.** The `|`
-#: arithmetic above is exact, the two it names do survive, and both
-#: decisions it records were right. What was wrong is the SHAPE of the
-#: sentence: a count implies the survivors are countable, and they are not.
-#: Driven at this tip through `ungated()`, ten shapes GREEN — the two named
-#: and EIGHT MORE, not one of them carrying a `|`:
-#:
-#:     Boolean(draft ? true : gate)               \
-#:     useMemo(() => draft ? true : gate, deps)    |
-#:     [draft, gate].some(Boolean)                 |  arm whenever `draft`
-#:     Math.max(Number(draft), Number(gate)) > 0   |
-#:     `${gate}${draft}`.includes('true')         /
-#:     maybe?.(gate)                              arms on whatever it does
-#:     Boolean(!gate)                             ARM ONLY WHEN THE REASON
-#:     useMemo(() => !gate, [reason])             IS EMPTY
-#:
-#: **AND THE LAST TWO ARE WORSE THAN EITHER DISCLOSED SURVIVOR.** They do
-#: not arm too often; they arm on the EXACT NEGATION of this file's whole
-#: subject — the control is live precisely while the reason is invisible —
-#: and the guard certifies them as gated.
-#:
-#: **AND A FOURTEENTH, FOUND 2026-08-31, WORSE THAN BOTH OF THOSE:**
-#: `useCallback(() => hasVisibleCharacter(reason), [reason])`. From React's
-#: own source — `mountCallback`/`updateCallback` each `return callback`
-#: where `mountMemo` returns `nextCreate()` — the binding is a FUNCTION,
-#: always truthy, `!ready` always false, **the control ARMED ALWAYS**, and
-#: the `|` rule GREENS it. No `useCallback` in `web/src` is a gate today.
-#:
-#: **SO THE CEILING IS A CLASS AND IS NAMED AS ONE: any expression that can
-#: go truthy WITHOUT the gate, inside brackets `_parse` does not look into,
-#: spelling no `|` while it does it** — not a list anybody can finish.
-#: `_OPAQUE_ALT` removes exactly ONE spelling from it, the disjunction, the
-#: one member recognisable without reading the atom. **AND IT DOES NOT CLOSE
-#: BY WIDENING THE PATTERN:** `,` reds every lawful `useMemo`, whose deps
-#: array puts one in each. DNF is syntactic too, so a contradictory disjunct
-#: (`!draft && draft`) reads as ungated — neither shape exists in this repo.
-#:
-#: **AND THE PARSER THAT WOULD CLOSE IT CANNOT RUN HERE**, on ONE leg: the
-#: `gates` job's five steps carry no `setup-node` and no `npm ci`,
-#: `web/.gitignore:1` is `node_modules/`, and `git ls-files web/node_modules`
-#: returns 0 — so no parser, babel or the DECLARED `typescript`, is on disk
-#: when this shard runs. **A guard that cannot fire in CI is an ABSENT one**,
-#: and skip-if-absent is F62 by this repo's own ruling — `test_section22_seal`
-#: T6, *"a skip that always skips is the silent pass this whole repair exists
-#: to kill."* The debt `blocks()` records stays owed; node lives in vitest.
+#: Both CI suites install Node and the locked web dependencies. Ruling 15
+#: (2026-09-02) requires a failed check when parsing is unavailable.
+_CONSOLE_WEB = pathlib.Path(__file__).resolve().parents[3] / "web"
+_READ_ARMING_EXPRESSIONS = r"""
+const ts = require('./node_modules/typescript')
+const fs = require('node:fs')
 
-#: Atom text carrying a DISJUNCTION `_parse` could not see into — ONE
-#: SPELLING out of the open class the ceiling note names, not the ceiling.
-_OPAQUE_ALT = re.compile(r"\|")
-_TERNARY_SAFE = ("?.", "??")
+function parse(filename, text) {
+  const source = ts.createSourceFile(filename, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  const diagnostic = source.parseDiagnostics[0]
+  if (diagnostic) {
+    const detail = ts.flattenDiagnosticMessageText(diagnostic.messageText, ' ')
+    throw new Error(`${filename}: invalid TypeScript: ${detail}`)
+  }
+  return source
+}
+
+function predicateName(node) {
+  return ts.isIdentifier(node) && node.text === 'hasVisibleCharacter'
+}
+
+function mentionsPredicate(node) {
+  return predicateName(node) || ts.forEachChild(node, mentionsPredicate)
+}
+
+function condition(node) {
+  if (ts.isParenthesizedExpression(node)) return condition(node.expression)
+  if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.ExclamationToken) {
+    return ['!', condition(node.operand)]
+  }
+  if (ts.isConditionalExpression(node)) {
+    return ['?:', condition(node.condition), condition(node.whenTrue), condition(node.whenFalse)]
+  }
+  if (ts.isBinaryExpression(node)) {
+    if (node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) {
+      return ['&&', condition(node.left), condition(node.right)]
+    }
+    if (node.operatorToken.kind === ts.SyntaxKind.BarBarToken) {
+      return ['||', condition(node.left), condition(node.right)]
+    }
+  }
+  if (ts.isCallExpression(node) && predicateName(node.expression)
+      && !node.questionDotToken && !node.typeArguments
+      && node.arguments.length === 1 && ts.isIdentifier(node.arguments[0])) {
+    return ['atom', node.getText(), node.arguments[0].text]
+  }
+  if (mentionsPredicate(node)) {
+    throw new Error(`unreadable use of the shared predicate in ${node.getText()}`)
+  }
+  return ['atom', node.getText(), null]
+}
+
+function expressionTree(expression) {
+  const source = parse('arming-expression.tsx', `const arming = (${expression}\n);`)
+  const [statement] = source.statements
+  if (source.statements.length !== 1 || !ts.isVariableStatement(statement)
+      || statement.declarationList.declarations.length !== 1
+      || !ts.isParenthesizedExpression(statement.declarationList.declarations[0].initializer)) {
+    throw new Error('invalid TypeScript arming expression')
+  }
+  return condition(statement.declarationList.declarations[0].initializer)
+}
+
+try {
+  const { sources, expressions } = JSON.parse(fs.readFileSync(0, 'utf8'))
+  for (const [filename, source] of Object.entries(sources)) parse(filename, source)
+  process.stdout.write(JSON.stringify({ trees: expressions.map(expressionTree) }))
+} catch (error) {
+  process.stdout.write(JSON.stringify({ error: error.message }))
+}
+"""
 
 
-def _parse(expr: str):
-    """`expr` as a boolean tree over OPAQUE atoms: `('atom', text)`,
-    `('!', x)`, `('&&', x, y)`, `('||', x, y)`, `('?:', c, t, f)`."""
-    pos = 0
-
-    def ws():
-        nonlocal pos
-        while pos < len(expr) and expr[pos].isspace():
-            pos += 1
-
-    def atom():
-        nonlocal pos
-        start, depth = pos, 0
-        while pos < len(expr):
-            c = expr[pos]
-            if c in "([{":
-                depth += 1
-            elif c in ")]}":
-                if depth == 0:
-                    break
-                depth -= 1
-            elif depth == 0:
-                if expr.startswith("&&", pos) or expr.startswith("||", pos):
-                    break
-                if c == "?" and expr[pos:pos + 2] not in _TERNARY_SAFE:
-                    break
-                if c == ":":
-                    break
-            pos += 1
-        return ("atom", expr[start:pos].strip())
-
-    def unary():
-        nonlocal pos
-        ws()
-        if expr.startswith("!", pos) and expr[pos:pos + 2] != "!=":
-            pos += 1
-            return ("!", unary())
-        if expr.startswith("(", pos):
-            save = pos
-            pos += 1
-            node = cond()
-            ws()
-            if expr.startswith(")", pos):
-                pos += 1
-                ws()
-                # A parenthesised BOOLEAN group only if a boolean boundary
-                # follows it. `(a || b).length > 0` is an atom, not a group.
-                if (pos >= len(expr) or expr.startswith(("&&", "||", ")"), pos)
-                        or expr[pos] in "?:"):
-                    return node
-            pos = save
-        return atom()
-
-    def andx():
-        nonlocal pos
-        node = unary()
-        while True:
-            ws()
-            if not expr.startswith("&&", pos):
-                return node
-            pos += 2
-            node = ("&&", node, unary())
-
-    def orx():
-        nonlocal pos
-        node = andx()
-        while True:
-            ws()
-            if not expr.startswith("||", pos):
-                return node
-            pos += 2
-            node = ("||", node, andx())
-
-    def cond():
-        nonlocal pos
-        node = orx()
-        ws()
-        if expr.startswith("?", pos) and expr[pos:pos + 2] not in _TERNARY_SAFE:
-            pos += 1
-            yes = cond()
-            ws()
-            if expr.startswith(":", pos):
-                pos += 1
-            return ("?:", node, yes, cond())
-        return node
-
-    return cond()
+def _read_arming_expressions(sources, expressions):
+    node = shutil.which("node")
+    if node is None:
+        raise RuntimeError("Node is required to parse the console reason gate")
+    try:
+        process = subprocess.run(
+            [node, "-e", _READ_ARMING_EXPRESSIONS], cwd=_CONSOLE_WEB,
+            input=json.dumps({"sources": sources, "expressions": expressions}),
+            capture_output=True, text=True, encoding="utf-8", check=True,
+            timeout=15,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        detail = exc.stderr if isinstance(exc, subprocess.CalledProcessError) else str(exc)
+        raise RuntimeError(f"Could not run the console reason parser: {detail}") from exc
+    answer = json.loads(process.stdout)
+    if "error" in answer:
+        raise ValueError(answer["error"])
+    return dict(zip(expressions, answer["trees"], strict=True))
 
 
-def _disjuncts(node, negate: bool = False) -> list[list[tuple[bool, str]]]:
+def _disjuncts(node, negate: bool = False) -> list[list[tuple[bool, str, str | None]]]:
     """`node` in DNF: a list of conjunctions, each a list of
-    `(is_positive, atom text)`. `negate` pushes `!` inward (De Morgan)."""
+    `(is_positive, atom text, predicate argument)`. Push negations inward."""
     kind = node[0]
     if kind == "atom":
-        return [[(not negate, node[1])]]
+        return [[(not negate, node[1], node[2])]]
     if kind == "!":
         return _disjuncts(node[1], not negate)
     if kind == "?:":
         _, c, yes, no = node
         return _disjuncts(("||", ("&&", c, yes), ("&&", ("!", c), no)), negate)
+    if kind not in {"&&", "||"}:
+        raise ValueError(f"Unknown arming expression node {kind!r}")
     left, right = _disjuncts(node[1], negate), _disjuncts(node[2], negate)
     out = ([x + y for x in left for y in right]
            if (kind == "&&") != negate else left + right)
@@ -734,23 +654,13 @@ def _disjuncts(node, negate: bool = False) -> list[list[tuple[bool, str]]]:
     return out
 
 
-def _tight(text: str) -> str:
-    return "".join(text.split())
-
-
-def ungated(expr: str, reason: str) -> list[str]:
-    """The disjuncts of `expr` that do NOT run through
-    `hasVisibleCharacter(reason)` — empty means the control is armed only
-    when THAT reason is visible."""
-    want = _tight("hasVisibleCharacter(%s)" % reason)
-    bad = []
-    for conj in _disjuncts(_parse(expr)):
-        if not any(pos and want in _tight(atom)
-                   and not _OPAQUE_ALT.search(_tight(atom).replace(want, ""))
-                   for pos, atom in conj):
-            bad.append(" && ".join(("" if pos else "!") + atom
-                                   for pos, atom in conj))
-    return bad
+def ungated(tree, reason: str) -> list[str]:
+    """Return arming alternatives that lack a positive check of this reason."""
+    return [
+        " && ".join(("" if positive else "!") + atom for positive, atom, _ in branch)
+        for branch in _disjuncts(tree)
+        if not any(positive and argument == reason for positive, _, argument in branch)
+    ]
 
 
 #: **WHAT THE ACT PUTS ON THE WIRE AS ITS `reason`.** An object-literal
@@ -896,13 +806,15 @@ class ConsoleGateIsShared(unittest.TestCase):
         spelling:** some control in it must be armed under a condition
         every disjunct of which runs through `hasVisibleCharacter` applied
         to **the binding the act actually posts as its reason**
-        (`sent_reasons`). See `_parse` for why a split could not say that
-        and `_SENT_REASON` for why the argument had to be named.
+        (`sent_reasons`). The TypeScript syntax tree carries the predicate's
+        argument through negation, disjunction and conditional expressions.
+        `_read_arming_expressions` supplies the parser and `_SENT_REASON`
+        identifies the argument that needs the check.
 
         **THE CEILING, NAMED:** a block may still carry a second submit
         armed on nothing, and a gate written only inside the submit handler
-        with the control never disabled is out of reach of any check that
-        is not a TypeScript parser. `test_no_panel_gates_on_trim` remains
+        with the control never disabled is outside this arming census.
+        `test_no_panel_gates_on_trim` remains
         the belt for the one such shape this repo has produced.
 
         **AND THE WITNESS IS PER PANEL NOW, WITH NO NUMBER IN IT.**
@@ -916,15 +828,24 @@ class ConsoleGateIsShared(unittest.TestCase):
         must now yield at least one act, and every act at least one gated
         control; there is nothing left to be short of.
         """
-        for panel in acting_panels():
-            src = _panel_source(panel)
-            acts = 0
+        sources = {panel: _panel_source(panel) for panel in acting_panels()}
+        self.assertTrue(sources, "No acting console panels were found to check")
+        by_panel = {}
+        expressions = set()
+        for panel, src in sources.items():
+            acts = []
             for name, body in blocks(src):
-                if not _REASON_STATE.search(_mask_noncode(body)):
-                    continue          # an act that collects no reason
-                acts += 1
-                edges = arming_edges(src, body)
-                sent = sent_reasons(body)
+                if _REASON_STATE.search(_mask_noncode(body)):
+                    edges = arming_edges(src, body)
+                    expressions.update(edges)
+                    acts.append((name, edges, sent_reasons(body)))
+            by_panel[panel] = acts
+
+        # The required check validates file syntax and every collected edge
+        # before any arming condition can count as reason evidence.
+        trees = _read_arming_expressions(sources, sorted(expressions))
+        for panel, acts in by_panel.items():
+            for name, edges, sent in acts:
                 with self.subTest(panel=panel, act=name):
                     self.assertTrue(
                         sent,
@@ -935,7 +856,7 @@ class ConsoleGateIsShared(unittest.TestCase):
                         "sends one in a shape this tooth cannot read — and "
                         "it will not certify a gate whose subject it cannot "
                         "name")
-                    passes = {r: [e for e in edges if not ungated(e, r)]
+                    passes = {r: [e for e in edges if not ungated(trees[e], r)]
                               for r in sorted(sent)}
                     # **`all`, NOT `any` — THE reason, not A reason.**
                     # ~~`any(passes.values())`~~ RETIRED 2026-08-30, driven
@@ -960,7 +881,7 @@ class ConsoleGateIsShared(unittest.TestCase):
                         "only when that reason is visible. Arming "
                         "conditions seen: "
                         + (" | ".join(
-                            f"{e!r} — ungated: {ungated(e, sorted(sent)[0])}"
+                            f"{e!r} — ungated: {ungated(trees[e], sorted(sent)[0])}"
                             for e in edges) or "(none at all)")
                         + ". The server refuses a reason with no visible "
                         "character. A predicate applied to some OTHER "
@@ -1021,12 +942,10 @@ class ConsoleGateIsShared(unittest.TestCase):
         here. Driven, not assumed: the four GREENs above are from the cured
         module.
 
-        **(b) THE ARMING TOOTH IS COMPLICIT, NOT MERELY SILENT.** `ungated`
-        decides an atom is the gate by TEXT — `want in _tight(atom)`. It
-        never asks what the identifier `hasVisibleCharacter` is BOUND to, so
-        a private function of that name reads exactly like the shared
-        predicate. The tooth built to stop a spelling census is itself
-        deciding on a spelling, one layer in.
+        **(b) THE BINDING IS STILL OWED.** The arming tooth now verifies a
+        direct predicate call in the TypeScript syntax tree. It does not
+        resolve lexical bindings, so a private function of that name can
+        still stand in for the imported predicate.
 
         **(c) BLAST RADIUS.** Any one of the six acting panels, one edit
         each, independently. **No live instance exists:** verified
@@ -1067,6 +986,42 @@ class ConsoleGateIsShared(unittest.TestCase):
                 # how an undriven regex ships.
                 self.assertIn("hasVisibleCharacter", text)
                 self.assertIn("from './reason'", text)
+
+
+class ConsoleGateParser(unittest.TestCase):
+    def test_the_console_gate_refuses_when_node_is_missing(self):
+        # Run the same test the suite discovers with its executable search
+        # path set to a directory that contains no Node binary.
+        check = ConsoleGateIsShared("test_every_control_that_ARMS_an_act_routes_through_the_gate")
+        with tempfile.TemporaryDirectory() as empty_path, patch.dict(os.environ, PATH=empty_path):
+            with self.assertRaisesRegex(RuntimeError, "Node.*required"):
+                check.test_every_control_that_ARMS_an_act_routes_through_the_gate()
+
+    def test_a_malformed_condition_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "invalid TypeScript"):
+            _read_arming_expressions({}, ["hasVisibleCharacter(reason) &&"])
+
+    def test_a_call_wrapping_the_shared_gate_is_unreadable(self):
+        panel = "Quarantine.tsx"
+        source = _panel_source(panel)
+        call = "hasVisibleCharacter(reason)"
+        self.assertEqual(source.count(call), 1)
+        wrapped = source.replace(call, f"Boolean({call})")
+        read_panel = _panel_source
+        check = ConsoleGateIsShared("test_every_control_that_ARMS_an_act_routes_through_the_gate")
+        with patch(f"{__name__}._panel_source",
+                   side_effect=lambda name: wrapped if name == panel else read_panel(name)):
+            with self.assertRaisesRegex(ValueError, "unreadable.*predicate"):
+                check.test_every_control_that_ARMS_an_act_routes_through_the_gate()
+
+    def test_each_arm_must_check_the_reason_the_act_sends(self):
+        good = "hasVisibleCharacter(reason) && (draft || pending)"
+        either = "hasVisibleCharacter(reason) || draft"
+        other = "hasVisibleCharacter(note)"
+        parsed = _read_arming_expressions({}, [good, either, other])
+        self.assertEqual(ungated(parsed[good], "reason"), [])
+        self.assertEqual(ungated(parsed[either], "reason"), ["draft"])
+        self.assertEqual(ungated(parsed[other], "reason"), [other])
 
 
 class Acts(unittest.TestCase):
