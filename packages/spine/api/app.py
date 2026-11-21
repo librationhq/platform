@@ -108,6 +108,10 @@ from packages.spine.api.console_api import router as console_router  # noqa: E40
 
 app.include_router(console_router)
 
+from packages.spine.api.operator_commands import router as operator_commands_router  # noqa: E402
+
+app.include_router(operator_commands_router)
+
 # THE HUMAN'S SEAT — the operator session seam + the acting-plane guard, in its
 # OWN module for the same reason the console read edge is: this shared file
 # stays one include line per arc, not one hunk per route. `session` does not

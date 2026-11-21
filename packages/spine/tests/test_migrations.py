@@ -2002,6 +2002,12 @@ class TestMigrationCorpus(unittest.TestCase):
         REG-1, planned provisional0137, adds its enclosure ALWAYS trigger
         and operator_roles RLS table; planned 0138 only replaces the zone
         CHECK. The full 138-file union therefore carries 116 and 69.
+
+        Re-measured 2026-11-21 for #619 on main efbdb073.
+        Baseline has 116 ALWAYS triggers and 69 ENABLE RLS statements.
+        The bounded operator command migration adds enclosure for
+        spine.operator_command_windows and spine.operator_commands.
+        The combined count is 116 ALWAYS and 71 ENABLE RLS.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -2045,7 +2051,7 @@ class TestMigrationCorpus(unittest.TestCase):
             "that lives only in prose is one nobody recomputes")
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ROW\s+LEVEL\s+SECURITY", s,
-                               re.IGNORECASE)) for s in stripped), 69,
+                               re.IGNORECASE)) for s in stripped), 71,
             "the ENABLE ROW LEVEL SECURITY anchor moved — same rule, same "
             "two places")
 

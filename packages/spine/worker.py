@@ -302,6 +302,7 @@ from packages.spine.store.fold import fold_staging
 from packages.spine.store.merkle import leaf_hash, merkle_root
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.triage.handoff import sweep
+from packages.spine.triage.operator_commands import expire as expire_operator_commands
 from packages.spine.triage.handoff_fake import GovernedHandoffFake
 from packages.spine.triage.ratify import RATIFICATION_LITERALS
 from packages.spine.understand.health_store import (
@@ -1944,6 +1945,7 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
           sms_adapter, "adapter (the SMS seam — no provider exists at T0)")
     organ("last_inch",
           lambda: _sweep(conn, tenant_id=tenant_id, now=now))
+    organ("expired_operator_commands", lambda: expire_operator_commands(conn))
     organ("chain", lambda: _seal(conn, tenant_id=tenant_id, sign=sign))
     # ── organ 10: the terminal (D-7) ── RIGHT AFTER THE CHAIN, so the
     # tenant it exports is the one this beat just folded and anchored. Its
