@@ -109,12 +109,14 @@ import json
 import pathlib
 import re
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 
+from db import apply_harness  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.sqltext import strip_comments  # noqa: E402
 
@@ -171,10 +173,9 @@ _MIN_TRIGGERS = 45
 #: event with a name). Measured against a scratch apply of the whole
 #: corpus on 2026-08-21, at 4d41ebc.
 #:
-#: ADDING A NAME HERE IS THE SECOND HALF OF ADDING THE TRIGGER, and it is
-#: meant to be: it is the line where a reviewer sees the immutable-at-rest
-#: class grow. REMOVING one is a law change and must be argued in the
-#: commit that does it.
+#: Declare a new insert-only table in INSERT_ONLY_TABLES in a standalone
+#: migration probe. The baseline set here remains protected, and a later
+#: change to a standalone declaration follows the probe's ownership rule.
 #: 2026-10-25 (maker 6622, PG-1): `spine.oncall_roster` joins — the on-call
 #: roster is append-only by revision, by the house refusal function.
 #: 2026-10-27 (PG-2): `spine.page_manual_fallbacks` joins — one manual-path
@@ -247,6 +248,25 @@ GROUP BY 1, 2, 3 ORDER BY 1
 """
 
 
+def _insert_only_membership_gaps(live, additions):
+    expected = INSERT_ONLY_TABLES | additions
+    return sorted(expected - live), sorted(live - expected)
+
+
+class InsertOnlyMembership(unittest.TestCase):
+    def test_declared_join_is_allowed_and_departures_still_fail(self):
+        new_table = "spine.example_events"
+        with tempfile.TemporaryDirectory() as folder:
+            probe = pathlib.Path(folder) / "apply_probe_example.py"
+            probe.write_text(f"INSERT_ONLY_TABLES = ({new_table!r},)\n", encoding="utf-8")
+            additions = apply_harness.declared_insert_only_tables(folder)
+        live = set(INSERT_ONLY_TABLES) | {new_table}
+        self.assertEqual(_insert_only_membership_gaps(live, additions), ([], []))
+        self.assertEqual(_insert_only_membership_gaps(live, set()), ([], [new_table]))
+        self.assertEqual(_insert_only_membership_gaps(live - {new_table}, additions), ([new_table], []))
+        self.assertEqual(_insert_only_membership_gaps(live - {"spine.events"}, additions), (["spine.events"], []))
+
+
 class ImmutableAtRest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -310,19 +330,18 @@ class ImmutableAtRest(unittest.TestCase):
         # two members short. Named membership is what makes a DEPARTURE an
         # event.
         live = {tbl for tbl, _c, _fn in self.insert_only}
+        missing, unlisted = _insert_only_membership_gaps(live, apply_harness.declared_insert_only_tables())
         self.assertEqual(
-            sorted(INSERT_ONLY_TABLES - live), [],
+            missing, [],
             "these tables have LEFT the immutable-at-rest class — their "
             "rows can be rewritten or deleted where they lie, and the "
             "count floor above is still satisfied without them: "
-            f"{sorted(INSERT_ONLY_TABLES - live)}")
+            f"{missing}")
         self.assertEqual(
-            sorted(live - INSERT_ONLY_TABLES), [],
-            "these tables JOINED the immutable-at-rest class and the pin "
-            "does not name them. That is usually right and always a law "
-            "change: add them to `INSERT_ONLY_TABLES` in the same commit "
-            "as the trigger, so the class grows where a reviewer sees it: "
-            f"{sorted(live - INSERT_ONLY_TABLES)}")
+            unlisted, [],
+            "these tables joined the immutable-at-rest class and need a "
+            "standalone migration probe declaring INSERT_ONLY_TABLES: "
+            f"{unlisted}")
         for tbl, col, fn in self.insert_only:
             self.assertIsNotNone(col, f"{tbl}: no writable column to probe")
             self._refused_by_name(

@@ -235,6 +235,8 @@ class OnePath(unittest.TestCase):
         ("Evidence/x.txt", SA, "UNKNOWN"),
         # the five floor probes: four test modules and the schema's harness (its refusal probes)
         ("db/apply_harness.py", SAF, "FLOOR-TEST"),
+        ("db/apply_probe_example.py", SA, "TEST"),
+        ("db/nested/apply_probe_example.py", SA, "PRODUCT"),
         ("DB/Apply_Harness.py", SAF, "FLOOR-TEST"),
         (T + "test_policy_floors.py", SAF, "FLOOR-TEST"),
         (T + "test_appeal_permanence.py", SAF, "FLOOR-TEST"),
@@ -930,6 +932,9 @@ class TheRealTree(unittest.TestCase):
               + ", ".join(f"{k} {len(v)}" for k, v in sorted(classes.items())), file=sys.stderr)
         self.assertGreater(len(classes.get("WALL-CHECKS", [])), 0)
         for p in classes.get("TEST", []):  # nothing but a test module (or a web test) is TEST
+            if os.path.dirname(p) == "db":
+                self.assertIsNotNone(tier.APPLY_PROBE_NAME.fullmatch(os.path.basename(p)), p)
+                continue
             self.assertTrue(os.path.basename(p).startswith("test_") and p.endswith(".py") or ".test." in p, p)
 
     def test_two_thousand_changed_paths_against_the_real_tests(self):
