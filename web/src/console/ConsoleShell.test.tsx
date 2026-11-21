@@ -1157,7 +1157,7 @@ describe('PR-34 gated read context lifetime', () => {
   })
 })
 
-describe('the stopped-beat alarm (0141) — a DRAFT sentence from the page row, '
+describe('the stopped-beat alarm (0140) — a DRAFT sentence from the page row, '
          + 'never from an age', () => {
   const posture = {
     sends_open: true, thrown_by: null, reason: null,

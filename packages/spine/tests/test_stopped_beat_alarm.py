@@ -195,7 +195,7 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         self.save_evidence("alarm-road", observer=artifact, receiver=self.receiver_read())
 
     def test_W_schema_admits_the_two_subjects_and_the_mark(self):
-        """F11. 0141: both new subjects admitted, a kind outside the list
+        """F11. 0140: both new subjects admitted, a kind outside the list
         refused, the mark columns present."""
         self.campus(tenant_id(13))
         with self.conn.cursor() as cur:

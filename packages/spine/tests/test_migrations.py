@@ -1502,11 +1502,11 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # the admitted PostgreSQL environment. No universal collation claim.
     # Provisional number: re-key together with the migration at integration.
     "0138": ["DROP CONSTRAINT"],
-    # 0141 adds stopped_beat and observer_silent to the four current page
+    # 0140 adds stopped_beat and observer_silent to the four current page
     # subjects. The CHECK is restated in the same transaction under its
     # existing name. probe_stopped_beat_pages admits both new subjects and
     # re-witnesses refusal using named="pages_subject_kind_check".
-    "0141": ["DROP CONSTRAINT"],
+    "0140": ["DROP CONSTRAINT"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
@@ -1658,7 +1658,7 @@ _TABLE_OF = re.compile(
 #: ceremony the founder's C5-10 ruling asked for.
 KNOWN_WIDENINGS = {
     ("0127", "spine.pages.subject_kind", "0121", ("emergency_handoff",)),
-    ("0141", "spine.pages.subject_kind", "0127", ("observer_silent", "stopped_beat")),
+    ("0140", "spine.pages.subject_kind", "0127", ("observer_silent", "stopped_beat")),
 
     ("0031", "spine.releases.kind", "0005", ("graph",)),
     ("0070", "spine.delivery_projections.state", "0006",

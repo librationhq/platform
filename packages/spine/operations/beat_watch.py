@@ -4,7 +4,7 @@ Operational SQLite history, not a spine proof or health verdict. Only a typed
 fictional local receiver exists. Deployment, supervision, durable host storage
 and any real recipient remain unconfigured. See infra/BEAT_WATCH.md.
 
-THE STOPPED-BEAT ALARM (0141). In `fictional_local` mode, enabled, the observer
+THE STOPPED-BEAT ALARM (0140). In `fictional_local` mode, enabled, the observer
 also raises the stop to the campus's on-call seat through the page lane, from
 its own process and never inside the worker's `beat`:
   * the page: while its open episode's current reason is one of

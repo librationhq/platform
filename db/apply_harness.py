@@ -622,7 +622,7 @@ def probe_0137_operator_roles():
 
 
 def probe_stopped_beat_pages():
-    """0141's re-witness: `pages_subject_kind_check`, restated whole from
+    """0140's re-witness: `pages_subject_kind_check`, restated whole from
     0127, admits exactly the two new subjects (`stopped_beat`,
     `observer_silent`) beside the four incumbents and still refuses a kind
     outside the list; and the observer's mark columns exist on
@@ -650,21 +650,21 @@ def probe_stopped_beat_pages():
                    f"'{TENANT}' AND subject_kind = '{kind}' AND subject_id = "
                    "'00000000-0000-4000-8000-00000000b136'; ROLLBACK;",
                    tenant=TENANT)
-        assert got == "1", f"0141: subject kind {kind!r} not admitted ({got!r})"
+        assert got == "1", f"0140: subject kind {kind!r} not admitted ({got!r})"
     check = psql("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE "
                  "conrelid = 'spine.pages'::regclass AND conname = 'pages_subject_kind_check';")
     kinds = ("emergency_handoff", "escalation_task", "fold_quarantine",
              "observer_silent", "restore_reach_high_need", "stopped_beat")
     assert (check.count("::text") == len(kinds) and
-            all(f"'{k}'::text" in check for k in kinds)), f"0141: the list moved ({check!r})"
+            all(f"'{k}'::text" in check for k in kinds)), f"0140: the list moved ({check!r})"
     cols = psql("SELECT string_agg(column_name || ':' || data_type, ',' "
                 "ORDER BY column_name) FROM information_schema.columns "
                 "WHERE table_schema = 'spine' AND table_name = 'tenants' "
                 "AND column_name LIKE 'observer%';")
     assert cols == ("observer_look_again_by:timestamp with time zone,"
                     "observer_looked_at:timestamp with time zone,"
-                    "observer_run_id:uuid"), f"0141: mark columns {cols!r}"
-    print("• 0141: pages_subject_kind_check admits stopped_beat and "
+                    "observer_run_id:uuid"), f"0140: mark columns {cols!r}"
+    print("• 0140: pages_subject_kind_check admits stopped_beat and "
           "observer_silent beside the four incumbents and refuses a kind "
           "outside the list; the observer's mark columns exist on "
           "spine.tenants; the complete-row positives are "

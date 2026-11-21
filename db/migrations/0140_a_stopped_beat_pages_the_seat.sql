@@ -1,8 +1,8 @@
--- 0141_a_stopped_beat_pages_the_seat.sql — the stopped-beat alarm: when the
+-- 0140_a_stopped_beat_pages_the_seat.sql — the stopped-beat alarm: when the
 -- worker's beats stop, the independent observer (operations/beat_watch.py)
 -- writes a page row for the stop through the page lane and delivers it by a
 -- pass of its own; when the observer itself goes quiet, the worker's page
--- organ pages that. Numbered after the appeal evidence migration.
+-- organ pages that.
 --
 -- (1) TWO PAGE SUBJECTS. `stopped_beat` and `observer_silent`.
 -- The CHECK is restated whole from its newest statement (0127): the four
@@ -35,19 +35,19 @@ ALTER TABLE spine.tenants ADD COLUMN observer_looked_at timestamptz;
 ALTER TABLE spine.tenants ADD COLUMN observer_look_again_by timestamptz;
 
 COMMENT ON COLUMN spine.tenants.observer_looked_at IS
-    'WHEN THE BEAT OBSERVER LAST LOOKED AT THIS CAMPUS (0141), by the '
+    'WHEN THE BEAT OBSERVER LAST LOOKED AT THIS CAMPUS (0140), by the '
     'database''s clock, stamped by operations/beat_watch.py on each '
     'observation it can write. A fact, never a verdict: it says an observer '
     'run looked, not that the worker is healthy. NULL means no observer has '
     'looked.';
 COMMENT ON COLUMN spine.tenants.observer_look_again_by IS
-    'THE DEADLINE THE OBSERVER SET ITSELF (0141): derived from its '
+    'THE DEADLINE THE OBSERVER SET ITSELF (0140): derived from its '
     'configured policy. Past it with no new look, the '
     'worker''s page organ writes one observer_silent page for '
     'observer_run_id. NULL after a run ends on its own (a declared stop, not '
     'a silence).';
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
-VALUES ('0141', '(computed by the apply harness at apply time)');
+VALUES ('0140', '(computed by the apply harness at apply time)');
 
 COMMIT;

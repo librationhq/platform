@@ -252,7 +252,7 @@ def read_send_posture(conn, *, tenant_id: str) -> SendPosture:
 
 
 class BeatAlarm(BaseModel):
-    """The stopped-beat alarm, as the rail may say it (0141). FACTS ONLY,
+    """The stopped-beat alarm, as the rail may say it (0140). FACTS ONLY,
     read from what the observer and the page lane wrote: when a `stopped_beat`
     page was raised (an unanswered one first, then the newest, so an answered
     page never hides one still standing), how far its delivery got, who
