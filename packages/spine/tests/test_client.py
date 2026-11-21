@@ -11,6 +11,8 @@
 # implementation (socket timeout only) is chosen, and the measurement
 # behind it is that `http.client(timeout=1.0)` let a 3.07s dribbling
 # call COMPLETE, because every recv resets the socket timeout.
+from contextlib import nullcontext
+import errno
 import json
 import pathlib
 import socket
@@ -18,9 +20,11 @@ import sys
 import threading
 import time
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
+from packages.spine.tests.local_wire import LocalWire  # noqa: E402
 from packages.spine.understand.client import (  # noqa: E402
     ANTHROPIC, CallAborted, anthropic_is_progress,
     anthropic_is_terminal, stream_call)
@@ -33,7 +37,7 @@ def _chunk(payload: bytes) -> bytes:
     return b"%x\r\n%s\r\n" % (len(payload), payload)
 
 
-def _a_port_that_refuses() -> int:
+def _a_port_that_refuses() -> int | None:
     """A 127.0.0.1 port that PROVABLY has no listener — the test's own
     precondition (founder ruling Q-21, 2026-08-06). Bind to claim a free
     port, close it WITHOUT ever calling `listen()`, then confirm a fresh
@@ -42,21 +46,23 @@ def _a_port_that_refuses() -> int:
     a listener up for one connection — which dressed a refused call as
     accepted and kept the CI gate red ~40 runs. No listener is ever created
     here, and the probe proves the refusal, so the precondition holds on
-    every platform; every assertion in the caller stays untouched."""
+    each TCP-capable host. Return None only when the guard forbids the
+    fixture's bind; a permission failure on connect is never a refusal."""
     deadline = time.monotonic() + 3.0
     while time.monotonic() < deadline:
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        s.bind(("127.0.0.1", 0))           # claim a free port
-        port = s.getsockname()[1]
-        s.close()                          # closed WITHOUT ever listen()ing
-        probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        probe.settimeout(0.5)
-        try:
-            probe.connect(("127.0.0.1", port))
-        except OSError:
-            probe.close()
-            return port                    # refused → the precondition holds
-        probe.close()                      # something answered — try another
+        with s:
+            try:
+                s.bind(("127.0.0.1", 0))   # claim a free port
+            except PermissionError:
+                return None
+            port = s.getsockname()[1]
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            probe.settimeout(0.5)
+            try:
+                probe.connect(("127.0.0.1", port))
+            except ConnectionRefusedError:
+                return port                # refused → the precondition holds
         time.sleep(0.02)
     raise AssertionError(
         "could not obtain a refusing 127.0.0.1 port within 3s")
@@ -75,17 +81,14 @@ class _Server:
     def __init__(self, mode):
         _Server.served = 0
         self.mode = mode
-        self.sock = socket.socket()
-        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        self.sock.bind(("127.0.0.1", 0))
-        self.sock.listen(1)
-        self.port = self.sock.getsockname()[1]
+        self.wire = LocalWire()
+        self.port = self.wire.port
         self._t = threading.Thread(target=self._serve, daemon=True)
         self._t.start()
 
     def _serve(self):
         try:
-            c, _ = self.sock.accept()
+            c = self.wire.accept()
         except OSError:
             return
         try:
@@ -327,10 +330,7 @@ class _Server:
                 pass
 
     def close(self):
-        try:
-            self.sock.close()
-        except OSError:
-            pass
+        self.wire.close()
 
 
 #: **THE VENDOR'S DOCUMENTED FRAME SET, CLASSIFIED — one row per type.**
@@ -460,11 +460,12 @@ class AnthropicAdapterTest(unittest.TestCase):
         is the same lie one level up."""
         srv = _Server("anthropic_complete")
         self.addCleanup(srv.close)
-        out = stream_call(
-            host="127.0.0.1", port=srv.port, path="/v1/messages",
-            headers={}, body={}, on_progress=lambda: None,
-            adapter=ANTHROPIC, first_progress_seconds=1.0,
-            hard_timeout_seconds=3.0)
+        with srv.wire.client_connection():
+            out = stream_call(
+                host="127.0.0.1", port=srv.port, path="/v1/messages",
+                headers={}, body={}, on_progress=lambda: None,
+                adapter=ANTHROPIC, first_progress_seconds=1.0,
+                hard_timeout_seconds=3.0)
         emitted = {json.loads(f)["type"] for f in out["events"]}
         tabled = {name for name, _, _, _ in ANTHROPIC_FRAMES}
         self.assertTrue(emitted <= tabled,
@@ -498,13 +499,14 @@ class ClientSeamTest(unittest.TestCase):
     def _call(self, mode, *, first=0.4, hard=1.0, on_progress=None):
         srv = _Server(mode)
         self.addCleanup(srv.close)
-        return stream_call(
-            host="127.0.0.1", port=srv.port, path="/v1/messages",
-            headers={"content-type": "application/json"},
-            body={"model": "test", "stream": True},
-            on_progress=on_progress or (lambda: None),
-            adapter=ANTHROPIC,
-            first_progress_seconds=first, hard_timeout_seconds=hard)
+        with srv.wire.client_connection():
+            return stream_call(
+                host="127.0.0.1", port=srv.port, path="/v1/messages",
+                headers={"content-type": "application/json"},
+                body={"model": "test", "stream": True},
+                on_progress=on_progress or (lambda: None),
+                adapter=ANTHROPIC,
+                first_progress_seconds=first, hard_timeout_seconds=hard)
 
     def test_a_SILENT_provider_is_aborted_at_the_first_progress_budget(self):
         started = time.monotonic()
@@ -892,13 +894,29 @@ class ClientSeamTest(unittest.TestCase):
         # below is UNCHANGED — a refusal must raise OSError, must NOT be our
         # own CallAborted, and must be prompt.
         port = _a_port_that_refuses()
+        if port is None:
+            # The sandbox can't create TCP endpoints. Exercise the same
+            # client error path with the precise error a TCP dial returns.
+            # Hosts with loopback access and CI verify the real refusal above.
+            port = 47123
+
+            def refuse(address, timeout, source_address):
+                self.assertEqual(address, ("127.0.0.1", port))
+                raise ConnectionRefusedError(errno.ECONNREFUSED, "Connection refused")
+
+            dial = patch.object(socket, "create_connection", autospec=True, side_effect=refuse)
+        else:
+            dial = nullcontext()
         started = time.monotonic()
-        with self.assertRaises(OSError) as caught:
+        with dial as attempted, self.assertRaises(ConnectionRefusedError) as caught:
             stream_call(host="127.0.0.1", port=port,
                         path="/v1/messages", headers={}, body={},
                         on_progress=lambda: None, adapter=ANTHROPIC,
                         first_progress_seconds=4.0,
                         hard_timeout_seconds=30.0)
+        if attempted is not None:
+            attempted.assert_called_once()
+        self.assertEqual(caught.exception.errno, errno.ECONNREFUSED)
         self.assertNotIsInstance(caught.exception, CallAborted,
                                  "WE did not abort this — the provider "
                                  "refused, and the row must say so")
