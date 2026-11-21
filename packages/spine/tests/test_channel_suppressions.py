@@ -15,15 +15,21 @@ endpoint suppression alone.
 import json
 import os
 import pathlib
+import secrets
 import sys
 import unittest
 from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
+from psycopg import sql  # noqa: E402
+from psycopg.conninfo import make_conninfo  # noqa: E402
 
+from infra.fictional_role import enable_fictional_role  # noqa: E402
 from packages.spine.api import app  # noqa: E402
+from packages.spine.console.queue import read_queue  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.send import run_send  # noqa: E402
@@ -83,7 +89,7 @@ class SuppressionMint(unittest.TestCase):
                 "ON CONFLICT DO NOTHING",
                 (T1, RELEASE, cls.ontology,
                  '{"source":"synthetic fixture","ingestion_run":"q37"}'))
-            for sfx in ("urgent", "routine", "control"):
+            for sfx in ("urgent", "routine", "control", "login-clean", "login-stopped"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -190,6 +196,63 @@ class SuppressionMint(unittest.TestCase):
                          "a routine notice to a clean endpoint was wrongly "
                          "suppressed — the guard is over-refusing")
         self.assertEqual(self._state(notice)[0], "gateway_accepted")
+
+    def test_fictional_login_can_record_stop_and_send_with_the_reduced_reader_grant(self):
+        clean_endpoint, stopped_endpoint = "+15550116", "+15550117"
+        sent_notice, send = self._notice("login-clean", "routine", endpoint=clean_endpoint, suppressed=False)
+        held_notice, hold = self._notice("login-stopped", "routine", endpoint=stopped_endpoint, suppressed=False)
+
+        def restore_role():
+            with self.conn.transaction():
+                self.conn.execute("ALTER ROLE spine_app NOLOGIN PASSWORD NULL")
+                self.conn.execute("REVOKE spine_console_reader FROM spine_app")
+                self.conn.execute("GRANT spine_console_reader TO CURRENT_USER")
+
+        self.addCleanup(restore_role)
+        database = self.conn.execute("SELECT current_database()").fetchone()[0]
+        enable_fictional_role(self.conn, database=database)
+        enable_fictional_role(self.conn, database=database)
+        password = secrets.token_urlsafe(32)
+        try:
+            verifier = self.conn.pgconn.encrypt_password(password.encode(), b"spine_app", b"scram-sha-256")
+            self.conn.execute(sql.SQL("ALTER ROLE spine_app PASSWORD {}").format(sql.Literal(verifier.decode())))
+        except psycopg.Error:
+            raise AssertionError("could not seat the ephemeral fictional login") from None
+        dsn = make_conninfo(db_util.DSN, user="spine_app", password=password)
+        try:
+            runtime = psycopg.connect(dsn, autocommit=True)
+        except psycopg.Error:
+            raise AssertionError("the fictional connection could not authenticate as spine_app") from None
+        with runtime, patch.dict(os.environ, {"SPINE_DATABASE_URL": dsn}):
+            self.assertEqual(runtime.execute("SELECT session_user, current_user").fetchone(), ("spine_app", "spine_app"))
+            self.assertEqual(runtime.execute("""
+                SELECT rolsuper, rolbypassrls, rolcreaterole FROM pg_roles WHERE rolname = session_user
+            """).fetchone(), (False, False, False))
+            self.assertEqual(runtime.execute("""
+                SELECT member::regrole::text, set_option, inherit_option, admin_option
+                FROM pg_auth_members WHERE roleid = 'spine_console_reader'::regrole
+            """).fetchall(), [("spine_app", True, False, False)])
+            read_queue(runtime, tenant_id=T1)
+            self.assertEqual(runtime.execute("SELECT current_user").fetchone()[0], "spine_app")
+
+            try:
+                app._sms_consent(T1, stopped_endpoint, opted_out=True)
+            except psycopg.OperationalError:
+                raise AssertionError("the STOP handler could not use the fictional login") from None
+            adapter = Adapter()
+            run_send(runtime, tenant_id=T1, outbox_id=send, claimant="w-fictional-send", adapter=adapter)
+            run_send(runtime, tenant_id=T1, outbox_id=hold, claimant="w-fictional-hold", adapter=adapter)
+            self.assertEqual(adapter.sent, [clean_endpoint])
+            self.assertEqual(self._state(sent_notice)[0], "gateway_accepted")
+            self.assertEqual(self._state(held_notice), ("endpoint_suppressed", "opted_out"))
+            runtime.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            with self.assertRaisesRegex(psycopg.errors.RaiseException, "changes by SUPERSESSION"):
+                runtime.execute("UPDATE spine.channel_suppressions SET suppressed = false "
+                                "WHERE tenant_id = %s AND endpoint = %s AND superseded_at IS NULL",
+                                (T1, stopped_endpoint))
+            self.assertTrue(runtime.execute("SELECT suppressed FROM spine.channel_suppressions "
+                                            "WHERE tenant_id = %s AND endpoint = %s AND superseded_at IS NULL",
+                                            (T1, stopped_endpoint)).fetchone()[0])
 
 
 class SuppressionConsent(unittest.TestCase):
