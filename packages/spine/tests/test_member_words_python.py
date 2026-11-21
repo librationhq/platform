@@ -5,6 +5,7 @@ live in an independent fixture so changing production words cannot update a test
 expectations. Tests only use the indexed wording on each surface.
 """
 import base64
+import hashlib
 import json
 import unittest
 from datetime import datetime, timezone
@@ -19,7 +20,7 @@ from packages.spine import appeal, page_delivery, reply_thread, ride_back
 from packages.spine.api import app as api
 from packages.spine.api import receipt_door as door
 from packages.spine.notify import send, templates
-from packages.spine.tests import test_proof_tenant_checkpoint as proof_fixture
+from packages.spine.proof.export import _tenant_path, write_export
 from packages.spine.triage import handoff
 from verifier import verify_libration_export as verifier
 
@@ -378,19 +379,38 @@ class MemberWordsPython(unittest.TestCase):
 class StandaloneVerifierWords(unittest.TestCase):
     def test_verifier_claims_for_pinned_unpinned_and_scoped_exports(self):
         words = WORDS["verify_libration_export"]
-        events = proof_fixture._chain(TENANT, [(1, TOKEN), (2, None)])
-        head = {"seq": 2, "row_hash": events[-1]["row_hash"]}
 
-        # The proof fixture supplies the real chain, Merkle roots and audit
-        # paths. A digest stands in for a TSA token in this wording check.
-        def checkpoint(_sign, root, first, last, name):
-            digest = verifier.checkpoint_digest(root, first, last)
-            return {"checkpoint_id": name, "root_hash": root, "seq_from": first,
-                    "seq_to": last, "tsa1_ref": base64.b64encode(digest).decode("ascii")}
+        def b64(raw):
+            return base64.b64encode(raw).decode("ascii")
 
-        with patch.object(proof_fixture, "_signed", side_effect=checkpoint):
-            bundle = proof_fixture._bundle(None, events)
-        scoped = proof_fixture.TenantCheckpointRules._scoped(self, bundle, TOKEN)
+        # Two linked fictional events: one with a card, one system event.
+        # A digest stands in for each TSA token in this wording check.
+        events, hashes = [], []
+        for seq, card, literal in ((1, TOKEN, "notice.approved"), (2, None, "page.sent")):
+            env = {"tenant_id": TENANT, "seq": seq, "card_id": card, "literal": literal,
+                   "actor": {"type": "system_job", "ref": "fictional"}, "payload": {}}
+            canon = verifier.canonical(env)
+            previous = hashes[-1] if hashes else None
+            row_hash = hashlib.sha256((previous or b"") + canon).digest()
+            hashes.append(row_hash)
+            events.append({**env, "event_id": str(seq), "actor_type": "system_job",
+                           "actor_ref": "fictional", "canonical_bytes": b64(canon),
+                           "row_hash": b64(row_hash), "prev_hash": b64(previous) if previous else None})
+
+        def checkpoint(root, last, name):
+            digest = verifier.checkpoint_digest(root, 1, last)
+            return {"checkpoint_id": name, "root_hash": b64(root), "seq_from": 1,
+                    "seq_to": last, "tsa1_ref": b64(digest)}
+
+        leaf = verifier.leaf(hashes[0])
+        bundle = {
+            "format_version": 2, "events": events,
+            "card_merkle": [{"card_id": TOKEN, "event_id": "1", "leaf_hash": b64(leaf)}],
+            "checkpoints": [checkpoint(leaf, 1, "card"),
+                            checkpoint(verifier.tenant_root(hashes), 2, "tenant")],
+        }
+        head = {"seq": 2, "row_hash": hashes[-1]}
+        scoped = {**bundle, "events": [{**events[0], "tenant_path": _tenant_path(hashes, 0)}]}
         with (TemporaryDirectory() as scratch,
               patch.object(verifier, "verify_token",
                            side_effect=lambda _openssl, token, digest, _ca, _log: token == digest),
@@ -399,7 +419,7 @@ class StandaloneVerifierWords(unittest.TestCase):
                                       (scoped, None, "scoped")):
                 with self.subTest(key=key, pinned=pinned is not None):
                     path = Path(scratch) / "export.json"
-                    proof_fixture._to_file(data, path)
+                    write_export(path, data)
                     ok, said = verifier.verify_export(path, [], None, lambda _: None, expected_head=pinned)
                     head_note = words["pinned" if pinned else "unpinned"]
                     expected = words[key].format_map({
