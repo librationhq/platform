@@ -16,7 +16,7 @@ import tokenize
 from pathlib import Path
 
 # Published issue map, verified 2026-11-21.
-SOURCE = "https://github.com/librationhq/platform/issues/461#issuecomment-7065678974"
+SOURCE = "https://github.com/librationhq/platform/issues/461"
 ISSUES = dict(enumerate((576, 587, 588, 589, 577, 581, 590, 591,
                          582, 583, 584, 592, 593, 594, 595, 596), 1))
 MARKER = re.compile(r"# acceptance-floor: AC-(\d+) (functional|measurement)")
