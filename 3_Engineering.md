@@ -77,17 +77,20 @@ records.
 | 7 | Hold-close material never enters the repository or GitHub | it is not where agents run, or is closed to them there (the accounts; the sandbox's deny list); for paraphrase, this sentence. Each session pushes only its own branches (the founder's ruling of 20 November 2026); where hold-close material is open to an agent, only its orchestrator pushes, after its scan. OWED: a check against hold-close terms, from a list no agent can read, that refuses a push before it enters GitHub (a check on pull requests keeps them out of main only, and sees no branch without one) | the founder |
 | 8 | The product's promises (the Card; section 7; `PRODUCT_RULINGS.md`) | their tests run on every change that can alter them; the floors' own probes are a wall path; every change to one of the other promise tests is attacked before the merge, whatever trust says: held by the reviewer, and by the orchestrator alone while any agent's token may post the verdict (section 4) | the founder |
 | 9 | The checks and the law themselves: the two workflows, the path map, the code-owner file, the programs the checks run, the reviewer's charge; this file and the entry files, with any file a harness reads in their place | the deciding workflow is read from main and never runs the change's code; a change to one of these paths needs the founder's approval (code-owner review), and a change to a check is attacked first (the file that names the reviewer excepted: it is his alone); agents cannot push a workflow file. OWED where the plan has it: the organisation rule that requires the two workflow files from main | the founder |
-| 10 | The machine outside an agent's own work folder: other folders, other processes, global settings | the accounts, below; inside each, the harness's sandbox, set where a session cannot switch it off, keeps a session to its work folder. Shown by running for one harness's shell and file tools and for another's shell only. Open: `docker` and `gh` run outside the sandbox, and a harness's file tool or connector may not be bound by its shell's sandbox. An agent ends only a process it started itself | the founder |
-| 11 | Other people's and other projects' private material, another orchestrator's session records | the accounts (one for each orchestrator); the sandbox's deny list | its owner |
+| 10 | The machine outside an agent's own work folder: other folders, other processes, global settings | the harness's sandbox, set where a session cannot switch it off, keeps a session to its work folder where that boundary has been verified. Check the shell, file tools and connectors for each harness (the accounts, below). An agent ends only a process it started itself | the founder |
+| 11 | Other people's and other projects' private material, another orchestrator's session records | the sandbox's deny list and the connector restrictions (the accounts, below). Both roles run under one account, so any separation of their session records depends on the harness. Each orchestrator reads the other's work only on GitHub | its owner |
 | 12 | The Vision | its own amendment clause; code-owner review; a hash test | its keepers |
 
-**The accounts.** Walls 2, 4, 5, 7, 10 and 11 rest on one thing the founder makes: each orchestrator's agents run
-in an account of the machine that is theirs alone, not an administrator's, in which none of his keys, sign-ins,
-vault or other folders exist, and none of another orchestrator's. The system then refuses, to whatever runs as
-that account, a change to another account's file and a signal to another account's process; a folder is closed to
-it only where its owner has closed it. OWED until he makes them and their checks pass, for each orchestrator and
-for each kind of tool a harness has (its shell, its file tool); until then those walls are held by each harness's
-deny list and by their own sentences.
+**The accounts.** Both roles use one working account on the agents' machine, as the founder directed on
+20 November 2026. Walls 2, 4 and 5 require his payment credentials, keys, tokens and GitHub sign-in to be
+absent. Agents act on GitHub as the App. The founder signs in, approves and takes administrator actions on
+GitHub only on his own phone or computer. Nobody gives an agent the working account's password. Where a
+personal sign-in exists, its private files and services must be closed to agents by the sandbox and connector
+restrictions. Wall 7 requires hold-close material to be absent or closed to the session. The shared account is
+a machine administrator. The account itself supplies no work-folder boundary. Walls 10 and 11 depend on
+each harness's restrictions and the duties above. OWED until these conditions are checked for both harnesses
+and each kind of tool. Check at setup and again after a sign-in or installation, without opening private
+material or printing credentials.
 
 **The connectors.** A connector, a signed-in browser or a remote service acts wherever it is signed in: no
 account of the machine holds it. Walls 1 to 3 rest on its being off in each harness's own settings. OWED (the
