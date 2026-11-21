@@ -115,8 +115,10 @@ if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
 import psycopg  # noqa: E402
+from evals.tranche.spend_calibration import capture_report  # noqa: E402
 from packages.spine import worker  # noqa: E402
 from packages.spine.understand import spend  # noqa: E402
+from packages.spine.understand.pipeline import _structurally_skipped  # noqa: E402
 from packages.spine.understand.prompts import (  # noqa: E402
     graph_release_in_force)
 from packages.spine.understand.router import route_in_force  # noqa: E402
@@ -522,6 +524,16 @@ def main() -> int:
             disagreements.append(f"route: {exp['route']!r} != {walked.get('route')!r}")
 
         reason = stop_reason(case, fields_by_step)
+        completed_at = datetime.now(timezone.utc)
+        try:
+            evidence = capture_report(
+                conn, tenant_id=tenant, card_id=card_id, started_at=now,
+                completed_at=completed_at,
+                expected_steps=[step for step, claim in claims.items()
+                                if not _structurally_skipped(claim)],
+            )
+        except psycopg.Error:
+            evidence = {"status": "pending", "reason": "usage_read_unavailable"}
         usd = spend.spend_this_month_usd(conn, tenant_id=tenant)
         row = {"id": case["id"], "classes": case.get("classes", []),
                "adversarial": case.get("adversarial", False),
@@ -529,7 +541,7 @@ def main() -> int:
                "passed": not disagreements, "disagreements": disagreements,
                "carried": carried,
                "route": str(walked.get("route")), "secs": secs,
-               "spend_total_usd": usd}
+               "spend_total_usd": usd, "report_spend_evidence": evidence}
         results.append(row)
         print(f"[{i+1}/{len(cases)}] {case['id']}: "
               f"{'PASS' if row['passed'] else 'DISAGREE(' + str(len(disagreements)) + ')'} "
