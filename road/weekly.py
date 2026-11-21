@@ -7,7 +7,7 @@ tripwire fired (2 if GitHub could not be read).
     weekly.py --weeks 4 --out DIR      four weeks, oldest first; each page (and its table of landings) kept in DIR
     weekly.py --data FILE              also keep what was read, cut down to the fields used (no person's login)
     weekly.py --from FILE              compute from such a file: no call
-    weekly.py --functional-since YYYY-MM-DD  first active day of the optional daily functional schedule (UTC)
+    weekly.py --functional-since YYYY-MM-DD  explicit first active UTC day for historical readings
     weekly.py --self-test              the arithmetic and the tripwires on a small made-up week: no call
 
 WHAT IS READ (reads only; `gh api`): merged pull requests and their commits and reviews (a GraphQL query);
@@ -43,6 +43,9 @@ DEFINITIONS
                      day to get a successful functional job on main. The page carries the slot when its deadline
                      falls in the week. Each UTC slot counts once even if several runs were created. A created run
                      shows that GitHub accepted the schedule. A job's start and finish provide distinct evidence.
+                     The default records workflow registration and the first GitHub-recorded landing on main.
+                     The first eligible slot starts at or after both timestamps, even without a workflow run.
+                     A disabled workflow still owes its due slots in the absence of an authorized pause boundary.
 
 Standard library only; Python 3.9 or newer."""
 import argparse, datetime, hashlib, json, os, re, statistics, subprocess, sys
@@ -182,6 +185,119 @@ def fetch(start, end):
             "runs_from": str(lo), "prs": prs, "runs": runs, "commits": commits, "calls": CALLS}
 
 
+def functional_activation():
+    """Read registration and the corresponding public path history on default main."""
+    owner, repo = map(json.dumps, REPO.split("/"))
+    path = json.dumps(FUNCTIONAL_WORKFLOW)
+    expression = json.dumps("main:" + FUNCTIONAL_WORKFLOW)
+    query = f"""
+    query {{
+      repository(owner: {owner}, name: {repo}) {{
+        defaultBranchRef {{
+          name
+          target {{
+            oid
+            ... on Commit {{
+              history(first: 100, path: {path}) {{
+                pageInfo {{ hasNextPage }}
+                nodes {{
+                  oid
+                  associatedPullRequests(first: 10) {{
+                    pageInfo {{ hasNextPage }}
+                    nodes {{ number baseRefName mergedAt mergeCommit {{ oid }} }}
+                  }}
+                }}
+              }}
+            }}
+          }}
+        }}
+        object(expression: {expression}) {{ __typename oid }}
+      }}
+    }}
+    """
+    facts = {"path": FUNCTIONAL_WORKFLOW}
+    stage = "default-branch workflow evidence unavailable"
+    try:
+        response = gh(["graphql", "-f", "query=" + query], "daily functional schedule on default main")
+        if response.get("errors"):
+            raise ValueError("incomplete default-branch response")
+        repository = response["data"]["repository"]
+        default = repository["defaultBranchRef"]
+        head = default["target"]["oid"]
+        if default["name"] != "main" or not re.fullmatch("[0-9a-f]{40}", head):
+            raise ValueError("default branch is not verified main")
+        facts.update(default_branch="main", default_head=head)
+        history = default["target"]["history"]
+        blob = repository["object"]
+        if not history["nodes"] and history["pageInfo"]["hasNextPage"] is False and blob is None:
+            return {**facts, "state": "inactive", "reason": "workflow absent from main"}
+        if (not blob or blob["__typename"] != "Blob" or not re.fullmatch("[0-9a-f]{40}", blob["oid"])
+                or history["pageInfo"]["hasNextPage"] is not False or not history["nodes"]):
+            raise ValueError("current workflow path history is incomplete")
+        facts["workflow_blob"] = blob["oid"]
+
+        stage = "Actions workflow registration unavailable"
+        metadata = gh([f"repos/{REPO}/actions/workflows/{os.path.basename(FUNCTIONAL_WORKFLOW)}"],
+                      "daily functional workflow registration")
+        if metadata["path"] != FUNCTIONAL_WORKFLOW or type(metadata["id"]) is not int or metadata["id"] < 1:
+            raise ValueError("metadata does not identify the workflow")
+        registered = T(metadata["created_at"])
+        if registered is None:
+            raise ValueError("workflow registration time is absent")
+        facts.update(workflow_id=metadata["id"], workflow_created_at=metadata["created_at"],
+                     workflow_state=metadata["state"])
+        disabled = metadata["state"] in {"disabled_manually", "disabled_inactivity", "disabled_fork"}
+        if metadata["state"] != "active" and not disabled:
+            raise ValueError("workflow registration state is unknown")
+
+        stage = "GitHub-recorded main landing unavailable"
+        introduction = history["nodes"][-1]
+        prs = introduction["associatedPullRequests"]
+        if not re.fullmatch("[0-9a-f]{40}", introduction["oid"]) or prs["pageInfo"]["hasNextPage"] is not False:
+            raise ValueError("path introduction is ambiguous")
+        landings = [pr for pr in prs["nodes"]
+                    if pr["baseRefName"] == "main" and pr.get("mergedAt") and pr.get("mergeCommit")]
+        if len(landings) != 1:
+            raise ValueError("path introduction needs one main landing")
+        landing = landings[0]
+        merged = T(landing["mergedAt"])
+        if (type(landing["number"]) is not int or landing["number"] < 1 or
+                not re.fullmatch("[0-9a-f]{40}", landing["mergeCommit"]["oid"])):
+            raise ValueError("main landing is not identifiable")
+        active = max(registered, merged)
+        return {**facts, "state": "interrupted" if disabled else "active", "introduced_by": introduction["oid"],
+                "landing_pr": landing["number"], "landing_commit": landing["mergeCommit"]["oid"],
+                "landing_merged_at": landing["mergedAt"], "active_from": active.strftime("%Y-%m-%dT%H:%M:%SZ")}
+    except (RuntimeError, KeyError, TypeError, ValueError, AttributeError):
+        return {**facts, "state": "unknown", "reason": stage}
+
+
+def functional_start(data, explicit_date):
+    if explicit_date is not None:
+        return datetime.datetime.combine(explicit_date, FUNCTIONAL_UTC), None, False
+    if "functional_activation" not in data:
+        return None, "UNKNOWN (activation date unavailable in this reading)", False
+    evidence = data["functional_activation"]
+    if isinstance(evidence, dict):
+        state = evidence.get("state")
+        trusted_main = evidence.get("path") == FUNCTIONAL_WORKFLOW and evidence.get("default_branch") == "main"
+        if trusted_main and state == "inactive":
+            return None, "inactive on main", False
+        if trusted_main and state in ("active", "interrupted"):
+            try:
+                active = T(evidence.get("active_from"))
+                if active and active == max(T(evidence["workflow_created_at"]), T(evidence["landing_merged_at"])):
+                    explanation = "interrupted on main (Actions workflow disabled)" if state == "interrupted" else None
+                    return active, explanation, False
+            except (KeyError, ValueError, TypeError):
+                pass
+        reason = evidence.get("reason")
+        if reason in ("default-branch workflow evidence unavailable", "Actions workflow registration unavailable",
+                      "GitHub-recorded main landing unavailable"):
+            return None, f"UNKNOWN ({reason})", True
+    return None, "UNKNOWN (activation evidence could not be validated)", True
+
+
 # ---------------------------------------------------------------- computing
 
 def minutes(a, b):
@@ -227,9 +343,10 @@ def functional_run(data, run, deadline, observed):
     return True, "job evidence unavailable"
 
 
-def functional_week(data, start, end, active_since):
-    if active_since is None:
-        return "Daily functional checks: activation date unavailable", None
+def functional_week(data, start, end, explicit_date):
+    active_from, message, _ = functional_start(data, explicit_date)
+    if active_from is None:
+        return f"Daily functional checks: {message}", None
     observed = T(data["read_at"])
     runs = [(T(run["created"]), run) for run in data["runs"]
             if run.get("workflow_path") == FUNCTIONAL_WORKFLOW
@@ -240,7 +357,7 @@ def functional_week(data, start, end, active_since):
     priority = ("late pass", "error", "job evidence unavailable", "incomplete", "queued")
     while slot + ONE_DAY < end:
         deadline = slot + ONE_DAY
-        if slot.date() >= active_since and start <= deadline:
+        if slot >= active_from and start <= deadline:
             scheduled += 1
             candidates = [run for at, run in runs if slot <= at < deadline and at <= observed]
             created += bool(candidates)
@@ -256,6 +373,10 @@ def functional_week(data, start, end, active_since):
                 overdue.append(f"{slot.date()} {state}")
         slot = deadline
     line = f"Daily functional checks: {scheduled} scheduled, {created} created, {started} started, {passed} passed on time"
+    if explicit_date is None:
+        line += f" (active from {active_from.strftime('%Y-%m-%dT%H:%M:%SZ')})"
+    if message:
+        line += f" — {message}"
     if waiting:
         line += f" ({len(waiting)} pending; {waiting[0]})"
     details = ", ".join(overdue[:7])
@@ -480,6 +601,10 @@ def main(argv=None):
                 data = json.load(fh)
         else:
             data = fetch(end - a.weeks * span, end)
+            if a.functional_since is None:
+                before = CALLS
+                data["functional_activation"] = functional_activation()
+                data["calls"] += CALLS - before
             if a.data:
                 with open(a.data, "w", encoding="utf-8") as fh:
                     json.dump(data, fh, indent=0, sort_keys=True)
@@ -500,6 +625,8 @@ def main(argv=None):
             with open(os.path.join(a.out, f"weekly-{start.date()}.tsv"), "w", encoding="utf-8") as fh:
                 keys = list(rows[0]) if rows else []
                 fh.write("\t".join(keys) + "\n" + "".join("\t".join(str(r[k]) for k in keys) + "\n" for r in rows))
+    if functional_start(data, a.functional_since)[2]:
+        return 2
     return 1 if any_fired else 0
 
 

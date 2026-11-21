@@ -157,5 +157,137 @@ class FunctionalSchedulePage(unittest.TestCase):
         self.assertIn("0 scheduled, 0 created, 0 started, 0 passed on time", page)
 
 
+class FunctionalScheduleActivation(unittest.TestCase):
+    def observation(self, *, merged="2026-01-06T03:38:00Z", registered="2026-01-06T03:00:00Z",
+                    on_main=True, prior_history=False, state="active", default="main",
+                    associated_base="main", api_available=True):
+        revision = "a" * 40
+        introduction = "b" * 40
+        path_history = [{
+            "oid": introduction,
+            "associatedPullRequests": {"pageInfo": {"hasNextPage": False}, "nodes": [{
+                "number": 42, "baseRefName": associated_base, "mergedAt": merged,
+                "mergeCommit": {"oid": introduction},
+            }]},
+        }] if on_main or prior_history else []
+        graphql = {"data": {"repository": {
+            "defaultBranchRef": {"name": default, "target": {"oid": revision, "history": {
+                "pageInfo": {"hasNextPage": False}, "nodes": path_history,
+            }}},
+            "object": {"__typename": "Blob", "oid": "c" * 40} if on_main else None,
+        }}}
+        workflow = {"id": 18, "path": WORKFLOW, "state": state, "created_at": registered}
+
+        def get(args, _description):
+            if args[0] == "graphql":
+                self.assertIn("defaultBranchRef", args[-1])
+                self.assertIn("main:" + WORKFLOW, args[-1])
+                return graphql
+            self.assertEqual(args, [f"repos/{weekly.REPO}/actions/workflows/daily-functional.yml"])
+            if not api_available:
+                raise RuntimeError("fictional workflow metadata is unavailable")
+            return workflow
+
+        return get
+
+    def command(self, *, reading=None, api=None, end="2026-01-08", fixtures=()):
+        snapshot = {"repo": "example.edu/fictional", "read_at": "2026-01-10T00:00:00Z",
+                    "runs_from": "2026-01-01", "calls": 0, "prs": [],
+                    "runs": [run for run, _ in fixtures],
+                    "commits": {run["sha"]: facts for run, facts in fixtures}}
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "reading.json"
+            if reading is None:
+                args = ["--data", str(log)]
+            else:
+                log.write_text(json.dumps(reading), encoding="utf-8")
+                args = ["--from", str(log)]
+            with (patch.object(weekly, "fetch", return_value=snapshot),
+                  patch.object(weekly, "gh", side_effect=api) as requests,
+                  contextlib.redirect_stdout(io.StringIO()) as out):
+                status = weekly.main(["--end", end, "--days", "1", *args])
+            return status, out.getvalue(), json.loads(log.read_text()), requests.call_count
+
+    def test_main_activation_after_the_slot_keeps_that_slot_inactive(self):
+        result, page, saved, calls = self.command(api=self.observation())
+        self.assertEqual((result, calls), (0, 2))
+        self.assertIn("0 scheduled, 0 created, 0 started, 0 passed on time", page)
+        activation = saved["functional_activation"]
+        self.assertEqual(activation["active_from"], "2026-01-06T03:38:00Z")
+        self.assertEqual(activation["workflow_created_at"], "2026-01-06T03:00:00Z")
+        self.assertEqual(activation["default_head"], "a" * 40)
+        self.assertEqual(activation["landing_pr"], 42)
+
+    def test_the_first_slot_can_be_overdue_without_any_run_and_survives_replay(self):
+        result, page, saved, calls = self.command(api=self.observation(), end="2026-01-09")
+        self.assertEqual((result, calls), (1, 2))
+        self.assertIn("1 scheduled, 0 created, 0 started, 0 passed on time", page)
+        self.assertIn("2026-01-07 missing", page)
+        self.assertIn("functional checks overdue: 1 (limit 0): FIRED", page)
+        replay, replay_page, _, calls = self.command(reading=saved, end="2026-01-09")
+        self.assertEqual((replay, calls), (1, 0))
+        self.assertIn("2026-01-07 missing", replay_page)
+
+    def test_branch_only_proposal_has_no_active_schedule_on_main(self):
+        result, page, snapshot, calls = self.command(api=self.observation(on_main=False))
+        self.assertEqual((result, calls), (0, 1))
+        self.assertEqual(snapshot["functional_activation"]["state"], "inactive")
+        self.assertIn("inactive on main", page)
+        self.assertNotIn("functional checks overdue", page)
+
+    def test_unknown_or_inconsistent_metadata_is_visible_and_cannot_cover_a_slot(self):
+        for responses in (self.observation(api_available=False),
+                          self.observation(associated_base="release"),
+                          self.observation(default="preview")):
+            with self.subTest(responses=responses):
+                result, page, saved, _ = self.command(api=responses)
+                self.assertEqual(result, 2)
+                self.assertIn("Daily functional checks: UNKNOWN", page)
+                self.assertNotIn("functional checks overdue", page)
+                self.assertEqual(saved["functional_activation"]["state"], "unknown")
+
+    def test_later_registration_controls_an_earlier_main_landing(self):
+        result, page, snapshot, _ = self.command(api=self.observation(
+            merged="2026-01-06T03:00:00Z", registered="2026-01-06T03:38:00Z"))
+        self.assertEqual(result, 0)
+        self.assertIn("0 scheduled", page)
+        self.assertEqual(snapshot["functional_activation"]["active_from"], "2026-01-06T03:38:00Z")
+
+    def test_disabled_schedule_preserves_due_slots_after_a_proven_activation(self):
+        for turned_off in ("disabled_manually", "disabled_inactivity"):
+            with self.subTest(state=turned_off):
+                observe = self.observation(state=turned_off)
+                before, early, _, _ = self.command(api=observe, end="2026-01-08")
+                self.assertEqual(before, 0)
+                self.assertIn("0 scheduled", early)
+                self.assertIn("interrupted", early)
+                after, page, saved, _ = self.command(api=observe, end="2026-01-09")
+                self.assertEqual(after, 1)
+                self.assertEqual(saved["functional_activation"]["state"], "interrupted")
+                self.assertIn("2026-01-07 missing", page)
+                self.assertIn("functional checks overdue: 1 (limit 0): FIRED", page)
+
+    def test_disabling_does_not_erase_evidence_of_a_prior_timely_pass(self):
+        observe = self.observation(merged="2026-01-06T03:00:00Z", state="disabled_manually")
+        result, page, saved, _ = self.command(api=observe, fixtures=[scheduled()])
+        self.assertEqual(result, 0)
+        self.assertIn("1 scheduled, 1 created, 1 started, 1 passed on time", page)
+        self.assertIn("interrupted", page)
+        following, next_page, _, _ = self.command(reading=saved, end="2026-01-09")
+        self.assertEqual(following, 1)
+        self.assertIn("2026-01-07 missing", next_page)
+
+    def test_removal_cannot_rewrite_prior_activation_and_current_timing_is_unknown(self):
+        old_status, _, old, _ = self.command(api=self.observation(), end="2026-01-09")
+        self.assertEqual(old_status, 1)
+        result, page, _, _ = self.command(api=self.observation(
+            on_main=False, prior_history=True), end="2026-01-09")
+        self.assertEqual(result, 2)
+        self.assertIn("Daily functional checks: UNKNOWN", page)
+        replay_status, replay, _, calls = self.command(reading=old, end="2026-01-09")
+        self.assertEqual((replay_status, calls), (1, 0))
+        self.assertIn("2026-01-07 missing", replay)
+
+
 if __name__ == "__main__":
     unittest.main()
