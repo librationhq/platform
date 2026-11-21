@@ -89,7 +89,7 @@ class DeclaredDependencies(unittest.TestCase):
                                           "asset-elevator-a"),))
 
     def test_A_REVOKED_DECLARATION_DOES_NOT_NOTIFY(self):
-        """E10.6: the member's own to see and REVOKE. A revoked
+        """Read and revoke the member's own declaration (0054). A revoked
         declaration that still notifies puts a person back into an
         audience they removed themselves from."""
         live = self._declare("asset-elevator-c")
@@ -350,7 +350,7 @@ class DeclaredDependencies(unittest.TestCase):
 
     # ── `0054`: the promise `0006` made and nothing kept ─────────────
     def test_A_REVOCATION_CANNOT_BE_UNDONE_BY_THE_SYSTEM(self):
-        """E10.6 makes it the member's act. Un-revoking would put a
+        """0054 makes revocation the member's act. Un-revoking would put a
         person back into an audience they removed themselves from."""
         ref = self._declare("asset-elevator-g", revoked=NOW)
         with self.conn.cursor() as cur:
