@@ -4,6 +4,7 @@ import { readdirSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { constants as osConstants, tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { StringDecoder } from 'node:string_decoder'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 
@@ -111,10 +112,12 @@ function chromiumPipe(child, first, elapsed) {
     const category = answered ? 'DevTools connection closed' : startupClass(stderr)
     stop(new BrowserDiagnostic(`Chromium ${phase} failed at ${lastMethod} (${status}): ${category}.`))
   })
-  child.stdio[4].setEncoding('utf8')
+  const decoder = new StringDecoder('utf8')
   child.stdio[4].on('data', (chunk) => {
+    const observed = first.observing
+    if (observed) observed.receivedBytes = true
     if (failure) return
-    input += chunk
+    input += decoder.write(chunk)
     let end
     while ((end = input.indexOf('\0')) !== -1) {
       let message
@@ -126,7 +129,12 @@ function chromiumPipe(child, first, elapsed) {
         return
       }
       input = input.slice(end + 1)
+      if (observed) observed.parsedFrames++
       const { id, error, result } = message
+      if (observed === first.replyPipe.duringShutdown && first.deadlineExpired && id === 1 &&
+          (Object.hasOwn(message, 'result') || Object.hasOwn(message, 'error'))) {
+        first.replyPipe.lateFirstReplyMs ??= elapsed()
+      }
       const call = pending.get(id)
       if (!call) continue
       if (id === 1) {
@@ -201,12 +209,18 @@ export async function withChromiumTarget(command, useTarget) {
   let startup
   const start = performance.now()
   const elapsed = () => Math.round(performance.now() - start)
-  const first = { spawnMs: null, requestSentMs: null, firstReplyMs: null, replyPipeClosedMs: null }
+  const replyPipe = {
+    beforeOutcome: { receivedBytes: false, parsedFrames: 0 },
+    duringShutdown: { receivedBytes: false, parsedFrames: 0 },
+    lateFirstReplyMs: null,
+  }
+  const first = { spawnMs: null, requestSentMs: null, firstReplyMs: null, replyPipeClosedMs: null,
+    observing: replyPipe.beforeOutcome, replyPipe }
   const snapshot = outcome => ({
     method: firstMethod, deadlineMs, outcome, elapsedMs: elapsed(),
     spawnMs: first.spawnMs, requestSentMs: first.requestSentMs, firstReplyMs: first.firstReplyMs,
     replyPipeClosedMs: first.replyPipeClosedMs, deadlineExpired: Boolean(first.deadlineExpired),
-    exitCode: child?.exitCode ?? null, signal: child?.signalCode ?? null,
+    exitCode: child?.exitCode ?? null, signal: child?.signalCode ?? null, replyPipe,
   })
   try {
     child = spawn(command, [
@@ -228,6 +242,7 @@ export async function withChromiumTarget(command, useTarget) {
       throw new BrowserDiagnostic('Chromium first reply did not identify a target.')
     }
     startup = snapshot('reply')
+    first.observing = null // Later audit traffic belongs to neither startup nor shutdown.
     return await useTarget(directory, send, response.targetId, startup)
   } catch (error) {
     if (!startup) {
@@ -245,6 +260,7 @@ export async function withChromiumTarget(command, useTarget) {
     auditError = error
     throw error
   } finally {
+    first.observing = replyPipe.duringShutdown
     try {
       await shutdown?.()
       await removeProfile(directory)
@@ -254,6 +270,8 @@ export async function withChromiumTarget(command, useTarget) {
       failure.startup = startup
       failure.cleanupFailed = true
       throw failure
+    } finally {
+      first.observing = null
     }
   }
 }

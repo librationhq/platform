@@ -36,11 +36,19 @@ class ChromiumStartup(unittest.TestCase):
         startup = record["startup"]
         clocks = ("elapsedMs", "spawnMs", "requestSentMs", "firstReplyMs", "replyPipeClosedMs")
         self.assertTrue(set(startup) == {*clocks, "method", "deadlineMs", "outcome", "deadlineExpired",
-                                          "exitCode", "signal"}, "Unexpected first-request report fields")
+                                          "exitCode", "signal", "replyPipe"}, "Unexpected first-request report fields")
         self.assertTrue(all(startup[k] is None or (type(startup[k]) is int and startup[k] >= 0) for k in clocks))
         self.assertTrue(startup["exitCode"] is None or type(startup["exitCode"]) is int)
         self.assertTrue(startup["signal"] is None or bool(re.fullmatch(r"SIG[A-Z0-9]{1,12}", startup["signal"])))
         self.assertIs(type(startup["deadlineExpired"]), bool)
+        pipe = startup["replyPipe"]
+        self.assertEqual(set(pipe), {"beforeOutcome", "duringShutdown", "lateFirstReplyMs"})
+        for phase in (pipe["beforeOutcome"], pipe["duringShutdown"]):
+            self.assertEqual(set(phase), {"receivedBytes", "parsedFrames"})
+            self.assertIs(type(phase["receivedBytes"]), bool)
+            self.assertTrue(type(phase["parsedFrames"]) is int and phase["parsedFrames"] >= 0)
+        late = pipe["lateFirstReplyMs"]
+        self.assertTrue(late is None or (type(late) is int and late >= 0))
         self.assertTrue(startup["method"] == "Target.createTarget" and startup["deadlineMs"] == 8000)
         self.assertTrue(startup["outcome"] in {"reply", "deadline", "reply-pipe-closed", "launch-failed",
                                               "unreadable-reply", "command-rejected", "invalid-reply",
@@ -55,6 +63,9 @@ class ChromiumStartup(unittest.TestCase):
             code, startup = self.probe(Path(directory))
         self.assertEqual(code, 0, startup)
         self.assertEqual(startup["outcome"], "reply")
+        self.assertTrue(startup["replyPipe"]["beforeOutcome"]["receivedBytes"])
+        self.assertGreaterEqual(startup["replyPipe"]["beforeOutcome"]["parsedFrames"], 1)
+        self.assertIsNone(startup["replyPipe"]["lateFirstReplyMs"])
         self.assertIsNotNone(startup["spawnMs"])
         self.assertIsNotNone(startup["requestSentMs"])
         self.assertIsNotNone(startup["firstReplyMs"])
@@ -89,6 +100,8 @@ class ChromiumStartup(unittest.TestCase):
                 self.assertEqual(startup["replyPipeClosedMs"] is None, mode == "silent")
                 self.assertIsNone(startup["exitCode"])
                 self.assertTrue(startup["deadlineExpired"])
+                self.assertEqual(startup["replyPipe"]["beforeOutcome"], {"receivedBytes": False, "parsedFrames": 0})
+                self.assertIsNone(startup["replyPipe"]["lateFirstReplyMs"])
                 trace = (folder / (mode + ".trace")).read_text().splitlines()
                 self.assertEqual(trace.count("launch"), 1)
                 self.assertEqual(trace.count("Target.createTarget"), 1)
@@ -119,3 +132,52 @@ class ChromiumStartup(unittest.TestCase):
         self.assertFalse(startup["deadlineExpired"])
         self.assertIsNone(startup["firstReplyMs"])
         self.assertEqual(startup["outcome"], "process-exited")
+
+    def test_reply_pipe_observations_preserve_the_first_request_outcome(self):
+        fixture = r'''#!/usr/bin/env node
+const fs = require('node:fs');
+const mode = require('node:path').basename(__filename);
+if (process.argv.includes('--version')) { console.log('Chromium 159.0.0.0'); process.exit(0); }
+const write = (message) => fs.writeSync(4, JSON.stringify(message) + '\0');
+let pendingId, input = '';
+fs.createReadStream(null, {fd: 3, encoding: 'utf8'}).on('data', (part) => {
+  input += part;
+  let end;
+  while ((end = input.indexOf('\0')) !== -1) {
+    const {id, method} = JSON.parse(input.slice(0, end));
+    input = input.slice(end + 1);
+    fs.appendFileSync(__filename + '.trace', method + '\n');
+    if (method === 'Target.createTarget') {
+      pendingId = id;
+      if (mode === 'unmatched') write({method: 'Target.targetCreated', params: {}});
+      if (mode === 'partial') fs.writeSync(4, '{"id":');
+      if (mode === 'timely') write({id, result: {targetId: 'fictional'}});
+    } else if (method === 'Browser.close') {
+      if (mode === 'late') write({id: pendingId, result: {targetId: 'fictional'}});
+      if (mode !== 'partial') write({id, result: {}});
+      process.exit(0);
+    }
+  }
+});
+'''
+        for mode, before, after in (("unmatched", (True, 1), (True, 1)), ("partial", (True, 0), (False, 0)),
+                                    ("late", (False, 0), (True, 2)), ("timely", (True, 1), (True, 1))):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory(prefix="startup-observation-") as directory:
+                folder = Path(directory)
+                shell = folder / mode
+                shell.write_text(fixture, encoding="utf-8")
+                shell.chmod(0o700)
+                code, startup = self.probe(folder, shell)
+                pipe = startup["replyPipe"]
+                for phase, expected in (("beforeOutcome", before), ("duringShutdown", after)):
+                    self.assertEqual((pipe[phase]["receivedBytes"], pipe[phase]["parsedFrames"]), expected)
+                self.assertEqual(code, 0 if mode == "timely" else 1)
+                self.assertEqual(startup["outcome"], "reply" if mode == "timely" else "deadline")
+                self.assertEqual(startup["deadlineExpired"], mode != "timely")
+                self.assertEqual(startup["firstReplyMs"] is None, mode != "timely")
+                if mode == "late":
+                    self.assertGreaterEqual(pipe["lateFirstReplyMs"], startup["elapsedMs"])
+                else:
+                    self.assertIsNone(pipe["lateFirstReplyMs"])
+                self.assertEqual((folder / (mode + ".trace")).read_text().splitlines(),
+                                 ["Target.createTarget", "Browser.close"])
