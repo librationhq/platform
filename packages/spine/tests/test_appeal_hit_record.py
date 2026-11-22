@@ -540,6 +540,30 @@ class AnchoredAppealHitRecord(unittest.TestCase):
                 (("staged", source[1],
                   {k: v for k, v in source[2].items() if k != "tripwire"},
                   False, None, None),)),
+            # A payload that is not a JSON object is refused, not read: the
+            # stage before its actor is asked for, the sealed act in the
+            # verdict itself.
+            "staged payload that is a JSON array": FaultCursor(
+                (("staged", source[1], [source[2]], False, None, None),)),
+            "sealed payload that is a JSON string": FaultCursor(
+                (("sealed", card_id, "appeal.opened", None,
+                  "human", actor),)),
+            "sealed payload that is a JSON number": FaultCursor(
+                (("sealed", card_id, 17, None, "human", actor),)),
+            # Mixed sources: each source is judged on its own. The actor is
+            # outside the payload comparison (the stage carries it as
+            # `_actor`, the chain in its own columns), so only that source's
+            # own verdict can refuse these.
+            "stage by another holder beside a good sealed act": FaultCursor(
+                (("staged", source[1],
+                  dict(source[2], _actor={"type": "human",
+                                          "ref": f"reporter-of:{other_report}"}),
+                  True, None, None),
+                 sealed)),
+            "good stage beside a sealed act by another holder": FaultCursor(
+                (folded_stage,
+                 ("sealed", card_id, sealed_payload, None,
+                  "human", f"reporter-of:{other_report}"))),
         }
         for name, fault in cases.items():
             with self.subTest(evidence=name):
