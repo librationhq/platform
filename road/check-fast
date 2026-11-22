@@ -22,6 +22,7 @@ One line per check with its seconds; exit 0 when none failed, else 1.
   entry files     AGENTS.md and CLAUDE.md byte-equal
   size caps       an entry file 80 lines, 3_Engineering.md 300, REVIEW.md 120
   code owners     .github/CODEOWNERS is what road/codeowners.py prints from the tree's map
+  dependency locks  CI wheel hashes and the digests of the base and test database images
   tests           every test module that reaches no database (road/suite.py finds them), dealt over the CPUs
 
 `entry files` and `size caps` BIND ONCE MAIN MEETS THEM: where main's own copy (the file at the commit the
@@ -33,7 +34,7 @@ import argparse, concurrent.futures, json, os, shlex, subprocess, sys, tempfile,
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import codeowners, expected_failures, scan, suite  # noqa: E402
+import codeowners, dependencies, expected_failures, scan, suite  # noqa: E402
 from codeowners import tier  # noqa: E402
 
 CAPS = {"AGENTS.md": 80, "CLAUDE.md": 80, "3_Engineering.md": 300, "REVIEW.md": 120}
@@ -277,6 +278,7 @@ def main(argv=None):
         line("entry files", lambda: check_entry(tree, start, a.history))
         line("size caps", lambda: check_caps(tree, start, a.history))
         line("code owners", lambda: check_owners(tree))
+        line("dependency locks", lambda: dependencies.check_locks(tree))
         line("tests", running.result, tests_began)
     print(f"check-fast: {'FAIL' if failed else 'PASS'} in {time.monotonic() - began:.0f} s ({failed} failed)")
     return 1 if failed else 0
