@@ -12,6 +12,10 @@ What these tests hold (`appeal.py`, `open_appeal` and `submit_appeal`;
     dropped; the drain opens it under the same rule once the holder lets
     go, and a held case reaches the on-call by the sweep, as a queued alarm
     always has;
+  * (round two) the drain opens a queued appeal under its own bound,
+    `appeal.QUEUED_ROW_WAIT_MS`, never the door's: nobody's reply, and not
+    the worker's tick, waits on a queued row (N-1); a calm contest past the
+    bound is kept, lands once, and her page says it waits in line (C-1);
   * the bound never outlives the appeal's own decision;
   * the handoff sweep is not changed (its contract pins the card's row FOR
     UPDATE across the provider call): an alarm that must write on a card
@@ -591,8 +595,9 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
         that can hold is queued (as before), and so is another member's
         report behind it. Her card's row is then held by a second session.
         The drain, as the application's role, claims her row first (the
-        tripwire's lane) and meets the held row: the drain returns at the
-        bound with nothing landed; her row stays queued, whole, deferred,
+        tripwire's lane) and meets the held row: the drain returns at its
+        own bound (round two: `appeal.QUEUED_ROW_WAIT_MS`) with nothing
+        landed; her row stays queued, whole, deferred,
         never quarantined. Then a third member's report at the door: its
         own drain passes her deferred row without waiting on it and lands
         the report behind it, and the third report is admitted, all while
