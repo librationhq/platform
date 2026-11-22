@@ -39,6 +39,8 @@
 /.windsurf/                                                    @librationhq/keepers
 /session/harness                                               @librationhq/keepers
 /session/harness/                                              @librationhq/keepers
+/exchange/DERIVED-FLOORS-PACKET-r2.md                          @librationhq/keepers
+/exchange/AC-14-DERIVED-SPECIFICATION-r3.md                    @librationhq/keepers
 /PROMPTS_RATIFICATION.md                                       @librationhq/keepers
 /PRODUCT_RULINGS.md                                            @librationhq/keepers
 /A35_RATIFICATION.md                                           @librationhq/keepers

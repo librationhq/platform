@@ -16,7 +16,7 @@ VISION_SHA256 = "512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd2
 # — a START MANIFEST member (v1.20, D-078): the acceptance basis may not
 # drift; lowering any floor requires a founder-recorded amendment with
 # evidence (the artifact's own law), re-pinned here in that same act.
-FLOORS_SHA256 = "a82123745586a55fa4476d06895274d45a9e3048bc6fc14615d603a45d513024"
+FLOORS_SHA256 = "b7f9a9300fb7b332dd993214688b228942e44c63d98838684ceaa495784c9850"
 
 CANONICAL = [
     "README.md", "GROUNDWORK.md",
