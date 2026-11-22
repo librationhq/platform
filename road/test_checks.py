@@ -852,6 +852,19 @@ class Decide(Tmp):
 
 
 class Fast(Tmp):
+    def test_git_must_finish_both_file_listings(self):
+        self.repo()
+        ordinary_git = fast._git
+        for command in ("diff", "ls-files"):
+            def unavailable(tree, *args):
+                if args[0] == command:
+                    return subprocess.CompletedProcess(args, 1, stdout=b"", stderr=b"read failed")
+                return ordinary_git(tree, *args)
+
+            with self.subTest(command=command), patch.object(fast, "_git", unavailable):
+                with self.assertRaisesRegex(RuntimeError, "Git could not list"):
+                    fast.change(self.dir, "origin/main")
+
     def repo(self):
         git(self.dir, "init", "-q", "-b", "main")
         put(self.dir, "kept.md", "a\n"); put(self.dir, "gone.md", "a\n"); put(self.dir, "AGENTS.md", "x\n" * 3)

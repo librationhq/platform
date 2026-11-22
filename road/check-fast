@@ -65,12 +65,16 @@ def change(tree, base, history=None):
     start = against and _git(repo, "merge-base", against, "HEAD").stdout.decode().strip()
     if not start:
         raise RuntimeError("the change cannot be found: no base commit and no origin/main here")
-    tok = _git(repo, "diff", "--name-status", "--no-renames", "-z", start, *(["HEAD"] if history else [])
-               ).stdout.split(b"\0")
+    tracked = _git(repo, "diff", "--name-status", "--no-renames", "-z", start, *(["HEAD"] if history else []))
+    if tracked.returncode:
+        raise RuntimeError("Git could not list the changed tracked files")
+    tok = tracked.stdout.split(b"\0")
     changes = [(tok[i].decode("ascii", "replace"), os.fsdecode(tok[i + 1])) for i in range(0, len(tok) - 1, 2)]
     if not history:
-        changes += [("A", os.fsdecode(p)) for p in
-                    _git(tree, "ls-files", "--others", "--exclude-standard", "-z").stdout.split(b"\0") if p]
+        untracked = _git(tree, "ls-files", "--others", "--exclude-standard", "-z")
+        if untracked.returncode:
+            raise RuntimeError("Git could not list the untracked files")
+        changes += [("A", os.fsdecode(p)) for p in untracked.stdout.split(b"\0") if p]
     messages = _git(repo, "log", "--format=%B%x00", f"{start}..HEAD").stdout.decode("utf-8", "replace").split("\0")
     return start, changes, [m for m in messages if m.strip()]
 
