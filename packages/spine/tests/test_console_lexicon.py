@@ -898,14 +898,8 @@ class TheMapIsTheOnlyHome(unittest.TestCase):
     SURFACES = sorted(p for p in (REPO / "web" / "src" / "console").rglob("*.tsx")
                       if not p.name.endswith((".test.tsx", ".spec.tsx")))
 
-    #: EVERY `??` on these surfaces is a lexicon fallback — MEASURED, all
-    #: EIGHT of them: the kicker's two, the channel helper, the confession
-    #: line, the last inch's `why`, the case-room's second notice_state, and
-    #: the two that fall back off a hoisted `said` (the fate row and the
-    #: ledger headline). The orphan lived on one of the hoisted pair, which is
-    #: exactly why this scan is unqualified rather than anchored on
-    #: `sentence(`: a guard that only reads the direct form would have watched
-    #: the orphan's slot and never seen it.
+    # Scan across the source because the fallback can use a value read from
+    # the map earlier, as in the fate row and ledger headline.
     FALLBACK = re.compile(r"\?\?")
 
     #: **THE ONE SHAPE A FALLBACK MAY TAKE: a bare read of the wire's own
@@ -917,10 +911,26 @@ class TheMapIsTheOnlyHome(unittest.TestCase):
     _BARE_READ = re.compile(
         r"\s*[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*\s*(?=[)\]},;]|$)")
 
+    # An inline style object can default an optional numeric property. Only
+    # the operator of a complete numeric assignment is outside the word
+    # check. Other operators in the same style or JSX still get checked.
+    _INLINE_STYLE = re.compile(r"(?<![\w-])style\s*=\s*\{\s*\{([^{}]*)\}\s*\}")
+    _NUMERIC_STYLE_DEFAULT = re.compile(
+        r"(?:^|,)\s*[A-Za-z_$][\w$]*\s*:\s*"
+        r"[A-Za-z_$][\w$]*(?:(?:\.|\?\.)[A-Za-z_$][\w$]*)*\s*"
+        r"(\?\?)\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?\s*(?=,|$)")
+
     def assert_bare_fallbacks(self, where: str, text: str) -> int:
         """Read the whole file so a newline cannot hide composed prose."""
+        numeric_style_defaults = {
+            style.start(1) + default.start(1)
+            for style in self._INLINE_STYLE.finditer(_code_of(text))
+            for default in self._NUMERIC_STYLE_DEFAULT.finditer(style[1])
+        }
         seen = 0
         for fallback in self.FALLBACK.finditer(text):
+            if fallback.start() in numeric_style_defaults:
+                continue
             seen += 1
             line = text.count("\n", 0, fallback.start()) + 1
             self.assertIsNotNone(

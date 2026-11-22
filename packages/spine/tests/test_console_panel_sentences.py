@@ -121,6 +121,7 @@
 # No container, no network, stdlib only — it costs its shard nothing and
 # rides `evals/statespec_shards.py`'s auto-discovery (`GLOB = "test*.py"`)
 # with zero edits to `evals/`, exactly as `test_console_lexicon.py` does.
+from collections import Counter
 import datetime
 import pathlib
 import re
@@ -1218,16 +1219,32 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
                          "the table or census names a missing console surface")
 
     def test_a_ratified_sentence_cannot_be_planted_on_another_screen(self):
-        allowed = surface_fragments()
-        # These shared labels and reads already appear outside the ruled
-        # panels. Their ratification covers the marked panel instances.
-        shared = {"Reason", "the read answered with no record",
-                  "{' '} The hold is the weight."}
-        protected = set().union(*allowed.values()) - shared
+        jsx_space = re.compile(r"""^(?:\{\s*(['"])\s+\1\s*\}\s*)+""")
+
+        def wording(fragment: str) -> str:
+            # A JSX space after a bold lead is immaterial to placement.
+            return jsx_space.sub("", fragment)
+
+        allowed = {name: {wording(fragment) for fragment in fragments}
+                   for name, fragments in surface_fragments().items()}
+        protected = set().union(*allowed.values())
+        # Existing shared scan hits measured at 61741b2c on 2026-11-22.
+        # The allowance follows each existing surface and covers only its
+        # measured hits. A new screen inherits none of these allowances.
+        no_record = "the read answered with no record"
+        hold = "The hold is the weight."
+        existing_shared = {
+            SHELL: {"Reason": 1},
+            "Dispatch.tsx": {no_record: 1, hold: 7},
+            "Holds.tsx": {no_record: 1, hold: 1},
+            "Ledger.tsx": {no_record: 1},
+            "Storm.tsx": {no_record: 1},
+        }
         for where in console_surfaces():
             foreign = protected - allowed.get(where, set())
-            planted = foreign.intersection(human_strings(source(where)))
-            self.assertEqual([], sorted(planted),
+            found = Counter(wording(fragment) for fragment in human_strings(source(where)))
+            planted = found - Counter(existing_shared.get(where, {}))
+            self.assertEqual([], sorted(foreign.intersection(planted)),
                              f"{where} repeats wording ruled for another surface")
 
     def test_pending_LateDisposition_words_match_the_exact_docket(self):
