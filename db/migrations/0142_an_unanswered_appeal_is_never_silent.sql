@@ -68,7 +68,11 @@ CREATE TABLE spine.appeal_clocks (
     -- 1441 are refused here as there.
     CONSTRAINT appeal_clock_minutes_in_bounds CHECK (
         clock_minutes IS NULL
-        OR (clock_minutes BETWEEN 1 AND 1440
+        -- two comparisons, never BETWEEN: PostgreSQL regroups a BETWEEN on a
+        -- logical restore, and the dump of a restored database must equal
+        -- the dump of its source (test_hardener_names_its_catalogs).
+        OR (clock_minutes >= 1
+            AND clock_minutes <= 1440
             AND scale(clock_minutes) = 0)),
     -- (round one of the attack, D1) every instant inside the range every
     -- reader holds, in the form 0048 to 0054 give their instants: no
@@ -285,7 +289,8 @@ ALTER TABLE spine.send_policy ADD CONSTRAINT send_policy_value_is_typed CHECK (
         AND value ? 'minutes'
         AND value - 'minutes' = '{}'::jsonb
         AND jsonb_typeof(value->'minutes') = 'number'
-        AND (value->>'minutes')::numeric BETWEEN 1 AND 1440
+        AND (value->>'minutes')::numeric >= 1
+        AND (value->>'minutes')::numeric <= 1440
         AND scale((value->>'minutes')::numeric) = 0)
 );
 
