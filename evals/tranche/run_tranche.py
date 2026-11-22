@@ -440,8 +440,11 @@ def wait_out_open_breaker(conn, sleep=time.sleep, log=print):
 def load_cases(files):
     cases = []
     for f in files:
-        d = json.loads((CORPUS / f).read_text(encoding="utf-8"))
+        d = _HARNESS.read_case_file(CORPUS / f)
         for c in (d["cases"] if isinstance(d, dict) and "cases" in d else d):
+            if "reports" in c:
+                print(f"structural series excluded from model grading: {c['id']}", flush=True)
+                continue
             if c.get("needs_his_ruling") or c.get("ac14_reference"):
                 continue
             cases.append(c)
@@ -452,6 +455,9 @@ def main() -> int:
     out_path = os.environ["TRANCHE_OUT"]
     files = os.environ["TRANCHE_FILES"].split(",")
 
+    cases = load_cases(files)
+    print(f"cases: {len(cases)} from {files}", flush=True)
+
     conn = psycopg.connect(os.environ["SPINE_DATABASE_URL"], autocommit=True)
     with conn.cursor() as cur:
         cur.execute("SELECT tenant_id FROM spine.tenants")
@@ -459,9 +465,6 @@ def main() -> int:
         cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant,))
     route = route_in_force(conn, None)
     print(f"route: {route.provider} {route.model_id}", flush=True)
-
-    cases = load_cases(files)
-    print(f"cases: {len(cases)} from {files}", flush=True)
 
     results, stop, stop_diag = [], None, None
     # resume guard: an interrupted run's OUT is authoritative — never

@@ -118,6 +118,7 @@ from datetime import datetime, timezone
 from functools import lru_cache, partial
 
 from packages.spine.console.queue import read_queue
+from packages.spine.intake.damper import priority_of
 from packages.spine.intake.intake import PRIORITY_ORDER, _ALLOWED_TIERS
 from packages.spine.pii import non_fictional_pii
 from packages.spine.statespec.model import Overlay
@@ -363,6 +364,19 @@ class Unconfigured(RuntimeError):
 
 # ── the case file: load, validate ────────────────────────────────────
 
+def read_case_file(path: pathlib.Path) -> dict | list:
+    """Read a case file without losing either side of a repeated JSON key."""
+    def unique_keys(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise DefectiveCase(f"{path.name}: duplicate JSON key")
+            result[key] = value
+        return result
+
+    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_keys)
+
+
 def load(root: pathlib.Path = CORPUS) -> list[dict]:
     """Every authored case, from every tranche file, validated.
 
@@ -371,7 +385,7 @@ def load(root: pathlib.Path = CORPUS) -> list[dict]:
     """
     cases: list[dict] = []
     for path in sorted(root.glob("*.json")):
-        blob = json.loads(path.read_text(encoding="utf-8"))
+        blob = read_case_file(path)
         for case in blob["cases"]:
             case["_file"] = path.name
             cases.append(case)
@@ -409,7 +423,7 @@ def validate(case: dict) -> None:
             "review rides his clock (D-061) and no case may imply it has "
             "happened")
     if "reports" in case:
-        _report_times(case)
+        _report_inputs(case)
         if case["expect"].keys() != {"route"}:
             raise DefectiveCase(f"{cid}: a scenario's expect contains only the final route")
     else:
@@ -477,8 +491,8 @@ def validate(case: dict) -> None:
         raise DefectiveCase(unaskable[0])
 
 
-def _report_times(case: dict) -> list[datetime]:
-    """Validate the report series and its paired, complete checkpoints."""
+def _report_inputs(case: dict) -> list[tuple[datetime, str]]:
+    """Validate the checkpoints and resolve each arrival's UTC time and intake lane."""
     cid = case["id"]
     reports, expected = case["reports"], case["expect_after_each"]
     if "report" in case or "channel" in case:
@@ -488,7 +502,7 @@ def _report_times(case: dict) -> list[datetime]:
     if not isinstance(expected, list) or len(expected) != len(reports):
         raise DefectiveCase(f"{cid}: expect_after_each needs one checkpoint per report")
 
-    times = []
+    inputs = []
     for index, (report, checkpoint) in enumerate(zip(reports, expected, strict=True), 1):
         where = f"{cid}: report {index}"
         if not isinstance(report, dict):
@@ -498,13 +512,18 @@ def _report_times(case: dict) -> list[datetime]:
             raise DefectiveCase(f"{where} needs report, received_at, channel and tier, with optional lane")
         if any(not isinstance(value, str) or not value.strip() for value in report.values()):
             raise DefectiveCase(f"{where} fields must be non-blank strings")
-        for key, allowed, default in (
-            ("channel", CHANNELS, None),
-            ("tier", _ALLOWED_TIERS, None),
-            ("lane", PRIORITY_ORDER, "normal"),
-        ):
-            if report.get(key, default) not in allowed:
-                raise DefectiveCase(f"{where} has an unsupported {key}")
+        if report["channel"] not in CHANNELS:
+            raise DefectiveCase(f"{where} has an unsupported channel")
+        if report["tier"] not in _ALLOWED_TIERS:
+            raise DefectiveCase(f"{where} has an unsupported tier")
+        lane = priority_of(report["report"], source_channel=report["channel"])
+        # Intake opens a fresh card for a report that engages the hold. The
+        # structural seat attaches a row to the case's existing card and
+        # cannot witness intake's hold or the channel's emergency guidance.
+        if lane == "tripwire_lexicon":
+            raise DefectiveCase(f"{where} needs an intake hold that this structural series cannot exercise")
+        if "lane" in report and report["lane"] != lane:
+            raise DefectiveCase(f"{where} lane disagrees with intake priority {lane!r}")
         try:
             received = datetime.fromisoformat(report["received_at"])
         except ValueError:
@@ -515,9 +534,9 @@ def _report_times(case: dict) -> list[datetime]:
             received = received.astimezone(timezone.utc)
         except OverflowError:
             raise DefectiveCase(f"{where} received_at is outside the supported UTC range") from None
-        if times and received < times[-1]:
+        if inputs and received < inputs[-1][0]:
             raise DefectiveCase(f"{where} received_at must be in arrival order")
-        times.append(received)
+        inputs.append((received, lane))
 
         if not isinstance(checkpoint, dict) or checkpoint.keys() != {
             "overlay", "queue_tier", "deflection_seal",
@@ -529,7 +548,7 @@ def _report_times(case: dict) -> list[datetime]:
             raise DefectiveCase(f"{where} checkpoint has an unsupported queue_tier")
         if not isinstance(checkpoint["deflection_seal"], bool):
             raise DefectiveCase(f"{where} checkpoint deflection_seal must be true or false")
-    return times
+    return inputs
 
 
 def _no_person_data(case: dict) -> None:
@@ -2248,25 +2267,25 @@ def _scenario_checkpoint(conn, *, tenant_id: str, card_id: str) -> dict:
 
 def _run_report_series(conn, case: dict, *, tenant_id: str, card_id: str) -> dict:
     """Start on a card eligible for initial routing, then observe each arrival."""
-    times = _report_times(case)
+    inputs = _report_inputs(case)
     result = None
     walked_report_numbers = []
     after_each = []
     refs = []
     health = ProviderHealth()
     call = scripted(case)
-    steps = zip(case["reports"], case["expect_after_each"], times, strict=True)
-    for index, (report, expected, received) in enumerate(steps, 1):
+    steps = zip(case["reports"], case["expect_after_each"], inputs, strict=True)
+    for index, (report, expected, (received, lane)) in enumerate(steps, 1):
         report_id = seat_the_case(
             conn, report, tenant_id=tenant_id, card_id=card_id,
-            received=received, tier=report["tier"],
-            lane=report.get("lane", "normal"),
+            received=received, tier=report["tier"], lane=lane,
         )
         refs.append(f"report:{report_id}")
         # A real assignment or routing exception ends initial routing. Later
         # arrivals still join the card and change what the operator can see.
-        # A triage-held enrichment returns no routing outcome.
-        if result is None or result["outcome"] is None:
+        # Deadline landing also ends automatic routing, even when the walk
+        # returns a continue verdict without an assignment.
+        if result is None or (result["outcome"] is None and not result["landed"]):
             graph_release = graph_release_in_force(conn)
             result = understand_and_route(
                 conn, tenant_id=tenant_id, card_id=card_id, call=call,

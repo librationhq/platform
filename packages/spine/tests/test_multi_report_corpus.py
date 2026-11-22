@@ -1,8 +1,10 @@
 """Ruling 22 (2026-09-03): several fictional arrivals, one card."""
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stdout
 from copy import deepcopy
 from datetime import datetime, timezone
+import io
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -10,6 +12,7 @@ from unittest.mock import patch
 
 import psycopg
 
+from evals.tranche import run_tranche
 from packages.spine.tests import corpus_harness as H, db_util, test_walk_front
 
 CASE = {
@@ -25,7 +28,7 @@ CASE = {
             "tier": "authenticated_member",
         },
         {
-            "report": "I meant the library by Cedar Park, across town.",
+            "report": "Me refiero a la biblioteca de Cedar Park, ¿a qué hora cierra?",
             "received_at": "2026-11-21T09:31:00Z",
             "channel": "campus_email",
             "tier": "email_domain_verified",
@@ -80,6 +83,72 @@ class MultiReportCorpusShape(unittest.TestCase):
         with self.assertRaisesRegex(H.DefectiveCase, "expect_after_each"):
             H.validate(case)
 
+    def test_public_run_refuses_a_hold_before_seating_any_arrival(self):
+        for channel, words in (
+            ("member_web", "There is a fire in the Aspen Hall north stairwell."),
+            ("member_sms", "HELP"),
+        ):
+            for overlay in ("none", "engaged"):
+                with self.subTest(channel=channel, overlay=overlay):
+                    case = deepcopy(CASE)
+                    case["reports"][1].update(report=words, channel=channel, lane="tripwire_lexicon")
+                    case["expect_after_each"][1]["overlay"] = overlay
+                    with patch.object(H, "seat_the_case") as seat:
+                        with self.assertRaisesRegex(H.DefectiveCase, r"report 2.*intake hold"):
+                            H.run(None, case, tenant_id="fictional", card_id="fictional")
+                        seat.assert_not_called()
+
+    def test_series_seats_the_intake_lane_and_refuses_a_contradictory_override(self):
+        case = deepcopy(CASE)
+        del case["reports"][1]["lane"]
+        with self.run_with_stubs() as (seat, _walk):
+            H.run(None, case, tenant_id="fictional", card_id="fictional")
+            self.assertEqual(seat.call_args_list[1].kwargs["lane"], "lep_low_confidence")
+        case["reports"][1]["lane"] = "normal"
+        with self.assertRaisesRegex(H.DefectiveCase, r"report 2.*lane"):
+            H.validate(case)
+
+    def test_tranche_plan_lists_structural_cases_and_keeps_both_ordinary_neighbors(self):
+        ordinary = [c for c in H.load() if H.countable(c)][:2]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name, content in (("before.json", [ordinary[0]]),
+                                  ("rest.json", {"cases": [CASE, ordinary[1]]})):
+                (root / name).write_text(json.dumps(content))
+            listed = io.StringIO()
+            with patch.object(run_tranche, "CORPUS", root), redirect_stdout(listed):
+                plan = run_tranche.load_cases(["before.json", "rest.json"])
+        self.assertEqual([c["id"] for c in plan], [c["id"] for c in ordinary])
+        self.assertIn(CASE["id"], listed.getvalue())
+
+    def test_conflicting_json_keys_stop_both_plans_before_connecting(self):
+        ordinary = H.load()[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "first.json").write_text(json.dumps({"cases": [ordinary]}))
+            for case, key in ((ordinary, "expect"), (CASE, "expect_after_each")):
+                with self.subTest(key=key):
+                    doubled = json.dumps(case)[:-1] + ', "' + key + '": {}}'
+                    (root / "last.json").write_text('{"cases": [' + doubled + ']}')
+                    with self.assertRaisesRegex(H.DefectiveCase, "last.json.*duplicate"):
+                        H.load(root)
+                    with (patch.object(run_tranche, "CORPUS", root),
+                          patch.dict(os.environ, {"TRANCHE_FILES": "first.json,last.json",
+                                                  "TRANCHE_OUT": str(root / "out.json")}),
+                          patch.object(run_tranche.psycopg, "connect") as connect):
+                        with self.assertRaisesRegex(ValueError, "last.json.*duplicate"):
+                            run_tranche.main()
+                        connect.assert_not_called()
+
+    def test_landed_pass_preserves_three_checkpoints_without_restarting_understanding(self):
+        with self.run_with_stubs() as (seat, walk):
+            walk.return_value = {"route": "continue", "outcome": None, "landed": True}
+            out = H.run(None, CASE, tenant_id="fictional", card_id="fictional")
+        self.assertEqual(out["walked_report_numbers"], [1])
+        self.assertEqual(out["after_each"], CASE["expect_after_each"])
+        self.assertEqual(seat.call_count, 3)
+        walk.assert_called_once()
+
     def test_person_data_scan_visits_each_report(self):
         case = deepcopy(CASE)
         case["reports"][1]["report"] += " Contact second@" + "example.invalid."
@@ -90,7 +159,7 @@ class MultiReportCorpusShape(unittest.TestCase):
     def run_with_stubs(self):
         with (
             patch.object(H, "seat_the_case", side_effect=["first", "second", "third"]) as seat,
-            patch.object(H, "understand_and_route", return_value={"route": "triage_review", "outcome": None}) as walk,
+            patch.object(H, "understand_and_route", return_value={"route": "triage_review", "outcome": None, "landed": False}) as walk,
             patch.object(H, "graph_release_in_force", return_value="meridian-ridge-graph/v0"),
             patch.object(H, "_scenario_checkpoint", side_effect=CASE["expect_after_each"]),
         ):
@@ -178,7 +247,7 @@ class MultiReportCorpusDatabase(unittest.TestCase):
             if candidates:
                 case["expect_model"]["u3"] = {"candidates": candidates}
             for report, words in zip(case["reports"], (
-                ordinary["report"], "The fictional Aspen lift doors are still closed.",
+                ordinary["report"], "Las puertas del ascensor ficticio de Aspen continúan cerradas.",
                 "The fictional Aspen lift is still stopped on this floor.",
             ), strict=True):
                 report["report"] = words
