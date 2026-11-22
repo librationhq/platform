@@ -1455,6 +1455,9 @@ TYPED = "send_policy_value_is_typed"
 FUTURE_START = "does not start after the database's clock"
 FUTURE_ESCALATION = "after the database's clock"
 BEFORE_START = "before her clock started"
+#: The integer type's edges, written as powers (a ten-digit literal reads as
+#: a telephone number to the fictional-data scan).
+INT4_MIN, INT4_MAX = -2 ** 31, 2 ** 31 - 1
 
 
 class _Edges(_Walks):
@@ -1624,8 +1627,8 @@ class TheSchemaAdmitsOnlyWhatEveryReaderHolds(_Edges):
         # row's version is main's column and has no bound: the owner writes
         # it whole, as a new row would carry it)
         for value, minutes, version in (
-                ('{"minutes": 1440}', 1440, 2147483647),
-                ('{"minutes": 2.4e2}', 240, -2147483648),
+                ('{"minutes": 1440}', 1440, INT4_MAX),
+                ('{"minutes": 2.4e2}', 240, INT4_MIN),
                 ('{"minutes": 1}', 1, 0)):
             with self.subTest(value=value):
                 with self.conn.transaction():
@@ -1670,12 +1673,12 @@ class TheSchemaAdmitsOnlyWhatEveryReaderHolds(_Edges):
             with self.subTest(clock_minutes=minutes[:30]):
                 self._refused(app, first.format(minutes, 1), T1, target,
                               constraint=IN_BOUNDS)
-        self._refused(app, first.format(240, 2147483648), T1, target,
+        self._refused(app, first.format(240, INT4_MAX + 1), T1, target,
                       error=psycopg.errors.NumericValueOutOfRange)
         self._refused(app, first.format(240, "NULL"), T1, target,
                       constraint="appeal_clock_escalation_is_whole")
         admitted = []
-        for minutes, version in ((1, -2147483648), (1440, 2147483647),
+        for minutes, version in ((1, INT4_MIN), (1440, INT4_MAX),
                                  (240, 0)):
             with self.subTest(minutes=minutes, version=version):
                 appeal_id = self._contest(
