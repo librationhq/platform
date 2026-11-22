@@ -92,7 +92,12 @@ A46-RAT 2026-08-20 retired the question-under-danger class: the mind now
 MUST draft for the responder's packet; danger forbids only the send to
 the reporter, and this runner never sends).
 
-Env: SPINE_DATABASE_URL, TRANCHE_FILES (comma-sep), TRANCHE_OUT.
+Env: SPINE_DATABASE_URL, SPINE_TENANT_ID, TRANCHE_FILES (comma-sep),
+TRANCHE_OUT. Since the Fold (#482 D8, 2026-11-22) SPINE_DATABASE_URL is the
+APPLICATION's login (`spine_app`), admitted the way the product's own entry
+points admit it (`runtime_identity.open_app_connection`: identity, campus,
+narrowed writes); the owner is refused there, and the breaker's sockets
+(`worker.durable_health`) take the same DSN. `run62.sh` seats that login.
 The repository root is DERIVED from this file's own location — it is not an
 environment knob, so a run cannot be pointed at one tree's corpus while
 importing another tree's pipeline.
@@ -116,6 +121,7 @@ if REPO not in sys.path:
 
 import psycopg  # noqa: E402
 from packages.spine import worker  # noqa: E402
+from packages.spine.runtime_identity import open_app_connection  # noqa: E402
 from packages.spine.understand import spend  # noqa: E402
 from packages.spine.understand.prompts import (  # noqa: E402
     graph_release_in_force)
@@ -452,11 +458,13 @@ def main() -> int:
     out_path = os.environ["TRANCHE_OUT"]
     files = os.environ["TRANCHE_FILES"].split(",")
 
-    conn = psycopg.connect(os.environ["SPINE_DATABASE_URL"], autocommit=True)
-    with conn.cursor() as cur:
-        cur.execute("SELECT tenant_id FROM spine.tenants")
-        tenant = str(cur.fetchone()[0])
-        cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant,))
+    # ~~`psycopg.connect(SPINE_DATABASE_URL)` as the owner, the tenant read
+    # from `spine.tenants`~~ (#482 D8): under the Fold the application's
+    # role reads no tenant it is not bound to, so the campus is named, and
+    # the socket is admitted as the product's are (it raises
+    # AppConnectionRefused, and spends nothing, for any other role).
+    tenant = os.environ["SPINE_TENANT_ID"]
+    conn = open_app_connection(os.environ["SPINE_DATABASE_URL"], tenant)
     route = route_in_force(conn, None)
     print(f"route: {route.provider} {route.model_id}", flush=True)
 
