@@ -114,6 +114,7 @@ REPO = str(pathlib.Path(__file__).resolve().parents[2])
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
+from evals.tranche.spend_calibration import capture_report  # noqa: E402
 import psycopg  # noqa: E402
 from packages.spine import worker  # noqa: E402
 from packages.spine.understand import spend  # noqa: E402
@@ -525,6 +526,10 @@ def main() -> int:
         usd = spend.spend_this_month_usd(conn, tenant_id=tenant)
         row = {"id": case["id"], "classes": case.get("classes", []),
                "adversarial": case.get("adversarial", False),
+               "report_spend_evidence": capture_report(
+                   conn, tenant_id=tenant, card_id=card_id, started_at=now,
+                   completed_at=datetime.now(timezone.utc),
+                   completed=walked.get("route") in ("continue", "triage_review")),
                "language": case.get("language", "en"),
                "passed": not disagreements, "disagreements": disagreements,
                "carried": carried,
