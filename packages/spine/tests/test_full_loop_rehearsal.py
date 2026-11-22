@@ -191,7 +191,7 @@ from packages.spine.proof.export import read_export, write_export  # noqa: E402
 from packages.spine.proof.verify import verify_export  # noqa: E402
 from packages.spine.route.resolve import Assignment  # noqa: E402
 from packages.spine.store.anchor import (  # noqa: E402
-    checkpoint_card, local_tsa_signer)
+    checkpoint_card, checkpoint_tenant, local_tsa_signer)
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.understand.contracts import STEPS  # noqa: E402
@@ -1157,8 +1157,10 @@ class FullLoopRehearsal(unittest.TestCase):
         # export route, and verified by a skeptic who trusts none of our
         # producers and pins the CA out of band.
         fold_staging(self.conn, tenant_id=T1)
-        checkpoint_card(self.conn, tenant_id=T1, card_id=card,
-                        sign=local_tsa_signer(self.tsa_dir))
+        sign = local_tsa_signer(self.tsa_dir)
+        checkpoint_card(self.conn, tenant_id=T1, card_id=card, sign=sign)
+        # The three campus-wide access records have no card Merkle leaves.
+        checkpoint_tenant(self.conn, tenant_id=T1, sign=sign)
         # THE SEAT FROM ⑨ IS STILL SIGNED IN, AND SINCE C2-3 THAT MATTERS:
         # the export carries `Depends(require_operator)` because its payloads
         # name people. The walk needs no new ceremony — the operator who

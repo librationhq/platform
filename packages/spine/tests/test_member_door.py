@@ -147,10 +147,11 @@ class MemberDoor(unittest.TestCase):
             reporter, words, T1, living.SEAT, living.DESK, living.HALL)
         return body["receipt"], body["card_id"], body["report_id"]
 
-    def _staged(self):
-        with self.conn.cursor() as cur:
+    def _staged(self, tenant_id):
+        with self.conn.transaction(), self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, true)", (tenant_id,))
             cur.execute("SELECT staging_id::text, to_jsonb(s) "
-                        "FROM spine.event_staging s WHERE tenant_id = %s", (T1,))
+                        "FROM spine.event_staging s WHERE tenant_id = %s", (tenant_id,))
             return dict(cur.fetchall())
 
     def _as_app(self):
@@ -161,9 +162,9 @@ class MemberDoor(unittest.TestCase):
         self.roles.append(conn.execute("SELECT current_user").fetchone()[0])
         return conn
 
-    def _get(self, path, client=None, as_app=False):
+    def _get(self, path, client=None, as_app=False, tenant_id=T1):
         """One GET, its HTML headers and its exact staging effect."""
-        before, opened = self._staged(), len(self.roles)
+        before, opened = self._staged(tenant_id), len(self.roles)
         if as_app:
             with mock.patch.object(self.api, "_conn", self._as_app):
                 r = (client or self.reader).get(path)
@@ -172,7 +173,7 @@ class MemberDoor(unittest.TestCase):
                                "the route's own, so no role bound it")
         else:
             r = (client or self.reader).get(path)
-        after = self._staged()
+        after = self._staged(tenant_id)
         self.assertEqual({key: after.get(key) for key in before}, before,
                          "reading her status page changed an existing staging row")
         added = [after[key] for key in after.keys() - before.keys()]
@@ -183,7 +184,7 @@ class MemberDoor(unittest.TestCase):
                              ("access.member_view", None, False))
             payload = dict(row["payload"])
             self.assertEqual(datetime.fromisoformat(payload.pop("at")).tzinfo, timezone.utc)
-            report = self.api.receipt_door.read(path.removeprefix("/r/"), T1)
+            report = self.api.receipt_door.read(path.removeprefix("/r/"), tenant_id)
             self.assertIsNotNone(report)
             self.assertEqual(payload, {
                 "scope": "receipt_door",
@@ -608,11 +609,15 @@ class MemberDoor(unittest.TestCase):
         self._page_absent[second_receipt] = (
             second_receipt, str(t2_card), t2_report, t2,
             "A fictional second campus report.")
+        first_campus = self._staged(T1)
         with mock.patch.dict(os.environ, SPINE_TENANT_ID=t2):
             self._says(second_receipt,
                        _page(_drafted(door.DRAFTS["received"]), still,
                              private),
-                       "on its own campus (the second campus fixture exists)")
+                       "on its own campus (the second campus fixture exists)",
+                       tenant_id=t2)
+        self.assertEqual(self._staged(T1), first_campus,
+                         "reading the second campus changed staging on the first")
         crossed = self._get(f"/r/{door.token(T1, t2_report)}")
         nowhere = self._get(NOWHERE)
         self.assertEqual((crossed.status_code, crossed.content),
