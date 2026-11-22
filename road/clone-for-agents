@@ -13,7 +13,13 @@
 # It sets the sparse list below (not cone mode), checks out the default branch, and prints how the toolchain is
 # installed. It leaves pushing as it is, and changes nothing outside the new clone.
 #
-# WHAT IT IS NOT. It is not a wall. The walled files are absent from the work tree and are not downloaded by
+# Offline provisioning from a keeper-screened sanitized source (requires Git with --no-lazy-fetch):
+#   road/clone-for-agents --approved <bundle> <approval.json> <independent-SHA256> <new folder>
+# The trusted producer vouches for the complete bundle, names its exact object IDs, the three approved
+# revisions and the restricted-ID inventory, and supplies the approval pin through an independent channel.
+# This mode configures no remote. A new snapshot needs a new approval.
+#
+# WHAT THE SPARSE MODES ARE NOT. It is not a wall. The walled files are absent from the work tree and are not downloaded by
 # this clone; a git command that asks the server for them (`git show`, `git log -p`, `git checkout` of another
 # sparse list) still gets them. What keeps an agent from asking is its harness's own refusal of those paths.
 # The list reads names in exact letter case.
@@ -25,6 +31,11 @@ set -eu
 refuse() { echo "clone-for-agents: $*" >&2; exit 1; }
 
 case "${1:-}" in
+  --approved)
+    [ $# -eq 5 ] || refuse "--approved needs a bundle, approval manifest, its independent SHA-256 and a new folder"
+    shift
+    exec python3 -I "$(dirname "$0")/agent_objects.py" clone "$@"
+    ;;
   --here) [ $# -eq 1 ] || refuse "--here takes nothing after it" ;;
   ""|-*) refuse "usage: road/clone-for-agents <new folder>   or, inside a clone made with --no-checkout: sh clone-for-agents --here" ;;
   *)

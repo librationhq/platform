@@ -814,6 +814,107 @@ class Decide(Tmp):
         self.assertEqual(verdict, "FAIL"); self.assertNotIn("\n", words); self.assertIn(".GitHub/a\\x0a::b.yml", words)
 
 
+class ApprovedAgentObjects(Tmp):
+    """Every byte of the source and every sentinel in this test is public fictional data."""
+
+    def setUp(self):
+        super().setUp()
+        from pathlib import Path
+        self.root = Path(self.dir)
+        self.source = self.root / "fictional-source"
+        self.source.mkdir()
+        git(self.source, "init", "--quiet", "--template=", "-b", "main")
+        self.base = commit(self.source, "fictional baseline", **{"guide.txt": "first public guide\n"})
+        self.main = commit(self.source, "public main", **{"guide.txt": "published guide\n"})
+        git(self.source, "checkout", "-qb", "candidate")
+        self.candidate = commit(self.source, "public candidate", **{"candidate.txt": "fictional addition\n"})
+        self.bundle = self.root / "approved.bundle"
+        git(self.source, "bundle", "create", str(self.bundle), "--branches")
+        objects = git(self.source, "cat-file", "--batch-all-objects", "--batch-check=%(objectname)").splitlines()
+        self.manifest = {"version": 1, "bundle_sha256": self.digest(self.bundle.read_bytes()),
+                         "objects": sorted(objects), "restricted": ["a" * 40],
+                         "refs": {"main": self.main, "base": self.base, "candidate": self.candidate}}
+        self.record = self.root / "approval.json"
+        self.destination = self.root / "agent-clone"
+
+    @staticmethod
+    def digest(data):
+        import hashlib
+        return hashlib.sha256(data).hexdigest()
+
+    def record_approval(self):
+        self.record.write_text(json.dumps(self.manifest), encoding="ascii")
+        return self.digest(self.record.read_bytes())
+
+    def provision(self, pin):
+        return subprocess.run(["sh", os.path.join(HERE, "clone-for-agents"), "--approved",
+                               str(self.bundle), str(self.record), pin, str(self.destination)],
+                              capture_output=True, text=True)
+
+    def test_an_approved_offline_source_supports_normal_work(self):
+        done = self.provision(self.record_approval())
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(git(self.destination, "remote"), "")
+        self.assertEqual(git(self.destination, "rev-parse", "origin/main"), self.main)
+        self.assertEqual(git(self.destination, "rev-parse", "main"), self.main)
+        self.assertEqual(git(self.destination, "show", "qualified/base:guide.txt"), "first public guide")
+        self.assertEqual(git(self.destination, "show", "qualified/candidate:candidate.txt"), "fictional addition")
+        self.assertEqual(git(self.destination, "log", "--format=%s", "main").splitlines(),
+                         ["public main", "fictional baseline"])
+        self.assertEqual(git(self.destination, "diff", "--name-only", "main", "qualified/candidate"), "candidate.txt")
+        git(self.destination, "checkout", "-qb", "fictional-work")
+        commit(self.destination, "own public work", **{"local.txt": "public work\n"})
+        git(self.destination, "merge", "--no-edit", "qualified/candidate")
+        self.assertEqual(git(self.destination, "show", "HEAD:local.txt"), "public work")
+        self.assertEqual(git(self.destination, "show", "HEAD:candidate.txt"), "fictional addition")
+        self.assertEqual(git(self.destination, "config", "--get", "protocol.allow"), "never")
+        sweep = subprocess.run([sys.executable, os.path.join(HERE, "agent_objects.py"), "sweep", str(self.destination)],
+                               capture_output=True, text=True)
+        self.assertEqual(sweep.returncode, 0, sweep.stderr)
+        self.assertIn("0 restricted objects", sweep.stdout)
+
+    def test_incomplete_or_unpinned_approval_refuses_before_publishing(self):
+        pin = self.record_approval()
+        wrong_pin = self.provision("b" * 64)
+        self.assertNotEqual(wrong_pin.returncode, 0)
+        self.assertIn("unverified object approval", wrong_pin.stdout)
+        self.assertFalse(self.destination.exists())
+        self.manifest["objects"].remove(git(self.source, "rev-parse", "main:guide.txt"))
+        incomplete = self.provision(self.record_approval())
+        self.assertNotEqual(incomplete.returncode, 0)
+        self.assertIn("differ from the positive inventory", incomplete.stdout)
+        self.assertFalse(self.destination.exists())
+        self.assertNotEqual(pin, self.digest(self.record.read_bytes()))
+        self.manifest["bundle_sha256"] = "c" * 64
+        wrong_bundle = self.provision(self.record_approval())
+        self.assertNotEqual(wrong_bundle.returncode, 0)
+        self.assertIn("does not match the approved digest", wrong_bundle.stdout)
+        self.assertFalse(self.destination.exists())
+
+    def test_metadata_sweep_counts_a_harmless_sentinel_without_naming_it(self):
+        # Pre-existing public fixture object used only to verify the monitor.
+        self.manifest["objects"].remove(self.main)
+        self.manifest["restricted"] = [self.main]
+        pin = self.record_approval()
+        done = subprocess.run([sys.executable, os.path.join(HERE, "agent_objects.py"), "sweep",
+                               str(self.source), str(self.record), pin], capture_output=True, text=True)
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("1 restricted object", done.stdout + done.stderr)
+        self.assertNotIn(self.main, done.stdout + done.stderr)
+
+    def test_fast_stops_at_the_sweep_before_reading_the_worktree(self):
+        # Both entries are known public fixture values. Only their metadata is used.
+        self.manifest["restricted"] = [self.base]
+        self.manifest["objects"].remove(self.base)
+        pin = self.record_approval()
+        shutil.copyfile(self.record, self.source / ".git" / "agent-object-approval.json")
+        git(self.source, "config", "agentObjects.approvalSHA256", pin)
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            self.assertEqual(fast.main(["--tree", str(self.source)]), 1)
+        self.assertIn("1 restricted object", said.getvalue())
+        self.assertNotIn(self.base, said.getvalue())
+
+
 class Fast(Tmp):
     def repo(self):
         git(self.dir, "init", "-q", "-b", "main")
@@ -952,7 +1053,7 @@ class Fast(Tmp):
 
     def test_check_fast_itself_exits_1_when_a_line_fails_or_a_check_cannot_run(self):
         tree = self.made_tree()
-        every = ["tier", "scan", "expected failures", "road/test_road.py", "road/test_checks.py", "card", "pins", "pii-lint", "entry files",
+        every = ["object inventory", "tier", "scan", "expected failures", "road/test_road.py", "road/test_checks.py", "card", "pins", "pii-lint", "entry files",
                  "size caps", "code owners", "tests"]
         code, checks, last = self.run_fast(tree)
         self.assertEqual((code, list(checks)), (0, every))        # every line is run, the scan among them
