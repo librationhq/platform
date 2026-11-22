@@ -137,8 +137,8 @@
 # `transformIndexHtml` plugin or a `build.rollupOptions.input` in
 # `web/vite.config.ts` could change it without touching the pinned file
 # (door 4919, A1, A2). So one test builds the page with the repository's
-# locked toolchain (`web/node_modules/vite`, installed by `npm ci`; CI's
-# oracle job installs Node 22 and runs `npm ci` in `web/`) into a fresh
+# locked toolchain (`web/node_modules/vite`, installed by `npm ci` in
+# `web/` in the required CI jobs on the image's Node version) into a fresh
 # temporary directory, never `web/dist`, and reads the built `index.html`:
 # the standing header must come before `<div id="root"`, hold `tel:911` and
 # `tel:555-0199`, and be byte-equal to the source's header, and the built
@@ -476,7 +476,7 @@ class MemberSurfaceFloorTest(unittest.TestCase):
         vite = WEB.parent / "node_modules" / "vite" / "bin" / "vite.js"
         self.assertIsNotNone(
             node, "no `node` on PATH, so the served page cannot be built "
-            "and read; CI's oracle job installs Node 22")
+            "and read; the required CI jobs install the image's Node version")
         self.assertTrue(
             vite.is_file(), f"{vite} is missing: run `npm ci` in web/ "
             "first, as CI's oracle job does")

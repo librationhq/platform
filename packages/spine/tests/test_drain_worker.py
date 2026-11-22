@@ -23,7 +23,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.tests import db_util  # noqa: E402
-from packages.spine.intake import worker  # noqa: E402
+from packages.spine.intake import damper, worker  # noqa: E402
 from packages.spine.intake.damper import ADMISSION, submit_report  # noqa: E402
 
 T = db_util.TENANT
@@ -70,7 +70,23 @@ class DrainWorkerTest(unittest.TestCase):
         """A real flood through the real door — not hand-built rows."""
         for i in range(n):
             self._submit(f"Flood {i}")
-        return self._q("SELECT count(*) FROM spine.intake_overflow")
+        return self._waiting()
+
+    def _waiting(self, where="TRUE"):
+        """Rows still WAITING. ~~`SELECT count(*) FROM
+        spine.intake_overflow`~~ — founder ruling 160 (2026-09-30, #510):
+        the runtime cannot delete, so a drained row stays, marked
+        `drained_at` and scrubbed, and "the queue" is `damper.ACTIVE`."""
+        return self._q("SELECT count(*) FROM spine.intake_overflow WHERE "
+                       + damper.ACTIVE + " AND " + where)
+
+    def _done_rows_hold_no_words(self):
+        """Every done row is still in the table and holds nothing but the
+        channel it came through (ruling 160: marked and scrubbed, never
+        deleted)."""
+        return self._q(
+            "SELECT count(*) FROM spine.intake_overflow WHERE drained_at "
+            "IS NOT NULL AND payload - 'source_channel' <> '{}'::jsonb") == 0
 
     def _in_window(self) -> int:
         """Unverified reports inside the live window, all channels."""
@@ -99,11 +115,16 @@ class DrainWorkerTest(unittest.TestCase):
         self._roll_the_window()
         # NOBODY ARRIVES. Before this leg, nothing in the system would
         # ever touch these rows again.
+        total = self._q("SELECT count(*) FROM spine.intake_overflow")
         out = worker.drain_tick(self.conn, tenant_id=T)
         self.assertGreater(out["drained"], 0)
         self.assertLess(
-            self._q("SELECT count(*) FROM spine.intake_overflow"), queued,
+            self._waiting(), queued,
             "the standing tick drained without a member arriving")
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.intake_overflow"), total,
+            "a drained row was deleted, not marked (ruling 160)")
+        self.assertTrue(self._done_rows_hold_no_words())
 
     # ── the law: rate, not speed ──────────────────────────────────────
     def test_a_tick_with_a_full_window_lands_nothing(self):
@@ -146,11 +167,16 @@ class DrainWorkerTest(unittest.TestCase):
         for _ in range(10):
             self._roll_the_window()
             worker.drain_tick(self.conn, tenant_id=T)
-            if self._q("SELECT count(*) FROM spine.intake_overflow") == 0:
+            if self._waiting() == 0:
                 break
         self.assertEqual(
-            self._q("SELECT count(*) FROM spine.intake_overflow"), 0,
+            self._waiting(), 0,
             f"{queued} queued reports never landed")
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.intake_overflow "
+                    "WHERE drained_at IS NOT NULL"), queued,
+            "every landed row stays, marked (ruling 160)")
+        self.assertTrue(self._done_rows_hold_no_words())
         self.assertIsNone(worker.damper.overflow_age_seconds(
             self.conn, tenant_id=T))
 
@@ -375,17 +401,15 @@ class DrainWorkerTest(unittest.TestCase):
                 "UPDATE spine.reports SET received_at = received_at - "
                 "make_interval(secs => %s) WHERE source_channel = "
                 "'member_web'", (ADMISSION["window_seconds"] * 5,))
-        before = self._q("SELECT count(*) FROM spine.intake_overflow "
-                         "WHERE source_channel = 'member_web'")
+        before = self._waiting("source_channel = 'member_web'")
         self.assertGreater(before, 0, "member_web must have a queue")
         out = worker.drain_tick(self.conn, tenant_id=T)
         self.assertGreater(
             out["drained"], 0,
             "a channel sitting at its cap froze a channel with twenty "
             "free slots — the cap became a gate")
-        self.assertLess(
-            self._q("SELECT count(*) FROM spine.intake_overflow "
-                    "WHERE source_channel = 'member_web'"), before)
+        self.assertLess(self._waiting("source_channel = 'member_web'"),
+                        before)
 
     def test_a_row_written_without_the_column_is_landed_never_swept(self):
         # THE TENTH DOOR'S P0, and the reason `source_channel` is
@@ -449,9 +473,13 @@ class DrainWorkerTest(unittest.TestCase):
                          "the unchanneled row was not dead-lettered")
         self.assertGreater(out["drained"], 0,
                            "one row that can never land stopped the queue")
+        self.assertEqual(self._waiting("source_channel IS NULL"), 0)
+        # …and the swept row is still there: marked, payload emptied
+        # (ruling 160; an unlawful channel string keeps nothing).
         self.assertEqual(
-            self._q("SELECT count(*) FROM spine.intake_overflow "
-                    "WHERE source_channel IS NULL"), 0)
+            self._q("SELECT count(*) FROM spine.intake_overflow WHERE "
+                    "source_channel IS NULL AND drained_at IS NOT NULL "
+                    "AND payload = '{}'::jsonb"), 1)
 
     def test_a_partly_full_window_admits_exactly_its_remainder(self):
         # The production steady state, and the one every other test

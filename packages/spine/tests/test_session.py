@@ -400,10 +400,12 @@ class SessionSeamTest(unittest.TestCase):
         self.assertEqual(queue.status_code, 200, queue.text)
         # **THE PERSON-NAMING READS ARE GATED, ASSERTED HERE SO THE SENTENCE
         # ABOVE STAYS TRUE.** `/escalations` NAMES an unreached person
-        # (`member_ref`, R3, 2026-08-12) and the card LEDGER carries the
-        # reporter's own `actor_ref` (the reckoning's reporter-shield ruling,
-        # 2026-08-27) — both refuse with the guard's flat 401, never a read's
-        # own 404, so a blanket "the console reads answer without a session"
+        # (`member_ref`, R3, 2026-08-12) and the card LEDGER names who acted
+        # (it carried the reporter's own `actor_ref` when the reckoning's
+        # reporter-shield ruling of 2026-08-27 gated it; since #675 it names
+        # a seat or a machine, never a member) — both refuse with the guard's
+        # flat 401, never a read's own 404, so a blanket "the console reads
+        # answer without a session"
         # would now be a lie. The behavioural witnesses (the 401 names nobody;
         # a signed-in seat sees the record) live with the surfaces, in
         # `test_console_escalations.py` and `test_console_ledger.py`.
