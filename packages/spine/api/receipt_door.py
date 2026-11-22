@@ -67,7 +67,12 @@ interim), then the answer's outcome, a record-expired one citing its policy
 and never a date of the record (`appeal.receipt`). These are the hand's
 drafts, each marked `NOT_SEATED`; the seat's typed reason is not shown,
 as above. The contest is read only through this receipt: MB-1 deleted the
-read keyed by an id.
+read keyed by an id. (2026-11-22, issue #624; the founder's decision of
+2026-11-21: ~~"her page leads with that contest"~~: her page leads with
+every contest anchored on her report, each in its own state, in the order
+filed (`appeal.contests`). With one, the page is byte for byte what it was;
+with more, they are one ordered list, each item that contest's own words
+after a routine label, `CONTEST_ENTRY`, inside the mark.)
 
 **BEFORE ANY REAL CAMPUS** (PLAN-V2 §1.2, D-1, verbatim): "Before any real
 campus: this receipt is keyed by the operator-session secret
@@ -179,6 +184,11 @@ CONTEST_QUEUED = ("We saved what you said, but it is still waiting in line. "
 #: The contest form's words (ruling 261), the member page's own (DRAFT).
 CONTEST_LABEL = "What is wrong with how this was handled?"
 CONTEST_BUTTON = "Say this is wrong"
+#: Issue #624 (2026-11-22): the routine label on each of her contests when
+#: her receipt holds more than one. It only tells the entries apart, and says
+#: nothing of a right, an outcome or a promise; each entry's sentences are
+#: `appeal`'s, unchanged. The hand's, DRAFT inside each entry's mark.
+CONTEST_ENTRY = "Contest {n}:"
 #: The states whose page adds D11 (PLAN-V2 §1.4).
 _STILL_OPEN = {"received", "unrouted", "routed", "reopened"}
 
@@ -260,8 +270,10 @@ class Status(NamedTuple):
     card_id: str    # for a later answer keyed by the receipt; never rendered
     place: str | None
     role: str | None
-    # ruling 252 (round 5b): her contest's words, shown first, or None
-    contest: str | None = None
+    # ruling 252 (round 5b): ~~her contest's words, shown first, or None~~
+    # issue #624 (2026-11-22): every contest's words, in the order filed,
+    # shown first; empty when she has contested nothing
+    contests: tuple[str, ...] = ()
 
 
 _STATUS = (
@@ -317,8 +329,9 @@ def status(conn, tenant_id: str, report_id: str) -> Status | None:
     if "{owner role}" in seated:
         role = _role(conn, owner_ref)
     with conn.cursor() as cur:
-        contest = appeal.receipt(cur, tenant_id=tenant_id, report_id=report_id)
-    return Status(key, str(card_id), place, role, contest)
+        contests = appeal.contests(cur, tenant_id=tenant_id,
+                                   report_id=report_id)
+    return Status(key, str(card_id), place, role, contests)
 
 
 # ── THE PAGE (D-3's server shape; the member design round replaces it) ──────
@@ -356,6 +369,18 @@ def _form() -> str:
             "</button></form>")
 
 
+def _contest_list(contests: tuple[str, ...]) -> str:
+    """Her contests when her receipt holds more than one (issue #624): one
+    ordered list, an item per contest in the order filed, each one
+    paragraph — the routine label that tells it apart, then that contest's
+    own words and the mark — so keyboard and screen reader meet them in
+    order, each with its state as text, nothing carried by position or
+    colour alone."""
+    return "<ol>" + "".join(
+        f"<li>{_drafted(CONTEST_ENTRY.format(n=n) + ' ' + said)}</li>"
+        for n, said in enumerate(contests, 1)) + "</ol>"
+
+
 def render(st: Status) -> str:
     """Her status page: the safety line, the title, what it says of her
     report, D11 while it is still open, D12, and the page's mark."""
@@ -367,8 +392,10 @@ def render(st: Status) -> str:
         said = [_p(filled)] if filled else []
         if not filled or st.key == "not_campus":   # F-2: his first sentence,
             said.append(_drafted(DRAFTS[st.key]))  # then the draft's second
-    if st.contest:   # ruling 252: her contest leads, before `returned` too
-        said.insert(0, _drafted(st.contest))
+    if len(st.contests) == 1:   # ruling 252: her contest leads, before
+        said.insert(0, _drafted(st.contests[0]))   # `returned` too
+    elif st.contests:   # issue #624: every contest leads, in a list
+        said.insert(0, _contest_list(st.contests))
     if st.key in _STILL_OPEN:
         said.append(_drafted(NO_NEED_TO_REPORT_AGAIN))
     said.append(_drafted(ANYONE_WITH_THE_LINK))
