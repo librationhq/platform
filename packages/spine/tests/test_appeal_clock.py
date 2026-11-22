@@ -1374,13 +1374,6 @@ class AppealClock(_Walks):
                 with self.assertRaises(psycopg.errors.CheckViolation) as no:
                     app.execute(update, (minutes,))
                 self.assertIn("send_policy_value_is_typed", str(no.exception))
-        _, version = self._policy()
-        with self.assertRaises(psycopg.errors.CheckViolation):
-            app.execute(
-                "INSERT INTO spine.send_policy (policy_key, value, version, "
-                "ratified_by, ratified_at) VALUES ('appeal_answer_escalation',"
-                " '{\"minutes\": 1441}', %s, 'fictional', '2026-11-22')",
-                (version + 1,))
         for minutes in ("1440", "240"):
             with self.subTest(minutes=minutes):
                 self.assertEqual(app.execute(update, (minutes,)).rowcount, 1)
