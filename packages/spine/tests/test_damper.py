@@ -1239,8 +1239,16 @@ class DamperTest(unittest.TestCase):
             "Sort", plan,
             "the queue is re-sorted to claim one row, per row, on the "
             f"arrival path — the order belongs in the index:\n{plan}")
+        # ENUMERATION, 2026-11-22 (#510, migration 0141): ~~`using
+        # intake_overflow_claim_by_channel\b`~~. 0141 adds the same
+        # expression partial on `drained_at IS NULL` (the claim's own
+        # predicate, ruling 160), and the planner now prefers it. Either
+        # carries the law's order: 0010's is pinned by
+        # test_claim_order_matches_the_law below, 0141's by
+        # test_overflow_mark_and_scrub's plan witness, which also seeds
+        # the done rows that make the partial one matter.
         self.assertRegex(
-            plan, r"using intake_overflow_claim_by_channel\b",
+            plan, r"using intake_overflow_(waiting_)?claim_by_channel\b",
             "the claim must ride the expression index whose expression "
             f"MATCHES _CLAIM_SQL's — bind the list and it silently "
             f"stops being used:\n{plan}")
@@ -1334,8 +1342,13 @@ class DamperTest(unittest.TestCase):
         # changes its mind teaches people to edit tests. If BOTH vanish
         # the plan falls to a sequential scan and the assertion above
         # fires, which is the property that actually matters.
+        # ENUMERATION, 2026-11-22 (#510, migration 0141): ~~`using
+        # intake_overflow_(age|claim_by_channel)\b`~~. 0141 adds two more
+        # tenant-leading servers, partial on the backlog's own
+        # `drained_at IS NULL`, and the planner now prefers one of them.
         self.assertRegex(
-            plan, r"using intake_overflow_(age|claim_by_channel)\b", plan)
+            plan, r"using intake_overflow_(waiting_)?(age|claim_by_channel)"
+                  r"\b", plan)
 
     def test_backlog_read_saturates_at_the_cap(self):
         # Door P2-1. The damper never needs the COUNT, only the

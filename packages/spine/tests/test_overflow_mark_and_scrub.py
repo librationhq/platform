@@ -46,6 +46,11 @@ T = db_util.TENANT
 #: a second fictional campus sharing the table
 T2 = "00000000-0000-4000-8000-0000000005a1"
 CAP = 3
+#: the migration that indexes the WAITING rows (#510 round two); a
+#: provisional number, re-keyed at landing with its file and its row
+MIGRATION = "0141"
+#: done rows beside one waiting row in the plan witness
+DONE_ROWS = 5000
 PROBE = "overflow_app_probe"
 PROBE_PASSWORD = "overflow-probe"
 SEAT, SEAT_PASSWORD = "dean-rivera", "meridian-sandbox"  # 0092's sandbox seat
@@ -681,6 +686,80 @@ class OverflowMarkAndScrubTest(unittest.TestCase):
         row = self._row(oid)
         self.assertIsNotNone(row["drained_at"])
         self.assertEqual(row["payload"], {"source_channel": "member_web"})
+
+    def test_the_waiting_rows_are_read_by_their_own_indexes(self):
+        """F3, cured by migration `MIGRATION`. Done rows stay until #516's
+        maintenance removal, so every read of the WAITING queue on the
+        arrival path (the claim, the bounded backlog count, the age) must
+        not walk them. With many done rows and one waiting row, as
+        `spine_app`, each statement is served by its partial index and no
+        done row is read; and that index's ARRAY literal is the law's
+        order (0010's is pinned by test_damper's claim-order test)."""
+        import re
+        from packages.spine.tests.sqltext import strip_comments
+        self._own(
+            "INSERT INTO spine.intake_overflow (tenant_id, payload, priority,"
+            " enqueued_at, drained_at) SELECT %s, "
+            "'{\"source_channel\": \"member_web\"}'::jsonb, 'normal', "
+            "now() - make_interval(secs => g), now() - make_interval(secs => "
+            "g) + interval '1 second' FROM generate_series(1, %s) g",
+            T, DONE_ROWS)
+        self._own(
+            "INSERT INTO spine.intake_overflow (tenant_id, payload) VALUES "
+            "(%s, %s)", T, json.dumps({
+                "source_channel": "member_web",
+                "reporter_ref": "zed@example.edu",
+                "verification_tier": "unverified",
+                "content_text": "Fictional: a lamp is out.",
+                "provenance": {"source": "member_web", "chain": "direct"}}))
+        self._own("ANALYZE spine.intake_overflow")
+        claim, age = ("intake_overflow_waiting_claim_by_channel",
+                      "intake_overflow_waiting_age")
+        reads = {
+            "claim": (damper._CLAIM_SQL, (T, "member_web"), {claim}),
+            # the count needs only a tenant-leading WAITING index, and
+            # either serves it (measured at 200,000 done rows: the planner
+            # took the claim one), so pinning one would pin an accident
+            "backlog": (damper._BACKLOG_COUNT_SQL, (T, CAP), {claim, age}),
+            "age": ("SELECT EXTRACT(EPOCH FROM now() - min(enqueued_at)) "
+                    "FROM spine.intake_overflow WHERE tenant_id = %s AND "
+                    + damper.ACTIVE, (T,), {age}),
+        }
+        for label, (sql, params, servers) in reads.items():
+            with self.subTest(label):
+                with self.app.transaction():
+                    (plan,) = self.app.execute(
+                        "EXPLAIN (ANALYZE, FORMAT JSON) " + sql,
+                        params).fetchone()
+                nodes, kinds, removed = [plan[0]["Plan"]], [], 0
+                while nodes:
+                    node = nodes.pop()
+                    kinds.append((node["Node Type"], node.get("Index Name")))
+                    removed += node.get("Rows Removed by Filter", 0)
+                    nodes += node.get("Plans", [])
+                self.assertTrue(servers & {name for _, name in kinds},
+                                kinds)
+                self.assertNotIn("Seq Scan", [k for k, _ in kinds], kinds)
+                self.assertEqual(removed, 0, "done rows were read and "
+                                             f"filtered out: {kinds}")
+        self.assertEqual(damper.ACTIVE, "drained_at IS NULL",
+                         "the partial indexes' predicate is no longer what "
+                         "every reader means by a waiting row")
+        sql = strip_comments(next(
+            (pathlib.Path(damper.__file__).resolve().parents[3]
+             / "db/migrations").glob(MIGRATION + "_*.sql")).read_text())
+        stmt = re.search(r"CREATE INDEX intake_overflow_waiting_claim_by_"
+                         r"channel.*?;", sql, re.S)
+        self.assertIsNotNone(stmt, sql)
+        self.assertEqual(
+            [v.strip().strip("'") for v in
+             re.findall(r"ARRAY\[([^\]]+)\]", stmt.group(0))[0].split(",")],
+            list(damper.PRIORITY_ORDER))
+        for index in (claim, age):
+            self.assertRegex(
+                self._own("SELECT indexdef FROM pg_indexes WHERE schemaname ="
+                          " 'spine' AND indexname = %s", index)[0][0],
+                r"WHERE \(drained_at IS NULL\)$", index)
 
 
 
