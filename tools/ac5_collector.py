@@ -26,7 +26,8 @@ from packages.spine.understand.contracts import Abstained
 from packages.spine.understand.pipeline import BREAKER, ProviderHealth, run_pipeline
 from packages.spine.understand.prompts import graph_release_in_force, prompts_for
 from packages.spine.understand.provider import _anthropic_refused
-from tools.ac5_qualification import Fixture, Observation, Priority, ProviderActivity, Run, fixtures
+from tools.ac5_qualification import (CircuitEvidence, Fixture, Observation, Priority, ProviderActivity, Run,
+                                     fixtures, provider_condition)
 
 QUEUE = "/api/console/queue"
 INTAKE = "/api/reports"
@@ -68,12 +69,16 @@ class Fault:
         self.release = Event()
         self.calls = self.progress = self.returned = self.raised = 0
         self._lock = Lock()
-        self.native_refusal = False
+        self.native_refusals = 0
         self.http_status = None
 
-    def activity(self):
+    @property
+    def native_refusal(self):
+        return self.native_refusals > 0
+
+    def boundary_evidence(self):
         with self._lock:
-            return ProviderActivity(self.calls, self.progress, self.returned, self.raised)
+            return ProviderActivity(self.calls, self.progress, self.returned, self.raised), self.native_refusals, self.http_status
 
     def __call__(self, step, prompt, on_progress):
         with self._lock:
@@ -102,12 +107,16 @@ class Fault:
             self.release.wait()
             raise TimeoutError("the fictional provider stayed silent")
         if self.group == "model_refusal":
-            self.native_refusal = _completed_native_refusal(REFUSAL)
+            refused = _completed_native_refusal(REFUSAL)
             on_progress()
-            result = Abstained(cause="refusal") if self.native_refusal else ""
+            if refused:
+                with self._lock:
+                    self.native_refusals += 1
+            result = Abstained(cause="refusal") if refused else ""
             return CallResult(result, 0, 0, MODEL[0])
         if self.group == "http_failure":
-            self.http_status = 503
+            with self._lock:
+                self.http_status = 503
             raise ProviderHTTPError(f"fictional provider answered HTTP {self.http_status}")
         raise RuntimeError("an attempted provider call crossed the blocked fixture")
 
@@ -124,40 +133,29 @@ class ObservedHealth(ProviderHealth):
         # make the cooldown elapse before starting the receipt clock.
         opened = group in {"breaker_blocked", "failed_probe"}
         for _ in range(max(1, BREAKER["window"])):
-            self.record(ok=not opened)
+            super().record(ok=not opened)
         self.initial_opened_at = self.opened_at
+        self.healthy_start = self.opened_at is None and all(ok for ok, _ in self.outcomes)
+        self.records = []
         if group == "failed_probe":
             self.offset = BREAKER["open_seconds"]
+
+    def record(self, ok, latency_ms=None):
+        super().record(ok, latency_ms)
+        self.records.append(ok)
 
     def admit(self):
         decision = super().admit()
         self.decisions.append(decision)
         return decision
 
-
-def _condition(health, fault, causes, activity):
-    if not health.decisions:
-        return "unknown", "unobserved", "no_breaker_decision"
-    allowed, probe = health.decisions[0]
-    if not allowed:
-        why = "no_provider_call" if not activity.calls and "breaker_open" in causes else "blocked_mismatch"
-        return "open", "blocked", why
-    timed_out = bool({"first_progress", "hard_timeout"}.intersection(causes))
-    if probe:
-        retripped = (health.opened_at is not None
-                     and health.initial_opened_at is not None
-                     and health.opened_at > health.initial_opened_at
-                     and not health.probing)
-        if activity.calls == 1 and activity.silent and timed_out and retripped:
-            return "half_open", "admitted", "recovery_probe_failed"
-        return "half_open", "admitted", "probe_mismatch"
-    if activity.silent and timed_out:
-        return "closed", "admitted", "healthy_to_blackhole"
-    if fault.native_refusal and "refusal" in causes:
-        return "closed", "admitted", "native_refusal"
-    if fault.http_status is not None and "transport_error" in causes:
-        return "closed", "admitted", "http_5xx"
-    return "closed", "admitted", "provider_outcome_mismatch"
+    def evidence(self):
+        admissions = tuple("half_open" if probe else "closed" if allowed else "open"
+                           for allowed, probe in self.decisions)
+        reopened = ("half_open" in admissions and self.opened_at is not None
+                    and self.initial_opened_at is not None and self.opened_at > self.initial_opened_at
+                    and not self.probing)
+        return CircuitEvidence(admissions, tuple(self.records), self.healthy_start, reopened)
 
 
 def _unavailable_evidence(receipts):
@@ -203,7 +201,7 @@ def _exercise(drive, receipt, fault, health):
         facts = drive(receipt, fault, health)
         # Cleanup wakes blocked fake calls and makes them raise. Read the
         # provider boundary before releasing them, after the pass resolves.
-        return facts, fault.activity()
+        return facts, *fault.boundary_evidence(), health.evidence()
     finally:
         fault.release.set()
 
@@ -252,15 +250,17 @@ def collect_run(
                     client, receipt, deadline, poll_seconds, evidence_window, receipts,
                 )
                 order = tuple(report_id for report_id, rank in landing)
-                activity = causes = None
+                activity = causes = circuit = native = http = None
                 try:
-                    facts, activity = pipeline.result()
+                    facts, activity, native, http, circuit = pipeline.result()
                 except Exception as error:
                     breaker, disposition = "unknown", "unobserved"
                     outcome = f"pipeline_error:{type(error).__name__}"
                 else:
                     causes = tuple(sorted(facts["causes"]))
-                    breaker, disposition, outcome = _condition(health, fault, causes, activity)
+                    breaker = circuit.admissions[0] if circuit.admissions else "unknown"
+                    disposition = {"closed": "admitted", "half_open": "admitted", "open": "blocked"}.get(breaker, "unobserved")
+                    outcome, _ = provider_condition(activity, causes, circuit, native, http)
                 lane = LANES.get(row.get("intake_priority"), "unobserved")
                 with evidence_window([receipt]) as read:
                     final = read().get(receipt.report_id)
@@ -271,11 +271,11 @@ def collect_run(
                 observations.append(Observation(
                     fixture.key, receipt.report_id, row.get("report_id"),
                     arrival, visible, fixture.text, row.get("content_text"),
-                    breaker, disposition, outcome, fault.http_status, lane,
+                    breaker, disposition, outcome, http, lane,
                     order if visible is not None else None,
                     tuple(rank for report_id, rank in landing) if visible is not None else None,
                     bracket, after_pass, after_evidence, final, time.monotonic_ns(), prior, after_prior,
-                    provider_activity=activity, pipeline_causes=causes,
+                    provider_activity=activity, pipeline_causes=causes, circuit=circuit, native_refusals=native,
                 ))
                 if lane == "ordinary":
                     ordinary_ids.add(receipt.report_id)
