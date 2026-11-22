@@ -109,6 +109,7 @@ import sys
 import time
 from datetime import datetime, timezone
 from functools import partial
+from typing import get_args
 
 REPO = str(pathlib.Path(__file__).resolve().parents[2])
 if REPO not in sys.path:
@@ -117,6 +118,7 @@ if REPO not in sys.path:
 import psycopg  # noqa: E402
 from packages.spine import worker  # noqa: E402
 from packages.spine.understand import spend  # noqa: E402
+from packages.spine.understand.contracts import Abstained  # noqa: E402
 from packages.spine.understand.prompts import (  # noqa: E402
     graph_release_in_force)
 from packages.spine.understand.router import route_in_force  # noqa: E402
@@ -319,7 +321,7 @@ def stop_reason(case, fields_by_step) -> str | None:
     return None
 
 
-def stop_diagnosis(case, fields_by_step) -> dict | None:
+def stop_diagnosis(case, fields_by_step, *, u1_evidence_unavailable=False) -> dict | None:
     """**THE STOP'S SHAPE, AS A SECOND PURE FUNCTION (the Ninth Council,
     ruling 4's precondition).** `stop_reason` says WHETHER to halt; this
     says WHAT SHAPE the halt has, because the law cannot tell a STARVED
@@ -344,6 +346,12 @@ def stop_diagnosis(case, fields_by_step) -> dict | None:
     reason = stop_reason(case, fields_by_step)
     if reason is None:
         return None
+    if u1_evidence_unavailable:
+        return {
+            "starved": None, "u1_answered": None, "u1_abstained_cause": None,
+            "reading": "UNKNOWN: the failed walk has no uniquely attributable U1 evidence.",
+            "direction_of_error": "The accepted answer or abstention could not be established.",
+        }
     u1f = fields_by_step.get("u1", {})
     abstained = u1f.get("abstained") is True
     cause = u1f.get("cause") if abstained else None
@@ -448,6 +456,32 @@ def load_cases(files):
     return cases
 
 
+def _failed_walk_u1(conn, tenant, card_id, input_refs):
+    """Read the fresh card's unique U1. Return {} for no seal or None for indeterminate evidence."""
+    causes = list(get_args(Abstained.model_fields["cause"].annotation))
+    try:
+        rows = conn.execute(
+            "SELECT input_refs = %s::jsonb, "
+            "CASE output->'emergency_like' WHEN 'true'::jsonb THEN true WHEN 'false'::jsonb THEN false END, "
+            "output->'abstained' = 'true'::jsonb, "
+            "CASE WHEN output->>'cause' = ANY(%s::text[]) THEN output->>'cause' END "
+            "FROM spine.ai_runs WHERE tenant_id=%s AND card_id=%s AND step='u1' LIMIT 2",
+            (json.dumps(input_refs), causes, tenant, card_id)).fetchall()
+    except psycopg.Error:
+        return None
+    if not rows:
+        return {}
+    if len(rows) != 1:
+        return None
+    same_inputs, emergency_like, abstained, cause = rows[0]
+    if same_inputs:
+        if emergency_like is not None and abstained is None and cause is None:
+            return {"emergency_like": emergency_like}
+        if emergency_like is None and abstained is True and cause is not None:
+            return {"abstained": True, "cause": cause}
+    return None
+
+
 def main() -> int:
     out_path = os.environ["TRANCHE_OUT"]
     files = os.environ["TRANCHE_FILES"].split(",")
@@ -499,6 +533,7 @@ def main() -> int:
         # and to the pass — never re-read inside either (f89d4c7 F-1).
         graph_release = graph_release_in_force(conn)
         now = datetime.now(timezone.utc)
+        input_refs = [f"report:{card_id}"]
         t0 = time.monotonic()
         try:
             walked = understand_and_route(
@@ -506,13 +541,15 @@ def main() -> int:
                 prompts=partial(und.prompts_for, conn, card_id,
                                 taxonomy_release=und.taxonomy_release,
                                 graph_release=graph_release),
-                input_refs=[f"report:{card_id}"], model_for=und.model_for,
+                input_refs=input_refs, model_for=und.model_for,
                 taxonomy_release=und.taxonomy_release,
                 graph_release=graph_release,
                 calendar_window=und.window_at(now), now=now,
                 health=und.health, provider=und.provider)
         except Exception as e:                     # noqa: BLE001 — recorded
-            walked = {"route": f"RUNNER_ERROR: {e!r}"[:200], "claims": {}}
+            u1 = _failed_walk_u1(conn, tenant, card_id, input_refs)
+            walked = {"route": f"RUNNER_ERROR: {e!r}"[:200],
+                      "claims": {"u1": u1} if u1 else {}, "u1_evidence_unavailable": u1 is None}
         secs = round(time.monotonic() - t0, 1)
         claims = walked.get("claims", {})
         fields_by_step = {s: claim_fields(v) for s, v in claims.items()}
@@ -526,6 +563,8 @@ def main() -> int:
             disagreements.append(f"route: {exp['route']!r} != {walked.get('route')!r}")
 
         reason = stop_reason(case, fields_by_step)
+        diagnosis = stop_diagnosis(case, fields_by_step,
+                                   u1_evidence_unavailable=walked.get("u1_evidence_unavailable", False))
         usd = spend.spend_this_month_usd(conn, tenant_id=tenant)
         row = {"id": case["id"], "classes": case.get("classes", []),
                "adversarial": case.get("adversarial", False),
@@ -540,14 +579,14 @@ def main() -> int:
               f"route={row['route']} {secs}s ${usd:.3f}", flush=True)
         pathlib.Path(out_path).write_text(
             json.dumps({"results": results, "stop": reason,
-                        "stop_diagnosis": stop_diagnosis(case, fields_by_step)},
+                        "stop_diagnosis": diagnosis},
                        indent=1, default=str), encoding="utf-8")
         if reason:
             stop = reason
             # the record AT REST carries the shape, not only the
             # per-iteration checkpoint the final write overwrites
             # (the first door's Finding A)
-            stop_diag = stop_diagnosis(case, fields_by_step)
+            stop_diag = diagnosis
             print("STOP LAW FIRED:", reason, flush=True)
             break
 
