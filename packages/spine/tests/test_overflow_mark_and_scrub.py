@@ -616,6 +616,73 @@ class OverflowMarkAndScrubTest(unittest.TestCase):
         self.assertIsNone(damper.overflow_age_seconds(self.app, tenant_id=T))
         self.assertEqual(worker.drain_tick(self.app, tenant_id=T)["swept"], 0)
 
+    # ── round two (#510): the guards and readers each get their witness ──
+    def _quarantine_page(self):
+        r = self.client.get("/api/console/quarantine")
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+    def test_a_row_one_worker_failed_and_another_landed_is_not_dead_lettered(
+            self):
+        """THE DEAD-LETTER RACE, held by construction (the checker's c4,
+        F2). Worker A's transfer fails for a reason that is not the
+        world's (a version-skewed worker that cannot read this payload
+        shape); its row transaction rolls back and so RELEASES the claim;
+        worker B lands the row; only then does A's dead-letter transaction
+        run. A must find the row already done (the finish's once-guard,
+        `AND drained_at IS NULL`) and so file nothing (W2 files the dead
+        letter only when its own transaction finished the row). Otherwise
+        her landed report is also copied whole into the quarantine, shown
+        to the operator as undrainable, and re-admittable as a second
+        report."""
+        tag = uuid.uuid4().hex[:10]
+        words = f"The fictional {tag} north door is propped open."
+        contact = f"kit.{tag}@example.edu"
+        self._sign_in()
+        self._fill_the_window(tag)
+        oid = self._queue_one(words, contact)
+        self._roll_the_window()
+        a, b = self._app_conn(T), self._app_conn(T)
+        self.addCleanup(a.close)
+        self.addCleanup(b.close)
+        real_report = damper.intake_report
+        real_finish = damper._finish_queued_row
+        b_took = []
+
+        def a_cannot_read_it(conn, **kw):
+            if conn is a:
+                raise KeyError("forced: worker A cannot read this payload")
+            return real_report(conn, **kw)
+
+        def b_lands_it_first(cur, **kw):
+            # A reaches the finish only in its dead-letter transaction
+            # (its transfer raised before W1): B drains right then.
+            if cur.connection is a and not b_took:
+                b_took.append(damper.drain_overflow(
+                    b, tenant_id=T, source_channel="member_web"))
+            return real_finish(cur, **kw)
+
+        with mock.patch.object(damper, "intake_report", a_cannot_read_it), \
+                mock.patch.object(damper, "_finish_queued_row",
+                                  b_lands_it_first):
+            a_took = damper.drain_overflow(a, tenant_id=T,
+                                           source_channel="member_web")
+        self.assertEqual(a_took, [])
+        self.assertEqual([len(took) for took in b_took], [1],
+                         "fixture: B did not land the row A released")
+        self.assertEqual(self._reports_saying(words), 1)
+        self.assertEqual(self._dead_letters(), [],
+                         "a landed report was also dead-lettered, whole")
+        self.assertEqual(self._quarantine_page()["quarantined"], [],
+                         "the operator is shown a landed report as "
+                         "undrainable")
+        self.assertEqual(len(self._cards_saying(self._operator_queue(),
+                                                words)), 1)
+        row = self._row(oid)
+        self.assertIsNotNone(row["drained_at"])
+        self.assertEqual(row["payload"], {"source_channel": "member_web"})
+
+
 
 if __name__ == "__main__":
     unittest.main()
