@@ -903,6 +903,27 @@ class ProbeEnrollment(Tmp):
         other = commit(self.dir, "add the same probe name from an older tip")
         self.decide_probe_change(first, other, 2)
 
+    def test_a_stacked_addition_keeps_its_ordinary_route_after_the_first_probe_squashes(self):
+        first = commit(self.dir, "first callback", **{
+            self.path: "def probe(query):\n    query(\"SELECT 'first'\")\n",
+        })
+        second = commit(self.dir, "second callback", **{
+            self.new_name: "def probe(query):\n    query(\"SELECT 'second'\")\n",
+        })
+        git(self.dir, "checkout", "-q", "--detach", self.base)
+        git(self.dir, "merge", "--squash", first)
+        landed = commit(self.dir, "squash first callback into main")
+        self.assertNotEqual(landed, first)
+        result_tree = git(self.dir, "merge-tree", "--write-tree", landed, second)
+        self.assertEqual(git(self.dir, "diff", "--name-only", landed, result_tree), self.new_name)
+        self.assertEqual(git(self.dir, "ls-tree", landed, self.path),
+                         git(self.dir, "ls-tree", result_tree, self.path))
+
+        plan = self.decide_probe_change(landed, second, 0)
+        self.assertIn("founder | no", plan.stdout)
+        self.assertIn("suite | YES", plan.stdout)
+        self.assertIn("attack | YES", plan.stdout)
+
     def test_near_match_is_outside_the_standalone_probe_namespace(self):
         put(self.dir, "db/nested/apply_probe_example.py", "a fictional nested helper\n")
         first = commit(self.dir, "add nested helper")
