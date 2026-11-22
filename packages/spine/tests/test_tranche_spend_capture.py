@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 import unittest
+from datetime import datetime
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
@@ -93,6 +94,14 @@ class TrancheSpendCapture(unittest.TestCase):
                     "WHERE r.tenant_id = %s AND r.content_text = %s ORDER BY a.step",
                     (db_util.TENANT, cases[1]["report"]),
                 ).fetchall()
+                conclusions = conn.execute(
+                    "SELECT e.created_at FROM spine.event_staging e "
+                    "JOIN spine.reports r USING (tenant_id, card_id) "
+                    "WHERE r.tenant_id = %s AND r.content_text = %s "
+                    "AND e.literal = 'understand.pipeline_completed'",
+                    (db_util.TENANT, cases[1]["report"]),
+                ).fetchall()
+            self.assertEqual(conclusions, [(datetime.fromisoformat(zero["completed_at"]),)])
             self.assertEqual([row for row in stored if row[1:] == (0, 0)],
                              [(c["step"], 0, 0) for c in zero["calls"]])
             self.assertEqual(len(stored), 8)

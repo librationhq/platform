@@ -23,7 +23,7 @@ def _cost(tokens_in: int, tokens_out: int, rate_in: Decimal, rate_out: Decimal) 
     return (tokens_in * rate_in + tokens_out * rate_out) / 1_000_000
 
 
-def capture_report(conn, *, tenant_id, card_id, started_at, completed_at, completed: bool) -> dict:
+def capture_report(conn, *, tenant_id, card_id, started_at, completed: bool) -> dict:
     """Price measured calls sealed by this pass on its fresh fictional card."""
     if not completed:
         return {"status": "pending", "reason": "no_completed_pass"}
@@ -39,8 +39,11 @@ def capture_report(conn, *, tenant_id, card_id, started_at, completed_at, comple
                 "a.tokens_in, a.tokens_out, a.tokens_estimated, a.created_at, "
                 "p.usd_per_mtok_in, p.usd_per_mtok_out, p.ratified_at, p.source, "
                 "a.output->>'cause' = 'not_dispatched' "
-                "AND a.output->>'failure_kind' = %s AS structural_skip "
+                "AND a.output->>'failure_kind' = %s AS structural_skip, "
+                "e.created_at, CASE WHEN NOT (e.payload ? 'build_failed') "
+                "THEN e.payload->'gated_at_u1' END "
                 "FROM spine.ai_runs a JOIN spine.tenants t USING (tenant_id) "
+                "JOIN spine.event_staging e USING (tenant_id, card_id) "
                 "LEFT JOIN LATERAL ("
                 "  SELECT usd_per_mtok_in, usd_per_mtok_out, ratified_at, source "
                 "  FROM spine.ai_model_prices WHERE authority = 'FOUNDER_RATIFIED' "
@@ -48,6 +51,7 @@ def capture_report(conn, *, tenant_id, card_id, started_at, completed_at, comple
                 "  AND ratified_at <= (a.created_at AT TIME ZONE 'UTC')::date "
                 "  ORDER BY ratified_at DESC, price_id DESC LIMIT 1"
                 ") p ON true WHERE t.synthetic AND a.tenant_id = %s AND a.card_id = %s "
+                "AND e.literal IN ('understand.pipeline_completed', 'understand.pipeline_degraded') "
                 "AND (SELECT count(*) FROM spine.reports r "
                 "WHERE r.tenant_id = a.tenant_id AND r.card_id = a.card_id) = 1 "
                 "ORDER BY a.step",
@@ -57,13 +61,17 @@ def capture_report(conn, *, tenant_id, card_id, started_at, completed_at, comple
     except psycopg.Error:
         return {"status": "pending", "reason": "usage_read_unavailable"}
 
-    # A normal auto-routed walk need not return its claims. Its durable rows
-    # establish the complete set, including genuine undispatched steps.
-    if [row[0] for row in rows] != sorted(STEPS):
+    # Each conclusion joins once to every step on this fresh card. Missing or
+    # repeated conclusions, and any missing or repeated step, cannot qualify.
+    if not rows:
+        return {"status": "pending", "reason": "incomplete_or_ambiguous_attribution"}
+    completed_at, gated_at_u1 = rows[0][-2:]
+    expected_steps = ["u1"] if gated_at_u1 is True else sorted(STEPS)
+    if type(gated_at_u1) is not bool or [row[0] for row in rows] != expected_steps:
         return {"status": "pending", "reason": "incomplete_or_ambiguous_attribution"}
     calls = []
     for (step, provider, requested, served, ins, outs, estimated, at,
-         rate_in, rate_out, price_date, price_source, skipped) in rows:
+         rate_in, rate_out, price_date, price_source, skipped, _, _) in rows:
         if not started_at <= at <= completed_at:
             return {"status": "pending", "reason": "outside_pass_interval"}
         if skipped and ins is None and outs is None and served is None and not estimated:

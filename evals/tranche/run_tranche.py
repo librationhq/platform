@@ -528,7 +528,6 @@ def main() -> int:
                "adversarial": case.get("adversarial", False),
                "report_spend_evidence": capture_report(
                    conn, tenant_id=tenant, card_id=card_id, started_at=now,
-                   completed_at=datetime.now(timezone.utc),
                    completed=walked.get("route") in ("continue", "triage_review")),
                "language": case.get("language", "en"),
                "passed": not disagreements, "disagreements": disagreements,
