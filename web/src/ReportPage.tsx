@@ -52,9 +52,12 @@ export function ReportPage() {
   )
   const [result, setResult] = useState<Result | null>(null)
   const [why, setWhy] = useState('')
-  const [contest, setContest] = useState<Contest | 'sending' | 'failed' | null>(
+  const [contestState, setContest] = useState<Contest | 'sending' | 'failed' | null>(
     null,
   )
+  // Only the displayed receipt may show its appeal or open emergency guidance.
+  const contest = state === 'done' ? contestState : null
+  const contestAttempt = useRef<{ receipt: string } | null>(null)
   const statusRef = useRef<HTMLDivElement>(null)
   const [completion, setCompletion] = useState(0)
   const responseLatch = useRef(false)
@@ -133,6 +136,11 @@ export function ReportPage() {
         responseLatch.current = true
         setResponseElevated(true)
       }
+      if (received.receipt !== result?.receipt) {
+        contestAttempt.current = null
+        setContest(null)
+        setWhy('')
+      }
       setResult(received)
       setState('done')
       setCompletion((value) => value + 1)
@@ -152,22 +160,29 @@ export function ReportPage() {
   // named body).
   async function contestIt(e: React.FormEvent) {
     e.preventDefault()
+    if (!live.current || contestAttempt.current) return
     if (!result?.receipt) return
     setContest('sending')
+    const attempt = { receipt: result.receipt }
+    contestAttempt.current = attempt
+    const current = () => live.current && contestAttempt.current === attempt
     try {
       const r = await fetch('/api/reports', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           content_text: why,
-          appeal: { receipt: result.receipt },
+          appeal: { receipt: attempt.receipt },
         }),
       })
       if (!r.ok) throw new Error(r.statusText)
       const reply = await r.json()
+      if (!current()) return
       setContest({ words: reply.words ?? null, mark: reply.mark ?? null,
                    emergency_redirect: reply.emergency_redirect === true })
     } catch {
+      if (!current()) return
+      contestAttempt.current = null
       setContest('failed')
     }
   }
