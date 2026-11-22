@@ -2,6 +2,8 @@
 import re
 from datetime import datetime, timezone
 
+from packages.spine.understand.prompts import render_report
+
 FIELD = "source_and_timestamp"
 DECLARATION = "tranche_u7_received_at"
 # Capture a whole ISO-like date token, including a malformed or missing zone.
@@ -50,6 +52,12 @@ def observe(case, fields, headers, channels):
     if (received is None or declared is None or channel != case.get("channel")
             or received != declared or channel not in channels):
         return {"status": "unavailable", "reason": "seated header differs from the declared fixture"}
+    if isinstance(timestamp, datetime):
+        # PostgreSQL returns times in the session zone. Compare the header
+        # the prompt builder shows with the actual UTC instant at its precision.
+        rendered = render_report(received=timestamp, channel=channel, verification="", words="")
+        if f"  received: {received:%Y-%m-%dT%H:%M:%SZ}" not in rendered.splitlines():
+            return {"status": "unavailable", "reason": "the rendered and stored report instants disagree"}
     if not isinstance(fields, dict) or fields.get("abstained") is True or FIELD not in fields:
         return {"status": "unavailable", "reason": "the claimed U7 source field was not observed"}
     # render_report publishes UTC to the second in the prompt given to U7.

@@ -102,6 +102,16 @@ class OrdinaryU7Source(TestCase):
                 self.assertEqual(report["u7_source"], {"correct": 0, "wrong": 0, "n": 0, "unavailable": 1})
                 self.assertEqual(report["strata"][self.case["classes"][0]]["n"], 0)
 
+    def test_cli_marks_disagreement_between_the_rendered_and_stored_header_unavailable(self):
+        # render_report labels the database session's wall time Z. A non-UTC
+        # session can therefore present an instant different from its stored report.
+        local = datetime.fromisoformat("2026-08-14T07:44:00+05:30")
+        claim = {**self.fields, "source_and_timestamp": "member_web 2026-08-14T07:44:00Z"}
+        report, _, _ = self.cli(headers=[("fictional-report", "member_web", local)], seals=[],
+                                walked={"route": "continue", "claims": {"u7": claim}})
+        self.assertIsNone(report["results"][0]["passed"])
+        self.assertEqual(report["u7_source"]["n"], 0)
+
     def test_cli_accepts_a_correct_equivalent_instant_from_the_in_process_claim(self):
         claim = {**self.fields, "source_and_timestamp": "member_web 2026-08-13T22:14:00-04:00"}
         report, _, _ = self.cli(headers=self.header, seals=[],
