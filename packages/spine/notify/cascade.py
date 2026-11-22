@@ -46,7 +46,7 @@ one notice: for each channel, now, later, or not at all — and why.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, time, timedelta
+from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 #: The founder's ruled channel order (the channel pivot): SMS first, email
@@ -165,13 +165,16 @@ def plan_channels(*, urgency: str | None, safety_adjacent: bool,
         return [ChannelPlan(c, reason=NO_CLOCK, refused=True)
                 for c in ordered]
 
-    start_at: datetime | None = None
+    # Quiet hours follow the campus clock. The cascade delay is elapsed time,
+    # so add it and compare deadlines on the UTC timeline across clock changes.
+    now_utc = now.astimezone(timezone.utc)
+    base_utc = now_utc
     reason = unplaced_reason
     if held_class:
         local = now.astimezone(ZoneInfo(tenant_timezone))
         if _in_quiet_hours(local, quiet_hours):
             release_local = _next_window_end(local, quiet_hours)
-            start_at = release_local.astimezone(now.tzinfo)
+            base_utc = release_local.astimezone(timezone.utc)
             reason = (f"held for quiet hours "
                       f"({quiet_hours['start']}–{quiet_hours['end']} "
                       f"{tenant_timezone}) — released "
@@ -192,9 +195,8 @@ def plan_channels(*, urgency: str | None, safety_adjacent: bool,
         parallel = harm_correction or safety_adjacent \
             or urgency in PARALLEL
         offset = 0 if parallel else cascade_window_minutes * i
-        base = start_at if start_at is not None else now
-        at = base + timedelta(minutes=offset)
-        deferred = None if at <= now else at
+        at = base_utc + timedelta(minutes=offset)
+        deferred = at.astimezone(now.tzinfo) if at > now_utc else None
         # **THE PLAN'S REASON IS THE DECISION'S** — why this leg fires
         # when it does (an exemption, a hold, a stagger) — and the seal
         # records it per channel. The ROW's detail is the WAIT's alone;
