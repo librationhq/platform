@@ -216,7 +216,7 @@ def fetch(start, end):
             commits[s] = {"jobs": suites, "suites": c["checkSuites"]["totalCount"],
                           "statuses": [(x["context"], x["state"], x["description"], (x["creator"] or {}).get("__typename"),
                                         (x["creator"] or {}).get("login")) for x in ((c["status"] or {}).get("contexts") or [])]}
-    return {"repo": REPO, "read_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    return {"repo": REPO, "read_at": instant_text((datetime.datetime.now(datetime.timezone.utc), "")),
             "runs_from": str(lo), "runs_through": end.date().isoformat(), "runs_incomplete": incomplete,
             "prs": prs, "runs": runs, "commits": commits, "calls": CALLS}
 
