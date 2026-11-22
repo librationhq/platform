@@ -201,7 +201,7 @@ class AppealHitRecordAttack(unittest.TestCase):
         same-receipt repeat there); this change keeps that for a recorded
         true hit (`_same_words`) and does not touch the collapse's return
         in `open_appeal`.
-        EXPECTED_FAILURE: a hit that collapses into an open appeal still takes the card's overlay_engage compare-and-swap where the card can hold, or does not collapse into an appeal whose own act did not engage it.
+        EXPECTED_FAILURE: #669, a hit that collapses into an open appeal still takes the card's overlay_engage compare-and-swap where the card can hold, or does not collapse into an appeal whose own act did not engage it.
         EXPECTED_FAILURE_PATH: packages/spine/appeal.py
         """
         report, tag = self._report()
