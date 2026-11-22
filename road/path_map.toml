@@ -85,8 +85,7 @@ rules = [
   { glob = "packages/spine/tests/test_console_lexicon.py", class = "WALL-WORDS" },
 
   # FLOOR-TEST: the floors' own probes: four test modules and the schema's harness, which holds the schema's
-  # refusal probes. Any change needs the suite, attack and the founder. (Owed: the harness is split, so that a
-  # new migration's probes go to a new file and only a change of an existing probe file needs him.)
+  # refusal probes. Any change needs the suite, attack and the founder.
   { glob = "db/apply_harness.py", class = "FLOOR-TEST" },
   { glob = "packages/spine/tests/test_appeal_permanence.py", class = "FLOOR-TEST" },
   { glob = "packages/spine/tests/test_fictional_register.py", class = "FLOOR-TEST" },
@@ -171,6 +170,9 @@ rules = [
   { glob = "packages/*/tests/**/test_*.py", class = "TEST" },
   { glob = "packages/*/tests/**", class = "PRODUCT" },
   { glob = "web/src/**/*.test.*", class = "TEST" },
+  # A new standalone migration probe receives independent review on a branch based on current main.
+  # Before an existing probe changes, its exact FLOOR-TEST entry and generated ownership must be in place.
+  { glob = "db/apply_probe_*.py", class = "TEST" },
 
   # PRODUCT: product code, migrations, the web app, the image, manifests and lock files.
   # The architecture and its decisions, at the root, change like product code: the suite and attack.
