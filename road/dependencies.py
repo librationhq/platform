@@ -155,6 +155,19 @@ def _npm_snapshot(tree, sandbox):
     user.touch()
     global_config.touch()
     env = {"PATH": os.environ.get("PATH", os.defpath), "HOME": str(sandbox)}
+    # Preserve the host's ordinary public-network route without supplying credentials
+    # or private package-manager configuration to the npm child.
+    for name in ("http_proxy", "https_proxy", "all_proxy", "no_proxy"):
+        for key in (name, name.upper()):
+            if key not in os.environ:
+                continue
+            value = os.environ[key]
+            if name != "no_proxy":
+                route = urlsplit(value)
+                if (route.scheme not in ("http", "https") or not route.hostname or route.username is not None
+                        or route.password is not None or route.query or route.fragment or route.path not in ("", "/")):
+                    continue
+            env[key] = value
     result = subprocess.run(
         ["npm", "audit", "--json", "--package-lock-only", "--ignore-scripts", "--audit-level=info",
          "--registry=https://registry.npmjs.org", "--include=dev", "--include=optional", "--include=peer",

@@ -887,7 +887,9 @@ class DependencyLocks(Tmp):
             self.assertIn("--ignore-scripts", command)
             self.assertIn("--package-lock-only", command)
             self.assertIn("--registry=https://registry.npmjs.org", command)
-            self.assertEqual(set(kwargs["env"]), {"HOME", "PATH"})
+            env = kwargs["env"]
+            self.assertEqual(env["HTTPS_PROXY"], "http://127.0.0.1:9")
+            self.assertFalse({"LBR_FICTIONAL_PARENT_SETTING", "http_proxy"} & env.keys())
             self.assertEqual(kwargs["env"]["HOME"], str(kwargs["cwd"]))
             sandbox = Path(kwargs["cwd"])
             self.assertNotEqual(sandbox, Path(self.dir) / "web")
@@ -900,7 +902,10 @@ class DependencyLocks(Tmp):
                       "vulnerabilities": vuln}
             return subprocess.CompletedProcess(command, int(bad), json.dumps(report).encode(), b"")
 
-        with (patch.object(self.dependencies, "urlopen", side_effect=pypi),
+        with (patch.dict(os.environ, {"HTTPS_PROXY": "http://127.0.0.1:9",
+                                      "http_proxy": "http://fictional@example.edu",
+                                      "LBR_FICTIONAL_PARENT_SETTING": "discard"}),
+              patch.object(self.dependencies, "urlopen", side_effect=pypi),
               patch.object(self.dependencies.subprocess, "run", side_effect=audit)):
             original = self.advisory_fixture("2.0.0")
             verdict, report = self.dependencies.watch(self.dir)
