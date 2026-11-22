@@ -1510,9 +1510,14 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # `restore_reach_tasks_reason_check` (last restated by 0130, four words)
     # restated whole with `dispatch_expired` as a fifth last-inch reason.
     # Both are widenings by one word and nothing else; both are declared in
-    # KNOWN_WIDENINGS below. The reason CHECK still refuses an unruled word:
-    # db/apply_harness.py's probe named="restore_reach_tasks_reason_check"
-    # re-witnesses that refusal on the widened CHECK. The operator sentence
+    # KNOWN_WIDENINGS below. Re-witnessed by db/apply_harness.py's
+    # "expired dispatch's re-witness (issue #483)", four probes after every
+    # migration has applied: a state outside the list (`dispatch_lapsed`) is
+    # refused named="notices_state_check"; an unruled reason
+    # (`dispatch_lapsed`) is refused named="restore_reach_tasks_reason_check";
+    # and `dispatch_expired` is admitted on each (the notice in a rolled-back
+    # transaction with every deferred constraint run, the task as 0130's
+    # probe admits its own word). The operator sentence
     # for the fifth reason is the one issue #483 approves verbatim.
     # Provisional number: re-key together with the migration at landing.
     "0141": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
