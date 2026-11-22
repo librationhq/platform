@@ -101,6 +101,17 @@ def twin_forms(glob):
     return {k: v for k, v in forms.items() if v != glob}
 
 
+def owned(folder, paths):
+    """The paths the code-owner file owns, by git's own matcher (GitHub reads the file as gitignore patterns)."""
+    os.makedirs(folder, exist_ok=True)
+    git(folder, "init", "-q")
+    with open(os.path.join(folder, ".git", "info", "exclude"), "w", encoding="utf-8") as fh:
+        fh.writelines(line.split()[0] + "\n" for line in codeowners.render(tier.load_map()).splitlines() if not line.startswith("#"))
+    done = subprocess.run(["git", "-C", folder, "check-ignore", "--no-index", "--stdin", "-z"],
+                          input=b"\0".join(os.fsencode(p) for p in paths), capture_output=True)
+    return {os.fsdecode(p) for p in done.stdout.split(b"\0") if p}
+
+
 class Tmp(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -955,7 +966,7 @@ class Fast(Tmp):
         its name, when the wall is the founder's own)."""
         base = self.repo()
         m = tier.load_map()
-        tried = 0
+        tried, exacts = 0, []
         for r in codeowners.wall_rules(m):
             want = tier.NEEDS[tier.classify(fill(r["glob"]), m)[0]]
             for form, glob in twin_forms(r["glob"]).items():
@@ -968,9 +979,13 @@ class Fast(Tmp):
                         self.assertEqual(verdict, "FAIL", f"{ascii(path)}: {words}")
                         if r["class"] == "WALL-FOUNDER":
                             self.assertNotIn(scan.shown(path), words)
-            exact = fill(r["glob"]) + "/notes.md"  # a folder in the wall file's own spelling: the tier weighs it
+            exact = fill(r["glob"]) + "/notes.md"  # a folder in the wall file's own spelling: the tier weighs it,
             self.assertEqual([f for f in want if not tier.compute([("A", exact)], m)["needs"][f]], [], exact)
+            exacts.append(exact)  # and the founder it names is asked by the code-owner file, or the scan refuses
         self.assertGreater(tried, 500)
+        mine = owned(os.path.join(self.dir, "owners"), exacts)
+        for exact in exacts:
+            self.assertTrue(exact in mine or fast.check_scan(self.dir, (base, [("A", exact)], []))[0] == "FAIL", exact)
 
     # The folders that hold a wall (or a floor), written here a second time on purpose: a file, a link or a
     # submodule in such a folder's place replaces the whole folder where a file system folds names (F2).
@@ -982,15 +997,18 @@ class Fast(Tmp):
     def test_a_file_named_like_a_folder_that_holds_a_wall_is_weighed_as_that_wall_and_its_twin_refused(self):
         base = self.repo()
         m = tier.load_map()
+        mine = owned(os.path.join(self.dir, "owners"), self.WALL_FOLDERS)
         for folder in self.WALL_FOLDERS:
             for path in (folder, folder.swapcase(), folder.upper() + ".", folder.title()):
                 with self.subTest(path=path):
-                    answer = tier.compute([("A", path)], m)  # web/src holds a floor and no wall: its own name asks
-                    want = ("suite", "attack") if path == "web/src" else ("founder",)  # no founder, its twin does
+                    answer = tier.compute([("A", path)], m)  # web/src holds a floor and no wall: no founder
+                    want = ("suite", "attack") if folder == "web/src" else ("founder",)
                     self.assertEqual([f for f in want if not answer["needs"][f]], [], f"{path}: {answer['line']}")
-                    if path != folder:  # a twin is refused by the scan. The exact name is weighed only: in a tree it
-                        # can stand in the folder's place only by a change that deletes the folder's files.
-                        self.assertEqual(fast.check_scan(self.dir, (base, [("A", path)], []))[0], "FAIL", path)
+                    refused = fast.check_scan(self.dir, (base, [("A", path)], []))[0] == "FAIL"
+                    if path != folder:  # a twin is refused by the scan
+                        self.assertTrue(refused, path)
+                    elif answer["needs"]["founder"]:  # the founder the tier names: the code-owner file asks him, or
+                        self.assertTrue(path in mine or refused, path)  # the scan refuses (a folder's pattern sees no file)
 
     def test_the_tree_after_a_change_never_holds_two_names_that_are_one(self):
         """F8, F9: any tracked path, not only a wall. A prose twin of a product file would put words nobody

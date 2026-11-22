@@ -230,6 +230,7 @@ class OnePath(unittest.TestCase):
         # Unicode form a file system may fold; it carries its own class's needs too
         ("claude.md/notes.md", F, "WALL-LAW"),
         ("CLAUDE.md/notes.md", F, "WALL-LAW"),
+        (T + "test_appeals.py.", SA, "FLOOR"),      # a floor's place: off trust's ladder, though PRODUCT asks as much
         ("docs/Agents.md/x.ts", SAF, "WALL-LAW"),   # its own class (UNKNOWN) asks the suite and the attack
         ("review.md/a.md", SAF, "WALL-CHECKS"),
         ("product_rulings.md/a.md", SF, "WALL-WORDS"),
@@ -240,7 +241,7 @@ class OnePath(unittest.TestCase):
         ("x/.Claude", SAF, "WALL-CHECKS"),
         ("DB", SAF, "FLOOR-TEST"),
         ("Session", SAF, "WALL-LAW"),                # its own class (UNKNOWN) asks the suite and the attack
-        ("Docs/notes.md", SAF, "WALL-CHECKS"),      # a folder twin of a folder that holds a wall
+        ("Docs/notes.md", NONE, "PROSE"),            # its files join docs/ and stand in no wall: the SCAN refuses the twin
         ("\u017fheets/a.md", F, "WALL-FOUNDER"),     # the long s: this machine reads it as sheets
         ("GOAL.md.", SAF, "WALL-LAW"),               # a trailing dot: Windows reads it as GOAL.md
         ("CLAU\u200cDE.md", F, "WALL-LAW"),          # a zero-width character: some file systems ignore it
