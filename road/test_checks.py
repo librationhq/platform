@@ -1169,6 +1169,48 @@ class Fast(Tmp):
                 verdict, words = fast.check_scan(origin, found, history=origin)
                 self.assertTrue(answer["needs"]["founder"] or verdict == "FAIL", f"{answer['line']}; and the scan: {words}")
 
+    def test_letters_newer_than_the_folds_own_tables_are_one_name_to_the_scan_as_they_are_to_this_machine(self):
+        """Found in the attack on #732, round one (BLOCKING). Measured on the agents' Mac over every code point the
+        road's Python assigns, and those it leaves unassigned in the first two planes (one name created, the kernel
+        asked which stored name another opens): its file system reads each of these 28 pairs as one name. They are
+        letters newer than Python 3.14's tables (Unicode 16 leaves them unassigned), so `tier.fold` keeps every pair
+        apart and the two-names rule misses them: a file in the place of a folder that holds a wall needs only the
+        fast checks and the scan is clean, and two such names in one change pass as two."""
+        pairs = [("\ua7ce", "\ua7cf"), ("\ua7d2", "\ua7d3"), ("\ua7d4", "\ua7d5")] + [
+            (chr(0x16EA0 + i), chr(0x16EBB + i)) for i in range(25)]
+        for big, small in pairs:  # what this machine reads as one, the fold reads as one
+            with self.subTest(pair=ascii((big, small))):
+                self.assertEqual(tier.fold(f"docs/{big}.md"), tier.fold(f"docs/{small}.md"))
+        probe = os.path.join(self.dir, "probe")
+        put(probe, "\U00016EA0", "")
+        folds = os.path.exists(os.path.join(probe, "\U00016EBB"))  # does the file system here read the pair as one?
+        origin = os.path.join(self.dir, "origin")
+        put(origin, "CLAUDE.md", "the entry file\n"); put(origin, "AGENTS.md", "the entry file\n")
+        put(origin, "design/\U00016EA0/CLAUDE.md", "a nested entry file\n")  # a folder that holds a wall
+        git(origin, "init", "-q", "-b", "main"); git(origin, "add", "-A"); git(origin, "commit", "-qm", "base")
+        base = git(origin, "rev-parse", "HEAD")
+        twin = "design/\U00016EBB"  # a document, named with the small letter: a file where that folder is
+        blob = subprocess.run(["git", "-C", origin, "hash-object", "-w", "--stdin"], input="words nobody reviewed\n",
+                              capture_output=True, text=True, check=True, env=own_env()).stdout.strip()
+        index = dict(own_env(), GIT_INDEX_FILE=os.path.join(self.dir, "index"))
+        for args in (["read-tree", base], ["update-index", "--add", "--cacheinfo", f"100644,{blob},{twin}"]):
+            subprocess.run(["git", "-C", origin, "-c", "core.ignorecase=false", *args], check=True, env=index)
+        tree = subprocess.run(["git", "-C", origin, "write-tree"], capture_output=True, text=True, check=True, env=index).stdout.strip()
+        git(origin, "update-ref", "refs/heads/main", git(origin, "commit-tree", tree, "-p", base, "-m", "one new document"))
+        found = fast.change(origin, base, history=origin)
+        self.assertEqual(found[1], [("A", twin)])  # the change is that one document
+        clone = os.path.join(self.dir, "clone")
+        subprocess.run(["git", "clone", "-q", "file://" + origin, clone], capture_output=True, env=own_env())
+        nested = os.path.join(clone, "design", "\U00016EA0", "CLAUDE.md")
+        self.assertEqual(os.path.exists(nested), not folds)  # what git does here; no cure changes it
+        with self.subTest(change="a file where a folder that holds a wall is"):
+            answer = tier.compute(found[1], tier.load_map())
+            verdict, words = fast.check_scan(origin, found, history=origin)
+            self.assertTrue(answer["needs"]["founder"] or verdict == "FAIL", f"{answer['line']}; and the scan: {words}")
+        with self.subTest(change="two documents in one change that are one name here"):
+            two = [("A", "docs/\ua7ce.md"), ("A", "docs/\ua7cf.md")]
+            self.assertEqual(fast.check_scan(origin, (base, two, []), history=origin)[0], "FAIL")
+
     def test_a_folder_name_does_not_switch_the_key_shape_scan_off(self):
         """Only a path the MAP classes WALL-FOUNDER is left unopened. A folder that merely carries one of his
         folders' names is nobody's wall (not the map's, the code-owner file's or the sparse list's): it is checked
