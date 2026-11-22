@@ -1,22 +1,15 @@
 #!/usr/bin/env python3
 """statespec_shards.py — the state-spec suite, run as N sharded processes.
 
-**THE NEAREST CLAUSE IS E8.8, AND WHAT FOLLOWS IS A READING OF IT, NOT A
-QUOTE.** E8.8 is the multi-agent doctrine; the words that touch this runner
-are "exactly one process builds and tests at a time", written about how many
-AGENTS may build and test concurrently — not about how many processes one
-test suite may use inside one build. This runner READS that intent, applied
-to a suite, as DATABASE ISOLATION PER PROCESS: no test may ever see another
-test's rows, so each module builds a PRISTINE database in `setUpClass` and
-owns it alone. Giving each worker process its OWN container and its OWN port
-preserves that reading exactly — there is still precisely ONE process per
-database. What changed is how many (process, database) pairs are alive at
-once, which is a throughput fact the clause never spoke to. If a future
-change ever puts two processes on one database, THAT breaks the reading;
-this does not. **It is written as a reading so it can be overruled:** if
-E8.8's "one process" is meant literally and globally, the cure is the
-founder stopping this runner, not this runner re-reading the law until it
-agrees.
+Each worker process owns a separate container and port. A database test
+class gets a fresh database, so the result does not depend on which tests
+ran before it. The original implementation read the former E8.8's
+"exactly one process builds and tests at a time" as database isolation per
+worker rather than as a limit on the number of workers in a suite.
+
+Under current 3_Engineering.md, section 3, the heavy suite runs in CI.
+Section 2, wall 10, limits cleanup to this runner's own processes and
+resources.
 
 WHY IT EXISTS (the founder's ruled lever 2, 2026-08-11): the suite's ~19
 minutes is not its assertions. 56 of its modules stand up a PRISTINE
@@ -81,8 +74,7 @@ parent). That path still orphans children after this change; what limits the
 damage is that container names are STABLE, so the next run's `start_db()`
 (`docker rm -f CONTAINER`) and this runner's own sweep reclaim them by name.
 Curing the SIGKILL path means teaching `run_evals` to TERM before it KILLs,
-and that file is canon-embedded — a change to make in the canon's block,
-under review, not here.
+and that file is a check path under 3_Engineering.md, sections 2 and 3.
 
 Knobs:
   SPINE_SHARDS      worker count (default: min(6, cpus - 2), at least 1;
