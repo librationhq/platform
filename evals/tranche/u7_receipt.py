@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 _CHANNEL_LABELS = {"channel", "source_channel", "source"}
 _CLOCK_LABELS = {"received", "at"}
 _LABELS = _CHANNEL_LABELS | _CLOCK_LABELS
-_OFFSET = r"[+−-](?:[01]\d|2[0-3])(?::?[0-5]\d)?"
+_OFFSET = r"[+−-]\d{2}(?::?\d{2})?"
 _ZONE = rf"(?:UTC(?:\s*{_OFFSET})?|Z|{_OFFSET})"
 _DATE = r"(?:\d{4}-\d{2}-\d{2}|\d{8})"
 _CLOCK = r"(?:\d{2}(?::\d{2}){1,2}|\d{2}(?:\d{2}){0,2})"
@@ -18,11 +18,12 @@ _CLOCK_LABEL = re.compile(r"(?:received|at)\b[\s:=]*", re.I)
 _QUOTED = r"""(?:"[^"]*"|'[^']*')"""
 # Quoted values and complete timestamps are single tokens, including their
 # decimal commas. A closing quote can only close the value that opened it.
+_NAME = r"[a-z_][a-z_0-9]*"
 _TOKEN = re.compile(
-    rf"(?P<space>\s+)|(?P<quoted>{_QUOTED})|(?P<unclosed>['\"].*)|"
+    rf"(?P<space>\s+)|(?P<key>(?:{_NAME}|{_QUOTED})\s*[:=])|(?P<quoted>{_QUOTED})|(?P<unclosed>['\"].*)|"
     rf"(?P<instant>{_INSTANT.pattern})(?=$|[\s,/\(])|"
     rf"(?P<annotation>\(\s*{_ZONE}\s*\)|{_ZONE})(?=$|[\s,/\(])|"
-    r"""(?P<word>[a-z_][a-z_0-9]*)(?=$|[\s,:=/'"])|(?P<assign>[:=])|(?P<separator>[,/])|(?P<other>[^\s,/]+)""", re.I)
+    rf"""(?P<word>{_NAME})(?=$|[\s,:=/'"])|(?P<assign>[:=])|(?P<separator>[,/])|(?P<other>[^\s,/]+)""", re.I)
 _JSON = json.JSONDecoder(object_pairs_hook=list)  # preserves duplicate keys
 
 
@@ -43,8 +44,13 @@ def _tokens(text):
             pos = end
         else:
             match = _TOKEN.match(text, pos)
-            if match.lastgroup != "space":
-                tokens.append((match.lastgroup, match[0]))
+            kind, raw = match.lastgroup, match[0]
+            if kind == "key":
+                raw = _unquote(raw[:-1]).lower()
+            elif kind == "quoted" and re.fullmatch(_NAME, _unquote(raw), re.I):
+                kind, raw = "word", _unquote(raw)
+            if kind != "space":
+                tokens.append((kind, raw))
             pos = match.end()
     return tokens
 
@@ -59,7 +65,10 @@ def _offset(zone):
     if text in ("", "Z"):
         return timedelta()
     digits = text[1:].replace(":", "")
-    value = timedelta(hours=int(digits[:2]), minutes=int(digits[2:] or 0))
+    hours, minutes = int(digits[:2]), int(digits[2:] or 0)
+    if hours > 23 or minutes > 59:
+        return None
+    value = timedelta(hours=hours, minutes=minutes)
     return value if text[0] == "+" else -value
 
 
@@ -94,7 +103,9 @@ def _clock(text):
         text = text[:extra.start()]
     offsets = {_offset(match["zone"])} if match["zone"] else annotations
     try:
-        return {_utc(match, offset) for offset in offsets}, len(offsets | annotations) != 1
+        zones = offsets | annotations
+        instants = {_utc(match, offset) for offset in offsets if offset is not None}
+        return instants, None in zones or len(zones) != 1
     except (ValueError, OverflowError):
         return set(), True
 
@@ -132,12 +143,14 @@ class _Receipt:
             i += 1
             if kind == "separator":
                 continue
-            label = raw.lower() if kind == "word" and raw not in self.vocabulary else None
-            if label:
-                if i < len(tokens) and tokens[i][0] == "assign":
-                    i += 1
-                if (i == len(tokens) or tokens[i][0] == "separator"
-                        or (tokens[i][0] == "word" and tokens[i][1].lower() in _LABELS)):
+            label = None
+            if kind == "key":
+                label = raw
+            elif kind == "word" and raw not in self.vocabulary:
+                label = raw.lower()
+            if label is not None:
+                if (i == len(tokens) or tokens[i][0] in ("separator", "key")
+                        or (kind != "key" and tokens[i][0] == "word" and tokens[i][1].lower() in _LABELS)):
                     self.partial = True
                     continue
                 kind, raw = tokens[i]
