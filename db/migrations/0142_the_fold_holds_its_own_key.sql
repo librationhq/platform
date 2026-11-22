@@ -1082,6 +1082,78 @@ CREATE EVENT TRIGGER zz_fold_role_owner_guard ON ddl_command_end
     EXECUTE FUNCTION spine_guard.fold_role_owner_guard();
 ALTER EVENT TRIGGER zz_fold_role_owner_guard ENABLE ALWAYS;
 
+-- #482 D4: the console reader's exact catalog is checked where the reader
+-- is used (packages/spine/runtime_identity.py::attest_console_reader, called
+-- by both console reads before SET LOCAL ROLE) and here, once, at apply: the
+-- reader the app may now assume is posture-clean and reads exactly its three
+-- views. It is not part of any socket's admission, so a later drift refuses
+-- the console's reads and never a member's report.
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_catalog.pg_roles r
+         WHERE r.rolname = 'spine_console_reader'
+           AND (r.rolcanlogin OR NOT r.rolinherit OR r.rolsuper
+                OR r.rolbypassrls OR r.rolcreatedb OR r.rolcreaterole
+                OR r.rolreplication
+                OR EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members m
+                            WHERE m.member = r.oid)
+                OR EXISTS (SELECT 1 FROM pg_catalog.pg_class c
+                             JOIN pg_catalog.pg_namespace n
+                               ON n.oid = c.relnamespace
+                            WHERE n.nspname IN ('spine', 'console', 'graph',
+                                                'intake_meta', 'spine_guard')
+                              AND c.relowner = r.oid)
+                OR EXISTS (SELECT 1 FROM pg_catalog.pg_proc f
+                             JOIN pg_catalog.pg_namespace n
+                               ON n.oid = f.pronamespace
+                            WHERE n.nspname IN ('spine', 'console', 'graph',
+                                                'intake_meta', 'spine_guard')
+                              AND f.proowner = r.oid)
+                OR EXISTS (SELECT 1 FROM pg_catalog.pg_namespace n
+                            WHERE n.nspname IN ('spine', 'console', 'graph',
+                                                'intake_meta', 'spine_guard')
+                              AND (n.nspowner = r.oid
+                                   OR pg_catalog.has_schema_privilege(
+                                          r.oid, n.oid, 'CREATE')))
+                OR pg_catalog.has_parameter_privilege(
+                       r.oid, 'session_replication_role', 'SET')
+                OR pg_catalog.has_parameter_privilege(
+                       r.oid, 'event_triggers', 'SET')))
+       OR (SELECT pg_catalog.array_agg(n.nspname || '.' || c.relname
+                                       ORDER BY n.nspname, c.relname)
+             FROM pg_catalog.pg_class c
+             JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname IN ('spine', 'console', 'graph', 'intake_meta')
+              AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+              AND pg_catalog.has_any_column_privilege(
+                      'spine_console_reader', c.oid, 'SELECT'))
+          IS DISTINCT FROM ARRAY['console.card_evidence',
+                                 'console.intake_backlog', 'console.queue']
+       OR EXISTS (
+           SELECT 1 FROM pg_catalog.pg_class c
+             JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname IN ('spine', 'console', 'graph', 'intake_meta')
+              AND ((c.relkind IN ('r', 'p', 'v', 'm', 'f') AND (
+                       pg_catalog.has_any_column_privilege(
+                           'spine_console_reader', c.oid,
+                           'INSERT,UPDATE,REFERENCES')
+                       OR pg_catalog.has_table_privilege(
+                           'spine_console_reader', c.oid,
+                           'DELETE,TRUNCATE,TRIGGER,MAINTAIN')
+                       OR NOT pg_catalog.has_table_privilege(
+                           'spine_console_reader', c.oid, 'SELECT')
+                          AND pg_catalog.has_any_column_privilege(
+                           'spine_console_reader', c.oid, 'SELECT')))
+                OR (c.relkind = 'S' AND pg_catalog.has_sequence_privilege(
+                       'spine_console_reader', c.oid, 'USAGE,SELECT,UPDATE'))))
+    THEN
+        RAISE EXCEPTION USING ERRCODE = '42501',
+            MESSAGE = 'console reader catalog drift at apply: posture, '
+                      'relations or sequences differ from the three views';
+    END IF;
+END $$;
+
 INSERT INTO spine.schema_migrations (version, file_sha256)
 VALUES ('0142', '(computed by the apply harness at apply time)');
 

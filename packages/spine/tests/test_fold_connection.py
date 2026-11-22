@@ -13,7 +13,9 @@ import psycopg  # noqa: E402
 from psycopg import sql  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
-from packages.spine.runtime_identity import AppConnectionRefused  # noqa: E402
+from packages.spine.console.queue import read_queue  # noqa: E402
+from packages.spine.runtime_identity import (  # noqa: E402
+    AppConnectionRefused, ConsoleReaderRefused)
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.app_role_fixture import (  # noqa: E402
     install_app_login, install_fold_login)
@@ -165,7 +167,23 @@ class FoldIdentity(unittest.TestCase):
                                     "effective privilege posture"):
             worker._connect(self.app_dsn, db_util.TENANT)
 
-    def test_app_socket_refuses_reader_base_table_right(self):
+    # #482 D4 (2026-11-22): the reader's exact catalog is checked where the
+    # reader is used, not at socket admission. ~~"app socket refuses"~~: a
+    # reader drift now leaves the socket admitted and refuses the console
+    # read, with its cause named (test_console_reader_drift drives the same
+    # through the API: the report is taken, the reads answer 503).
+    def _admitted_but_console_read_refused(self, cause):
+        with worker._connect(self.app_dsn, db_util.TENANT) as app:
+            self.assertEqual(app.execute(
+                "SELECT session_user, current_user").fetchone(),
+                ("spine_app", "spine_app"))
+            with self.assertRaisesRegex(ConsoleReaderRefused, cause):
+                read_queue(app, tenant_id=db_util.TENANT)
+            self.assertEqual(app.execute(
+                "SELECT current_user").fetchone()[0], "spine_app",
+                "the refused read left the socket in the reader's role")
+
+    def test_reader_base_table_right_refuses_the_console_read(self):
         def restore():
             with psycopg.connect(db_util.DSN, autocommit=True) as owner:
                 owner.execute("REVOKE SELECT ON spine.reports "
@@ -175,11 +193,14 @@ class FoldIdentity(unittest.TestCase):
         with psycopg.connect(db_util.DSN, autocommit=True) as owner:
             owner.execute("GRANT SELECT ON spine.reports "
                           "TO spine_console_reader")
-        with self.assertRaisesRegex(AppConnectionRefused,
-                                    "console reader relation rights drift"):
-            worker._connect(self.app_dsn, db_util.TENANT)
+        self._admitted_but_console_read_refused(
+            "console reader relation rights drift")
 
     def test_app_socket_refuses_reader_role_membership(self):
+        """NOT moved by D4, and measured so: a role granted to the reader is
+        a role the APP can reach (SET ROLE reader, then SET ROLE that role),
+        so it is the app's own identity posture, which every socket keeps
+        checking. The reader-only drifts (relations, login) are below."""
         def restore():
             with psycopg.connect(db_util.DSN, autocommit=True) as owner:
                 owner.execute("REVOKE spine_console_owner "
@@ -193,7 +214,7 @@ class FoldIdentity(unittest.TestCase):
                                     "app connection refused"):
             worker._connect(self.app_dsn, db_util.TENANT)
 
-    def test_app_socket_refuses_reader_login_posture(self):
+    def test_reader_login_posture_refuses_the_console_read(self):
         def restore():
             with psycopg.connect(db_util.DSN, autocommit=True) as owner:
                 owner.execute("ALTER ROLE spine_console_reader NOLOGIN")
@@ -201,9 +222,8 @@ class FoldIdentity(unittest.TestCase):
         self.addCleanup(restore)
         with psycopg.connect(db_util.DSN, autocommit=True) as owner:
             owner.execute("ALTER ROLE spine_console_reader LOGIN")
-        with self.assertRaisesRegex(AppConnectionRefused,
-                                    "console reader role posture drift"):
-            worker._connect(self.app_dsn, db_util.TENANT)
+        self._admitted_but_console_read_refused(
+            "console reader role posture drift")
 
     def test_set_role_on_owner_socket_is_not_direct_app_login(self):
         from psycopg.conninfo import make_conninfo

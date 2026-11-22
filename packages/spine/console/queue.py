@@ -53,6 +53,8 @@ from datetime import datetime
 import psycopg
 from pydantic import BaseModel, ConfigDict
 
+from packages.spine.runtime_identity import attest_console_reader
+
 #: The read transaction's role. NOLOGIN — it is assumed, never connected
 #: as, so there is no second credential to manage or leak.
 READER_ROLE = "spine_console_reader"
@@ -61,7 +63,15 @@ READER_ROLE = "spine_console_reader"
 def _assume_reader(cur) -> None:
     """Drop to the reduced role. ONE LINE, ONE PLACE — there are two
     console read paths now, and a second copy of this is a second place
-    for the shield to be forgotten."""
+    for the shield to be forgotten.
+
+    **THE READER'S CATALOG IS CHECKED HERE, WHERE IT IS USED** (#482 D4):
+    `attest_console_reader` refuses with `ConsoleReaderRefused`, its cause
+    named, when the reader's posture, relations or sequences drifted. It
+    runs inside the read transaction, before the role is assumed, so a
+    widened reader is never entered; it is not part of socket admission,
+    so a drift stops the console's reads and never a member's report."""
+    attest_console_reader(cur.connection)
     cur.execute(f"SET LOCAL ROLE {READER_ROLE}")
 
 

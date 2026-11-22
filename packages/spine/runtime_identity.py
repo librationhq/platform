@@ -11,6 +11,15 @@ class AppConnectionRefused(RuntimeError):
     """The configured socket did not authenticate as the bounded app role."""
 
 
+class ConsoleReaderRefused(RuntimeError):
+    """The reduced console reader's catalog drifted: console reads refuse.
+
+    Raised where the reader is used (`console/queue.py`'s two reads), never
+    at socket admission: a drift in the reader's grants stops the console's
+    reads with its cause named, and a report is still taken (#482 D4).
+    """
+
+
 # Independent source pin for the one audited handoff table-lock helper.
 # Update only after the migration and catalog census freeze together.
 _HANDOFF_LOCK_BODY_MD5 = "66f09574a9edd3fa9cb28836f449be5f"
@@ -441,8 +450,17 @@ SELECT session_user, current_user,
 """
 
 
-def _attest_console_reader(conn) -> None:
-    """Pin the reduced role the app may enter for its two console reads."""
+def attest_console_reader(conn) -> None:
+    """Pin the reduced role the app may enter for its two console reads.
+
+    Checked where the reader is used: `read_queue` and `read_evidence` call
+    this inside their read transaction, before `SET LOCAL ROLE`, and 0142
+    runs the same catalog check once at apply. It is NOT part of socket
+    admission (#482 D4, 2026-11-22): as first composed, one harmless extra
+    grant to the reader refused every new application socket, so a report
+    was neither saved nor queued. The reader's catalog is the console's
+    concern; the socket keeps identity, campus and the narrowed writes.
+    """
     with conn.cursor() as cur:
         cur.execute("""
             SELECT r.rolcanlogin, NOT r.rolinherit,
@@ -487,8 +505,8 @@ def _attest_console_reader(conn) -> None:
         """)
         posture = cur.fetchone()
         if posture is None or any(value is not False for value in posture):
-            raise AppConnectionRefused(
-                "app connection refused: console reader role posture drift")
+            raise ConsoleReaderRefused(
+                "console read refused: console reader role posture drift")
         cur.execute("""
             SELECT n.nspname || '.' || c.relname,
                    pg_catalog.has_any_column_privilege(
@@ -515,8 +533,8 @@ def _attest_console_reader(conn) -> None:
              if readable]
                 != [(name, True) for name in sorted(allowed_views)]
                 or any(writable for _, _, _, writable in relations)):
-            raise AppConnectionRefused(
-                "app connection refused: console reader relation rights drift")
+            raise ConsoleReaderRefused(
+                "console read refused: console reader relation rights drift")
         cur.execute("""
             SELECT EXISTS (
                 SELECT 1 FROM pg_catalog.pg_class c
@@ -530,8 +548,8 @@ def _attest_console_reader(conn) -> None:
                       ELSE false END)
         """)
         if cur.fetchone()[0] is not False:
-            raise AppConnectionRefused(
-                "app connection refused: console reader sequence rights drift")
+            raise ConsoleReaderRefused(
+                "console read refused: console reader sequence rights drift")
 
 
 def attest_app_connection(conn, tenant_id: str) -> None:
@@ -555,7 +573,6 @@ def attest_app_connection(conn, tenant_id: str) -> None:
         raise AppConnectionRefused(
             "app connection refused: authenticated role, tenant context "
             "or effective privilege posture differs from spine_app")
-    _attest_console_reader(conn)
     attest_narrowed_rights(conn, "spine_app", AppConnectionRefused)
 
 

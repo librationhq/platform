@@ -25,6 +25,7 @@ from urllib.parse import parse_qs
 
 import psycopg
 from packages.spine.runtime_identity import (AppConnectionRefused,
+                                             ConsoleReaderRefused,
                                              open_app_connection)
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -775,7 +776,18 @@ def console_queue() -> QueuePage:
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
-        return read_queue(conn, tenant_id=tenant_id)
+        try:
+            return read_queue(conn, tenant_id=tenant_id)
+        except ConsoleReaderRefused as exc:
+            raise _reader_refused(exc) from None
+
+
+def _reader_refused(exc: ConsoleReaderRefused) -> HTTPException:
+    """#482 D4: a drift in the console reader's catalog refuses the
+    console's reads, with its cause named, and nothing else. The socket was
+    admitted (identity, campus, narrowed writes), so intake goes on."""
+    return HTTPException(503, detail={"refused": "console_reader",
+                                      "cause": str(exc)})
 
 
 @app.get("/api/console/cards/{card_id}/evidence",
@@ -803,8 +815,11 @@ def console_card_evidence(card_id: uuid.UUID) -> list[EvidenceRow]:
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
-        return read_evidence(conn, tenant_id=tenant_id,
-                             card_id=str(card_id))
+        try:
+            return read_evidence(conn, tenant_id=tenant_id,
+                                 card_id=str(card_id))
+        except ConsoleReaderRefused as exc:
+            raise _reader_refused(exc) from None
 
 
 @app.post("/api/reports", response_model=ReportOut, responses={
