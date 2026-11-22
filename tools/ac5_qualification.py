@@ -216,9 +216,9 @@ def check_priority(run, reports):
                 or tuple(order) != tuple(pair.observed_queue) or order.count(pair.ordinary_id) != 1
                 or ranks_by_receipt[pair.priority_id][order.index(pair.ordinary_id)] != 3):
             failures.append(f"{run.run_id}: invalid {pair.kind} priority comparison for {pair.priority_id}")
-    for pair in ((1, 2), (1, 3), (2, 3)):
-        if pair not in rank_pairs:
-            failures.append(f"{run.run_id}: no joint queue observation for ranks {pair}")
+    missing_pairs = sorted({(1, 2), (1, 3), (2, 3)} - rank_pairs)
+    if missing_pairs:
+        failures.append(f"{run.run_id}: no joint queue observation for rank pairs {missing_pairs}")
     for report_id, rank in expected.items():
         if rank < 3 and report_id not in compared:
             failures.append(f"{run.run_id}: missing priority comparison for {report_id}")
