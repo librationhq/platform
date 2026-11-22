@@ -1116,31 +1116,35 @@ class ConsoleReadPathTest(unittest.TestCase):
             read_queue(self.conn, tenant_id=T1, limit=0)
 
     def test_the_cursor_REACHES_what_truncated_only_named(self):
-        """A door found `truncated=True` carrying no way to reach what it
-        named — the operator told rows exist and handed nothing.
+        """The next page starts after the last card seen, even when a
+        higher-priority card arrives ahead of the cursor."""
+        tenant = str(uuid.uuid4())
+        # _seed sets the session tenant. Keep this fixture's writes on its
+        # own connection so the class connection keeps its tenant.
+        self.conn = self.enterContext(psycopg.connect(db_util.DSN, autocommit=True))
+        with self.conn.transaction(), self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.tenants (tenant_id, slug, "
+                        "display_name, synthetic) VALUES (%s, %s, %s, true)",
+                        (tenant, f"cursor-{tenant}", "Cursor Campus"))
+            # now() is shared within this transaction: the four normal
+            # cards tie on creation time across both page boundaries.
+            normal = sorted(self._seed(tenant, f"Clock repair {n}", priority="normal")
+                            for n in range(4))
+            urgent = self._seed(tenant, "Loading dock alarm", priority="tripwire_lexicon")
 
-        KEYSET, not offset: the cursor is the ORDER BY's own key, so page
-        two starts exactly where page one stopped even if cards land or
-        resolve in between. An offset would skip or repeat a card under
-        precisely the flood that makes a second page necessary — and the
-        witness walks the WHOLE queue in pages to prove no card is lost
-        or seen twice, which an offset would fail."""
-        whole = [r.card_id for r in read_queue(self.conn, tenant_id=T1).rows]
-        self.assertGreater(len(whole), 3,
-                           "too few cards for paging to discriminate")
-        walked, after, pages = [], None, 0
-        while True:
-            page = read_queue(self.conn, tenant_id=T1, limit=2, after=after)
-            walked += [r.card_id for r in page.rows]
-            pages += 1
-            if not page.truncated:
-                break
+        expected = [urgent, *normal]
+        whole = read_queue(self.conn, tenant_id=tenant)
+        self.assertEqual([r.card_id for r in whole.rows], expected)
+
+        after = None
+        for start in range(0, len(expected), 2):
+            page = read_queue(self.conn, tenant_id=tenant, limit=2, after=after)
+            self.assertEqual([r.card_id for r in page.rows], expected[start:start + 2])
+            self.assertEqual(page.total, len(expected) - start)
+            self.assertEqual(page.truncated, start + 2 < len(expected))
             after = page.rows[-1]
-            self.assertLess(pages, 50, "the cursor is not advancing")
-        self.assertGreater(pages, 1, "the fixture fit in one page")
-        self.assertEqual(walked, whole,
-                         "paging the queue did not yield the same cards, "
-                         "in the same order, as reading it whole")
+            if start == 0:
+                self._seed(tenant, "A second alarm", priority="tripwire_lexicon")
 
     def test_waiting_tripwire_is_a_LOWER_bound_and_only_ever_grows(self):
         """The backlog reports the tier a submission carried at ENQUEUE,
