@@ -108,19 +108,10 @@ becomes true and this one is still right.
 
 ── WHAT IS IN THE RECORD AND WHAT IS NOT ──────────────────────────────────
 
-**THE ENQUEUE MOMENT IS NOT PRESERVED, AND THE SURFACE MUST NOT INVENT ONE.**
-Both report-shaped writers copy the overflow row's `payload` and drop its
-`enqueued_at` (`damper.py:741-744`, the drain path's dead-letter, and
-`:829-832`, the sweep's; the cites read `:730-733`/`:818-821` until
-2026-08-21, when the re-door's quarantine F-5 measured them onto lines that
-carry neither write), and the payload never carried one. So the earliest
-moment about this report that the record can
-prove is `created_at` — the moment the machine wrote it into the quarantine —
-and that is the only clock this read reports. It is an UPPER bound on when the
-person actually reported: for the sweep path the two are within one drain tick
-(five seconds), and for the drain path within one claim, but neither is a
-guarantee this module can make. `readmit_quarantined` uses the same moment for
-the same reason and says so there.
+The operator sees `quarantined_at`, the moment the machine wrote this row
+into quarantine. On re-admission the report's provenance follows the channel
+time or, where it is absent, the earlier receipt in the finished overflow
+row when that row is still available. Those clocks describe separate events.
 """
 from __future__ import annotations
 

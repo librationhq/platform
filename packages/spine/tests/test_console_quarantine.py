@@ -82,6 +82,7 @@ established idiom (`mock.patch` on `damper.intake_report`, the
 `test_world_shaped_failures_never_delete_a_good_row_door_r5a` pattern). The
 sweep writer is exercised too, on the payload it can still legitimately reach.
 """
+from datetime import datetime
 import json
 import os
 import pathlib
@@ -466,6 +467,63 @@ class Quarantine(unittest.TestCase):
                         "the earlier moment was thrown away: `provenance.time` "
                         "reads as now, so the record says this report was "
                         "made the instant an operator happened to look")
+
+    def test_readmit_uses_the_finished_queues_receipt_and_keeps_both_operator_clocks(self):
+        qid, _ = self._destroyed_lawful_report()
+        [(locator, quarantined_at)] = self._q(
+            "SELECT staging_row->>'overflow_id', created_at FROM spine.staging_quarantine "
+            "WHERE tenant_id = %s AND quarantine_id = %s", T1, qid)
+        [(enqueued_at,)] = self._q(
+            "UPDATE spine.intake_overflow SET enqueued_at = enqueued_at - interval '3 hours' "
+            "WHERE tenant_id = %s AND overflow_id = %s AND drained_at IS NOT NULL "
+            "RETURNING enqueued_at", T1, locator)
+
+        self._sign_in()
+        listing = self.client.get("/api/console/quarantine")
+        self.assertEqual(listing.status_code, 200, listing.text)
+        [entry] = [q for q in listing.json()["quarantined"] if q["quarantine_id"] == qid]
+        self.assertEqual(datetime.fromisoformat(entry["quarantined_at"]), quarantined_at)
+        [(started,)] = self._q("SELECT clock_timestamp()")
+        result = self._readmit(qid, reason="Restore the fictional report")
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(result.json()["disposition"], "admitted")
+        [(received_at, origin)] = self._q(
+            "SELECT received_at, (provenance->>'time')::timestamptz FROM spine.reports "
+            "WHERE tenant_id = %s AND report_id = %s", T1, result.json()["report_id"])
+        self.assertGreaterEqual(received_at, started)
+        self.assertEqual(origin, enqueued_at)
+        [reversal] = self._staged_readmit(qid)
+        self.assertEqual(datetime.fromisoformat(reversal["quarantined_at"]), quarantined_at)
+
+    def test_old_quarantine_envelopes_without_a_usable_queue_receipt_keep_their_time(self):
+        self._sign_in()
+        payload = dict(source_channel="campus_email", reporter_ref="clock@example.edu",
+                       verification_tier="unverified",
+                       provenance={"source": "campus_email", "chain": "direct"})
+        [(removed,)] = self._q(
+            "INSERT INTO spine.intake_overflow (tenant_id, payload, drained_at) "
+            "VALUES (%s, %s, now()) RETURNING overflow_id", T1,
+            json.dumps({"source_channel": "campus_email"}))
+        self.conn.execute("DELETE FROM spine.intake_overflow WHERE tenant_id = %s AND overflow_id = %s",
+                          (T1, removed))
+        for label, locator in (("no locator", {}), ("unusable old locator", {"overflow_id": "retired"}),
+                               ("removed queue row", {"overflow_id": str(removed)})):
+            with self.subTest(label=label):
+                # Each envelope represents a distinct report, outside the repeat-text damper.
+                words = f"A fictional studio lamp is dim. Fixture {label}."
+                envelope = {"source": damper.INTAKE_SOURCE, "payload": {**payload, "content_text": words},
+                            **locator}
+                [(qid, quarantined_at)] = self._q(
+                    "INSERT INTO spine.staging_quarantine (tenant_id, staging_row, reason, created_at) "
+                    "VALUES (%s, %s, 'fictional transfer failure', now() - interval '2 days') "
+                    "RETURNING quarantine_id, created_at", T1, json.dumps(envelope))
+                result = self._readmit(str(qid), reason="Restore the fictional report")
+                self.assertEqual(result.status_code, 200, result.text)
+                self.assertEqual(result.json()["disposition"], "admitted")
+                self.assertEqual(self._q(
+                    "SELECT (provenance->>'time')::timestamptz FROM spine.reports "
+                    "WHERE tenant_id = %s AND report_id = %s", T1, result.json()["report_id"]),
+                    [(quarantined_at,)])
 
     def test_the_REPORTERS_OWN_provenance_time_is_NEVER_OVERWRITTEN(self):
         """Where the channel gave a `time` of its own, §5.0 says it IS the

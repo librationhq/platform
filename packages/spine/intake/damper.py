@@ -72,6 +72,7 @@ import logging
 import re
 import unicodedata
 from datetime import datetime
+from uuid import UUID
 
 import psycopg
 
@@ -1350,6 +1351,24 @@ def sweep_unchanneled(conn, *, tenant_id: str, limit: int = 20) -> int:
 INTAKE_SOURCE = "spine.intake_overflow"
 
 
+def _readmit_origin_time(conn, tenant_id: str, locator: object, quarantined_at: datetime) -> datetime:
+    """Use the finished queue row while retention still preserves its original clock."""
+    if not isinstance(locator, str):
+        return quarantined_at
+    try:
+        overflow_id = UUID(locator)
+    except ValueError:
+        return quarantined_at
+
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT enqueued_at FROM spine.intake_overflow "
+            "WHERE tenant_id = %s AND overflow_id = %s AND drained_at IS NOT NULL "
+            "AND enqueued_at <= %s", (tenant_id, overflow_id, quarantined_at))
+        row = cur.fetchone()
+    return row[0] if row else quarantined_at
+
+
 def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
                         operator_ref: str, reason: str) -> dict:
     """**A NAMED HUMAN PUTS A DESTROYED REPORT BACK** (founder ruling C4-3,
@@ -1398,18 +1417,11 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
         The one thing worse than a destroyed report is a destroyed report
         marked handled.
 
-    **WHEN THE PERSON REPORTED IS NOT IN THE RECORD, AND THIS DOES NOT
-    INVENT IT.** Both writers copy the overflow row's `payload` and drop its
-    `enqueued_at`; the payload never carried one. §5.0's rule is *"`time` is
-    the channel's own timing where it has one; when the channel gives none,
-    the received moment IS the time"* — so where the reporter's channel
-    supplied a `provenance.time` it survives UNTOUCHED, and where it did not
-    this fills the quarantine row's own `created_at`: the earliest moment
-    about this payload the record can prove. That is an UPPER bound on when
-    the person actually reported (later than the truth, never earlier) and it
-    is strictly better than the alternative of letting `intake_report`
-    default it to `now()`, which would erase the whole dwell. Named as a
-    bound rather than presented as the reporter's moment.
+    A channel-supplied provenance time survives re-entry. When it is absent,
+    the quarantine envelope's overflow ID identifies the original queue row.
+    A finished row in this tenant can still supply its earlier enqueue time.
+    Older envelopes and rows already removed by retention use the quarantine
+    creation time as the earliest receipt the remaining record can establish.
 
     **AND SINCE C5-7 THE REVERSAL IS IN THE SEALED CHAIN, NOT ONLY ON THE
     ROW** (the fifth council, 2026-08-14: *"a named human's reversal of the
@@ -1550,15 +1562,10 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
                 "to re-admit — the envelope is a shape this repo did not "
                 "write, and guessing a report out of it is exactly the "
                 "invention this act refuses")
-        # §5.0's own fill, done with the truest moment the record holds. The
-        # reporter's channel time survives untouched where it exists; where
-        # it does not, the quarantine's own clock is an upper bound on when
-        # we received it — see the docstring. Copied, never mutated in place:
-        # a rollback rolls back the DATABASE, not this dict (fold.py's F4).
         provenance = payload.get("provenance")
-        if isinstance(provenance, dict):
-            provenance = dict(provenance)
-            provenance.setdefault("time", quarantined_at.isoformat())
+        if isinstance(provenance, dict) and "time" not in provenance:
+            origin = _readmit_origin_time(conn, tenant_id, row_.get("overflow_id"), quarantined_at)
+            provenance = {**provenance, "time": origin.isoformat()}
         out = submit_report(
             conn, tenant_id=tenant_id,
             source_channel=payload.get("source_channel"),
