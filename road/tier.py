@@ -222,6 +222,27 @@ def read_changes_git(base, head, repo="."):
     return [(tok[i].decode("ascii", "replace"), os.fsdecode(tok[i + 1])) for i in range(0, len(tok) - 1, 2)]
 
 
+def assess(changes, *, repo=".", trust_at=None, tree=None):
+    """Classify the supplied change list with this checkout's policy and the named history."""
+    m = load_map()
+    tests = None
+    if tree is not None:
+        try:
+            tests = read_tests(tree, m)
+        except Exception:
+            tests = UNREADABLE
+    result = compute(changes, m, None, tests)
+    if trust_at and result["needs"]["attack"]:  # has trust widened its classes? history is read only when it matters
+        sys.path.insert(0, HERE)
+        import trust
+        states = {k: v["state"] for k, v in trust.final(trust.read_history(trust_at, repo, m["trust"]["since"]), m).items()}
+        result = compute(changes, m, states, tests)
+        result["trust_at"] = trust_at
+    else:
+        result["trust_at"] = None
+    return result
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     for name in ("--base", "--head", "--trust-at", "--changes", "--tree"):
@@ -229,24 +250,10 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if bool(a.changes) == bool(a.base and a.head) or (a.trust_at and a.changes):
         ap.error("give --base and --head (and, with them, --trust-at), or --changes")
-    m = load_map()
-    tests = None
-    if a.tree is not None:
-        try:
-            tests = read_tests(a.tree, m)
-        except Exception:
-            tests = UNREADABLE
     changes = read_changes_file(a.changes) if a.changes else read_changes_git(a.base, a.head)
-    result, trust_at = compute(changes, m, None, tests), None
-    if not a.changes and result["needs"]["attack"]:  # has trust widened its classes? history is read only when it matters
-        sys.path.insert(0, HERE)
-        import trust
-        trust_at = a.trust_at or a.base
-        states = {k: v["state"] for k, v in trust.final(trust.read_history(trust_at, ".", m["trust"]["since"]), m).items()}
-        result = compute(changes, m, states, tests)
-        if not a.trust_at:
-            result["line"] += "; trust was read at the change's own base (no --trust-at given)"
-    result["trust_at"] = trust_at
+    result = assess(changes, trust_at=None if a.changes else a.trust_at or a.base, tree=a.tree)
+    if result["trust_at"] and not a.trust_at:
+        result["line"] += "; trust was read at the change's own base (no --trust-at given)"
     print(json.dumps(result, indent=1))
     return 0
 

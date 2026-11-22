@@ -3,7 +3,7 @@
 tabled without GitHub. The workflows call these three verbs and decide nothing themselves.
 
     decide.py plan --event E [--mode QUEUE|NO-QUEUE] --base COMMIT --head COMMIT [--repo DIR] [--tree DIR]
-        runs road/tier.py (beside this file) on the change in DIR and says which jobs this run needs.
+        uses road/tier.py (beside this file) to classify the change in DIR and says which jobs this run needs.
         Trust is read at COMMIT, the base as given (main's tip), never at the point the change was cut from.
         --tree: a checkout whose tests are read, so that a prose or tool file a test names gets the suite.
     decide.py attack --attack true|false --after true|false --statuses FILE --head <40 hex> --author LOGIN
@@ -133,10 +133,43 @@ def _revisions(repo, base, head):
     def commit(name):
         return subprocess.run(["git", "-C", repo, "rev-parse", "--verify", "--quiet", "--end-of-options",
                                name + "^{commit}"], capture_output=True, text=True, check=True).stdout.strip()
-    base, head = commit(base), commit(head)
-    start = subprocess.run(["git", "-C", repo, "merge-base", base, head], capture_output=True, text=True,
-                           check=True).stdout.strip()
-    return base, head, start
+    return commit(base), commit(head)
+
+
+def _pr_changes(repo, base, head):
+    """Paths changed on the branch, less entries already identical on main (including mode)."""
+    starts = subprocess.run(["git", "-C", repo, "merge-base", "--all", base, head], capture_output=True,
+                            text=True, check=True).stdout.splitlines()
+    if len(starts) != 1:
+        raise ValueError("update the branch onto current main: the PR has no unique merge base")
+    start = starts[0]
+    changes = tier.read_changes_git(start, head, repo)
+    if start == base:
+        return changes
+
+    # A rename on main can cause Git to apply the branch's edit or addition at
+    # another name. A raw-head workflow has no merged tree to classify in that case.
+    main_changes = tier.read_changes_git(start, base, repo)
+    removed = {path for status, path in main_changes if status in ("D", "T")}
+    if removed and any(status in ("A", "T") for status, _ in main_changes):
+        added_dirs = {folder for status, path in changes if status in ("A", "T")
+                      for folder in _parent_dirs(path)}
+        shared_dirs = added_dirs.intersection(folder for path in removed for folder in _parent_dirs(path))
+        entries = _tree_entries(repo, base, sorted(shared_dirs)) if shared_dirs else {}
+        moved_dir = any(not entries.get(folder, b"").startswith(b"040000 tree ") for folder in shared_dirs)
+        if moved_dir or any(path in removed for status, path in changes if status != "D"):
+            raise ValueError("update the branch onto current main: a concurrent move may change a proposed path")
+    # Main-only changes are outside the branch delta. On a squash stack, the
+    # branch delta may also contain earlier work already landed unchanged.
+    different = {path for _, path in tier.read_changes_git(base, head, repo)}
+    return [(status, path) for status, path in changes if path in different]
+
+
+def _parent_dirs(path):
+    folder = os.path.dirname(path)
+    while folder:
+        yield folder
+        folder = os.path.dirname(folder)
 
 
 def _tree_entries(repo, rev, paths):
@@ -159,9 +192,8 @@ def _policy_blob(repo, rev, path, entries):
     return subprocess.run(["git", "-C", repo, "show", f"{rev}:{path}"], capture_output=True, check=True).stdout
 
 
-def _require_probe_enrollment(repo, base, head, start):
+def _require_probe_enrollment(repo, base, head, changes):
     """The base owns the first edit through the protected map and owner files."""
-    changes = {path: status for status, path in tier.read_changes_git(start, head, repo)}
     probes = [path for path in changes if os.path.dirname(path) == "db"
               and path.startswith("db/apply_probe_") and path.endswith(".py")]
     if not probes:
@@ -179,10 +211,6 @@ def _require_probe_enrollment(repo, base, head, start):
             proposed = at_head.get(path, b"")
             if not _regular_blob(proposed):
                 raise ValueError(f"probe enrollment requires a regular file at {path}")
-            # A squash on main can leave a prior probe in the branch's diff.
-            # Its full tree entry matches only if the type, mode and object do.
-            if proposed == at_base.get(path):
-                continue
         if changes[path] != "A" or path in at_base:
             existing.append(path)
     if not existing:
@@ -208,22 +236,19 @@ def _explicit_floor_probe(path, m):
 
 
 def tier_flags(repo, base, head, tree=None, *, require_probe_enrollment=False):
-    """Run road/tier.py on the change from the merge base of base and head to head: two commits' trees are
-    compared, nothing is checked out. Trust is read at `base` itself (the caller names main's tip), not at the
-    merge base: a change cut from an old commit must not carry that old commit's trust. tree: a checkout whose
-    test files tier.py reads. -> (flags, tier's answer). Any failure gives the full weight, and says why."""
+    """Classify the proposed contribution, with trust read at the supplied base.
+    The target event has the raw PR head. The other workflows already supply a
+    merge candidate or push result and its base, so compare their two trees.
+    Enrollment failures stop the deciding job. Classification failures take full weight."""
     if require_probe_enrollment:
-        base, head, start = _revisions(repo, base, head)
-        _require_probe_enrollment(repo, base, head, start)
+        base, head = _revisions(repo, base, head)
+        changes = _pr_changes(repo, base, head)
+        _require_probe_enrollment(repo, base, head, {path: status for status, path in changes})
     try:
         if not require_probe_enrollment:
-            base, head, start = _revisions(repo, base, head)
-        done = subprocess.run([sys.executable, os.path.join(HERE, "tier.py"), "--base", start, "--head", head,
-                               "--trust-at", base, *(["--tree", os.path.abspath(tree)] if tree else [])],
-                              cwd=repo, capture_output=True, text=True)
-        if done.returncode != 0:
-            raise RuntimeError(done.stderr.strip()[-300:] or f"tier.py exit {done.returncode}")
-        answer = json.loads(done.stdout)
+            base, head = _revisions(repo, base, head)
+            changes = tier.read_changes_git(base, head, repo)
+        answer = tier.assess(changes, repo=repo, trust_at=base, tree=tree)
         return {f: answer["needs"][f] is True for f in FLAGS}, answer
     except Exception as e:  # could not compute: the full weight
         return dict(FULL), {"line": f"the tier could not be computed ({type(e).__name__}: {e}): "

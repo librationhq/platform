@@ -686,10 +686,18 @@ def _migration_probe_files(folder):
 def _declared_tables(path):
     """Read an optional literal INSERT_ONLY_TABLES assignment from the source."""
     tree = ast.parse(path.read_bytes(), filename=str(path))
-    declarations = [
-        statement.value for statement in tree.body if isinstance(statement, ast.Assign)
-        and any(isinstance(target, ast.Name) and target.id == "INSERT_ONLY_TABLES" for target in statement.targets)
-    ]
+    declarations = []
+    for statement in tree.body:
+        if isinstance(statement, ast.AnnAssign):
+            targets = [statement.target]
+        elif isinstance(statement, ast.Assign):
+            targets = statement.targets
+        else:
+            continue
+        if statement.value is not None and any(
+            isinstance(target, ast.Name) and target.id == "INSERT_ONLY_TABLES" for target in targets
+        ):
+            declarations.append(statement.value)
     if not declarations:
         return ()
     if len(declarations) != 1:

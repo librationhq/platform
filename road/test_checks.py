@@ -924,6 +924,41 @@ class ProbeEnrollment(Tmp):
         self.assertIn("suite | YES", plan.stdout)
         self.assertIn("attack | YES", plan.stdout)
 
+    def test_stacked_sibling_after_the_first_probe_and_its_ownership_land(self):
+        self.add_probe()
+        first = self.enroll(self.path)
+        second = commit(self.dir, "add independent sibling", **{self.new_name: "second fictional probe\n"})
+        git(self.dir, "checkout", "-q", "--detach", self.base)
+        git(self.dir, "merge", "--squash", first)
+        landed = commit(self.dir, "approved first probe and its ownership land")
+        # The deciding program reads the ownership in the checkout of main.
+        path = os.path.join(self.road, "path_map.toml")
+        with open(path, encoding="utf-8") as stream:
+            policy = stream.read()
+        put(self.road, "path_map.toml", policy.replace("rules = [\n", "rules = [\n" +
+            f'  {{ glob = "{self.path}", class = "FLOOR-TEST" }},\n'))
+        merged = git(self.dir, "merge-tree", "--write-tree", landed, second)
+        self.assertEqual(git(self.dir, "diff", "--name-only", landed, merged), self.new_name)
+        answer = self.decide_probe_change(landed, second, 0).stdout
+        for line in ("1 changed paths (TEST 1)", "suite | YES", "attack | YES", "founder | no"):
+            self.assertIn(line, answer)
+
+    def test_concurrent_folder_move_asks_for_a_current_branch_when_names_may_move(self):
+        fork = commit(self.dir, "start a guide", **{"docs/guides/one.md": "first guide\n"})
+        branch = commit(self.dir, "add the next guide", **{"docs/guides/two.md": "second guide\n"})
+        git(self.dir, "checkout", "-q", "--detach", fork)
+        git(self.dir, "mv", "docs/guides", "docs/manuals")
+        main = commit(self.dir, "move guides to manuals")
+        result = subprocess.run([sys.executable, os.path.join(self.road, "decide.py"), "plan",
+                                 "--event", "pull_request_target", "--base", main, "--head", branch,
+                                 "--repo", self.dir], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2, result.stdout)
+        self.assertIn("update the branch", result.stderr)
+        git(self.dir, "checkout", "-q", "--detach", main)
+        fresh = commit(self.dir, "add the next guide in its current folder",
+                       **{"docs/manuals/two.md": "second guide\n"})
+        self.assertIn("1 changed paths (PROSE 1)", self.decide_probe_change(main, fresh, 0).stdout)
+
     def test_stacked_probes_with_the_same_blob_and_different_modes_require_enrollment(self):
         first = self.add_probe()
         git(self.dir, "checkout", "-q", "--detach", self.base)
@@ -971,6 +1006,26 @@ class MigrationProbeDiscovery(Tmp):
         self.harness.run_migration_probes(received.append, self.dir)
         self.assertEqual(received, ["SELECT 'first fictional probe'", "SELECT 'second fictional probe'"])
         self.assertEqual(self.harness.declared_insert_only_tables(self.dir), {"spine.example_events"})
+
+    def test_annotated_table_declaration_is_available_to_both_entries(self):
+        put(self.dir, "apply_probe_example.py",
+            'INSERT_ONLY_TABLES: tuple[str, ...] = ("spine.example_events",)\n')
+        self.assertEqual(self.harness.declared_insert_only_tables(self.dir), {"spine.example_events"})
+        self.harness.run_migration_probes(self.fail, self.dir)
+
+    def test_invalid_annotated_declarations_are_refused(self):
+        for source in (
+            'INSERT_ONLY_TABLES: tuple[str, ...] = ["spine.example_events"]',
+            'INSERT_ONLY_TABLES: tuple[str, ...] = ("example_events",)',
+            'INSERT_ONLY_TABLES: tuple[str, ...] = tuple()',
+            'INSERT_ONLY_TABLES = ()\nINSERT_ONLY_TABLES: tuple[str, ...] = ()',
+        ):
+            with self.subTest(declaration=source):
+                put(self.dir, "apply_probe_example.py", source + "\n")
+                with self.assertRaises(ValueError):
+                    self.harness.declared_insert_only_tables(self.dir)
+                with self.assertRaises(ValueError):
+                    self.harness.run_migration_probes(self.fail, self.dir)
 
     def test_probe_assertions_and_empty_modules_fail_the_gate(self):
         put(self.dir, "apply_probe_example.py", "def probe(query):\n    raise AssertionError('fictional refusal failed')\n")
