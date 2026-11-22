@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { SafetyLine } from './SafetyLine'
+import reviewResponseWords from './review_response_words.json'
 
 // The member report surface — §6 step 1's daylight half. Laws carried
 // here: the standing safety line above everything (SafetyLine) · the
@@ -326,8 +327,7 @@ export function ReportPage() {
               <strong>Received, and waiting in line.</strong> Campus is
               getting an unusual number of reports right now, so yours is
               queued rather than opened yet — it is saved, it is not lost,
-              and it will be picked up. It does not have a reference
-              number until then.{' '}
+              and it will be picked up.{' '}
               <strong>If this is urgent, do not wait for us.</strong> Call
               Campus Facilities <strong><a href="tel:555-0100">555-0100 (demo)</a></strong>, or <a href="tel:911">911</a> if
               anyone is in danger.
@@ -336,7 +336,8 @@ export function ReportPage() {
         </div>
         {contest === 'failed' && (
           <div className="banner banner--pending">
-            <strong>Not received.</strong> Please try again.
+            <strong>{reviewResponseWords.unconfirmed}</strong>{' '}
+            {reviewResponseWords.retry}
           </div>
         )}
         {contest && typeof contest === 'object' && (
@@ -526,7 +527,6 @@ function Deflection({
               </button>
             </>
           )}
-          {confirmationState !== 'pending' && <small>DRAFT — not seated</small>}
         </div>
       )}
       <p className="dim">

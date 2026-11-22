@@ -30,9 +30,11 @@ WALLS = {
                    "exchange/SEATED_SENTENCES_2026-09-24.md", "exchange/MERGED_FLOORS_PROPOSAL.md",
                    "exchange/ACTIVATION_SHEET.md", "WIRE_GATE_CHECKLIST.md", "exchange/MERGED_DRAFTS_PROPOSAL.md",
                    T + "test_prompts.py",
-                   T + "test_notice_templates.py", T + "test_console_panel_sentences.py", T + "test_console_lexicon.py"],
+                   T + "test_notice_templates.py", T + "test_console_panel_sentences.py", T + "test_console_lexicon.py",
+                   "web/src/review_response_words.json"],
     "FLOOR-TEST": ["db/apply_harness.py"] + [T + n for n in ("test_appeal_permanence.py", "test_fictional_register.py",
-                                                             "test_policy_floors.py", "test_schema_immutability.py")],
+                                                             "test_policy_floors.py", "test_schema_immutability.py",
+                                                             "test_review_response_words.py")],
 }
 # THE FLOOR LIST, likewise: the tests that keep a product promise.
 FLOOR = ["web/src/ReportPage.test.tsx"] + [T + f"test_{n}.py" for n in (
@@ -64,7 +66,7 @@ class TheMap(unittest.TestCase):
                 self.assertIn("founder", tier.NEEDS[klass])
         self.assertEqual(set(WALLS), {k for k, v in tier.NEEDS.items() if "founder" in v})
         self.assertEqual(sorted(r["glob"] for r in M["rules"] if r["class"] == "FLOOR"), sorted(FLOOR))
-        self.assertEqual((len(FLOOR), len(WALLS["FLOOR-TEST"])), (44, 5))
+        self.assertEqual((len(FLOOR), len(WALLS["FLOOR-TEST"])), (44, 6))
         self.assertFalse([r["glob"] for r in M["rules"] if r["retired"] and (r["class"] in WALLS or r["class"] == "FLOOR")])
 
     def test_the_map_names_every_class_and_the_numbers(self):
@@ -341,12 +343,17 @@ class OnePath(unittest.TestCase):
         self.assertEqual({g: sorted(k) for g, k in light.items()}, {
             T + "test_prompts.py": ["WALL-WORDS"], T + "test_notice_templates.py": ["WALL-WORDS"],
             T + "test_console_panel_sentences.py": ["WALL-WORDS"], T + "test_console_lexicon.py": ["WALL-WORDS"],
+            "web/src/review_response_words.json": ["WALL-WORDS"],
             "**DOSSIER**": ["WALL-FOUNDER"], "**/.env*": ["WALL-FOUNDER"], "**/.env*/**": ["WALL-FOUNDER"],
             "**/CLAUDE.md": ["WALL-LAW"], "**/AGENTS.md": ["WALL-LAW"], "**/CLAUDE.*.md": ["WALL-LAW"], "**/AGENTS.*.md": ["WALL-LAW"]})
         # and the classes themselves: all that a rule under a tests folder can give, but the founder's, need attack
         for klass in ("TEST", "PRODUCT", "INSTRUMENT", "FLOOR", "FLOOR-TEST", "WALL-CHECKS", "UNKNOWN"):
             self.assertIn("attack", tier.NEEDS[klass], klass)
         self.assertEqual(tier.LADDER_CLASSES, ("PRODUCT", "TEST"))  # a retired name is off the ladder: attacked before the merge
+
+    def test_the_review_response_copy_and_pin_need_their_own_approvals(self):
+        self.assertEqual(needs_of([("M", "web/src/review_response_words.json")]), SF)
+        self.assertEqual(needs_of([("M", T + "test_review_response_words.py")]), SAF)
 
     def test_the_cases_the_amendments_review_ran(self):
         needs = lambda *paths: needs_of([("A", p) for p in paths])  # noqa: E731
