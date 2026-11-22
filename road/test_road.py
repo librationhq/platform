@@ -13,6 +13,15 @@ S, SA, SAF, F, SF, NONE = ("suite",), ("suite", "attack"), ("suite", "attack", "
     ("suite", "founder"), ()
 LATER = ("suite", "attack_after_merge")
 
+MEMBER_WORD_PINS = [
+    T + "member_word_expectations_python.json",
+    T + "ratified_member_words_records.json",
+    T + "test_founder_browser_design_text_pins.py",
+    T + "test_member_words_python.py",
+    T + "test_ratified_member_words_records.py",
+    "web/src/founder-browser-text-pins.test.tsx",
+]
+
 # THE WALL LIST, written here a second time on purpose: a rule of a class that needs the founder cannot be deleted
 # from the map, moved to another class or reworded without this test turning red.
 WALLS = {
@@ -32,7 +41,7 @@ WALLS = {
                    T + "test_prompts.py",
                    T + "test_notice_templates.py", T + "test_console_panel_sentences.py", T + "test_console_lexicon.py"],
     "FLOOR-TEST": ["db/apply_harness.py"] + [T + n for n in ("test_appeal_permanence.py", "test_fictional_register.py",
-                                                             "test_policy_floors.py", "test_schema_immutability.py")],
+                                                             "test_policy_floors.py", "test_schema_immutability.py")] + MEMBER_WORD_PINS,
 }
 # THE FLOOR LIST, likewise: the tests that keep a product promise.
 FLOOR = ["web/src/ReportPage.test.tsx"] + [T + f"test_{n}.py" for n in (
@@ -64,7 +73,7 @@ class TheMap(unittest.TestCase):
                 self.assertIn("founder", tier.NEEDS[klass])
         self.assertEqual(set(WALLS), {k for k, v in tier.NEEDS.items() if "founder" in v})
         self.assertEqual(sorted(r["glob"] for r in M["rules"] if r["class"] == "FLOOR"), sorted(FLOOR))
-        self.assertEqual((len(FLOOR), len(WALLS["FLOOR-TEST"])), (44, 5))
+        self.assertEqual((len(FLOOR), len(WALLS["FLOOR-TEST"])), (44, 5 + len(MEMBER_WORD_PINS)))
         self.assertFalse([r["glob"] for r in M["rules"] if r["retired"] and (r["class"] in WALLS or r["class"] == "FLOOR")])
 
     def test_the_map_names_every_class_and_the_numbers(self):
@@ -240,6 +249,7 @@ class OnePath(unittest.TestCase):
         (T + "test_appeal_permanence.py", SAF, "FLOOR-TEST"),
         (T + "test_schema_immutability.py", SAF, "FLOOR-TEST"),
         (T + "test_fictional_register.py", SAF, "FLOOR-TEST"),
+        *((path, SAF, "FLOOR-TEST") for path in MEMBER_WORD_PINS),
         # the floor: the tests that keep a promise
         (T + "test_appeals.py", SA, "FLOOR"),
         (T + "Test_Appeals.py", SA, "FLOOR"),
