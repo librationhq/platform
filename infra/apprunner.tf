@@ -39,7 +39,7 @@ resource "aws_apprunner_service" "api" {
         # the exact env-var names the code reads; the values are the secret
         # resources' ARNs by reference. No value ever appears in text, in
         # the task definition, or in the image (§IV-A step 2's check).
-        runtime_environment_secrets = local.spine_env_secrets
+        runtime_environment_secrets = local.spine_api_env_secrets
       }
     }
 

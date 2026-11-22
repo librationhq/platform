@@ -129,8 +129,11 @@ per-crossing go (§IV-C).
 
 ## What is deliberately NOT here
 
-- **Secret values** — five NAMES exist in `secrets.tf`; every value is his
-  hand (§II.3). No `aws_secretsmanager_secret_version` may ever be added.
+- **Secret values** — six NAMES exist in `secrets.tf` (counted 2026-11-22,
+  #482: the five the API and the heartbeat share, and
+  `SPINE_FOLD_DATABASE_URL`, injected into the heartbeat alone); every value
+  is his hand (§II.3). No `aws_secretsmanager_secret_version` may ever be
+  added.
 - **The TSA names** — his §II.5. Q7 rules the COUNT (two, independent
   roots); the candidate pair is PROPOSED in `GATE_A_REVIEW_SHEET.md` for his
   ratification and wired into NOTHING.

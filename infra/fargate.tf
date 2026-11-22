@@ -57,11 +57,10 @@ resource "aws_ecs_task_definition" "heartbeat" {
 
       essential = true
 
-      # The identical five-name env contract, from Secrets Manager by
-      # reference (infra/secrets.tf): what the API reads is what the worker
-      # reads.
+      # The heartbeat alone receives the fold credential reference. The API
+      # map and its IAM permission deliberately exclude it.
       secrets = [
-        for env_name, secret_arn in local.spine_env_secrets : {
+        for env_name, secret_arn in local.spine_worker_env_secrets : {
           name      = env_name
           valueFrom = secret_arn
         }

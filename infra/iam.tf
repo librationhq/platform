@@ -168,7 +168,7 @@ resource "aws_iam_role" "apprunner_instance" {
 data "aws_iam_policy_document" "read_the_five_secrets" {
   statement {
     actions   = ["secretsmanager:GetSecretValue"]
-    resources = values(local.spine_env_secrets)
+    resources = values(local.spine_api_env_secrets)
   }
 }
 
@@ -211,7 +211,7 @@ data "aws_iam_policy_document" "task_execution" {
   }
   statement {
     actions   = ["secretsmanager:GetSecretValue"]
-    resources = values(local.spine_env_secrets)
+    resources = values(local.spine_worker_env_secrets)
   }
 }
 
