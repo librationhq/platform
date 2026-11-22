@@ -105,6 +105,16 @@ un-anchored.
     established, keeps its act as sealed, and the hit opens its own appeal
     and act. Calm words, and a hit that repeats a recorded true hit,
     collapse as before.)
+    (2026-11-22, #669, the orchestrator's first choice: ~~"and a hit that
+    repeats a recorded true hit, collapse as before"~~: a hit that repeats
+    a recorded true hit collapses only while her card cannot take
+    `overlay_engage`, read under the card's row lock: its hold is live, its
+    hold already ran, or its base is a terminal. Where the card can hold,
+    the repeat opens its own appeal and its own `appeal.opened`, whose
+    compare-and-swap engages it, so no hold engages without a sealed act
+    naming its cause; a card that once held never returns to `none`, so a
+    receipt gains at most one such appeal per card. A collapse names the
+    newest such appeal, and never one a seat has answered.)
     What bounds a flood is the web door's cap (door 5050's B1,
     `submit_appeal`): every appeal counts against it, and an un-anchored
     appeal or an anchored alarm is gated by it.
@@ -158,10 +168,15 @@ un-anchored.
     there), is not engaged: the hit is sealed and the reply leads with
     911, nothing more. `overlay_reengage` exists in the statespec but no
     performer seals a second engagement's deflection yet (app.py's render
-    route says so). And a bare engaged card has no report, so no render
-    can seal its deflection and no handoff can release it — the seat sees
-    it first on `GET /api/console/appeals`. ~~its release is owed with the
-    J-1.distress lane.~~ — door 5049's A3: it is DISCOVERED by the governed
+    route says so). (2026-11-22, #669: a repeat of her true alarm on such a
+    card folds into that alarm's appeal; on a card a named human has since
+    reopened, which can hold, it opens its own act and engages it. A card
+    whose hold already ran stays unheld on a repeat too: re-engaging it
+    would hold a card the handoff sweep never pages, since each of its
+    discovery passes takes one episode per card.) And a bare engaged card
+    has no report, so no render can seal its deflection and no handoff can
+    release it — the seat sees it first on `GET /api/console/appeals`.
+    ~~its release is owed with the J-1.distress lane.~~ — door 5049's A3: it is DISCOVERED by the governed
     handoff's pass 1d (`triage/handoff.py`, `_APPEAL_ENGAGED`) as a manual
     obligation and pass 5 PAGES the on-call; what stays owed is its
     release by a named human's own confirmation, J-1.distress's lane.
@@ -412,8 +427,16 @@ def _recorded_appeal_hit(cur, tenant_id, appeal_id, card_id, report_id):
     return sealed_hit if sealed else staged_hit
 
 
+#: The statespec's `overlay_engage` guard (`statespec/model.py`: overlay
+#: `none`, base not a terminal), as SQL over `spine.cards`: the one predicate
+#: the engage compare-and-swap writes under and the repeat rule reads
+#: (2026-11-22, #669), so the two cannot drift apart.
+_CAN_ENGAGE = ("overlay = 'none' AND base NOT IN ('resolved', "
+               "'closed_unverified', 'closed_not_campus', 'merged')")
+
+
 def _same_words(cur, tenant_id, key, report_id=None, hit=False,
-                anchor_card=None):
+                anchor_card=None, can_engage=False):
     """THE CONTENT LEG, on 0011's short clock (door 5049's A5), and on ONE
     ANCHOR: the digest lives in `intake_meta.content_keys` under the
     namespace `appeal` (un-anchored) or `appeal:<report id>` (anchored) and
@@ -440,10 +463,33 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
     (`_recorded_appeal_hit`); an earlier appeal whose recorded verdict is
     false or unestablished is passed over, and with none left the hit opens
     its own appeal. Calm words, and un-anchored appeals, match as they
-    did.)"""
+    did.)
+    (2026-11-22, #669, the orchestrator's first choice: an anchored `hit`
+    is folded only where folding leaves her as safe as a new act would:
+    where her card, read by the caller under its row lock, cannot take
+    `overlay_engage` now (`can_engage` false: its hold is live, its hold
+    already ran, or its base is a terminal). Where it can, nothing is
+    matched and the hit opens its own appeal and act, which engage it.
+    Where a fold is left, it names the NEWEST such appeal, not the
+    earliest: after a repeat held a reopened card, that is the act that
+    held it. And her open appeals are read under a share lock, so a seat's
+    answer that has not committed is waited for, and an appeal it answered
+    is passed over: her alarm never rides a closed contest.)
+    (2026-11-22, #669 round two, from the independent check's X3: ~~"her
+    alarm never rides a closed contest"~~: that holds for an answer that
+    committed, or was in flight, before her fold read her open appeals. An
+    answer that comes after that read waits for her commit and then closes
+    the contest she was just folded into, so her alarm rides an answered
+    contest until her next alarm, which opens its own. Her card is the same
+    either way: a held card stays held, and a card that cannot hold is not
+    held.)"""
     namespace = "appeal" if report_id is None else f"appeal:{report_id}"
     if damper.record_content_key(cur.connection, tenant_id=tenant_id,
                                  source_channel=namespace, key=key) < 2:
+        return None
+    anchored_hit = hit and report_id is not None
+    if anchored_hit and can_engage:
+        # #669: a card that can hold is held by a sealed act of her own
         return None
     cur.execute(
         "SELECT a.appeal_id, a.card_id, a.routed_to, a.concerns, c.overlay, "
@@ -453,17 +499,23 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
         "WHERE a.tenant_id = %s AND a.state <> 'answered' "
         "AND a.concerns->>'report_id' IS NOT DISTINCT FROM %s "
         "AND a.created_at > now() - make_interval(secs => %s) "
-        "ORDER BY a.created_at, a.appeal_id",
+        "ORDER BY a.created_at, a.appeal_id"
+        # #669: a seat's answer not yet committed is waited for, and an
+        # appeal it answered drops out when the row is re-read
+        + (" FOR SHARE OF a" if anchored_hit else ""),
         (tenant_id, str(report_id) if report_id else None,
          APPEAL_BURST["window_seconds"]))
-    for appeal_id, card, held_by, concerns, overlay, opened_by in cur.fetchall():
+    rows = cur.fetchall()
+    # #669: an anchored hit folds into the newest true act (see above)
+    for appeal_id, card, held_by, concerns, overlay, opened_by in (
+            reversed(rows) if anchored_hit else rows):
         if (hit and report_id is None
                 and overlay not in ("engaged", "contact_attempted")):
             continue
         said = concerns.get("uncovered_claim", concerns)
         parts = (said.get("description"), said.get("where"), said.get("when"))
         if content_key(" ".join(p for p in parts if p)) == key:
-            if (hit and report_id is not None
+            if (anchored_hit
                     and (str(card) != str(anchor_card)
                          or opened_by != f"reporter-of:{report_id}"
                          or _recorded_appeal_hit(cur, tenant_id, appeal_id,
@@ -528,7 +580,21 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                 return {"appeal_id": str(held[0]), "card_id": str(held[1]),
                         "report_id": held[3], "held_by": held[2],
                         "collapsed": True}
-        same = _same_words(cur, tenant_id, key, report_id, hit, card_id)
+        can_engage = False
+        if hit and report_id is not None:
+            # 2026-11-22, #669: whether her card can take `overlay_engage`
+            # NOW, read under the card's row lock (`route/apply.py`'s FOR NO
+            # KEY UPDATE, which the reopen, the close and the release take
+            # too), and held to the commit: a reopen that has not committed
+            # is waited for, and one that comes after waits for this. The
+            # order is the appeal's lock, then the card's; nothing takes
+            # them the other way round.
+            cur.execute(
+                f"SELECT {_CAN_ENGAGE} FROM spine.cards WHERE tenant_id = %s "
+                "AND card_id = %s FOR NO KEY UPDATE", (tenant_id, card_id))
+            can_engage = cur.fetchone()[0]
+        same = _same_words(cur, tenant_id, key, report_id, hit, card_id,
+                           can_engage)
         if same is not None and report_id is not None:
             # THE SAME RECEIPT, the same words, inside the burst (doors 5063
             # and 5064, B1): a hit steps the identity leg aside, never this
@@ -543,6 +609,14 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             # is a true hit (`_same_words`, `_recorded_appeal_hit`); with
             # none, it opens its own appeal and act. Calm words collapse as
             # before.)
+            # (2026-11-22, #669: ~~"A hit collapses here only into an open
+            # appeal of this receipt, on its card and opened by its holder,
+            # whose recorded verdict is a true hit"~~: and only while her
+            # card cannot take `overlay_engage` (`can_engage`, read above
+            # under the card's lock): held now, its hold already run, or a
+            # terminal. A card that can hold is never answered by this
+            # return, which comes before the compare-and-swap; the hit opens
+            # its own appeal below and that act engages the card.)
             return {"appeal_id": str(same[0]), "card_id": str(same[1]),
                     "report_id": str(report_id), "held_by": same[2],
                     "collapsed": True}
@@ -573,11 +647,11 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             sealed = {"kind": "report", "report_id": str(report_id)}
             if hit:
                 # the statespec's `overlay_engage` guard, as a CAS
+                # (2026-11-22, #669: spelled once, `_CAN_ENGAGE`)
                 cur.execute(
                     "UPDATE spine.cards SET overlay = 'engaged' "
                     "WHERE tenant_id = %s AND card_id = %s "
-                    "AND overlay = 'none' AND base NOT IN ('resolved', "
-                    "'closed_unverified', 'closed_not_campus', 'merged')",
+                    f"AND {_CAN_ENGAGE}",
                     (tenant_id, card_id))
         held_by = _named_human(cur, tenant_id, card_id)
         cur.execute(
