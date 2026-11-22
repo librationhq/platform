@@ -8,7 +8,7 @@ import sys
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
-from dependencies import locked_wheels
+from dependencies import external_images, locked_wheels
 
 
 class PackageMismatch(ValueError):
@@ -125,8 +125,8 @@ def verify(tree):
         cleanup.callback(docker, "network", "rm", prefix, stdout=subprocess.DEVNULL)
         # Only the opposite control needs the repository's pinned standalone Python base.
         # No Dockerfile text supplies a verdict about the release's actual packages or startup.
-        bases = re.findall(r"^[ \t]*FROM[ \t]+(?:--platform=\S+[ \t]+)?(python:[^\s@]+@sha256:[0-9a-f]{64})(?=\s|$)",
-                           (tree / "Dockerfile").read_text(), re.I | re.M)
+        sources = external_images((tree / "Dockerfile").read_text(encoding="utf-8"))
+        bases = [ref for ref in sources if re.fullmatch(r"python:[^\s@]+@sha256:[0-9a-f]{64}", ref)]
         if len(set(bases)) != 1:
             raise ValueError("the fresh-stage control needs the repository's pinned Python base")
         copy_app = f"FROM {tag} AS installed\nFROM {bases[0]}\nWORKDIR /app\nCOPY --from=installed /app /app\n"

@@ -18,10 +18,12 @@ IMAGE = re.compile(r"[^@\s]+@sha256:[0-9a-f]{64}")
 def locked_wheels(path):
     options = set()
     pins = {}
-    text = path.read_text(encoding="utf-8").replace("\\\n", " ")
+    # pip joins continued lines before stripping whitespace-delimited inline comments.
+    lines = path.read_text(encoding="utf-8").splitlines()
+    text = "\n".join("" if line.lstrip().startswith("#") else line for line in lines).replace("\\\n", "")
     for number, line in enumerate(text.splitlines(), 1):
-        words = line.split()
-        if not words or words[0].startswith("#"):
+        words = re.sub(r"(?:^|\s+)#.*$", "", line).split()
+        if not words:
             continue
         if len(words) == 1 and words[0] in OPTIONS:
             options.add(words[0])
@@ -42,6 +44,37 @@ def locked_packages(path):
     return {name: version for name, (version, _) in locked_wheels(path).items()}
 
 
+def external_images(dockerfile):
+    """External sources in the repository's FROM declarations, excluding earlier stage names."""
+    lines = dockerfile.splitlines()
+    escape = "\\"
+    for line in lines:
+        directive = re.fullmatch(r"\s*#\s*(syntax|escape|check)\s*=\s*(.*?)\s*", line, re.I)
+        if not directive:
+            break
+        if directive[1].lower() == "escape" and directive[2] in ("\\", "`"):
+            escape = directive[2]
+    # Docker drops full-line comments and blank continuations, then joins without an added space.
+    instructions = "\n".join(line for line in lines if line.strip() and not line.lstrip().startswith("#"))
+    token = re.escape(escape)
+    logical = re.sub(rf"(?<!{token}){token}[ \t]*\n", "", instructions)
+    declarations = re.findall(r"^[ \t]*FROM[ \t]+(.*)$", logical, re.I | re.M)
+    if not declarations:
+        raise ValueError("Dockerfile has no base image declaration")
+    stages = {"scratch"}
+    images = []
+    for declaration in declarations:
+        source = re.fullmatch(r"(?:--platform=\S+\s+)?(\S+)(?:\s+AS\s+([a-z][a-z0-9_.-]*))?",
+                              declaration.strip(), re.I | re.ASCII)
+        if not source:
+            raise ValueError("unrecognized Dockerfile base image declaration")
+        if source[1].lower() not in stages:
+            images.append(source[1])
+        if source[2]:
+            stages.add(source[2].lower())
+    return images
+
+
 def check_locks(tree):
     tree = Path(tree)
     for name in LOCKS:
@@ -49,18 +82,12 @@ def check_locks(tree):
             locked_packages(tree / name)
         except (OSError, ValueError) as exc:
             return "FAIL", f"{name}: {exc}"
-    dockerfile = (tree / "Dockerfile").read_text(encoding="utf-8")
-    declarations = re.findall(r"^[ \t]*FROM[ \t]+(.*)$", dockerfile, re.I | re.M)
-    if not declarations:
-        return "FAIL", "Dockerfile has no base image declaration"
-    stages = {"scratch"}
-    for declaration in declarations:
-        source = re.fullmatch(r"(?:--platform=\S+\s+)?(\S+)(?:\s+AS\s+([a-z][a-z0-9_.-]*))?",
-                              declaration.strip(), re.I | re.ASCII)
-        if not source or (source[1].lower() not in stages and not IMAGE.fullmatch(source[1])):
-            return "FAIL", "Dockerfile external base images need a SHA-256 digest"
-        if source[2]:
-            stages.add(source[2].lower())
+    try:
+        images = external_images((tree / "Dockerfile").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return "FAIL", str(exc)
+    if any(not IMAGE.fullmatch(image) for image in images):
+        return "FAIL", "Dockerfile external base images need a SHA-256 digest"
     try:
         database = suite.image(tree)
     except (OSError, SyntaxError, SystemExit):

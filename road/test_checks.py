@@ -1032,6 +1032,24 @@ class Fast(Tmp):
                 self.assertEqual(checks["dependency locks"], expected)
                 self.assertEqual(code, 0 if expected == "ok" else 1)
 
+    def test_pinned_stage_alias_on_a_continuation_line(self):
+        tree = self.made_tree()
+        base = "FROM python:3.14-slim@sha256:" + "a" * 64
+        for separator in (" ", " \\\n    "):
+            with self.subTest(separator=separator):
+                put(tree, "Dockerfile", base + separator + "AS build\nFROM build\n")
+                code, checks, _ = self.run_fast(tree)
+                self.assertEqual((code, checks["dependency locks"]), (0, "ok"))
+
+    def test_hash_required_wheel_accepts_an_inline_dependency_comment(self):
+        tree = self.made_tree()
+        pin = DependencyLocks.pin.rstrip()
+        for comment in ("", "  # required by example-app"):
+            with self.subTest(comment=comment):
+                put(tree, "road/requirements.txt", DependencyLocks.options + pin + comment + "\n")
+                code, checks, _ = self.run_fast(tree)
+                self.assertEqual((code, checks["dependency locks"]), (0, "ok"))
+
     def test_fast_check_rejects_a_database_image_without_a_digest(self):
         tree = self.made_tree()
         for source in ('IMAGE = "pgvector/pgvector:pg18"\n', 'IMAGE = "scratch"\n', ''):
