@@ -75,6 +75,39 @@ class PanelPlacement(unittest.TestCase):
 """)
         self.check_panel("repeats wording ruled for another surface")
 
+    def test_emphasis_inside_a_ruled_read_warning_on_a_new_screen(self):
+        self.new_screen("fixtures/Example.tsx", """export function Example() {
+  return <p>the read answered with <strong>no record</strong></p>
+}
+""")
+        self.check_panel("repeats wording ruled for another surface")
+
+    def test_a_ruled_read_warning_inside_a_fragment_on_a_new_screen(self):
+        self.new_screen("fixtures/Example.tsx", """export function Example() {
+  return <><p>the read answered with no record</p></>
+}
+""")
+        self.check_panel("repeats wording ruled for another surface")
+
+    def test_bracing_a_guard_clause_does_not_allow_more_dispatch_warnings(self):
+        dispatch = self.tree / CONSOLE / "Dispatch.tsx"
+        original = dispatch.read_text()
+        guard = 'if (!seat) return <Unsigned act="acknowledge this page" />'
+        braced = """if (!seat) {
+    return <Unsigned act="acknowledge this page" />
+  }"""
+        section = '<section className="dispatch" aria-label="Dispatch — pages and assignments">'
+        extra = section + '\n      <p>The hold is the weight.</p>'
+        self.assertEqual(original.count(guard), 1)
+        self.assertEqual(original.count(section), 1)
+
+        dispatch.write_text(original.replace(section, extra))
+        self.check_panel("repeats wording ruled for another surface")
+        dispatch.write_text(original.replace(guard, braced))
+        self.check_panel()
+        dispatch.write_text(original.replace(guard, braced).replace(section, extra))
+        self.check_panel("repeats wording ruled for another surface")
+
     def test_placing_a_ruled_prompt_on_a_new_screen(self):
         self.new_screen("fixtures/Example.tsx", """export function Example() {
   return <p>Why this notice, in your words</p>
