@@ -13,14 +13,15 @@ from unittest.mock import MagicMock, patch
 from urllib.parse import parse_qs, urlsplit
 
 import psycopg
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
+from fastapi.datastructures import DefaultPlaceholder
 from fastapi.responses import HTMLResponse
-from fastapi.routing import APIRoute
+from fastapi.routing import APIRoute, RouteContext, iter_route_contexts
 from fastapi.testclient import TestClient
 
 from packages.spine import ride_back
 from packages.spine.api import app as api
-from packages.spine.api import receipt_door, session
+from packages.spine.api import console_api, oncall_roster, receipt_door, session
 
 WEB = pathlib.Path(__file__).resolve().parents[3] / "web"
 FIXTURE_ID = "20000000-0000-4000-8000-000000000054"
@@ -30,6 +31,103 @@ PLACE = "Fictional north ramp"
 REPLY = "The fictional ramp light is still out."
 APPEAL = "fictional-accessibility-appeal-receipt"
 ISSUER = "https://campus-login.example.edu"
+
+
+# The ordinary report API can return a receipt refusal as HTML even though
+# its response schema is a report record. The FileResponse SPA shell is
+# exercised separately by the real mount test and the SPA audit fixture.
+MIXED_HTML_ROUTES = {("POST", "/api/reports")}
+
+
+def is_html(media_type: str | None) -> bool:
+    return bool(media_type and media_type.split(";", 1)[0].strip().lower() == "text/html")
+
+
+def declares_html(route: RouteContext) -> bool:
+    response = route.response_class
+    if isinstance(response, DefaultPlaceholder):
+        response = response.value
+    return is_html(response.media_type) or any(
+        is_html(media_type)
+        for details in route.responses.values()
+        for media_type in (details.get("content") or {})
+    )
+
+
+def declared_html_routes(app: FastAPI) -> set[tuple[str, str]]:
+    return {
+        (method, route.path)
+        # FastAPI resolves include prefixes and defaults in this iterator.
+        # Original route paths can differ from the paths the app serves.
+        for route in iter_route_contexts(app.routes)
+        if isinstance(route.original_route, APIRoute)
+        if route.path is not None and route.methods
+        if declares_html(route)
+        for method in route.methods
+    }
+
+class ResolvedAccessibilityRoutes(unittest.TestCase):
+    def test_nested_prefixes_and_alternative_html_responses(self):
+        app = FastAPI(openapi_url=None)
+        outer = APIRouter(prefix="/member")
+        inner = APIRouter()
+
+        class DirectionsHTML(HTMLResponse):
+            pass
+
+        @inner.get("/directions", response_class=DirectionsHTML, include_in_schema=False)
+        def directions():
+            return "<title>Fictional directions</title>"
+
+        @inner.post("/choice", responses={404: {"content": {"text/html": {}}}})
+        def choice(show_page: bool = False):
+            if show_page:
+                return HTMLResponse("<title>Fictional choice help</title>", status_code=404)
+            return {"state": "ready"}
+
+        @inner.get("/status")
+        def status():
+            return {"state": "ready"}
+
+        for branch in ("east", "west"):
+            outer.include_router(inner, prefix=f"/{branch}")
+        app.include_router(outer, prefix="/fictional")
+        expected = set()
+        with TestClient(app, base_url="http://example.edu") as client:
+            for branch in ("east", "west"):
+                base = f"/fictional/member/{branch}"
+                html_get = client.get(f"{base}/directions")
+                self.assertEqual(html_get.status_code, 200)
+                self.assertTrue(is_html(html_get.headers["content-type"]))
+                html_post = client.post(f"{base}/choice", params={"show_page": True})
+                self.assertEqual(html_post.status_code, 404)
+                self.assertTrue(is_html(html_post.headers["content-type"]))
+                self.assertEqual(client.post(f"{base}/choice").json(), {"state": "ready"})
+                self.assertEqual(client.get(f"{base}/status").json(), {"state": "ready"})
+                expected.update({("GET", f"{base}/directions"), ("POST", f"{base}/choice")})
+        self.assertEqual(declared_html_routes(app), expected)
+
+    def test_four_live_includes_resolve_to_their_public_json_entries(self):
+        witnesses = {
+            "/api/console/escalations": console_api.console_escalations,
+            "/api/console/session/whoami": session.whoami,
+            "/api/console/oncall/roster": oncall_roster.get_roster,
+            "/api/console/pages/manual-required": oncall_roster.manual_required,
+        }
+        resolved = {
+            route.path: route.endpoint
+            for route in iter_route_contexts(api.app.routes)
+            if "GET" in (route.methods or ())
+        }
+        with TestClient(api.app, base_url="http://example.edu") as client:
+            for path, endpoint in witnesses.items():
+                with self.subTest(path=path):
+                    self.assertIs(resolved[path], endpoint)
+                    response = client.get(path)
+                    self.assertEqual(response.status_code, 401)
+                    self.assertEqual(
+                        response.headers["content-type"].split(";")[0], "application/json"
+                    )
 
 
 class BrowserLaunchDiagnostics(unittest.TestCase):
@@ -129,7 +227,7 @@ class ServerAccessibilityPages(unittest.TestCase):
 
     def capture(self, name, response, status, *markers):
         self.assertEqual(response.status_code, status, name)
-        self.assertTrue(response.headers["content-type"].startswith("text/html"), name)
+        self.assertTrue(is_html(response.headers["content-type"]), name)
         for marker in markers:
             self.assertIn(marker, response.text, name)
         self.pages[name] = response.text
@@ -275,13 +373,7 @@ class ServerAccessibilityPages(unittest.TestCase):
         self.receipt_pages()
         self.notice_pages()
         self.email_pages()
-        declared = {
-            (method, route.path)
-            for route in api.app.routes
-            if isinstance(route, APIRoute) and route.response_class is HTMLResponse
-            for method in route.methods
-        }
-        self.assertEqual(self.html_routes, declared | {("POST", "/api/reports")})
+        self.assertSetEqual(self.html_routes, declared_html_routes(api.app) | MIXED_HTML_ROUTES)
 
     def test_server_mount_serves_the_same_shell_for_every_spa_entry(self):
         shell = (WEB / "index.html").read_bytes()
@@ -290,12 +382,16 @@ class ServerAccessibilityPages(unittest.TestCase):
             (root / "index.html").write_bytes(shell)
             app = FastAPI()
             api.mount_console(app, root)
+            self.assertTrue(any(
+                route.path == "/{spa_path:path}" and route.methods == {"GET"}
+                for route in iter_route_contexts(app.routes)
+            ))
             with TestClient(app, base_url="https://example.edu") as client:
                 for path in ("/", "/emergency-help", "/console", "/n/malformed/link", "/missing"):
                     with self.subTest(path=path):
                         response = client.get(path)
                         self.assertEqual(response.status_code, 200)
-                        self.assertTrue(response.headers["content-type"].startswith("text/html"))
+                        self.assertTrue(is_html(response.headers["content-type"]))
                         self.assertEqual(response.content, shell)
                 for path in ("/api/missing", "/webhooks/missing"):
                     refused = client.get(path)
