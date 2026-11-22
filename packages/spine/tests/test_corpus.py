@@ -114,10 +114,10 @@ REVIEWED_SURPLUS = {"u2.boundary": ["wc.channel.outage_page.01"]}
 #: one. All thirteen struck and all ten authored cases are ungated U7 cards —
 #: gating is `u1.campus_relevant: False` and none of them touches it — so the
 #: gated half was RE-DERIVED and does not move; only the ungated count does.
-# The v0 cases add 62 ungated and seven gated cards, checked from the
-# scripted U1 responses with the real parser and gate.
-GATED_CASES = 13
-DISPATCHES_PER_RUN = 235 * 7 + GATED_CASES
+# Of the 69 v0 cases, eight stop after U1, including its scripted decline
+# on wc.garble.decline.01. The U4 decline occurs after the U1 gate.
+GATED_CASES = 14
+DISPATCHES_PER_RUN = (CASES_ON_DISK - GATED_CASES) * 7 + GATED_CASES
 #: Ratified strata that tranche 1 covers at all. The complement is
 #: DERIVED and printed, never hand-maintained — a hand-kept "empty" list
 #: is a list that goes stale in the flattering direction.
