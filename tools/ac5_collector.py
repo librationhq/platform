@@ -194,6 +194,7 @@ def collect_run(
                     fixture.key, receipt.report_id, row.get("report_id"),
                     arrival, visible, fixture.text, row.get("content_text"),
                     breaker, disposition, outcome, fault.http_status, lane,
+                    order if visible is not None else None,
                 ))
                 if lane == "ordinary":
                     ordinary_ids.add(receipt.report_id)

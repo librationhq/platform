@@ -26,6 +26,9 @@ def rehearsal(run_id):
     circuit = {"first_failure": (onset_state, first), "breaker_blocked": (blocked_state, blocked),
                "failed_probe": ("half_open" if half_open else "open", probe)}
     rows = []
+    ordinary_ids = []
+    priority_ids = []
+    comparisons = []
     first_at = 30_000_000_000
     for index, fixture in enumerate(ac5.fixtures()):
         group = ac5.GROUPS[fixture.group]
@@ -33,20 +36,22 @@ def rehearsal(run_id):
         outcome = "probe_did_not_retrip" if fixture.group == "failed_probe" and not retripped else group.outcome
         accepted_id = f"{run_id}-{fixture.key}"
         arrival = first_at + index * 1_000_000
+        if fixture.priority == "ordinary":
+            ordinary_ids.append(accepted_id)
+        else:
+            priority_ids.append(accepted_id)
+        page = tuple(priority_ids + ordinary_ids)
+        if fixture.priority != "ordinary" and ordinary_ids:
+            comparisons.append(ac5.Priority(fixture.priority, accepted_id, ordinary_ids[0], page))
         rows.append(ac5.Observation(
             fixture_key=fixture.key, intake_id=accepted_id, operator_id=accepted_id,
             arrival_ns=arrival, visible_ns=arrival + 4_500_000_000,
             intake_raw=fixture.text, operator_raw=fixture.text, breaker=breaker,
             disposition="admitted" if admitted else "blocked", outcome=outcome,
             http_status=503 if fixture.group == "http_failure" else None,
+            priority=fixture.priority, observed_queue=page,
         ))
-    rows[0] = replace(rows[0], priority="tripwire")
-    rows[1] = replace(rows[1], priority="lep")
-    priority = tuple(
-        ac5.Priority(row.priority, row.intake_id, rows[2].intake_id,
-                     (row.intake_id, rows[2].intake_id)) for row in rows[:2]
-    )
-    return ac5.Run(run_id, tuple(rows), priority)
+    return ac5.Run(run_id, tuple(rows), tuple(comparisons))
 
 
 class AC5Qualification(unittest.TestCase):
@@ -96,13 +101,17 @@ class AC5Qualification(unittest.TestCase):
     def test_lost_raw_report_and_priority_inversion_fail(self):
         self.replace_last_report(operator_raw=None)
         run = self.runs[-1]
-        tripwire, lep = run.priority
-        self.runs[-1] = replace(run, priority=(
-            replace(tripwire, observed_queue=tripwire.observed_queue[::-1]), lep,
-        ))
+        ordinary, smoke, *rest = run.observations
+        inverted = replace(smoke, observed_queue=(ordinary.intake_id, smoke.intake_id))
+        self.runs[-1] = replace(run, observations=(ordinary, inverted, *rest))
         _, failures = ac5.check_campaign(self.runs)
         self.assertTrue(any("operator evidence does not retain" in item for item in failures))
         self.assertTrue(any("tripwire priority inversion" in item for item in failures))
+
+    def test_missing_first_landing_page_cannot_certify_order(self):
+        self.replace_last_report(observed_queue=None)
+        _, failures = ac5.check_campaign(self.runs)
+        self.assertTrue(any("first actionable queue page" in problem for problem in failures))
 
     def test_an_unmeasured_invocation_does_not_pass(self):
         result = subprocess.run(

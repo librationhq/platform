@@ -113,6 +113,30 @@ class CollectorRoutes(unittest.TestCase):
         reports = {row.intake_id: row.priority for row in run.observations}
         self.assertEqual(qualifier.check_priority(run, reports), [])
 
+    def test_priority_before_first_ordinary_uses_the_page_where_they_meet(self):
+        ordinary, smoke, lep = qualifier.fixtures()[:3]
+        run = ac5_collector.collect_run(
+            self.client, "fictional-late-ordinary", self.drive, roster=(smoke, lep, ordinary),
+        )
+        reports = {row.intake_id: row.priority for row in run.observations}
+        self.assertEqual(qualifier.check_priority(run, reports), [])
+
+    def test_reports_on_disjoint_pages_supply_no_order_between_them(self):
+        ordinary, smoke, lep = qualifier.fixtures()[:3]
+
+        def remove_older(receipt, call, health):
+            self.drop.update(card for card in self.rows if card != receipt.card_id)
+            return self.drive(receipt, call, health)
+
+        run = ac5_collector.collect_run(
+            self.client, "fictional-disjoint", remove_older, roster=(smoke, lep, ordinary),
+        )
+        reports = {row.intake_id: row.priority for row in run.observations}
+        self.assertTrue(all(row.visible_ns is not None for row in run.observations))
+        failures = qualifier.check_priority(run, reports)
+        for row in run.observations[:2]:
+            self.assertTrue(any(row.intake_id in problem for problem in failures))
+
     def test_native_refusal_fixture_cannot_credit_an_http_failure(self):
         fixture = next(item for item in qualifier.fixtures() if item.group == "model_refusal")
 

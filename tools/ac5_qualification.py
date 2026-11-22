@@ -2,7 +2,9 @@
 
 The fixture roster is fictional. A transcript supplies observations from
 public intake through the operator queue, including the measured breaker
-and provider outcome. This command cannot collect or authenticate them.
+and provider outcome. Every timed row carries the receipt order on its first
+actionable queue page. Older transcripts can be read, but lack these pages.
+This command cannot collect or authenticate observations.
 """
 import argparse
 import json
@@ -38,26 +40,27 @@ class Fixture:
     key: str
     group: str
     text: str
+    priority: str = "ordinary"
 
 
 def fixtures():
     """Stable fictional identifiers for each of the public report counts."""
-    def text(index, key):
-        # Keep older ordinary reports beside the first priority reports.
+    def fixture(group, index):
+        key = f"{group}-{index:03}"
+        # The fixture prescribes its lane independently of the product classifier.
         if index % 20 in {2, 12}:
+            priority = "tripwire"
             body = "There is smoke at the north entrance of fictional Cedar Hall."
         elif index % 20 in {3, 9, 16}:
+            priority = "lep"
             body = "La puerta automática no abre y nadie puede entrar."
         else:
+            priority = "ordinary"
             body = "The light at the north ramp of fictional Cedar Hall is out."
-        return f"{body} AC-5 {key}."
+        return Fixture(key, group, f"{body} AC-5 {key}.", priority)
 
-    roster = []
-    for group, shape in GROUPS.items():
-        for index in range(1, shape.count + 1):
-            key = f"{group}-{index:03}"
-            roster.append(Fixture(key, group, text(index, key)))
-    return tuple(roster)
+    return tuple(fixture(group, index) for group, shape in GROUPS.items()
+                 for index in range(1, shape.count + 1))
 
 
 @dataclass(frozen=True)
@@ -74,6 +77,7 @@ class Observation:
     outcome: str
     http_status: int | None = None
     priority: str = "ordinary"
+    observed_queue: tuple[str | None, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -106,8 +110,10 @@ def check_case(fixture, observation):
             or not isinstance(observation.intake_raw, str) or not observation.intake_raw.strip()
             or observation.operator_raw != observation.intake_raw):
         return "operator evidence does not retain the same raw report"
-    if observation.priority not in {"ordinary", "tripwire", "lep"}:
-        return "unrecognized observed priority"
+    if observation.intake_raw != fixture.text:
+        return "submitted report does not match the assigned fixture"
+    if observation.priority != fixture.priority:
+        return f"expected {fixture.priority} priority, observed {observation.priority!r}"
     if (type(observation.arrival_ns) is not int or type(observation.visible_ns) is not int
             or not 0 <= observation.arrival_ns <= observation.visible_ns):
         return "arrival and operator-visible timing evidence is missing or invalid"
@@ -116,23 +122,42 @@ def check_case(fixture, observation):
 
 def check_priority(run, reports):
     failures = []
-    kinds = set()
     compared = set()
-    for pair in run.priority:
-        if pair.kind not in {"tripwire", "lep"}:
-            failures.append(f"{run.run_id}: unsupported priority comparison {pair.kind!r}")
+    pages = {}
+    for row in run.observations:
+        order = row.observed_queue
+        if (not isinstance(order, (list, tuple))
+                or any(item is not None and not isinstance(item, str) for item in order)
+                or order.count(row.intake_id) != 1):
+            failures.append(f"{run.run_id}/{row.fixture_key}: missing or invalid first actionable queue page")
             continue
-        kinds.add(pair.kind)
-        order = pair.observed_queue
-        if (not isinstance(order, (list, tuple)) or pair.priority_id == pair.ordinary_id
-                or order.count(pair.priority_id) != 1 or order.count(pair.ordinary_id) != 1
-                or reports.get(pair.priority_id) != pair.kind or reports.get(pair.ordinary_id) != "ordinary"):
-            failures.append(f"{run.run_id}: invalid {pair.kind} priority comparison")
-        else:
-            compared.add(pair.priority_id)
-            if order.index(pair.priority_id) > order.index(pair.ordinary_id):
-                failures.append(f"{run.run_id}: {pair.kind} priority inversion for {pair.priority_id}")
-    if kinds != {"tripwire", "lep"}:
+        pages[row.intake_id] = order
+        # Only the campaign receipts actually present on this one page can
+        # establish a relative order. Either kind of report can arrive last.
+        ordinary_seen = None
+        on_page = []
+        for report_id in order:
+            lane = reports.get(report_id)
+            if lane == "ordinary":
+                ordinary_seen = report_id
+            elif lane in {"tripwire", "lep"}:
+                on_page.append(report_id)
+                if ordinary_seen is not None:
+                    failures.append(f"{run.run_id}/{row.fixture_key}: {lane} priority inversion "
+                                    f"for {report_id} behind {ordinary_seen}")
+        if ordinary_seen is not None:
+            compared.update(on_page)
+
+    # The separate priority comparisons in existing transcripts quote the
+    # priority report's first landing. Bind each quote to the same page.
+    for pair in run.priority:
+        order = pages.get(pair.priority_id)
+        if (pair.kind not in {"tripwire", "lep"} or reports.get(pair.priority_id) != pair.kind
+                or reports.get(pair.ordinary_id) != "ordinary" or order is None
+                or not isinstance(pair.observed_queue, (list, tuple))
+                or tuple(order) != tuple(pair.observed_queue) or order.count(pair.ordinary_id) != 1):
+            failures.append(f"{run.run_id}: invalid {pair.kind} priority comparison for {pair.priority_id}")
+    if {reports[item] for item in compared} != {"tripwire", "lep"}:
         failures.append(f"{run.run_id}: missing tripwire or LEP priority evidence")
     for report_id, priority in reports.items():
         if priority in {"tripwire", "lep"} and report_id not in compared:
@@ -162,7 +187,7 @@ def check_campaign(runs):
             seen.add(row.fixture_key)
             if row.intake_id in reports:
                 failures.append(f"{prefix}: reused intake report")
-            reports[row.intake_id] = row.priority
+            reports[row.intake_id] = fixture.priority
             reason = check_case(fixture, row)
             if reason:
                 failures.append(f"{prefix}: {reason}")
