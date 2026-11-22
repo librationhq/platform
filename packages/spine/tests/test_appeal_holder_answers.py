@@ -714,6 +714,52 @@ class Contested(_Campus):
                          "a seat whose clock answer came after her appeal "
                          "was refused as contested")
 
+    def test_C13_a_page_acknowledged_and_an_earlier_contest_taken_over_through_their_routes(self):  # noqa: E501
+        """D5, said again in round two: every human act on her card counts,
+        a page acknowledged on it and a take-over of an earlier contest of
+        her report included; each staged on her card in the seat's name by
+        its own route, and read by the actor. FIXTURE for the machine's half
+        of the page only: the page written by `paging._page`, the lane's one
+        writer (its arms need a breach walked to the hour); the seat's
+        acknowledgment is the route."""
+        from packages.spine import paging
+        self._on_call(OPS)
+        mine = self._report("c13-paged")
+        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+            conn.execute("SELECT set_config('app.tenant_id', %s, false)",
+                         (T1,))
+            self.assertEqual(paging._page(
+                conn, tenant_id=T1, subject_kind="escalation_task",
+                subject_id=str(uuid.uuid4()), card_id=mine["card_id"],
+                contact_ref=OPS, channel="sms", ack_minutes=15, extra={}), 1)
+        [(page_id,)] = self._q("SELECT page_id::text FROM spine.pages WHERE "
+                               "tenant_id = %s AND card_id = %s", T1,
+                               mine["card_id"])
+        r = self._as(OPS, "POST", f"/api/console/pages/{page_id}/acknowledge",
+                     {})
+        self.assertEqual(r.status_code, 200, r.text)
+        aid = self._contest(mine)["appeal_id"]
+        self.assertEqual(self._row(aid)[:2], ("routed", OKAFOR),
+                         "the seat that acknowledged her card's page holds "
+                         "her contest")
+        # a take-over of her earlier contest, through its route, is the
+        # taker's only act on her card: it took the first contest over and
+        # handed it back (the first is answered by the on-call, so her
+        # second contest is an appeal of its own, not collapsed into it)
+        mine = self._report("c13-taken")
+        first = self._contest(mine, "The first look was wrong.")["appeal_id"]
+        self.assertEqual(self._row(first)[1], OPS)
+        self.assertEqual(self._take(DEAN, first).status_code, 200)
+        self.assertEqual(self._take(OPS, first).status_code, 200)
+        self.assertEqual(self._answer(OPS, first).status_code, 200)
+        again = self._contest(mine, "And the second look too.")["appeal_id"]
+        self.assertNotEqual(again, first)
+        self.assertEqual(self._row(again)[:2], ("routed", OKAFOR))
+        self._refused(self._take(DEAN, again), 403, "contested", OKAFOR,
+                      False)
+        self.assertEqual(self._listed(DEAN, again)["this_seat"]["code"],
+                         "contested")
+
     def test_C12_the_seats_a_mirrored_assignment_names_on_her_card(self):
         """P3, round two's D4 (the check's F6, its mutant M02b) and D1's
         class: an assignment mirrored from the campus CMMS (0007's
