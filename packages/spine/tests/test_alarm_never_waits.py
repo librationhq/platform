@@ -758,31 +758,45 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
             stack.enter_context(mock.patch.object(appeal, "_bound", bound))
             holding = [stack.enter_context(self._row_held(r["card_id"]))
                        for r, _, _ in three]
-            replies = []
+            # one after another, each against the deadline: a door with no
+            # bound would wait here for the holder, never return
+            door, replies = [], []
             for report, alarm, _ in three:
                 self._burst_live(report["report_id"], alarm)
-                replies.append(self._contest(report["receipt"], alarm))
+                ran = made._run(lambda r=report, a=alarm: self._contest(
+                    r["receipt"], a))
+                door += _answered([ran])
+                replies.append(ran)
+                if not door[-1]:
+                    break
             at_the_door = list(seen)
             seen.clear()
-            with mock.patch.object(appeal, "ROW_WAIT_MS", 3 * BOUND * 1000):
-                run = made._run(lambda: filer.post("/api/reports", json={
-                    "reporter_ref": f"filer-{tag}@example.edu",
-                    "content_text": f"The fictional {tag} door is stuck."}))
-                [answered] = _answered([run])
-                waits = blocked()
-                still = [h() for h in holding]
-                at_the_report = list(seen)
-                seen.clear()
-                if answered and not waits:
-                    # the worker's tick, the same way (the deferral passed)
-                    self._due()
-                    tick = made._run(lambda: intake_worker.drain_tick(
-                        app, tenant_id=db_util.TENANT))
-                    [ticked] = _answered([tick])
-                    tick_waits = blocked()
-                    at_the_tick = list(seen)
+            answered = waits = ticked = tick_waits = None
+            if door == [True] * 3:
+                with mock.patch.object(appeal, "ROW_WAIT_MS",
+                                       3 * BOUND * 1000):
+                    run = made._run(lambda: filer.post("/api/reports", json={
+                        "reporter_ref": f"filer-{tag}@example.edu",
+                        "content_text":
+                            f"The fictional {tag} door is stuck."}))
+                    [answered] = _answered([run])
+                    waits = blocked()
+                    still = [h() for h in holding]
+                    at_the_report = list(seen)
+                    seen.clear()
+                    if answered and not waits:
+                        # the worker's tick, the same way (deferral passed)
+                        self._due()
+                        tick = made._run(lambda: intake_worker.drain_tick(
+                            app, tenant_id=db_util.TENANT))
+                        [ticked] = _answered([tick])
+                        tick_waits = blocked()
+                        at_the_tick = list(seen)
             waiting = self._queue()
             quarantined = self._quarantined()
+        self.assertEqual(door, [True] * 3,
+                         "her alarm waited at the door with no bound")
+        replies = [made._result(self, t, b) for t, b in replies]
         self.assertEqual([(r["disposition"], r["emergency_redirect"])
                           for r in replies], [("queued", True)] * 3,
                          "fixture: her alarms were not queued at the bound")
@@ -876,13 +890,26 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
         with mock.patch.object(app_module, "_conn",
                                _app_conn(self.app_dsn)), \
                 self._row_held(report["card_id"]) as holding:
-            queued = self._contest(report["receipt"], calm)
-            mine = page.post(
-                f"/r/{report['receipt']}", content=urlencode({"why": calm}),
-                headers={"content-type": "application/x-www-form-urlencoded"})
+            # one after another, each against the deadline: a door with no
+            # bound would wait here for the holder, never return
+            answered, runs = [], []
+            for act in (
+                    lambda: self._contest(report["receipt"], calm),
+                    lambda: page.post(
+                        f"/r/{report['receipt']}",
+                        content=urlencode({"why": calm}),
+                        headers={"content-type":
+                                 "application/x-www-form-urlencoded"})):
+                runs.append(made._run(act))
+                answered += _answered(runs[-1:])
+                if not answered[-1]:
+                    break
             still = holding()
             waiting = self._queue()
-        self.assertTrue(still, "fixture: the holder let go early")
+        self.assertEqual((answered, still), ([True] * 2, True),
+                         "her calm contest waited for the holder with no "
+                         "bound")
+        queued, mine = [made._result(self, t, b) for t, b in runs]
         self.assertEqual((queued["disposition"], queued["emergency_redirect"],
                           queued.get("appeal_id")), ("queued", False, None))
         self.assertEqual(mine.status_code, 200, mine.text)
