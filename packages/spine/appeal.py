@@ -474,7 +474,15 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
     earliest: after a repeat held a reopened card, that is the act that
     held it. And her open appeals are read under a share lock, so a seat's
     answer that has not committed is waited for, and an appeal it answered
-    is passed over: her alarm never rides a closed contest.)"""
+    is passed over: her alarm never rides a closed contest.)
+    (2026-11-22, #669 round two, from the independent check's X3: ~~"her
+    alarm never rides a closed contest"~~: that holds for an answer that
+    committed, or was in flight, before her fold read her open appeals. An
+    answer that comes after that read waits for her commit and then closes
+    the contest she was just folded into, so her alarm rides an answered
+    contest until her next alarm, which opens its own. Her card is the same
+    either way: a held card stays held, and a card that cannot hold is not
+    held.)"""
     namespace = "appeal" if report_id is None else f"appeal:{report_id}"
     if damper.record_content_key(cur.connection, tenant_id=tenant_id,
                                  source_channel=namespace, key=key) < 2:

@@ -17,7 +17,8 @@ in that transaction, so the engagement's cause is a sealed act.
 
 Every failure mode is named in the brief's FAILURE-MODES list (A-1 to E-4)
 and each test's docstring names the modes it holds and where it is red on
-the base (`416ba037`). Entries are public: `POST /api/reports` with her
+the base (`416ba037`, and again on `0dbee0fa`, where C-6 was added in round
+two). Entries are public: `POST /api/reports` with her
 receipt, the console's close, reopen, attempt, confirmation and answer
 routes as a signed-in fictional seat, `GET /r/{receipt}`, the worker's beat
 (the handoff sweep and the page delivery to a fake wire), and the campus
@@ -515,12 +516,17 @@ class RepeatAlarmHolds(unittest.TestCase):
         """C-3. Her repeat is paused inside its transaction having read the
         card closed (an injected wait in `_recorded_appeal_hit`, which the
         fold path reaches after the card's lock); the seat's reopen route is
-        then started and runs to its lock; the repeat is released. The
-        repeat folds (true when it was decided); the reopened card is
-        unheld; her next alarm must engage it.
+        then started and must wait behind her repeat: it is observed waiting
+        on a lock, still running, and the card still reads closed while her
+        repeat is held; the repeat is released. The repeat folds (true when
+        it was decided); the reopened card is unheld; her next alarm must
+        engage it.
 
-        Red on the base at the third alarm (`_holds_on_its_own`): it folds
-        into the first, as every repeat does there."""
+        Red on the base, and with the card's row lock removed (the
+        predicate read without FOR NO KEY UPDATE), at the wait: the reopen
+        commits under her undecided repeat. (On the base her third alarm
+        would then fold into the first as well, as every repeat does
+        there.)"""
         from packages.spine import appeal
         report, alarm, first = self._first_alarm_on_a_closed_card(
             "closed_not_campus")
@@ -534,9 +540,14 @@ class RepeatAlarmHolds(unittest.TestCase):
             self.assertTrue(pause.entered.wait(BOUND),
                             "fixture: the repeat never reached its fold")
             ts, bs = _run(lambda: self._reopen(report["card_id"], seat))
-            _waiting_or_done(self.conn, ts)
+            waited = _waiting_or_done(self.conn, ts)
+            held_back = (ts.is_alive(), self._card(report["card_id"]))
             pause.go.set()
             again, reopened = _result(self, tr, br), _result(self, ts, bs)
+        self.assertEqual(
+            (waited, held_back), (True, (True, ("none", "closed_not_campus"))),
+            "the seat's reopen did not wait behind her repeat: it committed "
+            "while her repeat held the card closed and undecided")
         self.assertEqual(reopened.status_code, 200, reopened.text)
         self.assertEqual(again["appeal_id"], first,
                          "a repeat decided on a closed card did not fold")
@@ -590,6 +601,66 @@ class RepeatAlarmHolds(unittest.TestCase):
         later = self._repeat(report, alarm)
         self.assertEqual(later["appeal_id"], again["appeal_id"])
         self.assertEqual(len(self._opened(again["appeal_id"])), 1)
+
+    def test_C6_a_repeat_racing_the_seats_answer_repeat_first(self):
+        """C-6, the order C-4 leaves (round two, from the independent
+        check's X3). Her card cannot hold (closed). Her repeat is paused
+        inside its transaction having taken the card's lock and read her
+        open appeals under the share lock (an injected wait in
+        `_recorded_appeal_hit`, which the fold reaches after both); the
+        seat's answer route to her first alarm is then started and is
+        observed waiting, still running, her first alarm still open; the
+        repeat is released. No deadlock: both finish. The repeat folds into
+        her first alarm (open, its hit true, the card closed, when it was
+        decided), and the answer then closes that contest: her alarm rides
+        an answered contest until her next alarm, which opens its own,
+        routed to a named human. The closed card is held by nothing.
+
+        Red on the base, and with the share lock removed, at the wait: the
+        answer commits under her undecided repeat."""
+        from packages.spine import appeal
+        report, alarm, first = self._first_alarm_on_a_closed_card(
+            "closed_not_campus")
+        self._burst_live(report["report_id"], alarm)
+        pause = _Pause(appeal._recorded_appeal_hit)
+        her, seat = _client(), _client()
+        self.addCleanup(her.close)
+        self.addCleanup(seat.close)
+        with mock.patch.object(appeal, "_recorded_appeal_hit", pause):
+            tr, br = _run(lambda: self._contest(report["receipt"], alarm, her))
+            self.assertTrue(pause.entered.wait(BOUND),
+                            "fixture: the repeat never reached its fold")
+            ts, bs = _run(lambda: self._seat(
+                f"/api/console/appeals/{first}/answer",
+                {"outcome": "covered",
+                 "reason": "The fictional notice was reviewed."}, seat))
+            waited = _waiting_or_done(self.conn, ts)
+            held_back = (ts.is_alive(), self._state(first))
+            pause.go.set()
+            again, answered = _result(self, tr, br), _result(self, ts, bs)
+        self.assertEqual(
+            (waited, held_back), (True, (True, "routed")),
+            "the seat's answer did not wait behind her repeat: it closed the "
+            "contest while her repeat was deciding to fold into it")
+        self.assertEqual(answered.status_code, 200, answered.text)
+        self.assertEqual(again["appeal_id"], first,
+                         "a repeat decided on her open first alarm did not "
+                         "fold into it")
+        self.assertEqual(self._state(first), "answered")
+        self.assertEqual(self._appeals(report["report_id"]), [first])
+        self.assertEqual(self._card(report["card_id"]),
+                         ("none", "closed_not_campus"), "a closed card was held")
+        # her next alarm: the contest she rode is answered, so her own
+        nxt = self._repeat(report, alarm)
+        self.assertNotEqual(nxt["appeal_id"], first,
+                            "her next alarm rode an answered contest")
+        self.assertEqual(self._appeals(report["report_id"]),
+                         [first, nxt["appeal_id"]])
+        self.assertEqual(self._state(nxt["appeal_id"]), "routed")
+        self.assertEqual(self._hit(nxt["appeal_id"]),
+                         {"version": TRIPWIRE_VERSION, "hit": True})
+        self.assertEqual(self._card(report["card_id"]),
+                         ("none", "closed_not_campus"))
 
     def test_C5_a_retry_after_a_lost_reply_returns_the_same_contest(self):
         """C-5. The repeat that engaged committed; its reply is lost (the
