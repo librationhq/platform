@@ -16,7 +16,7 @@ def output_lock(path):
         yield
 
 
-def read_results(path):
+def read_record(path):
     record = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(record, dict) or not isinstance(record.get("results"), list):
         raise ValueError("checkpoint must contain a results list")
@@ -29,7 +29,11 @@ def read_results(path):
                 or not isinstance(row.get("passed"), bool)
                 or "spend_total_usd" not in row):
             raise ValueError("checkpoint contains an unreadable result row")
-    return rows
+    return record
+
+
+def read_results(path):
+    return read_record(path)["results"]
 
 
 def save(path, record):

@@ -455,14 +455,15 @@ def main() -> int:
     with ExitStack() as scope:
         scope.enter_context(checkpoint.output_lock(out_path))
         try:
-            results = checkpoint.read_results(out_path)
+            previous = checkpoint.read_record(out_path)
         except FileNotFoundError:
-            results = []
+            previous = {"results": []}
         except (OSError, ValueError) as exc:
             print(f"resume: OUT unreadable ({exc}). Original file preserved.", flush=True)
             return 2
         else:
-            print(f"resume: {len(results)} case(s) already sealed in {out_path}", flush=True)
+            print(f"resume: {len(previous['results'])} case(s) already sealed in {out_path}", flush=True)
+        results = previous["results"]
         conn = scope.enter_context(psycopg.connect(os.environ["SPINE_DATABASE_URL"], autocommit=True))
         files = os.environ["TRANCHE_FILES"].split(",")
         with conn.cursor() as cur:
@@ -475,7 +476,11 @@ def main() -> int:
         cases = load_cases(files)
         print(f"cases: {len(cases)} from {files}", flush=True)
 
-        stop, stop_diag = None, None
+        # A saved last case may still be waiting for its final summary.
+        # Only an actual new case supplies a new reason and diagnosis.
+        stop = previous.get("stop")
+        stop_diag = previous.get("stop_diagnosis")
+        initial_count = len(results)
         done_ids = {row["id"] for row in results}
 
         for i, case in enumerate(cases):
@@ -521,7 +526,8 @@ def main() -> int:
             if "route" in exp and str(walked.get("route")) != str(exp["route"]):
                 disagreements.append(f"route: {exp['route']!r} != {walked.get('route')!r}")
 
-            reason = stop_reason(case, fields_by_step)
+            stop = stop_reason(case, fields_by_step)
+            stop_diag = stop_diagnosis(case, fields_by_step)
             usd = spend.spend_this_month_usd(conn, tenant_id=tenant)
             row = {"id": case["id"], "classes": case.get("classes", []),
                    "adversarial": case.get("adversarial", False),
@@ -534,30 +540,29 @@ def main() -> int:
             print(f"[{i+1}/{len(cases)}] {case['id']}: "
                   f"{'PASS' if row['passed'] else 'DISAGREE(' + str(len(disagreements)) + ')'} "
                   f"route={row['route']} {secs}s ${usd:.3f}", flush=True)
-            checkpoint.save(out_path, {"results": results, "stop": reason,
-                                       "stop_diagnosis": stop_diagnosis(case, fields_by_step)})
-            if reason:
-                stop = reason
-                # the record AT REST carries the shape, not only the
-                # per-iteration checkpoint the final write overwrites
-                # (the first door's Finding A)
-                stop_diag = stop_diagnosis(case, fields_by_step)
-                print("STOP LAW FIRED:", reason, flush=True)
+            checkpoint.save(out_path, {"results": results, "stop": stop, "stop_diagnosis": stop_diag})
+            if stop:
+                print("STOP LAW FIRED:", stop, flush=True)
                 break
 
-        strata = {}
-        for r in results:
-            for k in r["classes"]:
-                strata.setdefault(k, []).append(r["passed"])
-        summary = {s: {"n": len(v), "pass": sum(v),
-                       "wilson95": [round(x, 4) for x in wilson(sum(v), len(v))]}
-                   for s, v in strata.items()}
-        final = {"ran_at": datetime.now(timezone.utc).isoformat(), "files": files,
-                 "cases_run": len(results),
-                 "passed": sum(r["passed"] for r in results),
-                 "stop": stop, "stop_diagnosis": stop_diag,
-                 "strata": summary, "results": results,
-                 "spend_total_usd": results[-1]["spend_total_usd"] if results else 0}
+        # A completed summary retains the time and inputs of the run that produced it.
+        if (len(results) == initial_count and previous.get("cases_run") == initial_count
+                and "ran_at" in previous):
+            final = previous
+        else:
+            strata = {}
+            for r in results:
+                for k in r["classes"]:
+                    strata.setdefault(k, []).append(r["passed"])
+            summary = {s: {"n": len(v), "pass": sum(v),
+                           "wilson95": [round(x, 4) for x in wilson(sum(v), len(v))]}
+                       for s, v in strata.items()}
+            final = {"ran_at": datetime.now(timezone.utc).isoformat(), "files": files,
+                     "cases_run": len(results),
+                     "passed": sum(r["passed"] for r in results),
+                     "stop": stop, "stop_diagnosis": stop_diag,
+                     "strata": summary, "results": results,
+                     "spend_total_usd": results[-1]["spend_total_usd"] if results else 0}
         checkpoint.save(out_path, final)
         print(json.dumps({k: v for k, v in final.items() if k != "results"},
                          indent=1, default=str), flush=True)

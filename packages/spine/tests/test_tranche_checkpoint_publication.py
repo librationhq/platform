@@ -118,6 +118,17 @@ class CheckpointPublication(unittest.TestCase):
         self.assertEqual(final, prior)
         self.assertEqual(self.out.stat().st_mode & 0o777, 0o640)
 
+    def test_no_work_resume_keeps_completed_summary_and_its_original_files(self):
+        self.assertEqual(self.run_cli(self.cases), 0)
+        prior = json.loads(self.out.read_bytes())
+        # Both selections refer only to rows that have already been published.
+        alternate = self.out.with_name("subset.json")
+        alternate.write_text(json.dumps({"cases": self.cases[:1]}), encoding="utf-8")
+        for selection in (os.environ["TRANCHE_FILES"], str(alternate)):
+            with self.subTest(files=selection), patch.dict(os.environ, TRANCHE_FILES=selection):
+                self.assertEqual(self.run_cli([]), 0)
+                self.assertEqual(json.loads(self.out.read_bytes()), prior)
+
     def test_first_unsaved_case_leaves_the_prior_prefix(self):
         for count in (0, 1):
             with self.subTest(prefix=count):
