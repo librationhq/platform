@@ -156,7 +156,7 @@ class Breaks(ReadsTheResult):
         "R5": "NOT BUILT #619", "R3": "NOT BUILT #493",
         "1.5b": "NOT BUILT #636", "4c": "NOT BUILT #635",
         "4b": "NOT BUILT #651", "5.2": "NOT BUILT #483",
-        "0z": "NOT BUILT #510", "F": "NOT BUILT #461",
+        "F": "NOT BUILT #461",
         "R1": "REFUSED AS EXPECTED", "R2": "REFUSED AS EXPECTED",
         "R5a": "REFUSED AS EXPECTED"}
 
@@ -431,14 +431,16 @@ class TheWalkWhenTheAppLoginHoldsTheOwnerRole(ReadsTheResult,
 
     # part three (the cure's)
     def test_a_mark_that_passes_is_failed_never_an_instruction(self):
-        for step in ("1.3", "0z"):
+        # (0z passed here too until #510 landed; it is no longer marked,
+        # and under this break it walks, as the drain needs no more right)
+        for step in ("1.3",):
             self.assertEqual(self.states.get(step, "").split(" (")[0],
                              "FAILED", f"step {step}: {self.states.get(step)}")
             self.assertIn("passed without its issue's change: find out why",
                           self.states[step])
         self.assertIn(walk.OWNER, self.run_.tb.get("0", ""),
                       "step 0 does not name the role the login can become")
-        self.assertResultSays(self.run_, ["0", "1.3", "0z"])
+        self.assertResultSays(self.run_, ["0", "1.3"])
 
 
 # ── the maker's breaks: every step the reviewer did not reach ──────────────
@@ -596,18 +598,32 @@ def _always_green():
     return path
 
 
-def in_child(name):
+def _finished_without_removing_her_words():
+    """0z (in the standing intake worker): the drain marks her queue row
+    done and leaves her words and contact in it."""
+    damper._FINISH_SQL = (
+        "UPDATE spine.intake_overflow SET drained_at = now() "
+        "WHERE tenant_id = %s AND overflow_id = %s AND "
+        + damper.ACTIVE + " RETURNING overflow_id")
+
+
+def in_child(names):
     """The breaks a process the walk starts applies (`walk_case.
-    child_break`), by name."""
-    if name == "3":
-        _unknown_in_a_second_process()
-    else:
-        raise AssertionError(f"no break named {name!r} for a child process")
+    child_break`), by name, comma-separated."""
+    for name in names.split(","):
+        if name == "3":
+            _unknown_in_a_second_process()
+        elif name == "0z":
+            _finished_without_removing_her_words()
+        else:
+            raise AssertionError(f"no break named {name!r} for a child "
+                                 "process")
 
 
 class EveryStepItsBreakFirstRun(Breaks, unittest.TestCase):
-    """Run one: sixteen breaks, each on for its own step only, so none
-    spreads into another's step."""
+    """Run one: seventeen breaks, each on for its own step only, so none
+    spreads into another's step (0z's is in the standing intake worker's
+    own process, which only step 0z starts)."""
 
     BREAKS = {
         "0s": "no longer calls /handoff-confirmed",
@@ -626,6 +642,7 @@ class EveryStepItsBreakFirstRun(Breaks, unittest.TestCase):
         "R1": "a stranger opened her page",
         "R3a": "the typed line is not in the words she would approve",
         "4b": "and her contest is answered: it was written",
+        "0z": "her queue row still holds her words or her contact",
     }
     SPREAD = {
         # 1.5's break: the resident who said STOP was texted card A's
@@ -669,7 +686,7 @@ class EveryStepItsBreakFirstRun(Breaks, unittest.TestCase):
                 "R1", _receipt_read_without_its_mac, _door_read)),
             mock.patch.object(console_api, "render_body", during(
                 "R3a", _typed_line_undone, _render_body)),
-        ], attrs={"child_env": {"WALK_BREAK": "3"},
+        ], attrs={"child_env": {"WALK_BREAK": "3,0z"},
                   "verifier": _always_green()})
 
     def test_0s_a_screen_that_no_longer_calls_its_route(self):
@@ -719,6 +736,9 @@ class EveryStepItsBreakFirstRun(Breaks, unittest.TestCase):
 
     def test_4b_an_answer_refused_and_written(self):
         self.assertBroke("4b")
+
+    def test_0z_a_queue_row_finished_with_her_words_left_in_it(self):
+        self.assertBroke("0z")
 
 
 _ack_assignment = console_api.acknowledge_assignment

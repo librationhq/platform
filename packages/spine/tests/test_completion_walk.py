@@ -12,7 +12,7 @@ success and fails the run, and the change that built the step must remove
 the mark. The result never says so: a marked step that passes prints FAILED,
 "passed without its issue's change: find out why", because a pass the walk
 did not expect may have another cause (a login that can become the owner
-passes #464's and #510's steps). A step that fails with no owning issue is
+passes #464's step, and passed #510's before it landed). A step that fails with no owning issue is
 not marked. Four marks cannot
 flip on their issue's landing alone (R4 #486, R5 #619, 4c #635, F #461):
 each says so in its mark and its row, and names what the change that lands
@@ -64,7 +64,8 @@ creation) and the product's (every other connection, whatever thread or
 stack opened it). Step 0 also reads what that login can BECOME (its
 memberships, direct and inherited, its attributes, its CREATE rights, what
 it owns) against exactly what 0116 gives it.
-Until #482 lands the API and the worker share it. Migrations and seeding:
+Until #482 lands the API, the worker and the standing intake worker share
+it. Migrations and seeding:
 the owner (`db_util.DSN`), on one connection the fixture closes before the
 first step; the class cleanup opens one more after the last step only to
 undo the two logins it made. The walk's own reads of the database:
@@ -78,7 +79,8 @@ card B, danger words by web at the same door (journeys 2 and 6, and the
 worker dies on twice, in understanding and in dispatch, and whose apology
 expires in flight (the recoveries, and 5.2); the report filed just before
 the database restarts (8c); card E, a draft for the #493 probe; and, last,
-the burst that step 0 needs.
+the burst of step 0, whose queued report the standing intake worker lands
+(step 0z, which walks since #510 landed).
 
 **ORDER.** The steps run in the order of their method names. The probes of
 steps the product has not built run after the proof (steps 8x and 9x): on
@@ -110,7 +112,6 @@ from psycopg.conninfo import conninfo_to_dict
 from packages.spine import appeal, ride_back, worker
 from packages.spine.api import receipt_door as door
 from packages.spine.console import queue as console_queue
-from packages.spine.intake import worker as intake_worker
 from packages.spine.tests import db_util
 from packages.spine.tests import test_living_loop as living
 from packages.spine.tests import walk_case as case
@@ -210,6 +211,20 @@ worker.beat(conn, tenant_id=tenant,
             email_adapter=case.Mail(mail), sign=sign, trusted_ca_pem=ca,
             window_at=window, now=datetime.fromisoformat(now))
 print("WALK-SURVIVED", flush=True)
+"""
+
+
+#: The standing intake worker, as its deployment runs it
+#: (`intake/worker.py`'s `run_forever` on SPINE_DATABASE_URL), in a process
+#: the walk starts and stops; every connection it opens is asked who it is.
+_STANDING_INTAKE_WORKER = """
+import os
+from packages.spine.tests import walk_case as case
+case.Logins(echo=True).install()
+case.child_break()
+from packages.spine.intake import worker
+worker.run_forever(os.environ["SPINE_DATABASE_URL"],
+                   tenant_id=os.environ["SPINE_TENANT_ID"])
 """
 
 
@@ -487,13 +502,17 @@ STEPS = {
         "0z.1", "step zero: a burst of web reports through POST /api/reports "
         "until the door answers queued"),
     "test_94_step_zero_the_queued_report_drains_under_the_app_login": (
-        "0z", "step zero: before the mark, her queued row is in the queue, "
-        "waiting, with a web report's channel word (the walk's own read); "
-        "the intake worker, on the application's login, drains it and it "
-        "arrives. #510's gap is only the refusal of the drain's own delete "
-        "(damper._drain_locked, census W1) and of its dead-letter after it "
-        "(W2), named by the statement the product ran; any other refusal, "
-        "or her row gone, dead-lettered or unchanneled, fails the step"),
+        "0z", "step zero: her queued row waits in the queue with a web "
+        "report's channel word (the walk's own read); the standing intake "
+        "worker, a process the walk starts on the application's login, "
+        "finishes it: her report lands once (the walk's own count, and, "
+        "after one worker beat seals it, one report.received on her card "
+        "in the approver's own ledger read, her contact withheld there as "
+        "the member's), the queue's "
+        "row stays, marked drained, with her words and contact removed "
+        "(only the channel word kept), and nothing is dead-lettered. The "
+        "operator's queue itself, under the application's login, is #464's "
+        "(step 1.3)"),
     "test_95_the_floor_rows_come_from_their_program": (
         "F", "the sixteen acceptance floors' rows, printed by the program "
         "#461 owns. This step cannot flip on #461's landing alone: it runs "
@@ -502,7 +521,8 @@ STEPS = {
     "test_99_every_connection_the_product_opened_was_the_app_login": (
         "0 (end)", "who connects as what, to the end: every connection the "
         "product opened in the whole walk, the processes it started "
-        "included, answered as spine_app, no superuser, no row-security "
+        "included (the second API process, the workers that die, the "
+        "standing intake worker), answered as spine_app, no superuser, no row-security "
         "bypass, row security on, no campus visible unset; the walk's own "
         "connections are exactly those its one helper opened, every other "
         "is the product's whatever thread opened it; and the database's own "
@@ -827,10 +847,11 @@ class CompletionWalk(unittest.TestCase):
             if method.startswith("test_95"):
                 floor_state = state
         arrangement = (
-            "the API and the worker connect as the application's own login "
-            "(spine_app: no superuser, no row-security bypass, row security "
-            "binding), asked of the database at every connect; until #482 "
-            "lands they share that one login. The steps print in the order "
+            "the API, the worker and the standing intake worker connect as "
+            "the application's own login (spine_app: no superuser, no "
+            "row-security bypass, row security binding), asked of the "
+            "database at every connect; until #482 lands they share that one "
+            "login. The steps print in the order "
             "they ran; step 0z, the burst, runs last but two so its crowd of "
             "cards cannot touch the case, and the NOT BUILT probes run after "
             "the proof. A NOT BUILT step's mark owns only its promise: a "
@@ -1090,16 +1111,36 @@ class CompletionWalk(unittest.TestCase):
     #: walk; only the attack module sets it (`walk_case.child_break`).
     child_env: dict = {}
 
+    def child_environment(self):
+        return {"PATH": os.environ["PATH"], "PYTHONDONTWRITEBYTECODE": "1",
+                "SPINE_DATABASE_URL": APP_DSN, "SPINE_TENANT_ID": T1,
+                "SPINE_SESSION_SECRET": os.environ["SPINE_SESSION_SECRET"],
+                **self.child_env}
+
+    def start(self, script, *argv, label):
+        """A standing process the walk starts on the application's login,
+        left running until `stop`."""
+        return subprocess.Popen(
+            [sys.executable, "-c", script, *argv], cwd=case.REPO,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            env=self.child_environment())
+
+    def stop(self, proc, *, label):
+        """Stop a standing process the walk started (SIGTERM); what it
+        printed of its connections is kept for this step."""
+        if proc.poll() is None:
+            proc.terminate()
+        out, err = proc.communicate(timeout=60)
+        self.logins.take(STEPS[self._testMethodName][0], label, out)
+        return out + err
+
     def process(self, script, *argv, label):
         """A process the walk starts on the application's login; what it
         printed of its connections is kept for this step."""
         done = subprocess.run(
             [sys.executable, "-c", script, *argv], cwd=case.REPO,
             capture_output=True, text=True, timeout=300,
-            env={"PATH": os.environ["PATH"], "PYTHONDONTWRITEBYTECODE": "1",
-                 "SPINE_DATABASE_URL": APP_DSN, "SPINE_TENANT_ID": T1,
-                 "SPINE_SESSION_SECRET": os.environ["SPINE_SESSION_SECRET"],
-                 **self.child_env})
+            env=self.child_environment())
         self.logins.take(STEPS[self._testMethodName][0], label, done.stdout)
         return done
 
@@ -2329,102 +2370,78 @@ class CompletionWalk(unittest.TestCase):
                          "the burst never queued a report")
         self.case["queued"] = (words if n == 39 else
                                f"Crowd report {n}: the west door is slow.")
+        self.case["queued_by"] = f"walk-crowd-{n}@example.edu"
 
-    @unittest.expectedFailure
     def test_94_step_zero_the_queued_report_drains_under_the_app_login(self):
-        """EXPECTED_FAILURE: #510 the drain runs under the app login.
-        (#510: it finishes a row without a delete that login lacks.)
-        EXPECTED_FAILURE_PATH: packages/spine/intake/damper.py
-        """
-        queued, a_report = self.need("queued", "a_report")
-        # BEFORE THE PROMISE: her queued row is in the queue, waiting, with
-        # the channel word a web report carries (read from card A's own
-        # report, the walk's own read); a row gone, or with no channel, fails
-        # here, loudly
+        queued, by, a_report = self.need("queued", "queued_by", "a_report")
+        # her queued row waits in the queue with the channel word a web
+        # report carries (read from card A's own report; the walk's own
+        # reads, as is everything of the queue's: no screen shows it)
         [(web,)] = self.read("SELECT source_channel FROM spine.reports WHERE "
                              "tenant_id = %s AND report_id = %s", T1, a_report)
-        mine = ("SELECT overflow_id::text, source_channel FROM "
-                "spine.intake_overflow WHERE tenant_id = %s AND "
-                "payload->>'content_text' = %s")
-        rows = self.read(mine, T1, queued)
-        self.assertEqual([r[1] for r in rows], [web], "her queued report is "
-                         f"not in the queue, waiting, with its channel: {rows}")
-        [(overflow, _web)] = rows
-        drainer = intake_worker._connect(APP_DSN, T1)
-        self.addCleanup(drainer.close)
-        deadline = time.monotonic() + 150
-        refused, arrived = None, False
-        while time.monotonic() < deadline:
-            try:
-                intake_worker.drain_tick(drainer, tenant_id=T1)
-            except psycopg.errors.InsufficientPrivilege as exc:
-                # #510's gap is ONLY the refusal of the drain's own delete
-                # (damper._drain_locked, census W1) and of its dead-letter
-                # after it (census W2); a refusal of any other statement is
-                # not the mark's
-                refused = self.drain_refusal(exc)
-                break
-            # whether her report arrived (the walk's own read)
-            arrived = bool(self.read(
-                "SELECT 1 FROM spine.reports WHERE tenant_id = %s AND "
-                "content_text = %s", T1, queued))
-            if arrived:
-                break
-            time.sleep(3)
-        if not arrived:
-            # her row is still in the queue as it was: not gone, not
-            # dead-lettered, not unchanneled
-            self.assertEqual(self.read(mine, T1, queued), [(overflow, web)],
-                             "her queued report is gone from the queue or "
-                             "changed, and never arrived")
-            self.assertEqual(self.read(
-                "SELECT count(*) FROM spine.staging_quarantine WHERE "
-                "tenant_id = %s AND staging_row->>'overflow_id' = %s",
-                T1, overflow)[0][0], 0, "her queued report was dead-lettered")
-        self.promise("#510", refused is None,
-                     f"the drain was refused: {refused}")
-        self.assertTrue(arrived, "her queued report never arrived")
-
-    @staticmethod
-    def drain_refusal(exc):
-        """The refusal #510 owns, named by the statement the product ran
-        (the query on psycopg's own `execute` frame) and the arm of the
-        damper that ran it (its function and census mark), or the error
-        itself, raised again, when any refusal in it is another's."""
-        import linecache
-        said = []
-        for e in reversed(_chain(exc)):          # the first refused, first
-            if not isinstance(e, psycopg.errors.InsufficientPrivilege):
-                continue
-            query, arm = None, None
-            tb = e.__traceback__
-            while tb is not None:
-                f = tb.tb_frame
-                if f.f_code.co_name == "execute" and "query" in f.f_locals:
-                    query = str(f.f_locals["query"])
-                if f.f_globals.get("__name__") == \
-                        "packages.spine.intake.damper":
-                    near = " ".join(linecache.getline(
-                        f.f_code.co_filename, n)
-                        for n in range(tb.tb_lineno - 1, tb.tb_lineno + 2))
-                    mark = re.search(r"census (W\d)", near)
-                    arm = (f.f_code.co_name, mark and mark.group(1))
-                tb = tb.tb_next
-            said.append((arm, query, e))
-        owned = [("_drain_locked", "W1"), ("_drain_locked", "W2")]
-        ok = (said and said[0][0] == owned[0]
-              and all(arm in owned for arm, _q, _e in said)
-              and all((q or "").startswith("DELETE FROM spine.intake_overflow")
-                      for _a, q, _e in said))
-        if not ok:
-            raise AssertionError(
-                "a refusal not #510's (the drain's own delete, W1, and its "
-                "dead-letter, W2): " + "; ".join(
-                    f"{arm} ran {(q or '?')[:60]!r}: {e}" for arm, q, e in said)
-            ) from exc
-        return "; ".join(f"damper.{arm[0]} ({arm[1]}) ran "
-                         f"{q.split(' WHERE')[0]!r}: {type(e).__name__}: "
-                         f"{str(e).strip()}" for arm, q, e in said)
+        rows = self.read(
+            "SELECT overflow_id::text, source_channel, drained_at IS NULL "
+            "FROM spine.intake_overflow WHERE tenant_id = %s AND "
+            "payload->>'content_text' = %s", T1, queued)
+        self.assertEqual([r[1:] for r in rows], [(web, True)], "her queued "
+                         f"report is not waiting in the queue with its "
+                         f"channel: {rows}")
+        overflow = rows[0][0]
+        landed = ("SELECT count(*) FROM spine.reports WHERE tenant_id = %s "
+                  "AND content_text = %s")
+        # the standing intake worker, started as its deployment starts it
+        # (`python -m packages.spine.intake.worker`'s loop), on the
+        # application's login; the walk stops it once her report landed
+        standing = self.start(_STANDING_INTAKE_WORKER,
+                              label="the intake worker")
+        try:
+            deadline = time.monotonic() + 150
+            while time.monotonic() < deadline:
+                if self.read(landed, T1, queued)[0][0]:
+                    break
+                self.assertIsNone(standing.poll(), "the standing intake "
+                                  "worker ended before her report landed")
+                time.sleep(2)
+            # one more of its ticks (5 s), so a second landing would show
+            time.sleep(6)
+            self.assertIsNone(standing.poll(), "the standing intake worker "
+                              "ended")
+        finally:
+            said = self.stop(standing, label="the intake worker")
+        print(f"\n--- step 0z: the standing intake worker said "
+              f"{[ln for ln in said.splitlines() if ln.startswith('drain:')]}",
+              file=sys.stderr)
+        self.assertEqual(self.read(landed, T1, queued)[0][0], 1,
+                         "her queued report did not land exactly once")
+        # the queue's row stays, marked drained, keeping only the channel
+        # word: her words and her contact are removed from it
+        [(done, payload)] = self.read(
+            "SELECT drained_at IS NOT NULL, payload FROM "
+            "spine.intake_overflow WHERE tenant_id = %s AND overflow_id = %s",
+            T1, overflow)
+        self.assertTrue(done, "her queue row is not marked drained")
+        self.assertEqual(payload, {"source_channel": web}, "her queue row "
+                         "still holds her words or her contact")
+        self.assertNotIn(by, json.dumps(payload))
+        self.assertEqual(self.read(
+            "SELECT count(*) FROM spine.staging_quarantine WHERE "
+            "tenant_id = %s AND staging_row->>'overflow_id' = %s",
+            T1, overflow)[0][0], 0, "her queued report was dead-lettered")
+        # and on her card, once one beat of the worker has sealed it, the
+        # approver's own ledger read holds her filing once, her contact
+        # withheld as a member's
+        self.beat()
+        [(card,)] = self.read("SELECT card_id::text FROM spine.reports WHERE "
+                              "tenant_id = %s AND content_text = %s",
+                              T1, queued)
+        ledger = self.seat(case.APPROVER).get(
+            f"/api/console/cards/{card}/ledger")
+        self.assertEqual(ledger.status_code, 200, ledger.text)
+        filed = [(e["actor_kind"], e["actor_ref"])
+                 for e in ledger.json()["entries"]
+                 if e["literal"] == "report.received"]
+        self.assertEqual(filed, [("member", None)], "her card's ledger does "
+                         "not hold her filing once, her contact withheld")
 
     @unittest.expectedFailure
     def test_95_the_floor_rows_come_from_their_program(self):
@@ -2464,7 +2481,8 @@ class CompletionWalk(unittest.TestCase):
         processes = {case.Logins.split(o)[0] for _s, o, _w, _k in
                      self.logins.seen} - {None}
         self.assertEqual(processes, {"second API process",
-                                     "the worker that dies"}, processes)
+                                     "the worker that dies",
+                                     "the intake worker"}, processes)
         wrong = self.logins.wrong()
         self.assertFalse(wrong, f"{len(wrong)} connections the product "
                          "opened were not the application's own login; the "
