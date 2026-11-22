@@ -38,7 +38,7 @@ NEEDS = {  # what ANY change of a path of the class needs, beyond the fast check
     "FLOOR": ("suite", "attack"),  # the tests that keep a product promise: never on the ladder
     "PRODUCT": ("suite", "attack"),
     "TEST": ("suite", "attack"),  # a new test file too: nothing but trust lightens a test
-    "INSTRUMENT": ("suite", "attack"),  # retired names: a file at one is attacked like any test, before the merge, always
+    "INSTRUMENT": ("suite", "attack"),  # operating instruments and retired names, always reviewed before merge
     "PROSE": (),
     "TOOL": (),
     "UNKNOWN": ("suite", "attack"),
