@@ -1,7 +1,8 @@
 """Measure fictional AC-5 receipt identity, visible landing and assigned provider conditions.
 
 The five-second bound is checked per submitted report in the supplied transcript.
-Queue-order qualification and approved-host performance are unevaluated.
+Page ordering can be checked when independent event observations accompany the pages.
+Approved-host performance is unevaluated.
 """
 import argparse
 import json
@@ -39,6 +40,18 @@ class Fixture:
     text: str
     priority: str = "ordinary"
 
+    @property
+    def rank_before_floor(self):
+        return 1 if self.priority == "tripwire" else 3
+
+    @property
+    def effective_rank(self):
+        # Each non-refusal AC-5 group represents a U1 outage. A native
+        # refusal shares the first lane with tripwire input under §5.1a.
+        if self.group == "model_refusal":
+            return 1
+        return {"tripwire": 1, "lep": 2, "ordinary": 3}[self.priority]
+
 
 def fixtures():
     """Stable fictional identifiers for each of the public report counts."""
@@ -73,12 +86,31 @@ class Observation:
     disposition: str
     outcome: str
     http_status: int | None = None
+    priority: str | None = None
+    observed_queue: tuple[str, ...] | None = None
+    observed_ranks: tuple[int, ...] | None = None
+    landing_evidence: tuple | None = None
+    after_pass: tuple[tuple[str, int], ...] | None = None
+    after_evidence: tuple | None = None
+    final_evidence: tuple | None = None
+    finished_ns: int | None = None
+    prior_sources: dict | None = None
+    after_prior_sources: dict | None = None
+
+
+@dataclass(frozen=True)
+class Priority:
+    kind: str
+    priority_id: str
+    ordinary_id: str
+    observed_queue: tuple[str, ...]
 
 
 @dataclass(frozen=True)
 class Run:
     run_id: str
     observations: tuple[Observation, ...]
+    priority: tuple[Priority, ...] | None = None
 
 
 def check_case(fixture, observation):
@@ -104,6 +136,197 @@ def check_case(fixture, observation):
             or not 0 <= observation.arrival_ns <= observation.visible_ns):
         return "arrival and operator-visible timing evidence is missing or invalid"
     return None
+
+
+def _grade_page(page, prefix, expected, compared, rank_pairs):
+    """Read ranks in the order actually returned, including unrelated backlog.
+    Check the fixture-specific rank only for the campaign receipts on this page.
+    """
+    failures = []
+    page = list(page)
+    if len(page) > 200:
+        return [f"{prefix}: public queue page exceeds 200 rows"]
+    seen = {}
+    lowest = 0
+    for report_id, rank in page:
+        if (not isinstance(report_id, str) or not report_id or report_id in seen
+                or type(rank) is not int or rank not in (1, 2, 3)):
+            failures.append(f"{prefix}: invalid effective queue rank or receipt")
+            continue
+        seen[report_id] = rank
+        if report_id in expected and rank != expected[report_id]:
+            failures.append(f"{prefix}: expected effective rank {expected[report_id]} "
+                            f"for {report_id}, observed {rank}")
+        if rank < lowest:
+            failures.append(f"{prefix}: priority inversion for {report_id} "
+                            f"at rank {rank} behind rank {lowest}")
+        lowest = max(lowest, rank)
+
+    campaign = {key: rank for key, rank in seen.items()
+                if key in expected and rank == expected[key]}
+    ranks = set(campaign.values())
+    if 3 in ranks:
+        compared.update(key for key, rank in campaign.items() if rank < 3)
+    rank_pairs.update((a, b) for a in ranks for b in ranks if a < b)
+    return failures
+
+
+def _fact(value):
+    if not isinstance(value, (tuple, list)) or len(value) != 2:
+        return None
+    kind, event = value
+    if kind == "pending" and event is None:
+        return kind, None
+    if kind in ("native_refusal", "outage") and isinstance(event, str) and event.strip():
+        return kind, event
+    return None
+
+
+def _page_condition(bracket, final):
+    """Independent append-only source reads bracket this particular GET."""
+    if not isinstance(bracket, (tuple, list)) or len(bracket) != 2 or final is None:
+        return None, "unavailable committed evidence"
+    before, after = (_fact(item) for item in bracket)
+    if before is None or after is None:
+        return None, "unavailable committed evidence"
+    # Several immutable refusal steps can commit for the same receipt.
+    # Their UUIDs may differ while the obligation remains present throughout.
+    if before[0] == after[0] and before[0] in ("pending", final[0]):
+        return before[0], None
+    if before[0] == "pending" and after[0] == final[0]:
+        return None, "source commit overlapped the public page observation"
+    return None, "independent source records disagree"
+
+
+def _bind_events(values, owners, report_id):
+    """One independently observed event cannot establish two receipts."""
+    valid = True
+    for value in values:
+        fact = _fact(value)
+        if fact and fact[1] and owners.setdefault(fact[1], report_id) != report_id:
+            valid = False
+    return valid
+
+
+def _waiting_rank(value, fixture, previous):
+    """Read a waiting receipt's source again on this page; later refusal can promote it."""
+    stable = _fact(value)
+    bracket = (stable, stable) if stable else value
+    if not isinstance(bracket, (tuple, list)) or len(bracket) != 2:
+        return None, previous, "unavailable committed evidence", ()
+    before, after = (_fact(item) for item in bracket)
+    if not before or not after:
+        return None, previous, "unavailable committed evidence", bracket
+    if (before[0] == "outage" and after[0] == "native_refusal" and previous[0] == "outage"):
+        return None, after, "source commit overlapped the public page observation", bracket
+    if before[0] == after[0] == "native_refusal":
+        return 1, after, None, bracket
+    if before[0] == after[0] == previous[0] == "outage":
+        return fixture.effective_rank, after, None, bracket
+    return None, previous, "independent source records disagree", bracket
+
+
+def check_priority(run, reports):
+    failures = []
+    compared = set()
+    rank_pairs = set()
+    pages = {}
+    ranks_by_receipt = {}
+    planned = {fixture.key: fixture for fixture in fixtures()}
+    # Submissions are serial. Prior passes have finished by the next receipt.
+    settled = {}
+    source_owners = {}
+    previous_finish = None
+    for row in run.observations:
+        prefix = f"{run.run_id}/{row.fixture_key}"
+        if (type(row.arrival_ns) is not int or type(row.visible_ns) is not int
+                or type(row.finished_ns) is not int or row.finished_ns < row.visible_ns
+                or previous_finish is not None and row.arrival_ns < previous_finish):
+            failures.append(f"{prefix}: unknown order, missing or overlapping receipt observation times")
+        if type(row.finished_ns) is int:
+            previous_finish = max(previous_finish or 0, row.finished_ns)
+        fixture = planned.get(row.fixture_key)
+        if fixture is None:
+            failures.append(f"{prefix}: unknown fixture for queue ranking")
+            continue
+        if row.priority != fixture.priority:
+            failures.append(f"{prefix}: expected {fixture.priority} input lane, observed {row.priority!r}")
+        order, ranks = row.observed_queue, row.observed_ranks
+        if (not isinstance(order, (list, tuple)) or not isinstance(ranks, (list, tuple))
+                or len(order) != len(ranks) or order.count(row.intake_id) != 1):
+            failures.append(f"{prefix}: missing or invalid first actionable queue page or ranks")
+            continue
+        pages[row.intake_id] = order
+        ranks_by_receipt[row.intake_id] = ranks
+        final = _fact(row.final_evidence)
+        required = "native_refusal" if fixture.group == "model_refusal" else "outage"
+        if final is None or final[0] != required:
+            failures.append(f"{prefix}: unknown order, missing assigned committed {required} record")
+            final = None
+        else:
+            for bracket in (row.landing_evidence, row.after_evidence, [final]):
+                if isinstance(bracket, (list, tuple)) and not _bind_events(bracket, source_owners, row.intake_id):
+                    failures.append(f"{prefix}: independent source record reused for different receipts")
+
+        def grade_sample(page, bracket, prior_sources, *, completed=False):
+            page = list(page)
+            observed = {}
+            for report_id, _ in page:
+                if report_id not in settled:
+                    continue
+                earlier, earlier_fact = settled[report_id]
+                value = prior_sources.get(report_id) if isinstance(prior_sources, dict) else None
+                rank, latest, issue, records = _waiting_rank(value, earlier, earlier_fact)
+                if not _bind_events(records, source_owners, report_id):
+                    failures.append(f"{prefix}: independent source record reused for different receipts")
+                if issue:
+                    failures.append(f"{prefix}: unknown order for waiting {report_id}, {issue}")
+                else:
+                    observed[report_id] = rank
+                settled[report_id] = (earlier, latest)
+            relation, reason = _page_condition(bracket, final)
+            if reason:
+                failures.append(f"{prefix}: unknown order, {reason}")
+            elif completed and relation == "pending":
+                failures.append(f"{prefix}: missing committed condition on the post-pass page")
+            else:
+                observed[row.intake_id] = (fixture.rank_before_floor if relation == "pending"
+                                           else fixture.effective_rank)
+            failures.extend(_grade_page(page, prefix, observed, compared, rank_pairs))
+
+        grade_sample(zip(order, ranks), row.landing_evidence, row.prior_sources)
+        if row.after_pass is not None:
+            page = row.after_pass
+            if (not isinstance(page, (tuple, list))
+                    or not all(isinstance(entry, (tuple, list)) and len(entry) == 2 for entry in page)
+                    or sum(entry[0] == row.intake_id for entry in page) != 1):
+                failures.append(f"{prefix}: missing receipt on the post-pass queue page")
+            else:
+                grade_sample(page, row.after_evidence, row.after_prior_sources, completed=True)
+        elif fixture.rank_before_floor != fixture.effective_rank:
+            failures.append(f"{prefix}: missing post-pass evidence for effective rank {fixture.effective_rank}")
+        # Each following submission is made after this pass and its committed
+        # source read. Only an independently observed final event carries forward.
+        if final is not None:
+            settled[row.intake_id] = (fixture, final)
+
+    # The separate priority comparisons in existing transcripts quote the
+    # priority report's first landing. Bind each quote to the same page.
+    for pair in run.priority or ():
+        order = pages.get(pair.priority_id)
+        if (pair.kind not in {"tripwire", "lep"} or reports.get(pair.priority_id) != pair.kind
+                or reports.get(pair.ordinary_id) != "ordinary" or order is None
+                or not isinstance(pair.observed_queue, (list, tuple))
+                or tuple(order) != tuple(pair.observed_queue) or order.count(pair.ordinary_id) != 1
+                or ranks_by_receipt[pair.priority_id][order.index(pair.ordinary_id)] != 3):
+            failures.append(f"{run.run_id}: invalid {pair.kind} priority comparison for {pair.priority_id}")
+    missing_pairs = sorted({(1, 2), (1, 3), (2, 3)} - rank_pairs)
+    if missing_pairs:
+        failures.append(f"{run.run_id}: unknown order, no joint queue observation for rank pairs {missing_pairs}")
+    for report_id, (fixture, _) in settled.items():
+        if fixture.effective_rank < 3 and report_id not in compared:
+            failures.append(f"{run.run_id}: unknown order, missing priority comparison for {report_id}")
+    return failures
 
 
 def check_campaign(runs):
@@ -154,6 +377,7 @@ def transcript(path):
     blob = json.loads(path.read_text(encoding="utf-8"))
     return tuple(Run(
         run["run_id"], tuple(Observation(**row) for row in run["observations"]),
+        None if run.get("priority") is None else tuple(Priority(**pair) for pair in run["priority"]),
     ) for run in blob["runs"])
 
 
@@ -162,6 +386,11 @@ def main(argv=None):
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--fixtures", action="store_true", help="print the fictional report roster")
     action.add_argument("--observations", type=Path, help="check a captured JSON transcript")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--measurement-only", action="store_true",
+                      help="only grade receipt identity, landing time and assigned condition")
+    mode.add_argument("--require-queue-order", action="store_true",
+                        help="require committed-source and public-page ordering evidence for every run")
     args = parser.parse_args(argv)
     if args.fixtures:
         print(json.dumps({"ruling": RULE, "runs_required": RUN_COUNT,
@@ -172,11 +401,26 @@ def main(argv=None):
     if args.observations is None:
         parser.exit(2, "AC-5 UNMEASURED. Supply a functional transcript. Queue order and approved-host performance are unevaluated.\n")
     try:
-        statistics, failures = check_campaign(transcript(args.observations))
+        runs = transcript(args.observations)
+        statistics, failures = check_campaign(runs)
+        queue_order = "unevaluated"
+        if not args.measurement_only and (args.require_queue_order or any(run.priority is not None for run in runs)):
+            ordering = []
+            for run in runs:
+                if run.priority is None:
+                    ordering.append(f"{run.run_id}: unknown order, no recorded public pages")
+                else:
+                    reports = {row.intake_id: row.priority for row in run.observations}
+                    ordering.extend(check_priority(run, reports))
+            if ordering:
+                queue_order = "unknown" if all("unknown order" in msg for msg in ordering) else "failed"
+            else:
+                queue_order = "observed pages passed" if not failures else "incomplete campaign"
+            failures.extend(ordering)
     except (OSError, ValueError, TypeError, KeyError) as error:
         parser.exit(2, f"Invalid AC-5 transcript: {error}\n")
     print(json.dumps({"ruling": RULE, "statistics": statistics, "failures": failures,
-                      "queue_order": "unevaluated", "approved_host_performance": "unevaluated"},
+                      "queue_order": queue_order, "approved_host_performance": "unevaluated"},
                      indent=2))
     return int(bool(failures))
 

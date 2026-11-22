@@ -31,3 +31,14 @@ class CollectorDatabase(unittest.TestCase):
         self.assertEqual(len(run.observations), len(roster))
         for fixture, row in zip(roster, run.observations, strict=True):
             self.assertIsNone(qualifier.check_case(fixture, row), (fixture.key, row))
+        for fixture, row in zip(roster, run.observations, strict=True):
+            expected = "native_refusal" if fixture.group == "model_refusal" else "outage"
+            self.assertEqual(row.final_evidence[0], expected)
+            self.assertTrue(row.final_evidence[1])
+            if row.after_pass is not None:
+                for fact in row.after_evidence:
+                    self.assertEqual(fact[0], expected)
+                self.assertEqual(dict(row.after_pass)[row.intake_id], fixture.effective_rank)
+        reports = {row.intake_id: row.priority for row in run.observations}
+        problems = qualifier.check_priority(run, reports)
+        self.assertTrue(all("source commit overlapped" in reason for reason in problems), problems)

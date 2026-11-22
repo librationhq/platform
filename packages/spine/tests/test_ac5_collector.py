@@ -3,13 +3,13 @@
 import os
 import unittest
 import uuid
-from collections import Counter
-from contextlib import nullcontext
+from collections import Counter, deque
+from contextlib import contextmanager, nullcontext
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from importlib import import_module
-from threading import Event, Thread
+from threading import Event, Lock, Thread
 from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
@@ -38,11 +38,26 @@ class CollectorRoutes(unittest.TestCase):
         self.enterContext(patch.object(api.receipt_door, "token", return_value="fictional-receipt"))
         self.enterContext(patch.object(api, "read_queue", side_effect=self.read_queue))
         self.client = self.enterContext(TestClient(api.app))
+        self.commit_lock = Lock()
+        self.step_store = {}
+        self.completed = deque()
+        self.enterContext(patch.object(ac5_collector, "_unavailable_evidence", self.evidence_window))
         self.drop = set()
         self.queue_limit = None
         self.landing_seen = Event()
 
+    @contextmanager
+    def evidence_window(self, receipts):
+        # This fictional store can hold a stable snapshot across the public GET.
+        # The PostgreSQL driver samples independent read-committed transactions.
+        with self.commit_lock:
+            yield lambda: {r.report_id: self.step_store.get(r.report_id, ("pending", None)) for r in receipts}
+
     def submit(self, conn, *, content_text, **kwargs):
+        # Retire the oldest completed fictional case before the next arrival.
+        # Unprocessed backlog stays in the same bounded public window.
+        if len(self.completed) >= 200:
+            self.drop.add(self.completed.popleft())
         card_id = str(uuid.UUID(int=len(self.rows) + 1))
         report_id = str(uuid.UUID(int=len(self.rows) + 501))
         self.submitted.append(content_text)
@@ -57,7 +72,7 @@ class CollectorRoutes(unittest.TestCase):
     def read_queue(self, conn, *, tenant_id):
         rows = sorted(self.rows.values(), key=lambda row: row["intake_rank"])
         visible = [row for row in rows if row["card_id"] not in self.drop]
-        page = visible[:self.queue_limit]
+        page = visible[:200 if self.queue_limit is None else self.queue_limit]
         return QueuePage(rows=[
             dict(row, resolve="unassigned", protect="unassessed", overlay="quiet",
                  stale_pending=False, source_channel="member_web",
@@ -100,8 +115,13 @@ class CollectorRoutes(unittest.TestCase):
                 causes = {"transport_error"}
         row = self.rows[receipt.card_id]
         outage_rank = {"tripwire_lexicon": 1, "lep_low_confidence": 2, "normal": 3}
-        row.update(base="triage_review", floored=True,
-                   intake_rank=1 if "refusal" in causes else outage_rank[row["intake_priority"]])
+        with self.commit_lock:
+            source = "native_refusal" if "refusal" in causes else "outage"
+            if causes & {"refusal", "breaker_open", "first_progress", "transport_error"}:
+                self.step_store[receipt.report_id] = (source, str(uuid.uuid4()))
+            row.update(base="triage_review", floored=True,
+                       intake_rank=1 if "refusal" in causes else outage_rank[row["intake_priority"]])
+            self.completed.append(receipt.card_id)
         return {"causes": causes}
 
     def test_full_roster_passes_through_intake_and_real_queue_route(self):
@@ -115,6 +135,135 @@ class CollectorRoutes(unittest.TestCase):
         })
         for fixture, row in zip(roster, run.observations, strict=True):
             self.assertIsNone(qualifier.check_case(fixture, row), fixture.key)
+        reports = {row.intake_id: row.priority for row in run.observations}
+        self.assertEqual(qualifier.check_priority(run, reports), [])
+
+    def test_priority_before_first_ordinary_uses_the_page_where_they_meet(self):
+        ordinary, smoke, lep = qualifier.fixtures()[:3]
+        run = ac5_collector.collect_run(
+            self.client, "fictional-late-ordinary", self.drive, roster=(smoke, lep, ordinary),
+        )
+        reports = {row.intake_id: row.priority for row in run.observations}
+        self.assertEqual(qualifier.check_priority(run, reports), [])
+
+    def test_reports_on_disjoint_pages_supply_no_order_between_them(self):
+        ordinary, smoke, lep = qualifier.fixtures()[:3]
+
+        def remove_older(receipt, call, health):
+            self.drop.update(card for card in self.rows if card != receipt.card_id)
+            return self.drive(receipt, call, health)
+
+        run = ac5_collector.collect_run(
+            self.client, "fictional-disjoint", remove_older, roster=(smoke, lep, ordinary),
+        )
+        reports = {row.intake_id: row.priority for row in run.observations}
+        self.assertTrue(all(row.visible_ns is not None for row in run.observations))
+        failures = qualifier.check_priority(run, reports)
+        for row in run.observations[:2]:
+            self.assertTrue(any(row.intake_id in problem for problem in failures))
+
+    def test_lep_lands_before_outage_then_earns_rank_two_on_a_fresh_page(self):
+        ordinary, smoke, lep = qualifier.fixtures()[:3]
+        sampled = Event()
+        original = ac5_collector._operator_landing
+        def observe(*args):
+            result = original(*args)
+            if result[1].get("intake_priority") == "lep_low_confidence":
+                sampled.set()
+            return result
+        def after_deadline(receipt, call, health):
+            if self.rows[receipt.card_id]["intake_priority"] == "lep_low_confidence":
+                self.rows[receipt.card_id].update(base="triage_review", intake_rank=3, floored=False)
+                self.assertTrue(sampled.wait(3))
+            return self.drive(receipt, call, health)
+        with patch.object(ac5_collector, "_operator_landing", side_effect=observe):
+            run = ac5_collector.collect_run(self.client, "fictional-two-phase", after_deadline,
+                                             roster=(ordinary, smoke, lep))
+        row = run.observations[-1]
+        self.assertEqual(dict(zip(row.observed_queue, row.observed_ranks))[row.intake_id], 3)
+        self.assertEqual(dict(row.after_pass)[row.intake_id], 2)
+        self.assertEqual(qualifier.check_priority(run, {r.intake_id: r.priority for r in run.observations}), [])
+
+    def test_committed_step_overlapping_the_exact_queue_get_leaves_order_unknown(self):
+        first = qualifier.fixtures()[:3]
+        refused = next(f for f in qualifier.fixtures() if f.group == "model_refusal")
+        allowed, recorded, ready = Event(), Event(), Event()
+
+        def drive(receipt, call, health):
+            if call.group == "model_refusal":
+                self.rows[receipt.card_id].update(base="triage_review", intake_rank=3)
+                ready.set()
+                self.assertTrue(allowed.wait(3))
+            facts = self.drive(receipt, call, health)
+            if call.group == "model_refusal":
+                recorded.set()
+            return facts
+
+        def queue(conn, *, tenant_id):
+            page = self.read_queue(conn, tenant_id=tenant_id)
+            if ready.is_set() and not recorded.is_set():
+                allowed.set()
+                self.assertTrue(recorded.wait(3))
+            return page
+
+        @contextmanager
+        def window(receipts):
+            receipt = receipts[-1]
+            if self.rows[receipt.card_id]["content_text"] != refused.text:
+                with self.evidence_window(receipts) as read:
+                    yield read
+            else:
+                self.assertTrue(ready.wait(3))
+                yield lambda: {r.report_id: self.step_store.get(r.report_id, ("pending", None)) for r in receipts}
+
+        with patch.object(api, "read_queue", side_effect=queue):
+            run = ac5_collector.collect_run(self.client, "fictional-overlap", drive,
+                                             roster=(*first, refused), evidence_window=window)
+        row = run.observations[-1]
+        self.assertIsNone(qualifier.check_case(refused, row))
+        self.assertEqual(row.landing_evidence, (("pending", None), row.final_evidence))
+        self.assertEqual(dict(zip(row.observed_queue, row.observed_ranks))[row.intake_id], 3)
+        self.assertEqual(dict(row.after_pass)[row.intake_id], 1)
+        failures = qualifier.check_priority(run, {r.intake_id: r.priority for r in run.observations})
+        self.assertEqual(failures, [f"{run.run_id}/{refused.key}: unknown order, "
+                                    "source commit overlapped the public page observation"])
+
+    def test_a_newly_committed_refusal_on_a_waiting_receipt_changes_its_owed_rank(self):
+        ordinary, smoke, lep = qualifier.fixtures()[:3]
+
+        def drive(receipt, call, health):
+            if self.rows[receipt.card_id]["content_text"] == lep.text:
+                waiting = next(row for row in self.rows.values() if row["content_text"] == ordinary.text)
+                with self.commit_lock:
+                    # A separately committed step arrives on the older card.
+                    # Its public projection still shows the earlier ordinary rank.
+                    self.step_store[waiting["report_id"]] = ("native_refusal", str(uuid.uuid4()))
+            return self.drive(receipt, call, health)
+
+        run = ac5_collector.collect_run(self.client, "fictional-waiting-refusal", drive,
+                                         roster=(ordinary, smoke, lep))
+        first, _, last = run.observations
+        self.assertEqual(first.final_evidence[0], "outage")
+        self.assertEqual(last.prior_sources[first.intake_id][0], "native_refusal")
+        failures = qualifier.check_priority(run, {r.intake_id: r.priority for r in run.observations})
+        self.assertTrue(any(f"expected effective rank 1 for {first.intake_id}, observed 3" in reason
+                            for reason in failures))
+
+    def test_correctly_sorted_but_unpromoted_native_refusal_is_reported(self):
+        fixture = next(f for f in qualifier.fixtures() if f.group == "model_refusal")
+        def serve_ordinary_rank(conn, *, tenant_id):
+            page = self.read_queue(conn, tenant_id=tenant_id)
+            for row in page.rows:
+                row.intake_rank = 3
+            return page
+        with patch.object(api, "read_queue", side_effect=serve_ordinary_rank):
+            run = ac5_collector.collect_run(self.client, "fictional-no-promotion",
+                                             self.drive, roster=[fixture])
+        row = run.observations[0]
+        self.assertEqual(row.outcome, "native_refusal")
+        failures = qualifier.check_priority(run, {row.intake_id: row.priority})
+        self.assertTrue(any("expected effective rank 1" in reason for reason in failures))
+
     def test_two_receipts_for_one_assigned_body_cannot_fill_two_roster_slots(self):
         first, second = qualifier.fixtures()[3:5]
         roster = (first, replace(second, text=first.text))
