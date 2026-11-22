@@ -17,6 +17,8 @@ While the map's `[trust] widening` is off (as the road lands) no class is widene
 It decides from statuses and path NAMES alone (`git diff --name-status --no-renames -z`: two trees). It never
 opens, stats or follows a changed path. A rename is a delete and an add. A path no rule names is UNKNOWN and
 carries the full weight. A path under the founder's wall is named in `reasons` by its rule, never by its name.
+A path that is, or runs through, a name a wall stands at, in any letter case or Unicode form a file system may
+fold (`fold`), is weighed as that wall too (`measure`): where names fold, git puts it in the wall's place (#721).
 `--changes`: a line that cannot be read makes the program exit 2; a name with a tab or a newline has no such form.
 
 The ONE place it reads file contents is `--tree <dir>`, and there only the test files of that checkout (the
@@ -24,7 +26,7 @@ base's: `packages/*/tests/**/*.py`, `web/src/**/*.test.*`; never one whose own n
 a changed path of class PROSE or TOOL whose path or base name one of them names needs the suite ("named by
 <test file>"). Their words are collected once per run. If the scan cannot run, the suite is needed.
 Standard library only; runs on Python 3.12."""
-import argparse, json, os, re, subprocess, sys, tomllib
+import argparse, json, os, re, subprocess, sys, tomllib, unicodedata
 from collections import Counter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -105,8 +107,67 @@ def _norm(path):
     return "/".join(out)
 
 
-def classify(path, m):
-    """-> (class, rule or None). First matching rule wins."""
+# Code points a file system may read away (Unicode's Default_Ignorable_Code_Point; HFS+ and Linux casefold drop them).
+_IGNORABLE = re.compile("[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e"
+                        "\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufff8"
+                        "\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff]")
+
+
+def fold(path):
+    """The one name a file system that folds names may read `path` as, segment by segment, at least as strictly as
+    any: compatibility decomposition, the ignorable and format characters dropped, full case folding, and a
+    trailing dot or space dropped. (APFS, measured: case in full, composed and decomposed forms; NTFS: the trailing
+    dot and space; HFS+ and Linux casefold: the ignorables; the compatibility forms no file system measured.)"""
+    def one(seg):
+        s = "".join(c for c in unicodedata.normalize("NFKD", seg)
+                    if not _IGNORABLE.match(c) and unicodedata.category(c) != "Cf")
+        s = unicodedata.normalize("NFKD", s.casefold())
+        return s.rstrip(". ") or s
+    return "/".join(one(seg) for seg in path.split("/"))
+
+
+_held = {}  # id(rules) -> (rules, [(folded-name regex, exact-name regex, rule)] of the folders that hold a rule)
+
+
+def _folders(m):
+    """The folders an any-case rule's glob names before its last segment (`road` of `road/**`, `.claude` at any
+    depth of `**/.claude/**`): a file, link or submodule in such a folder's place replaces what the rule walls."""
+    rules = m["rules"]
+    if id(rules) not in _held or _held[id(rules)][0] is not rules:
+        out = []
+        for r in (r for r in rules if _any_case(r["class"])):
+            segs = r["glob"].split("/")
+            deep = segs[0] == "**"
+            for i in range(1 + deep, len(segs)):
+                if "**" in segs[i - 1]:
+                    break
+                glob = "/".join(segs[:i])
+                out.append((_glob_re(glob, True), _glob_re(glob, False), r))
+        _held[id(rules)] = (rules, out)
+    return _held[id(rules)][1]
+
+
+def _through(p, m):
+    """The any-case rules whose place the path `p` takes where a file system folds names, read through `fold`, in
+    order from the root: for each node (each folder on the way, and the path itself) the first rule its folded name
+    matches (a folder where a wall file was, or the wall path itself); and, for the path itself, each rule whose
+    folder its folded name is (a file, link or submodule where that folder was). A twin of a folder ON THE WAY
+    takes no place: its files join the folder's, and the path itself says what they become."""
+    segs, found = p.split("/"), []
+    folded = [fold(s) for s in segs]
+    walls = [r for r in m["rules"] if _any_case(r["class"])]
+    for i in range(1, len(segs) + 1):
+        name = "/".join(folded[:i])
+        found += [r for r in walls if r["re"].fullmatch(name)][:1]  # the first, as for any path
+    return found + [r for f, _exact, r in _folders(m) if f.fullmatch("/".join(folded))]
+
+
+def measure(path, m):
+    """-> (class, rule or None, needs). The first rule that matches the path gives its own class. A path that is,
+    or runs through, a name a wall (or a floor) stands at, in any letter case or Unicode form a file system may
+    fold, is ALSO that wall: on such a file system git puts it in the wall's place. Its needs are then its own
+    class's and every such wall's together, and its class is the heaviest such wall (the founder's own first)
+    whenever that adds a need or takes the path off trust's ladder."""
     p = _norm(path)
     klass, rule = "UNKNOWN", None
     if p:
@@ -116,7 +177,33 @@ def classify(path, m):
                 break
     if not _any_case(klass) and any(ord(c) < 32 or ord(c) == 127 for c in path):
         klass, rule = "UNKNOWN", None  # a control character in a name: never a light class
-    return klass, rule
+    needs = set(NEEDS[klass])
+    stood = [r for r in (_through(p, m) if p else []) if r["class"] != klass]
+    for r in stood:
+        needs |= set(NEEDS[r["class"]])
+    heaviest = max(stood, key=lambda r: (r["class"] == "WALL-FOUNDER", len(NEEDS[r["class"]])), default=None)
+    if heaviest and klass != "WALL-FOUNDER" and (heaviest["class"] == "WALL-FOUNDER" or needs != set(NEEDS[klass])
+                                                 or klass in LADDER_CLASSES):  # trust never moves a floor's place
+        klass, rule = heaviest["class"], heaviest
+    return klass, rule, tuple(f for f in FLAGS if f in needs)
+
+
+def classify(path, m):
+    """-> (class, rule or None): `measure` without the needs."""
+    return measure(path, m)[:2]
+
+
+def twins(paths):
+    """The names a tree holding `paths` (files, links, submodules) cannot hold where a file system folds names:
+    -> sorted [[name, name, ...]], one list for each set of two or more distinct nodes whose names `fold` to one
+    (given where they first meet: their folders are the same), and [name, name + "/"] for a name that is both a
+    file and a folder."""
+    files, groups = set(paths), {}
+    folders = {"/".join(p.split("/")[:i]) for p in files for i in range(1, p.count("/") + 1)}
+    for n in files | folders:
+        groups.setdefault(fold(n), set()).add(n)
+    out = [sorted(g) for g in groups.values() if len(g) > 1 and len({n.rpartition("/")[0] for n in g}) == 1]
+    return sorted(out + [[n, n + "/"] for n in files & folders])
 
 
 def read_tests(tree, m):
@@ -162,14 +249,14 @@ def compute(changes, m, trust_states=None, tests=None):
     classes, reasons, unknown = Counter(), {f: [] for f in FLAGS}, []
     held = False  # some path needs its attack BEFORE the merge
     for _status, path in changes:
-        klass, rule = classify(path, m)
+        klass, rule, wants = measure(path, m)
         classes[klass] += 1
         shown = f"<founder's path: {rule['glob']}>" if klass == "WALL-FOUNDER" else path
         if klass == "UNKNOWN":
             unknown.append(path)
-        for flag in NEEDS[klass]:
+        for flag in wants:
             reasons[flag].append(shown)
-        if "attack" in NEEDS[klass] and not (klass in LADDER_CLASSES and (trust_states or {}).get(klass) == "AFTER"):
+        if "attack" in wants and not (klass in LADDER_CLASSES and (trust_states or {}).get(klass) == "AFTER"):
             held = True
         if klass in FREE_CLASSES and tests is not None:
             namer = None if tests is UNREADABLE else named_by(path, tests)

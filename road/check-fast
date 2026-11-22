@@ -13,8 +13,9 @@ The optional --base-tests checkout holds the eligible test sources at the merge 
 One line per check with its seconds; exit 0 when none failed, else 1.
 
   tier            what the change needs, by road/tier.py: printed, never failing
-  scan            the change's paths and contents for key shapes (road/scan.py), and for wall paths the
-                  code-owner file cannot see; the founder's own paths, by the map, are counted and not opened
+  scan            the change's paths and contents for key shapes (road/scan.py), for wall paths the code-owner
+                  file cannot see, and for two names in the tree after it that a file system folding letter case
+                  or Unicode form reads as one; the founder's own paths, by the map, are counted and not opened
   expected failures  deferred test marks whose declared paths changed, and mark edits when the base is available
   road tests      road/test_road.py and road/test_checks.py of the tree
   card, pins      the Card's hash and the pins, as the oracle (evals/run_evals.py) runs them
@@ -64,12 +65,16 @@ def change(tree, base, history=None):
     start = against and _git(repo, "merge-base", against, "HEAD").stdout.decode().strip()
     if not start:
         raise RuntimeError("the change cannot be found: no base commit and no origin/main here")
-    tok = _git(repo, "diff", "--name-status", "--no-renames", "-z", start, *(["HEAD"] if history else [])
-               ).stdout.split(b"\0")
+    tracked = _git(repo, "diff", "--name-status", "--no-renames", "-z", start, *(["HEAD"] if history else []))
+    if tracked.returncode:
+        raise RuntimeError("Git could not list the changed tracked files")
+    tok = tracked.stdout.split(b"\0")
     changes = [(tok[i].decode("ascii", "replace"), os.fsdecode(tok[i + 1])) for i in range(0, len(tok) - 1, 2)]
     if not history:
-        changes += [("A", os.fsdecode(p)) for p in
-                    _git(tree, "ls-files", "--others", "--exclude-standard", "-z").stdout.split(b"\0") if p]
+        untracked = _git(tree, "ls-files", "--others", "--exclude-standard", "-z")
+        if untracked.returncode:
+            raise RuntimeError("Git could not list the untracked files")
+        changes += [("A", os.fsdecode(p)) for p in untracked.stdout.split(b"\0") if p]
     messages = _git(repo, "log", "--format=%B%x00", f"{start}..HEAD").stdout.decode("utf-8", "replace").split("\0")
     return start, changes, [m for m in messages if m.strip()]
 
@@ -129,15 +134,32 @@ def check_owners(tree):
         "FAIL", "is not what `python3 road/codeowners.py` prints from the tree's map: write its output there")
 
 
-def check_scan(tree, found):
-    """A key shape, a control character in a name, and a wall path the code-owner file cannot see FAIL. Every
-    changed path is scanned but the ones the MAP classes WALL-FOUNDER: those are not opened, and when the
-    code-owner file sees them they are REPORTED, not failed (they are the founder's own; what holds them is the
-    code-owner rule and each harness's refusal). Such a path is named by its place, never by its name. A folder
-    that only looks like one of his is no wall: it is opened and scanned like any other."""
+def tree_after(repo, start, changes):
+    """The paths of the tree after the change: the tree it starts from (names only, from git's tree objects; no
+    file is read and nothing is fetched), less what it deletes, plus what it adds."""
+    listed = subprocess.run(["git", "-C", repo, "ls-tree", "-r", "-z", "--name-only", "--end-of-options", start],
+                            capture_output=True, env=dict(os.environ, GIT_NO_LAZY_FETCH="1"))
+    if listed.returncode != 0:
+        raise RuntimeError("the tree the change starts from cannot be listed")
+    paths = {os.fsdecode(p) for p in listed.stdout.split(b"\0") if p}
+    for status, path in changes:
+        (paths.discard if status[:1] == "D" else paths.add)(path)
+    return paths
+
+
+def check_scan(tree, found, history=None):
+    """A key shape, a control character in a name, a wall path the code-owner file cannot see, and a tree that
+    holds two names that are one FAIL. Every changed path is scanned but the ones the MAP classes WALL-FOUNDER:
+    those are not opened, and when the code-owner file sees them they are REPORTED, not failed (they are the
+    founder's own; what holds them is the code-owner rule and each harness's refusal). Such a path is named by its
+    place, never by its name. A folder that only looks like one of his is no wall: it is opened and scanned like
+    any other. TWO NAMES THAT ARE ONE (#721): where a file system folds letter case or Unicode form, git puts one
+    node in the other's place at checkout (a folder where the entry file was, unreviewed words where reviewed ones
+    were); so the tree after the change may not hold two nodes whose names `tier.fold` reads as one, nor a name
+    that is both a file and a folder. It is read from `history` (the workflow's) or the tree's own repository."""
     if isinstance(found, Exception):
         return "FAIL", str(found)
-    _start, changes, messages = found
+    start, changes, messages = found
     m = tier.load_map()
     his = lambda path: tier.classify(path, m)[0] == "WALL-FOUNDER"  # noqa: E731  (the map's word, never a name's look)
     bad = scan.scan_change(tree, changes, messages, his)
@@ -149,6 +171,19 @@ def check_scan(tree, found):
                 f"changed path {k} of {len(changes)}" if his(path) else f"'{scan.shown(path)}'"))
         elif his(path):
             seen += 1
+    try:
+        pairs = tier.twins(tree_after(history or tree, start, changes))
+    except Exception as e:  # a tree that cannot be listed has not passed
+        pairs = []
+        bad.append(f"two names that are one: not checked: {e}")
+    for names in pairs:
+        both = names[-1].endswith("/")
+        where = [k for k, (_s, path) in enumerate(changes, 1) if any(path == n.rstrip("/") or path.startswith(n.rstrip("/") + "/")
+                                                                       for n in names)]
+        said = (f"changed path {', '.join(map(str, where)) or 'none'} of {len(changes)}" if any(his(n.rstrip("/")) for n in names)
+                else " and ".join(f"'{scan.shown(n)}'" for n in names[:1 if both else None]))
+        bad.append(("a name that is both a file and a folder: " if both else
+                    "two names in the tree that are one where a file system folds letter case or Unicode form: ") + said)
     if bad:
         return "FAIL", "; ".join(bad[:20])
     note = f"; {seen} walled path(s) in this change: only the founder lands these" if seen else ""
@@ -266,7 +301,7 @@ def main(argv=None):
         tests_began = time.monotonic()
         running = pool.submit(tests, tree, [m for m in lean if m not in pii], os.cpu_count() or 2)
         line("tier", lambda: check_tier(found))
-        line("scan", lambda: check_scan(tree, found))
+        line("scan", lambda: check_scan(tree, found, a.history))
         line("expected failures", lambda: check_expected_failures(tree, found, a.history, a.base_tests))
         for name in ("road/test_road.py", "road/test_checks.py"):
             line(name, lambda: command(tree, [sys.executable, name]))

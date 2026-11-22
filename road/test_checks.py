@@ -75,6 +75,43 @@ def commit(repo, message, **files):
     return git(repo, "rev-parse", "HEAD")
 
 
+def fill(glob):
+    """A path a glob of the map matches: each wildcard becomes `x`."""
+    return glob.replace("**/", "x/").replace("**", "x").replace("*", "x").replace("?", "x")
+
+
+def twin_forms(glob):
+    """-> {form: glob}: the glob's own letters spelled as a file system that folds names may read them (#721,
+    FAILURE-MODES F3-F5). Measured on APFS: letter case, the long s, the Kelvin sign, the sharp s, the fi ligature.
+    Folded elsewhere: a trailing dot or space (NTFS), a zero-width character (HFS+, Linux casefold); fullwidth
+    letters (no file system measured; a stricter fold is safe). Wildcards and slashes are left as they are."""
+    own = lambda f: "".join(c if c in "*?/" else f(c) for c in glob)  # noqa: E731
+    segs = glob.split("/")
+    last = max((i for i, s in enumerate(segs) if "*" not in s), default=None)
+    at_last = lambda end: "/".join(s + end if i == last else s for i, s in enumerate(segs)) if last is not None else glob  # noqa: E731
+    first = next((i for i, c in enumerate(glob) if c.isalnum()), None)
+    forms = {"letter case": own(str.swapcase),
+             "first folder in another case": "/".join([segs[0].swapcase()] + segs[1:]) if len(segs) > 1 else glob,
+             "long s": own(lambda c: "\u017f" if c in "sS" else c), "Kelvin sign": own(lambda c: "\u212a" if c in "kK" else c),
+             "sharp s": glob.replace("ss", "\u00df").replace("SS", "\u00df"),
+             "fi ligature": glob.replace("fi", "\ufb01").replace("FI", "\ufb01").replace("Fi", "\ufb01"),
+             "fullwidth": own(lambda c: chr(ord(c) + 0xFEE0) if "!" <= c <= "~" else c),
+             "zero-width non-joiner": glob if first is None else glob[:first + 1] + "\u200c" + glob[first + 1:],
+             "trailing dot": at_last("."), "trailing space": at_last(" ")}
+    return {k: v for k, v in forms.items() if v != glob}
+
+
+def owned(folder, paths):
+    """The paths the code-owner file owns, by git's own matcher (GitHub reads the file as gitignore patterns)."""
+    os.makedirs(folder, exist_ok=True)
+    git(folder, "init", "-q")
+    with open(os.path.join(folder, ".git", "info", "exclude"), "w", encoding="utf-8") as fh:
+        fh.writelines(line.split()[0] + "\n" for line in codeowners.render(tier.load_map()).splitlines() if not line.startswith("#"))
+    done = subprocess.run(["git", "-C", folder, "check-ignore", "--no-index", "--stdin", "-z"],
+                          input=b"\0".join(os.fsencode(p) for p in paths), capture_output=True)
+    return {os.fsdecode(p) for p in done.stdout.split(b"\0") if p}
+
+
 class Tmp(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -815,6 +852,19 @@ class Decide(Tmp):
 
 
 class Fast(Tmp):
+    def test_git_must_finish_both_file_listings(self):
+        self.repo()
+        ordinary_git = fast._git
+        for command in ("diff", "ls-files"):
+            def unavailable(tree, *args):
+                if args[0] == command:
+                    return subprocess.CompletedProcess(args, 1, stdout=b"", stderr=b"read failed")
+                return ordinary_git(tree, *args)
+
+            with self.subTest(command=command), patch.object(fast, "_git", unavailable):
+                with self.assertRaisesRegex(RuntimeError, "Git could not list"):
+                    fast.change(self.dir, "origin/main")
+
     def repo(self):
         git(self.dir, "init", "-q", "-b", "main")
         put(self.dir, "kept.md", "a\n"); put(self.dir, "gone.md", "a\n"); put(self.dir, "AGENTS.md", "x\n" * 3)
@@ -888,6 +938,188 @@ class Fast(Tmp):
         self.assertIn("founder", fast.check_tier((base, both[:2], []))[1])  # and the tier line asks for him
         verdict, words = fast.check_scan(self.dir, (base, [("A", "agents.override.md")], []))  # a twin in another case
         self.assertEqual(verdict, "FAIL"); self.assertIn("cannot see (letter case): 'agents.override.md'", words)
+
+    # #721. Where a file system folds letter case or Unicode form (the machine agents work on), a checkout puts a
+    # later node in the place of an earlier one that folds to the same name: a folder where a wall file was, a file
+    # where a wall folder was, unreviewed words where reviewed ones were. Main holds no such pair. The cure has two
+    # arms, each tested alone below: the tier weighs a path that is, or runs through, a twin of a wall (or of a
+    # folder that holds one) as that wall; and the scan refuses any change after which the tree holds two names
+    # that fold to one, or a name that folds to a wall's without being it.
+
+    def test_a_folder_named_like_a_protected_file_in_another_letter_case_is_not_a_free_change(self):
+        """Found in the attack on #699, on main before it (#721). The scan refused the FILE `claude.md`; the path
+        `claude.md/notes.md` was PROSE and clean, and where a file system folds letter case git puts that folder in
+        the entry file's place at checkout: the clone has no entry file to read. (The attack's list also held
+        ROUTINE_OPERATIONS.md, a file #699 adds; it is that change's to cure, and main has no such file.)"""
+        base = self.repo()  # it holds CLAUDE.md and AGENTS.md
+        m = tier.load_map()
+        for name in ("CLAUDE.md", "AGENTS.md", "OPERATIONS.md", "REVIEW.md", "3_Engineering.md", "GOAL.md", "1_Vision.md",
+                     "PRODUCT_RULINGS.md"):
+            through = name.lower() + "/notes.md"
+            with self.subTest(path=through):
+                self.assertNotIn(tier.classify(name, m)[0], tier.FREE_CLASSES)  # the file itself is weighed
+                answer = tier.compute([("A", through)], m)
+                refused = fast.check_scan(self.dir, (base, [("A", through)], []))[0] == "FAIL"
+                self.assertTrue(refused or answer["needs"]["attack"] or answer["needs"]["founder"],
+                                f"{through}: {answer['line']}; and the scan is clean")
+        blob = subprocess.run(["git", "-C", self.dir, "hash-object", "-w", "--stdin"], input="notes\n", capture_output=True,
+                              text=True, check=True, env=own_env()).stdout.strip()
+        git(self.dir, "-c", "core.ignorecase=false", "update-index", "--add", "--cacheinfo", "100644", blob, "claude.md/notes.md")
+        git(self.dir, "-c", "core.ignorecase=false", "commit", "-qm", "a later change: one new document")
+        clone = self.dir + "-clone"
+        self.addCleanup(shutil.rmtree, clone, True)
+        subprocess.run(["git", "clone", "-q", self.dir, clone], capture_output=True, check=True, env=own_env())
+        folds = os.path.exists(os.path.join(clone, "agents.MD"))  # no tracked name: only a folding file system has it
+        self.assertEqual(os.path.isdir(os.path.join(clone, "CLAUDE.md")), folds)  # what git does; no cure changes it
+
+    def test_every_wall_of_the_map_in_every_twin_form_is_weighed_as_that_wall_and_refused_by_the_scan(self):
+        """Every rule of a class that needs the founder, spelled as a folding file system may read it (FAILURE-MODES
+        F1, F3, F4, F5): as a file, as a folder a file runs through, with only its first folder changed. Each form
+        alone must be weighed with at least the wall's own needs (the tier), AND fail the scan (by its place, not
+        its name, when the wall is the founder's own)."""
+        base = self.repo()
+        m = tier.load_map()
+        tried, exacts = 0, []
+        for r in codeowners.wall_rules(m):
+            want = tier.NEEDS[tier.classify(fill(r["glob"]), m)[0]]
+            for form, glob in twin_forms(r["glob"]).items():
+                for path in (fill(glob), fill(glob) + "/notes.md"):
+                    with self.subTest(glob=r["glob"], form=form, path=ascii(path)):
+                        tried += 1
+                        answer = tier.compute([("A", path)], m)
+                        self.assertEqual([f for f in want if not answer["needs"][f]], [], f"{ascii(path)}: {answer['line']}")
+                        verdict, words = fast.check_scan(self.dir, (base, [("A", path)], []))
+                        self.assertEqual(verdict, "FAIL", f"{ascii(path)}: {words}")
+                        if r["class"] == "WALL-FOUNDER":
+                            self.assertNotIn(scan.shown(path), words)
+            exact = fill(r["glob"]) + "/notes.md"  # a folder in the wall file's own spelling: the tier weighs it,
+            self.assertEqual([f for f in want if not tier.compute([("A", exact)], m)["needs"][f]], [], exact)
+            exacts.append(exact)  # and the founder it names is asked by the code-owner file, or the scan refuses
+        self.assertGreater(tried, 500)
+        mine = owned(os.path.join(self.dir, "owners"), exacts)
+        for exact in exacts:
+            self.assertTrue(exact in mine or fast.check_scan(self.dir, (base, [("A", exact)], []))[0] == "FAIL", exact)
+
+    # The folders that hold a wall (or a floor), written here a second time on purpose: a file, a link or a
+    # submodule in such a folder's place replaces the whole folder where a file system folds names (F2).
+    WALL_FOLDERS = ("road", ".github", ".github/workflows", "db", "packages", "packages/spine", "packages/spine/tests", "design",
+                    "design/console", "design/console/variants", "evals", "web", "web/src", "crucible", "exchange", "sheets",
+                    "exchange/founder-lane", "exchange/sealed-lane", "docs", "session", "session/harness", ".claude",
+                    "a/.claude", "a/.codex", "a/.env.d", ".cursor", ".devin", ".windsurf")
+
+    def test_a_file_named_like_a_folder_that_holds_a_wall_is_weighed_as_that_wall_and_its_twin_refused(self):
+        base = self.repo()
+        m = tier.load_map()
+        mine = owned(os.path.join(self.dir, "owners"), self.WALL_FOLDERS)
+        for folder in self.WALL_FOLDERS:
+            for path in (folder, folder.swapcase(), folder.upper() + ".", folder.title()):
+                with self.subTest(path=path):
+                    answer = tier.compute([("A", path)], m)  # web/src holds a floor and no wall: no founder
+                    want = ("suite", "attack") if folder == "web/src" else ("founder",)
+                    self.assertEqual([f for f in want if not answer["needs"][f]], [], f"{path}: {answer['line']}")
+                    refused = fast.check_scan(self.dir, (base, [("A", path)], []))[0] == "FAIL"
+                    if path != folder:  # a twin is refused by the scan
+                        self.assertTrue(refused, path)
+                    elif answer["needs"]["founder"]:  # the founder the tier names: the code-owner file asks him, or
+                        self.assertTrue(path in mine or refused, path)  # the scan refuses (a folder's pattern sees no file)
+
+    def test_the_tree_after_a_change_never_holds_two_names_that_are_one(self):
+        """F8, F9: any tracked path, not only a wall. A prose twin of a product file would put words nobody
+        attacked where the reviewed file was; two changed paths may collide with each other; composed and
+        decomposed accents collide with no warning at all. The tree after the change is the tree it starts from,
+        less what it deletes, plus what it adds."""
+        git(self.dir, "init", "-q", "-b", "main")
+        base = commit(self.dir, "base", **{"kept.md": "a\n", "ARCHITECTURE.md": "reviewed\n", "web/src/App.tsx": "x\n",
+                                           "caf\u00e9.md": "c\n", "sheets/q.md": "his\n", "CLAUDE.md": "x\n"})
+        refused = (([("A", "architecture.md")], "architecture.md"), ([("A", "web/src/app.tsx")], "web/src/app.tsx"),
+                   ([("A", "Web/src/x.tsx")], "Web"), ([("A", "cafe\u0301.md")], "cafe\u0301.md"), ([("A", "KEPT.MD.")], "KEPT.MD."),
+                   ([("A", "kept.md/x.md")], "kept.md"), ([("A", "new/a.md"), ("A", "NEW/b.md")], "NEW"),
+                   ([("A", "n.md"), ("M", "N.md")], "N.md"), ([("A", "\u017fheets.md"), ("A", "sheets.MD")], "sheets.MD"))
+        for changes, named in refused:  # each is named in the finding
+            with self.subTest(changes=ascii(changes)):
+                verdict, words = fast.check_scan(self.dir, (base, changes, []))
+                self.assertEqual(verdict, "FAIL", words)
+                self.assertIn(f"'{scan.shown(named)}'", words)
+        for twin in ("sheets/Q.md", "Sheets/r.md"):  # a founder's path is never named, only placed
+            verdict, words = fast.check_scan(self.dir, (base, [("M", "kept.md"), ("A", twin)], []))
+            self.assertEqual(verdict, "FAIL"); self.assertIn("changed path 2 of 2", words); self.assertNotIn("heets", words)
+        for changes in ([("D", "kept.md"), ("A", "Kept.md")], [("M", "kept.md"), ("A", "notes/new.md")],
+                        [("D", "ARCHITECTURE.md"), ("A", "architecture.md")], [("A", "cafe.md")], [("A", "\u0131.md"), ("A", "i.md")]):
+            with self.subTest(changes=ascii(changes)):  # a rename in another case, a plain change, distinct names
+                self.assertEqual(fast.check_scan(self.dir, (base, changes, []))[0], "ok")
+        self.assertEqual(fast.check_scan(self.dir, ("0" * 40, [("A", "x.md")], []))[0], "FAIL")  # no tree to list: not clean
+        # a link and a submodule are nodes of the tree like a file (F6): the tree the change starts from holds both
+        index = dict(own_env(), GIT_INDEX_FILE=os.path.join(self.dir, ".git", "other-index"))
+        link = subprocess.run(["git", "-C", self.dir, "hash-object", "-w", "--stdin"], input="kept.md", capture_output=True,
+                              text=True, check=True, env=own_env()).stdout.strip()
+        for args in (["read-tree", base], ["update-index", "--add", "--cacheinfo", f"120000,{link},Notes"],
+                     ["update-index", "--add", "--cacheinfo", f"160000,{base},vendor/lib"]):
+            subprocess.run(["git", "-C", self.dir, *args], check=True, env=index)
+        tree = subprocess.run(["git", "-C", self.dir, "write-tree"], capture_output=True, text=True, check=True, env=index).stdout.strip()
+        linked = git(self.dir, "commit-tree", tree, "-p", base, "-m", "a link and a submodule")
+        for path in ("notes/a.md", "NOTES", "vendor/LIB", "Vendor/lib/x.md"):
+            with self.subTest(path=path):
+                self.assertEqual(fast.check_scan(self.dir, (linked, [("A", path)], []))[0], "FAIL", path)
+        self.assertEqual(fast.check_scan(self.dir, (linked, [("A", "vendor/other.md")], []))[0], "ok")
+        elsewhere = os.path.join(self.dir, "a checkout of one commit")  # the workflow's form: the tree has no
+        os.makedirs(elsewhere)                                          # history, the history repository is named
+        self.assertEqual(fast.check_scan(elsewhere, (base, [("A", "architecture.md")], []), history=self.dir)[0], "FAIL")
+        self.assertEqual(fast.check_scan(elsewhere, (base, [("A", "notes/new.md")], []), history=self.dir)[0], "ok")
+
+    def test_a_twin_through_git_the_planner_the_scan_a_clone_a_pull_and_the_clone_script(self):
+        """Real git end to end. Main holds the entry file, the road and a product file as reviewed; a later change
+        adds one thing: a folder twin of the entry file (F1), a link twin of the road's folder (F2, F6), a prose
+        twin of the product file (F8). road.yml's plan (a real process) must name the founder for the two walls; the
+        fast checks' scan, on the change as it reads it, must refuse all three. And what git does without the cure,
+        on this file system: a clone, a pull and road/clone-for-agents of the change leave the twin in the place."""
+        origin = os.path.join(self.dir, "origin")
+        put(origin, "CLAUDE.md", "the entry file\n"); put(origin, "AGENTS.md", "the entry file\n")
+        put(origin, "road/tier.py", "reviewed\n"); put(origin, "ARCHITECTURE.md", "reviewed\n"); put(origin, "README.md", "plain\n")
+        git(origin, "init", "-q", "-b", "main"); git(origin, "add", "-A"); git(origin, "commit", "-qm", "base")
+        git(origin, "config", "uploadpack.allowFilter", "true")
+        base = git(origin, "rev-parse", "HEAD")
+        script, road = os.path.join(HERE, "clone-for-agents"), road_copy(os.path.join(self.dir, "plan"), base)
+        cases = {"claude.md/notes.md": ("100644", "notes\n", "CLAUDE.md", True), "Road": ("120000", "README.md", "road", True),
+                 "architecture.md": ("100644", "words no reviewer saw\n", "ARCHITECTURE.md", False)}
+        for k, (twin, (mode, text, place, wall)) in enumerate(cases.items()):
+            with self.subTest(twin=twin):
+                git(origin, "update-ref", "refs/heads/main", base)
+                pulled = os.path.join(self.dir, f"pulled{k}")
+                git(self.dir, "clone", "-q", "file://" + origin, pulled)  # an agent's clone, made before the change
+                blob = subprocess.run(["git", "-C", origin, "hash-object", "-w", "--stdin"], input=text, capture_output=True,
+                                      text=True, check=True, env=own_env()).stdout.strip()
+                index = dict(own_env(), GIT_INDEX_FILE=os.path.join(self.dir, f"index{k}"))
+                for args in (["read-tree", base], ["update-index", "--add", "--cacheinfo", f"{mode},{blob},{twin}"]):
+                    subprocess.run(["git", "-C", origin, "-c", "core.ignorecase=false", *args], check=True, env=index)
+                tree = subprocess.run(["git", "-C", origin, "write-tree"], capture_output=True, text=True, check=True, env=index).stdout.strip()
+                head = git(origin, "commit-tree", tree, "-p", base, "-m", "a later change: one new name")
+                git(origin, "update-ref", "refs/heads/main", head)
+                found = fast.change(origin, base, history=origin)
+                self.assertEqual(found[1], [("A", twin)])                 # the change is the twin alone
+                verdict, words = fast.check_scan(origin, found)
+                self.assertEqual(verdict, "FAIL", words)
+                outputs = put(self.dir, f"plan{k}.out")
+                done = subprocess.run([sys.executable, os.path.join(road, "decide.py"), "plan", "--event", "pull_request_target",
+                                       "--base", base, "--head", head, "--repo", origin], capture_output=True, text=True,
+                                      env=dict(os.environ, GITHUB_OUTPUT=outputs))
+                self.assertEqual((done.returncode, done.stderr), (0, ""))
+                with open(outputs, encoding="utf-8") as fh:
+                    plan = dict(line.split("=") for line in fh.read().split())
+                if wall:
+                    self.assertEqual(plan["founder"], "true", done.stdout)
+                clone, agents = os.path.join(self.dir, f"clone{k}"), os.path.join(self.dir, f"agents{k}")
+                git(self.dir, "clone", "-q", "file://" + origin, clone)
+                subprocess.run(["git", "-C", pulled, "pull", "-q", "--ff-only"], capture_output=True, env=own_env())
+                done = subprocess.run(["sh", script, agents], cwd=pulled, capture_output=True, text=True, env=own_env())
+                self.assertEqual(done.returncode, 0, done.stderr)
+                folds = os.path.exists(os.path.join(clone, "readme.MD"))  # no tracked name: only a folding file system has it
+                for where in (clone, pulled, agents):  # what git does with the twin of a file; no cure changes it
+                    full = os.path.join(where, place)
+                    if place == "CLAUDE.md":
+                        self.assertEqual(os.path.isdir(full), folds, where)
+                    elif place == "ARCHITECTURE.md":
+                        with open(full, encoding="utf-8") as fh:
+                            self.assertEqual(fh.read() != "reviewed\n", folds, where)
 
     def test_a_folder_name_does_not_switch_the_key_shape_scan_off(self):
         """Only a path the MAP classes WALL-FOUNDER is left unopened. A folder that merely carries one of his
