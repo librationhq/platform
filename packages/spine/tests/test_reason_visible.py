@@ -197,37 +197,6 @@ from packages.spine.tests.test_console_design import (  # noqa: E402
 #: across this file's own hold components are themselves DERIVED from where
 #: `disabled` reads an identifier the block never bound.
 _DISABLED = re.compile(r"\bdisabled\s*=\s*\{")
-#: **`const` ONLY, AND THAT IS A LANGUAGE GUARANTEE RATHER THAN A HOUSE
-#: HABIT.** ~~`(?:const|let|var)`~~ — RETIRED 2026-08-30, driven by a door:
-#:
-#:     let ready = hasVisibleCharacter(reason) && !sending
-#:     if (!sending) ready = true
-#:
-#: `_BINDING` matched the DECLARATION and nothing else, so the reassignment
-#: was invisible and this guard certified a stale value — all four legs
-#: GREEN, arming on an empty reason. The cure is not a regex for `ready =`:
-#: an assignment and a JSX attribute (`<Hold ready={ready}>`, which this
-#: repo really writes) are the same characters, and telling them apart by
-#: spacing is the spelling census this file exists to refuse. `const` is the
-#: language's own promise that the binding cannot be reassigned. A `let` or
-#: `var` is simply not resolved — it stays an opaque atom, so every disjunct
-#: carrying it is UNGATED and the act REDS. Fail closed, no third state.
-_BINDING = re.compile(r"\bconst\s+(\w+)\s*=(?!=)")
-#: **A LINE IS NOT A STATEMENT — the other half of the same door's find.**
-#:
-#:     const ready = hasVisibleCharacter(reason)
-#:         ? true : true
-#:
-#: `_bindings` read one line and took only `&&`/`||` continuations, so the
-#: ternary tail was dropped, the value read as the bare gate, every disjunct
-#: looked gated and the control armed ALWAYS — four legs GREEN.
-#: `_CONTINUES` is the set of tokens that **cannot begin a JavaScript
-#: statement** (so a line opening with one is the previous statement
-#: continuing), and `_DANGLES` is the mirror: an operator with nothing after
-#: it. Neither is a taste list — between them plus bracket depth they say
-#: "this expression is not finished yet", which is a fact about the text.
-_CONTINUES = re.compile(r"^\s*(?:&&|\|\||\?\?|\?\.|[?:.,)\]]|[=!<>]=|[*%])")
-_DANGLES = re.compile(r"(?:&&|\|\||\?\?|[?:,+\-*/%<>=&|^])\s*$")
 _IDENT = re.compile(r"[A-Za-z_$][\w$]*")
 #: Top-level component boundaries: this house writes every panel and every
 #: act as a `function Name(` or `const Name = (` at column zero.
@@ -274,8 +243,8 @@ def _brace_span(src: str, masked: str, open_at: int) -> str:
         % (open_at, src[open_at:open_at + 160]))
 
 
-def blocks(src: str) -> list[tuple[str, str]]:
-    """`(component name, source)` for every top-level block in the file.
+def blocks(src: str) -> list[tuple[str, str, int]]:
+    """`(component name, source, TypeScript start position)` for every top-level block in the file.
 
     **AND IT NEVER RETURNS AN EMPTY LIST FOR A FILE THAT HAS CONTENT — the
     silent-blindness fix.** `_BLOCK` needs a declaration at COLUMN ZERO, so
@@ -287,25 +256,26 @@ def blocks(src: str) -> list[tuple[str, str]]:
     acts=0` and passed **GREEN** on both legs of the arming tooth.
 
     The fallback is the file itself as one block. That is not a
-    consolation prize: `_bindings`, `_DISABLED` and `_REASON_STATE` all work
-    over any span, so the nested panel is really SCANNED rather than merely
+    consolation prize: the binding lookup, `_DISABLED` and `_REASON_STATE`
+    all work over any span, so the nested panel is really SCANNED rather than merely
     reported missing — the lawful reformat stays green and the stripped gate
     reds. Naming the block after the file keeps the failure message able to
     say where it is.
 
-    The lexical block census retains this fallback. The TypeScript parser
-    checks the whole file's syntax and reads the arming expressions collected
-    from these blocks.
+    The TypeScript parser checks the complete file and reads its original
+    constant initializers in each of these blocks.
     """
     masked = _mask_noncode(src)
     starts = [(m.start(), m.group(1) or m.group(2))
               for m in _BLOCK.finditer(masked)]
     if not starts:
-        return [("<whole file — no declaration at column zero>", src)]
+        return [("<whole file — no declaration at column zero>", src, 0)]
     out = []
     for k, (at, name) in enumerate(starts):
         end = starts[k + 1][0] if k + 1 < len(starts) else len(src)
-        out.append((name, src[at:end]))
+        # TypeScript reports positions in UTF-16 code units.
+        start = len(src[:at].encode("utf-16-le")) // 2
+        out.append((name, src[at:end], start))
     return out
 
 
@@ -315,150 +285,17 @@ def _resolve(expr: str, bindings: dict[str, str], depth: int = 0) -> str:
     and `arming_props` turns them into edges of their own."""
     if depth > 4:
         return expr
-    def sub(m):
-        name = m.group(0)
-        if name in bindings:
-            return "(" + _resolve(bindings[name], bindings, depth + 1) + ")"
-        return name
-    return _IDENT.sub(sub, expr)
+    spans = []
+    start = 0
+    for ident in _IDENT.finditer(_mask_noncode(expr)):
+        if ident.group() in bindings:
+            value = _resolve(bindings[ident.group()], bindings, depth + 1)
+            spans.extend((expr[start:ident.start()], "(" + value + "\n)"))
+            start = ident.end()
+    return "".join(spans) + expr[start:]
 
 
-def _depth(text: str) -> int:
-    """Net bracket depth of `text` — masked text, so no quote can lie."""
-    return sum(c in "([{" for c in text) - sum(c in ")]}" for c in text)
-
-
-def _statement(text: str) -> str:
-    """`text` up to its first DEPTH-ZERO `;` — one statement, not a line.
-
-    **A THIRD ESCAPE OF THE SAME SPECIES, FOUND HERE RATHER THAN BY A
-    DOOR.** `ungated` matches atom TEXT, so an atom that merely CONTAINS the
-    predicate reads as gated:
-
-        const ready = true; const q = hasVisibleCharacter(reason)
-
-    The whole line was one binding value, `_parse` made it one opaque atom,
-    the substring was present, every disjunct looked gated — **GREEN, and
-    the control arms ALWAYS.** Driven at this tip against the module as it
-    stood: GREEN. `;` at depth zero ends the statement, which is a fact
-    about the language; measured across all six acting panels, cutting there
-    changes **0** of today's bindings.
-    """
-    depth = 0
-    for i, c in enumerate(text):
-        depth += c in "([{"
-        depth -= c in ")]}"
-        if c == ";" and depth == 0:
-            return text[:i]
-    return text
-
-
-def _dangles(text: str) -> bool:
-    """Does `text` end on an operator with nothing after it?
-
-    **A BLANKED LITERAL IS AN OPERAND, and forgetting that over-read six
-    bindings when this was first written.** `_mask_noncode` replaces a
-    string's contents with spaces, so `n.urgency === 'critical'` arrives as
-    `n.urgency ===` followed by blanks — a COMPLETE comparison that reads as
-    a dangling `===` the moment the tail is stripped, and the walk then
-    swallowed the next statement whole. Driven at this tip before the fix:
-    `CaseRoom::Kicker::attn`, `CaseRoom::Delivery::held` and
-    `Quarantine::QRow::loud` each ate the statement below them. A run of
-    blanks stands for the value it replaced.
-    """
-    return bool(_DANGLES.search(re.sub(r"\s{2,}", " x ", text)))
-
-
-def _bindings(block: str) -> dict[str, str]:
-    """`name -> expression` for every `const` in one block, read to the END OF
-    ITS STATEMENT and dropped entirely if it cannot be read that far.
-
-    **~~ONE LINE PLUS `&&`/`||` CONTINUATIONS~~ — RETIRED 2026-08-30, driven
-    by a door, and it is the third axis arriving inside the tooth built for
-    the second.** The round before replaced a regex over a binding NAME with
-    a parser over a binding VALUE — and then read that value with a
-    LINE-BASED REGEX, which is the same defect one layer down. Two escapes,
-    each one line of ordinary React, neither in the disclosed set:
-
-        const ready = hasVisibleCharacter(reason)     (i)  value truncated:
-            ? true : true                                  reads as the bare
-                                                           gate. ARMS ALWAYS.
-        let ready = hasVisibleCharacter(reason) && !sending
-        if (!sending) ready = true                    (ii) value stale:
-                                                           ARMS ON EMPTY.
-
-    Both graded **all four legs GREEN**. `_parse` and `_disjuncts` were
-    sound the whole time; what fed them was not.
-
-    (i) is closed by reading the statement rather than the line — see
-    `_CONTINUES`/`_DANGLES`. (ii) is closed by `_BINDING` taking `const`
-    alone, which is the language's own no-reassignment promise.
-
-    **AND A FOURTH, HUNTED HERE RATHER THAN LEFT FOR A DOOR — `setdefault`
-    ANSWERED A SCOPE QUESTION BY TAKING WHICHEVER CAME FIRST IN THE TEXT.**
-    `blocks()` splits at column zero, so a nested component sits inside its
-    parent's block; two `const ready` in one block text are two DIFFERENT
-    bindings in two different scopes, and the retired routine resolved the
-    outer name to the inner value:
-
-        function Inner() { const ready = hasVisibleCharacter(reason) ... }
-        const ready = true            <- the one `disabled={!ready}` reads
-
-    Driven at this tip against the module as it stood: **GREEN, arming
-    always.** A name declared twice in one block is now resolved to NOTHING
-    — this routine will not guess which scope a reader meant. Measured
-    across all six acting panels, exactly one name is affected today
-    (`Quarantine::ReadmitAct::body`) and it arms nothing.
-
-    **AND IT FAILS CLOSED, which is the property both escapes lacked.** A
-    value still unbalanced or still dangling when the block runs out is NOT
-    RECORDED. The name then stays unresolved, `_resolve` leaves it standing
-    as an opaque atom, and every disjunct carrying it is ungated — so an
-    expression this routine cannot read to the end REDS instead of being
-    approved on its first line. `_brace_span` above chose the same way, for
-    the same reason, on the same day.
-
-    **THE VALUES COME FROM THE MASKED TEXT, NOT THE RAW** — kept from the
-    retired version because the argument is unchanged. A binding whose
-    value carried a string could hand `_parse` below a `&&` or a `||` that
-    was never an operator, and an operand split on a quoted operator is the
-    same species of error as everything else in this file. Blanking can only
-    ever REMOVE content, so it cannot manufacture a gate; the cost is that a
-    failure message prints `state ===` where the source says
-    `state === 'sending'`, which is a legible price for a parse that is
-    about code.
-    """
-    masked, out, twice = _mask_noncode(block), {}, set()
-    mlines = masked.splitlines()
-    for i, ml in enumerate(mlines):
-        m = _BINDING.search(ml)
-        if not m:
-            continue
-        expr, j = [ml[m.end():]], i + 1
-        # `lstrip`, never `strip`: a masked literal at end of line IS the
-        # blank run `_dangles` needs to see. Stripping it deletes the
-        # operand and turns `state === 'sending'` into a dangling `===`.
-        while j < len(mlines):
-            probe = " ".join(x.lstrip() for x in expr)
-            if not (_depth(probe) > 0 or _dangles(probe)
-                    or _CONTINUES.match(mlines[j])):
-                break
-            expr.append(mlines[j])
-            j += 1
-        probe = " ".join(x.lstrip() for x in expr)
-        if _depth(probe) or _dangles(probe):
-            continue          # unreadable to its end -> not certifiable
-        name = m.group(1)
-        if name in out:
-            twice.add(name)   # two `const NAME` here: which one is it?
-            continue
-        out[name] = _statement(" ".join(x.strip() for x in expr))
-    for name in twice:
-        del out[name]
-    return out
-
-
-def arming_props(src: str) -> dict[str, dict[str, str]]:
+def arming_props(panel_blocks) -> dict[str, dict[str, str]]:
     """`component -> {prop name: the `disabled={…}` expression reading it}`.
 
     Derived: an identifier that a block's `disabled={…}` uses and that the
@@ -476,12 +313,12 @@ def arming_props(src: str) -> dict[str, dict[str, str]]:
     hidden: no component in this repo has two.
     """
     out: dict[str, dict[str, str]] = {}
-    for name, body in blocks(src):
+    for name, body, bound in panel_blocks:
         masked = _mask_noncode(body)
-        bound, props = _bindings(body), {}
+        props = {}
         for m in _DISABLED.finditer(masked):
             expr = _brace_span(body, masked, m.end() - 1)
-            for ident in _IDENT.findall(expr):
+            for ident in _IDENT.findall(_mask_noncode(expr)):
                 if ident not in bound and ident not in _KEYWORDS:
                     props.setdefault(ident, expr)
         if props:
@@ -489,7 +326,7 @@ def arming_props(src: str) -> dict[str, dict[str, str]]:
     return out
 
 
-def arming_edges(src: str, block: str) -> list[str]:
+def arming_edges(block: str, bound: dict[str, str], panel_props) -> list[str]:
     """Every condition a control in `block` is **ARMED** under, resolved —
     the `disabled={…}` written here, plus every `<Hold … prop={…}>` this
     file's own hold components read their `disabled` from.
@@ -505,17 +342,17 @@ def arming_edges(src: str, block: str) -> list[str]:
     here, once, and every negation below is then a real negation the
     structure can reason about.
     """
-    bound, edges = _bindings(block), []
+    edges = []
     masked = _mask_noncode(block)
     for m in _DISABLED.finditer(masked):
-        edges.append("!(" + _brace_span(block, masked, m.end() - 1) + ")")
-    for props in arming_props(src).values():
+        edges.append("!(" + _brace_span(block, masked, m.end() - 1) + "\n)")
+    for props in panel_props.values():
         for prop, disabled_expr in props.items():
             for m in re.finditer(r"\b%s\s*=\s*\{" % re.escape(prop), masked):
                 carried = _brace_span(block, masked, m.end() - 1)
                 edges.append("!(" + _resolve(disabled_expr,
-                                             {prop: carried}) + ")")
-    return [" ".join(_resolve(e, bound).split()) for e in edges]
+                                             {prop: carried}) + "\n)")
+    return [_resolve(e, bound) for e in edges]
 
 
 #: **THE OPERAND STRUCTURE, BECAUSE A SPLIT COULD NOT DO IT.**
@@ -553,6 +390,28 @@ function parse(filename, text) {
     throw new Error(`${filename}: invalid TypeScript: ${detail}`)
   }
   return source
+}
+
+// Read initializers from their original TSX nodes, including quotes and comments.
+// A name declared twice within a scanned block has no unique binding there.
+function bindingsByBlock(source, starts) {
+  const bindings = starts.map(() => new Map())
+  function visit(node) {
+    if (ts.isVariableDeclarationList(node) && (node.flags & ts.NodeFlags.Const)) {
+      const index = starts.findLastIndex(start => start <= node.getStart(source))
+      if (index >= 0) {
+        const bound = bindings[index]
+        for (const declaration of node.declarations) {
+          if (!ts.isIdentifier(declaration.name) || !declaration.initializer) continue
+          const name = declaration.name.text
+          bound.set(name, bound.has(name) ? null : declaration.initializer.getText(source))
+        }
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(source)
+  return bindings.map(bound => Object.fromEntries([...bound].filter(([, value]) => value !== null)))
 }
 
 function predicateName(node) {
@@ -602,23 +461,28 @@ function expressionTree(expression) {
 }
 
 try {
-  const { sources, expressions } = JSON.parse(fs.readFileSync(0, 'utf8'))
-  for (const [filename, source] of Object.entries(sources)) parse(filename, source)
-  process.stdout.write(JSON.stringify({ trees: expressions.map(expressionTree) }))
+  const { sources, blockStarts, expressions } = JSON.parse(fs.readFileSync(0, 'utf8'))
+  const bindings = {}
+  for (const [filename, text] of Object.entries(sources)) {
+    const source = parse(filename, text)
+    if (blockStarts) bindings[filename] = bindingsByBlock(source, blockStarts[filename])
+  }
+  process.stdout.write(JSON.stringify({ bindings, trees: expressions.map(expressionTree) }))
 } catch (error) {
   process.stdout.write(JSON.stringify({ error: error.message }))
 }
 """
 
 
-def _read_arming_expressions(sources, expressions):
+def _run_console_parser(sources, expressions, block_starts=None):
     node = shutil.which("node")
     if node is None:
         raise RuntimeError("Node is required to parse the console reason gate")
     try:
         process = subprocess.run(
             [node, "-e", _READ_ARMING_EXPRESSIONS], cwd=_CONSOLE_WEB,
-            input=json.dumps({"sources": sources, "expressions": expressions}),
+            input=json.dumps({"sources": sources, "expressions": expressions,
+                              "blockStarts": block_starts}),
             capture_output=True, text=True, encoding="utf-8", check=True,
             timeout=15,
         )
@@ -628,7 +492,12 @@ def _read_arming_expressions(sources, expressions):
     answer = json.loads(process.stdout)
     if "error" in answer:
         raise ValueError(answer["error"])
-    return dict(zip(expressions, answer["trees"], strict=True))
+    return answer
+
+
+def _read_arming_expressions(sources, expressions):
+    trees = _run_console_parser(sources, expressions)["trees"]
+    return dict(zip(expressions, trees, strict=True))
 
 
 def _disjuncts(node, negate: bool = False) -> list[list[tuple[bool, str, str | None]]]:
@@ -830,20 +699,26 @@ class ConsoleGateIsShared(unittest.TestCase):
         """
         sources = {panel: _panel_source(panel) for panel in acting_panels()}
         self.assertTrue(sources, "No acting console panels were found to check")
+        panels = {panel: blocks(src) for panel, src in sources.items()}
+        starts = {panel: [start for _, _, start in parts] for panel, parts in panels.items()}
+        bindings = _run_console_parser(sources, [], starts)["bindings"]
         by_panel = {}
         expressions = set()
-        for panel, src in sources.items():
+        for panel, parts in panels.items():
             acts = []
-            for name, body in blocks(src):
+            panel_blocks = [(name, body, bound) for (name, body, _), bound
+                            in zip(parts, bindings[panel], strict=True)]
+            props = arming_props(panel_blocks)
+            for name, body, bound in panel_blocks:
                 if _REASON_STATE.search(_mask_noncode(body)):
-                    edges = arming_edges(src, body)
+                    edges = arming_edges(body, bound, props)
                     expressions.update(edges)
                     acts.append((name, edges, sent_reasons(body)))
             by_panel[panel] = acts
 
         # The required check validates file syntax and every collected edge
         # before any arming condition can count as reason evidence.
-        trees = _read_arming_expressions(sources, sorted(expressions))
+        trees = _read_arming_expressions({}, sorted(expressions))
         for panel, acts in by_panel.items():
             for name, edges, sent in acts:
                 with self.subTest(panel=panel, act=name):
@@ -935,9 +810,9 @@ class ConsoleGateIsShared(unittest.TestCase):
         so the legs are not simply inert. `'\u200b'.length > 0` is true, so
         that panel arms a submit the server answers with a 422.
 
-        **THIS ROUND'S CURES DID NOT CLOSE IT AND DID NOT TRY.** `_bindings`
-        now reads a statement rather than a line, takes `const` only, and
-        refuses a doubly-declared name; `all` replaced `any`. Not one of
+        The TypeScript parser reads the full initializer of a `const` and
+        omits names declared more than once in a block. The check requires
+        a gate for every sent reason. Neither of
         those asks what an identifier REFERS to, which is the whole defect
         here. Driven, not assumed: the four GREENs above are from the cured
         module.
@@ -996,6 +871,31 @@ class ConsoleGateParser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as empty_path, patch.dict(os.environ, PATH=empty_path):
             with self.assertRaisesRegex(RuntimeError, "Node.*required"):
                 check.test_every_control_that_ARMS_an_act_routes_through_the_gate()
+
+    def test_the_quarantine_action_preserves_quoted_id_conditions(self):
+        panel = "Quarantine.tsx"
+        read_panel = _panel_source
+        original = read_panel(panel)
+        gate = "hasVisibleCharacter(reason) && !sending"
+        self.assertEqual(original.count(gate), 1)
+        conditions = (
+            "q.quarantine_id !== ''",
+            '(q.quarantine_id === "ready  now" || q.quarantine_id === "later")',
+        )
+        for condition in conditions:
+            with self.subTest(condition=condition):
+                changed = original.replace(gate, f"{condition} &&\n    {gate}")
+                with (
+                    patch(f"{__name__}._panel_source",
+                          side_effect=lambda name: changed if name == panel else read_panel(name)),
+                    patch(f"{__name__}._read_arming_expressions",
+                          wraps=_read_arming_expressions) as read_conditions,
+                ):
+                    check = ConsoleGateIsShared(
+                        "test_every_control_that_ARMS_an_act_routes_through_the_gate")
+                    check.test_every_control_that_ARMS_an_act_routes_through_the_gate()
+                expressions = read_conditions.call_args.args[1]
+                self.assertTrue(any(condition in expr for expr in expressions))
 
     def test_a_malformed_condition_is_refused(self):
         with self.assertRaisesRegex(ValueError, "invalid TypeScript"):
