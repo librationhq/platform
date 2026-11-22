@@ -681,6 +681,16 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             # the overlay is `none` the predicate can still change (a reopen
             # in flight makes a closed card holdable), so the row is locked
             # as #669 decided, under THE BOUND.)
+            # (2026-11-22, #690 round two, decision D1: this KEEPS the
+            # bounded lock on a closed card whose overlay is `none`, against
+            # the letter of the first decision, "no lock on a held, released
+            # or closed card". The independent check's mutant of that
+            # literal rule (lock only where `_CAN_ENGAGE` reads true
+            # unlocked) turns #669's C2 and C3 red: a reopen in flight is
+            # missed, and her repeat folds onto a card nothing holds. So the
+            # lock is taken wherever the overlay is `none`, bounded by
+            # ROW_WAIT_MS at the door and QUEUED_ROW_WAIT_MS at the drain,
+            # and nowhere else.)
             cur.execute("SELECT overlay FROM spine.cards WHERE tenant_id = %s "
                         "AND card_id = %s", (tenant_id, card_id))
             if cur.fetchone()[0] == "none":
