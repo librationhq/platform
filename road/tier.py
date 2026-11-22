@@ -19,6 +19,7 @@ opens, stats or follows a changed path. A rename is a delete and an add. A path 
 carries the full weight. A path under the founder's wall is named in `reasons` by its rule, never by its name.
 A path that is, or runs through, a name a wall stands at, in any letter case or Unicode form a file system may
 fold (`fold`), is weighed as that wall too (`measure`): where names fold, git puts it in the wall's place (#721).
+The guard refuses names it cannot judge with the common Unicode 15.0 repertoire of the two supported toolchains.
 `--changes`: a line that cannot be read makes the program exit 2; a name with a tab or a newline has no such form.
 
 The ONE place it reads file contents is `--tree <dir>`, and there only the test files of that checkout (the
@@ -27,6 +28,7 @@ a changed path of class PROSE or TOOL whose path or base name one of them names 
 <test file>"). Their words are collected once per run. If the scan cannot run, the suite is needed.
 Standard library only; runs on Python 3.12."""
 import argparse, json, os, re, subprocess, sys, tomllib, unicodedata
+from bisect import bisect_right
 from collections import Counter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -107,6 +109,88 @@ def _norm(path):
     return "/".join(out)
 
 
+# The road gate uses Python 3.12 (UCD 15.0); checks uses Python 3.14
+# (UCD 16.0). Compare only scalar values both can represent. This sorted
+# delta records assigned scalar intervals in the Python 3.14 Unicode
+# database that are unassigned in Python 3.12's database. It is derived
+# from unicodedata.category, excluding Cn and Cs in both versions.
+# Use only these two Unicode data versions until their common repertoire
+# and normalization are deliberately checked again.
+_PORTABLE_DATABASES = {"15.0.0", "16.0.0"}
+_ASSIGNED_AFTER_15 = (
+    (0x897, 0x897),
+    (0x1B4E, 0x1B4F),
+    (0x1B7F, 0x1B7F),
+    (0x1C89, 0x1C8A),
+    (0x2427, 0x2429),
+    (0x2FFC, 0x2FFF),
+    (0x31E4, 0x31E5),
+    (0x31EF, 0x31EF),
+    (0xA7CB, 0xA7CD),
+    (0xA7DA, 0xA7DC),
+    (0x105C0, 0x105F3),
+    (0x10D40, 0x10D65),
+    (0x10D69, 0x10D85),
+    (0x10D8E, 0x10D8F),
+    (0x10EC2, 0x10EC4),
+    (0x10EFC, 0x10EFC),
+    (0x11380, 0x11389),
+    (0x1138B, 0x1138B),
+    (0x1138E, 0x1138E),
+    (0x11390, 0x113B5),
+    (0x113B7, 0x113C0),
+    (0x113C2, 0x113C2),
+    (0x113C5, 0x113C5),
+    (0x113C7, 0x113CA),
+    (0x113CC, 0x113D5),
+    (0x113D7, 0x113D8),
+    (0x113E1, 0x113E2),
+    (0x116D0, 0x116E3),
+    (0x11BC0, 0x11BE1),
+    (0x11BF0, 0x11BF9),
+    (0x11F5A, 0x11F5A),
+    (0x13460, 0x143FA),
+    (0x16100, 0x16139),
+    (0x16D40, 0x16D79),
+    (0x18CFF, 0x18CFF),
+    (0x1CC00, 0x1CCF9),
+    (0x1CD00, 0x1CEB3),
+    (0x1E5D0, 0x1E5FA),
+    (0x1E5FF, 0x1E5FF),
+    (0x1F8B2, 0x1F8BB),
+    (0x1F8C0, 0x1F8C1),
+    (0x1FA89, 0x1FA89),
+    (0x1FA8F, 0x1FA8F),
+    (0x1FABE, 0x1FABE),
+    (0x1FAC6, 0x1FAC6),
+    (0x1FADC, 0x1FADC),
+    (0x1FADF, 0x1FADF),
+    (0x1FAE9, 0x1FAE9),
+    (0x1FBCB, 0x1FBEF),
+    (0x2EBF0, 0x2EE5D),
+)
+
+
+class PortableNameError(ValueError):
+    """A Git path cannot be judged under the common Unicode policy."""
+
+
+def require_portable_name(path):
+    if unicodedata.unidata_version not in _PORTABLE_DATABASES:
+        raise PortableNameError("portable Unicode comparison needs Unicode data 15.0 or 16.0")
+    for character in path:
+        if character.isascii():
+            continue
+        cp = ord(character)
+        index = bisect_right(_ASSIGNED_AFTER_15, (cp, 0x10FFFF)) - 1
+        if unicodedata.category(character) in ("Cn", "Cs") or (
+            index >= 0 and cp <= _ASSIGNED_AFTER_15[index][1]
+        ):
+            # A name might belong to the founder. Keep both the name and
+            # its unsupported character out of diagnostics.
+            raise PortableNameError("name contains a character outside portable Unicode 15.0")
+
+
 # Code points a file system may read away (Unicode's Default_Ignorable_Code_Point; HFS+ and Linux casefold drop them).
 _IGNORABLE = re.compile("[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e"
                         "\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufff8"
@@ -114,10 +198,14 @@ _IGNORABLE = re.compile("[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180
 
 
 def fold(path):
-    """The one name a file system that folds names may read `path` as, segment by segment, at least as strictly as
-    any: compatibility decomposition, the ignorable and format characters dropped, full case folding, and a
-    trailing dot or space dropped. (APFS, measured: case in full, composed and decomposed forms; NTFS: the trailing
-    dot and space; HFS+ and Linux casefold: the ignorables; the compatibility forms no file system measured.)"""
+    """Return the road's comparison key for supported names, segment by segment.
+
+    Decompose compatibility forms, drop ignorable and format characters,
+    case-fold, decompose again and strip trailing dots and spaces. These
+    comparisons cover the name equivalences measured for this guard.
+    """
+    require_portable_name(path)
+
     def one(seg):
         s = "".join(c for c in unicodedata.normalize("NFKD", seg)
                     if not _IGNORABLE.match(c) and unicodedata.category(c) != "Cf")
@@ -168,6 +256,7 @@ def measure(path, m):
     fold, is ALSO that wall: on such a file system git puts it in the wall's place. Its needs are then its own
     class's and every such wall's together, and its class is the heaviest such wall (the founder's own first)
     whenever that adds a need or takes the path off trust's ladder."""
+    require_portable_name(path)
     p = _norm(path)
     klass, rule = "UNKNOWN", None
     if p:
@@ -312,6 +401,9 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if bool(a.changes) == bool(a.base and a.head) or (a.trust_at and a.changes):
         ap.error("give --base and --head (and, with them, --trust-at), or --changes")
+    changes = read_changes_file(a.changes) if a.changes else read_changes_git(a.base, a.head)
+    for _status, path in changes:
+        require_portable_name(path)
     m = load_map()
     tests = None
     if a.tree is not None:
@@ -319,7 +411,6 @@ def main(argv=None):
             tests = read_tests(a.tree, m)
         except Exception:
             tests = UNREADABLE
-    changes = read_changes_file(a.changes) if a.changes else read_changes_git(a.base, a.head)
     result, trust_at = compute(changes, m, None, tests), None
     if not a.changes and result["needs"]["attack"]:  # has trust widened its classes? history is read only when it matters
         sys.path.insert(0, HERE)

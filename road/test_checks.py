@@ -851,6 +851,71 @@ class Decide(Tmp):
         self.assertEqual(verdict, "FAIL"); self.assertNotIn("\n", words); self.assertIn(".GitHub/a\\x0a::b.yml", words)
 
 
+class PortableNames(Tmp):
+    def test_ordinary_multilingual_paths_are_scanned(self):
+        git(self.dir, "init", "-q", "-b", "main")
+        put(self.dir, "notes/field.md", "A fictional field note.\n")
+        git(self.dir, "add", ".")
+        git(self.dir, "commit", "-qm", "Record a fictional note")
+        base = git(self.dir, "rev-parse", "HEAD")
+        names = {"notes/Résumé.md", "notes/日本語.md", "notes/मराठी.md", "notes/Ελληνικά.md"}
+        for name in names:
+            put(self.dir, name, "Another fictional note.\n")
+        found = fast.change(self.dir, base)
+        self.assertEqual({tier.fold(path) for _, path in found[1]}, {tier.fold(p) for p in names})
+        self.assertEqual(tier.fold("notes/Résumé.md"), tier.fold("notes/re\u0301sume\u0301.md"))
+        self.assertEqual(fast.check_scan(self.dir, found)[0], "ok")
+
+    def test_unsupported_changed_metadata_refuses_before_content_is_opened(self):
+        reserved = "notes/reserved-\u0378.md"  # Reserved scalar, unrelated to any other name
+        newer = "notes/harp-\U0001fa89.md"  # Unicode 16 emoji outside the shared repertoire
+        undecodable = os.fsdecode(b"notes/record-\xff.md")
+        for path in (reserved, newer, undecodable):
+            with self.subTest(kind=path[:13]), patch.object(fast, "tree_after", return_value=set()), \
+                    patch.object(fast.scan, "scan_change", return_value=[]) as scan:
+                verdict, message = fast.check_scan(self.dir, ("fictional-tree", [("A", path)], []))
+                self.assertEqual(verdict, "FAIL")
+                self.assertIn("portable Unicode", message)
+                self.assertNotIn(path, message)
+                scan.assert_not_called()
+
+    def test_unsupported_proposed_tree_metadata_refuses_before_content_is_opened(self):
+        path = "notes/reserved-\u0378.md"
+        with patch.object(fast, "tree_after", return_value={path}), \
+                patch.object(fast.scan, "scan_change", return_value=[]) as scan:
+            verdict, message = fast.check_scan(self.dir, ("fictional-tree", [], []))
+        self.assertEqual(verdict, "FAIL")
+        self.assertIn("portable Unicode", message)
+        self.assertNotIn(path, message)
+        scan.assert_not_called()
+
+    def test_fast_exits_before_collecting_tests_on_unsupported_tree_metadata(self):
+        name = "notes/reserved-\u0378.md"
+        stdout = io.StringIO()
+        with patch.object(fast, "change", return_value=("fictional-tree", [], [])), \
+                patch.object(fast, "tree_after", return_value={name}), \
+                patch.object(fast.suite, "oracle_rows", side_effect=AssertionError("read test inputs")) as read, \
+                contextlib.redirect_stdout(stdout):
+            self.assertEqual(fast.main(["--tree", self.dir]), 1)
+        self.assertIn("proposed tree: name contains a character outside portable Unicode", stdout.getvalue())
+        self.assertNotIn(name, stdout.getvalue())
+        read.assert_not_called()
+
+    def test_the_tier_refuses_an_unsupported_name_without_printing_it(self):
+        name = "notes/reserved-\u0378.md"
+        changes = put(self.dir, "changes", f"A\t{name}\n")
+        answer = subprocess.run([sys.executable, os.path.join(HERE, "tier.py"), "--changes", changes],
+                                capture_output=True, text=True)
+        self.assertEqual(answer.returncode, 2)
+        self.assertEqual(answer.stdout, "")
+        self.assertIn("portable Unicode", answer.stderr)
+        self.assertNotIn(name, answer.stderr)
+        with patch.object(tier, "read_tests") as read_tests:
+            with self.assertRaises(tier.PortableNameError):
+                tier.main(["--changes", changes, "--tree", self.dir])
+        read_tests.assert_not_called()
+
+
 class Fast(Tmp):
     def test_git_must_finish_both_file_listings(self):
         self.repo()

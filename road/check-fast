@@ -147,9 +147,25 @@ def tree_after(repo, start, changes):
     return paths
 
 
-def check_scan(tree, found, history=None):
+def inspect_names(tree, found, history=None):
+    """Check changed and proposed names from Git metadata before reading source."""
+    start, changes, _messages = found
+    for k, (_status, path) in enumerate(changes, 1):
+        try:
+            tier.require_portable_name(path)
+        except tier.PortableNameError as e:
+            raise tier.PortableNameError(f"changed path {k} of {len(changes)}: {e}") from None
+    try:
+        return tier.twins(tree_after(history or tree, start, changes)), None
+    except tier.PortableNameError as e:
+        raise tier.PortableNameError(f"proposed tree: {e}") from None
+    except Exception as e:  # a tree that cannot be listed has not passed
+        return [], f"two names that are one: not checked: {e}"
+
+
+def check_scan(tree, found, history=None, names=None):
     """A key shape, a control character in a name, a wall path the code-owner file cannot see, and a tree that
-    holds two names that are one FAIL. Every changed path is scanned but the ones the MAP classes WALL-FOUNDER:
+    holds two names that are one FAIL. A name outside portable Unicode also fails. Every changed path is scanned but the ones the MAP classes WALL-FOUNDER:
     those are not opened, and when the code-owner file sees them they are REPORTED, not failed (they are the
     founder's own; what holds them is the code-owner rule and each harness's refusal). Such a path is named by its
     place, never by its name. A folder that only looks like one of his is no wall: it is opened and scanned like
@@ -159,7 +175,11 @@ def check_scan(tree, found, history=None):
     that is both a file and a folder. It is read from `history` (the workflow's) or the tree's own repository."""
     if isinstance(found, Exception):
         return "FAIL", str(found)
-    start, changes, messages = found
+    _start, changes, messages = found
+    try:
+        pairs, tree_problem = names if names is not None else inspect_names(tree, found, history)
+    except tier.PortableNameError as e:
+        return "FAIL", str(e)
     m = tier.load_map()
     his = lambda path: tier.classify(path, m)[0] == "WALL-FOUNDER"  # noqa: E731  (the map's word, never a name's look)
     bad = scan.scan_change(tree, changes, messages, his)
@@ -171,11 +191,8 @@ def check_scan(tree, found, history=None):
                 f"changed path {k} of {len(changes)}" if his(path) else f"'{scan.shown(path)}'"))
         elif his(path):
             seen += 1
-    try:
-        pairs = tier.twins(tree_after(history or tree, start, changes))
-    except Exception as e:  # a tree that cannot be listed has not passed
-        pairs = []
-        bad.append(f"two names that are one: not checked: {e}")
+    if tree_problem is not None:
+        bad.append(tree_problem)
     for names in pairs:
         both = names[-1].endswith("/")
         where = [k for k, (_s, path) in enumerate(changes, 1) if any(path == n.rstrip("/") or path.startswith(n.rstrip("/") + "/")
@@ -293,6 +310,14 @@ def main(argv=None):
     except Exception as e:
         found = e
     start = None if isinstance(found, Exception) else found[0]
+    names = None
+    if not isinstance(found, Exception):
+        try:
+            names = inspect_names(tree, found, a.history)
+        except tier.PortableNameError as e:
+            line("scan", lambda: ("FAIL", str(e)))
+            print(f"check-fast: FAIL in {time.monotonic() - began:.0f} s ({failed} failed)")
+            return 1
     rows = suite.oracle_rows(tree)
     lean = suite.no_database(tree)
     pii = [m for label, cmd in rows["checks"] if label == PII_ROW for m in suite.row_modules(cmd) if m in lean]
@@ -301,7 +326,7 @@ def main(argv=None):
         tests_began = time.monotonic()
         running = pool.submit(tests, tree, [m for m in lean if m not in pii], os.cpu_count() or 2)
         line("tier", lambda: check_tier(found))
-        line("scan", lambda: check_scan(tree, found, a.history))
+        line("scan", lambda: check_scan(tree, found, a.history, names))
         line("expected failures", lambda: check_expected_failures(tree, found, a.history, a.base_tests))
         for name in ("road/test_road.py", "road/test_checks.py"):
             line(name, lambda: command(tree, [sys.executable, name]))
