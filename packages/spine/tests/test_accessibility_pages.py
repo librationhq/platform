@@ -4,23 +4,28 @@ import html
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import tempfile
 import unittest
+from collections.abc import Iterator
+from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
 from tempfile import TemporaryDirectory
 from unittest.mock import MagicMock, patch
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 import psycopg
-from fastapi import FastAPI
-from fastapi.routing import iter_route_contexts
+from fastapi import APIRouter, FastAPI
+from fastapi.datastructures import DefaultPlaceholder
+from fastapi.responses import HTMLResponse
+from fastapi.routing import APIRoute, RouteContext, iter_route_contexts
 from fastapi.testclient import TestClient
 
 from packages.spine import ride_back
 from packages.spine.api import app as api
-from packages.spine.api import receipt_door, session
+from packages.spine.api import console_api, oncall_roster, receipt_door, session
 
 WEB = pathlib.Path(__file__).resolve().parents[3] / "web"
 FIXTURE_ID = "20000000-0000-4000-8000-000000000054"
@@ -47,6 +52,259 @@ KNOWN_MEMBER_PAGES = {
 
 def is_html(media_type: str | None) -> bool:
     return bool(media_type and media_type.split(";", 1)[0].strip().lower() == "text/html")
+
+
+def live_html_declarations(route: RouteContext) -> tuple[bool, set[str]]:
+    response = route.response_class
+    if isinstance(response, DefaultPlaceholder):
+        response = response.value
+    primary_html = is_html(response.media_type)
+    statuses = {str(status) for status, details in route.responses.items()
+                if any(is_html(media) for media in (details.get("content") or {}))}
+    if primary_html and route.status_code is not None:
+        statuses.add(str(route.status_code))
+    return primary_html, statuses
+
+
+def schema_objects(schema: dict, node: object) -> Iterator[dict]:
+    # Only follow pointers into this already-generated schema. No remote
+    # references are loaded, and a repeated pointer stops the walk.
+    seen = set()
+    while isinstance(node, dict):
+        yield node
+        ref = node.get("$ref")
+        if not isinstance(ref, str) or not ref.startswith("#/") or ref in seen:
+            return
+        seen.add(ref)
+        node = schema
+        for part in unquote(ref[2:]).split("/"):
+            if not isinstance(node, dict):
+                return
+            node = node.get(part.replace("~1", "/").replace("~0", "~"))
+
+
+def schema_html_statuses(schema: dict, path: str | None, method: str) -> set[str]:
+    path_item = schema.get("paths", {}).get(path)
+    statuses = set()
+    for item in schema_objects(schema, path_item):
+        operation = item.get(method.lower()) or {}
+        for status, response in (operation.get("responses") or {}).items():
+            for resolved in schema_objects(schema, response):
+                if any(is_html(media_type) for media_type in (resolved.get("content") or {})):
+                    statuses.add(str(status))
+    return statuses
+
+
+def html_route_inventory(app: FastAPI) -> tuple[set[tuple[str, str]], set[tuple[str, str, int]]]:
+    # Use the same effective document the openapi.json handler publishes,
+    # including the app's own schema augmentation. Keep live declarations
+    # as well so hidden-from-schema routes retain their coverage.
+    schema = app.openapi()
+    routes = set()
+    responses = set()
+    for route in iter_route_contexts(app.routes):
+        if not isinstance(route.original_route, APIRoute) or route.path is None:
+            continue
+        for method in route.methods or ():
+            # OpenAPI paths omit converter types and use lower-case verbs.
+            # Keep the actual registered path in the fixture census.
+            statuses = schema_html_statuses(schema, route.path_format, method)
+            # Hidden routes can also explicitly declare an HTML status.
+            primary_html, live_statuses = live_html_declarations(route)
+            statuses.update(live_statuses)
+            if primary_html or statuses:
+                routes.add((method, route.path))
+            # A range or default still enrolls the route, but only an
+            # explicit HTTP status names one concrete response to capture.
+            responses.update(
+                (method, route.path, int(status))
+                for status in statuses
+                if re.fullmatch(r"[1-5][0-9]{2}", status)
+            )
+    return routes, responses
+
+
+class ResolvedAccessibilityRoutes(unittest.TestCase):
+    def test_published_local_references_resolve_for_the_live_path_and_method(self):
+        app = FastAPI()
+        router = APIRouter()
+        path = "/fictional/directions/7"
+        schema_path = "/fictional/directions/{card}"
+        response_ref = "#/components/responses/DirectionsHelp"
+        item_ref = "#/components/pathItems/Directions"
+
+        @router.get("/directions/{card:int}", openapi_extra={"responses": {"406": {"$ref": response_ref}}})
+        def directions(card: int):
+            return HTMLResponse("<title>Directions help</title>", status_code=406,
+                                media_type="Text/HTML; charset=UTF-8")
+
+        @router.post("/directions/{card:int}")
+        def acknowledge(card: int):
+            return {"card": card}
+
+        app.include_router(router, prefix="/fictional")
+
+        def openapi():
+            original = FastAPI.openapi(app)
+            return {
+                **original,
+                "components": {
+                    **original.get("components", {}),
+                    "responses": {
+                        "DirectionsHelp": {"description": "Fictional help",
+                                           "content": {"TEXT/HTML; charset=UTF-8": {}}},
+                    },
+                    "pathItems": {"Directions": original["paths"][schema_path]},
+                },
+                "paths": {**original["paths"], schema_path: {"$ref": item_ref}},
+            }
+
+        app.openapi = openapi
+        with TestClient(app, base_url="http://example.edu") as client:
+            served = client.get("/openapi.json").json()
+            self.assertEqual(served["paths"][schema_path]["$ref"], item_ref)
+            self.assertEqual(
+                served["components"]["pathItems"]["Directions"]["get"]["responses"]["406"]["$ref"],
+                response_ref,
+            )
+            reply = client.get(path)
+            self.assertEqual(reply.status_code, 406)
+            self.assertTrue(is_html(reply.headers["content-type"]))
+            self.assertEqual(client.post(path).json(), {"card": 7})
+        registered = "/fictional/directions/{card:int}"
+        self.assertEqual(
+            html_route_inventory(app), ({("GET", registered)}, {("GET", registered, 406)})
+        )
+
+    def test_existing_receipt_needs_a_fixture_for_a_new_published_html_status(self):
+        app = FastAPI()
+        path = "/r/{receipt}"
+        alternative = {"description": "Fictional directions help", "content": {"text/html": {}}}
+
+        @app.get(path, response_class=HTMLResponse, responses={406: alternative})
+        def receipt(receipt: str, need_help: bool = False):
+            if need_help:
+                return HTMLResponse(
+                    '<title>Directions help</title><label for="note">Directions note</label><input id="note">',
+                    status_code=406,
+                )
+            return api.report_read(receipt)
+
+        # The normal receipt declaration is hidden from OpenAPI. Register
+        # this fictional case first so its extra state is served at the
+        # same already-enrolled path while the usual receipt fixtures run.
+        app.router.routes.extend(api.app.routes)
+        with TestClient(app, base_url="http://example.edu") as client:
+            operation = client.get("/openapi.json").json()["paths"][path]["get"]
+            self.assertIn("text/html", operation["responses"]["200"]["content"])
+            self.assertIn("text/html", operation["responses"]["406"]["content"])
+            extra = client.get(f"/r/{RECEIPT}", params={"need_help": True})
+            self.assertEqual(extra.status_code, 406)
+            self.assertTrue(is_html(extra.headers["content-type"]))
+
+        check = "test_member_routes_serve_the_html_used_in_the_accessibility_audit"
+        original = ServerAccessibilityPages(check)
+
+        class WithDirectionsHelp(ServerAccessibilityPages):
+            def receipt_pages(self):
+                super().receipt_pages()
+                self.capture("receipt directions help", self.client.get(
+                    f"/r/{RECEIPT}", params={"need_help": True}
+                ), 406, '<label for="note">Directions note</label>')
+
+        complete = WithDirectionsHelp(check)
+        with patch.object(api, "app", app):
+            missing = original.run()
+            covered = complete.run()
+        self.assertEqual(missing.errors, [])
+        self.assertEqual(len(missing.failures), 1, "The old 200 fixture credited the new 406 page")
+        self.assertIn("('GET', '/r/{receipt}', 406)", missing.failures[0][1])
+        self.assertTrue(covered.wasSuccessful(), covered.failures + covered.errors)
+        self.assertEqual(set(complete.pages) - set(original.pages), {"receipt directions help"})
+
+    def test_published_status_ranges_enroll_the_route_without_naming_a_fixture_status(self):
+        app = FastAPI()
+        path = "/fictional/directions"
+        help_content = {"description": "Fictional help", "content": {"text/html": {}}}
+
+        @app.get(path, openapi_extra={"responses": {"4XX": help_content, "default": help_content}})
+        def directions(need_help: bool = False):
+            if need_help:
+                return HTMLResponse("<title>Directions help</title>", status_code=406)
+            return {"state": "ready"}
+
+        with TestClient(app, base_url="http://example.edu") as client:
+            code_map = client.get("/openapi.json").json()["paths"][path]["get"]["responses"]
+            self.assertIn("text/html", code_map["4XX"]["content"])
+            self.assertIn("text/html", code_map["default"]["content"])
+            self.assertEqual(client.get(path).json(), {"state": "ready"})
+            self.assertEqual(client.get(path, params={"need_help": True}).status_code, 406)
+        self.assertEqual(html_route_inventory(app), ({("GET", path)}, set()))
+
+    def test_nested_prefixes_and_alternative_html_responses(self):
+        app = FastAPI(openapi_url=None)
+        outer = APIRouter(prefix="/member")
+        inner = APIRouter()
+
+        class DirectionsHTML(HTMLResponse):
+            pass
+
+        @inner.get("/directions", response_class=DirectionsHTML, include_in_schema=False)
+        def directions():
+            return "<title>Fictional directions</title>"
+
+        @inner.post("/choice", responses={404: {"content": {"text/html": {}}}})
+        def choice(show_page: bool = False):
+            if show_page:
+                return HTMLResponse("<title>Fictional choice help</title>", status_code=404)
+            return {"state": "ready"}
+
+        @inner.get("/status")
+        def status():
+            return {"state": "ready"}
+
+        for branch in ("east", "west"):
+            outer.include_router(inner, prefix=f"/{branch}")
+        app.include_router(outer, prefix="/fictional")
+        expected = set()
+        with TestClient(app, base_url="http://example.edu") as client:
+            for branch in ("east", "west"):
+                base = f"/fictional/member/{branch}"
+                html_get = client.get(f"{base}/directions")
+                self.assertEqual(html_get.status_code, 200)
+                self.assertTrue(is_html(html_get.headers["content-type"]))
+                html_post = client.post(f"{base}/choice", params={"show_page": True})
+                self.assertEqual(html_post.status_code, 404)
+                self.assertTrue(is_html(html_post.headers["content-type"]))
+                self.assertEqual(client.post(f"{base}/choice").json(), {"state": "ready"})
+                self.assertEqual(client.get(f"{base}/status").json(), {"state": "ready"})
+                expected.update({("GET", f"{base}/directions"), ("POST", f"{base}/choice")})
+        self.assertEqual(
+            html_route_inventory(app),
+            (expected, {(method, path, 404) for method, path in expected if method == "POST"}),
+        )
+
+    def test_four_live_includes_resolve_to_their_public_json_entries(self):
+        witnesses = {
+            "/api/console/escalations": console_api.console_escalations,
+            "/api/console/session/whoami": session.whoami,
+            "/api/console/oncall/roster": oncall_roster.get_roster,
+            "/api/console/pages/manual-required": oncall_roster.manual_required,
+        }
+        resolved = {
+            route.path: route.endpoint
+            for route in iter_route_contexts(api.app.routes)
+            if "GET" in (route.methods or ())
+        }
+        with TestClient(api.app, base_url="http://example.edu") as client:
+            for path, endpoint in witnesses.items():
+                with self.subTest(path=path):
+                    self.assertIs(resolved[path], endpoint)
+                    response = client.get(path)
+                    self.assertEqual(response.status_code, 401)
+                    self.assertEqual(
+                        response.headers["content-type"].split(";")[0], "application/json"
+                    )
 
 
 class BrowserLaunchDiagnostics(unittest.TestCase):
@@ -133,10 +391,35 @@ commands.on("data", chunk => {
         )
 
 
+class MemberRouteClient(TestClient):
+    """Keep the handler that actually served the final response alongside its bytes."""
+
+    def __init__(self, app, **options):
+        self.handled = ContextVar("member_audit_handlers")
+
+        async def record(scope, receive, send):
+            await app(scope, receive, send)
+            if scope["type"] == "http":
+                self.handled.get().append(scope.get("route"))
+
+        super().__init__(record, **options)
+
+    def send(self, request, **options):
+        handlers = []
+        token = self.handled.set(handlers)
+        try:
+            response = super().send(request, **options)
+        finally:
+            self.handled.reset(token)
+        # A redirect may have produced earlier responses in the same call.
+        response.extensions["member_audit_handler"] = handlers[-1] if handlers else None
+        return response
+
+
 class ServerAccessibilityPages(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.dict(os.environ, {"SPINE_TENANT_ID": FIXTURE_ID}))
-        self.client = self.enterContext(TestClient(api.app, base_url="http://example.edu"))
+        self.client = self.enterContext(MemberRouteClient(api.app, base_url="http://example.edu"))
         self.conn = MagicMock()
         self.conn.__enter__.return_value = self.conn
         self.cursor = self.conn.cursor.return_value.__enter__.return_value
@@ -294,6 +577,24 @@ class ServerAccessibilityPages(unittest.TestCase):
         self.email_pages()
         missing = KNOWN_MEMBER_PAGES.difference(self.responses)
         self.assertFalse(missing, f"Missing known member pages: {sorted(missing)}")
+        # The report JSON endpoint also serves a hand-enrolled HTML refusal.
+        self.require_enrollment({("POST", "/api/reports")})
+
+    def require_enrollment(self, mixed_routes):
+        declared, statuses = html_route_inventory(api.app)
+        contexts = list(iter_route_contexts(api.app.routes))
+        captured = set()
+        for name, response in self.responses.items():
+            method, path = response.request.method, response.request.url.path
+            handler = response.extensions.get("member_audit_handler")
+            route = next((entry for entry in contexts
+                          if isinstance(handler, APIRoute) and entry.original_route is handler
+                          and method in (entry.methods or ()) and entry.path_regex.fullmatch(path)), None)
+            self.assertIsNotNone(route, f"{name}: no registered {method} route for the served body")
+            captured.add((method, route.path, response.status_code))
+        self.assertSetEqual({(method, path) for method, path, _ in captured}, declared | mixed_routes)
+        missing = statuses - captured
+        self.assertFalse(missing, f"Published HTML responses need fixtures: {sorted(missing)}")
 
     def test_server_mount_serves_the_same_shell_for_every_spa_entry(self):
         shell = (WEB / "index.html").read_bytes()
