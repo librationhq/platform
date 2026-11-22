@@ -282,6 +282,34 @@ class FictionalWorkflowPublication(unittest.TestCase):
         self.assertEqual(self.git(self.publisher, "rev-parse", self.receipt_ref), receipt_id)
         self.assertEqual(self.git(self.destination, "rev-parse", self.branch), landed)
 
+    def test_second_approved_revision_on_one_pr_records_the_new_destination(self):
+        first_receipt = self.publish_fixture(self.registration)
+        first_commit = self.git(self.destination, "rev-parse", self.branch)
+        revised_blob = self.git(self.publisher, "hash-object", "-w", "--stdin",
+                                stdin="name: Revised fictional transfer fixture\n")
+        workflows = self.git(self.publisher, "mktree",
+                             stdin=f"100644 blob {revised_blob}\tfictional-sweep.yml\n")
+        github = self.git(self.publisher, "mktree", stdin=f"040000 tree {workflows}\tworkflows\n")
+        readme = self.git(self.publisher, "ls-tree", first_commit, "README.md")
+        revised_tree = self.git(self.publisher, "mktree", stdin=f"040000 tree {github}\t.github\n{readme}\n")
+        target = replace(self.request.transfer, expected_head=first_commit, tree=revised_tree)
+        self.request = replace(self.request, transfer=target)
+        self.grant = replace(self.grant, transfer=target)
+
+        try:
+            second_receipt = self.publish_fixture(self.registration)
+        except (subprocess.CalledProcessError, TransferRefused) as error:
+            landed_tree = self.git(self.destination, "rev-parse", self.branch + "^{tree}")
+            current_receipt = self.git(self.publisher, "rev-parse", self.receipt_ref)
+            self.fail(f"approved follow-up raised {type(error).__name__}; "
+                      f"approved revision landed={landed_tree == revised_tree}, "
+                      f"first receipt still current={current_receipt == first_receipt}")
+        first, second = [json.loads(self.git(self.publisher, "cat-file", "blob", oid))
+                         for oid in (first_receipt, second_receipt)]
+        self.assertEqual(first["commit"], first_commit)
+        self.assertEqual((second["expected_head"], second["tree"], second["commit"]),
+                         (first_commit, revised_tree, self.git(self.destination, "rev-parse", self.branch)))
+
     def test_head_moving_after_verification_refuses_the_update_and_leaves_no_receipt(self):
         before = dict(line.split() for line in self.refs(self.destination).splitlines())
         later = self.git(self.publisher, "commit-tree", self.base_tree, "-p", self.head,
