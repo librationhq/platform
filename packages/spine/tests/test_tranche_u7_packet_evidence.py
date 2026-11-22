@@ -168,6 +168,43 @@ class PacketEvidence(unittest.TestCase):
         self.assertEqual(row[PACKET], {"status": "abstained", "cause": "low_confidence",
                                       "report_id": report, "run_id": run})
 
+    def test_authored_claim_metadata_and_packet_lists_remain_bounded(self):
+        authored = {"rationale": "fictional bracket inspection", "confidence": 1,
+                    "proof_trail_from_intake": ["a", "b", "a"], "submitted_proof": ["a", "a", "b"]}
+        case = dict(self.thin, expect_model=dict(self.thin["expect_model"], u7=authored))
+        tranche._HARNESS.validate(case)
+        for confidence, equal in ((1.0, True), (0.5, False)):
+            with self.subTest(equal=equal):
+                packet = {"rationale": "fictional bracket inspection", "confidence": confidence,
+                          "proof_trail_from_intake": ["b", "a", "a"], "submitted_proof": ["a", "b", "b"]}
+                row, (_, _, sealed) = self.invoke(case, packet)
+                self.assertFalse(sealed.get("abstained", False))
+                facts = row[PACKET]["fields"]
+                self.assertEqual(facts["rationale"], {"kind": "string", "equals_authored": True})
+                self.assertEqual(facts["confidence"], {"kind": "number", "equals_authored": equal})
+                self.assertEqual(facts["proof_trail_from_intake"], {"kind": "array", "equals_authored": True})
+                self.assertEqual(facts["submitted_proof"], {"kind": "array", "equals_authored": False})
+
+    def test_invalid_or_future_input_cannot_introduce_a_field_or_invent_a_comparison(self):
+        authored = {"submitted_proof": [], "proof_trail_from_intake": [], "fictional_future_field": None}
+        case = dict(self.thin, expect_model=dict(self.thin["expect_model"], u7=authored),
+                    expect=dict(self.thin["expect"], abstained={"u7": {"cause": "invalid_output"}}))
+        tranche._HARNESS.validate(case)
+        envelope = {"abstained": True, "cause": "low_confidence", "fictional_future_field": "fictional marker"}
+        row, (_, _, sealed) = self.invoke(case, envelope)
+        self.assertEqual(sealed["cause"], "invalid_output")
+        evidence = row[PACKET]
+        self.assertEqual((evidence["status"], evidence.get("reason")), ("rejected", "no_packet_object"))
+        self.assertNotIn("fields", evidence)
+        mixed = dict(envelope, submitted_proof=[{}], proof_trail_from_intake=None)
+        row, (_, _, sealed) = self.invoke(case, mixed)
+        self.assertEqual(sealed["cause"], "invalid_output")
+        self.assertEqual(row[PACKET]["fields"], {"submitted_proof": {"kind": "array"},
+                                                "proof_trail_from_intake": {"kind": "null"},
+                                                SOURCE: {"kind": "omitted"}})
+        self.assertNotIn("fictional_future_field", row[PACKET]["fields"])
+        self.assertNotIn("fictional marker", json.dumps(row[PACKET]))
+
     def test_identical_prompt_from_another_card_cannot_supply_any_fields(self):
         first, _ = self.invoke(self.thin, {SOURCE: "member_sms"})
         original = self.prompts[-1]
