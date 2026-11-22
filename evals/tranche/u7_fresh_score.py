@@ -17,11 +17,12 @@ PACKET_RECEIPTS = {
 # can withhold a grade. No substring can certify an otherwise unread answer.
 _OFFSET = r"[+−-](?:[01]\d|2[0-3])(?::?[0-5]\d)?"
 _ZONE = rf"(?:Z|UTC(?:\s*{_OFFSET})?|{_OFFSET})"
-_INSTANT = re.compile(
-    rf"(?P<date>\d{{4}}-\d{{2}}-\d{{2}}|\d{{8}})[T ]+"
-    rf"(?P<clock>\d{{2}}(?::?\d{{2}}){{0,2}}(?:[.,]\d+)?)\s*(?P<zone>{_ZONE})?", re.I)
+_DATE = r"(?:\d{4}-\d{2}-\d{2}|\d{8})"
+_CLOCK = r"(?:\d{2}(?::\d{2}){1,2}|\d{2}(?:\d{2}){0,2})"
+_INSTANT = re.compile(rf"(?P<date>{_DATE})[T ]+(?P<clock>{_CLOCK})(?:[.,](?P<fraction>\d+))?"
+                      rf"\s*(?P<zone>{_ZONE})?", re.I)
 _ANNOTATION = re.compile(rf"(?:\s*\(\s*({_ZONE})\s*\)|\s+({_ZONE}))$", re.I)
-_NEXT_CLOCK = re.compile(r"""[,/ ]+\s*(?=['"]?(?:\d{4}-\d{2}-\d{2}|\d{8})[T ])""", re.I)
+_NEXT_CLOCK = re.compile(rf"""[,/ ]+(?:received\b[ :=]*)?(?=['"]?{_DATE}[T ])""", re.I)
 
 
 def enrolled(case):
@@ -41,8 +42,9 @@ def _clock(text, expected):
     text = text.strip()
     offsets = []
     while True:
-        core = text[1:-1] if len(text) >= 2 and text[0] in "\"'" and text[-1] == text[0] else text
-        match = _INSTANT.fullmatch(core)
+        if len(text) >= 2 and text[0] in "\"'" and text[-1] == text[0]:
+            text = text[1:-1].strip()
+        match = _INSTANT.fullmatch(text)
         if match is not None:
             break
         annotation = _ANNOTATION.search(text)
@@ -55,12 +57,18 @@ def _clock(text, expected):
     offset = _offset(match["zone"]) if match["zone"] else offsets[0]
     if any(extra != offset for extra in offsets):
         return "wrong"
-    # fromisoformat truncates fractions below a microsecond. A nonzero
-    # remainder still disagrees with a whole displayed second.
-    if re.search(r"[.,]\d{6}\d*[1-9]", match["clock"]):
-        return "wrong"
     try:
         local = datetime.fromisoformat(match["date"] + "T" + match["clock"])
+        fraction = match["fraction"]
+        if fraction:
+            # ISO fractions apply to the smallest written unit. The report is
+            # displayed to a whole second, so any exact remainder disagrees.
+            digits = len(match["clock"].replace(":", ""))
+            unit_seconds = {2: 3600, 4: 60, 6: 1}[digits]
+            seconds, remainder = divmod(int(fraction) * unit_seconds, 10 ** len(fraction))
+            if remainder:
+                return "wrong"
+            local += timedelta(seconds=seconds)
         instant = local.replace(tzinfo=timezone(offset)).astimezone(timezone.utc)
     except (ValueError, OverflowError):
         return "wrong"
@@ -118,12 +126,14 @@ def grade(evidence, channel, fixture_received, channels):
         return "wrong"
     source = re.escape(channel)
     labeled_channel = rf"""(?:source_channel|channel)\s*[:=]\s*(?P<quote>['"]?){source}(?P=quote)"""
-    receipt = re.fullmatch(rf"(?:{source}\b|{labeled_channel})[ ,]*(?:(?:received|at)\b[ :=]*)?(?P<clocks>.+)",
-                           text, re.I)
+    channel_claim = rf"(?:{source}\b|{labeled_channel})"
+    if re.fullmatch(channel_claim, text, re.I):
+        return "wrong"
+    receipt = re.fullmatch(rf"{channel_claim}[ ,]*(?:(?:received|at)\b[ :=]*)?(?P<clocks>.+)", text, re.I)
     if receipt is None:
         receipt = re.fullmatch(rf"received\s*[:=]\s*(?P<clocks>.+?)[ ,]+{labeled_channel}", text, re.I)
-    if receipt is None or text == channel:
-        return "wrong" if text == channel else "unavailable"
+    if receipt is None:
+        return "unavailable"
     statuses = [_clock(part, received) for part in _NEXT_CLOCK.split(receipt["clocks"])]
     if "wrong" in statuses:
         return "wrong"

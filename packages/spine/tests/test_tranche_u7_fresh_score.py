@@ -70,6 +70,8 @@ class FreshScore(unittest.TestCase):
             (plain + " (UTC+00:00)", "correct"),
             (plain + " UTC−05:00", "wrong"), (plain + ", 2026-08-14T03:15:00Z", "wrong"),
             (plain + ", 2026-08-13T21:15:00-05:00", "correct"),
+            (plain + ', received: "2026-08-13T21:15:00-05:00"', "correct"),
+            ('member_sms received "2026-08-13T21:15:00-05:00", received: ' + stamp, "correct"),
             ('{"received":"' + stamp + '","received":"2026-08-14T03:15:00Z","channel":"member_sms"}', "wrong"),
             ('{"received":"' + stamp + '","channel":"member_web","channel":"member_sms"}', "wrong"),
             ("member_sms received 2026-08-13 21:15:00 UTC−05:00", "correct"),
@@ -170,3 +172,25 @@ class FreshScore(unittest.TestCase):
         resumed = self.invoke(resume=True)
         self.assertEqual(resumed["results"], [row])
         self.assertEqual(resumed["u7_fresh_source"], {"correct": 0, "wrong": 0, "n": 0, "unavailable": 1})
+
+    def test_reduced_clocks_measure_the_fraction_of_the_written_unit(self):
+        for received, clock, status in (
+            ("02:15:00", "02.25", "correct"),
+            ("02:15:00", "02,25", "correct"),
+            ("02:15:00", "02.26", "wrong"),
+            ("02:15:00", "02.2500000000001", "wrong"),
+            ("02:15:30", "02:15.5", "correct"),
+            ("02:15:30", "0215,50", "correct"),
+            ("02:15:30", "02:15.49", "wrong"),
+            ("02:15:30", "02:15.5000000000001", "wrong"),
+            ("02:15:30", "02:15:30.0000000001", "wrong"),
+            ("02:15:30", "02:1530.5", "unavailable"),
+        ):
+            with self.subTest(received=received, clock=clock):
+                self.case["tranche_u7_received_at"] = f"2026-08-14T{received}Z"
+                self.answer = {"source_and_timestamp": f"member_sms received 2026-08-14T{clock}Z"}
+                out = self.invoke()
+                row, = out["results"]
+                self.assertEqual(row["u7_source_capture"]["source_and_timestamp"], self.answer["source_and_timestamp"])
+                self.assertEqual(row["u7_fresh_source"], status)
+                self.assertEqual(out["u7_fresh_source"]["n"], int(status != "unavailable"))
