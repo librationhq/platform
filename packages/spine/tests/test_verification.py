@@ -3697,10 +3697,10 @@ class RideBackWindowsEnd(RideBack):
     ARE NOT.** The walk, the beat, the fixture rows and the reads are
     `RideBack`'s own, unchanged. The inherited `setUpClass` builds THIS
     class's own database (`db_util.start_db()`, a fresh container — the
-    rule `test_suite_integrity` guards), seeded with this class's own four
+    rule `test_suite_integrity` guards), seeded with this class's own
     entrances (`SLOTS` below). `RideBack`'s witnesses run once, in
     `RideBack`: each inherited `test_*` name is bound to `None` here, so the
-    loader collects only C1–C4 from this class.
+    loader collects only the window-end witnesses from this class.
 
     **ONE DATABASE FOR THE CLASS, SO THE ORDER IS NAMED.** C1 sorts first,
     so its beat's `closed` count is exact; the later witnesses read only
@@ -3718,6 +3718,8 @@ class RideBackWindowsEnd(RideBack):
     SLOTS = {
         "c1": ("entr-rb-c1", "Linden Hall north entrance", "rb-c1",
                "+15550192"),
+        "eligibility": ("entr-rb-eligibility", "Maple Hall east entrance",
+                        "rb-eligibility", "+15550196"),
         "c2": ("entr-rb-c2", "Magnolia Hall east entrance", "rb-c2",
                "+15550193"),
         "c3": ("entr-rb-c3", "Poplar Hall south entrance", "rb-c3",
@@ -3731,8 +3733,7 @@ class RideBackWindowsEnd(RideBack):
     #: The tuple `close_unverified` writes (base and resolve; protect is
     #: left as read).
     CLOSED = ("closed_unverified", "closed_unverified", "protect_complete")
-    # Silences RideBack's inherited test_* (bound to None): only C1–C4 run
-    # here. The name-comparing collection guard can't see it; a test_* defined
+    # Silences RideBack's inherited test_* (bound to None) in this class. The name-comparing collection guard can't see it; a test_* defined
     # ABOVE this line with a RideBack name is silently dropped (door 4720 A1).
     locals().update(dict.fromkeys(
         name for name in vars(RideBack) if name.startswith("test_")))
@@ -3842,6 +3843,80 @@ class RideBackWindowsEnd(RideBack):
                                  "worker.terminal", ask)],
                          "the verified export does not carry the window's "
                          "end")
+
+    def test_C1b_fictional_eligibility_controls_the_worker_and_its_proof(self):
+        from unittest.mock import patch
+
+        from packages.spine import ride_back, worker
+        from packages.spine.tests import test_living_loop
+
+        [story] = self._walk("eligibility")
+        card = story["card"]
+        ask = self._silent(story)
+        active = ("active", "work_done", "protect_complete")
+        self.assertEqual(self._beat()["errors"], {})
+        self._answer_clocks([card])
+        self.addCleanup(self._synthetic, True)
+
+        with self.conn.cursor() as cur:
+            self.assertEqual(ride_back.closable(cur, T).get(card), ask)
+        before_asks, before_staging = self._asks(card), self._staged(card)
+
+        self._synthetic(False)
+        with self.conn.cursor() as cur:
+            self.assertEqual(ride_back.closable(cur, T), {})
+        disabled = self._beat(proof=True)
+        self.assertEqual(disabled["errors"], {
+            "emergency_handoff":
+                "HandoffRefused: This handoff unit serves the fictional enclosure only.",
+        })
+        self.assertEqual(disabled["terminal"].get("enclosure"), "not_fictional")
+        self.assertNotIn("closed", disabled["terminal"])
+        self.assertEqual(self._tuple(card), active)
+        self.assertEqual((self._asks(card), self._staged(card)),
+                         (before_asks, before_staging))
+
+        self._synthetic(True)
+        verify = worker.verify_export
+
+        def verify_then_withdraw(*args, **kwargs):
+            result = verify(*args, **kwargs)
+            self.assertTrue(result.ok, result.detail)
+            self._synthetic(False)
+            return result
+
+        # The real export still verifies. A fixture setting change during
+        # that read must reach the later committing transaction.
+        with patch.object(worker, "verify_export", side_effect=verify_then_withdraw):
+            changed = self._beat(proof=True)
+        self.assertEqual(changed["errors"], {})
+        self.assertIn({"card_id": card, "layer": "enclosure", "detail": "not_fictional"},
+                      changed["terminal"]["held"])
+        self.assertNotIn("closed", changed["terminal"])
+        self.assertEqual(self._tuple(card), active)
+        self.assertEqual((self._asks(card), self._staged(card)),
+                         (before_asks, before_staging))
+
+        self._synthetic(True)
+        restored = self._beat(proof=True)
+        self.assertEqual(restored["errors"], {})
+        self.assertEqual(restored["terminal"].get("closed"), 1)
+        self.assertEqual(self._tuple(card), self.CLOSED)
+        self.assertEqual(self._asks(card), before_asks)
+        self.assertNotIn("closed", self._beat(proof=True)["terminal"])
+
+        _sign, _ca, ca_path = self._authority()
+        events = test_living_loop.LivingLoop._skeptic(self, card, ca_path)
+        [proof] = [event for event in events if event["card_id"] == card
+                   and event["literal"].startswith("verification.")]
+        payload = proof["payload"]
+        if isinstance(payload, str):
+            payload = json.loads(payload)
+        self.assertEqual(
+            (proof["literal"], proof["actor_type"], proof["actor_ref"],
+             payload["ask_id"]),
+            ("verification.unobtainable", "system_job", "worker.terminal", ask),
+        )
 
     # ── C2 · A NO IS NEVER CLOSED ────────────────────────────────────────
     def test_C2_a_card_whose_NEWEST_answer_is_a_NO_is_NEVER_closed(self):
