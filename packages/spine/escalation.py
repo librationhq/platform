@@ -556,14 +556,14 @@ def read_stale_tasks(conn, *, tenant_id: str) -> list[dict]:
 # authorized human has answered her contest by the end of the campus's clock,
 # her appeal escalates — sealed on its card, listed for the seat above, paged
 # after hours by the page lane — and stays escalated until a named human
-# answers her. Its own record, `spine.appeal_clocks` (0141), one row per
+# answers her. Its own record, `spine.appeal_clocks` (0142), one row per
 # appeal, NOT `escalation_tasks`: a task sets the card's `stale_pending`,
 # which 0115 refuses on a closed case; 0115 keeps one open task per card and
 # kind, which would silently swallow a second appeal on the card; and the
 # generic resolve would close it without answering her. "Open" is computed
 # everywhere as `escalated_at` set AND the appeal unanswered, so her answer
 # (`appeal.answer_appeal`, unchanged) is the only road that ends it; the
-# guard (0141) refuses every other.
+# guard (0142) refuses every other.
 
 #: The clock's policy row: PROVISIONAL (ruling 72; exchange/
 #: PROVISIONAL_SETTINGS.md, PS-119), `{"minutes": 240}` at version 1,
@@ -628,7 +628,7 @@ def sweep_appeal_clocks(conn, *, tenant_id: str, now=None) -> dict:
     any appeal could not be escalated.
 
     It reads `spine.appeals` itself and LEFT JOINs the clock, so an appeal
-    with no clock row (one opened before 0141) is clocked from its own
+    with no clock row (one opened before 0142) is clocked from its own
     `created_at`; the age is `LEAST(started_at, created_at)` on the
     DATABASE's clock (`sweep_stale`'s law; `now` is unused). It never reads
     the card's base, overlay or anchor, and never writes `stale_pending` or

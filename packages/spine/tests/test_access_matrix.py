@@ -254,9 +254,9 @@ class AccessMatrixTest(unittest.TestCase):
             len(self.surfaces), 91,
             f"the surface count moved to {len(self.surfaces)}. A table or "
             "view entered or left the system. (90→91 on 2026-11-22, measured "
-            "for issue #634's 0141: spine.appeal_clocks, the appeal's own "
+            "for issue #634's 0142: spine.appeal_clocks, the appeal's own "
             "clock, tenant-scoped, RLS-ENABLED and RLS-FORCED, no grant to "
-            "any matrix role: 0141 writes no GRANT, and spine_app's reach "
+            "any matrix role: 0142 writes no GRANT, and spine_app's reach "
             "rides 0116's DEFAULT PRIVILEGES. It holds ids and instants only, "
             "never who asked and never her words. Before: 89→90 for REG-1's planned "
             "0137: operator_roles adds one tenant-scoped RLS-ENABLED and "

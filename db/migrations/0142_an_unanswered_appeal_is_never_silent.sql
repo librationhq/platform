@@ -1,4 +1,4 @@
--- 0141_an_unanswered_appeal_is_never_silent.sql — issue #634: an appeal that
+-- 0142_an_unanswered_appeal_is_never_silent.sql — issue #634: an appeal that
 -- nobody has answered is escalated on its own clock, and stays escalated until
 -- a named human answers it. The number is the next free one on main today; the
 -- lander re-keys this file, its schema_migrations row and test_migrations.py's
@@ -270,6 +270,6 @@ ALTER TABLE spine.pages ADD CONSTRAINT pages_subject_kind_check CHECK (
  subject_kind IN ('escalation_task','fold_quarantine','restore_reach_high_need','emergency_handoff','appeal_unanswered'));
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
-VALUES ('0141', '(computed by the apply harness at apply time)');
+VALUES ('0142', '(computed by the apply harness at apply time)');
 
 COMMIT;

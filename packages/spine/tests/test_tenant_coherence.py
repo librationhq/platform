@@ -449,7 +449,7 @@ class TenantCoherenceTest(unittest.TestCase):
         self.assertEqual(
             len(triggers), 500,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(496 → 500 on 2026-11-22, measured for issue #634's 0141: one "
+            "(496 → 500 on 2026-11-22, measured for issue #634's 0142: one "
             "FK, appeal_clocks→tenants, ×4 = +4, each RI ENABLE ALWAYS like "
             "all; the appeal clock carries no FK into spine.appeals. Before: "
             "492 → 496 for REG-1's planned 0137: one composite operator_roles "

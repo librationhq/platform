@@ -1136,7 +1136,7 @@ class AppealClock(_Walks):
 
     # ── M26 · the first beat after landing ───────────────────────────────
     def test_the_FIRST_beat_after_landing_escalates_an_overdue_appeal_that_has_NO_clock_row(self):  # noqa: E501
-        # the shape a database holds at landing: an appeal opened before 0141,
+        # the shape a database holds at landing: an appeal opened before 0142,
         # five hours ago, with no clock row (the owner writes the old writer's
         # two rows as it wrote them then)
         [(card,)] = self._q("INSERT INTO spine.cards (tenant_id) VALUES (%s) "
@@ -1405,7 +1405,7 @@ class AppealClock(_Walks):
                     app.execute("UPDATE spine.appeal_clocks SET escalated_at"
                                 " = " + at + whole, (appeal_id,))
                 self.assertIn(guard, str(no.exception))
-        # an appeal with no clock row yet (the shape before 0141): its first
+        # an appeal with no clock row yet (the shape before 0142): its first
         # row cannot arrive already escalated from the future either
         [(card,)] = self._q("INSERT INTO spine.cards (tenant_id) VALUES (%s) "
                             "RETURNING card_id::text", T1)
