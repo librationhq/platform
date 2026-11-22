@@ -24,9 +24,9 @@ WALLS = {
     "WALL-LAW": ["1_Vision.md", "3_Engineering.md", "GOAL.md", "OPERATIONS.md", "**/CLAUDE.md", "**/AGENTS.md", "**/CLAUDE.*.md", "**/AGENTS.*.md", ".cursor/**", ".devin/**", ".windsurf/**",
                  "session/harness", "session/harness/**",
                  "road/attack_identity.toml"],  # the one check path that is not attacked: the founder alone
-    "WALL-WORDS": ["README.md", "PROMPTS_RATIFICATION.md", "PRODUCT_RULINGS.md", "A35_RATIFICATION.md", "A43_PANEL_SENTENCES.md", "A44_PANEL_SENTENCES_2.md",
+    "WALL-WORDS": ["PROMPTS_RATIFICATION.md", "PRODUCT_RULINGS.md", "A35_RATIFICATION.md", "A43_PANEL_SENTENCES.md", "A44_PANEL_SENTENCES_2.md",
                    "A45_NOTICE_TEMPLATES.md", "design/console/DESIGN.md",
-                   "design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html",
+                   "design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html", "README.md",
                    "exchange/SEATED_SENTENCES_2026-09-24.md", "exchange/MERGED_FLOORS_PROPOSAL.md",
                    "exchange/ACTIVATION_SHEET.md", "WIRE_GATE_CHECKLIST.md", "exchange/MERGED_DRAFTS_PROPOSAL.md",
                    T + "test_prompts.py",

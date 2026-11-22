@@ -83,7 +83,7 @@ class Tmp(unittest.TestCase):
         self.dir = os.path.realpath(self._tmp.name)
 
 
-class CanonPins(Tmp):
+class CanonicalDocumentPresence(Tmp):
     def setUp(self):
         super().setUp()
         spec = importlib.util.spec_from_file_location("check_pins", os.path.join(ROOT, "evals", "check_pins.py"))
@@ -100,6 +100,9 @@ class CanonPins(Tmp):
         }
         for path in self.files:
             put(self.dir, path, self.document)
+        # Any separately pinned floor sources must keep the repository's exact bytes.
+        for path in getattr(self.pins, "FLOOR_SOURCE_PINS", ()):
+            shutil.copyfile(os.path.join(ROOT, path), os.path.join(self.dir, path))
 
     def check(self):
         output = io.StringIO()
