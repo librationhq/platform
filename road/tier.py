@@ -46,6 +46,7 @@ NEEDS = {  # what ANY change of a path of the class needs, beyond the fast check
 LADDER_CLASSES = ("PRODUCT", "TEST")  # the only classes road/trust.py may move to attack after the merge
 FREE_CLASSES = ("PROSE", "TOOL")  # need nothing, unless a test of the base names the path (--tree)
 UNREADABLE = object()  # --tree was given and its tests could not be scanned
+APPLY_PROBE_NAME = re.compile(r"apply_probe_[a-z0-9][a-z0-9_]*\.py")
 
 
 def _any_case(klass):
@@ -71,7 +72,10 @@ def _glob_re(glob, fold):
 
 def load_map(path=None):
     with open(path or os.path.join(HERE, "path_map.toml"), "rb") as fh:
-        raw = tomllib.load(fh)
+        return parse_map(tomllib.load(fh))
+
+
+def parse_map(raw):
     if set(raw) != {"rules", "trust"}:
         raise ValueError(f"path map: keys must be rules, trust; found {sorted(raw)}")
     trust = dict(raw["trust"])
