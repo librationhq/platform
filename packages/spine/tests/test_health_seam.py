@@ -790,9 +790,30 @@ class DockerfileDeclaration(unittest.TestCase):
     """Hold the runtime install and its lock to the dependency declaration."""
 
     def runtime_command(self, image):
-        commands = re.findall(r"^CMD[ \t]+(.+)$", image, re.M | re.I)
-        self.assertTrue(commands, "the runtime image must declare an exec-form CMD")
-        argv = json.loads(commands[-1])
+        # Docker removes full-line comments before joining backslash continuations.
+        lines = (line for line in image.splitlines() if line.strip() and not line.lstrip().startswith("#"))
+        logical = re.sub(r"\\[ \t]*\n", "", "\n".join(lines))
+        sections = re.split(r"^[ \t]*FROM[ \t]+(.+)$", logical, flags=re.M | re.I)
+        named_stages = {}
+        commands, entrypoint = [], None
+        for declaration, body in zip(sections[1::2], sections[2::2], strict=True):
+            fields = [word for word in declaration.split() if not word.startswith("--")]
+            base = fields[0].lower()
+            # Only a stage based on an earlier named stage inherits its declarations.
+            # The external Python image defaults to python3, which cannot start our service.
+            inherited_cmds, entrypoint = named_stages.get(base, ([], None))
+            entries = re.findall(r"^[ \t]*ENTRYPOINT[ \t]+(.+)$", body, re.M | re.I)
+            if entries:
+                entrypoint = entries[-1]
+                inherited_cmds = []  # Docker clears the base CMD when setting ENTRYPOINT.
+            commands = re.findall(r"^[ \t]*CMD[ \t]+(.+)$", body, re.M | re.I) or inherited_cmds
+            if len(fields) == 3 and fields[1].lower() == "as":
+                named_stages[fields[2].lower()] = commands, entrypoint
+
+        self.assertEqual(len(commands), 1, "the shipping stage must supply one exec-form CMD")
+        if entrypoint is not None:
+            self.assertEqual(json.loads(entrypoint), [], "a fixed ENTRYPOINT intercepts the service commands")
+        argv = json.loads(commands[0])
         self.assertIsInstance(argv, list)
         self.assertGreaterEqual(len(argv), 2)
         return argv
@@ -887,7 +908,6 @@ class DockerfileDeclaration(unittest.TestCase):
                         "python3 -m packages.spine.worker",
                         "python3 -m packages.spine.intake.worker"):
             self.assertIn(command, image)
-        self.assertEqual(len(re.findall(r"(?m)^CMD ", image)), 1)
         self.assertEqual(len(re.findall(r"(?m)^ARG ", image)), 0,
                          "a build ARG that selects a role would give three "
                          "images built alike where the runbook asked for one "
