@@ -1220,6 +1220,216 @@ class AppealClock(_Walks):
             "SELECT phase FROM spine.page_deliveries WHERE page_id = %s",
             page), [("manual_required",)])
 
+    # ── round two (the independent check's F1, F2, F14) ──────────────────
+    def _app_login(self):
+        """A real login of the application's own role on this test database
+        only (`db/apply_harness.py`'s Gate-A rehearsal: LOGIN and a scratch
+        password, nothing else), taken away again when the test ends."""
+        self._q("ALTER ROLE spine_app LOGIN PASSWORD 'appeal-clock-test'")
+        self.addCleanup(self._q, "ALTER ROLE spine_app NOLOGIN PASSWORD NULL")
+        app = psycopg.connect(
+            f"postgresql://spine_app:appeal-clock-test@127.0.0.1:"
+            f"{db_util.PORT}/postgres", autocommit=True)
+        self.addCleanup(app.close)
+        app.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        self.assertEqual(app.execute(
+            "SELECT current_user, session_user, r.rolsuper FROM pg_roles r "
+            "WHERE r.rolname = current_user").fetchone(),
+            ("spine_app", "spine_app", False), "fixture: not the app's role")
+        return app
+
+    def _escalated_unpaged(self, tag, n):
+        """`n` of her contests escalated in daylight, one beat apart (so the
+        first escalated is the first the page lane writes), none yet paged,
+        and no task's page waiting to be written before theirs."""
+        daylight = lambda now: "business_hours"  # noqa: E731
+        self.assertEqual(self._beat()["errors"], {})   # page every backlog
+        ids = [self._contest(self._report(f"{tag}-{k}"),
+                             f"Fictionally, {tag} {k}.")["appeal_id"]
+               for k in range(n)]
+        for appeal_id in ids:
+            self._age(appeal_id)
+            self.assertEqual(self._beat(window=daylight)["errors"], {})
+            self.assertEqual(len(self._mine(appeal_id)), 1)
+            self.assertEqual(self._pages(appeal_id), [])
+        self.assertEqual(self._q(
+            "SELECT t.task_id FROM spine.escalation_tasks t "
+            "LEFT JOIN spine.pages p ON p.tenant_id = t.tenant_id "
+            "  AND p.subject_kind = 'escalation_task' "
+            "  AND p.subject_id = t.task_id "
+            "WHERE t.tenant_id = %s AND t.resolved_at IS NULL "
+            "  AND p.page_id IS NULL", T1), [],
+            "fixture: a task's page would be written before hers")
+        return ids
+
+    def _pages_apart(self, results):
+        """The page lane after hours on its own connection, as the worker's
+        page organ runs it; its counts (or what it raised) land in
+        `results["pages"]`."""
+        from packages.spine import paging
+        conn = psycopg.connect(db_util.DSN, autocommit=True)
+        try:
+            conn.execute("SELECT set_config('app.tenant_id', %s, false)",
+                         (T1,))
+            results["pages"] = paging.sweep_pages(
+                conn, tenant_id=T1, window_at=AFTER_HOURS)
+        except BaseException as exc:  # noqa: BLE001 — reported to the test
+            results["pages"] = exc
+        finally:
+            conn.close()
+
+    # ── F1 · she is answered while the page lane is writing ──────────────
+    def test_an_appeal_ANSWERED_while_the_page_lane_is_WRITING_is_never_PAGED(self):  # noqa: E501
+        import threading
+        first, second = self._escalated_unpaged("clock-midpage", 2)
+        results = {}
+        with psycopg.connect(db_util.DSN) as blocker:
+            blocker.execute("LOCK TABLE spine.pages IN SHARE MODE")
+            lane = threading.Thread(target=self._pages_apart, args=(results,))
+            lane.start()
+            # the lane has read both as unanswered and waits writing the
+            # first one's page; the second is answered through the seat's
+            # own route before the lane reaches her
+            _waiting_on_a_lock(self.conn, 1, "%INSERT INTO spine.pages%")
+            r = self._answer(second)
+            self.assertEqual(r.status_code, 200, r.text)
+            blocker.commit()
+        lane.join(60)
+        self.assertFalse(lane.is_alive(), "the page lane never finished")
+        self.assertIsInstance(results["pages"], dict, results)
+        self.assertEqual(self._pages(second), [],
+                         "a page was written for an appeal already answered")
+        self.assertEqual(self._q(
+            "SELECT 1 FROM spine.event_staging WHERE literal = 'page.sent' "
+            "AND payload->>'subject_id' = %s", second), [])
+        [page] = self._pages(first)
+        self.assertEqual(results["pages"]["pages_sent"], 1, results)
+        wire = FakeWire()
+        self.assertEqual(self._beat(wire)["errors"], {})
+        self.assertEqual([s[0] for s in wire.sent if f"(ref {page})" in s[1]],
+                         [EP_ONCALL])
+        self.assertEqual(self._mine(second), [])
+
+    # ── F1 · the other order: the page is being written, then she is
+    # answered — her answer waits for the page and nothing deadlocks ────
+    def test_a_page_being_WRITTEN_for_her_holds_her_ANSWER_until_it_is_written(self):  # noqa: E501
+        import threading
+
+        from fastapi.testclient import TestClient
+
+        from packages.spine.api.app import app
+        [appeal_id] = self._escalated_unpaged("clock-pagefirst", 1)
+        seat = TestClient(app)
+        r = seat.post("/api/console/session/login",
+                      json={"handle": SEAT, "password": PW})
+        self.assertEqual(r.status_code, 200, r.text)
+        results, answered = {}, {}
+
+        def answer():
+            answered["r"] = seat.post(
+                f"/api/console/appeals/{appeal_id}/answer",
+                json={"outcome": "covered", "reason": "Fictional: told."})
+        with psycopg.connect(db_util.DSN) as blocker:
+            blocker.execute("LOCK TABLE spine.pages IN SHARE MODE")
+            lane = threading.Thread(target=self._pages_apart, args=(results,))
+            lane.start()
+            _waiting_on_a_lock(self.conn, 1, "%INSERT INTO spine.pages%")
+            her = threading.Thread(target=answer)
+            her.start()
+            # her answer waits on the appeal the lane holds while it writes
+            _waiting_on_a_lock(self.conn, 1,
+                               "%FROM spine.appeals%FOR UPDATE%")
+            blocker.commit()
+        lane.join(60)
+        her.join(60)
+        self.assertFalse(lane.is_alive() or her.is_alive(), "a deadlock")
+        self.assertEqual(answered["r"].status_code, 200, answered["r"].text)
+        self.assertIsInstance(results["pages"], dict, results)
+        [page] = self._pages(appeal_id)
+        [(sent, told)] = self._q(
+            "SELECT (SELECT staging_seq FROM spine.event_staging WHERE "
+            "  literal = 'page.sent' AND payload->>'page_id' = %s), "
+            "(SELECT staging_seq FROM spine.event_staging WHERE "
+            "  literal = 'appeal.answered' AND payload->>'appeal_id' = %s)",
+            page, appeal_id)
+        self.assertLess(sent, told, "the page was written after her answer")
+        self.assertEqual(self._mine(appeal_id), [])
+
+    # ── F2 · no setting keeps her silent for more than a day ─────────────
+    def test_NO_setting_keeps_an_unanswered_appeal_silent_for_more_than_a_DAY(self):  # noqa: E501
+        from decimal import Decimal
+        app = self._app_login()
+        self.addCleanup(
+            self._q, "UPDATE spine.send_policy SET value = '{\"minutes\": "
+                     "240}' WHERE policy_key = 'appeal_answer_escalation'")
+        update = ("UPDATE spine.send_policy SET value = jsonb_build_object("
+                  "'minutes', %s::numeric) WHERE policy_key = "
+                  "'appeal_answer_escalation'")
+        for minutes in ("1441", "1440.01", "100000000", "0", "-5"):
+            with self.subTest(minutes=minutes), self.assertRaises(
+                    psycopg.errors.CheckViolation) as refused:
+                app.execute(update, (minutes,))
+            self.assertIn("send_policy_value_is_typed", str(refused.exception))
+        _, version = self._policy()
+        with self.assertRaises(psycopg.errors.CheckViolation):
+            app.execute(
+                "INSERT INTO spine.send_policy (policy_key, value, version, "
+                "ratified_by, ratified_at) VALUES ('appeal_answer_escalation',"
+                " '{\"minutes\": 1441}', %s, 'fictional', '2026-11-22')",
+                (version + 1,))
+        for minutes in ("1440", "240"):
+            with self.subTest(minutes=minutes):
+                self.assertEqual(app.execute(update, (minutes,)).rowcount, 1)
+                self.assertEqual(self._policy()[0], Decimal(minutes))
+
+    # ── F14 · no escalation is written from the future or before her start
+    def test_NO_escalation_is_dated_in_the_FUTURE_or_before_her_START(self):
+        from packages.spine.escalation import sweep_appeal_clocks
+        app = self._app_login()
+        appeal_id = self._contest(self._report("clock-forged"),
+                                  "Fictionally, nobody wrote it.")["appeal_id"]
+        whole = ", clock_minutes = 240, clock_version = 1 WHERE appeal_id = %s"
+        for at, guard in (
+                ("now() + interval '1 hour'", "after the database's clock"),
+                ("clock_timestamp() + interval '5 seconds'",
+                 "after the database's clock"),
+                ("started_at - interval '1 minute'", "before her clock")):
+            with self.subTest(at=at), self.assertRaises(
+                    psycopg.errors.CheckViolation) as refused:
+                app.execute("UPDATE spine.appeal_clocks SET escalated_at = "
+                            + at + whole, (appeal_id,))
+            self.assertIn(guard, str(refused.exception))
+        # an appeal with no clock row yet (the shape before 0141): its first
+        # row cannot arrive already escalated from the future either
+        [(card,)] = self._q("INSERT INTO spine.cards (tenant_id) VALUES (%s) "
+                            "RETURNING card_id::text", T1)
+        [(bare,)] = self._q(
+            "INSERT INTO spine.appeals (tenant_id, card_id, opened_by, "
+            "concerns, state, created_at) VALUES (%s, %s, "
+            "'clock-forged-bare@example.edu', %s, 'opened', now() - "
+            "interval '5 hours') RETURNING appeal_id::text", T1, card,
+            json.dumps({"uncovered_claim": {"description": "Fictional.",
+                                            "where": None, "when": None}}))
+        with self.assertRaises(psycopg.errors.CheckViolation) as refused:
+            app.execute(
+                "INSERT INTO spine.appeal_clocks (tenant_id, appeal_id, "
+                "started_at, escalated_at, clock_minutes, clock_version) "
+                "VALUES (%s, %s, now() - interval '5 hours', now() + "
+                "interval '1 day', 240, 1)", (T1, bare))
+        self.assertIn("after the database's clock", str(refused.exception))
+        for appeal_id_ in (appeal_id, bare):
+            self.assertEqual(self._mine(appeal_id_), [])
+        # the sweep's own write, as the same role, is the road that opens it
+        self._age(appeal_id)
+        self.assertGreaterEqual(
+            sweep_appeal_clocks(app, tenant_id=T1)["escalated"], 2)
+        for appeal_id_ in (appeal_id, bare):
+            [(started, escalated, _, _)] = self._clock(appeal_id_)
+            self.assertLessEqual(started, escalated)
+            self.assertEqual(len(self._seals(appeal_id_)), 1)
+            [row] = self._mine(appeal_id_)
+            self.assertGreaterEqual(row["age_minutes"], 0)
+
 
 class ClosedCaseExport(_Walks):
     """M2 with M27: the closed case, escalated and answered, verifies GREEN
