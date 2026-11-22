@@ -61,7 +61,7 @@ class TrancheSourceMetric(unittest.TestCase):
         env = dict(SPINE_DATABASE_URL=db_util.DSN, TRANCHE_FILES=str(self.corpus), TRANCHE_OUT=str(self.output))
         with patch.dict(os.environ, env):
             if fresh:
-                os.environ["TRANCHE_FRESH_U7"] = "1"
+                os.environ["TRANCHE_FRESH_U7"] = "measure"
             else:
                 os.environ.pop("TRANCHE_FRESH_U7", None)
             with (patch.object(tranche.worker, "_ingredients", return_value=([], tranche._HARNESS.TAXONOMY_RELEASE, route)),

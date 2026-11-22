@@ -54,22 +54,34 @@ syntax and keeps any independent known claims. Both lists can be empty
 when the entire retained expression uses unsupported syntax. `unavailable`
 records that acquisition supplied no readable attributed field, including
 digest-only captures. Its lists are empty and `invalid` is false. Recognition
-takes the retained field and the channel vocabulary as inputs. Each fresh
-case keeps its existing grade. A resumed run reads the original saved row.
+takes the retained field and the channel vocabulary as inputs.
 
-Set `TRANCHE_FRESH_U7=1` to measure the source claim on newly dispatched
-cases enrolled with `tranche_u7_received_at`. The separate `u7_fresh_source`
-result compares the recognized channels and UTC instants to the header
-actually shown to U7 on its attributed report and run. A known contradiction,
-an invalid claim or a fully understood receipt missing a required fact scores
-wrong. Fully understood matching claims score correct. Unread, ambiguous or
-unattributed evidence stays unavailable. A whole-packet abstention keeps its
-ordinary case outcome and contributes an unavailable source measurement.
+Set `TRANCHE_FRESH_U7=1` to grade newly dispatched fictional cases whose
+`expect_model.u7` declares `source_and_timestamp`, or whose fixture declares
+`tranche_u7_received_at`. The report row supplies the receipt time shown to
+the model. An explicit zoned fixture timestamp overrides the database clock.
+An invalid explicit timestamp leaves the capture unavailable.
 
-The `u7_fresh_source` summary counts correct and wrong receipts in `n` and
-lists unavailable cases separately. The tranche uses its ordinary field
-comparisons, case grades and strata in both modes. On resume, an enrolled
-row sealed without a source measurement stays unavailable for this metric.
+The separate `u7_fresh_source` result compares the recognized channels and
+UTC instants with the report header for that U7 run. A known contradiction,
+invalid claim, or fully understood receipt missing a required fact scores
+wrong. Fully understood matching claims score correct. Unread or unattributed
+evidence stays unavailable. The source summary counts correct and wrong
+receipts in `n` and lists unavailable receipts separately.
+
+The whole-case grade combines this receipt measurement with evidence for the
+authored packet fields and the sealed U7 outcome, in addition to the usual
+route and other step comparisons. A known disagreement fails the case. A
+case with outstanding evidence and zero disagreements has `passed: null`.
+`unavailable_fields` identifies outstanding comparisons even when another
+field failed. Each stratum reports its measured cases in `n` and its missing
+grades in `unavailable` when applicable.
+
+Set `TRANCHE_FRESH_U7=measure` to measure receipts for fixtures declaring
+`tranche_u7_received_at` while retaining ordinary case grades. Leaving the
+variable unset keeps ordinary case grading and existing capture behavior.
+Saved case rows retain their original grades on resume. An enrolled row
+sealed without a source measurement stays unavailable for this metric.
 Each new result saves its enrollment in `u7_source_enrolled`. On older rows,
 a saved source capture or measurement establishes enrollment. If neither
 exists, the report lists the row under `enrollment_unknown`, outside both

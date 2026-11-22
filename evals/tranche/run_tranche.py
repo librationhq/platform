@@ -115,7 +115,7 @@ if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
 import psycopg  # noqa: E402
-from evals.tranche import u7_capture, u7_receipt, u7_source_metric  # noqa: E402
+from evals.tranche import u7_capture, u7_case, u7_receipt, u7_source_metric  # noqa: E402
 from packages.spine import worker  # noqa: E402
 from packages.spine.understand import spend  # noqa: E402
 from packages.spine.understand.prompts import (  # noqa: E402
@@ -258,7 +258,7 @@ def declared_abstention_disagreements(step, want, got_f):
     return out
 
 
-def grade_case_model(case, fields_by_step):
+def grade_case_model(case, fields_by_step, *, bounded_u7=False):
     """The expect_model grader, extracted pure so witnesses can drive it.
 
     ⟢ CURE ROUND 2 (the door's limb, 2026-08-23): the first cure landed
@@ -278,10 +278,14 @@ def grade_case_model(case, fields_by_step):
     # declared with no `expect_model` entry is still graded (the door's
     # N-a: unreachable in the 62 today, ungraded by nothing tomorrow).
     for step, want in declared.items():
+        if bounded_u7 and step == "u7":
+            continue
         disagreements.extend(
             declared_abstention_disagreements(
                 step, want, fields_by_step.get(step, {})))
     for step, fields in case.get("expect_model", {}).items():
+        if bounded_u7 and step == "u7":
+            continue
         got_f = fields_by_step.get(step, {})
         if step in declared:
             continue  # graded above, by the harness's own loop
@@ -462,7 +466,9 @@ def main() -> int:
     print(f"route: {route.provider} {route.model_id}", flush=True)
 
     cases = load_cases(files)
-    measure_source = os.environ.get("TRANCHE_FRESH_U7") == "1"
+    mode = os.environ.get("TRANCHE_FRESH_U7")
+    grade_packets = mode == "1"
+    measure_source = grade_packets or mode == "measure"
     report_source = measure_source
     print(f"cases: {len(cases)} from {files}", flush=True)
 
@@ -488,14 +494,18 @@ def main() -> int:
     for i, case in enumerate(cases):
         if case["id"] in done_ids:
             continue
-        acquire_source = u7_capture.DECLARATION in case
+        authored = case.get("expect_model", {}).get("u7", {})
+        pinned_time = u7_capture.DECLARATION in case
+        acquire_source = pinned_time or (grade_packets and u7_capture.FIELD in authored)
+        bounded_u7 = acquire_source and grade_packets
         received = None
         if acquire_source:
             synthetic, = conn.execute("SELECT synthetic FROM spine.tenants WHERE tenant_id = %s", (tenant,)).fetchone()
             if not synthetic:
                 print("U7 source capture requires a fictional tenant.", flush=True)
                 return 2
-            received = u7_capture.fixture_time(case[u7_capture.DECLARATION])
+            if pinned_time:
+                received = u7_capture.fixture_time(case[u7_capture.DECLARATION])
         wait_out_open_breaker(conn)
         und = worker.assemble_understanding(
             conn, window_at=lambda now: "business_hours")
@@ -510,8 +520,8 @@ def main() -> int:
         # THE ROW THE PROMPT IS BUILT FROM — through the one home both
         # this runner and `corpus_harness.grade_live` call.
         seat_the_case(conn, case, tenant_id=tenant, card_id=card_id, received=received)
-        capture = (u7_capture.SourceCapture(und.call, _HARNESS.CHANNELS, case.get("expect_model", {}).get("u7"))
-                   if received is not None else None)
+        capture = (u7_capture.SourceCapture(und.call, _HARNESS.CHANNELS, authored)
+                   if acquire_source and (not pinned_time or received is not None) else None)
         builder = partial(capture.build_prompt, und.prompts_for, tenant) if capture else und.prompts_for
         # ONE READ OF THE GRAPH RELEASE PER CARD, handed to the builder
         # and to the pass — never re-read inside either (f89d4c7 F-1).
@@ -534,17 +544,16 @@ def main() -> int:
         secs = round(time.monotonic() - t0, 1)
         claims = walked.get("claims", {})
         fields_by_step = {s: claim_fields(v) for s, v in claims.items()}
-        disagreements, carried = grade_case_model(case, fields_by_step)
+        disagreements, carried = grade_case_model(case, fields_by_step, bounded_u7=bounded_u7)
         exp = case.get("expect", {})
-        if "route" in exp and str(walked.get("route")) != str(exp["route"]):
-            disagreements.append(f"route: {exp['route']!r} != {walked.get('route')!r}")
+        unknown = []
 
         reason = stop_reason(case, fields_by_step)
         usd = spend.spend_this_month_usd(conn, tenant_id=tenant)
         row = {"id": case["id"], "classes": case.get("classes", []),
                "adversarial": case.get("adversarial", False),
                "language": case.get("language", "en"),
-               "passed": not disagreements, "disagreements": disagreements,
+               "passed": None, "disagreements": disagreements,
                "carried": carried,
                "route": str(walked.get("route")), "secs": secs,
                "spend_total_usd": usd, u7_source_metric.ENROLLED: acquire_source}
@@ -558,9 +567,23 @@ def main() -> int:
             row["u7_source_observation"] = u7_receipt.recognize(evidence.get(u7_capture.FIELD, ...), _HARNESS.CHANNELS)
             if measure_source:
                 row[u7_source_metric.FIELD] = u7_source_metric.measure(evidence, row["u7_source_observation"])
+            if bounded_u7:
+                declared = (exp.get("abstained") or {}).get("u7")
+                seal = u7_case.sealed_step(conn, tenant, card_id, declared, authored)
+                errors, unknown = u7_case.grade(authored, declared, seal, packet, evidence,
+                                                row[u7_source_metric.FIELD], _HARNESS.is_absent)
+                disagreements.extend(errors)
+                if unknown:
+                    row["unavailable_fields"] = unknown
+        if "route" in exp and str(walked.get("route")) != str(exp["route"]):
+            disagreements.append(f"route: {exp['route']!r} != {walked.get('route')!r}")
+        row["passed"] = None if unknown and not disagreements else not disagreements
         results.append(row)
+        outcome = "UNAVAILABLE" if row["passed"] is None else "PASS"
+        if disagreements:
+            outcome = f"DISAGREE({len(disagreements)})"
         print(f"[{i+1}/{len(cases)}] {case['id']}: "
-              f"{'PASS' if row['passed'] else 'DISAGREE(' + str(len(disagreements)) + ')'} "
+              f"{outcome} "
               f"route={row['route']} {secs}s ${usd:.3f}", flush=True)
         checkpoint = {"results": results, "stop": reason,
                       "stop_diagnosis": stop_diagnosis(case, fields_by_step)}
@@ -580,12 +603,18 @@ def main() -> int:
     for r in results:
         for k in r["classes"]:
             strata.setdefault(k, []).append(r["passed"])
-    summary = {s: {"n": len(v), "pass": sum(v),
-                   "wilson95": [round(x, 4) for x in wilson(sum(v), len(v))]}
-               for s, v in strata.items()}
+    summary = {}
+    for name, values in strata.items():
+        passed = values.count(True)
+        unavailable = values.count(None)
+        measured = len(values) - unavailable
+        summary[name] = {"n": measured, "pass": passed,
+                         "wilson95": [round(x, 4) for x in wilson(passed, measured)]}
+        if unavailable:
+            summary[name]["unavailable"] = unavailable
     final = {"ran_at": datetime.now(timezone.utc).isoformat(), "files": files,
              "cases_run": len(results),
-             "passed": sum(r["passed"] for r in results),
+             "passed": sum(r["passed"] is True for r in results),
              "stop": stop, "stop_diagnosis": stop_diag,
              "strata": summary, "results": results,
              "spend_total_usd": results[-1]["spend_total_usd"] if results else 0}
