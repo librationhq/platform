@@ -181,23 +181,25 @@ class AppealHitRecordAttack(unittest.TestCase):
         self._each_answer_reaches_her_page(same_words=False)
 
     # ── finding 2: a repeat alarm on a reopened card is never held ───────
-    @unittest.expectedFailure
-    def test_OPEN_a_repeat_alarm_engages_her_card_once_it_is_reopened(self):
-        """OPEN (AP1 attack round two, on f469ba09). Her contest trips the
-        wire while her report's card is closed, so the hit is sealed true on
-        its own `appeal.opened` and the engage compare-and-swap does nothing
-        (a terminal card cannot hold). A named human then reopens the card
-        for correction: overlay `none`, base `reopened_for_correction`,
-        eligible. She repeats the same alarm inside the burst. It collapses
-        into the earlier appeal, whose recorded hit is true, and the
-        collapse attempts no engagement: the reply leads with 911, the card
-        stays unheld, and no sweep can take it to a human. Main collapses the
-        same repeat into the same appeal (the content leg collapses every
-        same-receipt repeat there); this change keeps that for a recorded
-        true hit (`_same_words`) and does not touch the collapse's return
-        in `open_appeal`.
-        EXPECTED_FAILURE: #669, a hit that collapses into an open appeal still takes the card's overlay_engage compare-and-swap where the card can hold, or does not collapse into an appeal whose own act did not engage it.
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
+    def test_a_repeat_alarm_engages_her_card_once_it_is_reopened(self):
+        """Found OPEN by AP1's attack (round two, on f469ba09). Her contest
+        tripped the wire while her report's card was closed, so the hit was
+        sealed true on its own `appeal.opened` and the engage
+        compare-and-swap did nothing (a terminal card cannot hold). A named
+        human then reopened the card for correction: overlay `none`, base
+        `reopened_for_correction`, eligible. She repeated the same alarm
+        inside the burst. It collapsed into the earlier appeal, whose
+        recorded hit was true, and the collapse attempted no engagement: the
+        reply led with 911, the card stayed unheld, and no sweep could take
+        it to a human. Main collapsed the same repeat into the same appeal
+        (the content leg collapsed every same-receipt repeat there); AP1
+        kept that for a recorded true hit (`_same_words`) and did not touch
+        the collapse's return in `open_appeal`.
+        (2026-11-22, issue #669: cured. A repeat of her true alarm folds
+        only while her card cannot hold; on a card that can, it opens its
+        own appeal and act, which engage the card. The expected-failure mark
+        that waited for #669 is removed with that change and this stands as
+        an ordinary test.)
         """
         report, tag = self._report()
         alarm = f"There is smoke in the fictional {tag} hall."
