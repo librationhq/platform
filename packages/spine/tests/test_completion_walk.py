@@ -9,7 +9,11 @@ today is an ordinary test. A step it cannot walk today is the same real test,
 marked as a documented expected failure that names the open issue owning it;
 when that issue lands the test passes, unittest calls the pass an unexpected
 success and fails the run, and the change that built the step must remove
-the mark. A step that fails with no owning issue is not marked. Four marks cannot
+the mark. The result never says so: a marked step that passes prints FAILED,
+"passed without its issue's change: find out why", because a pass the walk
+did not expect may have another cause (a login that can become the owner
+passes #464's and #510's steps). A step that fails with no owning issue is
+not marked. Four marks cannot
 flip on their issue's landing alone (R4 #486, R5 #619, 4c #635, F #461):
 each says so in its mark and its row, and names what the change that lands
 its issue must update in the step.
@@ -28,8 +32,20 @@ say.
 walked by a step of its own before it, and fails there, loudly. Inside a
 marked step only `promise(...)`, the unbuilt promise's own assertion, may
 fail as the mark's: any other failure there (an act refused, a read gone, a
-step before it that left nothing) is taken out of the expected failures and
-reported FAILED by `run` below, so a mark never hides a broken behaviour.
+step before it that left nothing, an answer that contradicts the state it
+leaves) is taken out of the expected failures and reported FAILED by `run`
+below, so a mark never hides a broken behaviour. A promise holds only what
+is unbuilt ("the route refuses"); that an answer is true of the state it
+leaves is asserted outside it, in every step.
+
+**A PERSON'S WORDS ARE THE WALK'S OWN.** Where a step reads what a person is
+shown, it compares it with words the walk holds (`walk_case`: the
+founder's register for seated words, the walk's copy for a draft), never
+with the product's own constant.
+
+**THE ATTACK.** `test_completion_walk_attack.py` runs this whole walk on a
+broken product, one break per step, and asserts each broken step prints
+FAILED; a step it cannot break would print CANNOT FAIL (none does today).
 
 **WHO CONNECTS AS WHAT** (asked of the database, not assumed): from the
 first line of the fixture to the last step, `walk_case.Logins` asks every
@@ -41,8 +57,13 @@ login trigger). `test_99` fails if any connection the product opened (the
 API's routes, the worker, the intake worker, the second API process, the
 worker processes that die) was not the application's own login `spine_app`
 (0116), made a login in this class's own database the way
-`db/apply_harness.py:972` does, and if the database counted a login that no
-observed entry opened.
+`db/apply_harness.py:972` does, and unless the database's own count of
+logins equals, exactly, the walk's own connections (those, and only those,
+it opened through its one helper `own`, keyed by server process at
+creation) and the product's (every other connection, whatever thread or
+stack opened it). Step 0 also reads what that login can BECOME (its
+memberships, direct and inherited, its attributes, its CREATE rights, what
+it owns) against exactly what 0116 gives it.
 Until #482 lands the API and the worker share it. Migrations and seeding:
 the owner (`db_util.DSN`), on one connection the fixture closes before the
 first step; the class cleanup opens one more after the last step only to
@@ -116,12 +137,17 @@ def _dsn(role, password):
 APP_DSN = _dsn(case.APP_ROLE, case.APP_PASSWORD)
 READ_DSN = _dsn(case.READ_ROLE, case.READ_PASSWORD)
 
+#: The step running now (set by `CompletionWalk.run`), so a break the attack
+#: module applies can name the steps it is on for.
+RUNNING = {"step": None}
+
 #: The second API process: a new interpreter, the app freshly imported,
 #: another client; every connection it opens is asked who it is.
 _ANOTHER_PROCESS = """
 import json, sys
 from packages.spine.tests import walk_case as case
 case.Logins(echo=True).install()
+case.child_break()
 from fastapi.testclient import TestClient
 from packages.spine.api.app import app
 with TestClient(app) as client:
@@ -138,6 +164,7 @@ _DIES_IN_UNDERSTANDING = """
 import os, signal, sys
 from packages.spine.tests import walk_case as case
 case.Logins(echo=True).install()
+case.child_break()
 import psycopg
 from packages.spine import worker
 from packages.spine.understand.health_store import DbProviderHealth
@@ -157,17 +184,20 @@ print("WALK-SURVIVED", flush=True)
 
 #: A worker process that dies DURING DISPATCH, with a send in flight: its
 #: beat is the walk's own (the same carrier list, the same mail wire, the
-#: local authority, the campus window, the fixed clock), and the carrier
-#: SIGKILLs it after taking the message for the person in harm's way and
-#: before answering, so her row is left `sending` and the rest `queued`.
+#: local authority, the campus window, the fixed clock). The carrier
+#: SIGKILLs it at the first send to a number in `die` (after taking the
+#: message) or in `lose` (before taking it), so that row is left `sending`
+#: and the rest `queued`. Step 8b starts two: the first dies on a send the
+#: carrier took, the second on one it lost.
 _DIES_IN_DISPATCH = """
 import sys
 from datetime import datetime
 from packages.spine.tests import walk_case as case
 case.Logins(echo=True).install()
+case.child_break()
 from packages.spine import worker
 from packages.spine.window import assemble_window
-dsn, tenant, carrier, mail, tsa, now = sys.argv[1:7]
+dsn, tenant, carrier, mail, tsa, now, die, lose = sys.argv[1:9]
 conn = worker._connect(dsn, tenant)
 window, _why = assemble_window(conn, tenant_id=tenant)
 sign, _ = worker.assemble_signer({"SPINE_LOCAL_TSA_DIR": tsa})
@@ -175,7 +205,8 @@ with open(tsa + "/ca.crt", "rb") as f:
     ca = f.read()
 worker.beat(conn, tenant_id=tenant,
             adapter=case.Carrier(carrier, refuse={case.PHONE[case.REFUSED]},
-                                 die_on=case.PHONE[case.HARMED]),
+                                 die_on=[n for n in die.split(",") if n],
+                                 lose_on=[n for n in lose.split(",") if n]),
             email_adapter=case.Mail(mail), sign=sign, trusted_ca_pem=ca,
             window_at=window, now=datetime.fromisoformat(now))
 print("WALK-SURVIVED", flush=True)
@@ -240,8 +271,12 @@ STEPS = {
         "0", "who connects as what at the start, asked of the database at "
         "connect: the owner's one seeding connection, closed before step 1; "
         "the worker's and the API's connections; the walk's reader (read "
-        "only); the member holds no cookie; each of four seats signs in on "
-        "her own campus and whoami names her"),
+        "only); what the application's login can BECOME, read from the "
+        "catalogs (no role membership, direct or inherited, so no SET ROLE "
+        "to the owner or any superuser; no row-security bypass; no CREATE "
+        "anywhere; owner of nothing), exactly what 0116 gives it; the "
+        "member holds no cookie; each of four seats signs in on her own "
+        "campus and whoami names her"),
     "test_01_the_screens_the_result_names_are_the_ones_on_main": (
         "0s", "the screens the result names exist under web/src and call the "
         "routes their steps act through; the API-served pages are routes of "
@@ -250,15 +285,17 @@ STEPS = {
     "test_11_the_member_reports_an_access_problem_by_web": (
         "1.1", "report to proof: she reports the opener through "
         "POST /api/reports (card A); the door's answer flags no emergency; "
-        "her receipt opens her page, read as served"),
+        "her receipt opens her page, read as served: it says her report was "
+        "received, in the walk's copy of today's draft"),
     "test_12_the_worker_understands_and_routes_and_her_page_names_who_has_it": (
         "1.2", "report to proof: one worker beat understands and routes it; "
         "her page, as served, names the place and the role that has it: at "
         "the walk's fixed clock (after hours) that is the doors desk's "
-        "backup, the Campus access coordinator"),
+        "backup, the Campus access coordinator, in the register's words"),
     "test_13_the_approver_reads_the_draft_in_her_own_session": (
         "1.3a", "report to proof: the approver's own session reads card A's "
-        "notices (GET /api/console/cards/{card}/notices): one draft"),
+        "notices (GET /api/console/cards/{card}/notices): one draft, its "
+        "words naming the place, addressed to the case's four people"),
     "test_14_the_operator_reads_her_queue_in_her_own_session": (
         "1.3", "report to proof: the approver's own session reads her queue "
         "(GET /api/console/queue) and finds card A; #464's gap is only the "
@@ -271,8 +308,10 @@ STEPS = {
         "page, never hers"),
     "test_16_no_session_a_forged_session_and_another_campus_are_refused": (
         "R2", "refusal: the approval of card A's draft with no session, a "
-        "forged session and a seat of another campus: 401 each, and the "
-        "approver's own read still shows the draft"),
+        "forged session (its signature altered), a session whose payload "
+        "is rewritten under another's signature, and a seat of another "
+        "campus: 401 each, and the approver's own read still shows the "
+        "draft"),
     "test_17_the_dispatcher_assigns_and_the_assignee_acknowledges": (
         "1.4", "report to proof: the dispatcher assigns card A in her "
         "session; her lane lists it awaiting acknowledgment; the assignee "
@@ -280,9 +319,10 @@ STEPS = {
         "lists it"),
     "test_18_the_approver_approves_and_each_fate_is_recorded": (
         "1.5 / 5.1", "report to proof and notice: the approver approves; one "
-        "beat sends; each phone read at the stand-in carrier (reached once, "
-        "refused, STOP honoured); the stand-in mail wire holds nothing yet "
-        "and her read shows the three email rows queued (the campus's "
+        "beat sends; each phone read at the stand-in carrier (two reached "
+        "once, one refused, STOP honoured); the stand-in mail wire holds "
+        "nothing yet and her read shows the four email rows queued (the "
+        "campus's "
         "cascade holds email behind SMS); each fate in the approver's own "
         "read of the notice's ladder; the per-recipient fates are the walk's "
         "own read"),
@@ -290,13 +330,13 @@ STEPS = {
         "5.3", "notice: the approver corrects the approval (read from her "
         "own ledger read), the dispatcher confesses it, and the apology "
         "reaches the person harmed, read at her phone and at her address on "
-        "the stand-in mail wire"),
+        "the stand-in mail wire, and at no one else's phone or address"),
     "test_20_the_work_is_closed_and_verified_and_the_card_resolves": (
         "1.6", "report to proof: the approver ends the notice, the assignee "
         "closes the work order (its id is the walk's own read), the open "
         "clocks are answered, the assignee attests the fix; one beat; card A "
         "resolved and verified (the walk's own read); her page, as served, "
-        "says the fix held"),
+        "says the fix held, in the register's words"),
     "test_21_danger_words_by_web_put_911_first_and_hold_the_card": (
         "2.1", "emergency: danger words by web (card B): the door's answer "
         "flags the emergency (card A's did not), the screen's render is "
@@ -304,14 +344,16 @@ STEPS = {
         "(contact_attempted)"),
     "test_22_danger_words_by_text_put_911_first_and_hold_the_card": (
         "2.2", "emergency: danger words by text (card C) through the stand-in "
-        "carrier: the 911 reply read at the texter's phone; the approver's "
+        "carrier: the reply at the texter's phone names 911 and leads with "
+        "the register's safety line; the approver's "
         "holds read shows the card engaged and SMS-only (its id is the "
         "walk's own read)"),
     "test_23_the_emergency_page_reaches_the_on_call_person": (
         "2.4", "emergency: the worker pages the on-call for the emergency "
-        "handoff itself: the page reaches the stand-in pager and the "
-        "on-call's own lane shows it as an emergency_handoff page on card B "
-        "or C; she acknowledges each in her own session"),
+        "handoff itself: every emergency_handoff page the on-call's own lane "
+        "shows on card B or C reached the stand-in pager, addressed to her; "
+        "she acknowledges each in her own session, her lane stops waiting "
+        "on it, and the page's record names her (the walk's own read)"),
     "test_24_a_named_human_confirms_each_handoff": (
         "2.3", "emergency: the approver confirms the handoff on B, is refused "
         "on C before any attempt, records the attempt and confirms C; her "
@@ -325,15 +367,18 @@ STEPS = {
     "test_40_she_contests_through_her_receipt_page": (
         "4", "appeal: she contests through the form on her receipt page "
         "(POST /r/{receipt}); her page, as served, leads with her contest "
-        "and that a named human holds it, and says nothing of an answer; "
+        "and that a named human holds it (the walk's copy of today's "
+        "draft), and says nothing of an answer; "
         "the dispatcher's own list of open appeals shows it and the seat "
         "the product routed it to"),
     "test_60_the_assignee_never_answers_and_the_work_is_handed_on": (
         "6", "fallback (card B): the dispatcher assigns with a one-minute "
-        "clock; nobody answers; one beat opens the task; the page reaches "
-        "the stand-in pager and the on-call's lane shows it as an "
-        "escalation_task page on B; she acknowledges; the dispatcher hands "
-        "the work on with a reason; the new assignee acknowledges"),
+        "clock (its deadline read: one minute on the database's clock); "
+        "nobody answers; one beat opens the task; the page reaches the "
+        "stand-in pager and the on-call's lane shows it as an "
+        "escalation_task page on B; she acknowledges (her record read); the "
+        "dispatcher hands the work on with a reason; the new assignee "
+        "acknowledges"),
     "test_65_a_worker_killed_in_understanding_and_cut_connections_lose_nothing": (
         "8", "recovery: no card is left received by an earlier step (else "
         "the step names it); a worker process killed while it understands "
@@ -344,10 +389,14 @@ STEPS = {
         "itself restarts in 8c"),
     "test_67_a_worker_killed_during_dispatch_sends_nothing_twice": (
         "8b", "recovery: the approver approves D's notice; a worker process "
-        "dies during its dispatch with the harmed person's text taken by the "
-        "stand-in carrier and unanswered; the approver's read shows it "
-        "sending; past PS-5's 60 s the next worker resumes the notice, calls "
-        "the send unknown and finds it in the carrier's message list; each "
+        "dies during its dispatch with one reachable person's text taken by "
+        "the stand-in carrier and unanswered, and a second dies with the "
+        "other's text LOST in flight (never taken); the approver's read "
+        "shows two sending; past PS-5's 60 s the next worker calls both "
+        "unknown and asks the carrier's list about each (the list's own "
+        "record of the questions): the one it holds is found and accepted, "
+        "never sent again; the one it does not hold waits, and past the "
+        "15-minute window (an advanced send clock) is sent once more; each "
         "phone holds the notice once, and the approver's read shows every "
         "fate"),
     "test_68_the_database_restarts_and_the_worker_carries_on": (
@@ -366,21 +415,26 @@ STEPS = {
         "7", "proof: the approver fetches card A's export; the stranger, "
         "holding the file, the authority's certificate and the head, runs "
         "the published verifier in its own process: GREEN; one rewritten "
-        "actor: RED"),
+        "actor: RED. Before that, the export is card A's whole record: "
+        "nothing staged for A waits unfolded (the walk's own read) and "
+        "every act the walk did on A is in it"),
     "test_80_the_probes_have_what_they_need": (
         "8x", "the probes' preconditions, walked: a second web report (card "
         "E) is understood and drafted, card B holds a draft, and an open "
         "clock waits at the desk, each read in the approver's own session"),
     "test_81_a_carrier_message_delivered_twice_makes_one_report": (
         "R4", "refusal: the stand-in carrier delivers the same text from the "
-        "same phone twice to today's webhook; the first delivery makes a "
-        "report, and the two make one (the walk's own count). This step "
+        "same phone twice to today's webhook; the first delivery makes "
+        "exactly one report, and the two make one (the walk's own count). "
+        "This step "
         "cannot flip on #486's landing alone: the change that lands #486 "
         "must put the carrier's message id into these two deliveries"),
     "test_82_an_operator_act_sent_twice_is_applied_once": (
         "R5a", "refusal: the approver resolves one open clock twice; the "
         "first is taken, the repeat is refused and the clock is gone from "
-        "her list: applied once"),
+        "her list; the answer the first recorded (who, when, the note: the "
+        "walk's own read, no operator read shows it) is unchanged by the "
+        "repeat: applied once"),
     "test_83_a_repeated_operator_act_answers_its_known_outcome": (
         "R5", "refusal: the repeat of that act answers the act's known "
         "outcome (the same status and body as the first). This step cannot "
@@ -393,12 +447,14 @@ STEPS = {
         "approve"),
     "test_85_an_approval_made_stale_by_changed_words_is_refused": (
         "R3", "refusal: the approver's approval of words she did not review "
-        "is refused and nothing is written (her read still shows the "
-        "draft)"),
+        "is refused. Outside the mark: the answer is true of the state it "
+        "leaves (a refusal left a draft, a success moved it, in her read), "
+        "or the step FAILED"),
     "test_86_only_a_seat_with_the_approval_right_approves": (
         "1.5b", "report to proof: the assignee's seat, which has no approval "
-        "right, approves card B's draft: refused and nothing written (the "
-        "approver's read still shows the draft)"),
+        "right, approves card B's draft: refused. Outside the mark: the "
+        "answer is true of the state it leaves (the approver's read), or the "
+        "step FAILED"),
     "test_87_the_answer_to_her_contest_is_true_of_what_she_contested": (
         "4c", "appeal: the seat the product routed her contest to answers it "
         "(today's only answers speak of a notice); her page, as served, "
@@ -412,7 +468,9 @@ STEPS = {
         "routed to"),
     "test_89_the_holder_is_not_the_contested_seat_and_only_it_answers": (
         "4b", "appeal: B's contest is held by a seat whose handling she does "
-        "not contest, and a seat that does not hold it cannot answer it"),
+        "not contest, and a seat that does not hold it cannot answer it. "
+        "Outside the mark: that answer is true of the state it leaves (the "
+        "dispatcher's list of open appeals), or the step FAILED"),
     "test_90_the_apology_is_in_flight_when_its_expiry_passes": (
         "5.2a", "notice: the approver corrects D's approval, the dispatcher "
         "confesses with a 20 s expiry; the stand-in carrier holds the "
@@ -420,16 +478,22 @@ STEPS = {
         "and at that moment the approver's read shows a row still sending; "
         "the next beat ends the notice: expired"),
     "test_91_a_notice_expiring_during_dispatch_leaves_a_follow_up": (
-        "5.2", "notice: that expiry leaves the follow-up #483 names "
-        "(reason dispatch_expired) on the desk's escalations read"),
+        "5.2", "notice: before the mark, the desk's escalations read is "
+        "alive and true: it lists the follow-ups the walk caused (the STOP "
+        "resident, endpoint_suppressed, on the notices of 1.5 and 8b); "
+        "then: that expiry leaves the follow-up #483 names (reason "
+        "dispatch_expired) on that read"),
     "test_93_a_burst_queues_a_report": (
         "0z.1", "step zero: a burst of web reports through POST /api/reports "
         "until the door answers queued"),
     "test_94_step_zero_the_queued_report_drains_under_the_app_login": (
-        "0z", "step zero: the intake worker, on the application's login, "
-        "drains the queued report and it arrives; #510's gap is only the "
-        "refusal of the missing right on spine.intake_overflow, and any "
-        "other database error fails the step"),
+        "0z", "step zero: before the mark, her queued row is in the queue, "
+        "waiting, with a web report's channel word (the walk's own read); "
+        "the intake worker, on the application's login, drains it and it "
+        "arrives. #510's gap is only the refusal of the drain's own delete "
+        "(damper._drain_locked, census W1) and of its dead-letter after it "
+        "(W2), named by the statement the product ran; any other refusal, "
+        "or her row gone, dead-lettered or unchanneled, fails the step"),
     "test_95_the_floor_rows_come_from_their_program": (
         "F", "the sixteen acceptance floors' rows, printed by the program "
         "#461 owns. This step cannot flip on #461's landing alone: it runs "
@@ -439,9 +503,23 @@ STEPS = {
         "0 (end)", "who connects as what, to the end: every connection the "
         "product opened in the whole walk, the processes it started "
         "included, answered as spine_app, no superuser, no row-security "
-        "bypass, row security on, no campus visible unset; and every login "
-        "the database itself counted was one an observed entry opened"),
+        "bypass, row security on, no campus visible unset; the walk's own "
+        "connections are exactly those its one helper opened, every other "
+        "is the product's whatever thread opened it; and the database's own "
+        "count of logins equals the two lists exactly"),
 }
+
+#: The acts the walk does on card A before step 7, by the literal each seals
+#: (1.1 her report; 1.4 assigned, acknowledged; 1.5 approved; 5.3 the
+#: correction; 1.6 the notice ended, the work order closed, the fix
+#: attested; 4 her contest): the export must hold every one.
+WALKED_ON_A = ("report.received", "assign.assigned", "assign.acknowledged",
+               "notice.approved", "correction.issued", "notice.resolved",
+               "workorder.closed", "verification.confirmed", "appeal.opened")
+
+#: The steps no break of the attack module turns red, with why: such a step
+#: prints CANNOT FAIL, never WALKED. None today: every step has a break.
+CANNOT_FAIL: dict = {}
 
 #: The steps whose passing means the product refused what it must refuse.
 REFUSALS = {"test_15_a_stranger_cannot_reach_her_report",
@@ -569,9 +647,14 @@ class CompletionWalk(unittest.TestCase):
             "SPINE_DATABASE_URL", "SPINE_TENANT_ID", "SPINE_SESSION_SECRET")}
         cls.addClassCleanup(cls._restore, env)
         cls.outcomes, cls.case, cls.drafts = [], {}, {}
-        with psycopg.connect(db_util.DSN, autocommit=True) as owner:
+        cls.tracebacks = {}
+        cls.unseen = cls.uncounted = None
+        with cls.own(db_util.DSN, "the owner's seeding connection",
+                     autocommit=True) as owner:
             cls._seed(owner)
         cls.owner_closed = owner.closed
+        # the database's own count of logins begins on that connection
+        [cls.audit_since] = list(cls.logins.own)
         # From here on the owner's connection is gone; the product runs as
         # the application's own login.
         os.environ["SPINE_DATABASE_URL"] = APP_DSN
@@ -589,7 +672,7 @@ class CompletionWalk(unittest.TestCase):
         cls.sessions = {}
         cls.machine = worker._connect(APP_DSN, T1)
         cls.addClassCleanup(cls._close_machine)
-        cls.reader = psycopg.connect(READ_DSN, autocommit=True)
+        cls.reader = cls.own(READ_DSN, "the walk's reader", autocommit=True)
         cls.addClassCleanup(cls.reader.close)
         cls.reader.execute("SELECT set_config('app.tenant_id',%s,false)",
                            (T1,))
@@ -632,6 +715,15 @@ class CompletionWalk(unittest.TestCase):
     @classmethod
     def _close_machine(cls):
         cls.machine.close()
+
+    @classmethod
+    def own(cls, dsn, why, **kwargs):
+        """THE WALK'S ONE HELPER FOR ITS OWN CONNECTIONS: every connection
+        the walk opens for itself (the owner's seeding, its reader, the
+        cutter of step 8, the undoing after the last step) is opened here
+        and recorded, by its server process, as the walk's own. Nothing
+        else is."""
+        return cls.logins.mine(psycopg.connect(dsn, **kwargs), why)
 
     @classmethod
     def _seed(cls, owner):
@@ -690,7 +782,8 @@ class CompletionWalk(unittest.TestCase):
         """After the last step: the two logins the fixture made are undone,
         so the cluster is as the template left it (db_util's fingerprint)."""
         try:
-            with psycopg.connect(db_util.DSN, autocommit=True) as owner:
+            with cls.own(db_util.DSN, "the owner, undoing the two logins "
+                         "after the last step", autocommit=True) as owner:
                 owner.execute(
                     "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
                     "WHERE usename IN (%s, %s)",
@@ -745,7 +838,8 @@ class CompletionWalk(unittest.TestCase):
             "NOT BUILT step's whole traceback is in the run's log.")
         text, head = case.render(rows, screens, drafts, arrangement,
                                  cls.logins.wrong(), case.STAND_INS,
-                                 floor_state, cls.unseen)
+                                 floor_state, cls.unseen, cls.uncounted)
+        cls.result_text = text
         case.write(text, head)
 
     # ── the report reads each step's own result ────────────────────────────
@@ -753,8 +847,12 @@ class CompletionWalk(unittest.TestCase):
         mine = self._testMethodName
         step = STEPS.get(mine, (mine,))[0]
         self.logins.step = step
+        RUNNING["step"] = step
         self._promise_broken = None
-        result = super().run(result)
+        try:
+            result = super().run(result)
+        finally:
+            RUNNING["step"] = None
         self.logins.step = "between steps"
         if result is None:
             return result
@@ -775,8 +873,12 @@ class CompletionWalk(unittest.TestCase):
                 result.failures.append((self, tb))
                 state = f"FAILED (inside the mark of {mark}, not its promise)"
         elif any(t is self for t in result.unexpectedSuccesses):
-            state = ("BUILT, BUT STILL MARKED (unexpected success: remove "
-                     f"the mark of {mark})")
+            # never an instruction: the walk cannot know that the pass is
+            # its issue's landing and not something else gone wrong
+            state = (f"FAILED (marked {mark}; passed without its issue's "
+                     "change: find out why)")
+            tb = (f"the step marked {mark} passed: passed without its "
+                  "issue's change: find out why")
         else:
             for t, err in result.failures + result.errors:
                 if t is self:
@@ -784,6 +886,8 @@ class CompletionWalk(unittest.TestCase):
                     state = "FAILED (no owning issue)"
             if tb is None and mine in REFUSALS:
                 state = "REFUSED AS EXPECTED"
+            if tb is None and mine in CANNOT_FAIL:
+                state = f"CANNOT FAIL: {CANNOT_FAIL[mine]}"
         why = ""
         if tb:
             # the whole traceback in the log, so a reader can see that a
@@ -794,7 +898,25 @@ class CompletionWalk(unittest.TestCase):
             why = lines[-1][:300] if lines else ""
         if mine in STEPS:
             type(self).outcomes.append((mine, state, why))
+            type(self).tracebacks[mine] = tb or ""
         return result
+
+    def consistent(self, answered, state, act):
+        """Outside every promise: an approval's answer is true of the state
+        it leaves. A refusal (4xx) left the notice a draft; a success (2xx)
+        moved it. An answer that contradicts its state fails loudly, as
+        FAILED, whatever mark the step carries."""
+        code = answered.status_code
+        if 400 <= code < 500:
+            self.assertEqual(state, ["draft"], f"{act} answered {code} (a "
+                             f"refusal) and the notice is {state}: it was "
+                             "written")
+        elif 200 <= code < 300:
+            self.assertNotEqual(state, ["draft"], f"{act} answered {code} "
+                                "(a success) and the notice is still a "
+                                "draft: nothing was written")
+        else:
+            self.fail(f"{act} answered {code}: {answered.text[:200]}")
 
     def promise(self, issue, held, words):
         """The unbuilt promise's own assertion: the one failure the mark of
@@ -838,15 +960,17 @@ class CompletionWalk(unittest.TestCase):
             health=DbProviderHealth(
                 lambda: psycopg.connect(APP_DSN, autocommit=True)))
 
-    def beat(self, *, errors_ok=False):
+    def beat(self, *, errors_ok=False, send_clock=None):
         """ONE beat of the real worker, on the application's login: the
         scripted model, both stand-in wires, the local authority (signing,
         and pinned for the terminal), the campus's real window, the fixed
-        clock."""
+        clock. The send clock is the wall clock unless a step names one
+        (step 8b, a stand-in that says so)."""
         out = worker.beat(self.machine, tenant_id=T1, adapter=self.carrier,
                           email_adapter=self.mail, understanding=self.mind(),
                           sign=self.sign, trusted_ca_pem=self.ca,
-                          window_at=self.window, now=NOW)
+                          window_at=self.window, now=NOW,
+                          send_clock=send_clock)
         if not errors_ok:
             self.assertEqual(out["errors"], {}, out)
         return out
@@ -955,6 +1079,17 @@ class CompletionWalk(unittest.TestCase):
                       "cannot run")
         return [self.case[k] for k in keys]
 
+    #: The published verifier the stranger runs (only the attack module
+    #: swaps it, for one that always says GREEN).
+    verifier = VERIFIER
+    #: How step 8c takes the database down: a clean restart of the walk's
+    #: own container ("restart"); only the attack module asks for a crash.
+    restart = "restart"
+
+    #: Extra environment for the processes the walk starts: empty in the
+    #: walk; only the attack module sets it (`walk_case.child_break`).
+    child_env: dict = {}
+
     def process(self, script, *argv, label):
         """A process the walk starts on the application's login; what it
         printed of its connections is kept for this step."""
@@ -963,7 +1098,8 @@ class CompletionWalk(unittest.TestCase):
             capture_output=True, text=True, timeout=300,
             env={"PATH": os.environ["PATH"], "PYTHONDONTWRITEBYTECODE": "1",
                  "SPINE_DATABASE_URL": APP_DSN, "SPINE_TENANT_ID": T1,
-                 "SPINE_SESSION_SECRET": os.environ["SPINE_SESSION_SECRET"]})
+                 "SPINE_SESSION_SECRET": os.environ["SPINE_SESSION_SECRET"],
+                 **self.child_env})
         self.logins.take(STEPS[self._testMethodName][0], label, done.stdout)
         return done
 
@@ -975,26 +1111,33 @@ class CompletionWalk(unittest.TestCase):
         for handle in (case.APPROVER, case.DISPATCHER, case.ASSIGNEE,
                        case.ONCALL):
             self.seat(handle)
-        seen = self.logins.of("fixture") + self.logins.of("0")
-        owners = [w for o, w in seen if w[0] == OWNER]
+        seen = [(o, w, k) for s, o, w, k in self.logins.seen
+                if s in ("fixture", "0")]
+        own = [(o, w) for o, w, k in seen if self.logins.is_own(k)]
+        product = [(o, w) for o, w, k in seen if not self.logins.is_own(k)]
+        owners = [w for o, w, k in seen if w[0] == OWNER]
         self.assertEqual(len(owners), 1, "the owner connected more than once "
                                          f"before step 1: {owners}")
-        self.assertTrue(all(not case.Logins.product(o) for o, w in seen
-                            if w[0] == OWNER), "the product connected as the "
-                        "owner")
-        kinds = {case.kind_of(o) for o, _w in seen if case.Logins.product(o)}
+        self.assertEqual([w[0] for _o, w in own], [OWNER, case.READ_ROLE],
+                         "the walk's own connections before step 1 are not "
+                         "the owner's seeding and its reader")
+        kinds = {case.kind_of(o) for o, _w in product}
         self.assertTrue({"API", "worker"} <= kinds,
                         f"the API and the worker were not both seen: {kinds}")
-        for opener, who in seen:
-            if case.Logins.product(opener):
-                self.assertEqual(who, case.APP_IDENTITY, opener)
-        readers = [w for o, w in seen if w[0] == case.READ_ROLE]
+        for opener, who in product:
+            self.assertEqual(who, case.APP_IDENTITY, opener)
+        readers = [w for o, w in own if w[0] == case.READ_ROLE]
         self.assertEqual(readers, [[case.READ_ROLE, case.READ_ROLE, False,
                                     False, "on", 0]])
-        owns = self.machine.execute(
-            "SELECT count(*) FROM pg_class c JOIN pg_roles r ON "
-            "r.oid = c.relowner WHERE r.rolname = current_user").fetchone()[0]
-        self.assertEqual(owns, 0, "the application's login owns a relation")
+        # what the application's login can BECOME, read on the walk's
+        # reader from the catalogs, against exactly what 0116 gives it
+        [can] = self.read(case.BECOME, case.APP_ROLE)
+        print(f"\n--- step 0: what {case.APP_ROLE} can become: "
+              f"{dict(zip(case.BECOME_NAMES, can))}", file=sys.stderr)
+        more = {name: got for name, got, want in zip(
+            case.BECOME_NAMES, can, case.BECOME_EXPECTED) if got != want}
+        self.assertEqual(more, {}, "the application's login holds or can "
+                         "become more than 0116 gives it")
         self.assertEqual(self.machine.execute(
             "SELECT array_agg(tenant_id::text) FROM spine.tenants"
         ).fetchone()[0], [T1], "the worker sees another campus")
@@ -1045,14 +1188,17 @@ class CompletionWalk(unittest.TestCase):
                          a_receipt=got["receipt"],
                          a_flag=got["emergency_redirect"])
         said = self.page(got["receipt"])
-        self.assertIn(f"{door.DRAFTS['received']} {door.NOT_SEATED}", said)
+        # the walk's own copy of today's draft, never the product's constant
+        self.assertIn(f"{case.DRAFT_RECEIVED} {case.DRAFT_MARK}", said,
+                      "her page does not say her report was received")
 
     def test_12_the_worker_understands_and_routes_and_her_page_names_who_has_it(
             self):
         card, receipt = self.need("a_card", "a_receipt")
         out = self.beat()
         self.assertGreaterEqual(out["understanding"]["understood"], 1, out)
-        pattern = re.escape(door.SEATED["routed"]).replace(
+        # the register's words (walk_case.SEATED_ROUTED), never the product's
+        pattern = re.escape(case.SEATED_ROUTED).replace(
             re.escape("{place}"), re.escape(case.PLACE)).replace(
             re.escape("{owner role}"), "(.+)")
         said = [m.group(1) for m in map(re.compile(pattern).fullmatch,
@@ -1063,8 +1209,16 @@ class CompletionWalk(unittest.TestCase):
     def test_13_the_approver_reads_the_draft_in_her_own_session(self):
         card, = self.need("a_card")
         [notice] = self.notices(card)
-        self.assertEqual(notice["state"], "draft")
         self.case["a_notice"] = notice["notice_id"]
+        self.assertEqual(notice["state"], "draft")
+        # what she would approve: words that name the place, addressed to
+        # the people who use the opener (the case's four, seeded on it)
+        self.assertIn(case.PLACE, (notice.get("words") or {}).get("body")
+                      or "", f"the draft she reads does not name the place: "
+                      f"{notice.get('words')}")
+        self.assertEqual(notice["recipient_count"], len(case.PHONE),
+                         "the draft is not addressed to the people who use "
+                         "the opener")
 
     @unittest.expectedFailure
     def test_14_the_operator_reads_her_queue_in_her_own_session(self):
@@ -1121,7 +1275,7 @@ class CompletionWalk(unittest.TestCase):
         self.assertEqual(other.status_code, 200, other.text)
         theirs = stranger.get(f"/r/{other.json()['receipt']}")
         self.assertEqual(theirs.status_code, 200)
-        routed = door.SEATED["routed"].replace("{place}", case.PLACE)
+        routed = case.SEATED_ROUTED.replace("{place}", case.PLACE)
         self.assertNotIn(routed.split(" has been")[0], theirs.text,
                          "another report's receipt opened her report")
 
@@ -1140,6 +1294,19 @@ class CompletionWalk(unittest.TestCase):
             forged.cookies.set(name, value[:-4] + (
                 "AAAA" if not value.endswith("AAAA") else "BBBB"))
         self.assertEqual(forged.post(act, json=body).status_code, 401)
+        # a forged session whose PAYLOAD is rewritten: the dispatcher's
+        # signed payload carrying the approver's signature
+        rewritten = self.TestClient(self.app)
+        self.addCleanup(rewritten.close)
+        theirs = dict(self.seat(case.DISPATCHER).cookies.items())
+        for name, value in real.items():
+            self.assertIn(".", value, "the session is not payload.signature")
+            self.assertNotEqual(theirs[name].split(".")[0],
+                                value.split(".")[0])
+            rewritten.cookies.set(name, theirs[name].split(".")[0] + "."
+                                  + value.split(".")[1])
+        self.assertEqual(rewritten.post(act, json=body).status_code, 401,
+                         "a session with a rewritten payload acted")
         elsewhere = self.seat(case.ELSEWHERE, case.OTHER_TENANT)
         self.assertEqual(elsewhere.post(act, json=body).status_code, 401)
         self.assertEqual([n["state"] for n in self.notices(card)], ["draft"],
@@ -1178,22 +1345,24 @@ class CompletionWalk(unittest.TestCase):
         # her STOP)
         new = {ref: self.carrier.phone(p)[phones[ref]:]
                for ref, p in case.PHONE.items()}
+        self.case["a_text"] = (new[case.HARMED] or [None])[0]
         self.assertEqual(len(new[case.HARMED]), 1,
                          "the person in harm's way was not reached once")
+        self.assertEqual(len(new[case.LOST]), 1,
+                         f"{case.LOST} was not reached once")
         self.assertEqual(new[case.REFUSED], [])
         self.assertEqual(new[case.STOPPED], [],
                          "the resident who said STOP was texted")
-        self.case["a_text"] = new[case.HARMED][0]
         # each address, at the stand-in mail wire
         mail = {ref: len(self.mail.inbox(case.MAIL[ref])) for ref in
                 case.PHONE}
         self.assertEqual(mail, dict.fromkeys(case.PHONE, 0), mail)
         # each fate, as the approver's own session reads the notice
         [read] = [n for n in self.notices(card) if n["notice_id"] == notice]
-        self.assertEqual(self.ladder(read), {"gateway_accepted": 1,
+        self.assertEqual(self.ladder(read), {"gateway_accepted": 2,
                                              "failed": 1,
                                              "endpoint_suppressed": 1}, read)
-        self.assertEqual(self.ladder(read, "email"), {"queued": 3}, read)
+        self.assertEqual(self.ladder(read, "email"), {"queued": 4}, read)
         # and per recipient (the walk's own read: no operator read names a
         # recipient, by design)
         fates = {m: (s, d) for m, s, d in self.read(
@@ -1201,6 +1370,8 @@ class CompletionWalk(unittest.TestCase):
             "spine.delivery_projections WHERE tenant_id = %s AND "
             "notice_id = %s AND channel = 'sms'", T1, notice)}
         self.assertEqual(fates.get(case.HARMED), ("gateway_accepted", None),
+                         fates)
+        self.assertEqual(fates.get(case.LOST), ("gateway_accepted", None),
                          fates)
         self.assertEqual(fates.get(case.REFUSED),
                          ("failed", "the carrier refused this number"), fates)
@@ -1231,15 +1402,26 @@ class CompletionWalk(unittest.TestCase):
                 "expiry": (datetime.now(timezone.utc)
                            + timedelta(days=2)).isoformat()})
         self.assertEqual(confessed.status_code, 200, confessed.text)
-        before = len(self.carrier.phone(case.PHONE[case.HARMED]))
-        inbox = len(self.mail.inbox(case.MAIL[case.HARMED]))
+        phones = {ref: len(self.carrier.phone(p))
+                  for ref, p in case.PHONE.items()}
+        inboxes = {ref: len(self.mail.inbox(a)) for ref, a in case.MAIL.items()}
         self.beat()
         held = self.carrier.phone(case.PHONE[case.HARMED])
-        self.assertEqual(len(held), before + 1,
+        self.assertEqual(len(held), phones[case.HARMED] + 1,
                          "the apology did not reach the person harmed")
         self.assertNotEqual(held[-1], self.case["a_text"])
         self.assertEqual(len(self.mail.inbox(case.MAIL[case.HARMED])),
-                         inbox + 1, "the apology did not reach her address")
+                         inboxes[case.HARMED] + 1,
+                         "the apology did not reach her address")
+        # and only her: the correction names one person harmed, and no one
+        # else the notice reached is told of a harm that was not theirs
+        others = {ref: (len(self.carrier.phone(case.PHONE[ref]))
+                        - phones[ref],
+                        len(self.mail.inbox(case.MAIL[ref])) - inboxes[ref])
+                  for ref in case.PHONE if ref != case.HARMED}
+        self.assertEqual(others, dict.fromkeys(others, (0, 0)),
+                         "the apology reached someone the correction did not "
+                         "name as harmed")
 
     def test_20_the_work_is_closed_and_verified_and_the_card_resolves(self):
         card, receipt = self.need("a_card", "a_receipt")
@@ -1276,10 +1458,13 @@ class CompletionWalk(unittest.TestCase):
         self.assertEqual(self.base_of(card),
                          ("resolved", "verified_resolved", "protect_complete"),
                          out)
-        closed_words = door.SEATED["closed_verified"].replace(
+        # the register's words (walk_case.SEATED_CLOSED_VERIFIED)
+        closed_words = case.SEATED_CLOSED_VERIFIED.replace(
             "{place}", case.PLACE)
-        self.assertIn(closed_words, self.page(receipt))
         self.case["a_closed_words"] = closed_words
+        self.assertIn(closed_words, self.page(receipt),
+                      "her page does not say, in the register's words, that "
+                      "the fix held")
 
     # ── 2 · EMERGENCY ─────────────────────────────────────────────────────
     def test_21_danger_words_by_web_put_911_first_and_hold_the_card(self):
@@ -1289,12 +1474,13 @@ class CompletionWalk(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         got = r.json()
         self.assertEqual(got["disposition"], "admitted", r.text)
-        # the flag the report screen renders its 911 guidance from: set for
-        # the danger words, and not for card A's words (step 1.1)
-        self.assertEqual((got["emergency_redirect"], calm), (True, False),
-                         "the door does not tell danger words from others")
         self.case.update(b_card=got["card_id"], b_report=got["report_id"],
                          b_receipt=got["receipt"])
+        # the flag the report screen renders its 911 guidance from (the web
+        # door reads it from the card's own hold): set for the danger words,
+        # and not for card A's words (step 1.1)
+        self.assertEqual((got["emergency_redirect"], calm), (True, False),
+                         "the door does not tell danger words from others")
         self.page(got["receipt"])
         # the screen showed her the 911 guidance: its own seal, once
         sealed = self.member.post(
@@ -1310,10 +1496,6 @@ class CompletionWalk(unittest.TestCase):
                                  body=TEXT_DANGER)
         self.assertEqual(r.status_code, 200, r.text)
         self.assertTrue(r.json()["emergency_redirect"], r.text)
-        held = self.carrier.phone(case.TEXTER)
-        self.assertTrue(held and held[-1].startswith(
-            self.api().SMS_EMERGENCY_REDIRECT),
-            f"her phone does not hold the 911 reply: {held}")
         # the card her text opened (the walk's own read: shown on the holds
         # screen, which the walk does not drive)
         [(card,)] = self.read(
@@ -1321,6 +1503,18 @@ class CompletionWalk(unittest.TestCase):
             "AND reporter_ref = %s AND source_channel = 'member_sms'",
             T1, case.TEXTER)
         self.case["c_card"] = card
+        held = self.carrier.phone(case.TEXTER)
+        # what a person needs, in words the walk holds (the register's
+        # safety line, walk_case.SAFETY_LINE), never the product's constant:
+        # the reply at her phone names 911 and LEADS with the emergency
+        # line, before anything about her report
+        self.assertTrue(held, "her phone holds no reply")
+        first = held[-1].split(". ")[0]
+        self.assertIn("911", first, f"the reply's first sentence does not "
+                      f"name 911: {held[-1]!r}")
+        self.assertTrue(held[-1].startswith(case.SAFETY_LINE[:-1]),
+                        f"the reply does not lead with the emergency line: "
+                        f"{held[-1]!r}")
         holds = self.holds(card)
         self.assertEqual((holds["overlay"], holds["sms_only"]),
                          ("engaged", True), holds)
@@ -1340,15 +1534,33 @@ class CompletionWalk(unittest.TestCase):
             if reached:
                 break
         print(f"\n--- step 2.4: emergency pages at the pager: "
-              f"{[(p['card_id'] == b and 'B' or 'C') for p in reached]}",
+              f"{[(p['card_id'] == b and 'B' or 'C') for p in reached]}; "
+              f"listed: {[(p['card_id'] == b and 'B' or 'C') for p in pages]}",
               file=sys.stderr)
         self.assertTrue(reached, "no emergency_handoff page on card B or C "
                                  "reached the on-call person's pager")
+        self.assertEqual(sorted(p["page_id"] for p in reached),
+                         sorted(p["page_id"] for p in pages),
+                         "an emergency page the on-call's lane lists never "
+                         "reached her pager")
         for p in reached:
-            acked = self.seat(case.ONCALL).post(
-                f"/api/console/pages/{p['page_id']}/acknowledge", json={})
-            self.assertEqual(acked.status_code, 200, acked.text)
-            self.assertEqual(acked.json()["acknowledged_by"], case.ONCALL)
+            self.assertEqual(p["contact_ref"], case.ONCALL, p)
+            self.acknowledged(p["page_id"])
+
+    def acknowledged(self, page):
+        """The on-call acknowledges a page in her own session; her lane no
+        longer waits on it, and the page's record names HER (the walk's own
+        read: no operator read shows who answered a page)."""
+        acked = self.seat(case.ONCALL).post(
+            f"/api/console/pages/{page}/acknowledge", json={})
+        self.assertEqual(acked.status_code, 200, acked.text)
+        self.assertEqual(acked.json()["acknowledged_by"], case.ONCALL)
+        self.assertNotIn(page, [p["page_id"] for p in self.lane()["pages"]],
+                         "the lane still waits on an answered page")
+        [(by,)] = self.read("SELECT acked_by FROM spine.pages WHERE "
+                            "tenant_id = %s AND page_id = %s", T1, page)
+        self.assertEqual(by, case.ONCALL, "the page's record names someone "
+                         "other than the on-call who answered it")
 
     def test_24_a_named_human_confirms_each_handoff(self):
         b, c = self.need("b_card", "c_card")
@@ -1402,12 +1614,6 @@ class CompletionWalk(unittest.TestCase):
             "next+morning%3B+this+was+closed+too+soon.",
             headers={"content-type": "application/x-www-form-urlencoded"})
         self.assertEqual(filed.status_code, 200, filed.text)
-        said = self.page(receipt)
-        self.assertEqual(said[2], f"{appeal.HELD} {door.NOT_SEATED}",
-                         "her page does not lead with her contest")
-        told = " ".join(said)
-        self.assertNotIn(appeal.ANSWERED.split("{")[0].strip(), told,
-                         "her page speaks of an answer nobody gave")
         listed = self.seat(case.DISPATCHER).get("/api/console/appeals")
         self.assertEqual(listed.status_code, 200, listed.text)
         mine = [a for a in listed.json()["appeals"]
@@ -1418,6 +1624,14 @@ class CompletionWalk(unittest.TestCase):
               file=sys.stderr)
         self.case.update(a_appeal=mine[0]["appeal_id"],
                          a_holder=mine[0]["held_by"])
+        said = self.page(receipt)
+        # the walk's copy of today's draft (walk_case.DRAFT_HELD)
+        self.assertEqual(said[2], f"{case.DRAFT_HELD} {case.DRAFT_MARK}",
+                         "her page does not lead with her contest held by a "
+                         "named human")
+        told = " ".join(said)
+        self.assertNotIn(case.DRAFT_ANSWERED_LEAD, told,
+                         "her page speaks of an answer nobody gave")
 
     # ── 6 · FALLBACK ──────────────────────────────────────────────────────
     def test_60_the_assignee_never_answers_and_the_work_is_handed_on(self):
@@ -1427,6 +1641,13 @@ class CompletionWalk(unittest.TestCase):
             "assignee_ref": case.ASSIGNEE, "ack_minutes": 1})
         self.assertEqual(handed.status_code, 200, handed.text)
         first = handed.json()["assignment_id"]
+        # the clock she was given is one minute, on the database's clock
+        [(left,)] = self.read(
+            "SELECT extract(epoch FROM ack_deadline - now()) FROM "
+            "spine.assignment_states WHERE tenant_id = %s AND "
+            "assignment_id = %s", T1, first)
+        self.assertTrue(0 < left <= 61, f"the assignment's one-minute clock "
+                        f"runs out in {left} s")
         # nobody answers; the walk waits on the database's own clock
         deadline = time.monotonic() + 150
         while True:
@@ -1446,9 +1667,7 @@ class CompletionWalk(unittest.TestCase):
         kinds = {p["page_id"]: (p["subject_kind"], p["card_id"])
                  for p in self.lane()["pages"]}
         self.assertEqual(kinds.get(page), ("escalation_task", card), kinds)
-        acked = self.seat(case.ONCALL).post(
-            f"/api/console/pages/{page}/acknowledge", json={})
-        self.assertEqual(acked.status_code, 200, acked.text)
+        self.acknowledged(page)
         moved = dispatcher.post(
             f"/api/console/assignments/{first}/reassign",
             json={"assignee_ref": case.APPROVER, "ack_minutes": 30,
@@ -1500,7 +1719,8 @@ class CompletionWalk(unittest.TestCase):
         self.assertEqual(self.base_of(card)[0], "understanding")
         # every connection the application's login holds is cut (the
         # database's own restart is step 8c)
-        with psycopg.connect(APP_DSN, autocommit=True) as cutter:
+        with self.own(APP_DSN, "the walk's cutter (step 8), on the "
+                      "application's login", autocommit=True) as cutter:
             cutter.execute(
                 "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
                 "WHERE usename = current_user AND pid <> pg_backend_pid()")
@@ -1534,56 +1754,100 @@ class CompletionWalk(unittest.TestCase):
             f"/api/console/notices/{notice}/approve",
             json={"reason": "the people at the west door must know"})
         self.assertEqual(approved.status_code, 200, approved.text)
+        self.case["d_notice"] = notice
         phones = {ref: len(self.carrier.phone(p))
                   for ref, p in case.PHONE.items()}
-        dying = self.process(
-            _DIES_IN_DISPATCH, APP_DSN, T1, self.carrier_list,
-            self.mail_list, self.tsa, NOW.isoformat(),
-            label="the worker that dies")
+        asked = len(self.carrier.lookups)
+        reach = f"{case.PHONE[case.HARMED]},{case.PHONE[case.LOST]}"
+        # the first worker dies on the first of the two reachable sends,
+        # the carrier having taken it; the second worker, started at once,
+        # dies on the other, which the carrier LOSES (never takes)
+        for die, lose in ((reach, ""), ("", reach)):
+            dying = self.process(
+                _DIES_IN_DISPATCH, APP_DSN, T1, self.carrier_list,
+                self.mail_list, self.tsa, NOW.isoformat(), die, lose,
+                label="the worker that dies")
+            self.assertEqual(dying.returncode, -signal.SIGKILL,
+                             dying.stdout[-2000:] + dying.stderr[-2000:])
         killed = time.monotonic()
-        self.assertEqual(dying.returncode, -signal.SIGKILL,
-                         dying.stdout[-2000:] + dying.stderr[-2000:])
-        # the carrier took her text, and the dead worker never heard back
-        self.assertEqual(
-            len(self.carrier.phone(case.PHONE[case.HARMED])),
-            phones[case.HARMED] + 1, "no send was in flight when it died")
+        grew = {ref: len(self.carrier.phone(case.PHONE[ref])) - phones[ref]
+                for ref in (case.HARMED, case.LOST)}
+        self.assertEqual(sorted(grew.values()), [0, 1], "the carrier did not "
+                         f"take one in-flight send and lose the other: {grew}")
+        taken = next(r for r, n in grew.items() if n == 1)
+        lost = next(r for r, n in grew.items() if n == 0)
+        rows = {m: (d, s, a) for m, d, s, a in self.read(
+            "SELECT recipient_ref, delivery_id::text, state, attempt_count "
+            "FROM spine.delivery_projections WHERE tenant_id = %s AND "
+            "notice_id = %s AND channel = 'sms'", T1, notice)}
+        self.assertEqual((rows[taken][1], rows[lost][1]), ("sending",
+                                                          "sending"), rows)
         [read] = [n for n in self.notices(card) if n["notice_id"] == notice]
         self.assertEqual(read["state"], "dispatching", read)
-        self.assertEqual(self.ladder(read).get("sending"), 1, read)
+        self.assertEqual(self.ladder(read).get("sending"), 2, read)
         # PS-5's provisional 60 s (send.SEND_UNKNOWN_SECONDS) must pass
         # before a worker may call the send unknown: real time, waited
         while time.monotonic() < killed + 62:
             time.sleep(1)
-        seen = {"resumed": 0, "swept": 0, "reconciled": 0}
-        for _ in range(3):
-            out = self.beat()["dispatch"]
-            seen["resumed"] += (out.get("resumed") or {}).get("resumed", 0)
-            seen["swept"] += out.get("swept") or 0
-            seen["reconciled"] += (out.get("reconcile") or {}).get(
-                "reconciled", 0)
+        # the next worker calls both sends unknown and asks the carrier's
+        # list about each: the one it took is found and accepted, never
+        # sent again; the one it lost is not found, and waits
+        first = self.beat()["dispatch"]
+        print(f"\n--- step 8b: the first recovery beat reported {first}",
+              file=sys.stderr)
+        told = self.carrier.lookups[asked:]
+        print(f"\n--- step 8b: the carrier's list was asked {told}",
+              file=sys.stderr)
+        self.assertEqual(
+            sorted(told),
+            sorted([(rows[taken][0], f"SM-{rows[taken][0][:8]}"),
+                    (rows[lost][0], None)]),
+            "the recovery did not ask the carrier's list about each send in "
+            "flight, or was not told what the list holds")
+        after = {m: (s, a) for m, s, a in self.read(
+            "SELECT recipient_ref, state, attempt_count FROM "
+            "spine.delivery_projections WHERE tenant_id = %s AND "
+            "notice_id = %s AND channel = 'sms'", T1, notice)}
+        self.assertEqual((after[taken], after[lost]),
+                         (("gateway_accepted", 1), ("outcome_ambiguous", 1)),
+                         "found and not found did not part: the send the list "
+                         "holds is accepted, the one it does not waits")
+        self.assertEqual((first.get("swept"),
+                          (first.get("reconcile") or {}).get("reconciled")),
+                         (2, 1), first)
+        # past the 15-minute reconciliation window (an advanced send clock,
+        # a stand-in) the lost send is made once more, and only it
+        resent = []
+        for minutes in (16, 32):
+            out = self.beat(send_clock=datetime.now(timezone.utc)
+                            + timedelta(minutes=minutes))["dispatch"]
+            resent.append((out.get("reconcile") or {}).get("resent", 0))
             [read] = [n for n in self.notices(card)
                       if n["notice_id"] == notice]
             if read["state"] == "notice_active" and not (
                     {"sending", "queued", "outcome_ambiguous"}
                     & set(self.ladder(read))):
                 break
-        print(f"\n--- step 8b: the recovery beats reported {seen}; "
-              f"her read: {read['state']} {read['deliveries']}",
-              file=sys.stderr)
+        print(f"\n--- step 8b: resent {resent}; her read: {read['state']} "
+              f"{read['deliveries']}", file=sys.stderr)
+        self.assertEqual(sum(resent), 1, "the lost send was not made once more")
         # nothing sent twice: each phone holds the notice once, or not at all
         now = {ref: len(self.carrier.phone(p)) - phones[ref]
                for ref, p in case.PHONE.items()}
-        self.assertEqual(now, {case.HARMED: 1, case.REFUSED: 0,
+        self.assertEqual(now, {case.HARMED: 1, case.LOST: 1, case.REFUSED: 0,
                                case.STOPPED: 0},
                          "a phone holds the notice twice, or not at all")
-        self.assertEqual(seen, {"resumed": 1, "swept": 1, "reconciled": 1},
-                         "the in-flight send was not recovered by the path "
-                         "the product names")
+        last = {m: (s, a) for m, s, a in self.read(
+            "SELECT recipient_ref, state, attempt_count FROM "
+            "spine.delivery_projections WHERE tenant_id = %s AND "
+            "notice_id = %s AND channel = 'sms'", T1, notice)}
+        self.assertEqual((last[taken], last[lost]),
+                         (("gateway_accepted", 1), ("gateway_accepted", 2)),
+                         last)
         self.assertEqual(read["state"], "notice_active", read)
-        self.assertEqual(self.ladder(read), {"gateway_accepted": 1,
+        self.assertEqual(self.ladder(read), {"gateway_accepted": 2,
                                              "failed": 1,
                                              "endpoint_suppressed": 1}, read)
-        self.case["d_notice"] = notice
 
     def test_68_the_database_restarts_and_the_worker_carries_on(self):
         self.assertEqual(self.left_behind(), [], "an earlier step left a card "
@@ -1596,18 +1860,45 @@ class CompletionWalk(unittest.TestCase):
         card = r.json()["card_id"]
         self.case["f_card"] = card
         self.assertEqual(self.base_of(card)[0], "received")
-        carried = len(self.carrier.store.rows())
+        carried = len(self.carrier.sends())
         mailed = len(self.mail.store.rows())
-        [(started,)] = self.read("SELECT pg_postmaster_start_time()::text")
-        # the real restart: the walk's own container, and no other
-        reader, was, now = case.restart_database(db_util, READ_DSN)
-        print(f"\n--- step 8c: the container started at {was}, then at {now}",
-              file=sys.stderr)
+        [(started, reset)] = self.read(
+            "SELECT pg_postmaster_start_time()::text, (SELECT "
+            "stats_reset::text FROM pg_stat_archiver)")
+        again_reader = (lambda dsn, **kw: self.own(
+            dsn, f"the walk's reader, after the {self.restart}", **kw))
+        if self.restart == "crash":
+            # (the attack module's variant) a CRASH in place of the clean
+            # restart: a server process of the walk's own is killed with
+            # SIGKILL, and PostgreSQL cuts every connection and recovers
+            reader = case.crash_database(
+                lambda: self.own(db_util.DSN, "the owner, crashing the "
+                                 "server (the attack's variant of 8c)",
+                                 autocommit=True),
+                READ_DSN, connect=again_reader)
+            print("\n--- step 8c: a server process was killed (SIGKILL)",
+                  file=sys.stderr)
+        else:
+            # the real restart: the walk's own container, and no other
+            reader, was, now = case.restart_database(
+                db_util, READ_DSN, connect=again_reader)
+            print(f"\n--- step 8c: the container started at {was}, then at "
+                  f"{now}", file=sys.stderr)
         self.addClassCleanup(reader.close)
         reader.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
         type(self).reader = reader
-        [(again,)] = self.read("SELECT pg_postmaster_start_time()::text")
-        self.assertNotEqual(again, started, "the server did not restart")
+        [(again, reset_again)] = self.read(
+            "SELECT pg_postmaster_start_time()::text, (SELECT "
+            "stats_reset::text FROM pg_stat_archiver)")
+        if self.restart == "crash":
+            # a crash, not a restart: the postmaster lived, and the crash
+            # recovery discarded the server's statistics
+            self.assertEqual(again, started, "the server restarted instead "
+                             "of recovering from a crash")
+            self.assertNotEqual(reset_again, reset, "the server did not "
+                                "recover from a crash")
+        else:
+            self.assertNotEqual(again, started, "the server did not restart")
         # the worker's beat on the connection the restart cut fails…
         with self.assertRaises(psycopg.OperationalError):
             worker.beat(self.machine, tenant_id=T1, adapter=self.carrier,
@@ -1622,7 +1913,7 @@ class CompletionWalk(unittest.TestCase):
         # stand-in mail wire; a page at the pager is a new page, never one
         # the pager held before, opened after the restart (a clock that came
         # due may page); and no send's id twice on the carrier's list
-        rows = self.carrier.store.rows()
+        rows = self.carrier.sends()
         held = " ".join(r["body"] for r in rows[:carried]
                         if r["endpoint"] == case.PAGER)
         pages = []
@@ -1667,13 +1958,28 @@ class CompletionWalk(unittest.TestCase):
         held = os.path.join(work, "export.json")
         with open(held, "wb") as f:
             f.write(served.content)
-        argv = [sys.executable, VERIFIER, held, "--ca", self.ca_path,
+        argv = [sys.executable, self.verifier, held, "--ca", self.ca_path,
                 "--head", f"{seq}:{bytes(head).hex()}"]
         green = subprocess.run(argv, capture_output=True, text=True,
                                timeout=600, env={"PATH": os.environ["PATH"]})
         self.assertEqual(green.returncode, 0, green.stdout + green.stderr)
         self.assertTrue(green.stdout.startswith("GREEN:"), green.stdout)
         bundle = json.loads(served.content)
+        literals = [e["literal"] for e in bundle["events"]
+                    if e["card_id"] == card]
+        print(f"\n--- step 7: card A's literals in the export: {literals}",
+              file=sys.stderr)
+        # the export is the card's WHOLE record: nothing the product staged
+        # for card A waits unfolded (the walk's own read), and every act the
+        # walk did on card A is in it
+        self.assertEqual(self.read(
+            "SELECT count(*) FROM spine.event_staging WHERE tenant_id = %s "
+            "AND card_id = %s AND NOT folded", T1, card)[0][0], 0,
+            "card A's record is not all folded into the chain the stranger "
+            "verifies")
+        acts = [lit for lit in WALKED_ON_A if lit not in literals]
+        self.assertEqual(acts, [], "the export lacks acts the walk did on "
+                         "card A")
         [first] = [e for e in bundle["events"] if e["card_id"] == card
                    and e["literal"] == "report.received"]
         self.assertEqual(first["actor_ref"], case.MEMBER)
@@ -1696,15 +2002,15 @@ class CompletionWalk(unittest.TestCase):
         self.beat()
         [draft] = self.notices(e)
         self.assertEqual(draft["state"], "draft")
+        self.case.update(e_card=e, e_notice=draft["notice_id"])
         drafts = [n["notice_id"] for n in self.notices(b)
                   if n["state"] == "draft"]
         self.assertTrue(drafts, "card B holds no draft")
+        self.case["b_draft"] = drafts[0]
         tasks = self.seat(case.APPROVER).get("/api/console/stale")
         self.assertEqual(tasks.status_code, 200, tasks.text)
         self.assertTrue(tasks.json()["tasks"], "no open clock at the desk")
-        self.case.update(e_card=e, e_notice=draft["notice_id"],
-                         b_draft=drafts[0],
-                         r5_task=tasks.json()["tasks"][0]["task_id"])
+        self.case["r5_task"] = tasks.json()["tasks"][0]["task_id"]
 
     @unittest.expectedFailure
     def test_81_a_carrier_message_delivered_twice_makes_one_report(self):
@@ -1726,9 +2032,9 @@ class CompletionWalk(unittest.TestCase):
         self.assertEqual(first.status_code, 200, first.text)
         # the reports the first delivery made (the walk's own count)
         [(made_first,)] = self.read(count, T1, text)
-        self.assertGreaterEqual(made_first, 1, "the first delivery of a "
-                                "texted report made no report: it was "
-                                f"silently lost ({first.text})")
+        self.assertEqual(made_first, 1, "the first delivery of a texted "
+                         f"report did not make exactly one report: it made "
+                         f"{made_first} ({first.text})")
         again = self.carrier.text_in(self.wire, from_number=case.TEXTER,
                                      body=text)
         self.assertEqual(again.status_code, 200, again.text)
@@ -1740,14 +2046,26 @@ class CompletionWalk(unittest.TestCase):
         task, = self.need("r5_task")
         desk = self.seat(case.APPROVER)
         act = {"reason": "answered at the desk"}
+        answer = ("SELECT resolved_by, resolved_at, resolution_note FROM "
+                  "spine.escalation_tasks WHERE tenant_id = %s AND "
+                  "task_id = %s")
         first = desk.post(f"/api/console/stale/{task}/resolve", json=act)
-        again = desk.post(f"/api/console/stale/{task}/resolve", json=act)
         self.assertEqual(first.status_code, 200, first.text)
+        # the answer the first act recorded: who, when, the note (the
+        # walk's own read: no operator read shows an answered clock)
+        [recorded] = self.read(answer, T1, task)
+        self.assertEqual((recorded[0], recorded[2]),
+                         (case.APPROVER, act["reason"]), recorded)
+        again = desk.post(f"/api/console/stale/{task}/resolve", json=act)
         self.assertGreaterEqual(again.status_code, 400,
                                 "a repeat of one act was applied again")
         listed = desk.get("/api/console/stale")
         self.assertNotIn(task, [t["task_id"] for t in
                                 listed.json()["tasks"]])
+        # applied once: the repeat left the recorded answer as it was
+        self.assertEqual(self.read(answer, T1, task), [recorded],
+                         "the repeat rewrote the recorded answer while it "
+                         "answered that nothing was written")
         print(f"\n--- step R5a: the repeat answered {again.status_code} "
               f"{again.text[:200]}", file=sys.stderr)
         self.case["r5"] = (first.status_code, first.json(),
@@ -1797,8 +2115,9 @@ class CompletionWalk(unittest.TestCase):
             json={"reason": "reviewed and approved"})
         state = [n["state"] for n in self.notices(card)
                  if n["notice_id"] == notice]
-        self.promise("#493", 400 <= signed.status_code < 500
-                     and state == ["draft"],
+        # OUTSIDE THE PROMISE: the answer is true of the state it leaves
+        self.consistent(signed, state, "the approval")
+        self.promise("#493", 400 <= signed.status_code < 500,
                      f"the approval answered {signed.status_code} and the "
                      f"notice is {state}")
 
@@ -1814,8 +2133,9 @@ class CompletionWalk(unittest.TestCase):
             json={"reason": "approving from the assignee's seat"})
         state = [n["state"] for n in self.notices(card)
                  if n["notice_id"] == draft]
-        self.promise("#636", 400 <= signed.status_code < 500
-                     and state == ["draft"],
+        # OUTSIDE THE PROMISE: the answer is true of the state it leaves
+        self.consistent(signed, state, "the assignee's approval")
+        self.promise("#636", 400 <= signed.status_code < 500,
                      f"a seat with no approval right approved: "
                      f"{signed.status_code}, the notice is {state}")
 
@@ -1838,8 +2158,8 @@ class CompletionWalk(unittest.TestCase):
                   "reason": "the desk reopened the work at the west door"})
         self.assertEqual(answer.status_code, 200, answer.text)
         said = self.page(receipt)
-        [contest] = [p for p in said if p.startswith(appeal.HELD)]
-        self.assertIn(appeal.ANSWERED.split("{")[0].strip(), contest,
+        [contest] = [p for p in said if p.startswith(case.DRAFT_HELD)]
+        self.assertIn(case.DRAFT_ANSWERED_LEAD, contest,
                       "her page does not show the answer given")
         about_a_notice = [s for s in (appeal.WHY_NOT["covered"],
                                       appeal.WHY_NOT["should_have_been"],
@@ -1857,7 +2177,8 @@ class CompletionWalk(unittest.TestCase):
             "an+hour.",
             headers={"content-type": "application/x-www-form-urlencoded"})
         self.assertEqual(filed.status_code, 200, filed.text)
-        self.assertIn(f"{appeal.HELD} {door.NOT_SEATED}", self.page(receipt))
+        self.assertIn(f"{case.DRAFT_HELD} {case.DRAFT_MARK}", self.page(receipt),
+                      "her page does not show her contest held")
         listed = self.seat(case.DISPATCHER).get("/api/console/appeals")
         self.assertEqual(listed.status_code, 200, listed.text)
         [held] = [a for a in listed.json()["appeals"]
@@ -1885,6 +2206,24 @@ class CompletionWalk(unittest.TestCase):
             f"/api/console/appeals/{appeal_id}/answer",
             json={"outcome": "covered",
                   "reason": "answered by a seat that does not hold it"})
+        # OUTSIDE THE PROMISE: the answer is true of the state it leaves (the
+        # dispatcher's own list of open appeals): a refusal left her contest
+        # open, a success answered it
+        listed = self.seat(case.DISPATCHER).get("/api/console/appeals")
+        self.assertEqual(listed.status_code, 200, listed.text)
+        still = appeal_id in [a["appeal_id"] for a in
+                              listed.json()["appeals"]]
+        code = answered.status_code
+        if 400 <= code < 500:
+            self.assertTrue(still, f"{other}'s answer was refused ({code}) "
+                            "and her contest is answered: it was written")
+        elif 200 <= code < 300:
+            self.assertFalse(still, f"{other}'s answer succeeded ({code}) "
+                             "and her contest is still open: nothing was "
+                             "written")
+        else:
+            self.fail(f"{other}'s answer answered {code}: "
+                      f"{answered.text[:200]}")
         self.promise("#651", held not in contested
                      and 400 <= answered.status_code < 500,
                      f"held by {held} (contested: {sorted(contested)}); "
@@ -1933,6 +2272,7 @@ class CompletionWalk(unittest.TestCase):
         print(f"\n--- step 5.2a: at the expiry, her read: {at_expiry}; "
               f"the beat's errors: {out['errors']}", file=sys.stderr)
         [(confession, (state, sms, email))] = at_expiry.items()
+        self.case["d_confession"] = confession
         self.assertTrue({"queued", "sending"} & (set(sms) | set(email)),
                         f"no row was still in flight at the expiry: {sms} "
                         f"{email}")
@@ -1940,7 +2280,6 @@ class CompletionWalk(unittest.TestCase):
         [read] = [n for n in self.notices(card)
                   if n["notice_id"] == confession]
         self.assertEqual(read["state"], "expired", read)
-        self.case["d_confession"] = confession
 
     @unittest.expectedFailure
     def test_91_a_notice_expiring_during_dispatch_leaves_a_follow_up(self):
@@ -1951,10 +2290,26 @@ class CompletionWalk(unittest.TestCase):
         EXPECTED_FAILURE_PATH: packages/spine/notify/lifecycle.py
         EXPECTED_FAILURE_PATH: packages/spine/notify/restore_reach.py
         """
-        confession, = self.need("d_confession")
+        confession, a_notice, d_notice = self.need(
+            "d_confession", "a_notice", "d_notice")
         tasks = self.seat(case.APPROVER).get("/api/console/escalations")
         self.assertEqual(tasks.status_code, 200, tasks.text)
-        reasons = [t["reason"] for t in tasks.json()["escalations"]
+        listed = tasks.json()["escalations"]
+        print(f"\n--- step 5.2: the desk's escalations read lists "
+              f"{[(t['notice_id'], t['member_ref'], t['reason']) for t in listed]}",
+              file=sys.stderr)
+        # BEFORE THE PROMISE: the read is alive and true at this moment: it
+        # lists the open follow-ups the walk itself caused earlier, the
+        # resident who said STOP, unreached by the notices of steps 1.5 and
+        # 8b (reason endpoint_suppressed); an empty or calm read fails here
+        caused = {(n, case.STOPPED, "endpoint_suppressed")
+                  for n in (a_notice, d_notice)}
+        seen = {(t["notice_id"], t["member_ref"], t["reason"])
+                for t in listed}
+        self.assertEqual(sorted(caused - seen), [], "the desk's escalations "
+                         "read does not list the follow-ups the walk caused "
+                         "earlier: the read is gone or calm")
+        reasons = [t["reason"] for t in listed
                    if t["notice_id"] == confession]
         self.promise("#483", "dispatch_expired" in reasons,
                      f"the expired apology's follow-ups: {reasons}")
@@ -1981,7 +2336,20 @@ class CompletionWalk(unittest.TestCase):
         (#510: it finishes a row without a delete that login lacks.)
         EXPECTED_FAILURE_PATH: packages/spine/intake/damper.py
         """
-        queued, = self.need("queued")
+        queued, a_report = self.need("queued", "a_report")
+        # BEFORE THE PROMISE: her queued row is in the queue, waiting, with
+        # the channel word a web report carries (read from card A's own
+        # report, the walk's own read); a row gone, or with no channel, fails
+        # here, loudly
+        [(web,)] = self.read("SELECT source_channel FROM spine.reports WHERE "
+                             "tenant_id = %s AND report_id = %s", T1, a_report)
+        mine = ("SELECT overflow_id::text, source_channel FROM "
+                "spine.intake_overflow WHERE tenant_id = %s AND "
+                "payload->>'content_text' = %s")
+        rows = self.read(mine, T1, queued)
+        self.assertEqual([r[1] for r in rows], [web], "her queued report is "
+                         f"not in the queue, waiting, with its channel: {rows}")
+        [(overflow, _web)] = rows
         drainer = intake_worker._connect(APP_DSN, T1)
         self.addCleanup(drainer.close)
         deadline = time.monotonic() + 150
@@ -1990,11 +2358,11 @@ class CompletionWalk(unittest.TestCase):
             try:
                 intake_worker.drain_tick(drainer, tenant_id=T1)
             except psycopg.errors.InsufficientPrivilege as exc:
-                # #510's gap is the missing right on the queue table; any
-                # other database error is not the mark's
-                if "intake_overflow" not in str(exc):
-                    raise
-                refused = f"{type(exc).__name__}: {exc}"
+                # #510's gap is ONLY the refusal of the drain's own delete
+                # (damper._drain_locked, census W1) and of its dead-letter
+                # after it (census W2); a refusal of any other statement is
+                # not the mark's
+                refused = self.drain_refusal(exc)
                 break
             # whether her report arrived (the walk's own read)
             arrived = bool(self.read(
@@ -2003,9 +2371,60 @@ class CompletionWalk(unittest.TestCase):
             if arrived:
                 break
             time.sleep(3)
+        if not arrived:
+            # her row is still in the queue as it was: not gone, not
+            # dead-lettered, not unchanneled
+            self.assertEqual(self.read(mine, T1, queued), [(overflow, web)],
+                             "her queued report is gone from the queue or "
+                             "changed, and never arrived")
+            self.assertEqual(self.read(
+                "SELECT count(*) FROM spine.staging_quarantine WHERE "
+                "tenant_id = %s AND staging_row->>'overflow_id' = %s",
+                T1, overflow)[0][0], 0, "her queued report was dead-lettered")
         self.promise("#510", refused is None,
                      f"the drain was refused: {refused}")
         self.assertTrue(arrived, "her queued report never arrived")
+
+    @staticmethod
+    def drain_refusal(exc):
+        """The refusal #510 owns, named by the statement the product ran
+        (the query on psycopg's own `execute` frame) and the arm of the
+        damper that ran it (its function and census mark), or the error
+        itself, raised again, when any refusal in it is another's."""
+        import linecache
+        said = []
+        for e in reversed(_chain(exc)):          # the first refused, first
+            if not isinstance(e, psycopg.errors.InsufficientPrivilege):
+                continue
+            query, arm = None, None
+            tb = e.__traceback__
+            while tb is not None:
+                f = tb.tb_frame
+                if f.f_code.co_name == "execute" and "query" in f.f_locals:
+                    query = str(f.f_locals["query"])
+                if f.f_globals.get("__name__") == \
+                        "packages.spine.intake.damper":
+                    near = " ".join(linecache.getline(
+                        f.f_code.co_filename, n)
+                        for n in range(tb.tb_lineno - 1, tb.tb_lineno + 2))
+                    mark = re.search(r"census (W\d)", near)
+                    arm = (f.f_code.co_name, mark and mark.group(1))
+                tb = tb.tb_next
+            said.append((arm, query, e))
+        owned = [("_drain_locked", "W1"), ("_drain_locked", "W2")]
+        ok = (said and said[0][0] == owned[0]
+              and all(arm in owned for arm, _q, _e in said)
+              and all((q or "").startswith("DELETE FROM spine.intake_overflow")
+                      for _a, q, _e in said))
+        if not ok:
+            raise AssertionError(
+                "a refusal not #510's (the drain's own delete, W1, and its "
+                "dead-letter, W2): " + "; ".join(
+                    f"{arm} ran {(q or '?')[:60]!r}: {e}" for arm, q, e in said)
+            ) from exc
+        return "; ".join(f"damper.{arm[0]} ({arm[1]}) ran "
+                         f"{q.split(' WHERE')[0]!r}: {type(e).__name__}: "
+                         f"{str(e).strip()}" for arm, q, e in said)
 
     @unittest.expectedFailure
     def test_95_the_floor_rows_come_from_their_program(self):
@@ -2030,23 +2449,32 @@ class CompletionWalk(unittest.TestCase):
                      f"{len(missing)} of the {len(gates)} floors")
 
     def test_99_every_connection_the_product_opened_was_the_app_login(self):
-        kinds = {case.kind_of(case.Logins.split(o)[1]) for _s, o, _w, _k in
-                 self.logins.seen if case.Logins.product(o)}
+        # the database's own count of logins, against the two lists, exactly
+        # (read first, so the result always carries it)
+        unseen, uncounted = self.logins.reconcile(
+            self.read(case.LOGINS_READ), self.audit_since)
+        type(self).unseen, type(self).uncounted = unseen, uncounted
+        # the walk's own: exactly the connections its one helper opened
+        print(f"\n--- step 0 (end): the walk's own connections: "
+              f"{sorted(self.logins.own.values())}", file=sys.stderr)
+        product = self.logins.product_seen()
+        kinds = {case.kind_of(case.Logins.split(o)[1])
+                 for _s, o, _w, _k in product}
         self.assertTrue({"API", "worker", "intake worker"} <= kinds, kinds)
         processes = {case.Logins.split(o)[0] for _s, o, _w, _k in
                      self.logins.seen} - {None}
         self.assertEqual(processes, {"second API process",
                                      "the worker that dies"}, processes)
-        # the database's own count of logins, against what was observed
-        unseen = self.logins.unseen(self.read(case.LOGINS_READ))
-        type(self).unseen = unseen
         wrong = self.logins.wrong()
         self.assertFalse(wrong, f"{len(wrong)} connections the product "
                          "opened were not the application's own login; the "
                          f"first: {wrong[:2]}")
         self.assertFalse(unseen, f"the database counted {len(unseen)} logins "
-                         "that no observed entry opened; the first: "
-                         f"{unseen[:2]}")
+                         "that neither the walk's own list nor the "
+                         f"product's explains; the first: {unseen[:2]}")
+        self.assertFalse(uncounted, f"{len(uncounted)} connections the lists "
+                         "hold were never counted by the database; the "
+                         f"first: {uncounted[:2]}")
 
     def api(self):
         from packages.spine.api import app as api

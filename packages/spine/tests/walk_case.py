@@ -3,10 +3,14 @@
 Not a test module: `test_completion_walk.py` holds the steps. This file holds
 what the steps share and what no step decides: the fictional case (every
 name, number and address is fictional: `example.edu`, `555-01xx`, the seeded
-synthetic campus of 0032), the stand-in carrier that is every phone and the
-pager, the stand-in mail wire, the observer that asks the database who each
-new connection is, the database's own count of every login, the restart of
-the walk's own database container, and the tables the module prints. The test results are
+synthetic campus of 0032), the words a person must read (held here, never
+read from the product), the stand-in carrier that is every phone and the
+pager (and writes down every question its message list is asked), the
+stand-in mail wire, the observer that asks the database who each new
+connection is and keeps the walk's own connections apart by key, what the
+application's login can become, the database's own count of every login,
+the restart of the walk's own database container (and, for the attack
+module only, its crash), and the tables the module prints. The test results are
 the source of truth for the tables; this file only renders them.
 """
 import json
@@ -45,7 +49,12 @@ WITNESS = "walk-witness@example.edu"          # danger words, by web
 HARMED = "walk-harmed"                          # in harm's way: reached
 REFUSED = "walk-refused"                        # the carrier refuses
 STOPPED = "walk-stopped"                        # texted STOP beforehand
-PHONE = {HARMED: "+15550171", REFUSED: "+15550172", STOPPED: "+15550173"}
+#: Reached like HARMED, except in step 8b, where the stand-in carrier loses
+#: her text in flight (never takes it) while the worker sending it dies:
+#: the send the carrier's list does NOT hold, beside HARMED's that it does.
+LOST = "walk-lost"
+PHONE = {HARMED: "+15550171", REFUSED: "+15550172", STOPPED: "+15550173",
+         LOST: "+15550176"}
 MAIL = {ref: f"{ref}@example.edu" for ref in PHONE}
 TEXTER = "+15550174"                            # danger words, by text
 PAGER = "+15550175"                             # the on-call's phone
@@ -65,6 +74,30 @@ ELSEWHERE = "walk-elsewhere"                    # a seat of another campus
 APP_ROLE, APP_PASSWORD = "spine_app", "walk-app-login"
 READ_ROLE, READ_PASSWORD = "spine_walk_reader", "walk-read-login"
 
+# ── the words a person must read, held by the walk itself ───────────────────
+# A step that reads a person's words compares them with words the walk holds,
+# never with the product's own constant (a product whose constant changed
+# would otherwise be compared with itself). Seated words are quoted from the
+# founder's register, `exchange/SEATED_SENTENCES_2026-09-24.md` (WALL-WORDS:
+# read, never edited, here); a DRAFT is the walk's copy of today's draft,
+# and a change of that draft fails its step until the copy is changed with
+# it.
+#: The standing safety line, the register's line 12 (the carrying SMS's
+#: first sentence, "after the safety line").
+SAFETY_LINE = "If this is an emergency, call 911 or campus safety now."
+#: The register's §3 table, lines 51 and 53, slots unfilled.
+SEATED_ROUTED = "Your report about {place} has been given to {owner role}."
+SEATED_CLOSED_VERIFIED = "Your report about {place} is closed. The fix held."
+#: Today's drafts on her receipt page (`api/receipt_door.py` DRAFTS and
+#: NOT_SEATED, `appeal.py` HELD): the walk's copies.
+DRAFT_MARK = "DRAFT — not seated"
+DRAFT_RECEIVED = ("We have your report. It is with the campus. This page "
+                  "will say what happens next.")
+DRAFT_HELD = "You said this was wrong. A named human holds that."
+#: The first word of an answer on her page (`appeal.py` ANSWERED, "Answered:
+#: {outcome}."), the walk's copy.
+DRAFT_ANSWERED_LEAD = "Answered:"
+
 #: What stood in for the real thing, each said where it changes what a row
 #: may claim.
 STAND_INS = (
@@ -74,9 +107,15 @@ STAND_INS = (
     "the pager; its message list is a file every process of the walk "
     "shares)",
     "the stand-in carrier's message list, asked by `lookup(client_ref)`: "
-    "the product's reconcile reads it (notify/send.py reconcile_ambiguous); "
-    "no product adapter has a lookup today, so step 8b's 'nothing sent "
-    "twice' holds for a carrier that keeps one",
+    "the product's reconcile reads it (notify/send.py reconcile_ambiguous), "
+    "and the carrier writes down every question and its answer, which step "
+    "8b reads; no product adapter has a lookup today, so step 8b's "
+    "'nothing sent twice' holds for a carrier that keeps one",
+    "a send the stand-in carrier loses in flight (step 8b: walk-lost's "
+    "text, never taken, while the worker sending it dies)",
+    "an advanced send clock for one beat of step 8b (the wall clock plus "
+    "16 minutes, through worker.beat's own send_clock), so the 15-minute "
+    "reconciliation window elapses for the lost send without waiting it",
     "the stand-in carrier's inbound leg: the walk posts the texter's words "
     "as JSON to the unauthenticated fake-Twilio webhook "
     "(/webhooks/sms/inbound) and hands the reply in the response to her "
@@ -108,12 +147,28 @@ STAND_INS = (
     "Connection.connect (psycopg.connect, and every subclass that does not "
     "define its own connect) and AsyncConnection.connect, and counted from "
     "the database's side by a login trigger in the class's own database "
-    "(walk_audit.logins); no pool is used in the tree. Unseen by both: a "
-    "connection to another database of the cluster, and a superuser's "
-    "connection that turns event triggers off at its own start; unseen at "
-    "connect but counted by the database: a connection opened below "
-    "psycopg's Connection (libpq directly), listed under 'the database saw'",
+    "(walk_audit.logins); no pool is used in the tree. The walk's own "
+    "connections are exactly those it opened through its one helper "
+    "(`CompletionWalk.own`, keyed by server process at creation); every "
+    "other connection, on any thread and from any stack, is the "
+    "product's, and the database's count must equal the two lists "
+    "exactly. Unseen by both: a connection to another database of the "
+    "cluster, and a superuser's connection that turns event triggers off "
+    "at its own start; unseen at connect but counted by the database: a "
+    "connection opened below psycopg's Connection (libpq directly), listed "
+    "under 'the database saw'",
 )
+
+
+def child_break():
+    """In a process the walk starts: when the attack module has asked for a
+    break of the product in that process (`WALK_BREAK`, which only the
+    attack module sets, through `CompletionWalk.child_env`), apply it. The
+    walk itself never sets it."""
+    name = os.environ.get("WALK_BREAK")
+    if name:
+        from packages.spine.tests import test_completion_walk_attack as attack
+        attack.in_child(name)
 
 
 class Store:
@@ -147,24 +202,31 @@ class Carrier:
 
     `hold`: {endpoint: callable} called inside a send to that number before
     the carrier answers, once: a send kept in flight on purpose.
-    `die_on`: a number whose send kills this process with SIGKILL after the
+    `die_on`: numbers whose send kills this process with SIGKILL after the
     carrier has taken the message and before it answers: a worker that dies
-    with a send in flight."""
+    with a send in flight. `lose_on`: numbers whose send kills this process
+    the same way BEFORE the carrier takes the message: the send is lost in
+    flight and the carrier's list never holds it.
+    Every `lookup` is written to the list as a question and its answer
+    (`wire` "lookup"), so a step reads whether the list was asked."""
 
     wire = "fake"
 
-    def __init__(self, store, refuse=(), hold=None, die_on=None):
+    def __init__(self, store, refuse=(), hold=None, die_on=(), lose_on=()):
         self.store = store if isinstance(store, Store) else Store(store)
         self.refuse = set(refuse)
         self.hold = dict(hold or {})
-        self.die_on = die_on
+        self.die_on = {die_on} if isinstance(die_on, str) else set(die_on)
+        self.lose_on = {lose_on} if isinstance(lose_on, str) else set(lose_on)
 
     def send(self, *, endpoint, body, client_ref):
         if endpoint in self.refuse:
             raise SendRefused("the carrier refused this number")
+        if endpoint in self.lose_on:
+            os.kill(os.getpid(), signal.SIGKILL)
         self.store.add({"wire": "sms", "endpoint": endpoint, "body": body,
                         "client_ref": client_ref})
-        if endpoint == self.die_on:
+        if endpoint in self.die_on:
             os.kill(os.getpid(), signal.SIGKILL)
         held = self.hold.pop(endpoint, None)
         if held is not None:
@@ -173,11 +235,28 @@ class Carrier:
 
     def lookup(self, *, client_ref):
         """The carrier's message list: the provider's ref for a send that
-        carried this client ref, or None."""
+        carried this client ref, or None. The question and the answer are
+        written down."""
+        answer = None
         for row in self.store.rows():
             if row.get("wire") == "sms" and row["client_ref"] == client_ref:
-                return f"SM-{client_ref[:8]}"
-        return None
+                answer = f"SM-{client_ref[:8]}"
+                break
+        self.store.add({"wire": "lookup", "client_ref": client_ref,
+                        "answer": answer})
+        return answer
+
+    @property
+    def lookups(self):
+        """Every question the carrier's list was asked: [(client_ref,
+        answer)]."""
+        return [(r["client_ref"], r["answer"]) for r in self.store.rows()
+                if r.get("wire") == "lookup"]
+
+    def sends(self):
+        """The rows the carrier took (its replies to texts included)."""
+        return [r for r in self.store.rows()
+                if r.get("wire") in ("sms", "reply")]
 
     @property
     def sent(self):
@@ -240,10 +319,53 @@ WHO = ("SELECT session_user::text, current_user::text, r.rolsuper, "
 #: What every connection the product opens must answer.
 APP_IDENTITY = [APP_ROLE, APP_ROLE, False, False, "on", 0]
 
+#: What the application's login can BECOME, not only what it is: its
+#: attributes; every role it is a member of, directly or through another
+#: (so every role it may SET ROLE to, `pg_has_role(..., 'MEMBER')`), and of
+#: those the ones that are superusers or bypass row security; its direct
+#: memberships; every schema it may CREATE in; whether it may CREATE in the
+#: database; how many objects it owns, in any database of the cluster
+#: (`pg_shdepend`'s owner rows, what DROP OWNED reads).
+BECOME = (
+    "SELECT r.rolsuper, r.rolinherit, r.rolcreaterole, r.rolcreatedb, "
+    "r.rolcanlogin, r.rolreplication, r.rolbypassrls, "
+    "ARRAY(SELECT b.rolname::text FROM pg_roles b WHERE b.oid <> r.oid AND "
+    "pg_has_role(r.oid, b.oid, 'MEMBER') ORDER BY 1), "
+    "ARRAY(SELECT b.rolname::text FROM pg_roles b WHERE b.oid <> r.oid AND "
+    "(b.rolsuper OR b.rolbypassrls) AND pg_has_role(r.oid, b.oid, 'MEMBER') "
+    "ORDER BY 1), "
+    "ARRAY(SELECT b.rolname::text FROM pg_auth_members m JOIN pg_roles b ON "
+    "b.oid = m.roleid WHERE m.member = r.oid ORDER BY 1), "
+    "ARRAY(SELECT n.nspname::text FROM pg_namespace n WHERE "
+    "has_schema_privilege(r.oid, n.oid, 'CREATE') ORDER BY 1), "
+    "has_database_privilege(r.oid, current_database(), 'CREATE'), "
+    "(SELECT count(*) FROM pg_shdepend d WHERE d.refclassid = "
+    "'pg_authid'::regclass AND d.refobjid = r.oid AND d.deptype = 'o')::int "
+    "FROM pg_roles r WHERE r.rolname = %s")
+#: Exactly what 0116 (`db/migrations/0116_the_role_that_rls_binds.sql`)
+#: gives it, and the one thing the walk's fixture adds (LOGIN, as
+#: `db/apply_harness.py:972` does): NOSUPERUSER, INHERIT (CREATE ROLE's
+#: default), NOCREATEROLE, NOCREATEDB, LOGIN (the fixture's), NOREPLICATION,
+#: NOBYPASSRLS; a member of NO role (0116's `GRANT spine_app TO
+#: CURRENT_USER` makes the owner a member of spine_app, never the reverse),
+#: so it can SET ROLE to none, superuser or not; USAGE and never CREATE on
+#: its schemas, so CREATE in no schema; no CREATE on the database; owner of
+#: nothing.
+BECOME_EXPECTED = [False, True, False, False, True, False, False,
+                   [], [], [], [], False, 0]
+BECOME_NAMES = ("superuser", "inherits", "creates roles", "creates databases",
+                "logs in", "replicates", "bypasses row security",
+                "roles it can become", "superuser or bypassing roles it can "
+                "become", "direct memberships", "schemas it can create in",
+                "creates in the database", "objects it owns")
+
 
 def _opener():
-    """The product module that opened the connection, innermost first, or
-    the walk's own module when no product frame is on the stack."""
+    """A LABEL only, never who owns the connection: the product module on
+    the stack, innermost first, or `walk:<module>` when no product frame is
+    on it (a connection opened off the event loop on a pool thread has
+    none). Whose a connection is is decided by `Logins.own`, never by
+    this."""
     frame, own = sys._getframe(2), None
     while frame is not None:
         name = frame.f_globals.get("__name__", "")
@@ -257,9 +379,9 @@ def _opener():
 
 
 def kind_of(opener):
-    """The report's word for who opened a connection."""
+    """The report's word for the code that opened a product connection."""
     if opener.startswith("walk:"):
-        return "walk"
+        return f"product, opened off any product frame ({opener[5:]})"
     if opener.startswith("packages.spine.api."):
         return "API"
     if opener == "packages.spine.intake.worker":
@@ -293,6 +415,12 @@ class Logins:
         self.echo = echo
         self._lock = threading.Lock()
         self._undo = None
+        #: THE WALK'S OWN CONNECTIONS ARE EXACTLY THESE: the keys (server
+        #: process, its start) of the connections the walk opened through
+        #: its one named helper (`mine`), with why. Every other connection
+        #: seen, in this process or a process the walk started, on any
+        #: thread, from any stack, is the product's.
+        self.own = {}
 
     def install(self):
         import psycopg
@@ -368,18 +496,51 @@ class Logins:
                 self.note(step, f"{label}:{got['opener']}", got["who"],
                           got.get("key", ()))
 
+    def mine(self, conn, why):
+        """Record `conn`, just opened by the walk's own helper, as the
+        walk's own: the key the observer noted for its server process."""
+        pid = conn.info.backend_pid
+        with self._lock:
+            keys = [tuple(k) for _s, _o, _w, k in self.seen
+                    if len(k) == 2 and k[0] == pid]
+        if not keys:
+            raise AssertionError(f"the walk's own connection ({why}) was "
+                                 "not seen at connect")
+        self.own[keys[-1]] = why
+        return conn
+
+    def is_own(self, key):
+        return len(key) == 2 and tuple(key) in self.own
+
     def of(self, step):
         return [(o, w) for s, o, w, _k in self.seen if s == step]
 
-    def unseen(self, logins):
-        """The logins the database counted (`AUDIT`'s rows: pid, process
+    def product_seen(self):
+        """[(step, opener, identity, key)] of every product connection."""
+        return [(s, o, w, k) for s, o, w, k in self.seen
+                if not self.is_own(k)]
+
+    def reconcile(self, logins, since):
+        """The database's own count of logins (`AUDIT`'s rows: pid, process
         start, login, superuser, bypasses row security, application name)
-        that no observed entry opened."""
-        keys = {tuple(k) for *_x, k in self.seen if len(k) == 2}
-        pids = {k[0] for k in keys}
-        return [row for row in logins
-                if ((row[0], row[1]) not in keys if row[1] is not None
-                    else row[0] not in pids)]
+        against the two lists, exactly: (the logins the database counted
+        that neither list explains; the connections the lists hold, opened
+        after the count began (`since`, the key of the connection that made
+        it), that the database never counted)."""
+        counted = {(row[0], row[1]) for row in logins}
+        listed = []
+        after = False
+        for _s, _o, _w, k in self.seen:
+            if len(k) == 2 and tuple(k) == tuple(since):
+                after = True
+                continue
+            if after and len(k) == 2:
+                listed.append(tuple(k))
+        keys = set(listed) | set(self.own)
+        unexplained = [row for row in logins
+                       if (row[0], row[1]) not in keys]
+        uncounted = [k for k in listed if k not in counted]
+        return unexplained, uncounted
 
     @staticmethod
     def split(opener):
@@ -390,27 +551,26 @@ class Logins:
             return process, module
         return None, opener
 
-    @classmethod
-    def product(cls, opener):
-        return not cls.split(opener)[1].startswith("walk:")
-
     def wrong(self):
         """Every connection the product opened that is not the application's
         own login, with its step."""
-        return [(s, o, w) for s, o, w, _k in self.seen
-                if self.product(o) and w != APP_IDENTITY]
+        return [(s, o, w) for s, o, w, _k in self.product_seen()
+                if w != APP_IDENTITY]
 
     def column(self, step):
         """The login column of one step's row: who connected, as asked."""
         counts = {}
-        for opener, who in self.of(step):
+        for s, opener, who, k in self.seen:
+            if s != step:
+                continue
             process, module = self.split(opener)
-            label = kind_of(module)
-            if label == "walk":
+            if self.is_own(k):
                 label = "the walk's own"
+            else:
+                label = kind_of(module)
             if process:
                 label = f"{process} ({label})"
-            ok = "" if (not self.product(opener) or who == APP_IDENTITY) \
+            ok = "" if (self.is_own(k) or who == APP_IDENTITY) \
                 else " NOT THE APPLICATION'S LOGIN"
             key = f"{label}: {who[0]}{ok}"
             counts[key] = counts.get(key, 0) + 1
@@ -455,7 +615,7 @@ def count_logins(owner, reader):
 
 
 # ── a real restart of the walk's own database ────────────────────────────────
-def restart_database(db_util, ready_dsn, wait=120):
+def restart_database(db_util, ready_dsn, wait=120, connect=None):
     """Restart the one container the test helper started for this worker,
     and no other: by the name `db_util.CONTAINER` the helper computes,
     through the helper's own `docker` call (`db_util._run`), only when that
@@ -488,11 +648,41 @@ def restart_database(db_util, ready_dsn, wait=120):
     if after[:2] != [db_util._started_id, "true"] or after[2] == before[2]:
         raise AssertionError(f"the container did not restart: {before} -> "
                              f"{after}")
+    connect = connect or psycopg.connect
     deadline = time.monotonic() + wait
     while True:
         try:
-            return psycopg.connect(ready_dsn, autocommit=True,
-                                   connect_timeout=3), before[2], after[2]
+            return connect(ready_dsn, autocommit=True,
+                           connect_timeout=3), before[2], after[2]
+        except psycopg.OperationalError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(0.5)
+
+
+def crash_database(owner, ready_dsn, wait=120, connect=None):
+    """A CRASH of the walk's own database, in place of the clean restart
+    (the attack module's variant of step 8c): on `owner()`, a superuser
+    connection the walk opened, the server process serving that very
+    connection kills itself with SIGKILL (`COPY ... TO PROGRAM`, whose
+    shell's parent is that process). PostgreSQL then cuts every connection
+    and recovers from its log, without a shutdown. No docker command, and
+    no process but the walk's own server process is signalled by the walk.
+    Returns a new connection on `ready_dsn` once the server accepts it."""
+    import psycopg
+    killer = owner()
+    try:
+        killer.execute("COPY (SELECT 1) TO PROGRAM 'kill -KILL $PPID'")
+    except psycopg.Error:
+        pass   # the connection dies with its server process
+    finally:
+        killer.close()
+    connect = connect or psycopg.connect
+    deadline = time.monotonic() + wait
+    time.sleep(1)
+    while True:
+        try:
+            return connect(ready_dsn, autocommit=True, connect_timeout=3)
         except psycopg.OperationalError:
             if time.monotonic() > deadline:
                 raise
@@ -544,7 +734,7 @@ def floors():
 
 
 def render(rows, screens, drafts, arrangement, logins_wrong, stand_ins,
-           floor_state, unseen=None):
+           floor_state, unseen=None, uncounted=None):
     """The result: the commit, each step's row, each screen a person meets,
     the DRAFT sentences shown, the floors, the stand-ins, the counts, and
     one last line that says whether the walk is complete."""
@@ -576,20 +766,28 @@ def render(rows, screens, drafts, arrangement, logins_wrong, stand_ins,
             "application's own login", ""]
     out += [f"- step {s}: {o} as {w}" for s, o, w in logins_wrong] or [
         "- none"]
-    out += ["", "## Connections the database saw that no observed entry "
-            "opened (its own count of logins, read at step 0 (end))", ""]
+    out += ["", "## Connections the database saw that neither the walk's "
+            "own list nor the product's explains (its own count of logins, "
+            "read at step 0 (end))", ""]
     if unseen is None:
         out += ["- not counted: step 0 (end) did not read the count"]
     else:
         out += [f"- server process {p} as {login} (superuser {sup}, "
                 f"bypasses row security {byp}, application name {app!r})"
                 for p, _start, login, sup, byp, app in unseen] or ["- none"]
+    out += ["", "## Connections the two lists hold that the database never "
+            "counted", ""]
+    if uncounted is None:
+        out += ["- not counted: step 0 (end) did not read the count"]
+    else:
+        out += [f"- server process {p} (started {s})"
+                for p, s in uncounted] or ["- none"]
     out += ["", "## Stand-ins in use", ""]
     out += [f"- {s}" for s in stand_ins]
     counts = {}
     for _s, _w, state, _l, _y in rows:
         key = ("NOT BUILT" if state.startswith("NOT BUILT") else
-               "BUILT, BUT STILL MARKED" if state.startswith("BUILT") else
+               "CANNOT FAIL" if state.startswith("CANNOT FAIL") else
                "FAILED" if state.startswith("FAILED") else state)
         counts[key] = counts.get(key, 0) + 1
     unproved = sum(1 for *_x, st in screens if "NOT PROVED" in st)
@@ -601,14 +799,17 @@ def render(rows, screens, drafts, arrangement, logins_wrong, stand_ins,
     gaps = sum(v for k, v in counts.items()
                if k not in ("WALKED", "REFUSED AS EXPECTED"))
     unseen_n = "uncounted" if unseen is None else len(unseen)
+    uncounted_n = "uncounted" if uncounted is None else len(uncounted)
     if (gaps or unproved or floors_open or logins_wrong or unseen is None
-            or unseen):
+            or unseen or uncounted is None or uncounted):
         out.append(f"complete: NO ({gaps} steps not walked, {unproved} "
                    "screens whose keyboard reach is not proved (no step "
                    f"proves it yet: #590, floor #454), {floors_open} floor "
                    f"rows not printed by their program, {len(logins_wrong)} "
                    "connections not on the application's login, "
-                   f"{unseen_n} connections no observed entry opened)")
+                   f"{unseen_n} logins the database counted that neither "
+                   f"list explains, {uncounted_n} listed connections the "
+                   "database never counted)")
     else:
         out.append("complete: yes")
     return "\n".join(out) + "\n", head
