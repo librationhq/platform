@@ -392,9 +392,16 @@ def _contest_list(contests: tuple[str, ...]) -> str:
                 for n, said in enumerate(contests, 1)) + "</ul>")
 
 
-def render(st: Status) -> str:
+def render(st: Status, queued: bool = False) -> str:
     """Her status page: the safety line, the title, what it says of her
-    report, D11 while it is still open, D12, and the page's mark."""
+    report, D11 while it is still open, D12, and the page's mark.
+    (2026-11-22, #690 round two, D3: `queued` when the contest she has just
+    filed from this page was kept in the queue rather than opened, which a
+    calm contest is when a row its appeal must lock is held past the bound.
+    The page then leads with the sentence it already gives a contest that
+    waits in line (`CONTEST_QUEUED`, marked as on the deflection page),
+    since that contest is not yet among `st.contests`. Not the deflection:
+    her words were calm. No sentence is new.)"""
     if st.key == "returned":
         said = [_p(REENTERED_TRIAGE)]
     else:
@@ -407,6 +414,8 @@ def render(st: Status) -> str:
         said.insert(0, _drafted(st.contests[0]))   # `returned` too
     elif st.contests:   # issue #624: every contest leads, in a list
         said.insert(0, _contest_list(st.contests))
+    if queued:   # #690 round two: the contest she just sent leads
+        said.insert(0, _drafted(CONTEST_QUEUED))
     if st.key in _STILL_OPEN:
         said.append(_drafted(NO_NEED_TO_REPORT_AGAIN))
     said.append(_drafted(ANYONE_WITH_THE_LINK))

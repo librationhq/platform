@@ -827,6 +827,94 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
         self.assertEqual(self._done(), [("tripwire_lexicon",
                                          {"source_channel": "member_web"})] * 3)
 
+    # ── C: her calm contest past the bound ───────────────────────────────
+    def test_C1_her_calm_contest_past_the_bound_is_kept_and_her_page_says_so(self):
+        """C-1 (the independent check's finding 2; #690 round two, D3). Her
+        report tripped the wire, so her card was born held and she has no
+        contest yet; a second session holds its row FOR UPDATE (the sweep's
+        mode) for the first half. As the application's login she contests
+        it in calm words at the JSON door, then in the same words from her
+        receipt page: a calm contest's own appeal needs a key share on that
+        row, so each is answered within the bound and kept in the queue.
+        The JSON reply says queued, without the 911 line (her words were
+        calm). Her page is her status page with the sentence the page
+        already has for a contest that waits (`CONTEST_QUEUED`), marked as
+        the page marks it; not the §5.8 deflection (its heading and its 911
+        sentences), and not the received line. Both rows wait in the normal
+        lane, her words whole. The holder lets go; the intake worker's tick,
+        as the application's login, lands the first as her appeal and
+        collapses the second into it (the identity leg, as today); an
+        identical third contest, taken at once, collapses into the same
+        appeal; her page then leads with her contest, held, and nothing of
+        it waits in line.
+
+        Red on round one at her page: it says nothing of the contest it
+        kept. Red under the check's mutant m5 (the calm contest answered
+        "queued" and dropped): nothing waits, and nothing lands."""
+        from packages.spine import appeal
+        from packages.spine.api import app as app_module
+        from packages.spine.api import receipt_door
+        from packages.spine.intake import worker as intake_worker
+        tag = uuid.uuid4().hex[:12]
+        filed = self.client.post("/api/reports", json={
+            "reporter_ref": f"her-{tag}@example.edu",
+            "content_text": made._alarm(tag)})
+        self.assertEqual(filed.status_code, 200, filed.text)
+        report = filed.json()
+        self.assertEqual(self._card(report["card_id"])[0], "engaged",
+                         "fixture: her report did not hold her card")
+        self.assertEqual(self._appeals(report["report_id"]), [])
+        calm = made._calm(tag)
+        app = self._app()
+        page = made._client()
+        self.addCleanup(page.close)
+        with mock.patch.object(app_module, "_conn",
+                               _app_conn(self.app_dsn)), \
+                self._row_held(report["card_id"]) as holding:
+            queued = self._contest(report["receipt"], calm)
+            mine = page.post(
+                f"/r/{report['receipt']}", content=urlencode({"why": calm}),
+                headers={"content-type": "application/x-www-form-urlencoded"})
+            still = holding()
+            waiting = self._queue()
+        self.assertTrue(still, "fixture: the holder let go early")
+        self.assertEqual((queued["disposition"], queued["emergency_redirect"],
+                          queued.get("appeal_id")), ("queued", False, None))
+        self.assertEqual(mine.status_code, 200, mine.text)
+        self.assertIn(receipt_door._drafted(receipt_door.CONTEST_QUEUED),
+                      mine.text, "her page was silent about the contest it "
+                      "kept")
+        self.assertIn(html.escape(receipt_door.CONTEST_LABEL), mine.text,
+                      "her answer was not her status page")
+        for absent in (receipt_door.DEFLECTION_HEADING,
+                       *receipt_door.DEFLECTION_SAYS,
+                       receipt_door.CONTEST_RECEIVED):
+            self.assertNotIn(html.escape(absent), mine.text,
+                             "her calm contest was answered as an emergency, "
+                             "or as received")
+        self.assertEqual(waiting,
+                         [(report["report_id"], calm, "normal", None)] * 2,
+                         "her calm contest was not kept, whole")
+        self.assertEqual(self._appeals(report["report_id"]), [])
+        self.assertEqual(self._quarantined(), 0)
+
+        tick = intake_worker.drain_tick(app, tenant_id=db_util.TENANT)
+        self.assertEqual(tick["drained"], 2, tick)
+        [one] = self._appeals(report["report_id"])
+        self.assertEqual(self._queue(), [])
+        self.assertEqual(self._done(), [("normal",
+                                         {"source_channel": "member_web"})] * 2)
+        again = self._contest(report["receipt"], calm)
+        self.assertEqual((again["disposition"], again["appeal_id"]),
+                         ("appealed", one))
+        self.assertEqual(self._appeals(report["report_id"]), [one])
+        shown = self.client.get(f"/r/{report['receipt']}")
+        self.assertEqual(shown.status_code, 200, shown.text)
+        # her one contest leads her page now, held by a named human, and
+        # nothing of it waits in line
+        self.assertIn(receipt_door._drafted(appeal.HELD), shown.text)
+        self.assertNotIn(html.escape(receipt_door.CONTEST_QUEUED), shown.text)
+
     # ── W-7: the bound never leaks ───────────────────────────────────────
     def test_W7_the_bound_never_outlives_the_appeals_decision(self):
         """W-7. On one connection whose session sets its own lock timeout,

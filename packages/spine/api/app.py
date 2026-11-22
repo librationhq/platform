@@ -672,6 +672,9 @@ async def report_contest(receipt: str, request: Request) -> HTMLResponse:
     `redirect.deflection_sealed`, the card to `contact_attempted`, then pass
     1). When it is queued, the page says it waits in line and nothing is
     sealed. "Redirect is a state, not an exit" (ARCHITECTURE.md:258).
+    (2026-11-22, #690 round two: calm words are answered with her status
+    page, and when that contest was queued, not opened, the page leads with
+    the receipt door's own sentence for a contest waiting in line.)
     A database fault on the seal's own connection still answers the
     deflection page: the appeal stays filed, nothing is sealed, and the
     card stays `engaged`, unsealed. That is the state of a member page
@@ -741,7 +744,10 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
                     "receipt door: the seal failed (%s) on card %s",
                     type(exc).__name__, st.card_id)
         return HTMLResponse(page, headers=dict(_PAGE_HEADERS))
-    return HTMLResponse(receipt_door.render(st),
+    # #690 round two (D3): a calm contest kept in the queue (a row its
+    # appeal must lock was held past the bound) is said to wait in line
+    return HTMLResponse(receipt_door.render(
+        st, queued=out is not None and out["disposition"] == "queued"),
                         status_code=200 if body is not None else 422,
                         headers=dict(_PAGE_HEADERS))
 
