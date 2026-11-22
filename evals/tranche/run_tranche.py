@@ -496,6 +496,19 @@ def _retained_u7(conn, tenant, card_id, report_id):
     return None
 
 
+def _mark_unmeasured_resumed_sources(results, source_cases):
+    for row in results:
+        if row["id"] not in source_cases:
+            continue
+        observation = row.get("u7_source_observation")
+        if isinstance(observation, dict) and observation.get("status") in ("correct", "wrong", "unavailable"):
+            continue
+        row["u7_source_observation"] = {"status": "unavailable",
+                                        "reason": "no retained header comparison on resume"}
+        if row.get("passed") or all(d.startswith("u7.source_and_timestamp:") for d in row.get("disagreements", [])):
+            row["passed"] = None
+
+
 def main() -> int:
     out_path = os.environ["TRANCHE_OUT"]
     files = os.environ["TRANCHE_FILES"].split(",")
@@ -527,11 +540,7 @@ def main() -> int:
             print(f"resume: OUT unreadable ({e!r}) — starting fresh", flush=True)
 
     source_cases = {case["id"] for case in cases if u7_source.DECLARATION in case}
-    for row in results:
-        if row["id"] in source_cases and not isinstance(row.get("u7_source_observation"), dict):
-            row["u7_source_observation"] = {"status": "unavailable", "reason": "no retained header comparison on resume"}
-            if row.get("passed") or all(d.startswith("u7.source_and_timestamp:") for d in row.get("disagreements", [])):
-                row["passed"] = None
+    _mark_unmeasured_resumed_sources(results, source_cases)
 
     for i, case in enumerate(cases):
         if case["id"] in done_ids:
