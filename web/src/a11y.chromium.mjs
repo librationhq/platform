@@ -91,32 +91,81 @@ export async function browserDocument() {
   return stdout
 }
 
+export function chromiumPlatformArguments(platform = process.platform) {
+  // The installed macOS headless shell runs inside the agent's OS sandbox.
+  // Use Chrome's normal process model and browser sandbox on Linux.
+  return platform === 'darwin' ? ['--single-process', '--no-zygote', '--no-sandbox'] : []
+}
+
+function startupClass(stderr) {
+  if (/No usable sandbox|Failed to move to new namespace|SUID sandbox helper binary/i.test(stderr)) {
+    return 'sandbox unavailable'
+  }
+  if (/Remote debugging pipe file descriptors are not open/i.test(stderr)) {
+    return 'DevTools pipe unavailable'
+  }
+  if (/error while loading shared libraries|Library not loaded:/i.test(stderr)) {
+    return 'browser library unavailable'
+  }
+  return 'unclassified startup failure'
+}
+
 // The headless shell does not apply --force-dark-mode to the media query.
 // Its private CDP pipe also sets the exact CSS viewport without an iframe.
 function chromiumPipe(child) {
   const pending = new Map()
   let input = ''
+  let stderr = ''
   let sequence = 0
+  let lastMethod = 'launch'
+  let answered = false
+  let pipeClosed = false
+  let failure
   function stop(error) {
+    failure ??= error
     for (const { reject, timer } of pending.values()) {
       clearTimeout(timer)
-      reject(error)
+      reject(failure)
     }
     pending.clear()
   }
-  child.on('error', stop)
-  child.stdio[3].on('error', stop)
-  child.stdio[4].on('error', stop)
-  child.stdio[4].on('close', () => stop(new Error('Chromium closed the audit pipe.')))
+  child.stderr.setEncoding('utf8').on('data', chunk => {
+    stderr = (stderr + chunk).slice(-8192)
+  })
+  child.once('error', error => {
+    const code = ['ENOENT', 'EACCES', 'EPERM', 'ENOEXEC'].includes(error.code) ? error.code : 'unknown error'
+    stop(new Error(`Chromium could not launch (${code}).`))
+  })
+  // A pipe may close before Node delivers the child's stderr and status.
+  // Report the result on child close, after its stdio streams have drained.
+  const notePipeClosure = () => { pipeClosed = true }
+  child.stdio[3].on('error', notePipeClosure)
+  child.stdio[4].on('error', notePipeClosure)
+  child.stdio[4].once('close', notePipeClosure)
+  child.once('close', (code, signal) => {
+    const status = signal ? `signal ${signal}` : `exit ${code}`
+    const phase = answered ? 'audit' : 'startup'
+    const category = answered ? 'DevTools connection closed' : startupClass(stderr)
+    stop(new Error(`Chromium ${phase} failed at ${lastMethod} (${status}): ${category}.`))
+  })
   child.stdio[4].setEncoding('utf8')
   child.stdio[4].on('data', (chunk) => {
+    if (failure) return
     input += chunk
     let end
     while ((end = input.indexOf('\0')) !== -1) {
-      const { id, error, result } = JSON.parse(input.slice(0, end))
+      let message
+      try {
+        message = JSON.parse(input.slice(0, end))
+      } catch {
+        stop(new Error('Chromium returned an unreadable DevTools message.'))
+        return
+      }
       input = input.slice(end + 1)
+      const { id, error, result } = message
       const call = pending.get(id)
       if (!call) continue
+      answered = true
       pending.delete(id)
       clearTimeout(call.timer)
       if (error) call.reject(new Error(error.message))
@@ -124,10 +173,17 @@ function chromiumPipe(child) {
     }
   })
   return (method, params, sessionId) => new Promise((resolve, reject) => {
+    if (failure) {
+      reject(failure)
+      return
+    }
+    lastMethod = method
     const id = ++sequence
     const timer = setTimeout(() => {
       pending.delete(id)
-      reject(new Error(`Chromium did not answer ${method}.`))
+      const category = pipeClosed ? ' (DevTools pipe closed before the process exited)'
+        : answered ? '' : ` (${startupClass(stderr)})`
+      reject(new Error(`Chromium did not answer ${method}${category}.`))
     }, 8000)
     pending.set(id, { resolve, reject, timer })
     child.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0')
@@ -139,14 +195,14 @@ async function withChromium(command, audit) {
   let child
   try {
     child = spawn(command, [
-      '--headless', '--single-process', '--no-zygote', '--no-sandbox', '--disable-gpu',
+      '--headless', ...chromiumPlatformArguments(), '--disable-gpu',
       '--remote-debugging-pipe', '--no-first-run', '--disable-background-networking',
       '--disable-component-update', '--disable-sync', '--disable-background-timer-throttling',
       '--host-resolver-rules=MAP * ~NOTFOUND',
       `--user-data-dir=${join(directory, 'profile')}`, 'about:blank',
     ], {
       env: { PATH: process.env.PATH, HOME: directory, TMPDIR: directory, MAC_CHROMIUM_TMPDIR: directory },
-      stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'],
+      stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'],
     })
     const send = chromiumPipe(child)
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' })
@@ -156,7 +212,7 @@ async function withChromium(command, audit) {
     await session('Network.setBlockedURLs', { urls: ['http://*', 'https://*', 'ws://*', 'wss://*'] })
     return await audit(directory, session)
   } finally {
-    if (child && child.exitCode === null && child.signalCode === null) {
+    if (child?.pid && child.exitCode === null && child.signalCode === null) {
       const exited = new Promise(resolve => child.once('exit', resolve))
       child.kill()
       await Promise.race([exited, delay(1000)])
