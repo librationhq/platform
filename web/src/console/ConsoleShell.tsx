@@ -288,6 +288,93 @@ function since(iso: string | null): string {
   return `${Math.floor(hours / 24)}d ago`
 }
 
+// THE STOPPED-BEAT ALARM (0143), as `posture.py::BeatAlarm` serves it from
+// the gated `/api/console/beat-alarm`: facts the observer and the page lane
+// wrote. The rail decides no staleness and computes no threshold: the
+// observer decided the stop when it wrote the page. It reads once at mount, as
+// `Last beat` does, so a console left open shows a new alarm on its next load.
+type BeatAlarm = {
+  page_id: string | null
+  raised_at: string | null
+  delivery: string | null
+  seat_ref: string | null
+  acknowledged_by: string | null
+  acknowledged_at: string | null
+  observer_looked_at: string | null
+}
+
+// DRAFT (A6): operator words, unseated, listed for seating.
+const ALARM_DELIVERY: Record<string, (seat: string | null) => string> = {
+  handed_to_wire: (seat) => `handed to the wire for seat ${seat}`,
+  refused: (seat) => `the wire refused it for seat ${seat}`,
+  unknown: (seat) => `delivery to seat ${seat} is unknown`,
+  in_flight: (seat) => `being sent to seat ${seat}`,
+  held_by_send_freeze: () => 'held by the send freeze',
+  no_seat_set: () => 'not sent: no on-call seat is set',
+  not_yet_delivered: () => 'not sent yet: no delivery pass has reached it, or no seam is set',
+}
+
+/** DRAFT (A6) operator sentence for the alarm page, built only from its row
+ *  and its newest attempt. */
+function alarmSentence(a: BeatAlarm): string {
+  const said = a.delivery && ALARM_DELIVERY[a.delivery]
+  const delivery = said ? said(a.seat_ref) : 'delivery not read'
+  const ack = a.acknowledged_by
+    ? `acknowledged by ${a.acknowledged_by}`
+    : 'not yet acknowledged'
+  return `Stopped-beat page raised ${since(a.raised_at)}; ${delivery}; ${ack}.`
+}
+
+/** A read that failed, was refused or answered a falsy body says so in the
+ *  `Sends` row's own form (DON'T 6): "no alarm row" must only ever mean the
+ *  read answered and no page exists. A failed seat read shows the same
+ *  admission without requesting campus facts. */
+function BeatAlarmRows({ seatUnavailable = false }: { seatUnavailable?: boolean }) {
+  const [alarm, setAlarm] = useState<BeatAlarm | null>(null)
+  const [unread, setUnread] = useState(false)
+  useEffect(() => {
+    if (seatUnavailable) return
+    let live = true
+    fetch('/api/console/beat-alarm')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText))))
+      .then((a) => {
+        if (!live) return
+        if (a) setAlarm(a as BeatAlarm)
+        else setUnread(true)
+      })
+      .catch(() => { if (live) setUnread(true) })
+    return () => { live = false }
+  }, [seatUnavailable])
+  if (seatUnavailable || unread) {
+    return (
+      <div className="kv">
+        {/* DRAFT (A6): the key word. */}
+        <span className="k">Beat alarm</span>
+        <span className="v warn">could not read</span>
+      </div>
+    )
+  }
+  if (!alarm) return null
+  return (
+    <>
+      {typeof alarm.page_id === 'string' && (
+        <div className="kv">
+          {/* DRAFT (A6): the key word. */}
+          <span className="k">Beat alarm</span>
+          <span className="v" title={alarm.acknowledged_at || alarm.raised_at || undefined}>{alarmSentence(alarm)}</span>
+        </div>
+      )}
+      {typeof alarm.observer_looked_at === 'string' && since(alarm.observer_looked_at) && (
+        <div className="kv">
+          {/* DRAFT (A6): the key word. */}
+          <span className="k">Observer looked</span>
+          <span className="v mono">{since(alarm.observer_looked_at)}</span>
+        </div>
+      )}
+    </>
+  )
+}
+
 /** THE HOLD THAT THROWS THE GRAVEST SWITCH (§5.8's motion, L504-507).
  *
  *  **3000ms, NOT THE 900ms SIGN-HOLD, AND THE DIFFERENCE IS THE DRAWING'S.**
@@ -518,7 +605,9 @@ function FreezeSwitch(
   )
 }
 
-function ThisSeat({ seat }: { seat: WhoAmI | null }) {
+function ThisSeat(
+  { seat, alarm }: { seat: WhoAmI | null; alarm: ReactNode },
+) {
   const [posture, setPosture] = useState<SendPosture | null>(null)
   const [unread, setUnread] = useState(false)
 
@@ -598,6 +687,7 @@ function ThisSeat({ seat }: { seat: WhoAmI | null }) {
             <span className="v warn">could not read</span>
           </div>
         )}
+        {unread && alarm}
 
         {posture && (
           <>
@@ -676,6 +766,7 @@ function ThisSeat({ seat }: { seat: WhoAmI | null }) {
                   )
                 : <span className="v">no heartbeat recorded</span>}
             </div>
+            {alarm}
             {/* THE ACT ON THE ROW ABOVE (R2, §5.8). It stands under the
                 readouts, because the `Sends` row is where §5.8 says the
                 switch is reached from — and the strip it flips is in the
@@ -726,6 +817,11 @@ function askedCard(): string | null {
 export function ConsoleShell() {
   const card = askedCard()
   const { seat, refresh } = useSeat()
+  const alarm = seat.at === 'error'
+    ? <BeatAlarmRows seatUnavailable />
+    : seat.at === 'in'
+      ? <SessionRead session={seat}><BeatAlarmRows /></SessionRead>
+      : null
   return (
     <main className="console">
       {/* STRIP 1 · THE NON-PRODUCTION MARKER — L274, verbatim.
@@ -949,7 +1045,10 @@ export function ConsoleShell() {
               the human the server records comes from the signed cookie, never
               from this prop. The READ above it stands regardless: the
               acting-plane guard gates acts, never reads. */}
-          <ThisSeat seat={seat.at === 'in' ? seat.who : null} />
+          <ThisSeat
+            seat={seat.at === 'in' ? seat.who : null}
+            alarm={alarm}
+          />
         </div>
       </div>
     </main>

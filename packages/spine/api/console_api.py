@@ -185,11 +185,12 @@ WITH them because the triage path's own success can end in `routing_exception`
 a card into a state with no door would have rebuilt the dead end one state
 further down.
 
-(The gated READS are ~~six~~ ~~SEVEN~~ EIGHT — `/health`, `/escalations`,
+(The gated READS are ~~six~~ ~~SEVEN~~ ~~EIGHT~~ NINE — `/health`, `/escalations`,
 `/quarantine`, `/cards/{id}/export`, `/cards/{id}/ledger` since the
 reporter-shield ruling of 2026-08-27, `/stale`, born gated with its acting
 sibling, `/dispatch` since 2026-08-29, born gated with its three acts, and
-`/cards/{id}/holds` since 2026-08-30, born gated with its two;
+`/cards/{id}/holds` since 2026-08-30, born gated with its two, and
+`/beat-alarm` since 0143, born gated (it names a seat and who answered);
 `console/escalation_read.py` records them beside those that stay open under
 the declared T0 posture. `/holds` carries NO person-data at all — ids, slot
 indices, machine state words and timestamps — so its gate is the
@@ -232,7 +233,8 @@ from packages.spine.console.disposition_read import (
 from packages.spine.console.ledger import (
     AsRecordedLedger, CardLedger, read_ledger, read_ledger_as_recorded)
 from packages.spine.console.notice_read import CardNotices, read_notices
-from packages.spine.console.posture import SendPosture, read_send_posture
+from packages.spine.console.posture import (
+    BeatAlarm, SendPosture, read_beat_alarm, read_send_posture)
 from packages.spine.console.quarantine_read import (
     OpenQuarantine, read_quarantine)
 from packages.spine.intake.damper import readmit_quarantined
@@ -640,6 +642,20 @@ def console_health(
                          provider_breaker_open=breaker,
                          spend_ceiling_reached=over,
                          spend_this_month_usd=spent, mind=mind)
+
+
+@router.get("/beat-alarm", response_model=BeatAlarm)
+def console_beat_alarm(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> BeatAlarm:
+    """The rail's stopped-beat alarm (0143): the standing `stopped_beat` page,
+    how far its delivery got, who answered it, and when the beat observer
+    last looked. Facts the observer and the page lane wrote; this route
+    decides no staleness. Gated, because it names a seat and the human who
+    acknowledged."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        return read_beat_alarm(conn, tenant_id=tenant_id)
 
 
 @router.get("/escalations", response_model=OpenEscalations)

@@ -621,6 +621,56 @@ def probe_0137_operator_roles():
           "campus by the enclosure (ruling 140), which admits an approver there.")
 
 
+def probe_stopped_beat_pages():
+    """0143's re-witness: `pages_subject_kind_check`, restated whole from
+    0142, admits exactly the two new subjects (`stopped_beat`,
+    `observer_silent`) beside the five incumbents and still refuses a kind
+    outside the list; and the observer's mark columns exist on
+    spine.tenants, NULL until an observer looks. Positives run as the app
+    role in a transaction rolled back. An `emergency_handoff` row is not one
+    of them: its trigger refuses a row with no episode before this CHECK is
+    reached, so the constraint's own definition is read for the whole list
+    and `probe_0127_governed_handoff` drives that kind's real row. The
+    complete-row positives (a real observer writing and delivering the page;
+    a worker beat paging a silent observer) are `test_stopped_beat_alarm`,
+    run in the suite.
+    """
+    def page(kind, subject):
+        return ("INSERT INTO spine.pages (tenant_id, subject_kind, subject_id, "
+                "card_id, contact_ref, channel, ack_deadline) VALUES "
+                f"('{TENANT}', '{kind}', '{subject}', NULL, "
+                "'fictional-harness-oncall', 'seam', now());")
+    psql(page("stopped_beats", "00000000-0000-4000-8000-00000000b135"),
+         expect_fail=True, named="pages_subject_kind_check", user="postgres")
+    for kind in ("stopped_beat", "observer_silent", "escalation_task",
+                 "fold_quarantine", "restore_reach_high_need"):
+        got = psql("BEGIN; SET LOCAL ROLE spine_app; "
+                   + page(kind, "00000000-0000-4000-8000-00000000b136")
+                   + " SELECT count(*) FROM spine.pages WHERE tenant_id = "
+                   f"'{TENANT}' AND subject_kind = '{kind}' AND subject_id = "
+                   "'00000000-0000-4000-8000-00000000b136'; ROLLBACK;",
+                   tenant=TENANT)
+        assert got == "1", f"0143: subject kind {kind!r} not admitted ({got!r})"
+    check = psql("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE "
+                 "conrelid = 'spine.pages'::regclass AND conname = 'pages_subject_kind_check';")
+    kinds = ("appeal_unanswered", "emergency_handoff", "escalation_task", "fold_quarantine",
+             "observer_silent", "restore_reach_high_need", "stopped_beat")
+    assert (check.count("::text") == len(kinds) and
+            all(f"'{k}'::text" in check for k in kinds)), f"0143: the list moved ({check!r})"
+    cols = psql("SELECT string_agg(column_name || ':' || data_type, ',' "
+                "ORDER BY column_name) FROM information_schema.columns "
+                "WHERE table_schema = 'spine' AND table_name = 'tenants' "
+                "AND column_name LIKE 'observer%';")
+    assert cols == ("observer_look_again_by:timestamp with time zone,"
+                    "observer_looked_at:timestamp with time zone,"
+                    "observer_run_id:uuid"), f"0143: mark columns {cols!r}"
+    print("• 0143: pages_subject_kind_check admits stopped_beat and "
+          "observer_silent beside the five incumbents and refuses a kind "
+          "outside the list; the observer's mark columns exist on "
+          "spine.tenants; the complete-row positives are "
+          "test_stopped_beat_alarm.")
+
+
 def probe_0138_role_zone_name():
     """Forward zone correction: actual INSERTs, not a private regex oracle.
 
@@ -3125,6 +3175,7 @@ def main() -> int:
         probe_0135_ri_rechecks()
         probe_0137_operator_roles()
         probe_0138_role_zone_name()
+        probe_stopped_beat_pages()
 
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0
