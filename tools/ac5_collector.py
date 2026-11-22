@@ -26,7 +26,7 @@ from packages.spine.understand.contracts import Abstained
 from packages.spine.understand.pipeline import BREAKER, ProviderHealth, run_pipeline
 from packages.spine.understand.prompts import graph_release_in_force, prompts_for
 from packages.spine.understand.provider import _anthropic_refused
-from tools.ac5_qualification import (CircuitEvidence, Fixture, Observation, Priority, ProviderActivity, Run,
+from tools.ac5_qualification import (CircuitEvidence, Fixture, Observation, PollPage, Priority, ProviderActivity, Run,
                                      fixtures, provider_condition)
 
 QUEUE = "/api/console/queue"
@@ -162,6 +162,27 @@ def _unavailable_evidence(receipts):
     return nullcontext(dict)
 
 
+@dataclass
+class SourceReader:
+    steps: Callable
+    disposition: Callable
+
+    def __call__(self):
+        return self.steps()
+
+
+@contextmanager
+def _with_disposition(window, receipt, states, receipts):
+    """Read this receipt's independent card base on each side of the same GET."""
+    with window(receipts) as read:
+        def snapshot():
+            steps = read()
+            lookup = getattr(read, "disposition", None)
+            states.append(lookup(receipt) if lookup is not None else None)
+            return steps
+        yield snapshot
+
+
 def _sample_page(client, receipts, evidence_window):
     # Timestamp the HTTP response before the second source read. The two
     # separate snapshots bound the queue read even if it used another clock.
@@ -171,26 +192,27 @@ def _sample_page(client, receipts, evidence_window):
         at = time.monotonic_ns()
         after = read()
     rows = response.json()["rows"] if response.is_success else []
-    page = tuple((row["report_id"], row["intake_rank"]) for row in rows)
+    page = tuple((row["report_id"], row["intake_rank"]) for row in rows) if response.is_success else None
     target = receipts[-1].report_id
     captured = {item.report_id for item in receipts}
     # Both reads name the same immutable record in the usual case. Store its
     # identifier once. A changed witness keeps both sides of its time window.
     prior = {}
-    for report_id, _ in page:
+    for report_id, _ in page or ():
         if report_id != target and report_id in captured:
             left, right = before.get(report_id), after.get(report_id)
             prior[report_id] = left if left == right else [left, right]
     return at, rows, page, (before.get(target), after.get(target)), prior
 
 
-def _operator_landing(client, receipt, deadline, poll_seconds, evidence_window, receipts):
+def _operator_landing(client, receipt, deadline, poll_seconds, evidence_window, receipts, polls):
     while True:
         at, rows, page, evidence, prior = _sample_page(client, receipts, evidence_window)
         for row in rows:
             if (row["card_id"] == receipt.card_id and row["report_id"] == receipt.report_id
                     and row["base"] in _RATIFY_BASES):
                 return at, row, page, evidence, prior
+        polls.append(PollPage(at, page, evidence, prior))
         if time.monotonic() >= deadline:
             return None, {}, (), None, {}
         time.sleep(poll_seconds)
@@ -246,8 +268,9 @@ def collect_run(
                 receipt = Receipt(data["card_id"], data["report_id"])
                 receipts.append(receipt)
                 pipeline = worker.submit(_exercise, drive, receipt, fault, health)
+                polls = []
                 visible, row, landing, bracket, prior = _operator_landing(
-                    client, receipt, deadline, poll_seconds, evidence_window, receipts,
+                    client, receipt, deadline, poll_seconds, evidence_window, receipts, polls,
                 )
                 order = tuple(report_id for report_id, rank in landing)
                 activity = causes = circuit = native = http = None
@@ -264,10 +287,12 @@ def collect_run(
                 lane = LANES.get(row.get("intake_priority"), "unobserved")
                 with evidence_window([receipt]) as read:
                     final = read().get(receipt.report_id)
-                after_pass = after_evidence = after_prior = None
+                after_pass = after_evidence = after_prior = after_at = None
+                dispositions = []
                 if row and fixture.rank_before_floor != fixture.effective_rank:
                     # The independent late sample never moves the first landing time.
-                    _, _, after_pass, after_evidence, after_prior = _sample_page(client, receipts, evidence_window)
+                    window = partial(_with_disposition, evidence_window, receipt, dispositions)
+                    after_at, _, after_pass, after_evidence, after_prior = _sample_page(client, receipts, window)
                 observations.append(Observation(
                     fixture.key, receipt.report_id, row.get("report_id"),
                     arrival, visible, fixture.text, row.get("content_text"),
@@ -276,6 +301,8 @@ def collect_run(
                     tuple(rank for report_id, rank in landing) if visible is not None else None,
                     bracket, after_pass, after_evidence, final, time.monotonic_ns(), prior, after_prior,
                     provider_activity=activity, pipeline_causes=causes, circuit=circuit, native_refusals=native,
+                    polling_pages=tuple(polls), after_ns=after_at, intake_card_id=receipt.card_id,
+                    after_dispositions=tuple(dispositions),
                 ))
                 if lane == "ordinary":
                     ordinary_ids.add(receipt.report_id)
@@ -366,7 +393,16 @@ def collect_database_run(
                 observed.update((key, (kind, event)) for key, kind, event in cur.fetchall())
                 return observed
 
-            yield read
+            def disposition(receipt):
+                # A card can reopen. Its PostgreSQL row version distinguishes
+                # two observations of the same named base across a revision.
+                cur.execute("SELECT r.report_id::text, c.card_id::text, c.base, c.xmin::text FROM spine.reports r "
+                            "JOIN spine.cards c ON (c.tenant_id, c.card_id) = (r.tenant_id, r.card_id) "
+                            "WHERE r.tenant_id = %s AND r.report_id = %s AND c.card_id = %s",
+                            (tenant_id, receipt.report_id, receipt.card_id))
+                return cur.fetchone()
+
+            yield SourceReader(read, disposition)
 
     with TestClient(app, raise_server_exceptions=False) as client:
         return collect_run(client, run_id, drive, roster=roster, pace_seconds=pace_seconds,

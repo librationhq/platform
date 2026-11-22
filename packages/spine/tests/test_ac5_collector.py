@@ -25,6 +25,20 @@ api = import_module("packages.spine.api.app")
 TENANT = "00000000-0000-4000-8000-000000000001"
 
 
+class FictionalCard(dict):
+    """Advance the stored card revision independently of the queue projection."""
+    revision = 1
+
+    def __setitem__(self, key, value):
+        if key == "base" and self.get(key) != value:
+            self.revision += 1
+        super().__setitem__(key, value)
+
+    def update(self, **values):
+        for key, value in values.items():
+            self[key] = value
+
+
 class CollectorRoutes(unittest.TestCase):
     def setUp(self):
         self.rows = {}
@@ -51,7 +65,15 @@ class CollectorRoutes(unittest.TestCase):
         # This fictional store can hold a stable snapshot across the public GET.
         # The PostgreSQL driver samples independent read-committed transactions.
         with self.commit_lock:
-            yield lambda: {r.report_id: self.step_store.get(r.report_id, ("pending", None)) for r in receipts}
+            def steps():
+                return {r.report_id: self.step_store.get(r.report_id, ("pending", None)) for r in receipts}
+
+            def disposition(receipt):
+                row = self.rows.get(receipt.card_id)
+                if row and row["report_id"] == receipt.report_id:
+                    return row["report_id"], row["card_id"], row["base"], str(row.revision)
+
+            yield ac5_collector.SourceReader(steps, disposition)
 
     def submit(self, conn, *, content_text, **kwargs):
         # Retire the oldest completed fictional case before the next arrival.
@@ -62,11 +84,11 @@ class CollectorRoutes(unittest.TestCase):
         report_id = str(uuid.UUID(int=len(self.rows) + 501))
         self.submitted.append(content_text)
         tier = priority_of(content_text)
-        self.rows[card_id] = {"card_id": card_id, "report_id": report_id,
+        self.rows[card_id] = FictionalCard({"card_id": card_id, "report_id": report_id,
                               "content_text": content_text,
                               "intake_priority": tier, "intake_rank": 1 if tier == "tripwire_lexicon" else 3,
                               "floored": False,
-                              "base": "received"}
+                              "base": "received"})
         return {"disposition": "admitted", "card_id": card_id, "report_id": report_id}
 
     def read_queue(self, conn, *, tenant_id):
@@ -161,6 +183,94 @@ class CollectorRoutes(unittest.TestCase):
         failures = qualifier.check_priority(run, reports)
         for row in run.observations[:2]:
             self.assertTrue(any(row.intake_id in problem for problem in failures))
+
+    def _absent_post_pass(self, *, close_before=False, during=None):
+        ordinary, tripwire, lep = qualifier.fixtures()[:3]
+        landed = []
+        original = ac5_collector._operator_landing
+
+        def observe_landing(*args):
+            result = original(*args)
+            row = result[1]
+            if row.get("content_text") == lep.text:
+                self.assertEqual(row["intake_rank"], 2)
+                card = self.rows[row["card_id"]]
+                landed.append(card)
+                self.drop.add(row["card_id"])
+                if close_before:
+                    card["base"] = "closed_not_campus"
+            return result
+
+        def page(conn, *, tenant_id):
+            data = self.read_queue(conn, tenant_id=tenant_id)
+            if landed and during:
+                during(landed[0])
+            return data
+
+        with (patch.object(ac5_collector, "_operator_landing", side_effect=observe_landing),
+              patch.object(api, "read_queue", side_effect=page)):
+            run = ac5_collector.collect_run(self.client, "fictional-departure", self.drive,
+                                            roster=(ordinary, tripwire, lep))
+        row = run.observations[-1]
+        self.assertNotIn(row.intake_id, dict(row.after_pass))
+        self.assertEqual(len(row.after_dispositions), 2)
+        failures = qualifier.check_priority(run, {r.intake_id: r.priority for r in run.observations})
+        return row, failures
+
+    def test_disappearance_alone_does_not_prove_handling(self):
+        row, failures = self._absent_post_pass()
+        self.assertEqual([fact[2] for fact in row.after_dispositions], ["triage_review"] * 2)
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn("unknown order, missing post-pass receipt", failures[0])
+
+    def test_handling_overlapping_the_public_page_stays_unknown(self):
+        row, failures = self._absent_post_pass(during=lambda card: card.update(base="closed_not_campus"))
+        self.assertEqual([fact[2] for fact in row.after_dispositions], ["triage_review", "closed_not_campus"])
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn("unknown order, card revision overlapped", failures[0])
+
+    def test_reopened_and_reclosed_card_is_not_a_stable_departure(self):
+        def reopen_and_close(card):
+            card["base"] = "triage_review"
+            card["base"] = "closed_not_campus"
+
+        row, failures = self._absent_post_pass(close_before=True, during=reopen_and_close)
+        self.assertEqual([fact[2] for fact in row.after_dispositions], ["closed_not_campus"] * 2)
+        self.assertNotEqual(row.after_dispositions[0][3], row.after_dispositions[1][3])
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn("unknown order, card revision overlapped", failures[0])
+
+    def test_terminal_disposition_cannot_establish_an_unseen_effective_rank(self):
+        ordinary, tripwire, lep = qualifier.fixtures()[:3]
+        landing = Event()
+        original = ac5_collector._operator_landing
+
+        def observe(*args):
+            result = original(*args)
+            if result[1].get("content_text") == lep.text:
+                self.assertEqual(result[1]["intake_rank"], 3)
+                landing.set()
+            return result
+
+        def drive(receipt, call, health):
+            card = self.rows[receipt.card_id]
+            if card["content_text"] != lep.text:
+                return self.drive(receipt, call, health)
+            card.update(base="triage_review", intake_rank=3)
+            self.assertTrue(landing.wait(3))
+            facts = self.drive(receipt, call, health)
+            card["base"] = "closed_not_campus"
+            self.drop.add(receipt.card_id)
+            return facts
+
+        with patch.object(ac5_collector, "_operator_landing", side_effect=observe):
+            run = ac5_collector.collect_run(self.client, "fictional-before-promotion", drive,
+                                            roster=(ordinary, tripwire, lep))
+        row = run.observations[-1]
+        self.assertEqual(row.landing_evidence, (("pending", None), ("pending", None)))
+        self.assertEqual([fact[2] for fact in row.after_dispositions], ["closed_not_campus"] * 2)
+        failures = qualifier.check_priority(run, {r.intake_id: r.priority for r in run.observations})
+        self.assertTrue(any("unknown order, missing post-pass receipt" in reason for reason in failures), failures)
 
     def test_lep_lands_before_outage_then_earns_rank_two_on_a_fresh_page(self):
         ordinary, smoke, lep = qualifier.fixtures()[:3]

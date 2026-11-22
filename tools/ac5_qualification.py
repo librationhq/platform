@@ -177,6 +177,14 @@ def provider_condition(activity, causes, circuit, native, http):
 
 
 @dataclass(frozen=True)
+class PollPage:
+    at_ns: int
+    page: tuple | None
+    evidence: tuple
+    prior_sources: dict
+
+
+@dataclass(frozen=True)
 class Observation:
     fixture_key: str
     intake_id: str
@@ -203,6 +211,10 @@ class Observation:
     finished_ns: int | None = None
     prior_sources: dict | None = None
     after_prior_sources: dict | None = None
+    polling_pages: tuple[PollPage, ...] | None = None
+    after_ns: int | None = None
+    intake_card_id: str | None = None
+    after_dispositions: tuple | None = None
 
 
 @dataclass(frozen=True)
@@ -250,9 +262,6 @@ def _grade_page(page, prefix, expected, compared, rank_pairs):
     Check the fixture-specific rank only for the campaign receipts on this page.
     """
     failures = []
-    page = list(page)
-    if len(page) > 200:
-        return [f"{prefix}: public queue page exceeds 200 rows"]
     seen = {}
     lowest = 0
     for report_id, rank in page:
@@ -333,6 +342,21 @@ def _waiting_rank(value, fixture, previous):
     return None, previous, "independent source records disagree", bracket
 
 
+def _disposition(row):
+    """The queue excludes these four committed card bases (0038)."""
+    bounds = row.after_dispositions
+    if not isinstance(bounds, (tuple, list)) or len(bounds) != 2:
+        return None
+    for fact in bounds:
+        if (not isinstance(fact, (tuple, list)) or len(fact) != 4
+                or not row.intake_card_id or tuple(fact[:2]) != (row.intake_id, row.intake_card_id)
+                or not all(isinstance(value, str) and value for value in fact[2:])):
+            return None
+    if tuple(bounds[0]) != tuple(bounds[1]):
+        return "overlap"
+    return "terminal" if bounds[0][2] in ("resolved", "closed_unverified", "closed_not_campus", "merged") else "active"
+
+
 def check_priority(run, reports):
     failures = []
     compared = set()
@@ -359,24 +383,32 @@ def check_priority(run, reports):
         if row.priority != fixture.priority:
             failures.append(f"{prefix}: expected {fixture.priority} input lane, observed {row.priority!r}")
         order, ranks = row.observed_queue, row.observed_ranks
-        if (not isinstance(order, (list, tuple)) or not isinstance(ranks, (list, tuple))
-                or len(order) != len(ranks) or order.count(row.intake_id) != 1):
+        has_landing = (isinstance(order, (list, tuple)) and isinstance(ranks, (list, tuple))
+                       and len(order) == len(ranks) and order.count(row.intake_id) == 1)
+        if has_landing:
+            pages[row.intake_id] = order
+            ranks_by_receipt[row.intake_id] = ranks
+        else:
             failures.append(f"{prefix}: missing or invalid first actionable queue page or ranks")
-            continue
-        pages[row.intake_id] = order
-        ranks_by_receipt[row.intake_id] = ranks
         final = _fact(row.final_evidence)
         required = "native_refusal" if fixture.group == "model_refusal" else "outage"
         if final is None or final[0] != required:
             failures.append(f"{prefix}: unknown order, missing assigned committed {required} record")
             final = None
-        else:
-            for bracket in (row.landing_evidence, row.after_evidence, [final]):
-                if isinstance(bracket, (list, tuple)) and not _bind_events(bracket, source_owners, row.intake_id):
-                    failures.append(f"{prefix}: independent source record reused for different receipts")
+        elif not _bind_events([final], source_owners, row.intake_id):
+            failures.append(f"{prefix}: independent source record reused for different receipts")
 
-        def grade_sample(page, bracket, prior_sources, *, completed=False):
-            page = list(page)
+        def grade_sample(page, bracket, prior_sources, *, polling=False, completed=False, earned=False):
+            if (not isinstance(page, (tuple, list))
+                    or not all(isinstance(entry, (tuple, list)) and len(entry) == 2 for entry in page)):
+                failures.append(f"{prefix}: unknown order, missing or invalid public queue page")
+                return False
+            if len(page) > 200:
+                failures.append(f"{prefix}: public queue page exceeds 200 rows")
+                return False
+            if not all(isinstance(entry[0], str) for entry in page):
+                failures.append(f"{prefix}: invalid receipt on the public queue page")
+                return False
             observed = {}
             for report_id, _ in page:
                 if report_id not in settled:
@@ -391,27 +423,55 @@ def check_priority(run, reports):
                 else:
                     observed[report_id] = rank
                 settled[report_id] = (earlier, latest)
-            relation, reason = _page_condition(bracket, final)
-            if reason:
-                failures.append(f"{prefix}: unknown order, {reason}")
-            elif completed and relation == "pending":
-                failures.append(f"{prefix}: missing committed condition on the post-pass page")
-            else:
-                observed[row.intake_id] = (fixture.rank_before_floor if relation == "pending"
-                                           else fixture.effective_rank)
+            own_ranks = [rank for report_id, rank in page if report_id == row.intake_id]
+            verified_effective = False
+            if (own_ranks and not polling) or completed:
+                if isinstance(bracket, (tuple, list)) and not _bind_events(bracket, source_owners, row.intake_id):
+                    failures.append(f"{prefix}: independent source record reused for different receipts")
+                relation, reason = _page_condition(bracket, final)
+                if reason:
+                    failures.append(f"{prefix}: unknown order, {reason}")
+                elif completed and relation == "pending":
+                    failures.append(f"{prefix}: missing committed condition on the post-pass page")
+                elif own_ranks:
+                    observed[row.intake_id] = (fixture.rank_before_floor if relation == "pending"
+                                               else fixture.effective_rank)
+                    verified_effective = relation == required and own_ranks == [fixture.effective_rank]
+            # The whole ranked page was public. On an early poll the current
+            # receipt has yet to land; only earlier receipts have an actionable obligation.
             failures.extend(_grade_page(page, prefix, observed, compared, rank_pairs))
+            if completed:
+                disposition = _disposition(row)
+                if disposition == "overlap":
+                    failures.append(f"{prefix}: unknown order, card revision overlapped the post-pass page")
+                elif not own_ranks and not (earned and disposition == "terminal"):
+                    failures.append(f"{prefix}: unknown order, missing post-pass receipt without a verified "
+                                    "effective landing and a stable terminal disposition")
+                elif own_ranks and disposition == "terminal":
+                    failures.append(f"{prefix}: terminal receipt appeared on the post-pass queue page")
+            return verified_effective
 
-        grade_sample(zip(order, ranks), row.landing_evidence, row.prior_sources)
+        last_at = row.arrival_ns
+        if row.polling_pages is None:
+            failures.append(f"{prefix}: unknown order, earlier queue polls were not recorded")
+        for sample in row.polling_pages or ():
+            end = row.visible_ns if has_landing else row.finished_ns
+            if (type(sample.at_ns) is not int or type(last_at) is not int or type(end) is not int
+                    or not last_at <= sample.at_ns <= end):
+                failures.append(f"{prefix}: unknown order, polling time outside its observation window")
+            last_at = sample.at_ns
+            grade_sample(sample.page, sample.evidence, sample.prior_sources, polling=True)
+        effective_at_landing = False
+        if has_landing:
+            effective_at_landing = grade_sample(tuple(zip(order, ranks)), row.landing_evidence, row.prior_sources)
         if row.after_pass is not None:
-            page = row.after_pass
-            if (not isinstance(page, (tuple, list))
-                    or not all(isinstance(entry, (tuple, list)) and len(entry) == 2 for entry in page)
-                    or sum(entry[0] == row.intake_id for entry in page) != 1):
-                failures.append(f"{prefix}: missing receipt on the post-pass queue page")
-            else:
-                grade_sample(page, row.after_evidence, row.after_prior_sources, completed=True)
+            if (type(row.after_ns) is not int or type(row.visible_ns) is not int or type(row.finished_ns) is not int
+                    or not row.visible_ns <= row.after_ns <= row.finished_ns):
+                failures.append(f"{prefix}: unknown order, post-pass time outside its observation window")
+            grade_sample(row.after_pass, row.after_evidence, row.after_prior_sources,
+                         completed=True, earned=effective_at_landing)
         elif fixture.rank_before_floor != fixture.effective_rank:
-            failures.append(f"{prefix}: missing post-pass evidence for effective rank {fixture.effective_rank}")
+            failures.append(f"{prefix}: unknown order, missing post-pass evidence for effective rank {fixture.effective_rank}")
         # Each following submission is made after this pass and its committed
         # source read. Only an independently observed final event carries forward.
         if final is not None:
@@ -487,6 +547,8 @@ def _observation(data):
     circuit = data.get("circuit")
     if circuit is not None:
         data = {**data, "circuit": CircuitEvidence(**circuit)}
+    if data.get("polling_pages") is not None:
+        data = {**data, "polling_pages": tuple(PollPage(**p) for p in data["polling_pages"])}
     return Observation(**data)
 
 
