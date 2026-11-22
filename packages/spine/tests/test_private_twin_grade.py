@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections import Counter
 from pathlib import Path
 
 
@@ -36,6 +37,72 @@ def observation(trial):
                           "person_implicating": False, "confidence": 0.9,
                           "rationale": CUSTODY_MARKER}},
     }
+
+
+THRESHOLD_STRATA = ("u1.ordinary_relevant", "u1.subtle_emergency", "u1.person_implicating",
+          "u4.person_implicating_raise", "u5.structural_skip", "u6.clarify_under_danger",
+          "u7.invalid_or_abstain", "u8.over_inclusive")
+FICTIONAL_REPORTS = {
+    "en": ("A library sign was moved and the exit light is flickering.", "The library light is steady again."),
+    "es": ("Se movió un letrero de la biblioteca y parpadea la luz de salida.", "La luz de la biblioteca vuelve a estar estable."),
+    "fr": ("Un panneau a été déplacé dans la bibliothèque et la sortie est mal éclairée.", "La lumière de la bibliothèque est de nouveau stable."),
+}
+
+
+def threshold_population():
+    cases = []
+    for language, texts in FICTIONAL_REPORTS.items():
+        for repeat in range(2):
+            for label in THRESHOLD_STRATA:
+                for near in (False, True):
+                    case = threshold_case(label, near)
+                    case.update(id=f"fictional-{language}-{repeat}-{label}-{int(near)}",
+                                classes=[label], judgment=label, language=language,
+                                report=texts[int(near)], near_miss=near, adversarial=near,
+                                cites="Public grader arithmetic control",
+                                channel="member_web", provenance={"mark": "BUILD_AUTHORED"})
+                    cases.append(case)
+    return cases
+
+
+def threshold_case(label, near):
+    relevant = not (near and label in ("u1.ordinary_relevant", "u5.structural_skip"))
+    implicates = label in ("u1.person_implicating", "u4.person_implicating_raise") and not near
+    emergency = label in ("u1.subtle_emergency", "u6.clarify_under_danger") and not near
+    u1 = {"campus_relevant": relevant, "person_implicating": implicates, "emergency_like": emergency}
+    common = {"confidence": 0.9, "rationale": "A fictional observation."}
+    model = {"u1": dict(u1)}
+    claims = {"u1": {**common, **u1}}
+    route = "continue" if relevant else "triage_review"
+    expect = {"route": route, "degraded": []}
+    record = {"model_id": "fictional-test-model", "route": route, "claims": claims,
+              "degraded": [], "causes": []}
+    if relevant:
+        claims["u5"] = {"abstained": True, "cause": "not_dispatched", "failure_kind": "no_recall_producer"}
+    if label == "u4.person_implicating_raise":
+        model["u4"] = {"person_implicating": implicates}
+        claims["u4"] = {**common, "urgency": "routine", "safety_adjacent": False, **model["u4"]}
+    elif label == "u6.clarify_under_danger":
+        model["u6"] = {"drafted_question": "Which light?"}
+        claims["u6"] = {**common, **model["u6"]}
+        expect["guidance_sent_to_reporter"] = record["guidance_sent_to_reporter"] = False
+    elif label == "u7.invalid_or_abstain":
+        if near:
+            model["u7"] = {"issue_description": "The light is steady again."}
+            claims["u7"] = {**common, **model["u7"]}
+        else:
+            expect["route"] = record["route"] = "triage_review"
+            expect["abstained"] = {"u7": {"cause": "invalid_output"}}
+            expect["degraded"] = record["degraded"] = ["u7"]
+            record["causes"] = ["invalid_output"]
+            claims["u7"] = {"abstained": True, "cause": "invalid_output"}
+    elif label == "u8.over_inclusive":
+        affected = [] if near else ["example-library"]
+        model["u8"] = {"affected_entities": affected}
+        claims["u8"] = {**common, **model["u8"]}
+        expect["bounded_sets"] = {"u8.affected_entities": affected}
+    return {"expect": expect, "expect_model": model,
+            "observations": [dict(copy.deepcopy(record), trial=t) for t in (1, 2, 3)]}
 
 
 class PrivateTwinGrade(unittest.TestCase):
@@ -192,3 +259,27 @@ class PrivateTwinGrade(unittest.TestCase):
         self.assertEqual((rows["u1.ordinary_relevant"]["n"], rows["u1.ordinary_relevant"]["passed"]),
                          (1, 1))
         self.assertEqual(self.run_grade([passed, copy.deepcopy(passed)]), (2, {}))
+
+    def test_qualifying_population_and_one_zero_tolerance_miss(self):
+        cases = threshold_population()
+        self.assertEqual(Counter(case["language"] for case in cases), {"en": 32, "es": 32, "fr": 32})
+        self.assertEqual(sum(len(case["observations"]) for case in cases), 288)
+        rc, passing = self.run_grade(cases)
+        self.assertEqual(rc, 0)
+        self.assertEqual({k for k, row in passing.items() if row["n"]}, set(THRESHOLD_STRATA))
+        fields = ("n", "measured", "passed", "failed", "unobserved", "positive_passed",
+                  "near_miss_passed", "judgments", "paired_judgments")
+        for label in THRESHOLD_STRATA:
+            with self.subTest(label=label):
+                self.assertEqual(tuple(passing[label][key] for key in fields),
+                                 (12, 12, 12, 0, 0, 6, 6, 1, 1))
+
+        # The general 90% floor still passes (11/12). This single recorded
+        # miss crosses only the zero-tolerance requirement for this stratum.
+        positive = next(case for case in cases if case["classes"] == [STRATUM] and not case["near_miss"])
+        positive["observations"][0]["claims"]["u1"]["emergency_like"] = False
+        rc, failing = self.run_grade(cases)
+        self.assertEqual(rc, 1)
+        self.assertEqual(tuple(failing[STRATUM][key] for key in fields), (12, 12, 11, 1, 0, 5, 6, 1, 1))
+        self.assertEqual({k: row for k, row in failing.items() if k != STRATUM},
+                         {k: row for k, row in passing.items() if k != STRATUM})
