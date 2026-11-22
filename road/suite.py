@@ -16,8 +16,10 @@ on GitHub's 2-CPU runner). A module the file does not know is dealt after the ot
 `run` deals N x W groups and job K takes the K-th W of them, one process each, each with its own database
 (SPINE_TEST_WORKER 1..W): the heaviest groups share a job, since a job lasts as long as its heaviest group.
 W is given, never read from the machine, so every job of a run cuts the same deal.
-`run` prints one line `ROAD-SECONDS<TAB>module<TAB>seconds<TAB>tests` per module; `weights` reads those lines out
-of any saved output (a job log) and rewrites the file, so the file is always a program's output.
+In a multi-process matrix, the two-contact ladder may move from its module to a lighter job.
+Its two successive minute-long waits stay together; its sibling cadence runs with the other cases.
+`run` prints one ROAD-SECONDS line per selection with elapsed seconds and tests. `weights` combines the two
+parts of a split module when both are supplied and rewrites the per-module file from the saved output.
 
 `image`: a job that runs database tests pulls that image once before any test. One module
 (`test_migration_release`) only inspects the image and fails when no earlier module of its job has pulled it.
@@ -36,6 +38,15 @@ FAST_ROWS = ("canon-pins",)    # the oracle's rows road/check-fast runs
 _NAMED = re.compile(r"\(" + re.escape(PKG) + r"\.(test\w*)[.)]")
 _STARTS = re.compile(r"\w+ \(")  # the line unittest -v begins for each test
 _RAN = re.compile(r"^Ran (\d+) tests? in ")
+
+# C-W2 waits on two successive one-minute entries. The unchanged case took 120.880 seconds
+# on 2026-11-22; use the two required minutes to estimate its part of the recorded module weight.
+HANDOFF = "test_governed_handoff"
+LADDER_CLASS = "GovernedHandoffCutCDiscoveryAndLadder"
+LADDER_METHOD = "test_C_W2_two_contact_ladder_advances_from_entry_then_exhausts"
+LADDER = f"{HANDOFF}.{LADDER_CLASS}.{LADDER_METHOD}"
+REMAINDER = HANDOFF + ":remaining"
+LADDER_SECONDS = 120
 
 
 def discover(tree):
@@ -109,10 +120,33 @@ def deal(modules, weights, n):
     return groups
 
 
-def job_groups(modules, weights, k, n, workers):
-    """What job k of n runs: the k-th `workers` of the n x workers groups. Every group is in exactly one job."""
-    groups = deal(modules, weights, n * workers)
-    return groups[(k - 1) * workers:k * workers]
+def _can_split_ladder(tree):
+    """Other versions of the module, including a custom discovery hook, use the ordinary whole-module run."""
+    path = os.path.join(tree, TESTS, HANDOFF + ".py")
+    try:
+        with open(path, "rb") as fh:
+            body = ast.parse(fh.read(), filename=path).body
+    except (OSError, SyntaxError):
+        return False  # let the ordinary unittest invocation report its original error
+    if any(getattr(node, "name", None) == "load_tests" for node in body):
+        return False
+    return any(isinstance(cls, ast.ClassDef) and cls.name == LADDER_CLASS and
+               any(isinstance(method, ast.FunctionDef) and method.name == LADDER_METHOD for method in cls.body)
+               for cls in body)
+
+
+def job_groups(modules, weights, k, n, workers, *, tree=None):
+    """Split the measured ladder from its module only when the deal puts them on different runners."""
+    mine = slice((k - 1) * workers, k * workers)
+    if (tree and n > 1 and workers > 1 and HANDOFF in modules
+            and weights.get(HANDOFF, 0) > LADDER_SECONDS and _can_split_ladder(tree)):
+        units = [m for m in modules if m != HANDOFF] + [REMAINDER, LADDER]
+        estimates = {**weights, REMAINDER: weights[HANDOFF] - LADDER_SECONDS, LADDER: LADDER_SECONDS}
+        groups = deal(units, estimates, n * workers)
+        runners = {i // workers for i, group in enumerate(groups) if LADDER in group or REMAINDER in group}
+        if len(runners) == 2:
+            return groups[mine]
+    return deal(modules, weights, n * workers)[mine]
 
 
 def job(text):
@@ -122,18 +156,52 @@ def job(text):
     return int(k), int(n)
 
 
+def run_remaining(names):
+    """Use unittest's full discovery in the test process, with only the separately scheduled case removed."""
+    import unittest
+    sys.path.insert(0, os.getcwd())  # the checkout under test, as for python -m unittest
+
+    class Loader(unittest.TestLoader):
+        def loadTestsFromName(self, name, module=None):
+            if name != f"{PKG}.{REMAINDER}":
+                return super().loadTestsFromName(name, module)
+            before = len(self.errors)
+            full = super().loadTestsFromName(f"{PKG}.{HANDOFF}", module)
+            if len(self.errors) != before:
+                return full  # preserve unittest's original import/discovery failure
+
+            def cases(item):
+                if isinstance(item, unittest.TestCase):
+                    yield item
+                elif type(item) is unittest.TestSuite:
+                    for child in item:
+                        yield from cases(child)
+                else:
+                    raise ValueError("the ladder partition needs ordinary unittest discovery")
+
+            tests = list(cases(full))
+            keep = [test for test in tests if test.id() != f"{PKG}.{LADDER}"]
+            if len(tests) - len(keep) != 1 or not keep:
+                raise ValueError("the ladder partition requires one matching case and a nonempty remainder")
+            return self.suiteClass(keep)
+
+    unittest.main(module=None, argv=["unittest", "-v", *names], testLoader=Loader())
+
+
 def run_group(tree, modules, worker=1, echo=""):
     """One process runs the group. -> (exit code, tests run, {module: [seconds, tests]}, the lines that matter).
     Seconds: the time before a line that names a module is that module's (its class set-up and its test).
     echo: what to print before each of its lines, or None to print none."""
     env = dict(os.environ, SPINE_TEST_WORKER=str(worker), PYTHONUNBUFFERED="1")
-    proc = subprocess.Popen([sys.executable, "-m", "unittest", "-v", *(f"{PKG}.{m}" for m in modules)], cwd=tree,
+    runner = [os.path.abspath(__file__), "_remaining"] if REMAINDER in modules else ["-m", "unittest", "-v"]
+    proc = subprocess.Popen([sys.executable, *runner, *(f"{PKG}.{m}" for m in modules)], cwd=tree,
                             env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
     per, current, last, ran, kept = {m: [0.0, 0] for m in modules}, None, time.monotonic(), 0, []
+    labels = {HANDOFF if m in (LADDER, REMAINDER) else m: m for m in modules}
     for line in (stream := proc.stdout):
         now = time.monotonic()
-        if (named := _NAMED.search(line)) and named.group(1) in per:
-            current = named.group(1)
+        if (named := _NAMED.search(line)) and named.group(1) in labels:
+            current = labels[named.group(1)]
             per[current][1] += bool(_STARTS.match(line))
         if current:
             per[current][0] += now - last
@@ -150,11 +218,12 @@ def run_group(tree, modules, worker=1, echo=""):
 
 def cmd_run(tree, text, workers=1):
     k, n = job(text)
-    mine = [g for g in job_groups(discover(tree), read_weights(), k, n, workers) if g]
+    mine = [g for g in job_groups(discover(tree), read_weights(), k, n, workers, tree=tree) if g]
     if not mine:
         raise SystemExit(f"suite: job {k} of {n} is empty: more groups than modules")
     for w, g in enumerate(mine, 1):
-        print(f"suite: job {k} of {n}, process {w} of {len(mine)}: {len(g)} modules: {' '.join(g)}", flush=True)
+        label = "selections" if LADDER in g or REMAINDER in g else "modules"
+        print(f"suite: job {k} of {n}, process {w} of {len(mine)}: {len(g)} {label}: {' '.join(g)}", flush=True)
     started = time.monotonic()
     with concurrent.futures.ThreadPoolExecutor(len(mine)) as pool:
         done = list(pool.map(lambda wg: run_group(tree, wg[1], worker=wg[0], echo=f"[{wg[0]}] "), enumerate(mine, 1)))
@@ -163,7 +232,8 @@ def cmd_run(tree, text, workers=1):
             print(f"{MARK}\t{m}\t{per[m][0]:.1f}\t{per[m][1]}")
     ran = sum(d[1] for d in done)
     ok = all(d[0] == 0 and d[1] > 0 for d in done)  # a process that ran nothing must not read as a pass
-    print(f"ROAD-SUITE job={k}/{n} processes={len(mine)} modules={sum(len(g) for g in mine)} tests={ran} "
+    module_count = sum(m != LADDER for group in mine for m in group)  # the remainder owns its module count
+    print(f"ROAD-SUITE job={k}/{n} processes={len(mine)} modules={module_count} tests={ran} "
           f"seconds={time.monotonic() - started:.0f} exits={','.join(str(d[0]) for d in done)} {'ok' if ok else 'FAIL'}",
           flush=True)
     return 0 if ok else 1
@@ -226,6 +296,10 @@ def cmd_weights(tree, files):
                 if MARK + "\t" in line:
                     module, seconds = line[line.index(MARK):].rstrip("\n").split("\t")[1:3]
                     seen.setdefault(module, []).append(float(seconds))
+    # The checked-in deal uses whole-module measurements. A single slice cannot replace one.
+    ladder, remainder = seen.pop(LADDER, []), seen.pop(REMAINDER, [])
+    if ladder and len(ladder) == len(remainder):
+        seen.setdefault(HANDOFF, []).extend(a + b for a, b in zip(ladder, remainder))
     weights = read_weights() if os.path.exists(WEIGHTS) else {}
     weights.update({m: round(statistics.fmean(v), 1) for m, v in seen.items()})
     if tree:
@@ -269,4 +343,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    if sys.argv[1:2] == ["_remaining"]:
+        run_remaining(sys.argv[2:])
+    else:
+        sys.exit(main())
