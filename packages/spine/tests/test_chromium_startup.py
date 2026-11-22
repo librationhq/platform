@@ -93,3 +93,29 @@ class ChromiumStartup(unittest.TestCase):
                 self.assertEqual(trace.count("launch"), 1)
                 self.assertEqual(trace.count("Target.createTarget"), 1)
                 self.assertNotIn("Page.navigate", trace)
+
+    def test_browser_process_exiting_before_its_reply_is_reported_as_exited(self):
+        with tempfile.TemporaryDirectory(prefix="startup-exit-") as directory:
+            folder = Path(directory)
+            browser = folder / "exits-on-first-request"
+            browser.write_text(
+                '#!/usr/bin/env node\n'
+                'const fs = require("node:fs");\n'
+                'if (process.argv.includes("--version")) { console.log("Chromium 159.0.0.0"); process.exit(0) }\n'
+                'let input = "";\n'
+                'fs.createReadStream(null, {fd: 3, encoding: "utf8"}).on("data", part => {\n'
+                '  input += part; const end = input.indexOf("\\0");\n'
+                '  if (end !== -1) {\n'
+                '    const {method} = JSON.parse(input.slice(0, end));\n'
+                '    process.exit(method === "Target.createTarget" ? 19 : 20);\n'
+                '  }\n'
+                '});\n',
+                encoding="utf-8",
+            )
+            browser.chmod(0o700)
+            code, startup = self.probe(folder, browser)
+        self.assertEqual(code, 1)
+        self.assertEqual(startup["exitCode"], 19)
+        self.assertFalse(startup["deadlineExpired"])
+        self.assertIsNone(startup["firstReplyMs"])
+        self.assertEqual(startup["outcome"], "process-exited")
