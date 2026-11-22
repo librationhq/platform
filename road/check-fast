@@ -22,7 +22,7 @@ One line per check with its seconds; exit 0 when none failed, else 1.
   entry files     AGENTS.md and CLAUDE.md byte-equal
   size caps       an entry file 80 lines, 3_Engineering.md 300, REVIEW.md 120
   code owners     .github/CODEOWNERS is what road/codeowners.py prints from the tree's map
-  dependency locks  CI wheel hashes and the digests of the base and test database images
+  dependency locks  CI and runtime wheel hashes and the digests of the base and test database images
   tests           every test module that reaches no database (road/suite.py finds them), dealt over the CPUs
 
 `entry files` and `size caps` BIND ONCE MAIN MEETS THEM: where main's own copy (the file at the commit the

@@ -3,7 +3,7 @@
 
     suite.py list    --tree T [--no-database] [--job K/N]   the module names, one per line
     suite.py run     --tree T --job K/N [--workers W]       job K of N: W processes at once, every module timed
-    suite.py fixed   --tree T                               the oracle's own rows that need a database, once
+    suite.py fixed   --tree T                               the oracle's fixed rows and the built shipping image, once
     suite.py image   --tree T                               the test database's image, as the test helper names it
     suite.py weights [--tree T] FILE...                     rewrite road/suite_weights.tsv from runs' output
 
@@ -205,7 +205,8 @@ def cmd_fixed(tree):
             bad += 1
         else:
             print(f"ok   {label}: its modules run in the suite's jobs: {' '.join(named)}")
-    for label, command in rows["gates"]:
+    # The fixed job already runs with Docker. Build the release once per required suite.
+    for label, command in [*rows["gates"], ("shipping-image", "python3 road/shipping_image.py .")]:
         if label == SUITE_ROW or label in FAST_ROWS:
             continue
         started = time.monotonic()
