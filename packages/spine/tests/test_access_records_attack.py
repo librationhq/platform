@@ -411,6 +411,62 @@ class AccessRecordsAttack(unittest.TestCase):
                     "AND payload->>'at' = %s", T1, SEAT, payload["at"]),
             [(1,)],
             "the application's role kept a witnessed read out of the chain")
+    def test_O5_a_read_while_the_authority_is_down_keeps_the_proof_GREEN(
+            self):
+        """OPEN; no owning issue yet. Waits for: the timestamp authority
+        refusing or losing a signature while the worker runs (no real
+        authority is wired; the local one never refuses). Paths:
+        packages/spine/worker.py, packages/spine/store/anchor.py,
+        packages/spine/access.py, packages/spine/api/console_api.py. B1's
+        fault under the worker's own beat: before this change a campus on
+        which nobody acted kept a GREEN export through such an outage,
+        because nothing moved its chain; now one witnessed read folds a
+        card-free event the refused tenant signature cannot cover, and
+        every export of the campus is RED for a stranger until the
+        authority signs again. Fault: `api/console_api.py:957`."""
+        from packages.spine import worker
+        card = self._campus("00000000-0000-4000-8000-0000000646a5",
+                            "attack-646-o5")
+        tenant = os.environ["SPINE_TENANT_ID"]
+        conn = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(conn.close)
+        with conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                        (tenant,))
+        sign = local_tsa_signer(self.tsa_dir)
+        with open(os.path.join(self.tsa_dir, "ca.crt"), "rb") as f:
+            pinned = f.read()
+
+        def down(_query):
+            raise ValueError("the fictional authority is down")
+
+        def export():
+            """The bundle the route serves, its own record left out so the
+            only thing that moves the chain here is the read under test."""
+            from packages.spine import access
+            with mock.patch.object(access, "seal"):
+                served = self.client.get(f"/api/console/cards/{card}/export")
+            self.assertEqual(served.status_code, 200, served.text)
+            return self._verdict(served.json())
+
+        worker.beat(conn, tenant_id=tenant, sign=sign, trusted_ca_pem=pinned)
+        self._sign_in()
+        quiet = worker.beat(conn, tenant_id=tenant, sign=down,
+                            trusted_ca_pem=pinned)
+        self.assertEqual(quiet["errors"], {}, "the control beat owed a "
+                         "signature: the campus was not quiet")
+        self.assertEqual(export().returncode, 0,
+                         "the control is not GREEN while the authority is "
+                         "down and nobody has read anything")
+        self.assertEqual(self.client.get(
+            f"/api/console/cards/{card}/ledger").status_code, 200)
+        worker.beat(conn, tenant_id=tenant, sign=down, trusted_ca_pem=pinned)
+        verdict = export()
+        self.assertEqual(
+            verdict.returncode, 0,
+            "with the authority down, one witnessed read turned the "
+            "campus's proof RED for a stranger: " + verdict.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
