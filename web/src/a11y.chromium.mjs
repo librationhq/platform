@@ -13,8 +13,19 @@ import axe from 'axe-core'
 // Only messages constructed from these driver-owned categories reach the member reporter.
 class BrowserDiagnostic extends Error {}
 
+class PageAuditError extends Error {
+  constructor(name, pageIndex, width, cause) {
+    super(`${name} at ${width}: ${cause.message}`, { cause })
+    this.pageIndex = pageIndex
+    this.width = width
+  }
+}
+
 function browserDiagnostics(error) {
   if (error instanceof AggregateError) return [...new Set(error.errors.flatMap(browserDiagnostics))]
+  if (error instanceof PageAuditError) {
+    return browserDiagnostics(error.cause).map(message => ({ pageIndex: error.pageIndex, width: error.width, message }))
+  }
   if (error instanceof BrowserDiagnostic) return [error.message]
   if (error.cause) return browserDiagnostics(error.cause)
   return ['Native Chromium audit failed.']
@@ -296,7 +307,7 @@ async function pollPage(session, expression) {
     if (result.value) return result.value
     await delay(50)
   }
-  throw new Error('Chromium did not return a completed accessibility audit.')
+  throw new BrowserDiagnostic('Chromium did not return a completed accessibility audit.')
 }
 
 export async function runChromium(command, html, width, dark = false) {
@@ -327,6 +338,22 @@ function serverFindings(rows, reportRules) {
   })
 }
 
+// The isolated renderer returns typed failures from auditDocument. An unrelated
+// page or DevTools exception never supplies text to the member reporter.
+function rendererFailure(result, reportRules) {
+  switch (result.auditFailure) {
+    case 'page-not-rendered': return new BrowserDiagnostic('The server page did not render at the requested width.')
+    case 'missing-focus-targets': return new BrowserDiagnostic('No rendered focus targets were found.')
+    case 'missing-target-size': return new BrowserDiagnostic('Axe did not run target-size.')
+    case 'missing-rules': {
+      const allowed = reportRules ?? new Set(axe.getRules().map(rule => rule.ruleId))
+      const missing = Array.isArray(result.rules) ? [...allowed].filter(id => result.rules.includes(id)) : []
+      return new BrowserDiagnostic(missing.length ? `Missing axe rules: ${missing.join(', ')}.` : 'Expected axe rules were missing.')
+    }
+    default: return new Error('Unclassified renderer failure.')
+  }
+}
+
 async function auditServer(pages, reportRules) {
   const browser = findChromium()
   if (browser.error) {
@@ -338,6 +365,7 @@ async function auditServer(pages, reportRules) {
   }
   const { code } = await bundleFixture('./a11y.server.fixture.ts')
   const rows = []
+  const names = Object.keys(pages)
   await withChromium(browser.command, async (directory, session) => {
     // Install the bundled tester once for this session's isolated world. Each
     // navigation still creates a fresh document and runs its own complete audit.
@@ -357,15 +385,17 @@ async function auditServer(pages, reportRules) {
             expression: `window.auditServerPage(${JSON.stringify(name)}, ${width})`,
             contextId: executionContextId, returnByValue: true, awaitPromise: true,
           })
-          if (exceptionDetails || !result.value) {
-            throw new Error(exceptionDetails?.exception?.description?.split('\n')[0] ?? 'no audit result')
+          if (exceptionDetails) {
+            throw new Error(exceptionDetails.exception?.description?.split('\n')[0] ?? 'Unknown renderer error.')
           }
+          if (!result.value) throw new BrowserDiagnostic('Chromium returned no audit result.')
+          if (result.value.auditFailure) throw rendererFailure(result.value, reportRules)
           if (result.value.surface !== name || result.value.width !== width) {
             throw new BrowserDiagnostic('The server page census returned an unexpected page or width.')
           }
           rows.push({ ...result.value, sha256 })
         } catch (error) {
-          throw new Error(`${name} at ${width}: ${error.message}`, { cause: error })
+          throw new PageAuditError(name, names.indexOf(name), width, error)
         }
       }
     }
@@ -378,7 +408,6 @@ async function auditServer(pages, reportRules) {
     if (!findings.length) throw error
     throw new Error([error.message, ...findings].join(' | '), { cause: error })
   })
-  const names = Object.keys(pages)
   const expected = names.flatMap((name) => [1280, 320].map((width) => `${name} at ${width}`))
   const actual = rows.map((row) => `${row.surface} at ${row.width}`)
   if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error('The server page census is incomplete.')

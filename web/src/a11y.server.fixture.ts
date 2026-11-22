@@ -1,12 +1,17 @@
 import axe from 'axe-core'
-import { auditDocument } from './a11y.browser.scan'
+import { AuditFailure, auditDocument } from './a11y.browser.scan'
 
 async function auditServerPage(name: string, width: number) {
   if (!document.body.textContent?.trim() || window.innerWidth !== width) {
-    throw new Error(`${name}: the server page did not render at ${width} CSS px.`)
+    return { auditFailure: 'page-not-rendered' }
   }
   const requireTargets = document.querySelector('form') !== null
-  return { width, ...await auditDocument(name, document, axe, requireTargets) }
+  try {
+    return { width, ...await auditDocument(name, document, axe, requireTargets) }
+  } catch (error) {
+    if (error instanceof AuditFailure) return { auditFailure: error.category, rules: error.rules }
+    throw error
+  }
 }
 
 Object.assign(window, { auditServerPage })

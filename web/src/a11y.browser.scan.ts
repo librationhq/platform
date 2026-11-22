@@ -1,5 +1,12 @@
 import axe, { type Result } from 'axe-core'
 
+export class AuditFailure extends Error {
+  constructor(readonly category: 'missing-focus-targets' | 'missing-rules' | 'missing-target-size',
+              message: string, readonly rules: string[] = []) {
+    super(message)
+  }
+}
+
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa']
 const OUTCOMES = ['violations', 'incomplete', 'passes', 'inapplicable'] as const
 const EXPECTED_RULES = axe.getRules(TAGS)
@@ -33,7 +40,7 @@ function auditFocus(doc: Document, requireTargets: boolean) {
   const controls = Array.from(doc.querySelectorAll<HTMLElement>(FOCUSABLE))
     .filter((element) => element.tabIndex >= 0 && !element.matches(':disabled')
       && element.getClientRects().length && doc.defaultView!.getComputedStyle(element).visibility === 'visible')
-  if (requireTargets && !controls.length) throw new Error('No rendered focus targets were found.')
+  if (requireTargets && !controls.length) throw new AuditFailure('missing-focus-targets', 'No rendered focus targets were found.')
   const failures: string[] = []
   for (const element of controls) {
     element.focus()
@@ -51,9 +58,9 @@ export async function auditDocument(surface: string, doc: Document, engine: type
   })
   const evaluated = new Set(OUTCOMES.flatMap((group) => result[group].map((rule) => rule.id)))
   const missing = EXPECTED_RULES.filter((rule) => !evaluated.has(rule))
-  if (missing.length) throw new Error(`${surface}: missing axe rules ${missing.join(', ')}.`)
+  if (missing.length) throw new AuditFailure('missing-rules', `${surface}: missing axe rules ${missing.join(', ')}.`, missing)
   const targetSize = OUTCOMES.find((group) => result[group].some((rule) => rule.id === 'target-size'))
-  if (!targetSize) throw new Error(`${surface}: axe did not run target-size.`)
+  if (!targetSize) throw new AuditFailure('missing-target-size', `${surface}: axe did not run target-size.`)
   return {
     surface,
     violations: result.violations.map(describeRule),

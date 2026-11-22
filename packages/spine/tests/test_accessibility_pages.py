@@ -50,7 +50,7 @@ def is_html(media_type: str | None) -> bool:
 
 
 class BrowserLaunchDiagnostics(unittest.TestCase):
-    def required_browser(self, body):
+    def required_browser(self, body, *, member_report=False):
         node = shutil.which("node")
         self.assertIsNotNone(node, "Node is required to run the accessibility audit")
         with tempfile.TemporaryDirectory(prefix="libration-browser-fixture-") as directory:
@@ -65,7 +65,7 @@ class BrowserLaunchDiagnostics(unittest.TestCase):
             )
             executable.chmod(0o700)
             result = subprocess.run(
-                [node, "src/a11y.chromium.mjs", "--server"],
+                [node, "src/a11y.chromium.mjs", "--server", *(["--member-report"] if member_report else [])],
                 cwd=WEB, input=json.dumps({"fixture": "<!doctype html><title>Fictional page</title>"}),
                 env={
                     "PATH": os.environ.get("PATH", ""),
@@ -75,6 +75,9 @@ class BrowserLaunchDiagnostics(unittest.TestCase):
                 encoding="utf-8", capture_output=True, timeout=15,
             )
         self.assertEqual(result.returncode, 1, result.stderr)
+        if member_report:
+            self.assertEqual(result.stderr, "")
+            return json.loads(result.stdout)
         self.assertEqual(result.stdout, "")
         return result.stderr
 
@@ -127,6 +130,33 @@ commands.on("data", chunk => {
             "Chromium audit failed at Target.attachToTarget (exit 24): DevTools connection closed.",
             observed,
         )
+
+    def test_unclassified_renderer_exception_preserves_only_requested_location(self):
+        report = self.required_browser(r'''
+const { createReadStream, writeSync } = require("node:fs");
+let input = "";
+createReadStream(null, { fd: 3, encoding: "utf8" }).on("data", chunk => {
+  input += chunk;
+  let end;
+  while ((end = input.indexOf("\0")) !== -1) {
+    const { id, method, params } = JSON.parse(input.slice(0, end));
+    input = input.slice(end + 1);
+    let result = {};
+    if (method === "Page.getResourceContent") result = { content: "<title>Fictional page</title>" };
+    if (method === "Runtime.evaluate") {
+      result = params.expression.startsWith("window.auditServerPage")
+        ? { result: {}, exceptionDetails: { exception: { description: "Error: Fictional rendering note." } } }
+        : { result: { value: true } };
+    }
+    writeSync(4, JSON.stringify({ id, result }) + "\0");
+    if (method === "Browser.close") process.exit(0);
+  }
+});
+''', member_report=True)
+        self.assertEqual(report, {
+            "browserErrors": [{"pageIndex": 0, "width": 1280, "message": "Native Chromium audit failed."}],
+            "failures": [],
+        })
 
     def test_linux_uses_the_normal_process_model_and_browser_sandbox(self):
         node = shutil.which("node")
@@ -419,7 +449,14 @@ class ServerAccessibilityPages(unittest.TestCase):
         if "unavailable" in result and not run.returncode:
             self.skipTest(result["unavailable"])
         if run.returncode:
+            surfaces = list(self.responses)
             for diagnostic in result.get("browserErrors") or [f"exit {run.returncode}"]:
+                if isinstance(diagnostic, dict):
+                    index, width = diagnostic["pageIndex"], diagnostic["width"]
+                    if type(index) is int and 0 <= index < len(surfaces) and width in (1280, 320):
+                        diagnostic = f"{surfaces[index]} at {width}: {diagnostic['message']}"
+                    else:
+                        diagnostic = "Unrecognized native audit page or width."
                 with self.subTest(browser_error=diagnostic):
                     self.fail("Native member audit failed")
         for finding in result["failures"]:
