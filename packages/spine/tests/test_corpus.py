@@ -2857,6 +2857,17 @@ class TheGradingLaw(unittest.TestCase):
                 self.assertEqual(report["total"], 90)
                 self.assertEqual(report["verdict"], "pass" if lane else "fail")
 
+    def test_private_use_subtags_cannot_supply_a_third_public_language_lane(self):
+        # RFC 5646 sections 2.2.1, 2.2.3, and 2.2.4 reserve private-use
+        # ranges for primary language, script, and region respectively.
+        for tag in ("qaa", "qtz", "en-Qaaa", "en-XA"):
+            with self.subTest(tag=tag):
+                rows = self._results(**{"u6.nothing_missing": (90, 90)})
+                for row, label in zip(rows, ["en", "es", tag] * 30):
+                    row["language"] = label
+                report = H.grade(rows)
+                self.assertEqual(report["verdict"], "fail", report["languages"])
+
     def test_language_preferences_do_not_supply_an_additional_lane(self):
         for core, decorated in [
             ("en", "en-u-ca-gregory"),
