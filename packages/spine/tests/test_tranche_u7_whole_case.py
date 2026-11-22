@@ -70,6 +70,30 @@ class WholeCase(unittest.TestCase):
                 self.assertEqual(both["unavailable_fields"], ["u7.source_and_timestamp"])
                 self.assertEqual([s.split(":")[0] for s in both["disagreements"]], ["u7.location_or_asset"])
 
+    def test_unavailable_receipt_preserves_only_comparisons_the_seal_can_make(self):
+        human = {"absent": "human fills"}
+        authored = {fixture.SOURCE: None, "confidence": 0.75, "priority": human, "responsible_team": human,
+                    "duplicate_links": ["a", "b", "b"], "proof_trail_from_intake": ["a"],
+                    "location_or_asset": {"absent": "unspecified"}}
+        unknown = ["u7.location_or_asset", "u7.source_and_timestamp"]
+        for case in (self.thin, self.triage):
+            for bad in (False, True):
+                with (self.subTest(route=case["expect"]["route"], bad=bad),
+                      patch.dict(os.environ, TRANCHE_FRESH_U7="1")):
+                    reply = {"confidence": 0.75, "duplicate_links": ["a", "a", "b"] if bad else ["b", "a", "b"],
+                             "proof_trail_from_intake": [] if bad else ["a"], "location_or_asset": "fictional hinge"}
+                    row, (_, _, seal) = self.invoke(case, reply, authored=authored, stamp="2026-08-14T02:15:00")
+                    for field in ("confidence", "duplicate_links", "proof_trail_from_intake"):
+                        self.assertEqual(seal[field], reply[field])
+                    for field in ("priority", "responsible_team"):
+                        self.assertIsNone(seal[field])
+                    self.assertNotIn("location_or_asset", seal)
+                    self.assertEqual(row["u7_fresh_source"], "unavailable")
+                    self.assertEqual(row["unavailable_fields"], unknown)
+                    self.assertIs(row["passed"], False if bad else None)
+                    errors = sorted(d.split(":")[0] for d in row["disagreements"])
+                    self.assertEqual(errors, ["u7.duplicate_links", "u7.proof_trail_from_intake"] if bad else [])
+
     def test_declared_and_undeclared_step_outcomes_remain_separate_from_fields(self):
         authored = {fixture.SOURCE: None}
         for case, outcome, passed in ((self.triage, {"cause": "invalid_output"}, None),
