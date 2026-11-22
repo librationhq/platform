@@ -181,7 +181,6 @@ class AppealHitRecordAttack(unittest.TestCase):
         self._each_answer_reaches_her_page(same_words=False)
 
     # ── finding 2: a repeat alarm on a reopened card is never held ───────
-    @unittest.expectedFailure
     def test_OPEN_a_repeat_alarm_engages_her_card_once_it_is_reopened(self):
         """OPEN (AP1 attack round two, on f469ba09). Her contest trips the
         wire while her report's card is closed, so the hit is sealed true on
@@ -196,8 +195,6 @@ class AppealHitRecordAttack(unittest.TestCase):
         same-receipt repeat there); this change keeps that for a recorded
         true hit (`_same_words`) and does not touch the collapse's return
         in `open_appeal`.
-        EXPECTED_FAILURE: #669, a hit that collapses into an open appeal still takes the card's overlay_engage compare-and-swap where the card can hold, or does not collapse into an appeal whose own act did not engage it.
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
         """
         report, tag = self._report()
         alarm = f"There is smoke in the fictional {tag} hall."
