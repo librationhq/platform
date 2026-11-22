@@ -2410,27 +2410,32 @@ def wilson(passed: int, total: int, z: float = 1.96) -> tuple[float, float]:
 # RFC 5646 §2.1, the langtag production. A private-use suffix can follow
 # a public language tag. A private-use-only tag supplies no public identity.
 _LANGUAGE_TAG = re.compile(r"""
-    (?:[a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4,8})  # primary and extlang
-    (?:-[a-z]{4})?                                  # script
-    (?:-(?:[a-z]{2}|[0-9]{3}))?                    # region
+    (?P<lane>
+        (?:[a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4,8})  # primary and extlang
+        (?:-[a-z]{4})?                                  # script
+        (?:-(?:[a-z]{2}|[0-9]{3}))?                    # region
+    )
     (?P<variants>(?:-(?:[a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*)
     (?P<extensions>(?:-[0-9a-wy-z](?:-[a-z0-9]{2,8})+)*)
     (?:-x(?:-[a-z0-9]{1,8})+)?
 """, re.VERBOSE)
 
-# The language-bearing irregular grandfathered tags outside this production.
-_IRREGULAR_LANGUAGE_TAGS = frozenset("""
+# RFC 5646 §2.1's grandfathered tags have identity as whole tags. The
+# fallback label i-default identifies no single language.
+_GRANDFATHERED_LANGUAGE_TAGS = frozenset("""
     en-gb-oed i-ami i-bnn i-enochian i-hak i-klingon i-lux i-mingo
     i-navajo i-pwn i-tao i-tay i-tsu sgn-be-fr sgn-be-nl sgn-ch-de
+    art-lojban cel-gaulish no-bok no-nyn zh-guoyu zh-hakka zh-min
+    zh-min-nan zh-xiang
 """.split())
 
 
 def _language_lane(tag) -> str | None:
-    """Return a comparison key for a structurally identified language tag."""
+    """Validate the complete tag and return its language, script and region lane."""
     if not isinstance(tag, str) or not (label := tag.strip()).isascii():
         return None
     label = label.lower()
-    if label in _IRREGULAR_LANGUAGE_TAGS:
+    if label in _GRANDFATHERED_LANGUAGE_TAGS:
         return label
     match = _LANGUAGE_TAG.fullmatch(label)
     # These primary subtags identify no single, specified language.
@@ -2440,7 +2445,7 @@ def _language_lane(tag) -> str | None:
     extensions = [part for part in match["extensions"].split("-") if len(part) == 1]
     if len(set(variants)) != len(variants) or len(set(extensions)) != len(extensions):
         return None
-    return label
+    return match["lane"]
 
 
 def grade(results: list[dict]) -> dict:

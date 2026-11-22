@@ -2836,23 +2836,41 @@ class TheGradingLaw(unittest.TestCase):
         self.assertEqual(report["verdict"], "fail")
 
     def test_only_a_well_formed_language_tag_can_supply_a_third_lane(self):
-        for tag, eligible in [
-            ("!!!", False), ("not a language", False), ("12", False),
-            ("en--US", False), ("x-practice", False),
-            ("und", False), ("mul", False), ("zxx", False),
-            ("sr-Latn-RS", True), ("es-419", True),
-            ("de-CH-1901", True), ("de-CH-1901-1901", False),
-            ("de-DE-u-co-phonebk", True), ("de-DE-u-co-phonebk-u-ca", False),
-            ("i-klingon", True),
+        for tag, lane in [
+            ("!!!", None), ("not a language", None), ("12", None),
+            ("en--US", None), ("x-practice", None),
+            ("und", None), ("mul", None), ("zxx", None),
+            ("sr-Latn-RS", "sr-latn-rs"), ("es-419", "es-419"),
+            ("de-CH-1901", "de-ch"), ("de-CH-1901-1901", None),
+            ("de-DE-u-co-phonebk", "de-de"), ("de-DE-u-co-phonebk-u-ca", None),
+            ("i-klingon", "i-klingon"), ("art-lojban", "art-lojban"),
         ]:
             with self.subTest(tag=tag):
                 rows = self._results(**{"u6.nothing_missing": (90, 90)})
                 for row, label in zip(rows, ["en", "fr", tag] * 30):
                     row["language"] = label
                 report = H.grade(rows)
+                expected = {"en": 30, "fr": 30}
+                if lane is not None:
+                    expected[lane] = 30
+                self.assertEqual(report["languages"], expected)
                 self.assertEqual(report["total"], 90)
-                self.assertEqual(report["verdict"], "pass" if eligible else "fail")
-                self.assertEqual(tag.lower() in report["languages"], eligible)
+                self.assertEqual(report["verdict"], "pass" if lane else "fail")
+
+    def test_language_preferences_do_not_supply_an_additional_lane(self):
+        for core, decorated in [
+            ("en", "en-u-ca-gregory"),
+            ("en", "en-x-practice"),
+            ("de-CH", "de-CH-1901-u-ca-gregory-x-practice"),
+        ]:
+            with self.subTest(decorated=decorated):
+                rows = self._results(**{"u6.nothing_missing": (90, 90)})
+                for row, label in zip(rows, [core, "es", decorated] * 30):
+                    row["language"] = label
+                report = H.grade(rows)
+                self.assertEqual(report["verdict"], "fail")
+                self.assertEqual(report["languages"], {core.lower(): 60, "es": 30})
+                self.assertEqual(report["total"], 90)
 
     def test_a_ZERO_TOLERANCE_miss_fails_however_high_the_MEAN(self):
         """The shared measurement law, item 1: *"no mean hides a zero in
