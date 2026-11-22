@@ -123,7 +123,7 @@ class RepeatAlarmHoldsAttack(unittest.TestCase):
         provider not wired, or the fake on a stalled disk, which its own
         module says no budget preempts) or any transaction on her card that
         stays open.
-        EXPECTED_FAILURE: no owning issue yet, an anchored alarm takes her card's row lock only where `_CAN_ENGAGE` can still change (overlay `none`), or bounds that wait, so a holder of a held card's row never stalls her 911 reply or the campus's web door
+        EXPECTED_FAILURE: #690, an anchored alarm takes her card's row lock only where `_CAN_ENGAGE` can still change (overlay `none`), or bounds that wait, so a holder of a held card's row never stalls her 911 reply or the campus's web door
         EXPECTED_FAILURE_PATH: packages/spine/appeal.py
         """
         report, alarm, first = self._held()
