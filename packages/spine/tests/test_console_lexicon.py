@@ -34,7 +34,12 @@
 #      **and that line really contains those words**, this reads the HTML — or
 #      the sitting that ratified it, `A35-RAT <date>`, **and that sitting's
 #      result is really recorded in his register**, item 4 reads the row. A
-#      cite nobody checks is decoration whichever authority it names.
+#      cite nobody checks is decoration whichever authority it names. **ONE
+#      ENTRY, AND ONLY ONE, CARRIES A THIRD SHAPE (EX1, 0141):**
+#      `reason:dispatch_expired`'s sentence is the one issue 483 approves
+#      verbatim, cited `issue 483`. The issue is not a file this test can
+#      read, so the entry is pinned instead, its words and its cite byte for
+#      byte (`ISSUE_483_ENTRY`); the shape admits no other key.
 #   3. DISCLOSURE — the entries that are NOT his are named in
 #      `BUILD_AUTHORED`, are real keys, and are not `null`. **There are none
 #      left** — `A35-RAT 2026-08-14` ratified the last two — so the
@@ -374,6 +379,21 @@ _COMMENT_INDENT = re.compile(r"^( *)//", re.M)
 _CITE = re.compile(r"L\d{2,3}|A35-RAT \d{4}-\d{2}-\d{2}")
 _RAT_CITE = re.compile(r"A35-RAT \d{4}-\d{2}-\d{2}")
 
+#: **THE ONE ENTRY WHOSE AUTHORITY IS ISSUE 483 (EX1, 0141), PINNED BYTE
+#: FOR BYTE.** The fifth last-inch reason's operator sentence is the one the
+#: issue approves verbatim: *"The notice expired before dispatch finished.
+#: The record does not confirm reach for this person. A human must check the
+#: last inch."* No file on the road carries that approval, so this pin is the
+#: check: a changed word, a changed cite, or the `issue 483` cite on any
+#: other key goes RED. Founder-approved with the pull request that seats it.
+ISSUE_483_KEY = "reason:dispatch_expired"
+ISSUE_483_ENTRY = (
+    "'reason:dispatch_expired': 'The notice expired before dispatch "
+    "finished. The record does '\n"
+    "    + 'not confirm reach for this person. A human must check the last "
+    "inch.',\n"
+    "    // issue 483 (EX1): approved verbatim")
+
 
 def parse_lexicon() -> tuple[dict[str, bool], dict[str, str]]:
     """(key → answers-with-a-sentence, key → the entry's own text).
@@ -578,6 +598,17 @@ class TheSentencesAreHis(unittest.TestCase):
         answers, blocks = parse_lexicon()
         mine = build_authored()
         for key, has_sentence in answers.items():
+            if key == ISSUE_483_KEY:
+                # the third shape, for this key alone: pinned, never matched
+                self.assertTrue(has_sentence)
+                self.assertNotIn(key, mine)
+                self.assertEqual(
+                    blocks[key].strip(), ISSUE_483_ENTRY,
+                    "the sentence issue 483 approves, or its cite, changed")
+                continue
+            self.assertNotIn(
+                "issue 483", blocks[key],
+                f"{key} borrows the cite pinned to {ISSUE_483_KEY} alone")
             if not has_sentence or key in mine:
                 continue
             self.assertRegex(
