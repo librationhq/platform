@@ -97,6 +97,6 @@ what narrows trust.
 | a guard, a scan or a parser is changed | can the input itself cause a pass, a skip or a default that admits? reach the behaviour from outside the guard | two readers once cleared a complete bypass of the checker they were reading |
 | a path named in an expected-failure mark, or a change that claims or newly reaches the condition it waits for | does that test now pass? if not, it blocks or goes to the founder | a deferred defect must not outlive its reason |
 | the change claims "every", "all" or "never" | count it over the whole population | claims true of the sample and false of the rest |
-| words about safety, consent, rights or a promise that a member reads | is it the founder's ratified wording, unchanged? | his words are his |
+| words about safety, consent, rights or a promise that a member or an operator reads | is it the founder's ratified wording, unchanged? | his words are his |
 
 A line enters this table only with its trigger and its incidents, and leaves it as the law's section 6 says.
