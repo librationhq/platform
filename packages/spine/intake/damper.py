@@ -138,6 +138,29 @@ _DRAIN_BATCH = 3
 WORLD = (psycopg.OperationalError, psycopg.InternalError,
           psycopg.InterfaceError, OSError, MemoryError)
 
+# NOT THE ROW EITHER, AND NOT THE WORLD (founder ruling 160's reading,
+# 2026-09-30: "a missing permission is never filed as poison"). A privilege
+# the connected role lacks says nothing about the submission, so the row
+# stays queued with its words. It is kept OUT of `WORLD` on purpose: the
+# standing worker backs off quietly and retries a world failure, and a
+# missing grant does not heal by waiting, so it ends the worker loudly
+# (`worker.run_forever` lets every non-WORLD error through) and reaches
+# the arriving member's request as the error it is.
+NOT_THE_ROW = WORLD + (psycopg.errors.InsufficientPrivilege,)
+
+# WHAT "ACTIVE" MEANS FOR A QUEUE ROW — ONE DEFINITION FOR EVERY READER
+# (founder ruling 160, 2026-09-30: "every reader of the queue must agree on
+# what 'active' means"). The runtime role cannot delete (0116), so a row
+# that has left the queue STAYS in the table, marked `drained_at` and with
+# the person's words removed (`_FINISH_SQL`). A row is active, i.e.
+# waiting, while `drained_at IS NULL`: the claim, the backlog pressure
+# count, the unchanneled sweep, the oldest-waiting age and the standing
+# worker's channel reads all carry this predicate, and 0020/0023's
+# `console.intake_backlog` has filtered on the same column since it was
+# written. `drained_at` means "left the queue": landed as a report or an
+# appeal, or carried to the dead letter.
+ACTIVE = "drained_at IS NULL"
+
 # A model-free floor heuristic — NOT language identification. §5.1's LEP
 # handling is post-intake and model-fed; this only decides QUEUE ORDER.
 # BOTH its error directions are named honestly, because the earlier
@@ -561,7 +584,7 @@ _ADMISSION_COUNT_SQL = (
 _CLAIM_SQL = (
     "SELECT overflow_id, payload, priority, enqueued_at "
     "FROM spine.intake_overflow "
-    "WHERE tenant_id = %s AND source_channel = %s "
+    "WHERE tenant_id = %s AND source_channel = %s AND " + ACTIVE + " "
     "AND (not_before IS NULL OR not_before <= now()) "
     "ORDER BY array_position("
     "ARRAY['tripwire_lexicon','lep_low_confidence','normal']::text[], "
@@ -585,7 +608,46 @@ _CLAIM_SQL = (
 # whole slice exists to remove.
 _BACKLOG_COUNT_SQL = (
     "SELECT count(*) FROM ("
-    "SELECT 1 FROM spine.intake_overflow WHERE tenant_id = %s LIMIT %s) q")
+    "SELECT 1 FROM spine.intake_overflow WHERE tenant_id = %s AND "
+    + ACTIVE + " LIMIT %s) q")
+
+# THE MARK AND THE SCRUB, ONE STATEMENT (founder ruling 160, 2026-09-30:
+# "a drained row is marked terminal and the person's words are removed from
+# it in the same transaction as its transfer"). Every way a row leaves the
+# queue runs it inside the transaction that carries the row away: the
+# drain's landing, the drain's dead letter, the unchanneled sweep's dead
+# letter. Nothing is deleted; the runtime role cannot (0116).
+#
+# WHAT A DONE ROW KEEPS, and why none of it is hers: `overflow_id` and
+# `tenant_id` (identity and the RLS key); `priority` (the lane the law
+# sorted it in, which ruling 172 keeps until removal); `enqueued_at` and
+# `not_before` (the queue's own clocks); `drained_at` (the mark); and the
+# payload cut to the one key `source_channel` is GENERATED from, so the
+# column keeps naming the door it came through — only when that is a
+# lawful channel word (the column is NULL otherwise, and then the payload
+# is `{}`, because an unlawful channel string is whatever was written).
+# WHAT IS REMOVED: everything else in the payload — her words
+# (`content_text`), her contact (`reporter_ref`), her own "when"
+# (`occurred_at`), `provenance`, `verification_tier`, and an appeal's
+# `where`/`when`/`report_id`.
+#
+# The `AND drained_at IS NULL` guard makes the mark happen ONCE: a row
+# another transaction finished first matches nothing, and the caller
+# treats that as "not mine to finish".
+_FINISH_SQL = (
+    "UPDATE spine.intake_overflow SET drained_at = now(), "
+    "payload = CASE WHEN source_channel IS NULL THEN '{}'::jsonb "
+    "ELSE jsonb_build_object('source_channel', source_channel) END "
+    "WHERE tenant_id = %s AND overflow_id = %s AND " + ACTIVE + " "
+    "RETURNING overflow_id")
+
+
+def _finish_queued_row(cur, *, tenant_id: str, overflow_id) -> bool:
+    """Mark one queue row done and remove the person's words from it, in
+    the caller's transaction. True when this call finished it; False when
+    it was already done (or is not this tenant's to see)."""
+    cur.execute(_FINISH_SQL, (tenant_id, overflow_id))
+    return cur.fetchone() is not None
 
 # THE APPEAL IS A REPORT-CLASS WRITE ON THE WEB DOOR (ruling 252; door 5050's
 # B1): an appeal writes permanent rows, so every appeal landed in the window
@@ -1007,16 +1069,23 @@ def drain_overflow(conn, *, tenant_id: str, source_channel: str,
     claim that could not be aimed at one forced every caller to guess a
     budget, and both possible guesses were defects.
 
-    EACH row is CLAIMED and LANDED and REMOVED inside ONE transaction
+    EACH row is CLAIMED and LANDED and FINISHED inside ONE transaction
     (door F3): `FOR UPDATE SKIP LOCKED` so two drainers can never take
-    the same row, and the landing + the removal commit together so no
+    the same row, and the landing + the finish commit together so no
     crash schedule can land a report twice. A duplicate in the
     INSERT-only chain can never be removed, so it must never be written.
 
-    The row is DELETED rather than stamped (door F4): once the typed
+    ~~The row is DELETED rather than stamped (door F4): once the typed
     Report and its sealed event exist, THEY are the record — leaving the
     payload behind would keep the reporter's words and contact in a
-    table no crypto-shred touches.
+    table no crypto-shred touches.~~ — founder ruling 160 (2026-09-30):
+    the runtime role cannot delete (0116), so the row is MARKED
+    (`drained_at`) and its words are REMOVED, in the landing's own
+    transaction (`_FINISH_SQL` names what is scrubbed and what is kept).
+    Door F4's point survives whole: once the Report exists it is the
+    record, and the queue keeps none of her words or contact. A done row
+    is not active (`ACTIVE`), and old done rows are removed by a
+    maintenance role, never the runtime (ruling 172, #516).
     """
     return _drain_locked(conn, tenant_id=tenant_id,
                          source_channel=source_channel, limit=limit)
@@ -1056,9 +1125,13 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                             occurred_at=payload.get("occurred_at"),
                             # …and so does the moment WE first received it:
                             # the queue row's own enqueued_at, sealed into
-                            # provenance.time. The row is deleted moments
+                            # provenance.time. ~~The row is deleted moments
                             # later (door F4), so this is the last chance to
-                            # keep it anywhere at all.
+                            # keep it anywhere at all.~~ — ruling 160
+                            # (2026-09-30): the done row keeps its
+                            # `enqueued_at`, but only until maintenance
+                            # removes it (ruling 172), so the report's own
+                            # sealed time is still the lasting home.
                             arrived_at=queued_at,
                             # The row's own tier — but NOT for the reason
                             # this comment first gave. It said "after a
@@ -1081,10 +1154,17 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                             # reserved word, ruling 127; W5 witnesses it.)
                             intake_priority=priority)
                     with conn.cursor() as cur:
-                        cur.execute(  # census W1
-                            "DELETE FROM spine.intake_overflow WHERE "
-                            "tenant_id = %s AND overflow_id = %s",
-                            (tenant_id, overflow_id))
+                        # census W1 — MARKED AND SCRUBBED, never deleted
+                        # (ruling 160), in the same transaction as the
+                        # landing above. The claim holds this row's lock,
+                        # so it is still active here; if it is not, the
+                        # landing must not commit.
+                        if not _finish_queued_row(cur, tenant_id=tenant_id,
+                                                  overflow_id=overflow_id):
+                            raise RuntimeError(
+                                f"queue row {overflow_id} was finished by "
+                                "another transaction while this one held "
+                                "its claim")
                     drained.append({"priority": priority,
                                     "overflow_id": str(overflow_id),
                                     **out})
@@ -1100,26 +1180,32 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
             # and asserts something about the data the code has no
             # basis for. Leave it queued and claimable; it will drain
             # when the world recovers.
-            if "id" not in claimed or isinstance(exc, WORLD):
+            # A third class joins WORLD here (ruling 160's reading): a
+            # privilege the role lacks is about the role, never the row,
+            # so it is raised as what it is and nothing is dead-lettered.
+            if "id" not in claimed or isinstance(exc, NOT_THE_ROW):
                 raise
             # FRESH transaction: the row's own has already rolled back,
             # so the dead-letter write cannot ride it.
             with conn.transaction():
                 with conn.cursor() as cur:
-                    cur.execute(
-                        "INSERT INTO spine.staging_quarantine "
-                        "(tenant_id, staging_row, reason) "
-                        "VALUES (%s, %s, %s)",
-                        (tenant_id, json.dumps(
-                            {"source": INTAKE_SOURCE,
-                             "overflow_id": str(claimed["id"]),
-                             "payload": claimed["payload"]}),
-                         f"undrainable intake_overflow row: "
-                         f"{type(exc).__name__}"))
-                    cur.execute(  # census W2
-                        "DELETE FROM spine.intake_overflow WHERE "
-                        "tenant_id = %s AND overflow_id = %s",
-                        (tenant_id, claimed["id"]))
+                    # census W2 — the mark and the scrub FIRST, and the
+                    # dead letter only when this transaction is the one
+                    # that finished the row: the row's own transaction
+                    # released its claim when it rolled back, so another
+                    # drainer may have landed or dead-lettered it since.
+                    if _finish_queued_row(cur, tenant_id=tenant_id,
+                                          overflow_id=claimed["id"]):
+                        cur.execute(
+                            "INSERT INTO spine.staging_quarantine "
+                            "(tenant_id, staging_row, reason) "
+                            "VALUES (%s, %s, %s)",
+                            (tenant_id, json.dumps(
+                                {"source": INTAKE_SOURCE,
+                                 "overflow_id": str(claimed["id"]),
+                                 "payload": claimed["payload"]}),
+                             f"undrainable intake_overflow row: "
+                             f"{type(exc).__name__}"))
             continue
         if claimed.get("empty"):
             break
@@ -1190,8 +1276,12 @@ def sweep_unchanneled(conn, *, tenant_id: str, limit: int = 20) -> int:
         with conn.transaction():
             with conn.cursor() as cur:
                 cur.execute(
+                    # ACTIVE: a done row's scrubbed payload is `{}`, so its
+                    # column is NULL too, and without this it would be
+                    # swept again on every tick (ruling 160).
                     "SELECT overflow_id, payload FROM spine.intake_overflow "
-                    "WHERE tenant_id = %s AND source_channel IS NULL "
+                    "WHERE tenant_id = %s AND source_channel IS NULL AND "
+                    + ACTIVE + " "
                     "ORDER BY enqueued_at LIMIT 1 FOR UPDATE SKIP LOCKED",
                     (tenant_id,))
                 row = cur.fetchone()
@@ -1206,10 +1296,14 @@ def sweep_unchanneled(conn, *, tenant_id: str, limit: int = 20) -> int:
                          "overflow_id": str(overflow_id),
                          "payload": payload}),
                      "queue row names no usable source_channel"))
-                cur.execute(  # census W3
-                    "DELETE FROM spine.intake_overflow WHERE "
-                    "tenant_id = %s AND overflow_id = %s",
-                    (tenant_id, overflow_id))
+                # census W3 — marked and scrubbed in the dead letter's own
+                # transaction, never deleted (ruling 160). The row is
+                # claimed above, so it is still active here.
+                if not _finish_queued_row(cur, tenant_id=tenant_id,
+                                          overflow_id=overflow_id):
+                    raise RuntimeError(
+                        f"queue row {overflow_id} was finished by another "
+                        "transaction while this one held its claim")
         swept += 1
     return swept
 
@@ -1512,6 +1606,7 @@ def overflow_age_seconds(conn, *, tenant_id: str):
         cur.execute(
             "SELECT EXTRACT(EPOCH FROM now() - min(enqueued_at)) "
             "FROM spine.intake_overflow "
-            "WHERE tenant_id = %s", (tenant_id,))
+            # a done row is not waiting (ruling 160; `ACTIVE`)
+            "WHERE tenant_id = %s AND " + ACTIVE, (tenant_id,))
         val = cur.fetchone()[0]
     return float(val) if val is not None else None
