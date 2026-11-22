@@ -725,13 +725,10 @@ class Contested(_Campus):
         from packages.spine import paging
         self._on_call(OPS)
         mine = self._report("c13-paged")
-        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
-            conn.execute("SELECT set_config('app.tenant_id', %s, false)",
-                         (T1,))
-            self.assertEqual(paging._page(
-                conn, tenant_id=T1, subject_kind="escalation_task",
-                subject_id=str(uuid.uuid4()), card_id=mine["card_id"],
-                contact_ref=OPS, channel="sms", ack_minutes=15, extra={}), 1)
+        self.assertEqual(paging._page(
+            self._connection(), tenant_id=T1, subject_kind="escalation_task",
+            subject_id=str(uuid.uuid4()), card_id=mine["card_id"],
+            contact_ref=OPS, channel="sms", ack_minutes=15, extra={}), 1)
         [(page_id,)] = self._q("SELECT page_id::text FROM spine.pages WHERE "
                                "tenant_id = %s AND card_id = %s", T1,
                                mine["card_id"])
