@@ -8,14 +8,19 @@ Cost: every reader of the queue must agree on what "active" means." The
 recorded reading adds: "a missing permission is never filed as poison."
 
 EVERY TEST HERE RUNS THE PRODUCT AS `spine_app` (0116: NOLOGIN, no DELETE
-on any `spine` table). A test-only login, `overflow_app_probe`, is created
+on any `spine` table). ~~A test-only login, `overflow_app_probe`, is created
 in this class's own database cluster; it is NOSUPERUSER NOBYPASSRLS
 NOINHERIT and holds exactly two memberships: `spine_app`, which it becomes
 at connection start (`-c role=spine_app`, so `current_user` is `spine_app`
 for every statement the product issues), and `spine_console_reader`, which
 `console/queue.py::read_queue` assumes for the operator's read exactly as
 it does on the owner's socket today (who grants that role to the
-application's own login is Q-12's, and not decided here). The API
+application's own login is Q-12's, and not decided here).~~ Since the Fold
+(#482, 2026-11-22) every application socket is admitted only when its
+session user IS `spine_app`, so a member login that becomes it is refused;
+the class uses the Fold's own fictional direct `spine_app` login
+(`app_role_fixture.install_app_login`), to which 0142 grants the reader
+SET-only, as its neighbours do. The API
 (`/api/reports`, the operator's sign-in, `/api/console/queue`) and the
 standing worker (`worker.drain_tick`) are given that login and nothing
 else. The owner's connection is the FIXTURE only: it clears the window
@@ -43,6 +48,7 @@ from psycopg.conninfo import make_conninfo  # noqa: E402
 
 from packages.spine.intake import damper, worker  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import install_app_login  # noqa: E402
 
 T = db_util.TENANT
 #: a second fictional campus sharing the table
@@ -54,7 +60,6 @@ MIGRATION = "0141"
 #: done rows beside one waiting row in the plan witness
 DONE_ROWS = 5000
 PROBE = "overflow_app_probe"
-PROBE_PASSWORD = "overflow-probe"
 SEAT, SEAT_PASSWORD = "dean-rivera", "meridian-sandbox"  # 0092's sandbox seat
 
 #: EVERY COLUMN `spine.intake_overflow` HAS, and what a done row keeps in
@@ -85,21 +90,12 @@ class _Fixture(unittest.TestCase):
         cls.owner = psycopg.connect(db_util.DSN, autocommit=True)
         cls.addClassCleanup(cls.owner.close)
         with cls.owner.cursor() as cur:
-            cur.execute("DROP ROLE IF EXISTS " + PROBE)
-            cur.execute(
-                "CREATE ROLE " + PROBE + " LOGIN PASSWORD '" + PROBE_PASSWORD
-                + "' NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEDB "
-                "NOCREATEROLE NOREPLICATION")
-            cur.execute("GRANT spine_app TO " + PROBE)
-            cur.execute("GRANT spine_console_reader TO " + PROBE)
             cur.execute(
                 "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
                 "synthetic) VALUES (%s, 'overflow-neighbour', "
                 "'Overflow Neighbour College (synthetic)', true)", (T2,))
         cls.addClassCleanup(cls._drop_probe)
-        cls.app_dsn = make_conninfo(db_util.DSN, user=PROBE,
-                                    password=PROBE_PASSWORD,
-                                    options="-c role=spine_app")
+        cls.app_dsn = install_app_login(cls)
         env = mock.patch.dict(os.environ, {
             "SPINE_DATABASE_URL": cls.app_dsn,
             "SPINE_TENANT_ID": T,
@@ -239,7 +235,9 @@ class OverflowMarkAndScrubTest(_Fixture):
         who = self.app.execute(
             "SELECT current_user, session_user, r.rolsuper, r.rolbypassrls "
             "FROM pg_roles r WHERE r.rolname = current_user").fetchone()
-        self.assertEqual(who, ("spine_app", PROBE, False, False))
+        # Since the Fold (#482): the session user IS spine_app (its direct
+        # fictional login), ~~`PROBE`~~ — admission refuses any other.
+        self.assertEqual(who, ("spine_app", "spine_app", False, False))
         deletable = self._own(
             "SELECT c.relname FROM pg_class c JOIN pg_namespace n "
             "ON n.oid = c.relnamespace WHERE n.nspname = 'spine' "

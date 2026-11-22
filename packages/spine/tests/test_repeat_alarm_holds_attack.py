@@ -20,6 +20,7 @@ import psycopg  # noqa: E402
 
 from packages.spine.intake import damper  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import install_app_login  # noqa: E402
 from packages.spine.tests import test_repeat_alarm_holds as made  # noqa: E402
 
 
@@ -59,6 +60,8 @@ class RepeatAlarmHoldsAttack(unittest.TestCase):
         cls.addClassCleanup(env.stop)
         cls.addClassCleanup(db_util.stop_db)
         db_util.start_db()
+        # The Fold (#482): the API's sockets are the fictional app login.
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         cls.client = made._client()
         cls.addClassCleanup(cls.client.close)
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)

@@ -39,7 +39,7 @@ class CascadeElapsed(unittest.TestCase):
             ports["_consent_why"].return_value = contact
             ports["_drive_queued"].return_value = {}
             wire = MagicMock(wire="fake")
-            report = worker.beat(self.conn, tenant_id=TENANT, adapter=wire,
+            report = worker.beat(self.conn, fold_conn=self.conn, tenant_id=TENANT, adapter=wire,
                                  email_adapter=wire, send_clock=instant)
         self.assertEqual(report["errors"], {})
         inserts = [call.args[1] for call in self.cur.execute.call_args_list

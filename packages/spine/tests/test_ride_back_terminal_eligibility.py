@@ -115,7 +115,7 @@ class FictionalTerminalEligibility(unittest.TestCase):
             patch.object(worker, "_checkpoint_over", return_value="fictional-checkpoint"))
 
     def beat(self):
-        out = worker.beat(self.store, tenant_id=TENANT, sign=lambda value: value,
+        out = worker.beat(self.store, fold_conn=self.store, tenant_id=TENANT, sign=lambda value: value,
                           trusted_ca_pem=b"fictional test authority")
         self.assertEqual(out["errors"], {})
         return out["terminal"]

@@ -50,6 +50,7 @@ from packages.spine.intake.damper import content_key  # noqa: E402
 from packages.spine.intake.tripwire import (  # noqa: E402
     TRIPWIRE_VERSION, tripwire_hit)
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import install_app_login  # noqa: E402
 
 SEAT = "dean-rivera"   # 0092's fictional seeded seat
 ONCALL = "ops-lead"    # 0092's fictional seeded seat, the campus's on-call
@@ -156,6 +157,8 @@ class RepeatAlarmHolds(unittest.TestCase):
         cls.addClassCleanup(env.stop)
         cls.addClassCleanup(db_util.stop_db)
         db_util.start_db()
+        # The Fold (#482): the API's sockets are the fictional app login.
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         cls.client = _client()
         cls.addClassCleanup(cls.client.close)
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
@@ -814,6 +817,8 @@ class HerRepeatIsHeldSweptPagedAndVerified(unittest.TestCase):
         cls.addClassCleanup(env.stop)
         cls.addClassCleanup(db_util.stop_db)
         db_util.start_db()
+        # The Fold (#482): the API's sockets are the fictional app login.
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         cls.client = _client()
         cls.addClassCleanup(cls.client.close)
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
@@ -838,7 +843,8 @@ class HerRepeatIsHeldSweptPagedAndVerified(unittest.TestCase):
 
     def _beat(self, wire, sign):
         from packages.spine import worker
-        out = worker.beat(self.conn, tenant_id=db_util.TENANT, adapter=wire,
+        out = worker.beat(self.conn, fold_conn=self.conn,
+                          tenant_id=db_util.TENANT, adapter=wire,
                           sign=sign, claimant="fictional-repeat-alarm")
         self.assertEqual(out["errors"], {}, out)
         return out

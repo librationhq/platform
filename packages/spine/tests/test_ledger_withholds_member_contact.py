@@ -49,6 +49,7 @@ from packages.spine.console import ledger as ledger_mod  # noqa: E402
 from packages.spine.store.fold import (  # noqa: E402
     HUMAN_ACT_LITERALS, fold_staging)
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import install_app_login  # noqa: E402
 
 T1 = db_util.TENANT                    # Meridian Ridge, fictional (0001)
 T2 = "00000000-0000-4000-8000-0000000006f5"   # another fictional campus
@@ -101,7 +102,7 @@ class LedgerWithholdsMemberContact(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = T1
         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
         from fastapi.testclient import TestClient
@@ -504,7 +505,7 @@ class ASeatsHandoffActsStillNameTheSeat(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = T1
         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
         from fastapi.testclient import TestClient
@@ -525,7 +526,7 @@ class ASeatsHandoffActsStillNameTheSeat(unittest.TestCase):
         [(cls.card,)] = cls.conn.execute(
             "SELECT card_id::text FROM spine.reports WHERE tenant_id = %s "
             "AND content_text = %s", (T1, cls.DANGER)).fetchall()
-        beat(cls.conn, tenant_id=T1, adapter=None,
+        beat(cls.conn, fold_conn=cls.conn, tenant_id=T1, adapter=None,
              claimant="ledger-handoff-w1")
         r = c.post("/api/console/session/login",
                    json={"handle": SEAT, "password": PW})
@@ -546,7 +547,7 @@ class ASeatsHandoffActsStillNameTheSeat(unittest.TestCase):
         r = c.post(f"/api/console/cards/{cls.card}/handoff-confirmed",
                    json={"reason": "She reached the emergency line."})
         cls.status["confirm"] = r.status_code
-        beat(cls.conn, tenant_id=T1, adapter=None,
+        beat(cls.conn, fold_conn=cls.conn, tenant_id=T1, adapter=None,
              claimant="ledger-handoff-w1")
         fold_staging(cls.conn, tenant_id=T1)
         cls.operations = [row[0] for row in cls.conn.execute(
@@ -632,7 +633,7 @@ class TheRideBacksAnswersAreAMembersActs(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = T1
         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
         from fastapi.testclient import TestClient
@@ -724,7 +725,7 @@ class TheReadFailsClosedThroughTheRoute(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = T1
         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
         from fastapi.testclient import TestClient

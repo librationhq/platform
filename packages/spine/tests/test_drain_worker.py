@@ -113,17 +113,25 @@ class DrainWorkerTest(unittest.TestCase):
     # FOLD-ROLE-1: the production worker now opens a direct spine_app
     # socket. These paths must work through that socket, not the owner
     # connection used above to seed and inspect the isolated fixture.
-    def test_app_role_deletes_a_normally_drained_overflow_row(self):
+    # Replayed onto #510 (2026-11-22, #482 stage three): the drain MARKS a
+    # finished row and removes its words, never deletes it (ruling 160), so
+    # each witness reads what is still WAITING and requires every done row
+    # to stay, scrubbed. ~~"deletes a normally drained overflow row"~~.
+    def test_app_role_marks_a_normally_drained_overflow_row(self):
         queued = self._flood(CAP + 2)
         self.assertGreater(queued, 0)
+        total = self._q("SELECT count(*) FROM spine.intake_overflow")
         self._roll_the_window()
         with open_app_connection(install_app_login(self), T) as app:
             out = worker.drain_tick(app, tenant_id=T)
         self.assertGreater(out["drained"], 0)
-        self.assertLess(
-            self._q("SELECT count(*) FROM spine.intake_overflow"), queued)
+        self.assertLess(self._waiting(), queued)
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.intake_overflow"), total,
+            "the app's drain deleted a row instead of marking it")
+        self.assertTrue(self._done_rows_hold_no_words())
 
-    def test_app_role_quarantines_and_deletes_poison(self):
+    def test_app_role_quarantines_and_marks_poison(self):
         self._flood(CAP + 2)
         with self.conn.cursor() as cur:
             cur.execute(
@@ -137,8 +145,12 @@ class DrainWorkerTest(unittest.TestCase):
         self.assertEqual(
             self._q("SELECT count(*) FROM spine.staging_quarantine"), 1)
         self.assertEqual(
+            self._waiting("priority = 'tripwire_lexicon'"), 0)
+        self.assertEqual(
             self._q("SELECT count(*) FROM spine.intake_overflow WHERE "
-                    "priority = 'tripwire_lexicon'"), 0)
+                    "priority = 'tripwire_lexicon' AND drained_at IS NOT NULL"),
+            1, "the poison row was deleted instead of marked")
+        self.assertTrue(self._done_rows_hold_no_words())
 
     def test_app_role_sweeps_an_unchanneled_overflow_row(self):
         with self.conn.cursor() as cur:
@@ -148,8 +160,11 @@ class DrainWorkerTest(unittest.TestCase):
         with open_app_connection(install_app_login(self), T) as app:
             out = worker.drain_tick(app, tenant_id=T)
         self.assertEqual(out["swept"], 1)
+        self.assertEqual(self._waiting(), 0)
         self.assertEqual(
-            self._q("SELECT count(*) FROM spine.intake_overflow"), 0)
+            self._q("SELECT count(*) FROM spine.intake_overflow WHERE "
+                    "drained_at IS NOT NULL AND payload = '{}'::jsonb"), 1,
+            "the unchanneled row was deleted instead of marked")
         self.assertEqual(
             self._q("SELECT count(*) FROM spine.staging_quarantine"), 1)
 

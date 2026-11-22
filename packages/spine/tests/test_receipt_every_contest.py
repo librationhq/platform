@@ -58,6 +58,7 @@ from packages.spine.intake import damper  # noqa: E402
 from packages.spine.intake.damper import content_key  # noqa: E402
 from packages.spine.intake.tripwire import tripwire_hit  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import install_app_login  # noqa: E402
 from packages.spine.tests.test_journey_1_member_reports import (  # noqa: E402
     _page_headers, _page_html, _page_texts)
 
@@ -142,6 +143,8 @@ class ReceiptEveryContest(unittest.TestCase):
         cls.addClassCleanup(env.stop)
         cls.addClassCleanup(db_util.stop_db)
         db_util.start_db()
+        # The Fold (#482): the API's sockets are the fictional app login.
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         from fastapi.testclient import TestClient
 
         from packages.spine.api import app as api

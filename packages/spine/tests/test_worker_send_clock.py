@@ -53,25 +53,25 @@ class WorkerNoticeClock(unittest.TestCase):
         self.organs["_mark_beat"].assert_called_once_with(self.conn, tenant_id=TENANT)
 
     def test_one_send_clock_read_serves_the_entire_configured_beat(self):
-        report = worker.beat(self.conn, tenant_id=TENANT, adapter=self.wire, now=DOMAIN_TIME)
+        report = worker.beat(self.conn, fold_conn=self.conn, tenant_id=TENANT, adapter=self.wire, now=DOMAIN_TIME)
         self.clock.assert_called_once_with()
         self.verify_dispatch(report)
 
     def test_injection_uses_the_supplied_instant_without_a_clock_read(self):
-        report = worker.beat(self.conn, tenant_id=TENANT, adapter=self.wire, now=DOMAIN_TIME,
+        report = worker.beat(self.conn, fold_conn=self.conn, tenant_id=TENANT, adapter=self.wire, now=DOMAIN_TIME,
                              send_clock=SEND_TIME)
         self.clock.assert_not_called()
         self.verify_dispatch(report)
 
     def test_unconfigured_dispatch_never_reads_the_send_clock(self):
-        report = worker.beat(self.conn, tenant_id=TENANT, now=DOMAIN_TIME)
+        report = worker.beat(self.conn, fold_conn=self.conn, tenant_id=TENANT, now=DOMAIN_TIME)
         self.assertIn("unconfigured", report["dispatch"])
         self.clock.assert_not_called()
         self.organs["run_send"].assert_not_called()
 
     def test_naive_send_time_is_rejected_before_any_organ_can_act(self):
         with self.assertRaises(ValueError):
-            worker.beat(self.conn, tenant_id=TENANT, adapter=self.wire,
+            worker.beat(self.conn, fold_conn=self.conn, tenant_id=TENANT, adapter=self.wire,
                         send_clock=SEND_TIME.replace(tzinfo=None))
         self.clock.assert_not_called()
         self.assertEqual(self.conn.mock_calls, [])
