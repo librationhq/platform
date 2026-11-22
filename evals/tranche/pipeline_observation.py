@@ -17,6 +17,23 @@ Path = Literal["ordinary", "u1_gated", "budget"]
 _STEPS = frozenset(CLAIM_TYPES)
 _CAUSES = frozenset(get_args(Abstained.model_fields["cause"].annotation))
 _BUDGET_CAUSE = "spend_ceiling"
+_BUDGET_METADATA = {"detail", "failure_kind"}
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class ReceiptEvidence:
+    """A typed claim paired with the fields established by its source.
+
+    A native pipeline claim includes the defaults the pipeline evaluated.
+    A serialized receipt only establishes the fields the record carries.
+    """
+
+    claim: BaseModel
+    observed_fields: frozenset[str]
+
+    def as_record(self) -> dict:
+        """Export exactly the observed fields, including explicit nulls."""
+        return self.claim.model_dump(mode="json", include=self.observed_fields)
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -29,7 +46,7 @@ class ReconciledObservation:
     path: Path | None
     degraded: tuple[str, ...] | None
     causes: tuple[str, ...] | None
-    claims: Mapping[str, BaseModel]
+    claims: Mapping[str, ReceiptEvidence]
 
 
 def _summary(values, allowed):
@@ -41,22 +58,28 @@ def _summary(values, allowed):
     return tuple(values)
 
 
-def _claims(raw):
+def _receipts(raw):
     if raw is None:
         return {}
     if not isinstance(raw, Mapping):
         raise ValueError()
-    claims = {}
+    receipts = {}
     for step, receipt in raw.items():
         model = CLAIM_TYPES[step]
         if receipt is None:
             continue
-        if isinstance(receipt, Abstained) or (
-            isinstance(receipt, Mapping) and receipt.get("abstained") is True
-        ):
-            model = Abstained
-        claims[step] = model.model_validate(receipt, strict=True)
-    return claims
+        if isinstance(receipt, ReceiptEvidence):
+            receipt = receipt.as_record()
+        if isinstance(receipt, Mapping):
+            model = Abstained if receipt.get("abstained") is True else model
+            claim = model.model_validate(dict(receipt), strict=True)
+            fields = frozenset(receipt)
+        else:
+            model = Abstained if isinstance(receipt, Abstained) else model
+            claim = model.model_validate(receipt, strict=True)
+            fields = frozenset(model.model_fields)
+        receipts[step] = ReceiptEvidence(claim, fields)
+    return receipts
 
 
 def _run_steps(raw):
@@ -71,13 +94,6 @@ def _run_steps(raw):
                 raise ValueError()
             steps.add(step)
     return steps
-
-
-def _observed_field(raw_claims, step, field):
-    # A native receipt carries the values the pipeline evaluated. A
-    # serialized receipt may lose fields before schema validation fills them.
-    raw = raw_claims[step]
-    return not isinstance(raw, Mapping) or field in raw
 
 
 def _compatible_outages(claims, outages, degraded, causes, eligible):
@@ -96,7 +112,8 @@ def _compatible_outages(claims, outages, degraded, causes, eligible):
     )
 
 
-def _interpret(claims, raw_claims, run_steps, degraded, causes, route):
+def _interpret(receipts, run_steps, degraded, causes, route):
+    claims = {step: evidence.claim for step, evidence in receipts.items()}
     if (_BUDGET_CAUSE in (causes or ())
             or any(isinstance(claim, Abstained) and claim.cause == _BUDGET_CAUSE
                    for claim in claims.values())
@@ -108,21 +125,28 @@ def _interpret(claims, raw_claims, run_steps, degraded, causes, route):
                     and claim.failure_kind is None and claim.detail is None
                     for claim in claims.values())
         )
-        return "budget", "triage_review", compatible, False
+        metadata_missing = any(_BUDGET_METADATA - evidence.observed_fields
+                               for evidence in receipts.values())
+        return "budget", "triage_review", compatible, metadata_missing
 
     unknown_skips = {
         step for step in STEPS_WITHOUT_AN_INPUT
         if isinstance(claims.get(step), Abstained) and claims[step].cause == "not_dispatched"
-        and not _observed_field(raw_claims, step, "failure_kind")
+        and "failure_kind" not in receipts[step].observed_fields
     }
     classified = {step: claim for step, claim in claims.items() if step not in unknown_skips}
     outages = {step: claim.cause for step, claim in classified.items()
                if isinstance(claim, Abstained) and not _structurally_skipped(claim)}
 
-    gated = ("u1" in (degraded or ()) or ("u1" in claims and _gated(claims)))
-    downstream = (claims.keys() | (degraded or frozenset())) - {"u1"}
-    ordinary = (("u1" in claims and not _gated(claims)) or bool(downstream)
-                or route == "continue" or len(causes or ()) > 1)
+    u1_gated = "u1" in claims and _gated(claims)
+    gated = u1_gated or "u1" in (degraded or ())
+    downstream = (claims.keys() | run_steps | (degraded or frozenset())) - {"u1"}
+    can_gate = not (downstream or ("u1" in claims and not u1_gated)
+                    or route == "continue" or len(causes or ()) > 1)
+    # A downstream seal is compatible with both ordinary and budget passes.
+    # With no budget marker above, a published summary or receipt excludes budget.
+    can_budget = not (claims or degraded is not None or causes is not None or route == "continue")
+    ordinary = not can_gate and not can_budget
     path = "u1_gated" if gated else "ordinary" if ordinary else None
 
     # The packet lacks the taxonomy release. See whether the actual route
@@ -133,8 +157,9 @@ def _interpret(claims, raw_claims, run_steps, degraded, causes, route):
     u3 = claims.get("u3")
     u3_fields_missing = False
     if isinstance(u3, U3Resolution):
-        has_candidates = _observed_field(raw_claims, "u3", "candidates")
-        u3_fields_missing = not has_candidates or not _observed_field(raw_claims, "u3", "no_match")
+        u3_fields = receipts["u3"].observed_fields
+        has_candidates = "candidates" in u3_fields
+        u3_fields_missing = not has_candidates or "no_match" not in u3_fields
         if not has_candidates and not u3.no_match:
             operator_claims = {step: claim for step, claim in classified.items() if step != "u3"}
     needs_triage = gated or degraded or causes or _needs_an_operator(operator_claims, routable)
@@ -144,14 +169,14 @@ def _interpret(claims, raw_claims, run_steps, degraded, causes, route):
         eligible = {"u1"}
     elif ordinary:
         eligible -= {"u1"}
-    # A run ID proves a seal, even for a step that was never dispatched.
     compatible = (
-        not (gated and (ordinary or run_steps - {"u1"}))
+        (not gated or can_gate)
         and all(_structurally_skipped(claim) == (step in STEPS_WITHOUT_AN_INPUT)
                 for step, claim in classified.items())
         and _compatible_outages(claims, outages, degraded, causes, eligible)
     )
-    return path, "triage_review" if needs_triage else None, compatible, bool(unknown_skips) or u3_fields_missing
+    required_route = "triage_review" if needs_triage else None
+    return path, required_route, compatible, bool(unknown_skips) or u3_fields_missing
 
 
 def reconcile_observation(record: Mapping) -> ReconciledObservation:
@@ -161,7 +186,8 @@ def reconcile_observation(record: Mapping) -> ReconciledObservation:
     and compatible, False when the evidence contradicts the pipeline,
     and None when required evidence is missing. Omitted and null summaries
     or receipts are unobserved. Known run IDs also constrain where the
-    pipeline stopped. Malformed fields or receipts raise a generic ValueError.
+    pipeline stopped. Returned receipts can be supplied as claims on a
+    subsequent read. Malformed fields or receipts raise a generic ValueError.
     """
     if not isinstance(record, Mapping):
         raise ValueError("Invalid pipeline observation")
@@ -169,8 +195,7 @@ def reconcile_observation(record: Mapping) -> ReconciledObservation:
         route = record.get("route")
         if route is not None and route not in get_args(Route):
             raise ValueError()
-        raw_claims = record.get("claims")
-        claims = _claims(raw_claims)
+        receipts = _receipts(record.get("claims"))
         run_steps = _run_steps(record.get("runs"))
         degraded = _summary(record.get("degraded"), _STEPS)
         causes = _summary(record.get("causes"), _CAUSES)
@@ -180,7 +205,7 @@ def reconcile_observation(record: Mapping) -> ReconciledObservation:
     degraded_set = frozenset(degraded) if degraded is not None else None
     cause_set = frozenset(causes) if causes is not None else None
     path, required_route, compatible, fields_missing = _interpret(
-        claims, raw_claims, run_steps, degraded_set, cause_set, route
+        receipts, run_steps, degraded_set, cause_set, route
     )
     expected_steps = {"u1"} if path == "u1_gated" else _STEPS
     if (not compatible or (route is not None and required_route is not None and route != required_route)
@@ -188,9 +213,9 @@ def reconcile_observation(record: Mapping) -> ReconciledObservation:
             or (causes is not None and len(causes) != len(cause_set))):
         status = False
     elif (route is not None and degraded is not None and causes is not None
-          and claims.keys() == expected_steps and not fields_missing):
+          and receipts.keys() == expected_steps and not fields_missing):
         status = True
     else:
         status = None
     return ReconciledObservation(status, route, required_route, path, degraded, causes,
-                                 MappingProxyType(claims))
+                                 MappingProxyType(receipts))

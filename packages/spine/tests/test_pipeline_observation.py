@@ -147,7 +147,7 @@ class PipelineObservationTest(unittest.TestCase):
         result = reconcile_observation(serialized(ordinary))
         self.assertIs(result.status, True)
         self.assertEqual(result.path, "ordinary")
-        self.assertEqual(result.claims["u5"], ordinary["claims"]["u5"])
+        self.assertEqual(result.claims["u5"].claim, ordinary["claims"]["u5"])
 
         failed, called = pipeline_packet("launch_failure")
         self.assertNotIn("u7", called)
@@ -220,3 +220,60 @@ class PipelineObservationTest(unittest.TestCase):
         stopped, _ = pipeline_packet("noncampus")
         stopped["runs"]["u2"] = None
         self.assertIs(reconcile_observation(stopped).status, True)
+
+
+    def test_returned_receipts_preserve_native_defaults_and_serialized_omissions(self):
+        native, _ = pipeline_packet()
+        self.assertNotIn("no_match", native["claims"]["u3"].model_fields_set)
+        complete = reconcile_observation(native)
+        self.assertIs(complete.status, True)
+        self.assertIs(complete.claims["u3"].as_record()["no_match"], False)
+
+        recorded = serialized(native)
+        del recorded["claims"]["u3"]["candidates"]
+        partial = reconcile_observation(recorded)
+        self.assertNotIn("candidates", partial.claims["u3"].observed_fields)
+        self.assertIn("no_match", partial.claims["u3"].observed_fields)
+        self.assertIs(partial.claims["u3"].as_record()["no_match"], False)
+
+        with self.subTest(form="public receipts"):
+            reread = reconcile_observation({**recorded, "claims": dict(partial.claims)})
+            self.assertEqual((reread.status, reread.required_route), (None, None))
+        with self.subTest(form="JSON"):
+            claims = {step: receipt.as_record() for step, receipt in partial.claims.items()}
+            self.assertEqual(claims, recorded["claims"])
+            reread = reconcile_observation(json.loads(json.dumps({**recorded, "claims": claims})))
+            self.assertEqual((reread.status, reread.required_route), (None, None))
+
+    def test_observed_budget_failure_wins_over_missing_other_metadata(self):
+        stopped, _ = pipeline_packet("budget")
+        recorded = serialized(stopped)
+        del recorded["claims"]["u7"]["detail"]
+        recorded["claims"]["u8"]["failure_kind"] = "overloaded_error"
+
+        incompatible = reconcile_observation(recorded)
+        self.assertIs(incompatible.status, False)
+        self.assertNotIn("detail", incompatible.claims["u7"].as_record())
+        self.assertIsNone(incompatible.claims["u8"].as_record()["detail"])
+
+        recorded["claims"]["u8"]["failure_kind"] = None
+        partial = reconcile_observation(recorded)
+        self.assertIs(partial.status, None)
+        self.assertEqual(partial.required_route, "triage_review")
+
+    def test_a_downstream_seal_needs_separate_evidence_to_identify_its_branch(self):
+        ordinary, _ = pipeline_packet()
+        downstream_only = {"runs": {"u2": ordinary["runs"]["u2"]}}
+        self.assertIsNone(reconcile_observation(downstream_only).path)
+
+        # A published empty cause list also excludes the budget branch.
+        ordinary_partial = reconcile_observation({**downstream_only, "causes": []})
+        self.assertEqual((ordinary_partial.status, ordinary_partial.path), (None, "ordinary"))
+        self.assertIsNone(ordinary_partial.required_route)
+
+        budget, _ = pipeline_packet("budget")
+        budget_partial = reconcile_observation({
+            "runs": downstream_only["runs"], "causes": budget["causes"],
+        })
+        self.assertEqual((budget_partial.status, budget_partial.path), (None, "budget"))
+        self.assertEqual(budget_partial.required_route, "triage_review")
