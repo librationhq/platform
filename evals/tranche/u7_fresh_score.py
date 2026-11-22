@@ -22,7 +22,11 @@ _CLOCK = r"(?:\d{2}(?::\d{2}){1,2}|\d{2}(?:\d{2}){0,2})"
 _INSTANT = re.compile(rf"(?P<date>{_DATE})[T ]+(?P<clock>{_CLOCK})(?:[.,](?P<fraction>\d+))?"
                       rf"\s*(?P<zone>{_ZONE})?", re.I)
 _ANNOTATION = re.compile(rf"(?:\s*\(\s*({_ZONE})\s*\)|\s+({_ZONE}))$", re.I)
-_NEXT_CLOCK = re.compile(rf"""[,/ ]+(?:received\b[ :=]*)?(?=['"]?{_DATE}[T ])""", re.I)
+_CLOCK_LABEL = re.compile(r"(?:received|at)\b[\s:=]*", re.I)
+_QUOTE = r"""(?:['"]\s*)?"""
+_CLOCK_START = re.compile(rf"{_QUOTE}(?:{_CLOCK_LABEL.pattern})?{_QUOTE}{_DATE}[T ]", re.I)
+# A separator inside a quoted expression belongs to that expression.
+_CLOCK_TOKENS = re.compile(r"""(?P<quoted>"[^"]*"|'[^']*')|(?P<unclosed>['"])|(?P<separator>[,/\s]+)""")
 
 
 def enrolled(case):
@@ -41,9 +45,17 @@ def _offset(zone):
 def _clock(text, expected):
     text = text.strip()
     offsets = []
+    labeled = False
     while True:
         if len(text) >= 2 and text[0] in "\"'" and text[-1] == text[0]:
             text = text[1:-1].strip()
+        label = _CLOCK_LABEL.match(text)
+        if label:
+            if labeled:
+                return "unavailable"
+            labeled = True
+            text = text[label.end():].strip()
+            continue
         match = _INSTANT.fullmatch(text)
         if match is not None:
             break
@@ -75,6 +87,29 @@ def _clock(text, expected):
     return "correct" if instant == expected else "wrong"
 
 
+def _clocks(text, expected):
+    # Every position, including the first, goes through the same parser.
+    # Keep any unsupported fragment as evidence that the receipt is incomplete.
+    text = text.strip()
+    statuses = []
+    start = 0
+    head = _CLOCK_START.match(text)
+    for token in _CLOCK_TOKENS.finditer(text):
+        if token.lastgroup == "unclosed":
+            return "unavailable"
+        if token.lastgroup != "separator" or (head and token.start() < head.end()):
+            continue
+        next_head = _CLOCK_START.match(text, token.end())
+        if next_head:
+            statuses.append(_clock(text[start:token.start()], expected))
+            start = token.end()
+            head = next_head
+    statuses.append(_clock(text[start:], expected))
+    if "wrong" in statuses:
+        return "wrong"
+    return "unavailable" if "unavailable" in statuses else "correct"
+
+
 def _json_receipt(text, channel, received):
     # Keep duplicate fields so a correct value cannot hide a contradictory one.
     try:
@@ -92,7 +127,7 @@ def _json_receipt(text, channel, received):
             seen.add("received")
             if not isinstance(value, str):
                 return "wrong"
-            status = _clock(value, received)
+            status = _clocks(value, received)
             if status == "wrong":
                 return status
             if status == "unavailable":
@@ -129,12 +164,9 @@ def grade(evidence, channel, fixture_received, channels):
     channel_claim = rf"(?:{source}\b|{labeled_channel})"
     if re.fullmatch(channel_claim, text, re.I):
         return "wrong"
-    receipt = re.fullmatch(rf"{channel_claim}[ ,]*(?:(?:received|at)\b[ :=]*)?(?P<clocks>.+)", text, re.I)
+    receipt = re.fullmatch(rf"{channel_claim}[ ,]*(?P<clocks>.+)", text, re.I)
     if receipt is None:
-        receipt = re.fullmatch(rf"received\s*[:=]\s*(?P<clocks>.+?)[ ,]+{labeled_channel}", text, re.I)
+        receipt = re.fullmatch(rf"(?P<clocks>.+?)[ ,]+{labeled_channel}", text, re.I)
     if receipt is None:
         return "unavailable"
-    statuses = [_clock(part, received) for part in _NEXT_CLOCK.split(receipt["clocks"])]
-    if "wrong" in statuses:
-        return "wrong"
-    return "unavailable" if "unavailable" in statuses else "correct"
+    return _clocks(receipt["clocks"], received)
