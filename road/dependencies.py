@@ -45,9 +45,17 @@ def check_locks(tree):
     except (OSError, ValueError) as exc:
         return "FAIL", f"{CI_LOCK}: {exc}"
     dockerfile = (tree / "Dockerfile").read_text(encoding="utf-8")
-    images = re.findall(r"^[ \t]*FROM[ \t]+(?:--platform=\S+[ \t]+)?(\S+)", dockerfile, re.I | re.M)
-    if not images or any(image.lower() != "scratch" and not IMAGE.fullmatch(image) for image in images):
-        return "FAIL", "Dockerfile base images need a SHA-256 digest"
+    declarations = re.findall(r"^[ \t]*FROM[ \t]+(.*)$", dockerfile, re.I | re.M)
+    if not declarations:
+        return "FAIL", "Dockerfile has no base image declaration"
+    stages = {"scratch"}
+    for declaration in declarations:
+        source = re.fullmatch(r"(?:--platform=\S+\s+)?(\S+)(?:\s+AS\s+([a-z][a-z0-9_.-]*))?",
+                              declaration.strip(), re.I | re.ASCII)
+        if not source or (source[1].lower() not in stages and not IMAGE.fullmatch(source[1])):
+            return "FAIL", "Dockerfile external base images need a SHA-256 digest"
+        if source[2]:
+            stages.add(source[2].lower())
     try:
         database = suite.image(tree)
     except (OSError, SyntaxError, SystemExit):
