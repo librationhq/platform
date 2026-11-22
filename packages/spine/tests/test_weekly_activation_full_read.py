@@ -17,7 +17,10 @@ class ActivationFullRead(unittest.TestCase):
     def test_fractional_landing_read_in_both_github_queries(self):
         self.check_landing("2026-01-06T03:37:00.125Z")
 
-    def check_landing(self, merged):
+    def test_saved_landing_with_equivalent_zero_fraction(self):
+        self.check_landing("2026-01-06T03:37:01Z", replay_merged="2026-01-06T03:37:01.000Z")
+
+    def check_landing(self, merged, *, replay_merged=None):
         head = "a" * 40
         merge = "b" * 40
         end = {"hasNextPage": False, "endCursor": None}
@@ -71,6 +74,11 @@ class ActivationFullRead(unittest.TestCase):
             self.assertEqual(status, 0, errors.getvalue())
             self.assertIn("0 scheduled", output.getvalue())
             self.assertEqual(json.loads(saved.read_text())["functional_activation"]["active_from"], merged)
+            if replay_merged is not None:
+                capture = json.loads(saved.read_text())
+                capture["prs"][0]["merged"] = replay_merged
+                capture["functional_activation"]["landing_merged_at"] = replay_merged
+                saved.write_text(json.dumps(capture))
             with (patch.object(weekly, "gh", side_effect=AssertionError("offline")),
                   contextlib.redirect_stdout(io.StringIO()) as replay):
                 self.assertEqual(weekly.main([*args, "--from", str(saved)]), status)
