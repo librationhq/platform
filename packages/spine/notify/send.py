@@ -165,6 +165,17 @@ _LOG = logging.getLogger(__name__)
 _ACCEPT_STATE = {"sms": "gateway_accepted", "email": "dispatched"}
 
 
+def wall_clock() -> datetime:
+    """THE SEND CLOCK'S ONE SOURCE: the process wall clock, aware UTC.
+
+    `worker.beat` reads it once per beat, inside its dispatch organ, and
+    hands that instant to the send paths below as `send_clock`; an entry
+    reads it itself only when a direct caller passes none. It is the only
+    process-clock read those paths may reach, so their no-own-clock
+    witness (`tests/test_send_clock.py`) has one name to admit."""
+    return datetime.now(timezone.utc)
+
+
 def _seal(cur, tenant_id, card_id, literal, payload):
     cur.execute(
         "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
@@ -175,7 +186,7 @@ def _seal(cur, tenant_id, card_id, literal, payload):
 
 def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
           detail=None, provider_ref=None, wire=None, channel=None,
-          since=None):
+          observed_attempt: tuple[datetime, int] | None = None, send_clock=None):
     """One honest state move + its seal, in ONE transaction; refuses when
     the row is not where the caller believed (the CAS discipline).
 
@@ -214,7 +225,18 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
     `dispatched` for email — records `accepted_at`, and the COALESCE means
     email's SECOND accept-class rung (`dispatched → gateway_accepted`,
     when the MX answers) cannot re-date it. The schema refuses a re-stamp
-    too; this expression simply never asks."""
+    too; this expression simply never asks.
+
+    **BOTH STAMPS TAKE THE CALLER'S SEND CLOCK WHEN ONE IS PASSED.** Every
+    send path (`run_send`, the resume, the release, the sweep and the
+    reconcile) passes `send_clock`, the one instant `worker.beat` read for
+    its dispatch organ, and `accepted_at` and `updated_at` are stamped with
+    it. A caller that passes none, as `record_dlr`'s webhook does, keeps
+    the database's `now()` for both, as before: that fallback is the one
+    database clock the no-own-clock witness admits here, and no send path
+    reaches it."""
+    stamp = "%(clock)s" if send_clock is not None else "now()"
+    since, read_attempts = observed_attempt or (None, None)
     freeze_legs = ""
     if to == "sending":
         freeze_legs = (
@@ -227,24 +249,25 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
     with conn.transaction():
         with conn.cursor() as cur:
             cur.execute(
-                "UPDATE spine.delivery_projections SET state = %(to)s, "
-                "detail = COALESCE(%(detail)s, detail), "
-                "receipt_ref = COALESCE(%(ref)s, receipt_ref), "
-                "accepted_at = COALESCE(accepted_at, CASE WHEN "
-                "%(to)s = ANY(%(accept)s) THEN now() END), "
-                "attempt_count = attempt_count + CASE WHEN "
-                "%(to)s = 'sending' THEN 1 ELSE 0 END, updated_at = now() "
-                "WHERE tenant_id = %(t)s AND delivery_id = %(d)s "
-                "AND state = %(expect)s" + freeze_legs
-                # `since`: the row's clock as the caller READ it — a move
-                # decided from a read must not land on a row that left and
-                # came back to the same state in between (B1's class; the
-                # sweep below is its one caller).
-                + ("" if since is None else " AND updated_at = %(since)s"),
+                # kept one literal so the tenancy census sees tenant_id in it
+                ("UPDATE spine.delivery_projections SET state = %(to)s, "
+                 "detail = COALESCE(%(detail)s, detail), "
+                 "receipt_ref = COALESCE(%(ref)s, receipt_ref), "
+                 "accepted_at = COALESCE(accepted_at, CASE WHEN "
+                 "%(to)s = ANY(%(accept)s) THEN {stamp} END), "
+                 "attempt_count = attempt_count + CASE WHEN "
+                 "%(to)s = 'sending' THEN 1 ELSE 0 END, updated_at = {stamp}"
+                 " WHERE tenant_id = %(t)s AND delivery_id = %(d)s "
+                 "AND state = %(expect)s").replace("{stamp}", stamp)
+                + freeze_legs
+                # A sweep must still see the attempt it read, even when a
+                # later attempt has the same send timestamp.
+                + (" AND updated_at = %(since)s AND attempt_count = %(read_attempts)s"
+                   if observed_attempt is not None else ""),
                 {"to": to, "detail": detail, "ref": provider_ref,
                  "accept": sorted(set(_ACCEPT_STATE.values())),
                  "t": tenant_id, "d": delivery_id, "expect": expect,
-                 "since": since})
+                 "since": since, "read_attempts": read_attempts, "clock": send_clock})
             if cur.rowcount != 1:
                 if to == "sending":
                     cur.execute(
@@ -539,7 +562,8 @@ def _declared_wires(adapters) -> dict:
 
 
 def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
-             adapter, email_adapter=None) -> dict:
+             adapter, email_adapter=None,
+             send_clock: datetime | None = None) -> dict:
     """Drive one authorized outbox item to per-person, PER-CHANNEL
     outcomes. Returns `{notice_id, accepted, failed, ambiguous, deferred,
     unroutable, suppressed, withdrawn, withheld}`.
@@ -556,7 +580,13 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
     meaning ("every person not messaged"), kept true under channel
     multiplicity, where the old subtraction went NEGATIVE the moment one
     person carried two rows; `withdrawn` is the subset withheld by the
-    member's own revocation."""
+    member's own revocation.
+
+    `send_clock` is the beat's send clock (`worker.beat`): the plan, the
+    expiry default, the minted rows' stamps and the `deferred` count all
+    read it, and a direct caller that passes none gets `wall_clock()`
+    once."""
+    send_clock = send_clock or wall_clock()
     # N2c (door 4457 A2): the seams answer BEFORE the fence — a refused
     # pass leaves the item `pending`, the notice `approved`, no row
     # minted and nothing sealed.
@@ -637,7 +667,7 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
             quiet_hours=policy["quiet_hours"],
             cascade_window_minutes=int(
                 policy["fallback_cascade_window"]["minutes"]),
-            now=datetime.now(timezone.utc))}
+            now=send_clock)}
         if any(pl.refused for pl in plan.values()):
             # **Q-31'S RUNTIME BACKSTOP, LOUD ON PURPOSE.** The founder
             # ruled the campus clock an ACTIVATION constraint, so a live
@@ -676,10 +706,10 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
             # composition later provides.
             cur.execute(
                 "UPDATE spine.notices SET state = 'dispatching', "
-                "expiry = COALESCE(expiry, now() + interval '7 days') "
+                "expiry = COALESCE(expiry, %s + interval '7 days') "
                 "WHERE tenant_id = %s AND notice_id = %s "
                 "AND state = 'approved' RETURNING expiry",
-                (tenant_id, notice_id))
+                (send_clock, tenant_id, notice_id))
             moved = cur.fetchall()
             if len(moved) != 1:
                 raise ValueError(
@@ -719,9 +749,11 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                         cur.execute(
                             "INSERT INTO spine.delivery_projections "
                             "(tenant_id, notice_id, recipient_ref, "
-                            "channel, endpoint, state, detail) VALUES "
-                            "(%s,%s,%s,%s,%s,'endpoint_suppressed',%s)",
-                            (tenant_id, notice_id, m, ch, endpoint, why))
+                            "channel, endpoint, state, detail, created_at, "
+                            "updated_at) VALUES "
+                            "(%s,%s,%s,%s,%s,'endpoint_suppressed',%s,%s,%s)",
+                            (tenant_id, notice_id, m, ch, endpoint, why,
+                             send_clock, send_clock))
                         _seal(cur, tenant_id, card_id,
                               "delivery.endpoint_suppressed",
                               {"notice_id": str(notice_id),
@@ -732,8 +764,8 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                             "INSERT INTO spine.delivery_projections "
                             "(tenant_id, notice_id, recipient_ref, "
                             "channel, endpoint, state, deferred_until, "
-                            "detail) VALUES "
-                            "(%s,%s,%s,%s,%s,'queued',%s,%s)",
+                            "detail, created_at, updated_at) VALUES "
+                            "(%s,%s,%s,%s,%s,'queued',%s,%s,%s,%s)",
                             (tenant_id, notice_id, m, ch, endpoint,
                              plan[ch].deferred_until,
                              # 0075: "detail says why it WAITS" — so only
@@ -743,13 +775,14 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                              # channels dict either way.
                              plan[ch].reason
                              if plan[ch].deferred_until is not None
-                             else None))
+                             else None, send_clock, send_clock))
 
     # ④b the wire — the shared loop `resume_send` re-enters.
     counts = _drive_queued(conn, tenant_id=tenant_id, card_id=card_id,
                            notice_id=notice_id,
                            adapters={"sms": adapter,
-                                     "email": email_adapter})
+                                     "email": email_adapter},
+                           send_clock=send_clock)
     with conn.cursor() as cur:
         # **THE BELT, RE-CUT FOR CHANNEL MULTIPLICITY.** The old line
         # subtracted ROW outcomes from a PEOPLE total — one person on two
@@ -773,8 +806,8 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
         cur.execute(
             "SELECT count(*) FROM spine.delivery_projections "
             "WHERE tenant_id = %s AND notice_id = %s "
-            "AND state = 'queued' AND deferred_until > now()",
-            (tenant_id, notice_id))
+            "AND state = 'queued' AND deferred_until > %s",
+            (tenant_id, notice_id, send_clock))
         counts["deferred"] = cur.fetchone()[0]
     counts["withdrawn"] = len(withdrawn)
     _activate(conn, tenant_id=tenant_id, notice_id=notice_id)
@@ -820,7 +853,7 @@ def signed_words(artifact) -> str | None:
 
 
 def _drive_queued(conn, *, tenant_id, card_id, notice_id,
-                  adapters) -> dict:
+                  adapters, send_clock: datetime | None = None) -> dict:
     """The wire loop: every DUE queued row → one adapter call → one
     honest outcome, each move sealed. A mid-loop freeze raises typed out
     of `_move` and leaves the remainder honestly queued for
@@ -888,7 +921,11 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
     anything — the way `_ACCEPT_STATE` refuses an unknown channel:
     loudly, never a default of "unknown". Never a lazy read at the
     answer: that would come after the bytes left — a sent message whose
-    row is stranded `sending`."""
+    row is stranded `sending`.
+
+    "Due" and every stamp below use `send_clock`, which each send path
+    passes; a direct caller that passes none gets `wall_clock()` once."""
+    send_clock = send_clock or wall_clock()
     wires = _declared_wires(adapters)
     with conn.cursor() as cur:
         cur.execute(
@@ -940,13 +977,14 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
         # goes out at 2:14 AM if this loop picks the row up anyway — the
         # feature would be a comment. A deferred row is queued and NOT YET
         # DUE; NULL means due now, which is every row that predates D3.
+        # "Due" is measured on the caller's send clock.
         cur.execute("SELECT delivery_id, recipient_ref, endpoint, "
                     "page_token, channel FROM "
                     "spine.delivery_projections WHERE tenant_id = %s AND "
                     "notice_id = %s AND state = 'queued' AND "
-                    "(deferred_until IS NULL OR deferred_until <= now()) "
+                    "(deferred_until IS NULL OR deferred_until <= %s) "
                     "ORDER BY recipient_ref, channel",
-                    (tenant_id, notice_id))
+                    (tenant_id, notice_id, send_clock))
         queued = cur.fetchall()
         # arc 5b: the WITHDRAWN set, re-derived from the sealed traces
         # the signed artifact names (`snapshot_id` is inside the hash
@@ -1008,9 +1046,9 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                 cur.execute(
                     "UPDATE spine.delivery_projections SET "
                     "state = 'endpoint_suppressed', detail = %s, "
-                    "updated_at = now() WHERE tenant_id = %s "
+                    "updated_at = %s WHERE tenant_id = %s "
                     "AND delivery_id = %s AND state = 'queued'",
-                    (why, tenant_id, delivery_id))
+                    (why, send_clock, tenant_id, delivery_id))
                 if cur.rowcount != 1:
                     raise EpochStale(
                         f"delivery {delivery_id!r} was not 'queued' — "
@@ -1035,7 +1073,7 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
         said = {"wire": wires[channel], "channel": channel}
         _move(conn, tenant_id=tenant_id, card_id=card_id,
               delivery_id=delivery_id, expect="queued", to="sending",
-              **said)
+              send_clock=send_clock, **said)
         try:
             if channel == "email":
                 ref = seam.send(endpoint=endpoint, subject=subject,
@@ -1047,12 +1085,13 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
             counts["failed"] += 1
             _move(conn, tenant_id=tenant_id, card_id=card_id,
                   delivery_id=delivery_id, expect="sending", to="failed",
-                  detail=str(exc), **said)
+                  detail=str(exc), send_clock=send_clock, **said)
         except SendAmbiguous as exc:
             counts["ambiguous"] += 1
             _move(conn, tenant_id=tenant_id, card_id=card_id,
                   delivery_id=delivery_id, expect="sending",
-                  to="outcome_ambiguous", detail=str(exc), **said)
+                  to="outcome_ambiguous", detail=str(exc),
+                  send_clock=send_clock, **said)
         else:
             counts["accepted"] += 1
             # THE ACCEPT LANDS ON ITS OWN CHANNEL'S RUNG (§5.6a, via
@@ -1061,7 +1100,8 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
             # prove different amounts with the same API call.
             _move(conn, tenant_id=tenant_id, card_id=card_id,
                   delivery_id=delivery_id, expect="sending",
-                  to=_ACCEPT_STATE[channel], provider_ref=ref, **said)
+                  to=_ACCEPT_STATE[channel], provider_ref=ref,
+                  send_clock=send_clock, **said)
     return counts
 
 
@@ -1087,11 +1127,14 @@ def _activate(conn, *, tenant_id, notice_id) -> None:
 
 
 def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
-                email_adapter=None) -> dict:
+                email_adapter=None,
+                send_clock: datetime | None = None) -> dict:
     """Crash schedule (i)/(ii)'s recovery: a `dispatching` notice's queued
     rows are driven to outcomes and activation completes. Refuses any
     other state loudly — an `approved` notice goes through the FENCE (a
-    fresh outbox item), never around it."""
+    fresh outbox item), never around it. The drive runs on `send_clock`,
+    or on `wall_clock()` read once when a direct caller passes none."""
+    send_clock = send_clock or wall_clock()
     # N2c (door 4457 A2): the seams first, before anything is read.
     _declared_wires({"sms": adapter, "email": email_adapter})
     with conn.cursor() as cur:
@@ -1116,7 +1159,8 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
     counts = _drive_queued(conn, tenant_id=tenant_id, card_id=str(card_id),
                            notice_id=notice_id,
                            adapters={"sms": adapter,
-                                     "email": email_adapter})
+                                     "email": email_adapter},
+                           send_clock=send_clock)
     _activate(conn, tenant_id=tenant_id, notice_id=notice_id)
     # **NO FALSE ZEROS (the door's P3).** ~~A resumer never re-computes
     # suppression — the dispatch transaction already recorded it per
@@ -1136,7 +1180,8 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
 
 
 def release_deferred(conn, *, tenant_id: str, adapter,
-                     email_adapter=None) -> list[dict]:
+                     email_adapter=None,
+                     send_clock: datetime | None = None) -> list[dict]:
     """Drive every delivery whose HOLD HAS ELAPSED — the other half of the
     quiet-hours law, and the reason the first half is not a trap.
 
@@ -1168,7 +1213,11 @@ def release_deferred(conn, *, tenant_id: str, adapter,
     is already due. 0075's guard would refuse a push-back in SQL anyway,
     but the worker must not attempt one, and a loop that re-defers on each
     pass is the shape that turns a clock into a hold forever.
+
+    "Due" is measured on `send_clock`, the beat's send clock, or on
+    `wall_clock()` read once when a direct caller passes none.
     """
+    send_clock = send_clock or wall_clock()
     # N2c (door 4457 A2): the seams first, before the scan — an epoch
     # refusal below writes and seals, and a bare seam must not reach it.
     _declared_wires({"sms": adapter, "email": email_adapter})
@@ -1192,11 +1241,11 @@ def release_deferred(conn, *, tenant_id: str, adapter,
             "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
             "  AND n.notice_id = d.notice_id "
             "WHERE d.tenant_id = %s AND d.state = 'queued' "
-            "  AND (d.deferred_until IS NULL OR d.deferred_until <= now()) "
+            "  AND (d.deferred_until IS NULL OR d.deferred_until <= %s) "
             "  AND n.state IN ('dispatching','notice_active') "
             "GROUP BY d.notice_id, n.card_id "
             "ORDER BY due_since ASC NULLS FIRST, d.notice_id",
-            (tenant_id,))
+            (tenant_id, send_clock))
         due = [(n, c) for n, c, _ in cur.fetchall()]
     released = []
     for notice_id, card_id in due:
@@ -1213,7 +1262,8 @@ def release_deferred(conn, *, tenant_id: str, adapter,
                                    card_id=str(card_id),
                                    notice_id=str(notice_id),
                                    adapters={"sms": adapter,
-                                             "email": email_adapter})
+                                             "email": email_adapter},
+                                   send_clock=send_clock)
         except EpochStale as exc:
             # The refusal — whether at the head or raised by `_move`
             # mid-drive (a freeze thrown between the check and a row, or
@@ -1767,7 +1817,8 @@ def record_dlr(conn, *, tenant_id: str, provider_ref: str,
 
 
 def mark_ambiguous(conn, *, tenant_id: str,
-                   older_than_seconds: int) -> int:
+                   older_than_seconds: int,
+                   send_clock: datetime | None = None) -> int:
     """Crash schedule (iii)'s recovery: rows STUCK in `sending` (the
     worker died between the wire and the record) sweep to
     `outcome_ambiguous`, each sealed. **The threshold is the operator's
@@ -1777,30 +1828,35 @@ def mark_ambiguous(conn, *, tenant_id: str,
     row needs is on its own `queued → sending` move (N2c), which an
     auditor reads beside this one. Returns the count swept.
 
+    "Stuck" is measured on the beat's send clock, which also stamps the
+    move; a direct caller that passes none gets `wall_clock()` once.
+
     **SINCE AC-10 ROUND 2 THE BEAT RUNS IT** (`worker._dispatch`, at
     `SEND_UNKNOWN_SECONDS`), so it now meets live drives and other
     sweepers: each move carries the clock this sweep read, so a row that
     was recorded, resent and handed to a NEW call between the read and the
     move is not stolen, and a row another sweeper or the worker moved
     first is skipped (`EpochStale`), never written over."""
+    send_clock = send_clock or wall_clock()
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            "SELECT d.delivery_id, n.card_id, d.updated_at "
+            "SELECT d.delivery_id, n.card_id, d.updated_at, d.attempt_count "
             "FROM spine.delivery_projections d "
             "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
             "AND n.notice_id = d.notice_id "
             "WHERE d.tenant_id = %s AND d.state = 'sending' "
-            "AND d.updated_at < now() - make_interval(secs => %s)",
-            (tenant_id, older_than_seconds))
+            "AND d.updated_at < %s - make_interval(secs => %s)",
+            (tenant_id, send_clock, older_than_seconds))
         stuck = cur.fetchall()
     swept = 0
-    for delivery_id, card_id, since in stuck:
+    for delivery_id, card_id, since, attempts in stuck:
         try:
             _move(conn, tenant_id=tenant_id, card_id=str(card_id),
                   delivery_id=delivery_id, expect="sending",
-                  to="outcome_ambiguous", since=since,
-                  detail=f"stuck in sending > {older_than_seconds}s")
+                  to="outcome_ambiguous", observed_attempt=(since, attempts),
+                  detail=f"stuck in sending > {older_than_seconds}s",
+                  send_clock=send_clock)
         except EpochStale:
             continue
         swept += 1
@@ -1897,11 +1953,17 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
     therefore opens late for a reconciled row. The provider's accept time
     rides `lookup`'s answer the day a real adapter returns one.
 
-    `now` is the window's clock, injectable for its witness; the beat passes
-    none."""
+    `now` is the window's clock and this path's send clock, never the
+    beat's domain `now`: the beat passes its send clock here (as `now`),
+    every move below is stamped with it, and a direct caller that passes
+    none gets `wall_clock()` once."""
+    now = now or wall_clock()
+    if now.utcoffset() is None:
+        raise ValueError("reconcile_ambiguous: the send clock must carry a UTC offset")
+    # A repeated campus hour still counts in elapsed time.
+    retry_cutoff = now.astimezone(timezone.utc) - RECONCILIATION_WINDOW
     seams = {"sms": adapter, "email": email_adapter}
     wires = _declared_wires(seams)
-    now = now or datetime.now(timezone.utc)
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
@@ -1927,9 +1989,10 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
                       delivery_id=delivery_id, expect="outcome_ambiguous",
                       to=_ACCEPT_STATE[channel], provider_ref=ref,
                       detail="reconciled: the provider's message list holds "
-                             "this send", wire=wires[channel], channel=channel)
+                             "this send", wire=wires[channel], channel=channel,
+                      send_clock=now)
                 counts["reconciled"] += 1
-            elif now - since < RECONCILIATION_WINDOW:
+            elif since > retry_cutoff:
                 counts["waiting"] += 1
             elif attempts > RESENDS_ON_AMBIGUITY:
                 counts["exhausted"] += 1
@@ -1940,7 +2003,7 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
                     conn, tenant_id=tenant_id, card_id=str(card_id),
                     notice_id=str(notice_id), delivery_id=delivery_id,
                     channel=channel, read_attempts=attempts,
-                    read_since=since)] += 1
+                    read_since=since, send_clock=now)] += 1
         except EpochStale:
             counts["raced"] += 1
         except (CheckViolation, RaiseException) as exc:
@@ -1993,7 +2056,8 @@ _RESEND_GUARDS = ("delivery_resend_is_live", "delivery_resend_is_once")
 
 
 def _resend_on_ambiguity(conn, *, tenant_id, card_id, notice_id, delivery_id,
-                         channel, read_attempts, read_since) -> str:
+                         channel, read_attempts, read_since,
+                         send_clock) -> str:
     """`outcome_ambiguous → queued` and BOTH its seals in ONE transaction
     (§5.7's atomicity law): the state move every move seals, staged here,
     and the ratified word for why this one happened,
@@ -2027,10 +2091,11 @@ def _resend_on_ambiguity(conn, *, tenant_id, card_id, notice_id, delivery_id,
             return "ended"
         cur.execute(
             "UPDATE spine.delivery_projections SET state = 'queued', "
-            "detail = %s, updated_at = now() WHERE tenant_id = %s "
+            "detail = %s, updated_at = %s WHERE tenant_id = %s "
             "AND delivery_id = %s AND state = 'outcome_ambiguous' "
             "AND attempt_count = %s AND updated_at = %s",
-            (detail, tenant_id, delivery_id, read_attempts, read_since))
+            (detail, send_clock, tenant_id, delivery_id, read_attempts,
+             read_since))
         if cur.rowcount != 1:
             return "raced"
         # `delivery.resent_on_ambiguity` is NOT staged here: 0130's trigger

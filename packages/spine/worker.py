@@ -273,7 +273,8 @@ import psycopg
 
 from packages.spine import ride_back
 from packages.spine.intake.damper import WORLD
-from packages.spine.escalation import sweep_stale
+from packages.spine.escalation import (AppealClockPartial,
+                                       sweep_appeal_clocks, sweep_stale)
 from packages.spine.paging import sweep_pages
 from packages.spine.notify.compose import OFF_SPAN
 from packages.spine.notify.dispatch import EpochStale
@@ -287,7 +288,7 @@ from packages.spine.notify.restore_reach import open_restore_reach_tasks
 from packages.spine.notify.send import (SEND_UNKNOWN_SECONDS,
                                         mark_ambiguous, reconcile_ambiguous,
                                         release_deferred, resume_send,
-                                        run_send)
+                                        run_send, wall_clock)
 from packages.spine.proof.export import export_card, read_export, write_export
 from packages.spine.proof.verify import VerifyResult, verify_export
 from packages.spine.reasons import has_visible_character
@@ -861,7 +862,8 @@ def _pending_items(conn, *, tenant_id: str) -> list[str]:
 
 
 def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
-              email_adapter=None) -> dict:
+              email_adapter=None,
+              send_clock: datetime | None = None) -> dict:
     """Arm, drain, release. Every send rides the REAL fence — on BOTH
     wires (ruling 71): the email seam goes wherever the SMS seam goes.
 
@@ -878,14 +880,21 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     including `waiting`, `exhausted` and `ended`, so a beat with an
     ambiguous row still inside its window, or one past its one resend,
     shows it on every beat until the row leaves. Each is absent otherwise.
+
+    **ONE SEND CLOCK FOR ALL FIVE SEND PATHS.** `send_clock` is the
+    instant the beat read for this organ; the send, the resume, the sweep,
+    the reconcile and the release all compare and stamp with it. A direct
+    caller that passes none gets `wall_clock()` once, here.
     """
+    send_clock = send_clock or wall_clock()
     armed = _arm_approved(conn, tenant_id=tenant_id)
     dispatched, refused = [], []
     for outbox_id in _pending_items(conn, tenant_id=tenant_id):
         try:
             out = run_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
                            claimant=claimant, adapter=adapter,
-                           email_adapter=email_adapter)
+                           email_adapter=email_adapter,
+                           send_clock=send_clock)
         except EpochStale as exc:
             # THE FENCE REFUSED — a freeze, a revocation, a lowered cap, a
             # lost claim. It is a refusal to send, never an ending: the
@@ -909,12 +918,14 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     try:
         resumed = _resume_stranded(conn, tenant_id=tenant_id,
                                    adapter=adapter,
-                                   email_adapter=email_adapter)
+                                   email_adapter=email_adapter,
+                                   send_clock=send_clock)
     except Exception as exc:  # noqa: BLE001 — the resume, never the release
         resumed = {"error": f"{type(exc).__name__}: {exc}"}
     try:
         swept = mark_ambiguous(conn, tenant_id=tenant_id,
-                               older_than_seconds=SEND_UNKNOWN_SECONDS)
+                               older_than_seconds=SEND_UNKNOWN_SECONDS,
+                               send_clock=send_clock)
     except Exception as exc:  # noqa: BLE001 — the sweep, never the release
         swept = f"{type(exc).__name__}: {exc}"
     # THE AMBIGUOUS ROWS (AC-10; §5.6/B-14), BEFORE THE RELEASE, so a row
@@ -924,7 +935,8 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     try:
         reconciled = reconcile_ambiguous(conn, tenant_id=tenant_id,
                                          adapter=adapter,
-                                         email_adapter=email_adapter)
+                                         email_adapter=email_adapter,
+                                         now=send_clock)
     except Exception as exc:  # noqa: BLE001 — the reconcile, never the release
         reconciled = {"error": f"{type(exc).__name__}: {exc}"}
     # THE HELD ROWS. `release_deferred` re-verifies the epoch per notice
@@ -935,7 +947,8 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     # email leg: `run_send` mints it held behind SMS, and this drives it
     # once due.
     released = release_deferred(conn, tenant_id=tenant_id, adapter=adapter,
-                                email_adapter=email_adapter)
+                                email_adapter=email_adapter,
+                                send_clock=send_clock)
     # THE RIDE-BACK ASK'S SEND (2026-09-30; plan v3 §1.5c), after the
     # notices and in its own catch: at most `RATIFIED_PER_BEAT` approved
     # asks, each isolated, reported under `ride_back` only when non-zero.
@@ -953,7 +966,7 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
 
 
 def _resume_stranded(conn, *, tenant_id: str, adapter,
-                     email_adapter=None) -> dict:
+                     email_adapter=None, send_clock: datetime) -> dict:
     """`resume_send` for every `dispatching` notice none of whose rows has
     moved for `SEND_UNKNOWN_SECONDS` — the notice a dead worker left mid
     fan-out, which `release_deferred` drives row by row but never
@@ -967,7 +980,10 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
     ponytail: "none of its rows moved for 60 s" is how a dead worker is
     told from a live one; a live `run_send` whose every row waits longer
     than that on one provider call is taken for dead, which is
-    `mark_ambiguous`'s own operational floor one clock over (PS-5)."""
+    `mark_ambiguous`'s own operational floor one clock over (PS-5).
+
+    "Moved for" is measured on `send_clock`, the beat's send clock, which
+    the resume it starts runs on too."""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
@@ -975,14 +991,16 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
             "WHERE n.tenant_id = %s AND n.state = 'dispatching' "
             "AND NOT EXISTS (SELECT 1 FROM spine.delivery_projections d "
             "  WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id "
-            "  AND d.updated_at >= now() - make_interval(secs => %s)) "
-            "ORDER BY n.notice_id", (tenant_id, SEND_UNKNOWN_SECONDS))
+            "  AND d.updated_at >= %s - make_interval(secs => %s)) "
+            "ORDER BY n.notice_id",
+            (tenant_id, send_clock, SEND_UNKNOWN_SECONDS))
         stranded = [str(n) for (n,) in cur.fetchall()]
     out = {"resumed": 0, "refused": 0}
     for notice_id in stranded:
         try:
             resume_send(conn, tenant_id=tenant_id, notice_id=notice_id,
-                        adapter=adapter, email_adapter=email_adapter)
+                        adapter=adapter, email_adapter=email_adapter,
+                        send_clock=send_clock)
         except EpochStale:
             out["refused"] += 1
             continue
@@ -1339,6 +1357,15 @@ class _Partial(Exception):
         self.report = report
 
 
+def _appeal_clock(conn, *, tenant_id: str) -> dict:
+    """The appeal-clock organ (issue #634): `sweep_appeal_clocks`, with its
+    partial report kept beside its refusal, as every organ's is."""
+    try:
+        return sweep_appeal_clocks(conn, tenant_id=tenant_id)
+    except AppealClockPartial as exc:
+        raise _Partial(exc.report, str(exc)) from exc
+
+
 def _seal(conn, *, tenant_id: str, sign) -> dict:
     """Fold, then anchor. Folding always runs; anchoring runs only when a
     TSA signer is configured (`anchor.py`: which authority is trusted is a
@@ -1679,7 +1706,9 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
         rows = cur.fetchall()
         # THE WINDOW'S END (U-CU): the cards whose newest ride-back ask
         # lapsed, each with that ask.
-        closing = ride_back.closable(cur, tenant_id)
+        candidates = ride_back.terminal_close_candidates(cur, tenant_id)
+    enclosure = {"enclosure": "not_fictional"} if candidates is None else {}
+    closing = candidates or {}
     held, pending = [], []
     for card_id, base in rows:
         if base == "active":
@@ -1712,7 +1741,7 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     returning = _corrected(conn, tenant_id=tenant_id)
     reentering = _verdict_errors(conn, tenant_id=tenant_id)
     if not pending and not returning and not reentering and not closing:
-        return {"resolved": 0, "returned": 0, "held": held,
+        return {"resolved": 0, "returned": 0, "held": held, **enclosure,
                 **({"recalled": recalled} if recalled else {})}
     try:
         with tempfile.TemporaryDirectory() as d:
@@ -1745,7 +1774,8 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                 for card_id in reentering]
              + [(card_id, "close_unverified",
                  lambda _card, ask=ask: {"ask_id": ask},
-                 {"expect_base": "active", "expect_resolve": "work_done"})
+                 {"expect_base": "active", "expect_resolve": "work_done",
+                  "belt": partial(ride_back.terminal_close_belt, conn, tenant_id)})
                 for card_id, ask in closing.items()])
     done = {"seal_proof": 0, "reterminalize": 0, "reopen_verdict_error": 0,
             "close_unverified": 0}
@@ -1770,6 +1800,9 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                               **_actor("worker.terminal")},
                           **expect)
             done[action] += 1
+        except ride_back.TerminalCloseRefused:
+            held.append({"card_id": card_id, "layer": "enclosure",
+                         "detail": "not_fictional"})
         except ActionRefused:
             held.append({"card_id": card_id, "layer": "guard",
                          "detail": action})
@@ -1786,7 +1819,7 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     # that omitted it could not say whether the return leg ran at all.
     # `closed` rides out only when non-zero (`recalled`'s shape), so every
     # beat that closed nothing reads exactly as before.
-    out = {"resolved": resolved, "returned": returned, "held": held,
+    out = {"resolved": resolved, "returned": returned, "held": held, **enclosure,
            **({"closed": closed} if closed else {}),
            **({"recalled": recalled} if recalled else {})}
     # and one over the TENANT chain whenever the beat moves a card: every
@@ -1858,7 +1891,8 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
          understanding: Understanding | None = None, sign=None,
          window_at=None,
          now: datetime | None = None, claimant: str | None = None,
-         trusted_ca_pem: bytes | None = None) -> dict:
+         trusted_ca_pem: bytes | None = None,
+         send_clock: datetime | None = None) -> dict:
     """ONE beat. Returns what moved, per organ, plus what refused.
 
     Nothing here is a schedule: this is the unit, and `run_forever` is the
@@ -1874,7 +1908,19 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     beside its error, because both are true (door 4465 A1). The one
     exception is the world: a connection closed under an organ raises out
     of the beat, as `OperationalError`, for `run_forever` to reconnect.
+
+    **`send_clock` IS NOT `now`.** It is the one instant the dispatch
+    organ's five send paths compare and stamp with. Left out (as
+    `run_forever` leaves it), the organ reads the wall clock once, when it
+    runs; a test may inject one, and it must carry a UTC offset. It is
+    never derived from `now`, so a fixture date never decides a person's
+    quiet hours.
     """
+    if send_clock is not None and send_clock.utcoffset() is None:
+        raise ValueError(
+            "beat: the injected send clock has no UTC offset; the send "
+            "paths would read it as this host's local time when they convert "
+            "it to campus time, so it must be an aware datetime")
     now = now or datetime.now(timezone.utc)
     claimant = claimant or f"spine.worker:{os.getpid()}"
     out: dict = {"errors": {}}
@@ -1938,9 +1984,17 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # `run_send` mints an SMS row for every person, so an email-only
     # campus would strand them `unroutable`; an email-only gate lands with
     # the first campus that has no SMS provider.
+    # THE SEND CLOCK IS READ HERE, inside the organ's own call, so only a
+    # dispatch organ that runs reads it, after the slow organs above.
+    # ponytail: one instant serves the whole organ, so each statement's
+    # stamp is early by the organ's elapsed time at it (milliseconds with
+    # the fakes, and growing with a real provider's fan-out); the upgrade is
+    # a per-item read, which the one-clock-per-beat rule does not allow today.
     organ("dispatch",
           lambda: _dispatch(conn, tenant_id=tenant_id, adapter=sms_adapter,
-                            email_adapter=email_adapter, claimant=claimant),
+                            email_adapter=email_adapter, claimant=claimant,
+                            send_clock=(send_clock if send_clock is not None
+                                        else wall_clock())),
           sms_adapter, "adapter (the SMS seam — no provider exists at T0)")
     organ("last_inch",
           lambda: _sweep(conn, tenant_id=tenant_id, now=now))
@@ -1988,6 +2042,14 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # LOUDLY into the beat's errors rather than sweeping with a guessed
     # number.
     organ("stale", lambda: sweep_stale(conn, tenant_id=tenant_id, now=now))
+    # ── the appeal's own clock (issue #634, 2026-11-22) ── its OWN organ,
+    # after the stale organ and BEFORE the page lane, deliberately: a
+    # missing `appeal_answer_escalation` row refuses loudly HERE alone and
+    # cannot stop floor 4's other clocks, and the page lane pages on this
+    # beat the appeals this organ just escalated. No seam: the policy row is
+    # its configuration.
+    organ("appeal_clock",
+          lambda: _appeal_clock(conn, tenant_id=tenant_id))
     # ── organ 8: the page lane (the "Prep + on-call page" ruling) ──
     # AFTER the stale organ, deliberately: the breaches it pages are the
     # tasks that organ just opened, so paging before sweeping would
