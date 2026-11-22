@@ -5,6 +5,7 @@ import os
 import pathlib
 import shutil
 import subprocess
+import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from tempfile import TemporaryDirectory
@@ -29,6 +30,90 @@ PLACE = "Fictional north ramp"
 REPLY = "The fictional ramp light is still out."
 APPEAL = "fictional-accessibility-appeal-receipt"
 ISSUER = "https://campus-login.example.edu"
+
+
+class BrowserLaunchDiagnostics(unittest.TestCase):
+    def required_browser(self, body):
+        node = shutil.which("node")
+        self.assertIsNotNone(node, "Node is required to run the accessibility audit")
+        with tempfile.TemporaryDirectory(prefix="libration-browser-fixture-") as directory:
+            executable = pathlib.Path(directory) / "fictional-chromium"
+            executable.write_text(
+                "#!/usr/bin/env node\n"
+                'if (process.argv.includes("--version")) {\n'
+                '  console.log("Google Chrome for Testing 159.0.0.0");\n'
+                '  process.exit(0);\n'
+                '}\n' + body,
+                encoding="utf-8",
+            )
+            executable.chmod(0o700)
+            result = subprocess.run(
+                [node, "src/a11y.chromium.mjs", "--server"],
+                cwd=WEB, input=json.dumps({"fixture": "<!doctype html><title>Fictional page</title>"}),
+                env={
+                    "PATH": os.environ.get("PATH", ""),
+                    "LIBRATION_BROWSER_SHELL": str(executable),
+                    "LIBRATION_REQUIRE_BROWSER": "1",
+                },
+                encoding="utf-8", capture_output=True, timeout=15,
+            )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(result.stdout, "")
+        return result.stderr
+
+    def test_required_chromium_classifies_startup_failure_without_raw_stderr(self):
+        cases = (
+            ("No usable sandbox!", "sandbox unavailable"),
+            ("Remote debugging pipe file descriptors are not open.", "DevTools pipe unavailable"),
+            ("error while loading shared libraries: fictional.so", "browser library unavailable"),
+            ("unexpected startup detail", "unclassified startup failure"),
+        )
+        for diagnostic, category in cases:
+            with self.subTest(category=category):
+                message = json.dumps(diagnostic + "\nFictional fixture path /not-for-output\n")
+                observed = self.required_browser(
+                    f"process.stderr.write({message}, () => process.exit(23));"
+                )
+                self.assertIn(
+                    f"Chromium startup failed at Target.createTarget (exit 23): {category}.", observed
+                )
+                self.assertNotIn("/not-for-output", observed)
+
+    def test_required_chromium_distinguishes_a_disconnect_after_its_first_reply(self):
+        observed = self.required_browser(r'''
+const { createReadStream, writeSync } = require("node:fs");
+const commands = createReadStream(null, { fd: 3, encoding: "utf8" });
+let input = "";
+commands.on("data", chunk => {
+  input += chunk;
+  const end = input.indexOf("\0");
+  if (end === -1) return;
+  const command = JSON.parse(input.slice(0, end));
+  input = input.slice(end + 1);
+  if (command.method === "Target.createTarget") {
+    writeSync(4, JSON.stringify({ id: command.id, result: { targetId: "fictional-target" } }) + "\0");
+  } else {
+    process.exit(24);
+  }
+});
+''')
+        self.assertIn(
+            "Chromium audit failed at Target.attachToTarget (exit 24): DevTools connection closed.",
+            observed,
+        )
+
+    def test_linux_uses_the_normal_process_model_and_browser_sandbox(self):
+        node = shutil.which("node")
+        self.assertIsNotNone(node, "Node is required to check the Chromium arguments")
+        arguments = subprocess.check_output(
+            [node, "--input-type=module", "-e",
+             "import {chromiumPlatformArguments} from './src/a11y.chromium.mjs';"
+             "console.log(JSON.stringify(['linux','darwin'].map(chromiumPlatformArguments)));"],
+            cwd=WEB, text=True, timeout=10,
+        )
+        self.assertEqual(
+            json.loads(arguments), [[], ["--single-process", "--no-zygote", "--no-sandbox"]]
+        )
 
 
 class ServerAccessibilityPages(unittest.TestCase):
