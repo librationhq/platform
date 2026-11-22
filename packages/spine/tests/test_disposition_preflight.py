@@ -2,9 +2,11 @@
 Fixtures establish starting rows; subsequent discharge, endings and work orders
 use their real stores. No provider, terminal performer or AC-1 claim.
 """
+import json
 import os
 import unittest
 import uuid
+from datetime import datetime, timezone
 
 import psycopg
 from fastapi.testclient import TestClient
@@ -119,7 +121,7 @@ class DispositionPreflight(unittest.TestCase):
         self.assertEqual(facts['work_orders'][0]['local_close_causes'],['released'])
         self.assertTrue(all(w['foreign_provenance']=='unknown' for w in facts['work_orders']))
 
-    def test_last_inch_claim_is_not_a_receipt_and_read_writes_nothing(self):
+    def test_last_inch_claim_is_not_a_receipt_and_each_read_only_logs_access(self):
         card=self.card()
         self.audience(card,0)
         n=self.notice(card,0)
@@ -130,10 +132,9 @@ class DispositionPreflight(unittest.TestCase):
                 ids.append(str(c.fetchone()[0]))
         r=self.client.post(f'/api/console/escalations/{ids[1]}/resolve',json={'reason':'fictional human walk'})
         self.assertEqual(r.status_code,200,r.text)
-        before=self.snapshot()
-        facts=self.read(card)
-        self.assertEqual(facts,self.read(card))
-        self.assertEqual(before,self.snapshot())
+        subjects = {"card": [card], "notice": [n], "task": sorted(ids)}
+        facts = self.read_with_audit(card, subjects)
+        self.assertEqual(facts, self.read_with_audit(card, subjects))
         self.assertEqual(len(facts['last_inch']),2)
         self.assertTrue(all(t['high_need'] for t in facts['last_inch']))
         resolved=[t for t in facts['last_inch'] if t['resolved_at']]
@@ -186,6 +187,38 @@ class DispositionPreflight(unittest.TestCase):
         self.assertEqual(status(),(200,page(door.SEATED['not_campus'],drafted(door.DRAFTS['not_campus']),private)))
         self.assertEqual(status(f'/r/{report}'),(404,page(door.REFUSED)))
 
+    def read_with_audit(self, card, subjects):
+        before = self.snapshot()
+        start = datetime.now(timezone.utc)
+        facts = self.read(card)
+        end = datetime.now(timezone.utc)
+        after = self.snapshot()
+
+        old_rows = set(before.pop('event_staging'))
+        new_rows = set(after.pop('event_staging'))
+        self.assertEqual(after, before)
+        self.assertLessEqual(old_rows, new_rows, "the read changed an existing staging row")
+        added = new_rows - old_rows
+        self.assertEqual(len(added), 1, "each read stages exactly one access record")
+        row = json.loads(added.pop())
+        self.assertEqual((row['tenant_id'], row['card_id'], row['literal'], row['folded']),
+                         (T, None, 'access.member_view', False))
+        payload = row['payload']
+        at = datetime.fromisoformat(payload.pop('at'))
+        self.assertEqual(at.tzinfo, timezone.utc)
+        self.assertLessEqual(start, at)
+        self.assertLessEqual(at, end)
+        self.assertEqual(payload, {
+            "scope": "console.late_disposition",
+            "route": "GET /api/console/cards/{card_id}/late-disposition",
+            "purpose": "read one card's disposition facts",
+            "seat": "dean-rivera",
+            "subjects": subjects,
+            "count": sum(len(ids) for ids in subjects.values()),
+            "_actor": {"type": "human", "ref": "dean-rivera"},
+        })
+        return facts
+
     def snapshot(self):
         # Complete tenant rows across the relevant domains, including leases
         # carried by work_orders/outbox, rather than counts alone.
@@ -193,7 +226,7 @@ class DispositionPreflight(unittest.TestCase):
         with self.conn.cursor() as c:
             for table in ('cards','audiences','notices','work_orders','event_staging','outbox','restore_reach_tasks','escalation_tasks','pages','delivery_projections'):
                 c.execute(f'SELECT row_to_json(t)::text FROM spine.{table} t WHERE tenant_id=%s ORDER BY row_to_json(t)::text',(T,))
-                out[table]=c.fetchall()
+                out[table] = [row for (row,) in c.fetchall()]
         return out
 
     def test_empty_and_nonactive_are_not_readiness_and_refusals_stay_flat(self):
