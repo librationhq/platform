@@ -23,8 +23,9 @@ file. The agent's report is its pull request. It pushes its own branch early: no
 a session's scratch folder. (Where hold-close material is open to it, you push it, after your scan: the law,
 wall 7.)
 
-Assign a reviewer the most capable model its harness offers at the highest or second-highest reasoning effort.
-Follow the reviewer's charge for served-model evidence and any required effort. No durable file fixes the model name.
+For an ordinary review, follow the founder's current model and effort ruling for the assigning harness.
+Name the requested model in the brief. Follow `REVIEW.md` for served-model evidence and for the one
+fallback assignment after `CANNOT JUDGE`. [Recorded ordinary ruling](https://github.com/librationhq/platform/issues/563#issuecomment-7075500355) · [Fallback ruling](https://github.com/librationhq/platform/issues/563#issuecomment-7075386936)
 
 ## How many at once
 
