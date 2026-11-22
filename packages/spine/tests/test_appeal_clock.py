@@ -564,13 +564,15 @@ class AppealClock(_Walks):
         self.assertEqual(first["card_id"], second["card_id"],
                          "fixture: the second did not join the first's card")
         self.assertNotEqual(first["appeal_id"], second["appeal_id"])
-        self._age(first["appeal_id"])
-        self._age(second["appeal_id"], minutes=400)
-        wire = FakeWire()
-        self.assertEqual(self._beat(wire)["errors"], {})
-        listed = self._listed()
         both = (first["appeal_id"], second["appeal_id"])
-        for appeal_id in both:
+        # each on its OWN clock: the first runs out while the second still
+        # has time; then the second runs out on a card that already carries
+        # an open escalation, and is escalated all the same
+        for n, appeal_id in enumerate(both):
+            self._age(appeal_id)
+            wire = FakeWire()
+            self.assertEqual(self._beat(wire)["errors"], {})
+            listed = self._listed()
             with self.subTest(appeal=appeal_id):
                 self.assertEqual(len(self._mine(appeal_id, listed)), 1)
                 self.assertEqual(len(self._seals(appeal_id)), 1)
@@ -578,6 +580,10 @@ class AppealClock(_Walks):
                 self.assertEqual(
                     [s[0] for s in wire.sent if f"(ref {page})" in s[1]],
                     [EP_ONCALL])
+                if n == 0:
+                    self.assertEqual(self._mine(both[1], listed), [],
+                                     "the second escalated on the first's "
+                                     "clock")
         # answering one leaves the other open, listed and never re-told
         self.assertEqual(self._answer(first["appeal_id"]).status_code, 200)
         listed = self._listed()
@@ -639,24 +645,27 @@ class AppealClock(_Walks):
                              json={"reason": "Fictional: handled."})
         self.client.cookies.clear()
         self.assertEqual(r.status_code, 409, r.text)
-        guard = "an appeal's"
-        for sql in (
-                "DELETE FROM spine.appeal_clocks WHERE appeal_id = %s",
-                "UPDATE spine.appeal_clocks SET escalated_at = NULL, "
-                "clock_minutes = NULL, clock_version = NULL "
-                "WHERE appeal_id = %s",
-                "UPDATE spine.appeal_clocks SET escalated_at = now() "
-                "+ interval '1 day' WHERE appeal_id = %s",
-                "UPDATE spine.appeal_clocks SET started_at = now() "
-                "WHERE appeal_id = %s",
-                "UPDATE spine.appeal_clocks SET appeal_id = "
-                "gen_random_uuid() WHERE appeal_id = %s"):
+        for sql, guard in (
+                ("DELETE FROM spine.appeal_clocks WHERE appeal_id = %s",
+                 "an appeal's clock is kept"),
+                ("UPDATE spine.appeal_clocks SET escalated_at = NULL, "
+                 "clock_minutes = NULL, clock_version = NULL "
+                 "WHERE appeal_id = %s", "is not withdrawn or rewritten"),
+                ("UPDATE spine.appeal_clocks SET escalated_at = now() "
+                 "+ interval '1 day' WHERE appeal_id = %s",
+                 "is not withdrawn or rewritten"),
+                ("UPDATE spine.appeal_clocks SET started_at = now() "
+                 "WHERE appeal_id = %s", "never starts later"),
+                ("UPDATE spine.appeal_clocks SET appeal_id = "
+                 "gen_random_uuid() WHERE appeal_id = %s",
+                 "is not re-keyed")):
             with self.subTest(sql=sql), self.assertRaises(
                     psycopg.errors.CheckViolation) as refused:
                 self._q(sql, appeal_id)
             self.assertIn(guard, str(refused.exception))
-        with self.assertRaises(psycopg.errors.CheckViolation):
+        with self.assertRaises(psycopg.errors.CheckViolation) as refused:
             self._q("TRUNCATE spine.appeal_clocks")
+        self.assertIn("an appeal's clock is kept", str(refused.exception))
         # replica mode does not turn the guard off (ENABLE ALWAYS)
         with psycopg.connect(db_util.DSN, autocommit=True) as replica:
             replica.execute("SET session_replication_role = replica")
