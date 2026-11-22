@@ -28,7 +28,9 @@ and, when the campus has one, `appeal.routed{to}` to a named human (the
 machine's act). `answer_appeal` is a witnessed seat's sealed
 `appeal.answered{outcome, reason}` (`by` is the event's actor, as every
 human act's is). `receipt` is what ~~the person's read~~ her receipt's
-page shows (`api/receipt_door.py`).
+page shows (`api/receipt_door.py`). (2026-11-22, issue #624: her report's
+receipt shows `contests`, every contest anchored on it, each in its own
+state; `receipt` is an un-anchored appeal's own page.)
 
 **THE NAMED HUMAN** is a seat in the operators directory (0092), active:
 the card's live assignee if its work is assigned (§5.4), else the campus's
@@ -213,6 +215,7 @@ un-anchored.
 from __future__ import annotations
 
 import json
+from datetime import datetime
 
 from packages.spine.intake import damper
 from packages.spine.intake.damper import content_key
@@ -718,38 +721,85 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
     return {"appeal_id": appeal_id, "outcome": outcome, "answered_by": by}
 
 
-def receipt(cur, *, tenant_id: str, report_id: str | None = None,
-            appeal_id: str | None = None) -> str | None:
-    """The words her receipt's page shows of a contest (`receipt_door.status`,
-    first on the page): of the newest appeal anchored on her report — or,
-    by `appeal_id`, of the un-anchored appeal its own receipt names
-    (`receipt_door.appeal_said`). None when there is none. ~~What her read shows: the newest appeal anchored on
-    that report, or an un-anchored appeal by its own id.~~ — round 5b
-    (2026-10-12): MB-1 deleted the read keyed by an id (`GET
-    /api/reports/{report_id}`), so the contest is read through the
-    capability her receipt carries, and an id alone opens nothing."""
-    if appeal_id is not None:
-        cur.execute(
-            "SELECT a.routed_to, a.answer_class, s.payload "
-            "FROM spine.appeals a LEFT JOIN spine.event_staging s "
-            "  ON s.tenant_id = a.tenant_id AND s.card_id = a.card_id "
-            "  AND s.literal = 'appeal.answered' "
-            "  AND s.payload->>'appeal_id' = a.appeal_id::text "
-            "WHERE a.tenant_id = %s AND a.appeal_id = %s "
-            "AND a.concerns ? 'uncovered_claim'",
-            (tenant_id, appeal_id))
-    else:
-        cur.execute(
-            "SELECT a.routed_to, a.answer_class, s.payload "
-            "FROM spine.appeals a LEFT JOIN spine.event_staging s "
-            "  ON s.tenant_id = a.tenant_id AND s.card_id = a.card_id "
-            "  AND s.literal = 'appeal.answered' "
-            "  AND s.payload->>'appeal_id' = a.appeal_id::text "
-            "WHERE a.tenant_id = %s AND a.concerns->>'report_id' = %s "
-            "ORDER BY a.created_at DESC LIMIT 1",
-            (tenant_id, str(report_id)))
+def receipt(cur, *, tenant_id: str, appeal_id: str) -> str | None:
+    """The words an un-anchored appeal's own receipt shows of it
+    (`receipt_door.appeal_said`), by `appeal_id`; None when there is none.
+    ~~What her read shows: the newest appeal anchored on that report, or an
+    un-anchored appeal by its own id.~~ — round 5b (2026-10-12): MB-1
+    deleted the read keyed by an id (`GET /api/reports/{report_id}`), so
+    the contest is read through the capability her receipt carries, and an
+    id alone opens nothing. (2026-11-22, issue #624: ~~"of the newest
+    appeal anchored on her report"~~: her report's contests are read by
+    `contests`, every one; this read is the un-anchored appeal's alone.)"""
+    cur.execute(
+        "SELECT a.routed_to, a.answer_class, s.payload "
+        "FROM spine.appeals a LEFT JOIN spine.event_staging s "
+        "  ON s.tenant_id = a.tenant_id AND s.card_id = a.card_id "
+        "  AND s.literal = 'appeal.answered' "
+        "  AND s.payload->>'appeal_id' = a.appeal_id::text "
+        "WHERE a.tenant_id = %s AND a.appeal_id = %s "
+        "AND a.concerns ? 'uncovered_claim'",
+        (tenant_id, appeal_id))
     row = cur.fetchone()
     return None if row is None else _said(*row)
+
+
+def contests(cur, *, tenant_id: str, report_id: str) -> tuple[str, ...]:
+    """The words her receipt's page shows of EVERY contest anchored on her
+    report (`receipt_door.status`, first on the page), one per stored
+    appeal, in the order the door received them; empty when there is none.
+    Each is `_said` of that appeal alone: held or not, and its own answer
+    once given — never another's (issue #624; the founder's decision of
+    2026-11-21, "fix the page as its own issue"). It replaces the read of
+    the newest one only, which sealed an earlier contest's answer away from
+    her. An appeal's answer is its one `appeal.answered` (`answer_appeal`
+    refuses a second), read as the first staged, so no appeal is ever shown
+    twice.
+
+    ORDER: the moment the door received each contest, as its sealed
+    `appeal.opened` carries it (`provenance.time`, the server's own,
+    `api/app.py::_server_provenance`). A contest queued past the web cap
+    keeps that moment through the drain (`damper._open_queued_appeal`), and
+    its row's `created_at` is the drain's, so the stored order alone would
+    put the contest she sent first after one she sent later. Where the
+    sealed act has no readable time (an appeal opened outside the doors),
+    its `created_at` stands in; ties keep `created_at`, then `appeal_id`.
+    A contest still in the queue has no appeal, so no entry, until the
+    drain opens it; it then takes its place by that moment, and each entry
+    after it is numbered one higher than before. The seat's list keeps
+    `created_at`."""
+    cur.execute(
+        "SELECT a.routed_to, a.answer_class, s.payload, o.sent, "
+        "a.created_at "
+        "FROM spine.appeals a LEFT JOIN LATERAL ("
+        "  SELECT s.payload FROM spine.event_staging s "
+        "  WHERE s.tenant_id = a.tenant_id AND s.card_id = a.card_id "
+        "  AND s.literal = 'appeal.answered' "
+        "  AND s.payload->>'appeal_id' = a.appeal_id::text "
+        "  ORDER BY s.created_at, s.staging_seq LIMIT 1) s ON true "
+        "LEFT JOIN LATERAL ("
+        "  SELECT o.payload->'provenance'->>'time' AS sent "
+        "  FROM spine.event_staging o "
+        "  WHERE o.tenant_id = a.tenant_id AND o.card_id = a.card_id "
+        "  AND o.literal = 'appeal.opened' "
+        "  AND o.payload->>'appeal_id' = a.appeal_id::text "
+        "  ORDER BY o.created_at, o.staging_seq LIMIT 1) o ON true "
+        "WHERE a.tenant_id = %s AND a.concerns->>'report_id' = %s "
+        "ORDER BY a.created_at, a.appeal_id",
+        (tenant_id, str(report_id)))
+    rows = cur.fetchall()   # stable: the sort below keeps this tie order
+    return tuple(_said(*row[:3]) for row in sorted(
+        rows, key=lambda row: _received(row[3], row[4])))
+
+
+def _received(sent, created_at):
+    """The moment the door received a contest: its sealed provenance time
+    when it reads as an instant, else the appeal row's `created_at`."""
+    try:
+        moment = datetime.fromisoformat(sent)
+    except (TypeError, ValueError):
+        return created_at
+    return created_at if moment.tzinfo is None else moment
 
 
 def _said(held_by, outcome, answer) -> str:

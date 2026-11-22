@@ -195,37 +195,29 @@ _TYPOGRAPHIC = str.maketrans({
 
 
 # **THIS FUNCTION'S ANSWER DEPENDS ON WHICH UNICODE TABLE THE
-# INTERPRETER SHIPS, AND THE TREE RUNS TWO OF THEM** (⟢ 2026-08-30, the
-# unicode-pin door's closing finding — an OPEN hole, disclosed here
-# rather than in a report, and NOT cured; see the ruling at the end).
-#
-# `unicodedata.category` is the Unicode Consortium's table, shipped with
-# CPython. `ai-code-gates.yml` pins python-version 3.12, which ships
-# **unidata 15.0.0**; the local gate runs 3.14, which ships **16.0.0**.
+# INTERPRETER SHIPS** (⟢ 2026-08-30, the unicode-pin door's closing
+# finding). `unicodedata.category` reads the table shipped with CPython.
+# The measurements compared Python 3.12 (Unicode 15.0.0) and Python 3.14
+# (Unicode 16.0.0). The required product checks now use 3.14, like the image.
 #
 # **THIS IS NOT A PRODUCTION INCIDENT FOR THIS FUNCTION, AND SAYING SO
 # ACCURATELY MATTERS MORE THAN MAKING IT SOUND URGENT.** `Dockerfile`'s
 # runtime stage — the last `FROM`, the one carrying the `uvicorn` CMD —
 # is `FROM python:3.14-slim`, so on THIS leg the SHIPPING interpreter
-# is on 16.0.0 and already has the behaviour door F7 intended. CI is
-# the only environment on 15.0.0.
+# is on 16.0.0 and already has the behaviour door F7 intended.
 #
 # **THAT SENTENCE IS TRUE OF `_script_evidence` AND WAS ONCE READ AS A
 # REASSURANCE ABOUT THE WHOLE INTAKE PATH** (⟢ same night, the
 # unicode-table door's B1). It is not one. `tripwire._PATTERN`'s `\b`
 # leg — the first branch of `priority_of` below, and the emergency
 # lane — runs the OTHER WAY: there PRODUCTION is the interpreter that
-# misses, for 5,026 code points, and CI cannot see it. Read the sweep
+# misses for the 5,026 code points measured there. Read the sweep
 # lower in this block before taking any sentence here as a statement
 # about the lane rather than about this function.
 #
-# **What the divergence below convicts is the
-# DECLARED SUPPORT FLOOR**: `packages/spine/pyproject.toml` promises
-# `requires-python = ">=3.12"`, and this function does not keep that
-# promise. Whether CI and the floor rise to 3.14 or the code must
-# genuinely support 3.12 is a FORK for the founder; `ai-code-gates.yml`
-# is sealed and `requires-python` is a published promise, so neither is
-# edited from here.
+# The divergence below broke the former Python 3.12 support declaration.
+# In #450 the founder set the package minimum to Python 3.14. The function
+# still reads the interpreter's table.
 #
 # Driven on both, over all 1,114,112 code points, through this function:
 #
@@ -418,19 +410,18 @@ _TYPOGRAPHIC = str.maketrans({
 # only for 5,026 code points and `"SOS" + c` for 5,030, with none held on
 # 16.0.0 only; "911" written in 8 decimal-digit scripts is held on 16.0.0
 # only (named by their digit zero: U+10D40, 116D0, 116DA, 11BF0, 16130,
-# 16D70, 1CCF0, 1E5F1), which CI's 3.12 cannot witness. The command: for
+# 16D70, 1CCF0, 1E5F1). The command: for
 # every code point c, `reserved_word_hit(c + "SOS")` and
 # `reserved_word_hit("SOS" + c)`, and 9-1-1 in every decimal-digit
 # script, under python3.12 and python3.14, then the two sets compared.
-# OPEN, not cured: the same interpreter-table fork `tripwire.py`'s notes
-# leave his.
+# The Unicode tripwire defect remains open in #451.
 # **APPENDED 2026-10-01 (door 4784's A4):** not exhaustive, and the
 # direction splits. A third probe (each code point standing in for one
 # character of a reserved word) holds 27 code points on 16.0.0 only and
 # none on 15.0.0 only — the 11 OUTLINED LATIN CAPITALs the words spell
 # with and the digits 1 and 9 of the same 8 scripts, listed at the
-# matching note in `tripwire.py`. Beside the word CI's 3.12 holds more;
-# for these the shipping 3.14 does.
+# matching note in `tripwire.py`. Beside the word 15.0.0 holds more;
+# for these 16.0.0 does.
 # **APPENDED 2026-10-31:** with label v1.15 the rule also holds a text of
 # HELP alone; its three probes re-driven with "HELP" (three outlined
 # capitals more, held on 16.0.0 only) are at the same note in `tripwire.py`.
@@ -713,10 +704,10 @@ def content_key(text: str) -> bytes:
     # **THIS DIGEST MOVES WITH THE UNICODE TABLE, AND UNLIKE THE LANE
     # ABOVE IT IS WRITTEN TO THE DATABASE** (⟢ 2026-08-30, the
     # unicode-pin door's closing finding, swept here; OPEN, not cured —
-    # the ruling is in the block above `_script_evidence`). Driven on
-    # both tables this repo runs, appending each of the 1,114,112 code
-    # points to one body: **5,030 produce a different key at 15.0.0
-    # (CI's pinned 3.12) than at 16.0.0 (the local gate's 3.14)**, and
+    # the support ruling is in the block above `_script_evidence`). Driven on
+    # both measured tables, appending each of the 1,114,112 code points to
+    # one body: **5,030 produce a different key at 15.0.0 (Python 3.12)
+    # than at 16.0.0 (Python 3.14)**, and
     # the divergence runs through TWO channels, not one:
     #   · `_PUNCT_EDGE`'s `\W` class, which is `str`'s word-character
     #     table: **5,004** code points change class between the two. An

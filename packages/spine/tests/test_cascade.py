@@ -35,6 +35,7 @@ import pathlib
 import sys
 import unittest
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -113,6 +114,19 @@ class Cascade(unittest.TestCase):
         self.assertIn("staggered", (p["email"].reason or ""),
                       "the stagger leg's clock is unexplained — an "
                       "operator sees a wait and a blank")
+
+    def test_routine_cascade_counts_elapsed_time_after_the_local_quiet_end(self):
+        local = datetime(2026, 11, 1, 1, 50, tzinfo=ZoneInfo(TZ))
+        quiet = {"start": "21:00", "end": "01:55"}
+        for now in (local.astimezone(timezone.utc), local):
+            with self.subTest(now=now.isoformat()):
+                p = plan(now=now, quiet_hours=quiet)
+                for channel, hour, minute in (("sms", 8, 55), ("email", 9, 10)):
+                    due = p[channel].deferred_until
+                    self.assertIsNotNone(due)
+                    self.assertEqual(due.astimezone(timezone.utc),
+                                     datetime(2026, 11, 1, hour, minute, tzinfo=timezone.utc))
+                    self.assertIn("released 2026-11-01T01:55:00-07:00", p[channel].reason)
 
     def test_NO_TENANT_TIMEZONE_REFUSES_and_says_so_never_guesses(self):
         """Q-31. The window is tenant-local and there is no tenant-local.

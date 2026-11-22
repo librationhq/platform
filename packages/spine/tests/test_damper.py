@@ -1862,12 +1862,11 @@ class DamperTest(unittest.TestCase):
         opposite way on an older one — and that answer runs through
         `_looks_lep_or_low_confidence` into `priority_of`, which decides
         whether a member's report is queued `lep_low_confidence` or
-        `normal`. **Measured across the two tables this repo actually
-        runs — CI's pinned 3.12 ships 15.0.0, the local gate's 3.14 ships
-        16.0.0 — 744 code points flip, every one of them in the same
+        `normal`. **Measured on Python 3.12 (Unicode 15.0.0) and 3.14
+        (Unicode 16.0.0): 744 code points flip, every one of them in the same
         direction, and `priority_of` returns a DIFFERENT LANE for all
         744.** Nothing in this tree reds on that, which is why this
-        witness exists.
+        witness exists. The required product checks run on 3.14.
 
         **WHY IT USES `ucd_3_2_0` AND NOT A HARDCODED LIST OF THE 744.**
         A list of 744 code points is memory: it is correct on the day it

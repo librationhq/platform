@@ -1,0 +1,176 @@
+"""Fictional lapsed-ask terminal behavior through the worker and state engine."""
+
+import json
+import unittest
+from contextlib import contextmanager, nullcontext
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from psycopg.pq import TransactionStatus
+
+from packages.spine import page_delivery, ride_back, worker
+
+TENANT = "00000000-0000-4000-8000-000000000001"
+CARD = "00000000-0000-4000-8000-000000000002"
+ASK = "00000000-0000-4000-8000-000000000003"
+ACTIVE = ("active", "work_done", "protect_complete", "none", None)
+CLOSED = ("closed_unverified", "closed_unverified", "protect_complete", "none", None)
+
+
+class FictionalStore:
+    """A cursor double for one already-lapsed fictional follow-up."""
+
+    def __init__(self):
+        self.synthetic = True
+        self.tenant = TENANT
+        self.state = ACTIVE
+        self.ask_state = "lapsed"
+        self.events = []
+        self.order = []
+        self.rows = []
+        self.rowcount = 0
+        self.closed = False
+        self.connection = self
+        self.info = SimpleNamespace(transaction_status=TransactionStatus.IDLE)
+
+    def cursor(self):
+        return nullcontext(self)
+
+    @contextmanager
+    def transaction(self):
+        self.info.transaction_status = TransactionStatus.INTRANS
+        state, events = self.state, self.events[:]
+        self.order.append("begin")
+        try:
+            yield
+        except BaseException:
+            self.state, self.events = state, events
+            self.order.append("rollback")
+            raise
+        else:
+            self.order.append("commit")
+        finally:
+            self.info.transaction_status = TransactionStatus.IDLE
+
+    def execute(self, sql, args=()):
+        self.rows = []
+        if sql == "SELECT spine.current_tenant()":
+            self.rows = [(self.tenant,)]
+        elif sql.startswith("SELECT synthetic FROM spine.tenants"):
+            if args != (TENANT,):
+                raise AssertionError(f"eligibility used the wrong scope: {args}")
+            if sql.endswith("FOR SHARE"):
+                if self.info.transaction_status != TransactionStatus.INTRANS:
+                    raise AssertionError("the eligibility lock is outside the write transaction")
+                self.order.append("tenant lock")
+            self.rows = [(self.synthetic,)]
+        elif sql.startswith("SELECT card_id::text, base FROM spine.cards"):
+            if self.state[:3] == ("active", "verified_resolved", "protect_complete"):
+                self.rows = [(CARD, "active")]
+        elif sql.startswith("SELECT c.card_id::text, n.ask_id::text"):
+            if self.state == ACTIVE and self.ask_state == "lapsed":
+                self.rows = [(CARD, ASK)]
+        elif sql.startswith("SELECT base, resolve, protect, overlay"):
+            self.order.append("card lock")
+            self.rows = [self.state + (False,)]
+        elif sql.startswith(("SELECT audience_idx, status", "SELECT state, audience_idx")):
+            return
+        elif sql.startswith("SELECT EXISTS (SELECT 1 FROM spine.escalation_tasks"):
+            self.rows = [(False,)]
+        elif sql.startswith("UPDATE spine.cards SET base"):
+            self.order.append("write card")
+            self.state = args[:5]
+            self.rowcount = 1
+        elif sql.startswith("INSERT INTO spine.event_staging"):
+            self.order.append("stage proof")
+            self.events.append((args[2], json.loads(args[3])))
+        else:
+            raise AssertionError(f"unrecognized statement: {sql}")
+
+    def fetchone(self):
+        return self.rows[0] if self.rows else None
+
+    def fetchall(self):
+        return self.rows[:]
+
+
+class FictionalTerminalEligibility(unittest.TestCase):
+    def setUp(self):
+        self.store = FictionalStore()
+        for name, result in (
+            ("_handoff", {}), ("_expire", {}), ("_sweep", {}), ("_seal", {}),
+            ("_draft_work_orders", {}), ("sweep_stale", {}), ("_mark_beat", None),
+            ("complete_recalls", 0), ("_corrected", {}), ("_verdict_errors", []),
+            ("rest_holds", []), ("_stop_requested", False),
+        ):
+            self.enterContext(patch.object(worker, name, return_value=result))
+        self.enterContext(patch.object(page_delivery, "beat", return_value={}))
+        self.export = self.enterContext(patch.object(
+            worker, "export_card",
+            return_value={"events": [], "card_merkle": [], "checkpoints": []},
+        ))
+        self.verify = self.enterContext(
+            patch.object(worker, "verify_export", return_value=worker.VerifyResult(True, None, "GREEN")))
+        self.checkpoint = self.enterContext(
+            patch.object(worker, "_checkpoint_over", return_value="fictional-checkpoint"))
+
+    def beat(self):
+        out = worker.beat(self.store, tenant_id=TENANT, sign=lambda value: value,
+                          trusted_ca_pem=b"fictional test authority")
+        self.assertEqual(out["errors"], {})
+        return out["terminal"]
+
+    def test_configured_off_keeps_the_lapsed_ask_then_restoration_closes_it_once(self):
+        self.assertEqual(ride_back.closable(self.store, TENANT), {CARD: ASK})
+        self.store.synthetic = False
+        held = self.beat()
+        self.assertEqual(self.store.state, ACTIVE)
+        self.assertEqual(ride_back.closable(self.store, TENANT), {})
+        self.assertEqual(held.get("enclosure"), "not_fictional")
+        self.assertEqual(self.store.ask_state, "lapsed")
+        self.assertEqual(self.store.events, [])
+        self.export.assert_not_called()
+        self.checkpoint.assert_not_called()
+
+        self.store.synthetic = True
+        restored = self.beat()
+        self.assertEqual(restored.get("closed"), 1)
+        self.assertNotIn("enclosure", restored)
+        self.assertEqual(self.store.state, CLOSED)
+        self.assertEqual(self.store.ask_state, "lapsed")
+        [(word, payload)] = self.store.events
+        self.assertEqual((word, payload["ask_id"]), ("verification.unobtainable", ASK))
+        self.assertEqual(self.store.order, [
+            "begin", "card lock", "tenant lock", "write card", "stage proof", "commit",
+        ])
+        self.assertEqual(self.beat(), {"resolved": 0, "returned": 0, "held": []})
+        self.assertEqual(len(self.store.events), 1)
+        self.checkpoint.assert_called_once()
+
+    def test_setting_withdrawn_between_selection_and_close_holds_before_proof(self):
+        def finish_export(*args, **kwargs):
+            self.store.synthetic = False
+            return worker.VerifyResult(True, None, "GREEN")
+
+        self.verify.side_effect = finish_export
+        self.assertEqual(self.beat()["held"], [
+            {"card_id": CARD, "layer": "enclosure", "detail": "not_fictional"},
+        ])
+        self.checkpoint.assert_not_called()
+        self.assertEqual((self.store.state, self.store.ask_state, self.store.events),
+                         (ACTIVE, "lapsed", []))
+        self.assertEqual(self.store.order, ["begin", "card lock", "tenant lock", "rollback"])
+
+    def test_unrelated_verified_terminal_still_finishes_while_ride_back_is_off(self):
+        self.store.synthetic = False
+        self.store.state = ("active", "verified_resolved", "protect_complete", "none", None)
+        out = self.beat()
+        self.assertEqual(out["resolved"], 1)
+        self.assertEqual(self.store.state[:2], ("resolved", "verified_resolved"))
+        self.assertEqual(out.get("enclosure"), "not_fictional")
+        self.assertNotIn("tenant lock", self.store.order)
+
+    def test_selector_requires_the_normal_tenant_context(self):
+        self.store.tenant = None
+        with self.assertRaisesRegex(ValueError, "no tenant context"):
+            ride_back.closable(self.store, TENANT)

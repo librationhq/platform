@@ -563,22 +563,17 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
             # RSS go from 20.9 MB to 4063.8 MB inside a 4.2s budget. At §5.1's
             # 30s backstop that is multi-gigabyte, and an OOM takes every
             # concurrent card with it.
-            line = resp.readline(MAX_FRAME_BYTES)
+            # Read one extra byte to distinguish an exact-limit frame
+            # from a longer one when readline honors its size argument.
+            # Some Python versions can also return more than requested
+            # for chunked responses, so check the actual length below.
+            line = resp.readline(MAX_FRAME_BYTES + 1)
             if not line:
                 break
-            # **THE LIMIT ARGUMENT IS NOT A BOUND, MEASURED.**
-            # `readline(65536)` on a chunked `HTTPResponse` returned a
-            # 130 851-byte line — it caps the underlying reads, not the
-            # line. So the bound is enforced HERE, and an oversized
-            # frame is a protocol violation rather than something to
-            # accumulate: one unterminated line took RSS from 20.9 MB to
-            # 4063.8 MB in 4.2s, and at the 30s cap that is
-            # multi-gigabyte with every concurrent card going down too.
             if len(line) > MAX_FRAME_BYTES:
                 raise ProviderStreamError(
                     "oversized_frame",
-                    f"{len(line)} bytes in one frame, cap "
-                    f"{MAX_FRAME_BYTES}")
+                    f"frame exceeds the {MAX_FRAME_BYTES}-byte limit")
             total += len(line)
             if total > MAX_STREAM_BYTES:
                 raise ProviderStreamError(
