@@ -64,9 +64,18 @@ def serve(args):
         sock.listen(4)
         deadline = time.monotonic() + args.budget
         while time.monotonic() < deadline:
-            sock.settimeout(min(0.2, max(0.001, deadline - time.monotonic())))
+            draining = args.finish_file is not None and args.finish_file.exists()
+            if draining:
+                # All producers have exited. Drain any connections they already queued.
+                sock.setblocking(False)
+            else:
+                sock.settimeout(min(0.2, max(0.001, deadline - time.monotonic())))
             try:
                 client, _ = sock.accept()
+            except BlockingIOError:
+                if draining:
+                    break  # the accept queue is empty
+                raise
             except TimeoutError:
                 continue
             with client:
@@ -95,6 +104,7 @@ def main():
     parser.add_argument('--socket')
     parser.add_argument('--receiver-id')
     parser.add_argument('--budget', type=float)
+    parser.add_argument('--finish-file', type=Path)
     parser.add_argument('--refuse-first', type=int, default=0)
     parser.add_argument('--page-delay', type=float, default=0)
     args = parser.parse_args()
