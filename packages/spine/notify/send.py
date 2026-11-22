@@ -240,9 +240,10 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
     reaches it.
 
     **THE HANDOFF TAKES THE NOTICE'S PARENT LOCK (#483).** A move INTO
-    `sending` names its `notice_id`, locks the notice's card and then the
-    notice (`locking.lock_notice_parent`, the order every ending takes), and
-    lands only while that notice is in force on the database's clock
+    `sending` names its `notice_id` (or has it read off the row), locks the
+    notice's card and then the notice (`locking.lock_notice_parent`, the
+    order every ending takes), and lands only while that notice is in force
+    on the database's clock
     (`dispatch.NOTICE_IN_FORCE`). So the expiry sweeper and a wire handoff
     are serialized: either the handoff lands first and its row is `sending`
     when the notice ends, or the end lands first and nothing more is handed
@@ -261,7 +262,14 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
     with conn.transaction():
         with conn.cursor() as cur:
             if to == "sending" and notice_id is None:
-                raise ValueError("a wire handoff requires its notice")
+                # A caller that names only the row (the freeze witnesses do)
+                # is fenced all the same: the row's own notice is read off
+                # the row, and a row that is not there moves nothing.
+                cur.execute("SELECT notice_id::text FROM "
+                            "spine.delivery_projections WHERE tenant_id = %s "
+                            "AND delivery_id = %s", (tenant_id, delivery_id))
+                found = cur.fetchone()
+                notice_id = found[0] if found else None
             if notice_id is not None:
                 # #483: the handoff, the wire's answer and a provider's
                 # callback each take the notice's parent lock, the lock the
