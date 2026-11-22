@@ -28,14 +28,14 @@ def retained_grade(case, observation, channels):
     contradiction = (sources != [channel] or observation["unresolved_channel"]
                      or any(stamp != received.replace(microsecond=0) for stamp in stamps))
     version = observation.get("timestamp_version")
-    # Version 2 could record a receipt number as an extra unresolved date.
-    # Its normalized observations without that ambiguity retain their grade.
-    if version == u7_source.TIMESTAMP_VERSION or (version == 2 and not observation["unresolved_timestamp"]):
+    # Version 2 could mistake receipts for dates. Both versions 2 and 3
+    # lost the UTC spelling on unresolved timestamps.
+    if version == u7_source.TIMESTAMP_VERSION or (version in (2, 3) and not observation["unresolved_timestamp"]):
         wrong = contradiction or not stamps or observation["unresolved_timestamp"]
         return observation.get("status") == ("wrong" if wrong else "correct")
     # The unversioned extractor could omit a basic timestamp. Either older
     # grammar still proves failure from an independently wrong channel or time.
-    return version in (None, 2) and observation.get("status") == "wrong" and contradiction
+    return version in (None, 2, 3) and observation.get("status") == "wrong" and contradiction
 
 
 def _score(case, row, compare_field, channels):
@@ -114,8 +114,9 @@ def _save_original(archive, original):
 
 
 def reconcile(path, original, rows, cases, compare_field, channels):
-    legacy = [row for row in rows if row["id"] in cases and "u7_legacy_checkpoint_sha256" not in row
-              and row.get("u7_evidence", {}).get("version") != 1]
+    legacy = [row for row in rows if row["id"] in cases
+              and (u7_source.ambiguous_old_utc(row.get("u7_source_observation"))
+                   or ("u7_legacy_checkpoint_sha256" not in row and row.get("u7_evidence", {}).get("version") != 1))]
     if not legacy:
         return
     digest = hashlib.sha256(original).hexdigest()

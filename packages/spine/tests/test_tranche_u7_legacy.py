@@ -79,6 +79,34 @@ class PriorPacket(TestCase):
         self.assertEqual(out, {"interrupted": True})
         self.assertEqual(snapshots, {})
 
+    def test_prior_utc_ambiguity_is_archived_at_each_previous_measurement_stage(self):
+        case = self.cases[0]
+        stamp = datetime.fromisoformat(case["tranche_u7_received_at"])
+        valid = case["channel"] + " " + stamp.isoformat()
+        for spelling, expected in ((valid, "unavailable"), ("member_sms " + stamp.isoformat(), "wrong"),
+                                   (case["channel"] + " 2026-08-14T03:14:00Z", "wrong")):
+            source = fixture.tranche.u7_source.compare(case["channel"], stamp, spelling, fixture.tranche._HARNESS.CHANNELS)
+            source.update(timestamp_version=3, unresolved_timestamp=True, status="wrong")
+            for stage in ({}, {"u7_evidence": {"version": 1}}, {"u7_legacy_checkpoint_sha256": "previous-archive"}):
+                row = {"id": case["id"], "classes": case["classes"], "route": "continue", "passed": False,
+                       "disagreements": ["u7.source_and_timestamp: earlier grammar could not resolve a clock"],
+                       "spend_total_usd": 0, "u7_source_observation": source, **stage}
+                with self.subTest(spelling=spelling, stage=stage):
+                    original = (json.dumps({"results": [row]}, indent=2) + "\r\n").encode()
+                    archives = {}
+                    out, _, walk = self.runner.cli(case=case, headers=[], seals=[], checkpoint=original, snapshots=archives)
+                    walk.assert_not_called()
+                    [derived] = out["results"]
+                    self.assertEqual(derived["u7_source_observation"]["status"], expected)
+                    self.assertIs(derived["passed"], None if expected == "unavailable" else False)
+                    if expected == "unavailable":
+                        self.assertEqual(list(archives.values()), [original])
+                    again = {}
+                    repeated, _, walk = self.runner.cli(case=case, headers=[], seals=[], prior=derived, snapshots=again)
+                    walk.assert_not_called()
+                    self.assertEqual(repeated["results"], out["results"])
+                    self.assertEqual(again, {})
+
     def test_prior_source_versions_separate_proven_contradiction_from_ambiguity(self):
         for case in self.cases:
             instant = datetime.fromisoformat(case["tranche_u7_received_at"])
@@ -89,7 +117,7 @@ class PriorPacket(TestCase):
                 (valid, 3, False, "correct"), (valid, 2, True, "unavailable"),
                 (different + " " + instant.isoformat(), None, False, "wrong"),
                 (different + " " + instant.isoformat(), 2, True, "wrong"),
-                (valid, 3, True, "wrong"),
+                (valid, 3, True, "unavailable"), (valid, 4, True, "wrong"),
             ):
                 with self.subTest(case=case["id"], text=text, version=version, ambiguous=ambiguous):
                     source = fixture.tranche.u7_source.compare(case["channel"], instant, text, fixture.tranche._HARNESS.CHANNELS)

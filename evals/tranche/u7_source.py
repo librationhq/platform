@@ -6,9 +6,13 @@ from packages.spine.understand.prompts import render_report
 
 FIELD = "source_and_timestamp"
 DECLARATION = "tranche_u7_received_at"
-TIMESTAMP_VERSION = 3
+TIMESTAMP_VERSION = 4
 _TIME = r"\d{2}(?::?\d{2}){0,2}(?:[.,]\d+)?"
-_ZONE = r"(?:[Zz]|[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?)"
+_OFFSET = r"[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?"
+# A spelled UTC suffix may carry its own offset. Do not silently treat a
+# malformed signed suffix as zero when the words have an intervening space.
+_UTC = rf"[ \t]+(?i:UTC)(?:[ \t]*{_OFFSET}|(?![ \t]*[+-]\d))"
+_ZONE = rf"(?:[Zz]|{_OFFSET}|{_UTC})"
 _END = r"(?![\w:+-]|[.,]\d)"
 _CLOCK = rf"{_TIME}{_ZONE}?{_END}"
 # After a compact date and a space, require a recognizable clock. The
@@ -28,6 +32,10 @@ def instant(value):
             # remainder cannot equal the whole second shown in the report.
             if re.search(r"[.,]\d{6}\d*[1-9]", value):
                 return None
+            # The database and ISO parser use numeric offsets. Normalize
+            # only the suffix of this timestamp, leaving unrelated text alone.
+            value = re.sub(r"[ \t]+UTC(?:[ \t]*([+-]\d{2}(?::?\d{2})?))?$",
+                           lambda match: match[1] or "+00:00", value, flags=re.I)
             value = datetime.fromisoformat(value)
         if not isinstance(value, datetime) or value.utcoffset() is None:
             return None
@@ -50,6 +58,18 @@ def compare(channel, received, value, channels):
             "expected_instant": received.isoformat(), "observed_channels": sources, "observed_instants": times,
             "unresolved_channel": unknown_channel,
             "unresolved_timestamp": any(stamp is None for stamp in stamps)}
+
+
+def ambiguous_old_utc(observation):
+    """Version 3 discarded the spelling of genuinely invalid and spelled-UTC clocks alike."""
+    if not isinstance(observation, dict) or observation.get("timestamp_version") != 3:
+        return False
+    expected = instant(observation.get("expected_instant"))
+    stamps = observation.get("observed_instants")
+    return (expected is not None and observation.get("status") == "wrong"
+            and observation.get("unresolved_timestamp") is True and observation.get("unresolved_channel") is False
+            and observation.get("observed_channels") == [observation.get("expected_channel")]
+            and isinstance(stamps, list) and all(instant(value) == expected for value in stamps))
 
 
 def observe(case, fields, headers, channels):
