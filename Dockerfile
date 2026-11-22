@@ -48,8 +48,8 @@ RUN npm run build
 
 # ── stage 2: the runtime ───────────────────────────────────────────────────
 # 3.14 — the interpreter the witnesses ran (dev measured 3.14.3). The
-# declared floor is `>=3.12` (packages/spine/pyproject.toml) and CI installs
-# 3.12 at this tip; §III.1 asks the image to pin ONE, and this is it.
+# declared floor is `>=3.14` (packages/spine/pyproject.toml). The required
+# product checks use this interpreter.
 #
 # `-slim` (Debian) and NOT `-alpine`, for a measured reason: `psycopg[binary]`
 # ships manylinux (glibc) wheels. On musl there is no wheel, so the build

@@ -109,9 +109,11 @@ def _queued_channels(conn, *, tenant_id: str) -> list[str]:
     """
     with conn.cursor() as cur:
         cur.execute(
+            # `damper.ACTIVE`: a done row keeps its channel (ruling 160)
+            # and is not waiting, so it names no channel to drain.
             "SELECT DISTINCT source_channel FROM spine.intake_overflow "
-            "WHERE tenant_id = %s AND source_channel IS NOT NULL",
-            (tenant_id,))
+            "WHERE tenant_id = %s AND source_channel IS NOT NULL AND "
+            + damper.ACTIVE, (tenant_id,))
         return sorted(r[0] for r in cur.fetchall())
 
 
@@ -122,8 +124,10 @@ def _still_queued(conn, *, tenant_id: str, channel: str) -> bool:
             # holding only DEFERRED rows looked "still queued", so the
             # tick retried its full budget — taking the arrival lock
             # each time — and drained nothing.
+            # …and `damper.ACTIVE`, or a channel whose rows are all DONE
+            # (ruling 160: kept, marked, scrubbed) would look queued forever.
             "SELECT 1 FROM spine.intake_overflow WHERE tenant_id = %s "
-            "AND source_channel = %s "
+            "AND source_channel = %s AND " + damper.ACTIVE + " "
             "AND (not_before IS NULL OR not_before <= now()) LIMIT 1",
             (tenant_id, channel))
         return cur.fetchone() is not None
