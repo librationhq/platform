@@ -158,30 +158,25 @@ class AppealHitRecordAttack(unittest.TestCase):
                       "answer and never the other")
         self.assertIn(appeal.OUTCOME_WORDS["covered"], page)
 
-    @unittest.expectedFailure
-    def test_OPEN_her_page_shows_each_answer_when_the_alarm_repeats_her_words(self):
-        """OPEN (AP1 attack round one on e1877b65; stands at f469ba09). A calm
-        contest, then the same words tripping the wire inside the burst, are
-        now two appeals (this change's road), each answered alone. Her
-        receipt page reads the newest only (`appeal.receipt`: `ORDER BY
-        a.created_at DESC LIMIT 1`), so the answer to her first contest never
-        reaches her. The read is main's and this change does not touch it;
-        main reaches the same state by other words (the test below). The
-        founder decided on #481 (21 November 2026): land AP1 as scoped and
-        fix the page as its own issue, #624.
-        EXPECTED_FAILURE: #624, her receipt page shows every contest on her receipt, each in its own state.
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
-        EXPECTED_FAILURE_PATH: packages/spine/api/receipt_door.py
+    def test_her_page_shows_each_answer_when_the_alarm_repeats_her_words(self):
+        """Found OPEN by AP1's attack (round one on e1877b65; it stood at
+        f469ba09): a calm contest, then the same words tripping the wire
+        inside the burst, are two appeals (AP1's road), each answered alone,
+        and her receipt page read the newest only, so the answer to her first
+        contest never reached her. The founder decided on #481 (21 November
+        2026): land AP1 as scoped and fix the page as its own issue, #624.
+        (2026-11-22, issue #624: cured. Her page lists every contest on her
+        receipt, each in its own state; the expected-failure mark that waited
+        for #624 is removed with that change and this stands as an ordinary
+        test.)
         """
         self._each_answer_reaches_her_page(same_words=True)
 
-    @unittest.expectedFailure
-    def test_OPEN_her_page_shows_each_answer_when_the_alarm_uses_other_words(self):
-        """OPEN, the same defect on the road main already has (a hit steps
-        the identity leg aside and other words carry another content key).
-        EXPECTED_FAILURE: #624, her receipt page shows every contest on her receipt, each in its own state.
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
-        EXPECTED_FAILURE_PATH: packages/spine/api/receipt_door.py
+    def test_her_page_shows_each_answer_when_the_alarm_uses_other_words(self):
+        """The same defect on the road main already had (a hit steps the
+        identity leg aside and other words carry another content key).
+        (2026-11-22, issue #624: cured; its mark is removed with that
+        change.)
         """
         self._each_answer_reaches_her_page(same_words=False)
 
