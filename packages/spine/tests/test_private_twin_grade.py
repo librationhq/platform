@@ -283,3 +283,30 @@ class PrivateTwinGrade(unittest.TestCase):
         self.assertEqual(tuple(failing[STRATUM][key] for key in fields), (12, 12, 11, 1, 0, 5, 6, 1, 1))
         self.assertEqual({k: row for k, row in failing.items() if k != STRATUM},
                          {k: row for k, row in passing.items() if k != STRATUM})
+
+    def test_missing_packet_field_preserves_a_measured_mismatch_but_cannot_establish_a_pair(self):
+        label = "u7.complete_packet"
+        case = fictional_case()
+        case.update(threshold_case("u1.ordinary_relevant", False), classes=[label], near_miss=False)
+        case["expect_model"]["u7"] = {"affected": ["lamp"], "location_or_asset": "Example library"}
+        for record in case["observations"]:
+            record["claims"]["u7"] = {"confidence": 0.9, "rationale": CUSTODY_MARKER,
+                                      "issue_description": "A lamp flickers.", "affected": ["lamp"]}
+        rc, rows = self.run_grade([case])
+        self.assertEqual((rc, rows[label]["unobserved"]), (1, 1))
+        for record in case["observations"]:
+            record["claims"]["u7"]["affected"] = []
+        rc, rows = self.run_grade([case])
+        self.assertEqual((rc, rows[label]["failed"]), (1, 1))
+
+        near = copy.deepcopy(case)
+        near.update(id="fictional-near", near_miss=True)
+        near["expect_model"]["u7"] = {"affected": ["lamp"], "source_and_timestamp": "Fictional report"}
+        for side, field in ((case, "location_or_asset"), (near, "source_and_timestamp")):
+            for record in side["observations"]:
+                record["claims"]["u7"]["affected"] = ["lamp"]
+                record["claims"]["u7"][field] = side["expect_model"]["u7"][field]
+        rc, rows = self.run_grade([case, near])
+        row = rows[label]
+        self.assertEqual((rc, row["positive_passed"], row["near_miss_passed"], row["paired_judgments"]),
+                         (1, 1, 1, 0))

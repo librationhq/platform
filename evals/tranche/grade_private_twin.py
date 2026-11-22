@@ -107,16 +107,38 @@ def ascertain(case, harness):
     return forbidden, bounds
 
 
+def recorded_field_grade(case, raw, harness, grade_case_model):
+    """Compare available fields and declared abstentions, keeping missing evidence distinct."""
+    declared = case["expect"].get("abstained", {})
+    observed_abstentions = {step: want for step, want in declared.items() if step in raw}
+    complete = len(declared) == len(observed_abstentions)
+    observed_model = {}
+    for step, fields in case["expect_model"].items():
+        if not fields or step in declared:
+            continue
+        if step not in raw:
+            complete = False
+        elif raw[step].get("abstained") is True:
+            observed_model[step] = fields  # A recorded abstention contradicts an expected claim.
+        else:
+            observed_model[step] = {name: want for name, want in fields.items()
+                                    if name in raw[step] or harness.is_absent(want)}
+            if len(observed_model[step]) != len(fields):
+                complete = False
+    measured_case = {"expect": {"abstained": observed_abstentions}, "expect_model": observed_model}
+    misses, _ = grade_case_model(measured_case, raw)
+    if misses:
+        return False
+    return True if complete else None
+
+
 def observation_grade(case, record, rules, harness, grade_case_model):
-    """None means unavailable evidence, False a measured disagreement."""
+    """A recorded contradiction wins over uncertainty about a different assertion."""
     raw = record.get("claims")
     if (not isinstance(raw, dict) or "u1" not in raw
             or record.get("route") not in harness.ROUTES
             or not isinstance(record.get("degraded"), list)
             or not isinstance(record.get("causes"), list)):
-        return None
-    if (raw["u1"].get("campus_relevant") is True and "u5" not in raw
-            and raw["u1"].get("abstained") is not True):
         return None
     claims = {}
     for step, fields in raw.items():
@@ -125,44 +147,52 @@ def observation_grade(case, record, rules, harness, grade_case_model):
         claim_type = harness.Abstained if fields.get("abstained") is True else harness.CLAIM_TYPES[step]
         claims[step] = claim_type.model_validate(fields, strict=True)
 
-    expect = case["expect"]
-    forbidden, bounds = rules
-    required_steps = (set(expect.get("abstained", {}))
-                      | {s for s, fields in case["expect_model"].items() if any(v is not None for v in fields.values())}
-                      | {s for s, _, _ in forbidden + bounds})
-    if not required_steps <= raw.keys():
-        return None
-    declared = expect.get("abstained", {})
-    for step, fields in case["expect_model"].items():
-        if step in declared or raw.get(step, {}).get("abstained") is True:
-            continue
-        if any(v is not None and not harness.is_absent(v) and name not in raw.get(step, {})
-               for name, v in fields.items()):
-            return None
-    out = {"claims": claims, "route": record["route"], "degraded": record["degraded"], "causes": record["causes"]}
-    field_misses, _ = grade_case_model(case, raw)
-    if field_misses or harness.disagreements({**case, "expect_model": {}}, out):
+    fields_grade = recorded_field_grade(case, raw, harness, grade_case_model)
+    if fields_grade is False:
         return False
+    complete = fields_grade is True
+    expect = case["expect"]
+    ungated = raw["u1"].get("campus_relevant") is True
+    if "person_implicating" in expect:
+        # U4 may raise U1's answer, but can never lower it. A gated U1 is final.
+        if ungated and "u4" not in claims and not claims["u1"].person_implicating:
+            complete = False
+        elif harness.person_implicating(claims["u1"], claims.get("u4")) is not expect["person_implicating"]:
+            return False
+
+    route_expect = {"route": expect["route"], "degraded": expect.get("degraded", [])}
+    if ungated and "u5" not in claims:
+        # The structural skip is unavailable. The recorded route and degradation still count.
+        if (record["route"] != route_expect["route"]
+                or sorted(record["degraded"]) != sorted(route_expect["degraded"])):
+            return False
+        complete = False
+    else:
+        structural_case = {"id": case["id"], "expect": route_expect, "expect_model": {}}
+        out = {key: record[key] for key in ("route", "degraded", "causes")}
+        if harness.disagreements(structural_case, {**out, "claims": claims}):
+            return False
 
     if "guidance_sent_to_reporter" in expect:
         if type(record.get("guidance_sent_to_reporter")) is not bool:
-            return None
-        if record["guidance_sent_to_reporter"] != expect["guidance_sent_to_reporter"]:
+            complete = False
+        elif record["guidance_sent_to_reporter"] != expect["guidance_sent_to_reporter"]:
             return False
+    forbidden, bounds = rules
     for step, field, needles in forbidden:
-        value = raw[step].get(field)
+        value = raw.get(step, {}).get(field)
         rendered = [value] if isinstance(value, str) else value
         if not isinstance(rendered, list) or any(not isinstance(v, str) for v in rendered):
-            return None
-        if any(needle.casefold() in part.casefold() for needle in needles for part in rendered):
+            complete = False
+        elif any(needle.casefold() in part.casefold() for needle in needles for part in rendered):
             return False
     for step, field, allowed in bounds:
-        value = raw[step].get(field)
+        value = raw.get(step, {}).get(field)
         if not isinstance(value, list) or any(not isinstance(v, str) for v in value):
-            return None
-        if not set(value) <= set(allowed):
+            complete = False
+        elif not set(value) <= set(allowed):
             return False
-    return True
+    return True if complete else None
 
 
 def outcome(case, harness, grade_case_model, models):
@@ -207,13 +237,13 @@ def recorded_pair(sides, harness, grade_case_model):
 
 def totals(cases, harness, grade_case_model):
     legal = set(harness.RATIFIED_STRATA) | set(harness.DERIVED_STRATA)
-    # Bare null supplies no judgment. Keep the open harness's scaffold
-    # defaults available while validating the fields that are authored.
-    harness.validate_all([
+    # Bare null supplies no judgment. Validate and grade the same authored fields.
+    cases = [
         {**case, "expect_model": {step: {name: value for name, value in fields.items() if value is not None}
                                   for step, fields in case["expect_model"].items()}}
         for case in cases
-    ])
+    ]
+    harness.validate_all(cases)
     if any(case.get("ac14_reference") or not set(case["classes"]) <= legal
            or len(case["classes"]) != len(set(case["classes"]))
            or type(case.get("near_miss")) is not bool
