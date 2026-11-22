@@ -27,7 +27,8 @@ One line per check with its seconds; exit 0 when none failed, else 1.
 `entry files` and `size caps` BIND ONCE MAIN MEETS THEM: where main's own copy (the file at the commit the
 change starts from) already breaks the rule, as the old files do, the line is a report; once main keeps the
 rule a change that breaks it fails. A copy of main's that cannot be read binds.
-Standard library only; runs on Python 3.12; the tests need the tree's own toolchain on PATH."""
+Standard library only. The required fast job uses the shipping Python and Node versions.
+The tests need the tree's own toolchain on PATH."""
 import argparse, concurrent.futures, json, os, shlex, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))

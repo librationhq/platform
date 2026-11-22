@@ -661,7 +661,7 @@ class ReservedWordRule(unittest.TestCase):
         overlay, the lane, the burst carve-out, the quarantine's lane and the
         reply all read (plan §1.2) — over `_RESERVED_WORD_CASES`, one subtest
         a row. The same rows run outside this module under python3.12 and
-        python3.14 by a stdlib-only script; CI's 3.12 shard runs this one.
+        python3.14 by a stdlib-only script. The required suite runs this on 3.14.
 
         σ, none of which W1 refuses (its texts are ASCII and SMS-only, and a
         `_label()` cannot hold "sos"): raw `.casefold()` in place of the
