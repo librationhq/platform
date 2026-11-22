@@ -869,6 +869,29 @@ class PortablePathAdoption(Tmp):
         self.assertIn("Git could not list the changed tracked files", stdout.getvalue())
         read.assert_not_called()
 
+    def test_blocking_inventory_stops_before_candidate_reads(self):
+        changes = [("M", "notes/first.md"), ("A", "notes/second.md")]
+        finding = [[path for _status, path in changes]]
+        stdout = io.StringIO()
+        forbidden = AssertionError("read candidate inputs after metadata refusal")
+        with patch.object(fast, "change", return_value=("fictional-tree", changes, [])), \
+                patch.object(fast, "inspect_names", return_value=finding) as inventory, \
+                patch.object(fast.tier, "load_map", side_effect=forbidden) as load_map, \
+                patch.object(fast.suite, "oracle_rows", side_effect=forbidden) as oracle_rows, \
+                patch.object(fast.suite, "no_database", side_effect=forbidden) as discover, \
+                patch.object(fast.scan, "scan_change", side_effect=forbidden) as scan, \
+                contextlib.redirect_stdout(stdout):
+            self.assertEqual(fast.main(["--tree", self.dir]), 1)
+        inventory.assert_called_once()
+        for reader in (load_map, oracle_rows, discover, scan):
+            reader.assert_not_called()
+        output = stdout.getvalue()
+        self.assertIn("two names in the tree that are one", output)
+        self.assertIn("changed path 1, 2 of 2", output)
+        self.assertIn("check-fast: FAIL", output)
+        for _status, path in changes:
+            self.assertNotIn(path, output)
+
     def test_unsupported_tree_metadata_stops_test_source_discovery(self):
         name = "notes/reserved-\u0378.md"
         stdout = io.StringIO()

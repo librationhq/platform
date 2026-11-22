@@ -161,6 +161,23 @@ def inspect_names(tree, found, history=None):
         raise tier.PortableNameError(f"proposed tree: {e}") from None
 
 
+def name_conflicts(pairs, changes, is_private=None):
+    """Format blocking metadata findings. Without the policy map, use positions only."""
+    findings = []
+    for names in pairs:
+        both = names[-1].endswith("/")
+        paths = [name.rstrip("/") for name in names]
+        if is_private is None or any(is_private(path) for path in paths):
+            positions = [str(k) for k, (_status, path) in enumerate(changes, 1)
+                         if any(path == name or path.startswith(name + "/") for name in paths)]
+            said = f"changed path {', '.join(positions) or 'none'} of {len(changes)}"
+        else:
+            said = " and ".join(f"'{scan.shown(name)}'" for name in names[:1 if both else None])
+        findings.append(("a name that is both a file and a folder: " if both else
+                         "two names in the tree that are one where a file system folds letter case or Unicode form: ") + said)
+    return findings
+
+
 def check_scan(tree, found, history=None, names=None):
     """A key shape, a control character in a name, a wall path the code-owner file cannot see, and a tree that
     holds two names that are one FAIL. A name outside portable Unicode also fails. Every changed path is scanned
@@ -181,7 +198,7 @@ def check_scan(tree, found, history=None, names=None):
         return "FAIL", str(e)
     m = tier.load_map()
     his = lambda path: tier.classify(path, m)[0] == "WALL-FOUNDER"  # noqa: E731  (the map's word, never a name's look)
-    bad = scan.scan_change(tree, changes, messages, his)
+    bad = [] if pairs else scan.scan_change(tree, changes, messages, his)
     blind = set(codeowners.unseen([p for _s, p in changes], m))  # every changed path, the walled ones too
     seen = 0
     for k, (_status, path) in enumerate(changes, 1):
@@ -190,14 +207,7 @@ def check_scan(tree, found, history=None, names=None):
                 f"changed path {k} of {len(changes)}" if his(path) else f"'{scan.shown(path)}'"))
         elif his(path):
             seen += 1
-    for names in pairs:
-        both = names[-1].endswith("/")
-        where = [k for k, (_s, path) in enumerate(changes, 1) if any(path == n.rstrip("/") or path.startswith(n.rstrip("/") + "/")
-                                                                       for n in names)]
-        said = (f"changed path {', '.join(map(str, where)) or 'none'} of {len(changes)}" if any(his(n.rstrip("/")) for n in names)
-                else " and ".join(f"'{scan.shown(n)}'" for n in names[:1 if both else None]))
-        bad.append(("a name that is both a file and a folder: " if both else
-                    "two names in the tree that are one where a file system folds letter case or Unicode form: ") + said)
+    bad.extend(name_conflicts(pairs, changes, his))
     if bad:
         return "FAIL", "; ".join(bad[:20])
     note = f"; {seen} walled path(s) in this change: only the founder lands these" if seen else ""
@@ -306,7 +316,11 @@ def main(argv=None):
         found = change(tree, a.base, a.history)
         names = inspect_names(tree, found, a.history)
     except Exception as e:  # an unknown inventory cannot certify the proposed test sources
-        line("scan", lambda: ("FAIL", str(e)))
+        problem = str(e)
+    else:
+        problem = "; ".join(name_conflicts(names, found[1])[:20]) if names else None
+    if problem is not None:
+        line("scan", lambda: ("FAIL", problem))
         print(f"check-fast: FAIL in {time.monotonic() - began:.0f} s ({failed} failed)")
         return 1
     start = found[0]
