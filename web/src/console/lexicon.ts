@@ -73,7 +73,9 @@
 // 2026-11-22 (EX1, issue 483), from this file's bytes: 123 keys · 27 with a
 // sentence · 96 `null` — by axis, `event` 9 of 95, `notice_state` 9 of 10,
 // `reason` 4 of 5, `delivery` 2 of 8, `channel` 3 of 5. Since 2026-09-30,
-// 0136 minted `page.manual_fallback_recorded` (`null`), and 0141 minted
+// main added three keys, each `null`: `reason:outcome_unknown` (0130),
+// `event:page.delivery_attempted` (0134) and
+// `event:page.manual_fallback_recorded` (0136); and 0141 minted
 // `notice_state:dispatch_expired` (`null`) and `reason:dispatch_expired`
 // (the sentence issue 483 approves).**
 //
