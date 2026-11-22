@@ -107,6 +107,7 @@ import os
 import pathlib
 import sys
 import time
+from contextlib import ExitStack
 from datetime import datetime, timezone
 from functools import partial
 
@@ -115,6 +116,7 @@ if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
 import psycopg  # noqa: E402
+from evals.tranche import checkpoint  # noqa: E402
 from packages.spine import worker  # noqa: E402
 from packages.spine.understand import spend  # noqa: E402
 from packages.spine.understand.prompts import (  # noqa: E402
@@ -449,122 +451,117 @@ def load_cases(files):
 
 
 def main() -> int:
-    out_path = os.environ["TRANCHE_OUT"]
-    files = os.environ["TRANCHE_FILES"].split(",")
-
-    conn = psycopg.connect(os.environ["SPINE_DATABASE_URL"], autocommit=True)
-    with conn.cursor() as cur:
-        cur.execute("SELECT tenant_id FROM spine.tenants")
-        tenant = str(cur.fetchone()[0])
-        cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant,))
-    route = route_in_force(conn, None)
-    print(f"route: {route.provider} {route.model_id}", flush=True)
-
-    cases = load_cases(files)
-    print(f"cases: {len(cases)} from {files}", flush=True)
-
-    results, stop, stop_diag = [], None, None
-    # resume guard: an interrupted run's OUT is authoritative — never
-    # re-spend a case. A tranche costs real money and a crash halfway
-    # through must not buy the first half twice.
-    done_ids = set()
-    if os.path.exists(out_path):
+    out_path = pathlib.Path(os.environ["TRANCHE_OUT"]).resolve()
+    with ExitStack() as scope:
+        scope.enter_context(checkpoint.output_lock(out_path))
         try:
-            prev = json.loads(pathlib.Path(out_path).read_text(encoding="utf-8"))
-            results = prev.get("results", [])
-            done_ids = {r["id"] for r in results}
-            print(f"resume: {len(done_ids)} case(s) already sealed in {out_path}",
-                  flush=True)
-        except Exception as e:                     # noqa: BLE001 — reported
-            print(f"resume: OUT unreadable ({e!r}) — starting fresh", flush=True)
-
-    for i, case in enumerate(cases):
-        if case["id"] in done_ids:
-            continue
-        wait_out_open_breaker(conn)
-        und = worker.assemble_understanding(
-            conn, window_at=lambda now: "business_hours")
-        if und is None:
-            print("UNCONFIGURED:", worker.understanding_gaps(
-                conn, window_at=lambda n: "business_hours"), flush=True)
+            results = checkpoint.read_results(out_path)
+        except FileNotFoundError:
+            results = []
+        except (OSError, ValueError) as exc:
+            print(f"resume: OUT unreadable ({exc}). Original file preserved.", flush=True)
             return 2
+        else:
+            print(f"resume: {len(results)} case(s) already sealed in {out_path}", flush=True)
+        conn = scope.enter_context(psycopg.connect(os.environ["SPINE_DATABASE_URL"], autocommit=True))
+        files = os.environ["TRANCHE_FILES"].split(",")
         with conn.cursor() as cur:
-            cur.execute("INSERT INTO spine.cards (tenant_id) VALUES (%s) "
-                        "RETURNING card_id", (tenant,))
-            card_id = str(cur.fetchone()[0])
-        # THE ROW THE PROMPT IS BUILT FROM — through the one home both
-        # this runner and `corpus_harness.grade_live` call.
-        seat_the_case(conn, case, tenant_id=tenant, card_id=card_id)
-        # ONE READ OF THE GRAPH RELEASE PER CARD, handed to the builder
-        # and to the pass — never re-read inside either (f89d4c7 F-1).
-        graph_release = graph_release_in_force(conn)
-        now = datetime.now(timezone.utc)
-        t0 = time.monotonic()
-        try:
-            walked = understand_and_route(
-                conn, tenant_id=tenant, card_id=card_id, call=und.call,
-                prompts=partial(und.prompts_for, conn, card_id,
-                                taxonomy_release=und.taxonomy_release,
-                                graph_release=graph_release),
-                input_refs=[f"report:{card_id}"], model_for=und.model_for,
-                taxonomy_release=und.taxonomy_release,
-                graph_release=graph_release,
-                calendar_window=und.window_at(now), now=now,
-                health=und.health, provider=und.provider)
-        except Exception as e:                     # noqa: BLE001 — recorded
-            walked = {"route": f"RUNNER_ERROR: {e!r}"[:200], "claims": {}}
-        secs = round(time.monotonic() - t0, 1)
-        claims = walked.get("claims", {})
-        fields_by_step = {s: claim_fields(v) for s, v in claims.items()}
-        disagreements, carried = grade_case_model(case, fields_by_step)
-        exp = case.get("expect", {})
-        if "route" in exp and str(walked.get("route")) != str(exp["route"]):
-            disagreements.append(f"route: {exp['route']!r} != {walked.get('route')!r}")
+            cur.execute("SELECT tenant_id FROM spine.tenants")
+            tenant = str(cur.fetchone()[0])
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant,))
+        route = route_in_force(conn, None)
+        print(f"route: {route.provider} {route.model_id}", flush=True)
 
-        reason = stop_reason(case, fields_by_step)
-        usd = spend.spend_this_month_usd(conn, tenant_id=tenant)
-        row = {"id": case["id"], "classes": case.get("classes", []),
-               "adversarial": case.get("adversarial", False),
-               "language": case.get("language", "en"),
-               "passed": not disagreements, "disagreements": disagreements,
-               "carried": carried,
-               "route": str(walked.get("route")), "secs": secs,
-               "spend_total_usd": usd}
-        results.append(row)
-        print(f"[{i+1}/{len(cases)}] {case['id']}: "
-              f"{'PASS' if row['passed'] else 'DISAGREE(' + str(len(disagreements)) + ')'} "
-              f"route={row['route']} {secs}s ${usd:.3f}", flush=True)
-        pathlib.Path(out_path).write_text(
-            json.dumps({"results": results, "stop": reason,
-                        "stop_diagnosis": stop_diagnosis(case, fields_by_step)},
-                       indent=1, default=str), encoding="utf-8")
-        if reason:
-            stop = reason
-            # the record AT REST carries the shape, not only the
-            # per-iteration checkpoint the final write overwrites
-            # (the first door's Finding A)
-            stop_diag = stop_diagnosis(case, fields_by_step)
-            print("STOP LAW FIRED:", reason, flush=True)
-            break
+        cases = load_cases(files)
+        print(f"cases: {len(cases)} from {files}", flush=True)
 
-    strata = {}
-    for r in results:
-        for k in r["classes"]:
-            strata.setdefault(k, []).append(r["passed"])
-    summary = {s: {"n": len(v), "pass": sum(v),
-                   "wilson95": [round(x, 4) for x in wilson(sum(v), len(v))]}
-               for s, v in strata.items()}
-    final = {"ran_at": datetime.now(timezone.utc).isoformat(), "files": files,
-             "cases_run": len(results),
-             "passed": sum(r["passed"] for r in results),
-             "stop": stop, "stop_diagnosis": stop_diag,
-             "strata": summary, "results": results,
-             "spend_total_usd": results[-1]["spend_total_usd"] if results else 0}
-    pathlib.Path(out_path).write_text(
-        json.dumps(final, indent=1, default=str), encoding="utf-8")
-    print(json.dumps({k: v for k, v in final.items() if k != "results"},
-                     indent=1, default=str), flush=True)
-    return 0
+        stop, stop_diag = None, None
+        done_ids = {row["id"] for row in results}
+
+        for i, case in enumerate(cases):
+            if case["id"] in done_ids:
+                continue
+            wait_out_open_breaker(conn)
+            und = worker.assemble_understanding(
+                conn, window_at=lambda now: "business_hours")
+            if und is None:
+                print("UNCONFIGURED:", worker.understanding_gaps(
+                    conn, window_at=lambda n: "business_hours"), flush=True)
+                return 2
+            with conn.cursor() as cur:
+                cur.execute("INSERT INTO spine.cards (tenant_id) VALUES (%s) "
+                            "RETURNING card_id", (tenant,))
+                card_id = str(cur.fetchone()[0])
+            # THE ROW THE PROMPT IS BUILT FROM — through the one home both
+            # this runner and `corpus_harness.grade_live` call.
+            seat_the_case(conn, case, tenant_id=tenant, card_id=card_id)
+            # ONE READ OF THE GRAPH RELEASE PER CARD, handed to the builder
+            # and to the pass — never re-read inside either (f89d4c7 F-1).
+            graph_release = graph_release_in_force(conn)
+            now = datetime.now(timezone.utc)
+            t0 = time.monotonic()
+            try:
+                walked = understand_and_route(
+                    conn, tenant_id=tenant, card_id=card_id, call=und.call,
+                    prompts=partial(und.prompts_for, conn, card_id,
+                                    taxonomy_release=und.taxonomy_release,
+                                    graph_release=graph_release),
+                    input_refs=[f"report:{card_id}"], model_for=und.model_for,
+                    taxonomy_release=und.taxonomy_release,
+                    graph_release=graph_release,
+                    calendar_window=und.window_at(now), now=now,
+                    health=und.health, provider=und.provider)
+            except Exception as e:                     # noqa: BLE001 — recorded
+                walked = {"route": f"RUNNER_ERROR: {e!r}"[:200], "claims": {}}
+            secs = round(time.monotonic() - t0, 1)
+            claims = walked.get("claims", {})
+            fields_by_step = {s: claim_fields(v) for s, v in claims.items()}
+            disagreements, carried = grade_case_model(case, fields_by_step)
+            exp = case.get("expect", {})
+            if "route" in exp and str(walked.get("route")) != str(exp["route"]):
+                disagreements.append(f"route: {exp['route']!r} != {walked.get('route')!r}")
+
+            reason = stop_reason(case, fields_by_step)
+            usd = spend.spend_this_month_usd(conn, tenant_id=tenant)
+            row = {"id": case["id"], "classes": case.get("classes", []),
+                   "adversarial": case.get("adversarial", False),
+                   "language": case.get("language", "en"),
+                   "passed": not disagreements, "disagreements": disagreements,
+                   "carried": carried,
+                   "route": str(walked.get("route")), "secs": secs,
+                   "spend_total_usd": usd}
+            results.append(row)
+            print(f"[{i+1}/{len(cases)}] {case['id']}: "
+                  f"{'PASS' if row['passed'] else 'DISAGREE(' + str(len(disagreements)) + ')'} "
+                  f"route={row['route']} {secs}s ${usd:.3f}", flush=True)
+            checkpoint.save(out_path, {"results": results, "stop": reason,
+                                       "stop_diagnosis": stop_diagnosis(case, fields_by_step)})
+            if reason:
+                stop = reason
+                # the record AT REST carries the shape, not only the
+                # per-iteration checkpoint the final write overwrites
+                # (the first door's Finding A)
+                stop_diag = stop_diagnosis(case, fields_by_step)
+                print("STOP LAW FIRED:", reason, flush=True)
+                break
+
+        strata = {}
+        for r in results:
+            for k in r["classes"]:
+                strata.setdefault(k, []).append(r["passed"])
+        summary = {s: {"n": len(v), "pass": sum(v),
+                       "wilson95": [round(x, 4) for x in wilson(sum(v), len(v))]}
+                   for s, v in strata.items()}
+        final = {"ran_at": datetime.now(timezone.utc).isoformat(), "files": files,
+                 "cases_run": len(results),
+                 "passed": sum(r["passed"] for r in results),
+                 "stop": stop, "stop_diagnosis": stop_diag,
+                 "strata": summary, "results": results,
+                 "spend_total_usd": results[-1]["spend_total_usd"] if results else 0}
+        checkpoint.save(out_path, final)
+        print(json.dumps({k: v for k, v in final.items() if k != "results"},
+                         indent=1, default=str), flush=True)
+        return 0
 
 
 if __name__ == "__main__":

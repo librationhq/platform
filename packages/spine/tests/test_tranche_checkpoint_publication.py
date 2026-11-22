@@ -1,0 +1,200 @@
+"""Exercise ordinary tranche checkpoints through the CLI with a scripted provider."""
+import errno
+import fcntl
+import json
+import os
+import resource
+import signal
+import unittest
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack, contextmanager, redirect_stdout
+from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Event, get_ident
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from evals.tranche import run_tranche as cli
+from packages.spine.tests import db_util
+from packages.spine.understand.pipeline import ProviderHealth
+from packages.spine.understand.prompts import prompts_for
+
+
+@contextmanager
+def file_size_limit(size):
+    previous = resource.getrlimit(resource.RLIMIT_FSIZE)
+    handler = signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+    try:
+        resource.setrlimit(resource.RLIMIT_FSIZE, (size, previous[1]))
+        yield
+    finally:
+        resource.setrlimit(resource.RLIMIT_FSIZE, previous)
+        signal.signal(signal.SIGXFSZ, handler)
+
+
+class CheckpointPublication(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.addClassCleanup(db_util.stop_db)
+
+    def setUp(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        self.out = root / "tranche.json"
+        self.cases = cli.load_cases(["packet_blanks.json"])[:2]
+        fixture = root / "selected.json"
+        fixture.write_text(json.dumps({"cases": self.cases}), encoding="utf-8")
+        self.enterContext(patch.dict(os.environ, TRANCHE_FILES=str(fixture),
+                                     TRANCHE_OUT=str(self.out), SPINE_DATABASE_URL=db_util.DSN))
+        self.enterContext(redirect_stdout(StringIO()))
+        self.calls = Counter()
+
+    def assemble_for(self, cases):
+        remaining = iter(cases)
+
+        def assemble(conn, **kwargs):
+            case = next(remaining)
+
+            def answer(step, prompt, on_progress):
+                self.calls[case["id"], step] += 1
+                on_progress()
+                return cli._HARNESS.response_for(case, step)
+
+            return SimpleNamespace(
+                call=answer, prompts_for=prompts_for, model_for=lambda step: ("corpus-scripted", "structural"),
+                taxonomy_release=cli._HARNESS.TAXONOMY_RELEASE, window_at=lambda now: "business_hours",
+                health=ProviderHealth(), provider=None)
+        return assemble
+
+    def run_cli(self, cases):
+        with patch.object(cli.worker, "assemble_understanding", side_effect=self.assemble_for(cases)):
+            return cli.main()
+
+    def prefix(self, count):
+        if count:
+            # The ordinary runner has saved each case before it asks for another.
+            with self.assertRaises(StopIteration):
+                self.run_cli(self.cases[:count])
+            return self.out.read_bytes()
+        return None
+
+    def test_failed_summary_preserves_the_last_complete_publication(self):
+        # Limit a real OS file write after both cases are on disk, during summary construction.
+        captured = []
+        wilson = cli.wilson
+
+        def summary(*args):
+            if not captured:
+                captured.append(self.out.read_bytes())
+                limits.enter_context(file_size_limit(128))
+            return wilson(*args)
+
+        with ExitStack() as limits, patch.object(cli, "wilson", side_effect=summary):
+            with self.assertRaises(OSError) as failed:
+                self.run_cli(self.cases)
+        self.assertEqual(failed.exception.errno, errno.EFBIG)
+        self.assertEqual(self.out.read_bytes(), captured[0])
+        prior = json.loads(captured[0])["results"]
+        self.assertEqual([r["id"] for r in prior], [c["id"] for c in self.cases])
+        self.assertEqual(self.run_cli([]), 0)
+        self.assertEqual(json.loads(self.out.read_bytes())["results"], prior)
+
+    def test_completed_summary_keeps_its_bytes_and_mode_on_failed_resave(self):
+        self.assertEqual(self.run_cli(self.cases), 0)
+        self.out.chmod(0o640)
+        original = self.out.read_bytes()
+        with file_size_limit(128), self.assertRaises(OSError) as failed:
+            self.run_cli([])
+        self.assertEqual(failed.exception.errno, errno.EFBIG)
+        self.assertEqual(self.out.read_bytes(), original)
+        self.assertEqual(self.run_cli([]), 0)
+        final = json.loads(self.out.read_bytes())
+        prior = json.loads(original)
+        self.assertEqual(final.pop("results"), prior.pop("results"))
+        final.pop("ran_at")
+        prior.pop("ran_at")
+        self.assertEqual(final, prior)
+        self.assertEqual(self.out.stat().st_mode & 0o777, 0o640)
+
+    def test_first_unsaved_case_leaves_the_prior_prefix(self):
+        for count in (0, 1):
+            with self.subTest(prefix=count):
+                self.out.unlink(missing_ok=True)
+                self.calls.clear()
+                original = self.prefix(count)
+                with file_size_limit(128), self.assertRaises(OSError) as failed:
+                    self.run_cli(self.cases[count:count + 1])
+                self.assertEqual(failed.exception.errno, errno.EFBIG)
+                self.assertEqual(self.out.read_bytes() if self.out.exists() else None, original)
+                self.assertEqual(self.calls[self.cases[count]["id"], "u7"], 1)
+                self.assertEqual(self.run_cli(self.cases[count:]), 0)
+                for i, case in enumerate(self.cases):
+                    self.assertEqual(self.calls[case["id"], "u7"], 2 if i == count else 1)
+                self.assertEqual(self.run_cli([]), 0)
+
+    def test_unreadable_publication_refuses_before_a_provider_call(self):
+        for raw in (b'{"results":', b'{}', b'{"results":{}}',
+                    b'{"results":[{"id":"unusable-row"}]}'):
+            with self.subTest(contents=raw):
+                self.out.write_bytes(raw)
+                with patch.object(cli.worker, "assemble_understanding") as assemble:
+                    assemble.side_effect = AssertionError("replayed work from unreadable checkpoint")
+                    self.assertNotEqual(cli.main(), 0)
+                    assemble.assert_not_called()
+                self.assertEqual(self.out.read_bytes(), raw)
+
+    def test_competing_creators_and_existing_prefix_use_one_publisher(self):
+        # Compete before either process has an output, after its first
+        # replacement, and when resuming a previously published prefix.
+        for count, pause_at in ((0, 0), (0, 1), (1, 1)):
+            with self.subTest(prefix=count, pause_at=pause_at):
+                self.out.unlink(missing_ok=True)
+                self.calls.clear()
+                original = self.prefix(count)
+                self.race(count, pause_at)
+                result = json.loads(self.out.read_bytes())
+                self.assertEqual([r["id"] for r in result["results"]], [c["id"] for c in self.cases])
+                self.assertEqual(result["cases_run"], 2)
+                if original:
+                    self.assertEqual(result["results"][:count], json.loads(original)["results"])
+                self.assertEqual([self.calls[c["id"], "u7"] for c in self.cases], [1, 1])
+                self.assertEqual(self.run_cli([]), 0)
+
+    def race(self, prefix, pause_at):
+        owner = []
+        started = Event()
+        attempted = Event()
+        assemble = self.assemble_for(self.cases[prefix:])
+        flock = fcntl.flock
+
+        def probe_lock(fd, flags):
+            if get_ident() != owner[0]:
+                try:
+                    with self.assertRaises(BlockingIOError):
+                        flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                finally:
+                    attempted.set()
+            return flock(fd, flags)
+
+        def pause_owner(conn, **kwargs):
+            if get_ident() != owner[0]:
+                attempted.set()
+                self.fail("second caller reached the provider while first held its result open")
+            if sum(self.calls[c["id"], "u7"] for c in self.cases) == pause_at:
+                started.set()
+                self.assertTrue(attempted.wait(10))
+            return assemble(conn, **kwargs)
+
+        def first():
+            owner.append(get_ident())
+            return cli.main()
+
+        with (patch.object(cli.worker, "assemble_understanding", side_effect=pause_owner),
+              patch.object(fcntl, "flock", side_effect=probe_lock), ThreadPoolExecutor(2) as pool):
+            first_run = pool.submit(first)
+            self.assertTrue(started.wait(10))
+            second = pool.submit(cli.main)
+            self.assertEqual(first_run.result(timeout=15), 0)
+            self.assertEqual(second.result(timeout=15), 0)
