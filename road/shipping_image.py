@@ -130,7 +130,8 @@ def verify(tree):
         if len(set(bases)) != 1:
             raise ValueError("the fresh-stage control needs the repository's pinned Python base")
         copy_app = f"FROM {tag} AS installed\nFROM {bases[0]}\nWORKDIR /app\nCOPY --from=installed /app /app\n"
-        _, empty_stage = build("fresh-stage", copy_app)
+        service_cmd = 'CMD ["uvicorn", "packages.spine.api.app:app", "--host", "0.0.0.0", "--port", "8000"]\n'
+        _, empty_stage = build("fresh-stage", copy_app + service_cmd)
         empty_rows, _ = installed(empty_stage)
         try:
             check_inventory(expected, empty_rows)
@@ -154,7 +155,7 @@ def verify(tree):
                 raise RuntimeError(f"{label}: expected a clean exit without /healthz, got {outcome}")
             print(f"CONTROL {label} had all locked packages and exited 0 without serving", flush=True)
 
-        wrap = 'CMD ["uvicorn", ' + chr(92) + '\n     "packages.spine.api.app:app", "--host", "0.0.0.0", "--port", "8000"]\n'
+        wrap = service_cmd.replace(', "packages.', ', ' + chr(92) + '\n    "packages.')
         _, inherited = build("inherited", f"FROM {tag} AS serving\n{wrap}FROM serving\n")
         for label, image in (("inherited continued default", inherited), ("release final image", subject)):
             rows, receipt = installed(image)
