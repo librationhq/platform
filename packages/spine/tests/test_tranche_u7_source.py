@@ -59,7 +59,7 @@ class OrdinaryU7Source(TestCase):
                 result = tranche.u7_source.observe(self.case, fields, header, tranche._HARNESS.CHANNELS)
                 self.assertEqual(result["status"], "unavailable")
 
-    def cli(self, *, headers, seals, walked=None, case=None, prior=None):
+    def cli(self, *, headers, seals, walked=None, case=None, prior=None, expected_code=0):
         case = self.case if case is None else case
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "fictional.json"
@@ -80,7 +80,7 @@ class OrdinaryU7Source(TestCase):
                   patch.object(tranche, "graph_release_in_force", return_value="fictional-graph"),
                   patch.object(tranche, "understand_and_route", return_value=walked or {"route": "continue"}) as walk,
                   patch.object(tranche.spend, "spend_this_month_usd", return_value=0)):
-                self.assertEqual(tranche.main(), 0)
+                self.assertEqual(tranche.main(), expected_code)
             return json.loads(path.read_text()), seat, walk
 
     def test_cli_grades_the_seated_header_and_the_routed_cards_retained_u7(self):
@@ -185,6 +185,38 @@ class OrdinaryU7Source(TestCase):
                         self.assertEqual(resumed["results"], result["results"])
                         self.assertEqual(resumed["strata"], result["strata"])
                         self.assertEqual(resumed["u7_source"], result["u7_source"])
+
+    def test_spelled_utc_still_requires_a_valid_unambiguous_received_instant(self):
+        for case in enrolled_packets():
+            stamp = datetime.fromisoformat(case["tranche_u7_received_at"])
+            wall = stamp.strftime("%Y-%m-%d %H:%M:%S")
+            basic = stamp.strftime("%Y%m%dT%H%M%S")
+            for text, correct in (
+                (wall + " UTC", True), (basic + " utc", True),
+                (wall + " UTC+00:00", True), (wall + " UTC+01:00", False),
+                (wall + " UTC +25:01", False), (wall, False),
+                (wall + " UTC or " + wall[:-2] + "01 UTC", False),
+                (wall + " UTC or 2026-02-30 02:15:00 UTC", False),
+                (wall + " UTC or " + wall, False), (wall + " UTCish", False),
+            ):
+                with self.subTest(case=case["id"], text=text):
+                    fields = tranche._HARNESS.response_for(case, "u7")
+                    fields["source_and_timestamp"] = f"{case['channel']} received {text}"
+                    report, _, _ = self.cli(case=case, headers=[("report", case["channel"], stamp)], seals=[],
+                                            walked={"route": "continue", "claims": {"u7": fields}})
+                    self.assertEqual(report["u7_source"]["correct"], int(correct))
+                    self.assertEqual(report["u7_source"]["wrong"], int(not correct))
+
+    def test_prior_unresolved_zone_needs_historical_reconciliation(self):
+        claim = {**self.fields, "source_and_timestamp": "member_web 2026-08-14T02:14:00Z"}
+        output, _, _ = self.cli(headers=self.header, seals=[], walked={"route": "continue", "claims": {"u7": claim}})
+        row = output["results"][0]
+        row["u7_source_observation"].update(timestamp_version=3, status="wrong", observed_instants=[],
+                                            unresolved_timestamp=True)
+        row.update(passed=False, disagreements=["u7.source_and_timestamp: older grammar could not resolve the zone"])
+        preserved, _, walk = self.cli(headers=[], seals=[], prior=row, expected_code=2)
+        self.assertEqual(preserved["results"], [row])
+        walk.assert_not_called()
 
     def test_undeclared_ordinary_case_retains_its_existing_grade(self):
         ordinary = {**self.case}

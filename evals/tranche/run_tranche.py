@@ -530,6 +530,10 @@ def main() -> int:
         print("This checkpoint predates fresh packet measurements. Its original grades are preserved.", flush=True)
         return 2
 
+    if any(u7_source.ambiguous_old_utc(row.get("u7_source_observation")) for row in results if row["id"] in source_cases):
+        print("This checkpoint contains an unresolved historical UTC comparison. Original file preserved.", flush=True)
+        return 2
+
     for i, case in enumerate(cases):
         if case["id"] in done_ids:
             continue
