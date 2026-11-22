@@ -144,13 +144,17 @@ def _tree_entries(repo, rev, paths):
                               rev, "--", *paths], capture_output=True, check=True).stdout.split(b"\0")
     entries = {}
     for record in filter(None, records):
-        mode, name = record.split(b"\t", 1)
-        entries[os.fsdecode(name)] = mode.split(b" ", 1)[0]
+        entry, name = record.split(b"\t", 1)
+        entries[os.fsdecode(name)] = entry
     return entries
 
 
+def _regular_blob(entry):
+    return entry.startswith((b"100644 blob ", b"100755 blob "))
+
+
 def _policy_blob(repo, rev, path, entries):
-    if entries.get(path) not in (b"100644", b"100755"):
+    if not _regular_blob(entries.get(path, b"")):
         raise ValueError(f"probe enrollment requires a regular file at {path}")
     return subprocess.run(["git", "-C", repo, "show", f"{rev}:{path}"], capture_output=True, check=True).stdout
 
@@ -169,10 +173,18 @@ def _require_probe_enrollment(repo, base, head, start):
     map_path, owners_path = "road/path_map.toml", ".github/CODEOWNERS"
     at_base = _tree_entries(repo, base, [map_path, *probes])
     at_head = _tree_entries(repo, head, [map_path, owners_path, *probes])
+    existing = []
     for path in probes:
-        if changes[path] != "D" and at_head.get(path) not in (b"100644", b"100755"):
-            raise ValueError(f"probe enrollment requires a regular file at {path}")
-    existing = [path for path in probes if changes[path] != "A" or path in at_base]
+        if changes[path] != "D":
+            proposed = at_head.get(path, b"")
+            if not _regular_blob(proposed):
+                raise ValueError(f"probe enrollment requires a regular file at {path}")
+            # A squash on main can leave a prior probe in the branch's diff.
+            # Its full tree entry matches only if the type, mode and object do.
+            if proposed == at_base.get(path):
+                continue
+        if changes[path] != "A" or path in at_base:
+            existing.append(path)
     if not existing:
         return
 
