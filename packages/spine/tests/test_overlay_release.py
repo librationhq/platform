@@ -2517,10 +2517,19 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
 #: The bare appeal card's whole verified chain once it has ended (measured
 #: on this branch's own run, then declared). Nothing the worker staged here
 #: claims a send, a reach or a deflection.
-_BARE_APPEAL_END = ["appeal.opened", "redirect.handoff_progress", "page.sent",
+# (2026-11-22, issue #651: ~~[…, "report.dispositioned", "appeal.answered"]
+# with no route~~: on the seed campus the registry's campus-wide on-call
+# holds her question (the machine's `appeal.routed`, sealed with her
+# opening), and the seat that worked her card takes it over by its own
+# recorded act, the second `appeal.routed`, before it answers.)
+_BARE_APPEAL_END = ["appeal.opened", "appeal.routed",
+                    "redirect.handoff_progress", "page.sent",
                     "redirect.contact_attempted", "redirect.contact_attempted",
                     "redirect.handoff_confirmed", "redirect.handoff_progress",
-                    "report.dispositioned", "appeal.answered"]
+                    "report.dispositioned", "appeal.routed", "appeal.answered"]
+#: (issue #651) the signed-in seat's take-over, and the answer to a question
+#: with no object, which names the card it was checked against
+_TAKE_OVER = {"reason": "Fictional: the seat that worked her card answers."}
 _NOT_OURS = "Fictional: a named seat closed this card after the confirmation."
 _ANSWER = {"outcome": "correctly_not_covered",
            "reason": "Fictional: a named human read this appeal and answered it."}
@@ -2806,7 +2815,13 @@ class BareAppealCardEndsByANamedHumansOwnAttempt(unittest.TestCase):
         appeal_id = out["appeal_id"]
         self.assertIn(appeal_id, [a["appeal_id"] for a in self._listed()], "a card's end answered her")
         self.assertEqual(self._her_page(out["receipt"]), page_before, "her page moved before an answer")
-        answered = self.client.post(f"/api/console/appeals/{appeal_id}/answer", json=_ANSWER)
+        # (issue #651: ~~a seat answers what another holds~~: the seat takes
+        # it over first, by its own recorded act, then answers, naming the
+        # card it checked; its acts on that card came after she asked)
+        taken = self.client.post(f"/api/console/appeals/{appeal_id}/take-over", json=_TAKE_OVER)
+        self.assertEqual(taken.status_code, 200, taken.text)
+        answered = self.client.post(f"/api/console/appeals/{appeal_id}/answer",
+                                    json={**_ANSWER, "checked_cards": [card]})
         self.assertEqual(answered.status_code, 200, answered.text)
         self.assertNotIn(appeal_id, [a["appeal_id"] for a in self._listed()])
         self.assertIn(appeal.ANSWERED.format(outcome=appeal.OUTCOME_WORDS[_ANSWER["outcome"]]),
@@ -3008,7 +3023,13 @@ class BareAppealCardEndsByANamedHumansOwnAttempt(unittest.TestCase):
         self.assertEqual(self._confirm(card).status_code, 200)
         self.assertEqual(self._overlay_of(card), "handoff_confirmed")
         for ask, left in ((first, second), (second, None)):
-            answered = self.client.post(f"/api/console/appeals/{ask['appeal_id']}/answer", json=_ANSWER)
+            # (issue #651: ~~a seat answers what nobody holds~~: it takes
+            # each over first, then answers, naming the card it checked)
+            taken = self.client.post(f"/api/console/appeals/{ask['appeal_id']}/take-over",
+                                     json=_TAKE_OVER)
+            self.assertEqual(taken.status_code, 200, taken.text)
+            answered = self.client.post(f"/api/console/appeals/{ask['appeal_id']}/answer",
+                                        json={**_ANSWER, "checked_cards": [card]})
             self.assertEqual(answered.status_code, 200, answered.text)
             open_ids = [a["appeal_id"] for a in self._listed()]
             self.assertNotIn(ask["appeal_id"], open_ids)
