@@ -1799,6 +1799,10 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
         except _Unsealable as exc:
             held.append({"card_id": card_id, "layer": "seal",
                          "detail": str(exc)})
+        except (psycopg.errors.DeadlockDetected, psycopg.errors.LockNotAvailable) as exc:
+            # The terminal move rolled back. Its card stays eligible next beat.
+            held.append({"card_id": card_id, "layer": "contention",
+                         "detail": f"{type(exc).__name__}: {exc}"})
         except Exception as exc:  # noqa: BLE001 — one card, never the beat
             held.append({"card_id": card_id, "layer": "seal",
                          "detail": f"{type(exc).__name__}: {exc}"})
