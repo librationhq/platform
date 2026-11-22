@@ -26,7 +26,11 @@ held open, the intake worker's drain tick, the worker's beat (the handoff
 sweep with the fake provider; page delivery to a fake wire). Every wait is
 held open by construction: a row lock on a second connection kept until
 the reply has arrived, an injected wait inside a transaction, or the
-product's own beat paused inside the provider call. "Answered without
+product's own beat paused inside the provider call. (#690 round two, D4:
+every door and every drain that lands a bounded-out alarm, and the beat
+that pages the on-call for one, runs as `APP_LOGIN`, a login that is the
+application's role `spine_app` and nothing more, never as the owner; the
+owner's connection is the fixture only.) "Answered without
 waiting" is read from the holder still holding when the reply came, and
 from a reply that a bounded wait could not have produced. Fictional campus
 and identities only.
@@ -103,11 +107,14 @@ def _drop_app_login():
         conn.execute("DROP ROLE IF EXISTS " + APP_LOGIN)
 
 
-def _app(self, tenant=db_util.TENANT):
-    """The intake worker's own connection: the application's login."""
+def _app(self):
+    """The intake worker's own connection: the application's login, on this
+    test's campus (`db_util.TENANT`, which the governed handoff's fixture
+    sets per test)."""
     conn = psycopg.connect(self.app_dsn, autocommit=True)
     self.addCleanup(conn.close)
-    conn.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant,))
+    conn.execute("SELECT set_config('app.tenant_id', %s, false)",
+                 (db_util.TENANT,))
     who = conn.execute("SELECT current_user, r.rolsuper, r.rolbypassrls "
                        "FROM pg_roles r WHERE r.rolname = session_user"
                        ).fetchone()
@@ -116,14 +123,12 @@ def _app(self, tenant=db_util.TENANT):
     return conn
 
 
-def _app_conn(dsn=None):
-    """The door's own connection, as the application's role (0116's
-    `spine_app`, which RLS binds)."""
+def _app_conn(dsn):
+    """The door's own connection, as the application's login (`APP_LOGIN`:
+    0116's `spine_app`, which RLS binds)."""
     @contextlib.contextmanager
     def _conn():
-        conn = psycopg.connect(
-            dsn or make_conninfo(db_util.DSN, options="-c role=spine_app"),
-            autocommit=True)
+        conn = psycopg.connect(dsn, autocommit=True)
         try:
             yield conn
         finally:
@@ -313,7 +318,7 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
         for c in clients:
             self.addCleanup(c.close)
         from packages.spine.api import app as app_module
-        with mock.patch.object(app_module, "_conn", _app_conn()), \
+        with mock.patch.object(app_module, "_conn", _app_conn(self.app_dsn)), \
                 self._row_held(report["card_id"]) as holding:
             runs = [made._run(f) for f in (
                 lambda: self._contest(report["receipt"], alarm, clients[0]),
@@ -389,7 +394,7 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
                          ("queued", True))
         self.assertEqual(self._card(report["card_id"])[0], "contact_attempted")
         [drained] = damper.drain_overflow(
-            self.conn, tenant_id=db_util.TENANT, source_channel="member_web",
+            self._app(), tenant_id=db_util.TENANT, source_channel="member_web",
             limit=5)
         self.assertEqual(self._appeals(report["report_id"]),
                          [first, drained["appeal_id"]])
@@ -428,7 +433,7 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
         her, page, theirs = made._client(), made._client(), made._client()
         for c in (her, page, theirs):
             self.addCleanup(c.close)
-        with mock.patch.object(app_module, "_conn", _app_conn()), \
+        with mock.patch.object(app_module, "_conn", _app_conn(self.app_dsn)), \
                 self._row_held(report["card_id"],
                                "FOR NO KEY UPDATE") as holding:
             # one after another, so the order below is the order of acts
@@ -481,7 +486,7 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
         # the holder let go: the worker's drain applies the same rule
         self._due()
         self._burst_live(report["report_id"], alarm)
-        tick = intake_worker.drain_tick(self.conn, tenant_id=db_util.TENANT)
+        tick = intake_worker.drain_tick(self._app(), tenant_id=db_util.TENANT)
         self.assertEqual(tick["drained"], 2, tick)
         self.assertEqual(self._queue(), [])
         # #510: both rows stay, marked done, holding none of her words
@@ -528,7 +533,7 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
         self.assertEqual(self._card(report["card_id"]),
                          ("none", "reopened_for_correction"))
         self._burst_live(report["report_id"], alarm)
-        drained = damper.drain_overflow(self.conn, tenant_id=db_util.TENANT,
+        drained = damper.drain_overflow(self._app(), tenant_id=db_util.TENANT,
                                         source_channel="member_web", limit=5)
         self.assertEqual(len(drained), 2, drained)
         own = drained[0]["appeal_id"]
@@ -571,7 +576,7 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
                          ("queued", True))
         self._burst_live(report["report_id"], alarm)
         [drained] = damper.drain_overflow(
-            self.conn, tenant_id=db_util.TENANT, source_channel="member_web",
+            self._app(), tenant_id=db_util.TENANT, source_channel="member_web",
             limit=5)
         self.assertNotEqual(drained["appeal_id"], first)
         self.assertEqual(self._state(drained["appeal_id"]), "routed")
@@ -611,12 +616,7 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
                          ("queued", "queued"))
         third = made._client()
         self.addCleanup(third.close)
-        app = psycopg.connect(make_conninfo(db_util.DSN,
-                                            options="-c role=spine_app"),
-                              autocommit=True)
-        self.addCleanup(app.close)
-        app.execute("SELECT set_config('app.tenant_id', %s, false)",
-                    (db_util.TENANT,))
+        app = self._app()
         with self._row_held(report["card_id"]) as holding:
             thread, box = made._run(lambda: damper.drain_overflow(
                 app, tenant_id=db_util.TENANT, source_channel="member_web",
@@ -663,7 +663,7 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
         self._due()
         self._burst_live(report["report_id"], alarm)
         [hers] = damper.drain_overflow(
-            self.conn, tenant_id=db_util.TENANT, source_channel="member_web",
+            app, tenant_id=db_util.TENANT, source_channel="member_web",
             limit=5)
         self._holds_on_its_own(report, alarm, [first],
                                again={"appeal_id": hers["appeal_id"]})
@@ -691,7 +691,7 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
                          ("queued", True))
         self._burst_live(report["report_id"], alarm)
         [drained] = damper.drain_overflow(
-            self.conn, tenant_id=db_util.TENANT, source_channel="member_web",
+            self._app(), tenant_id=db_util.TENANT, source_channel="member_web",
             limit=5)
         self.assertEqual(drained["appeal_id"], first)
         self.assertEqual(self._appeals(report["report_id"]), [first])
@@ -1160,9 +1160,17 @@ class HeldCaseReachesTheOnCall(_Borrowed, unittest.TestCase):
         cls.addClassCleanup(cls.conn.close)
         cls.conn.execute("SELECT set_config('app.tenant_id', %s, false)",
                          (db_util.TENANT,))
+        _make_app_login(cls)
 
     _authority = made.HerRepeatIsHeldSweptPagedAndVerified._authority
-    _beat = made.HerRepeatIsHeldSweptPagedAndVerified._beat
+
+    def _beat(self, app, wire, sign):
+        """The worker's beat, as the application's login."""
+        from packages.spine import worker
+        out = worker.beat(app, tenant_id=db_util.TENANT, adapter=wire,
+                          sign=sign, claimant="fictional-never-waits")
+        self.assertEqual(out["errors"], {}, out)
+        return out
 
     def setUp(self):
         self.client.cookies.clear()
@@ -1205,13 +1213,14 @@ class HeldCaseReachesTheOnCall(_Borrowed, unittest.TestCase):
         self.assertEqual((queued["disposition"], queued["emergency_redirect"]),
                          ("queued", True))
         self._burst_live(report["report_id"], alarm)
-        tick = intake_worker.drain_tick(self.conn, tenant_id=db_util.TENANT)
+        app = self._app()
+        tick = intake_worker.drain_tick(app, tenant_id=db_util.TENANT)
         self.assertEqual(tick["drained"], 1, tick)
         self.assertEqual(self._card(report["card_id"]),
                          ("engaged", "reopened_for_correction"))
         self._age(report["card_id"])
         wire = pd.FakeWire()
-        self._beat(wire, sign)
+        self._beat(app, wire, sign)
         [(page, kind)] = self._rows(
             "SELECT page_id::text, subject_kind FROM spine.pages WHERE "
             "tenant_id = %s AND card_id = %s", db_util.TENANT,
@@ -1222,7 +1231,7 @@ class HeldCaseReachesTheOnCall(_Borrowed, unittest.TestCase):
                            page_delivery.PAGE_BODY.format(page_id=page))],
                          "the on-call's pager received no page for her card")
         quiet = pd.FakeWire()
-        self._beat(quiet, sign)
+        self._beat(app, quiet, sign)
         self.assertEqual([s for s in quiet.sent if s[0] == EP_ONCALL], [],
                          "the on-call was paged twice")
         self.client.cookies.clear()
@@ -1243,6 +1252,7 @@ class TheSweepsProviderCallHoldsNoAlarm(_Borrowed, unittest.TestCase):
         import importlib
         cls.addClassCleanup(db_util.stop_db)
         db_util.start_db()
+        _make_app_login(cls)
         cls.api = importlib.import_module("packages.spine.api.app")
 
     def setUp(self):
@@ -1326,7 +1336,7 @@ class TheSweepsProviderCallHoldsNoAlarm(_Borrowed, unittest.TestCase):
         for c in clients:
             self.addCleanup(c.close)
         with mock.patch.object(fake_cls, "accept", accept), \
-                mock.patch.object(app_module, "_conn", _app_conn()):
+                mock.patch.object(app_module, "_conn", _app_conn(self.app_dsn)):
             beat = threading.Thread(target=run, daemon=True)
             beat.start()
             self.assertTrue(entered.wait(BOUND), ("fixture: the beat never "
@@ -1357,7 +1367,7 @@ class TheSweepsProviderCallHoldsNoAlarm(_Borrowed, unittest.TestCase):
                          (200, "admitted", True), filed.text)
         self.assertFalse(beat.is_alive())
         self.assertEqual([b["errors"] for b in beats], [{}] * len(beats))
-        tick = intake_worker.drain_tick(self.conn, tenant_id=db_util.TENANT)
+        tick = intake_worker.drain_tick(self._app(), tenant_id=db_util.TENANT)
         self.assertEqual(tick["drained"], 1, tick)
         appeals = self._appeals(her["report_id"])
         self.assertEqual(len(appeals), 2)
