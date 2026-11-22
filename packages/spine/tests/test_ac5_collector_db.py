@@ -41,3 +41,6 @@ class CollectorDatabase(unittest.TestCase):
                 for fact in row.after_evidence:
                     self.assertEqual(fact[0], expected)
                 self.assertEqual(dict(row.after_pass)[row.intake_id], fixture.effective_rank)
+        reports = {row.intake_id: row.priority for row in run.observations}
+        problems = qualifier.check_priority(run, reports)
+        self.assertTrue(all("source commit overlapped" in reason for reason in problems), problems)
