@@ -546,7 +546,7 @@ def probe_page_escalation_word():
          expect_fail=True, named="card_scope", user="postgres")
     psql(seal(999922, "notice.approved", '{"scope": "system"}'),
          expect_fail=True, named="card_scope", user="postgres")
-    got = psql("BEGIN; SET LOCAL ROLE spine_app; "
+    got = psql("BEGIN; SET LOCAL ROLE spine_fold; "
                + seal(999923, "page.manual_fallback_recorded",
                       shape + ', "scope": "system"}')
                + " SET CONSTRAINTS ALL IMMEDIATE; SELECT count(*) FROM "
