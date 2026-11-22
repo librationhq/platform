@@ -504,7 +504,8 @@ def main() -> int:
         # THE ROW THE PROMPT IS BUILT FROM — through the one home both
         # this runner and `corpus_harness.grade_live` call.
         seat_the_case(conn, case, tenant_id=tenant, card_id=card_id, received=received)
-        capture = u7_capture.SourceCapture(und.call, _HARNESS.CHANNELS) if received is not None else None
+        capture = (u7_capture.SourceCapture(und.call, _HARNESS.CHANNELS, case.get("expect_model", {}).get("u7"))
+                   if received is not None else None)
         builder = partial(capture.build_prompt, und.prompts_for, tenant) if capture else und.prompts_for
         # ONE READ OF THE GRAPH RELEASE PER CARD, handed to the builder
         # and to the pass — never re-read inside either (f89d4c7 F-1).
@@ -542,8 +543,11 @@ def main() -> int:
                "route": str(walked.get("route")), "secs": secs,
                "spend_total_usd": usd}
         if acquire_source:
-            evidence = (capture.attributed(conn, tenant, card_id) if capture is not None
-                        else u7_capture.unavailable("invalid_fixture_time"))
+            if capture is None:
+                evidence = packet = u7_capture.unavailable("invalid_fixture_time")
+            else:
+                evidence, packet = capture.attributed_evidence(conn, tenant, card_id)
+            row["u7_packet_evidence"] = packet
             row["u7_source_capture"] = evidence
             row["u7_source_observation"] = u7_receipt.recognize(evidence.get(u7_capture.FIELD, ...), _HARNESS.CHANNELS)
         results.append(row)
