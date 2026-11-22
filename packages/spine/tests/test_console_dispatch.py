@@ -205,6 +205,13 @@ class Dispatch(unittest.TestCase):
                         "payload->>%s = %s", (TENANT, literal, key, value))
             return [r[0] for r in cur.fetchall()]
 
+    def _staged_reassignments(self, card_id):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT payload FROM spine.event_staging WHERE "
+                        "tenant_id = %s AND card_id = %s AND "
+                        "literal = 'assign.reassigned'", (TENANT, card_id))
+            return [r[0] for r in cur.fetchall()]
+
     def _sealed(self, literal, key, value):
         """The FOLDED record — staging proves the act wrote something; only
         this proves it became the sealed chain a verifier reads."""
@@ -844,12 +851,11 @@ class Dispatch(unittest.TestCase):
         state, assignee, by, acked_at, _ = self._row_by_id(new_id)
         self.assertEqual((state, assignee, by, acked_at),
                          ("assigned", "grounds-night", HANDLE, None))
-        # keyed on this witness's own unique reason, so a sibling test's
-        # lawful reassign to the same seat cannot double this count.
         why = "facilities-day is off shift until Monday"
-        staged = self._staged("assign.reassigned", "reason", why)
+        staged = self._staged_reassignments(card)
         self.assertEqual(len(staged), 1,
                          "the closure did not seal, or sealed twice")
+        self.assertEqual(staged[0]["reason"], why)
         self.assertEqual(staged[0]["from"], "facilities-day")
         self.assertEqual(staged[0]["to"], "grounds-night")
         self.assertEqual(staged[0]["by"], HANDLE)
@@ -863,6 +869,7 @@ class Dispatch(unittest.TestCase):
         sealed = self._sealed("assign.reassigned", "reason", why)
         self.assertEqual(len(sealed), 1)
         self.assertEqual((sealed[0][0], sealed[0][1]), ("human", HANDLE))
+        self.assertEqual(str(sealed[0][3]), card)
         mine = [a for a in self._read()["assignments"]
                 if a["card_id"] == card]
         self.assertEqual([a["assignment_id"] for a in mine], [new_id],
@@ -893,7 +900,7 @@ class Dispatch(unittest.TestCase):
                          "assignee_acknowledged",
                          "a refused reassign moved an acknowledged row")
         self.assertEqual(
-            self._staged("assign.reassigned", "to", "grounds-night"), [],
+            self._staged_reassignments(card), [],
             "a refused reassign STAGED a closure")
 
     def test_the_swept_ack_clock_IGNORES_reassigned_history(self):
