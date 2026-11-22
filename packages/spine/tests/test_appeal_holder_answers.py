@@ -41,6 +41,9 @@ PW = "meridian-sandbox"
 #: right, ops-lead approves its zones only, r-okafor is the campus-wide
 #: on-call role
 DEAN, OPS, OKAFOR = "dean-rivera", "ops-lead", "r-okafor"
+#: the registry's two shield seats (section 1): sign-in seats outside the
+#: dispatch and approval chain
+SHIELDS = ("shield-officer", "shield-backup")
 EP_PRIMARY, EP_BACKUP = "+15550171", "+15550172"
 REASON = "Fictional: the notice log shows it reached her building."
 TAKE = "Fictional: the holder is away this week."
@@ -908,6 +911,35 @@ class HolderAndTakeOver(_Campus):
                           "reason": TAKE,
                           "_actor": {"type": "human", "ref": LONE}})
 
+    def test_E5_a_shield_seat_neither_takes_over_nor_answers_and_is_not_offered_it(self):  # noqa: E501
+        """O3, round two's D3 (the check's F3): the registry places the
+        shield seats outside the dispatch and approval chain, so an appeal
+        is never routed to one, and neither may one take an appeal over or
+        answer it. Each is refused with its own answer, writing nothing and
+        leaving her page as it was, and its list does not offer the
+        take-over."""
+        from packages.spine import appeal
+        self._on_call(OPS)
+        mine = self._report("e5-shield")
+        aid = self._contest(mine)["appeal_id"]
+        self.assertEqual(self._row(aid)[:2], ("routed", OPS))
+        page, before = self._her_page(mine["receipt"]), self._written()
+        for shield in SHIELDS:
+            with self.subTest(shield=shield):
+                for r in (self._take(shield, aid), self._answer(shield, aid)):
+                    detail = self._refused(r, 403, "shield_seat", OPS, False)
+                    for wrong in ("session", "readable", "answered already"):
+                        self.assertNotIn(wrong, detail["message"])
+                seen = self._listed(shield, aid)["this_seat"]
+                self.assertEqual(
+                    (seen["may_answer"], seen["may_take_over"], seen["code"],
+                     seen["message"]),
+                    (False, False, "shield_seat", appeal.SHIELD_SEAT))
+        self.assertEqual(self._written(), before, "a shield seat's refusal "
+                                                  "wrote")
+        self.assertEqual(self._her_page(mine["receipt"]), page)
+        self.assertEqual(self._answer(OPS, aid).status_code, 200)
+
 
 class NobodyElse(_Campus):
     """Acceptance line 7: a campus one human deep."""
@@ -945,6 +977,61 @@ class NobodyElse(_Campus):
         self.assertEqual(self._answer(LATER, aid).status_code, 200)
         self.assertIn("Answered: you were covered",
                       self._her_page(mine["receipt"]))
+
+    def test_F2_every_ordinary_seat_contested_it_stays_open_listed_and_its_clock_runs(self):  # noqa: E501
+        """P4, round two's D3: on the seed campus every ordinary seat is
+        one she contests, so the only seats left are the shield seats, and
+        they neither take it over nor answer. Her appeal stays open, no
+        route is sealed, her page says only that she contested, it is
+        listed for every seat, and #634's clock runs and escalates it, held
+        by nobody. FIXTURE for two of the three acts: `notice.approved`
+        staged as `notify/compose.py::record_approval` stages it (B1's)."""
+        from packages.spine import worker
+        self._on_call(OPS)
+        mine = self._report("f2-all-contested")
+        self._not_campus(OPS, mine["card_id"])
+        for seat in (OKAFOR, DEAN):
+            self._stage_act(mine["card_id"], "notice.approved",
+                            {"notice_id": str(uuid.uuid4())},
+                            {"type": "human", "ref": seat})
+        contest = self._contest(mine)
+        aid = contest["appeal_id"]
+        self.assertEqual((contest["words"], self._row(aid)[:2]),
+                         (UNHELD, ("opened", None)))
+        self.assertEqual(self._staged(aid, "appeal.routed"), [])
+        seen = {}
+        for seat in (OPS, OKAFOR, DEAN) + SHIELDS:
+            listed = self._listed(seat, aid)
+            self.assertIsNotNone(listed, f"not listed for {seat}")
+            seen[seat] = (listed["held_by"], listed["this_seat"]["code"],
+                          listed["this_seat"]["may_take_over"])
+        self.assertEqual(seen, {
+            OPS: (None, "contested", False), OKAFOR: (None, "contested",
+                                                      False),
+            DEAN: (None, "contested", False),
+            SHIELDS[0]: (None, "shield_seat", False),
+            SHIELDS[1]: (None, "shield_seat", False)})
+        before = self._written()
+        for r in (self._take(SHIELDS[0], aid), self._answer(SHIELDS[0], aid)):
+            self._refused(r, 403, "shield_seat", None, False)
+        self.assertEqual(self._written(), before)
+        self.assertIn(UNHELD, self._her_page(mine["receipt"]))
+        self.assertNotIn(HELD, self._her_page(mine["receipt"]))
+        # her clock runs out (its start moved earlier: the one direction
+        # 0142's guard allows) and the worker's beat escalates it
+        self._q("UPDATE spine.appeal_clocks SET started_at = started_at - "
+                "interval '300 minutes' WHERE tenant_id = %s AND "
+                "appeal_id = %s", T1, aid)
+        worker.beat(self.conn, tenant_id=T1, adapter=FakeWire(),
+                    window_at=lambda now: "after_hours")
+        [(escalated,)] = self._q(
+            "SELECT escalated_at FROM spine.appeal_clocks WHERE "
+            "tenant_id = %s AND appeal_id = %s", T1, aid)
+        self.assertIsNotNone(escalated, "her clock did not escalate")
+        r = self._as(OKAFOR, "GET", "/api/console/stale")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual([t["held_by"] for t in r.json()["tasks"]
+                          if t.get("appeal_id") == aid], [None])
 
 
 class Races(_Campus):
@@ -1139,6 +1226,40 @@ class Races(_Campus):
                     json={"handle": handle, "password": PW})
         return client.post(f"/api/console/appeals/{aid}/take-over",
                            json={"reason": TAKE})
+
+    def test_G5_an_act_begun_before_her_contest_and_committed_after_it_is_counted_at_the_answer(self):  # noqa: E501
+        """D5 (round one's decision 4, said again), the check's F4 and its
+        M12: a seat's act whose transaction began before her contest and
+        committed after it is not seen when her contest is routed, so that
+        seat can hold it; it IS counted at the answer. The holder is refused
+        its answer AND its take-over as contested, the same cause its list
+        reads (round two: the take-over had said "already yours"), writing
+        nothing; another seat takes it over and answers. Held by an open
+        transaction of the test's own, never by speed. FIXTURE for the act:
+        `notice.approved` staged as `record_approval` stages it."""
+        self._on_call(OPS)
+        mine = self._report("g5-late-act")
+        act = self._connection(autocommit=False)
+        act.execute(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+            "payload) VALUES (%s, %s, 'notice.approved', %s)",
+            (T1, mine["card_id"], json.dumps({
+                "notice_id": str(uuid.uuid4()),
+                "_actor": {"type": "human", "ref": OPS}})))
+        aid = self._contest(mine)["appeal_id"]   # the act is still open
+        act.commit()
+        self.assertEqual(self._row(aid)[:2], ("routed", OPS),
+                         "fixture: routing saw the uncommitted act")
+        page, before = self._her_page(mine["receipt"]), self._written()
+        self._refused(self._answer(OPS, aid), 403, "contested", OPS, False)
+        self._refused(self._take(OPS, aid), 403, "contested", OPS, False)
+        seen = self._listed(OPS, aid)["this_seat"]
+        self.assertEqual((seen["code"], seen["may_take_over"]),
+                         ("contested", False))
+        self.assertEqual(self._written(), before)
+        self.assertEqual(self._her_page(mine["receipt"]), page)
+        self.assertEqual(self._take(OKAFOR, aid).json()["taken_from"], OPS)
+        self.assertEqual(self._answer(OKAFOR, aid).status_code, 200)
 
     def test_G4_a_process_stopped_between_its_writes_leaves_neither_half(self):
         """R1. The write that moves the holder and the seal are one

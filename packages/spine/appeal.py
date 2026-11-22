@@ -976,8 +976,22 @@ CONTESTED_ON_A_NAMED_CARD = (
     "Your own act stands on a card this answer names, so you cannot answer "
     "this question: another seat must take it over. Nothing was written.")
 ALREADY_YOURS = "You already hold this appeal. Nothing was written."
+SHIELD_SEAT = ("A shield seat stands outside the dispatch and approval chain, "
+               "so it neither answers an appeal nor takes one over: another "
+               "seat must. Nothing was written.")
 ANSWERED_ALREADY = ("this appeal is answered already, and an answer is "
                     "sealed (0112)")
+
+
+def _shield(cur, tenant_id, seat) -> bool:
+    """Whether `seat` is one of the campus's shield seats (`roles.
+    SHIELD_SEATS`; round two's D3, the check's F3): never routed an appeal,
+    and so never its taker or its answerer."""
+    from packages.spine.roles import SHIELD_SEATS
+    cur.execute("SELECT EXISTS (SELECT 1 FROM (" + SHIELD_SEATS
+                + ") s WHERE s.handle = %(seat)s)",
+                {"t": tenant_id, "seat": seat})
+    return cur.fetchone()[0]
 
 
 def _locked(cur, tenant_id, appeal_id):
@@ -1035,7 +1049,8 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
     here under the appeal's row lock and not only at the route. A seat she
     contests (`_contests`, as of her appeal's opening), any seat while
     nobody holds it, and a seat that is not the holder are each refused as
-    `NotThisSeat`, writing nothing. A question with no object is answered,
+    `NotThisSeat`, writing nothing; so is a shield seat (round two's D3),
+    which no appeal is ever routed to. A question with no object is answered,
     but for record-expired, with `checked_cards`: each card it was checked
     against, or none to say the campus has none for that place and time;
     the sealed answer carries them, and a holder with its own act on a named
@@ -1056,6 +1071,9 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
         assert_session_tenant(cur, tenant_id)
         _, held_by, card_id, anchored, since = _locked(cur, tenant_id,
                                                        appeal_id)
+        if _shield(cur, tenant_id, by):
+            raise NotThisSeat("shield_seat", SHIELD_SEAT, held_by=held_by,
+                              may_take_over=False)
         if anchored and _contests(cur, tenant_id, card_id, since, by):
             raise NotThisSeat("contested", CONTESTED, held_by=held_by,
                               may_take_over=False)
@@ -1119,7 +1137,9 @@ def take_over_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
     takes it from whoever held it when its turn came, truly recorded, and
     sealed in the order they took the lock (`_stage_under_the_lock`).
     Refused, writing nothing: no such appeal (LookupError); an answered one
-    (ValueError); the seat that holds it already, and a seat she contests
+    (ValueError); a shield seat (round two's D3: outside the dispatch and
+    approval chain, never routed an appeal), a seat she contests, and the
+    seat that holds it already, in that order, the listing's
     (`NotThisSeat`). Her clock (#634) is not touched: only an answer ends
     it."""
     if not has_visible_character(by):
@@ -1130,11 +1150,14 @@ def take_over_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
         assert_session_tenant(cur, tenant_id)
         _, held_by, card_id, anchored, since = _locked(cur, tenant_id,
                                                        appeal_id)
-        if held_by == by:
-            raise NotThisSeat("already_yours", ALREADY_YOURS, held_by=by,
+        if _shield(cur, tenant_id, by):
+            raise NotThisSeat("shield_seat", SHIELD_SEAT, held_by=held_by,
                               may_take_over=False)
         if anchored and _contests(cur, tenant_id, card_id, since, by):
             raise NotThisSeat("contested", CONTESTED, held_by=held_by,
+                              may_take_over=False)
+        if held_by == by:
+            raise NotThisSeat("already_yours", ALREADY_YOURS, held_by=by,
                               may_take_over=False)
         cur.execute(
             "UPDATE spine.appeals SET routed_to = %s, state = 'routed' "
@@ -1252,7 +1275,9 @@ def open_appeals(conn, *, tenant_id: str, seat: str | None = None
     as the list. An appeal stays listed for every seat while it is
     unanswered, held or not. A question with no object's contested seats
     are known only when its answer names its cards, so here it reads as
-    answerable by its holder.)"""
+    answerable by its holder. Round two's D3: a shield seat is told it
+    neither answers nor takes over, in the same statement.)"""
+    from packages.spine.roles import SHIELD_SEATS
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         # tripwire first (§5.1a(iv)): a LIVE hold leads the list — ~~the
@@ -1263,7 +1288,9 @@ def open_appeals(conn, *, tenant_id: str, seat: str | None = None
             "a.routed_to, a.concerns, a.created_at, c.overlay, "
             "a.concerns ? 'report_id' AND EXISTS (SELECT 1 FROM ("
             + _contested_sql("a.card_id", "a.created_at")
-            + ") k WHERE k.handle = %(seat)s) "
+            + ") k WHERE k.handle = %(seat)s), "
+            "EXISTS (SELECT 1 FROM (" + SHIELD_SEATS
+            + ") z WHERE z.handle = %(seat)s) "
             "FROM spine.appeals a JOIN spine.cards c "
             "ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id "
             "WHERE a.tenant_id = %(t)s AND a.state <> 'answered' "
@@ -1272,19 +1299,24 @@ def open_appeals(conn, *, tenant_id: str, seat: str | None = None
             {"t": tenant_id, "seat": seat, "member": _MEMBER_ACTS})
         rows = cur.fetchall()
     out = []
-    for a, c, s, h, k, t, o, contested in rows:
+    for a, c, s, h, k, t, o, contested, shield in rows:
         item = {"appeal_id": a, "card_id": c, "state": s, "held_by": h,
                 "concerns": k, "opened_at": t, "overlay": o}
         if seat is not None:
-            item["this_seat"] = _this_seat(seat, h, contested)
+            item["this_seat"] = _this_seat(seat, h, contested, shield)
         out.append(item)
     return out
 
 
-def _this_seat(seat, held_by, contested) -> dict:
+def _this_seat(seat, held_by, contested, shield=False) -> dict:
     """What `seat` may do with one appeal, and why not (issue #651): the
     same causes, in the same order, as `answer_appeal` and
-    `take_over_appeal` refuse."""
+    `take_over_appeal` refuse (round two: a shield seat first, D3; and the
+    take-over now refuses a contested holder as contested, as this reads,
+    where it said "already yours": the check's F4)."""
+    if shield:
+        return {"may_answer": False, "may_take_over": False,
+                "code": "shield_seat", "message": SHIELD_SEAT}
     if contested:
         why = ("contested", CONTESTED)
     elif held_by is None:
