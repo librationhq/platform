@@ -38,10 +38,10 @@ class TrancheSourceAcquisition(unittest.TestCase):
         self.case = tranche.load_cases(["packet_blanks.json"])[1]
         self.prompts = []
 
-    def run_case(self, fields, *, enrolled=True, resume=False, builder=prompts_for):
+    def run_case(self, fields, *, enrolled=True, resume=False, builder=prompts_for, received=STAMP):
         case = self.case.copy()
         if enrolled:
-            case["tranche_u7_received_at"] = STAMP
+            case["tranche_u7_received_at"] = received
         self.corpus.write_text(json.dumps({"cases": [case]}))
         def call(step, prompt, progress):
             progress()
@@ -170,3 +170,102 @@ class TrancheSourceAcquisition(unittest.TestCase):
         original = self.run_case({FIELD: "member_sms"}, enrolled=False)
         self.assertNotIn("u7_source_capture", original)
         self.assertEqual(self.run_case({}, resume=True), original)
+
+    def test_receipt_observations_keep_supported_fields_in_either_order(self):
+        late = STAMP.replace("02:15", "03:15")
+        right, wrong = "at " + STAMP, "received " + late
+        cases = [(right, [STAMP], "complete"), (wrong, [late], "complete")]
+        for via in ("via " + STAMP, "via " + late):
+            cases.append((via, [], "partial"))
+            for known, instant in ((right, STAMP), (wrong, late)):
+                for pair in ((known, via), (via, known)):
+                    cases.append((", ".join(pair), [instant], "partial"))
+        for fields, instants, coverage in cases:
+            with self.subTest(fields=fields):
+                row = self.run_case({FIELD: "member_sms " + fields})
+                self.assertEqual(row["u7_source_observation"], {
+                    "channels": ["member_sms"], "instants": instants,
+                    "invalid": False, "coverage": coverage})
+
+        for instant in (STAMP, late):
+            for clock in (instant, f'"{instant}"'):
+                for channel in ("member_sms", '"member_sms"'):
+                    row = self.run_case({FIELD: f"{clock}, channel: {channel}"})
+                    self.assertEqual(row["u7_source_observation"], {
+                        "channels": ["member_sms"], "instants": [instant],
+                        "invalid": False, "coverage": "complete"})
+        self.assertEqual(self.run_case({}, resume=True), row)
+
+    def test_receipt_coverage_preserves_absence_and_attribution(self):
+        for fields, coverage in (({FIELD: None}, "complete"), ({FIELD: "  "}, "complete"),
+                                 ({FIELD: "via " + STAMP}, "partial"), ({}, "unavailable"),
+                                 ({FIELD: self.case["report"]}, "unavailable"),
+                                 ({FIELD: "member_sms", "priority": "high"}, "unavailable")):
+            with self.subTest(coverage=coverage, fields=fields):
+                row = self.run_case(fields)
+                self.assertEqual(row["u7_source_observation"], {
+                    "channels": [], "instants": [], "invalid": False, "coverage": coverage})
+        row = self.run_case({FIELD: "member_sms"}, enrolled=False)
+        self.assertNotIn("u7_source_observation", row)
+        self.assertEqual(self.run_case({}, resume=True), row)
+
+    def test_normalized_claims_include_precision_conflicts_and_duplicate_fields(self):
+        later = "2026-08-14T03:15:00Z"
+        precise = "2026-08-14T02:15:00.0000000001Z"
+        for answer, channels, instants, invalid, coverage in (
+            ("member_sms", ["member_sms"], [], False, "complete"),
+            ("source_channel='member_sms'", ["member_sms"], [], False, "complete"),
+            ('{"channel":"member_sms"}', ["member_sms"], [], False, "complete"),
+            (f'"member_sms received {STAMP}"', ["member_sms"], [STAMP], False, "complete"),
+            (f'channel: member_sms, received: "{STAMP}"', ["member_sms"], [STAMP], False, "complete"),
+            (f'"received {STAMP}", channel: "member_sms"', ["member_sms"], [STAMP], False, "complete"),
+            (f'"channel: member_sms", at {STAMP}', ["member_sms"], [STAMP], False, "complete"),
+            (f'member_sms received"{STAMP}"', ["member_sms"], [STAMP], False, "complete"),
+            (f'"received {STAMP}" (UTC+00:00), channel: member_sms', ["member_sms"], [STAMP], False, "complete"),
+            ("channel: member_sms (UTC+00:00)", ["member_sms"], [], False, "partial"),
+            ("/,", [], [], False, "partial"),
+            (f'["member_web","{later}"], received {STAMP}', [], [STAMP], False, "partial"),
+            (f'member_sms at {STAMP}, ["member_web","{later}"]', ["member_sms"], [STAMP], False, "partial"),
+            (f'at {STAMP} / RECEIVED: "{STAMP}", channel: member_sms',
+             ["member_sms"], [STAMP], False, "complete"),
+            (f'member_sms at "  {STAMP}  "   {STAMP}', ["member_sms"], [STAMP], False, "complete"),
+            ("member_sms received '2026-08-13T21,25-05:00 (UTC−05:00)'",
+             ["member_sms"], [STAMP], False, "complete"),
+            ('member_sms received "2026-08-13 21:15:00 UTC−05:00" (UTC−05:00)',
+             ["member_sms"], [STAMP], False, "complete"),
+            ("member_sms received 2026-08-14T0215,50Z",
+             ["member_sms"], ["2026-08-14T02:15:30Z"], False, "complete"),
+            ("member_sms received 2026-08-14T02:15.5000000000001Z",
+             ["member_sms"], ["2026-08-14T02:15:30.000000000006Z"], False, "complete"),
+            ("member_sms received 2026-08-14T02:15:00.0000000001Z",
+             ["member_sms"], [precise], False, "complete"),
+            (f'member_sms received "{STAMP}" (UTC−05:00)', ["member_sms"], [STAMP], True, "complete"),
+            ("member_sms received 2026-08-14T02:15:00", ["member_sms"], [], True, "complete"),
+            ("member_sms received 2026-08-14T02:1530.5Z", ["member_sms"], [], False, "partial"),
+            (f"member_sms received {STAMP}, {later}", ["member_sms"], [STAMP, later], False, "complete"),
+            (f'{{"received":"{later}","received":"{STAMP}","channel":"member_sms","channel":"member_web"}}',
+             ["member_sms", "member_web"], [STAMP, later], False, "complete"),
+            (f'{{"via":"{STAMP}","received":"{later}","source":"member_web"}}',
+             ["member_web"], [later], False, "partial"),
+        ):
+            with self.subTest(answer=answer):
+                row = self.run_case({FIELD: answer})
+                self.assertEqual(row["u7_source_observation"], {
+                    "channels": channels, "instants": instants, "invalid": invalid, "coverage": coverage})
+
+    def test_two_headers_produce_the_same_observation_and_a_saved_row_stays_as_written(self):
+        answer = {FIELD: f"member_sms received {STAMP}"}
+        sms = self.run_case(answer)
+        self.case = {**self.case, "channel": "member_web"}
+        later = "2026-08-14T03:15:00Z"
+        web = self.run_case(answer, received=later)
+        for row, channel, stamp in ((sms, "member_sms", STAMP), (web, "member_web", later)):
+            evidence = row["u7_source_capture"]
+            self.assertEqual((evidence["channel"], evidence["received"]), (channel, stamp))
+        self.assertEqual(sms["u7_source_observation"], web["u7_source_observation"])
+
+        checkpoint = json.loads(self.output.read_text())
+        saved = checkpoint["results"][0]
+        del saved["u7_source_observation"]  # acquisition-only checkpoint
+        self.output.write_text(json.dumps(checkpoint))
+        self.assertEqual(self.run_case({}, resume=True), saved)

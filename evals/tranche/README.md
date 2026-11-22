@@ -38,3 +38,21 @@ field without copying its prose. Missing fields, abstentions and ambiguous
 attribution have an unavailable reason. The existing case and stratum grades
 keep their original meaning. Previously checkpointed cases retain their
 original rows when resumed.
+
+Newly acquired cases also carry `u7_source_observation`. Its `channels` and
+`instants` are sorted lists of distinct claims from the retained source field.
+An instant is UTC in `YYYY-MM-DDTHH:MM:SS[.fraction]Z` form. Fractional
+hours, minutes and seconds are converted exactly. Only trailing fractional
+zeros are dropped. Conflicting duplicate fields preserve each distinct claim.
+A recognized but invalid value sets `invalid`, including a timestamp with
+missing or contradictory zone information.
+
+`coverage` is `complete` when the field is understood, including explicit
+null, blank, and channel-only receipts. A complete empty list records that
+the field supplies no claim of that kind. `partial` records unsupported
+syntax and keeps any independent known claims. Both lists can be empty
+when the entire retained expression uses unsupported syntax. `unavailable`
+records that acquisition supplied no readable attributed field, including
+digest-only captures. Its lists are empty and `invalid` is false. Recognition
+takes the retained field and the channel vocabulary as inputs. Each fresh
+case keeps its existing grade. A resumed run reads the original saved row.

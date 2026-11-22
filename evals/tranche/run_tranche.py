@@ -115,7 +115,7 @@ if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
 import psycopg  # noqa: E402
-from evals.tranche import u7_capture  # noqa: E402
+from evals.tranche import u7_capture, u7_receipt  # noqa: E402
 from packages.spine import worker  # noqa: E402
 from packages.spine.understand import spend  # noqa: E402
 from packages.spine.understand.prompts import (  # noqa: E402
@@ -542,8 +542,10 @@ def main() -> int:
                "route": str(walked.get("route")), "secs": secs,
                "spend_total_usd": usd}
         if acquire_source:
-            row["u7_source_capture"] = (capture.attributed(conn, tenant, card_id) if capture is not None
-                                        else u7_capture.unavailable("invalid_fixture_time"))
+            evidence = (capture.attributed(conn, tenant, card_id) if capture is not None
+                        else u7_capture.unavailable("invalid_fixture_time"))
+            row["u7_source_capture"] = evidence
+            row["u7_source_observation"] = u7_receipt.recognize(evidence.get(u7_capture.FIELD, ...), _HARNESS.CHANNELS)
         results.append(row)
         print(f"[{i+1}/{len(cases)}] {case['id']}: "
               f"{'PASS' if row['passed'] else 'DISAGREE(' + str(len(disagreements)) + ')'} "
