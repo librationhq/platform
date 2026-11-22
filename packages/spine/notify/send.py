@@ -134,8 +134,8 @@ from packages.spine.notify.cascade import plan_channels
 # a second thing that can drift from what the approver actually signed.
 from packages.spine.notify.compose import artifact_hash
 from packages.spine.notify.dispatch import (
-    NOTICE_IN_FORCE, NOTICE_UNEXPIRED, EpochStale, claim_for_send,
-    proceed_to_wire, verify_hold_epoch)
+    NOTICE_IN_FORCE, NOTICE_OPEN_FOR_HANDOFF, NOTICE_UNEXPIRED, EpochStale,
+    claim_for_send, proceed_to_wire, verify_hold_epoch)
 from packages.spine.notify.locking import lock_notice_parent
 from packages.spine.notify.sms import SendAmbiguous, SendRefused
 from packages.spine.reasons import has_visible_character
@@ -242,12 +242,12 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
     **THE HANDOFF TAKES THE NOTICE'S PARENT LOCK (#483).** A move INTO
     `sending` names its `notice_id` (or has it read off the row), locks the
     notice's card and then the notice (`locking.lock_notice_parent`, the
-    order every ending takes), and lands only while that notice is in force
-    on the database's clock
-    (`dispatch.NOTICE_IN_FORCE`). So the expiry sweeper and a wire handoff
-    are serialized: either the handoff lands first and its row is `sending`
-    when the notice ends, or the end lands first and nothing more is handed
-    to a wire."""
+    order every ending takes), and lands only while that notice has not
+    ended and its expiry has not reached the database's clock
+    (`dispatch.NOTICE_OPEN_FOR_HANDOFF`). So the expiry sweeper and a wire
+    handoff are serialized: either the handoff lands first and its row is
+    `sending` when the notice ends, or the end lands first and nothing more
+    is handed to a wire."""
     stamp = "%(clock)s" if send_clock is not None else "now()"
     since, read_attempts = observed_attempt or (None, None)
     freeze_legs = ""
@@ -293,13 +293,13 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
                 + freeze_legs
                 # THE HANDOFF IS FENCED BY ITS NOTICE (#483): under the
                 # parent lock taken above, the row moves to `sending` only
-                # while its own notice is in force on the database's clock,
-                # so a notice the sweeper ended, or whose expiry reached
-                # the database's clock, hands nothing more to a wire.
+                # while its own notice has not ended and its expiry has not
+                # reached the database's clock, so a notice the sweeper
+                # ended hands nothing more to a wire.
                 + (" AND notice_id = %(n)s AND EXISTS (SELECT 1 FROM "
                    "spine.notices n WHERE n.tenant_id = %(t)s "
-                   "AND n.notice_id = %(n)s AND " + NOTICE_IN_FORCE + ")"
-                   if to == "sending" else "")
+                   "AND n.notice_id = %(n)s AND " + NOTICE_OPEN_FOR_HANDOFF
+                   + ")" if to == "sending" else "")
                 # A sweep must still see the attempt it read, even when a
                 # later attempt has the same send timestamp.
                 + (" AND updated_at = %(since)s AND attempt_count = %(read_attempts)s"
@@ -319,9 +319,12 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
                     if still and still[0] == "queued":
                         from packages.spine.notify.dispatch import EpochStale
                         raise EpochStale(
-                            "the send freeze or notice expiry/end engaged "
-                            "mid-loop: no wire handoff occurred; the row "
-                            "stays queued until lawful release or expiry end")
+                            "the send FREEZE engaged mid-loop: this and "
+                            "every remaining recipient stays honestly "
+                            "queued for `resume_send` after the thaw — or "
+                            "the notice ended or reached its own expiry "
+                            "(#483), and no wire handoff occurred; its end "
+                            "withdraws the queued rows")
                 from packages.spine.notify.dispatch import EpochStale
                 raise EpochStale(
                     f"delivery {delivery_id!r} was not in {expect!r} — "

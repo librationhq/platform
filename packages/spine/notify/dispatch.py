@@ -141,6 +141,7 @@ import uuid
 
 import psycopg
 
+from packages.spine.statespec.model import NOTICE_TERMINAL
 from packages.spine.tenancy import assert_session_tenant
 
 #: §5.7's OWN list, quoted rather than summarised: *"approval row +
@@ -164,9 +165,21 @@ EPOCH_COMPONENTS = ("approval", "freeze_state", "policy_cap",
 #: expiry legs on the database's clock by rule); the send paths import it.
 NOTICE_UNEXPIRED = "(n.expiry IS NULL OR n.expiry > clock_timestamp())"
 #: …and in a state that may still send at all (0130's resend trigger reads
-#: the same two states as "still in effect").
+#: the same two states as "still in effect"): the resend's belt.
 NOTICE_IN_FORCE = ("(n.state IN ('dispatching','notice_active') AND "
                    + NOTICE_UNEXPIRED + ")")
+#: **THE WIRE HANDOFF'S LEG: NOT ENDED, NOT PAST ITS CLOCK.** A row moves
+#: `queued → sending` only while its notice has not reached a terminal state
+#: (`statespec.model.NOTICE_TERMINAL`, so `dispatch_expired` with the rest)
+#: and its expiry has not reached the database's clock. It does NOT demand
+#: `dispatching`: what may be handed over before that is the outbox fence's
+#: question (`claim_for_send`/`proceed_to_wire`), and the freeze witnesses
+#: drive this move on a bare fixture notice.
+NOTICE_OPEN_FOR_HANDOFF = (
+    "(n.state <> ALL (ARRAY["
+    + ",".join(f"'{t.value}'" for t in sorted(NOTICE_TERMINAL,
+                                             key=lambda t: t.value))
+    + "]) AND " + NOTICE_UNEXPIRED + ")")
 
 
 def _assert_connection_contract(conn) -> None:
