@@ -89,7 +89,7 @@ class DeclaredDependencies(unittest.TestCase):
                                           "asset-elevator-a"),))
 
     def test_A_REVOKED_DECLARATION_DOES_NOT_NOTIFY(self):
-        """Read and revoke the member's own declaration (0054). A revoked
+        """The member can read and revoke their own declaration (0054). A revoked
         declaration that still notifies puts a person back into an
         audience they removed themselves from."""
         live = self._declare("asset-elevator-c")

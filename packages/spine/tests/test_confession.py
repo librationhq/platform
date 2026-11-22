@@ -656,7 +656,7 @@ class Confession(unittest.TestCase):
         """Canon (ARCHITECTURE.md:695-698): the kill switch blocks new
         campaigns and *"a correction of an active notice's content stays
         available"* — **BUT under an active send-freeze a correction
-        requires TWO-PERSON approval (3_Engineering.md, section 7), because the freeze exists
+        requires TWO-PERSON approval (product ruling 184), because the freeze exists
         precisely for the compromised-approver / channel-hijack case the
         single-approver carve-out would otherwise re-open.**
 

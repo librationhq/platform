@@ -703,13 +703,26 @@ class DamperTest(unittest.TestCase):
         with self.conn.cursor() as cur:  # the flood is over
             cur.execute("UPDATE spine.reports "
                         "SET received_at = now() - interval '2 hours'")
+        # ~~`SELECT count(*) FROM spine.intake_overflow`, before and after,
+        # with `after < before + 1`~~ — 2026-11-22, founder ruling 160
+        # (#510): the runtime cannot delete, so a drained row STAYS, marked
+        # `drained_at`, and only a DELETE could make the raw count fall.
+        # "The queue" is the rows still WAITING (`damper.ACTIVE`). The
+        # arrival may itself be queued, so the rows that were waiting
+        # before it are counted without it: fewer of THEM wait now. Where
+        # the arrival is queued this is the old arithmetic exactly; where
+        # it is admitted it is stricter.
+        arrival = "A calm-day arrival, long after the surge."
         before = self._q(
-            "SELECT count(*) FROM spine.intake_overflow")[0][0]
+            "SELECT count(*) FROM spine.intake_overflow WHERE "
+            + damper.ACTIVE)[0][0]
         self.assertGreaterEqual(before, cap)
-        self._submit("A calm-day arrival, long after the surge.")
+        self._submit(arrival)
         after = self._q(
-            "SELECT count(*) FROM spine.intake_overflow")[0][0]
-        self.assertLess(after, before + 1,
+            "SELECT count(*) FROM spine.intake_overflow WHERE "
+            + damper.ACTIVE + " AND payload->>'content_text' "
+            "IS DISTINCT FROM %s", arrival)[0][0]
+        self.assertLess(after, before,
                         "a full queue must still drain — otherwise one "
                         "flood bricks member intake forever and the "
                         "surface's promise is a lie")
@@ -795,9 +808,25 @@ class DamperTest(unittest.TestCase):
                 self.assertEqual(
                     self._q("SELECT count(*) FROM spine.staging_quarantine"
                             )[0][0], 1, "the poison is dead-lettered")
+                # ~~`SELECT count(*) FROM spine.intake_overflow` == 0~~ —
+                # 2026-11-22, founder ruling 160 (#510): the runtime
+                # cannot delete, so the row that left the queue stays,
+                # marked and holding none of the person's words. Not
+                # wedged means no row is left WAITING (`damper.ACTIVE`).
                 self.assertEqual(
-                    self._q("SELECT count(*) FROM spine.intake_overflow"
-                            )[0][0], 0, "and never wedges the queue")
+                    self._q("SELECT count(*) FROM spine.intake_overflow "
+                            "WHERE " + damper.ACTIVE)[0][0], 0,
+                    "and never wedges the queue")
+                self.assertEqual(
+                    self._q("SELECT drained_at IS NOT NULL, payload FROM "
+                            "spine.intake_overflow"),
+                    [(True, {"source_channel": "member_web"})],
+                    "the row that left the queue is kept, marked, and "
+                    "holds none of the person's words")
+                self.assertEqual(
+                    self._q("SELECT staging_row->'payload' FROM "
+                            "spine.staging_quarantine"), [(payload,)],
+                    "the dead letter holds what it held before")
 
     def test_TWO_RACING_DRAINERS_FILE_ONE_DEAD_LETTER_NOT_TWO(self):
         """**THE RE-DOOR'S WAVE-2 F-1, CURED BY 0110 AND WITNESSED HERE.**
@@ -1039,20 +1068,33 @@ class DamperTest(unittest.TestCase):
         # The other side of the same cut: widening the world set must
         # not reopen R3-A. A row-shaped failure stays dead-lettered.
         import json
+        payload = {"source_channel": "member_web",
+                   "verification_tier": "unverified",
+                   "content_text": "x", "provenance": {}}
         with self.conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.intake_overflow (tenant_id, payload, "
                 "priority) VALUES (%s, %s, 'normal')",
-                (T, json.dumps({"source_channel": "member_web",
-                                "verification_tier": "unverified",
-                                "content_text": "x", "provenance": {}})))
+                (T, json.dumps(payload)))
         drain_overflow(self.conn, tenant_id=T, source_channel="member_web",
                                 limit=5)
         self.assertEqual(
             self._q("SELECT count(*) FROM spine.staging_quarantine")[0][0],
             1, "poison is still poison")
+        # ~~`SELECT count(*) FROM spine.intake_overflow` == 0~~ —
+        # 2026-11-22, founder ruling 160 (#510): the row that left the
+        # queue stays, marked and holding none of the person's words; no
+        # row is left WAITING (`damper.ACTIVE`).
         self.assertEqual(
-            self._q("SELECT count(*) FROM spine.intake_overflow")[0][0], 0)
+            self._q("SELECT count(*) FROM spine.intake_overflow WHERE "
+                    + damper.ACTIVE)[0][0], 0)
+        self.assertEqual(
+            self._q("SELECT drained_at IS NOT NULL, payload FROM "
+                    "spine.intake_overflow"),
+            [(True, {"source_channel": "member_web"})])
+        self.assertEqual(
+            self._q("SELECT staging_row->'payload' FROM "
+                    "spine.staging_quarantine"), [(payload,)])
 
     def test_bad_occurred_at_refused_at_entry_door_r5b(self):
         # DOOR R5-B (P3): R4-B named TWO fields; I moved provenance to
@@ -1197,8 +1239,16 @@ class DamperTest(unittest.TestCase):
             "Sort", plan,
             "the queue is re-sorted to claim one row, per row, on the "
             f"arrival path — the order belongs in the index:\n{plan}")
+        # ENUMERATION, 2026-11-22 (#510, migration 0141): ~~`using
+        # intake_overflow_claim_by_channel\b`~~. 0141 adds the same
+        # expression partial on `drained_at IS NULL` (the claim's own
+        # predicate, ruling 160), and the planner now prefers it. Either
+        # carries the law's order: 0010's is pinned by
+        # test_claim_order_matches_the_law below, 0141's by
+        # test_overflow_mark_and_scrub's plan witness, which also seeds
+        # the done rows that make the partial one matter.
         self.assertRegex(
-            plan, r"using intake_overflow_claim_by_channel\b",
+            plan, r"using intake_overflow_(waiting_)?claim_by_channel\b",
             "the claim must ride the expression index whose expression "
             f"MATCHES _CLAIM_SQL's — bind the list and it silently "
             f"stops being used:\n{plan}")
@@ -1292,8 +1342,13 @@ class DamperTest(unittest.TestCase):
         # changes its mind teaches people to edit tests. If BOTH vanish
         # the plan falls to a sequential scan and the assertion above
         # fires, which is the property that actually matters.
+        # ENUMERATION, 2026-11-22 (#510, migration 0141): ~~`using
+        # intake_overflow_(age|claim_by_channel)\b`~~. 0141 adds two more
+        # tenant-leading servers, partial on the backlog's own
+        # `drained_at IS NULL`, and the planner now prefers one of them.
         self.assertRegex(
-            plan, r"using intake_overflow_(age|claim_by_channel)\b", plan)
+            plan, r"using intake_overflow_(waiting_)?(age|claim_by_channel)"
+                  r"\b", plan)
 
     def test_backlog_read_saturates_at_the_cap(self):
         # Door P2-1. The damper never needs the COUNT, only the
@@ -1862,12 +1917,11 @@ class DamperTest(unittest.TestCase):
         opposite way on an older one — and that answer runs through
         `_looks_lep_or_low_confidence` into `priority_of`, which decides
         whether a member's report is queued `lep_low_confidence` or
-        `normal`. **Measured across the two tables this repo actually
-        runs — CI's pinned 3.12 ships 15.0.0, the local gate's 3.14 ships
-        16.0.0 — 744 code points flip, every one of them in the same
+        `normal`. **Measured on Python 3.12 (Unicode 15.0.0) and 3.14
+        (Unicode 16.0.0): 744 code points flip, every one of them in the same
         direction, and `priority_of` returns a DIFFERENT LANE for all
         744.** Nothing in this tree reds on that, which is why this
-        witness exists.
+        witness exists. The required product checks run on 3.14.
 
         **WHY IT USES `ucd_3_2_0` AND NOT A HARDCODED LIST OF THE 744.**
         A list of 744 code points is memory: it is correct on the day it

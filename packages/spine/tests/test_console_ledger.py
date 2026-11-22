@@ -74,8 +74,10 @@ LEAK_TENANT = "00000000-0000-4000-8000-0000000000d4"
 OPEN_TENANT = "00000000-0000-4000-8000-0000000000d5"
 #: The reporter's own contact, in the fictional register (`555-01xx`), which is
 #: what `intake.py` writes into the sealed chain as the `report.received`
-#: actor — served to a witnessed seat, and refused (naming nobody) to a
-#: cookieless one since the ledger was gated 2026-08-27.
+#: actor — refused (naming nobody) to a cookieless caller since the ledger was
+#: gated 2026-08-27, and since #675 (2026-11-22) withheld from a witnessed
+#: seat too (`actor_ref: null`, `actor_kind: member`); the export still
+#: carries it.
 REPORTER = "+15550142"
 #: The seeded sandbox password (migration 0092, documented there in the open).
 PW = "meridian-sandbox"

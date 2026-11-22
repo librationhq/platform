@@ -62,6 +62,8 @@ Each orchestrating session works in its own clones and its own session folders, 
 and reads another's work only on GitHub. Branch names say which session made them. Any may review another's
 change: a reviewer of another lineage is preferred where the choice exists. There is no private channel: what
 one must tell another is a comment on the issue or the pull request.
+The second role owns the product's buildout and decides its own pace and order; the orchestrator does not limit
+or slow it.
 
 ## Your own habits (the measured ones)
 
