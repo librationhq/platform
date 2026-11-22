@@ -140,7 +140,7 @@ def fetch(start, end):
     # A Sunday functional slot can first be due on Monday's page.
     lo = min([T(p["created"]) for p in landings] + [start - ONE_DAY])
     lo = max(lo, start - datetime.timedelta(days=LEAD_DAYS)).date()
-    runs = []
+    runs, incomplete = [], []
 
     def read_runs(a, b):
         first = gh([f"repos/{REPO}/actions/runs?created={a}..{b}&per_page=100&page=1"], f"GET\truns created {a}..{b}, page 1")
@@ -157,6 +157,8 @@ def fetch(start, end):
             if not more:
                 break
             got += more
+        if len({r["id"] for r in got}) < first["total_count"]:
+            incomplete.append([a.isoformat(), b.isoformat()])
         runs.extend({"id": r["id"], "workflow": r["name"], "workflow_path": r.get("path"),
                      "event": r["event"], "branch": r["head_branch"],
                      "sha": r["head_sha"], "conclusion": r["conclusion"], "created": r["created_at"],
@@ -188,7 +190,8 @@ def fetch(start, end):
                           "statuses": [(x["context"], x["state"], x["description"], (x["creator"] or {}).get("__typename"),
                                         (x["creator"] or {}).get("login")) for x in ((c["status"] or {}).get("contexts") or [])]}
     return {"repo": REPO, "read_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "runs_from": str(lo), "prs": prs, "runs": runs, "commits": commits, "calls": CALLS}
+            "runs_from": str(lo), "runs_through": end.date().isoformat(), "runs_incomplete": incomplete,
+            "prs": prs, "runs": runs, "commits": commits, "calls": CALLS}
 
 
 def fetch_expected_failure_counts(stops):
@@ -392,16 +395,28 @@ def functional_run(data, run, deadline, observed):
 
 
 def functional_week(data, start, end, explicit_date):
-    active_from, message, _ = functional_start(data, explicit_date)
+    active_from, message, activation_unknown = functional_start(data, explicit_date)
     if active_from is None:
-        return f"Daily functional checks: {message}", None
+        return f"Daily functional checks: {message}", None, activation_unknown
     observed = T(data["read_at"])
+    # The REST date range includes both days. A slot can receive a run on
+    # its deadline day before 03:37, so both days must have been read.
+    # Older readings without the upper bound can still prove a timely run.
+    date = datetime.date.fromisoformat
+    try:
+        lower, upper = date(data["runs_from"]), date(data["runs_through"])
+        gaps = [(date(first), date(last)) for first, last in data.get("runs_incomplete", [])]
+        if any(not lower <= first <= last <= upper for first, last in gaps):
+            raise ValueError("invalid saved run gap")
+    except (KeyError, TypeError, ValueError):
+        lower = upper = None
+        gaps = []
     runs = [(T(run["created"]), run) for run in data["runs"]
             if run.get("workflow_path") == FUNCTIONAL_WORKFLOW
             and run["event"] == "schedule" and run["branch"] == "main"]
     slot = datetime.datetime.combine(start.date() - ONE_DAY, FUNCTIONAL_UTC)
     scheduled = created = started = passed = 0
-    waiting, overdue = [], []
+    waiting, overdue, unavailable = [], [], []
     priority = ("late pass", "error", "job evidence unavailable", "incomplete", "queued")
     while slot + ONE_DAY < end:
         deadline = slot + ONE_DAY
@@ -416,6 +431,9 @@ def functional_week(data, start, end, explicit_date):
                 passed += 1
             elif deadline > observed:
                 waiting.append(f"{slot.date()} pending deadline")
+            elif (upper is None or not lower <= slot.date() <= deadline.date() <= upper
+                  or any(first <= deadline.date() and slot.date() <= last for first, last in gaps)):
+                unavailable.append(slot.date())
             else:
                 state = next((state for state in priority if state in outcomes), "missing")
                 overdue.append(f"{slot.date()} {state}")
@@ -427,14 +445,17 @@ def functional_week(data, start, end, explicit_date):
         line += f" — {message}"
     if waiting:
         line += f" ({len(waiting)} pending; {waiting[0]})"
+    if unavailable:
+        line += f" (UNKNOWN: {len(unavailable)} unevaluated; {unavailable[0]} run evidence unavailable)"
     details = ", ".join(overdue[:7])
     if len(overdue) > 7:
         details += f", and {len(overdue) - 7} more"
-    return line, ("functional checks overdue", len(overdue), details)
+    wire = ("functional checks overdue", len(overdue), details) if overdue or not unavailable else None
+    return line, wire, bool(unavailable)
 
 
 def week(data, start, end, functional_since=None):
-    """-> (the page's lines, the table's rows, tripwires fired)"""
+    """-> (the page's lines, the table's rows, tripwires fired, unknown daily evidence)"""
     prs, runs = data["prs"], data["runs"]
     landings = sorted((p for p in prs if start <= T(p["merged"]) < end), key=lambda p: p["merged"])
     by_branch = {}
@@ -541,7 +562,7 @@ def week(data, start, end, functional_since=None):
         (f"needed attack, and no `attack` success on the landed head a day after the merge{''.join(' #%d' % n for n in overdue[:12])}",
          len(overdue) if due else None, TRIPWIRES["attack_overdue"], "no landing whose day ran out this week needed attack"),
     ]
-    functional_line, functional_wire = functional_week(data, start, end, functional_since)
+    functional_line, functional_wire, functional_unknown = functional_week(data, start, end, functional_since)
     L += ["", functional_line]
     if functional_wire:
         what, count, details = functional_wire
@@ -562,7 +583,7 @@ def week(data, start, end, functional_since=None):
           f"notes: of this week's runs, {unread} whose jobs GitHub did not show are counted by the run's own clock and {reruns} "
           f"were re-run (only the last attempt's jobs are counted); runs before {data['runs_from']} are not read"]
     assert len(L) < 60, len(L)
-    return L, rows, fired
+    return L, rows, fired, functional_unknown
 
 
 # ---------------------------------------------------------------- the self-test (made-up data, no call)
@@ -608,7 +629,7 @@ def self_test():
                         "m4": {"jobs": {"41": [("suite 1 of 8", z(7, 9, 20), z(7, 9, 50), "TIMED_OUT")]}, "statuses": []},
                         "h3": {"jobs": {"30": [("suite 1 of 8", z(7, 0), z(7, 0, 4), "SUCCESS")]}, "statuses": []},
                         "m3": {"jobs": {"31": [("suite 1 of 8", z(7, 8), z(7, 9), "FAILURE")]}, "statuses": []}}}
-    lines, rows, fired = week(data, T(z(5)), T(z(12)))
+    lines, rows, fired, _ = week(data, T(z(5)), T(z(12)))
     by = {r["number"]: r for r in rows}
     ok = [sorted(by) == [1, 2, 3, 4, 5, 6, 8], by[1]["hours"] == 2 and by[2]["hours"] == 10, by[1]["runs"] == 2 and by[1]["runner_min"] == 27,
           by[2]["commits_after"] == 1 and by[2]["founder"] and by[2]["attack"] and by[2]["verdicts"] == 2 and not by[2]["overdue"],
@@ -647,16 +668,24 @@ def main(argv=None):
         today = datetime.datetime.now(utc).replace(hour=0, minute=0, second=0, microsecond=0)
         end = today - datetime.timedelta(days=today.weekday())     # the last Monday, 00:00 UTC
     span = datetime.timedelta(days=a.days)
+    functional_since = a.functional_since
     try:
         if a.source:
             with open(a.source, encoding="utf-8") as fh:
                 data = json.load(fh)
+            if functional_since is None and "functional_since" in data:
+                saved_since = data["functional_since"]
+                if not isinstance(saved_since, str):
+                    raise ValueError("invalid saved functional activation date")
+                functional_since = datetime.date.fromisoformat(saved_since)
         else:
             data = fetch(end - a.weeks * span, end)
             data["expected_failure_counts"] = fetch_expected_failure_counts(
                 end - i * span for i in range(a.weeks - 1, -1, -1))
-            if a.functional_since is None:
+            if functional_since is None:
                 data["functional_activation"] = functional_activation()
+            else:
+                data["functional_since"] = functional_since.isoformat()
             data["calls"] = CALLS
             if a.data:
                 with open(a.data, "w", encoding="utf-8") as fh:
@@ -665,11 +694,13 @@ def main(argv=None):
         print(f"weekly.py: {e}", file=sys.stderr)
         return 2
     any_fired = 0
+    unknown_daily_evidence = False
     for i in range(a.weeks - 1, -1, -1):
         start, stop = end - (i + 1) * span, end - i * span
-        lines, rows, fired = week(data, start, stop, a.functional_since)
+        lines, rows, fired, unknown = week(data, start, stop, functional_since)
         lines.append(f"({data['calls']} calls to GitHub for the whole reading)")
         any_fired += fired
+        unknown_daily_evidence |= unknown
         print("\n".join(lines) + "\n")
         if a.out:
             os.makedirs(a.out, exist_ok=True)
@@ -678,7 +709,7 @@ def main(argv=None):
             with open(os.path.join(a.out, f"weekly-{start.date()}.tsv"), "w", encoding="utf-8") as fh:
                 keys = list(rows[0]) if rows else []
                 fh.write("\t".join(keys) + "\n" + "".join("\t".join(str(r[k]) for k in keys) + "\n" for r in rows))
-    if functional_start(data, a.functional_since)[2]:
+    if unknown_daily_evidence:
         return 2
     return 1 if any_fired else 0
 

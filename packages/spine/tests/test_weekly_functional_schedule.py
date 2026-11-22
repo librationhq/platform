@@ -48,13 +48,17 @@ def scheduled(
 
 
 class FunctionalSchedulePage(unittest.TestCase):
-    def page(self, fixtures=(), *, since=DAY, read_at="2026-01-08T00:00:00Z"):
+    def page(self, fixtures=(), *, since=DAY, read_at="2026-01-08T00:00:00Z",
+             coverage=None):
         runs = [run for run, _ in fixtures]
         snapshot = {
             "repo": "example.edu/fictional", "read_at": read_at, "runs_from": "2026-01-01",
+            "runs_through": "2026-01-08",
             "calls": 0, "runs": runs, "prs": [],
             "commits": {run["sha"]: facts for run, facts in fixtures if facts is not None},
         }
+        if coverage is not None:
+            snapshot.update(coverage)
         with tempfile.TemporaryDirectory() as folder:
             saved = Path(folder) / "week.json"
             saved.write_text(json.dumps(snapshot), encoding="utf-8")
@@ -136,7 +140,41 @@ class FunctionalSchedulePage(unittest.TestCase):
                 datetime.datetime(2026, 1, 8, tzinfo=datetime.timezone.utc),
             )
         self.assertEqual(snapshot["runs_from"], DAY)
+        self.assertEqual(snapshot["runs_through"], "2026-01-08")
         self.assertIn("created=2026-01-06..2026-01-08", read.call_args.args[0][0])
+
+    def test_a_replay_can_only_infer_a_missed_run_inside_complete_inventory(self):
+        for coverage in (
+            {"runs_from": "2026-01-10", "runs_through": "2026-01-12"},
+            {"runs_through": "2026-01-06"},
+            {"runs_through": None},
+            {"runs_incomplete": [["2026-01-07", "2026-01-07"]]},
+        ):
+            with self.subTest(coverage=coverage):
+                status, page = self.page(coverage=coverage)
+                self.assertEqual(status, 2)
+                self.assertIn("2026-01-06 run evidence unavailable", page)
+                self.assertNotIn("2026-01-06 missing", page)
+                self.assertNotIn("functional checks overdue: 1", page)
+
+        # A retained passing result is evidence even in a legacy reading
+        # without an upper bound on the original catalog query.
+        status, page = self.page([scheduled()], coverage={"runs_through": None})
+        self.assertEqual(status, 0)
+        self.assertIn("1 passed on time", page)
+
+    def test_an_incomplete_catalog_reply_is_saved_as_incomplete(self):
+        empty_prs = {"repository": {"pullRequests": {
+            "nodes": [], "pageInfo": {"hasNextPage": False},
+        }}}
+        with patch.object(weekly, "graphql", return_value=empty_prs), patch.object(
+            weekly, "gh", return_value={"total_count": 1, "workflow_runs": []},
+        ):
+            snapshot = weekly.fetch(
+                datetime.datetime(2026, 1, 7, tzinfo=datetime.timezone.utc),
+                datetime.datetime(2026, 1, 8, tzinfo=datetime.timezone.utc),
+            )
+        self.assertEqual(snapshot["runs_incomplete"], [["2026-01-06", "2026-01-08"]])
 
     def test_an_ambiguous_or_retimed_job_never_passes_on_the_run_alone(self):
         run, facts = scheduled(attempt=2)
@@ -190,9 +228,9 @@ class FunctionalScheduleActivation(unittest.TestCase):
 
         return get
 
-    def command(self, *, reading=None, api=None, end="2026-01-08", fixtures=()):
+    def command(self, *, reading=None, api=None, end="2026-01-08", fixtures=(), since=None):
         snapshot = {"repo": "example.edu/fictional", "read_at": "2026-01-10T00:00:00Z",
-                    "runs_from": "2026-01-01", "calls": 0, "prs": [],
+                    "runs_from": "2026-01-01", "runs_through": "2026-01-10", "calls": 0, "prs": [],
                     "runs": [run for run, _ in fixtures],
                     "commits": {run["sha"]: facts for run, facts in fixtures}}
         with tempfile.TemporaryDirectory() as folder:
@@ -202,6 +240,8 @@ class FunctionalScheduleActivation(unittest.TestCase):
             else:
                 log.write_text(json.dumps(reading), encoding="utf-8")
                 args = ["--from", str(log)]
+            if since:
+                args += ["--functional-since", since]
             with (patch.object(weekly, "fetch", return_value=snapshot),
                   patch.object(weekly, "fetch_expected_failure_counts", return_value={}),
                   patch.object(weekly, "gh", side_effect=api) as requests,
@@ -212,7 +252,7 @@ class FunctionalScheduleActivation(unittest.TestCase):
     def test_fresh_and_saved_pages_keep_both_metrics_at_each_utc_boundary(self):
         run, jobs = scheduled()
         snapshot = {"repo": "example.edu/fictional", "read_at": "2026-01-10T00:00:00Z",
-                    "runs_from": "2026-01-01", "calls": 0, "prs": [],
+                    "runs_from": "2026-01-01", "runs_through": "2026-01-10", "calls": 0, "prs": [],
                     "runs": [run], "commits": {run["sha"]: jobs}}
         first_head, second_head, blob = "d" * 40, "e" * 40, "f" * 40
         mark = (
@@ -345,6 +385,17 @@ class FunctionalScheduleActivation(unittest.TestCase):
         replay_status, replay, _, calls = self.command(reading=old, end="2026-01-09")
         self.assertEqual((replay_status, calls), (1, 0))
         self.assertIn("2026-01-07 missing", replay)
+
+    def test_explicit_activation_is_saved_and_applied_on_offline_replay(self):
+        status, page, saved, calls = self.command(since=DAY)
+        self.assertEqual((status, calls), (1, 0))
+        self.assertEqual(saved["functional_since"], DAY)
+        self.assertIn("2026-01-06 missing", page)
+        replay, replay_page, _, calls = self.command(reading=saved)
+        self.assertEqual((replay, replay_page, calls), (status, page, 0))
+        override, override_page, _, calls = self.command(reading=saved, since="2026-01-07")
+        self.assertEqual((override, calls), (0, 0))
+        self.assertIn("0 scheduled", override_page)
 
 
 if __name__ == "__main__":
