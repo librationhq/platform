@@ -62,6 +62,7 @@ rules = [
   # WALL-WORDS: the founder-ratified words. The live strings sit in product files; these are the sheets and
   # sources the pinning tests read, and the pinning tests themselves (which carry the ratified bytes).
   { glob = "PROMPTS_RATIFICATION.md", class = "WALL-WORDS" },
+  { glob = "PLATFORM_UPDATE_FORMAT.md", class = "WALL-WORDS" },
   { glob = "PRODUCT_RULINGS.md", class = "WALL-WORDS" },  # the founder's product rulings, word for word
   { glob = "A35_RATIFICATION.md", class = "WALL-WORDS" },
   { glob = "A43_PANEL_SENTENCES.md", class = "WALL-WORDS" },
