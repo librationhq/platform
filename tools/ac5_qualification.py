@@ -1,7 +1,7 @@
 """Measure fictional AC-5 receipt identity, visible landing and assigned provider conditions.
 
 The five-second bound is checked per submitted report in the supplied transcript.
-Queue-order qualification and approved-host performance are unevaluated.
+Source chronology and visible queue order can be checked separately. Approved-host performance is unevaluated.
 """
 import argparse
 import json
@@ -263,6 +263,195 @@ def check_case(fixture, observation):
     return None
 
 
+def _grade_page(page, prefix, expected, compared, rank_pairs):
+    """Read ranks in the order actually returned, including unrelated backlog.
+    Check the fixture-specific rank only for the campaign receipts on this page.
+    """
+    failures = []
+    seen = {}
+    lowest = 0
+    for report_id, rank in page:
+        if (not isinstance(report_id, str) or not report_id or report_id in seen
+                or type(rank) is not int or rank not in (1, 2, 3)):
+            failures.append(f"{prefix}: invalid effective queue rank or receipt")
+            continue
+        seen[report_id] = rank
+        if report_id in expected and rank not in expected[report_id]:
+            allowed = " or ".join(str(value) for value in sorted(expected[report_id]))
+            failures.append(f"{prefix}: expected effective rank {allowed} "
+                            f"for {report_id}, observed {rank}")
+        if rank < lowest:
+            failures.append(f"{prefix}: priority inversion for {report_id} "
+                            f"at rank {rank} behind rank {lowest}")
+        lowest = max(lowest, rank)
+
+    campaign = {key: rank for key, rank in seen.items()
+                if key in expected and expected[key] == {rank}}
+    ranks = set(campaign.values())
+    if 3 in ranks:
+        compared.update(key for key, rank in campaign.items() if rank < 3)
+    rank_pairs.update((a, b) for a in ranks for b in ranks if a < b)
+    return failures
+
+
+def _owed_rank(fixture, condition):
+    if fixture.priority == "tripwire" or condition == "native_refusal":
+        return 1
+    if condition == "pending":
+        return fixture.rank_before_floor
+    return {"tripwire": 1, "lep": 2, "ordinary": 3}[fixture.priority]
+
+
+def _disposition(row, *, visible):
+    """The queue excludes these four committed card bases (0038)."""
+    bounds = row.after_dispositions
+    if not isinstance(bounds, (tuple, list)) or len(bounds) != 2:
+        return None
+    for fact in bounds:
+        if (not isinstance(fact, (tuple, list)) or len(fact) != 4
+                or not row.intake_card_id or tuple(fact[:2]) != (row.intake_id, row.intake_card_id)
+                or not all(isinstance(value, str) and value for value in fact[2:])):
+            return None
+    terminal = ("resolved", "closed_unverified", "closed_not_campus", "merged")
+    eligible = all(fact[2] not in terminal for fact in bounds)
+    # A visible receipt has independent evidence of its owed rank. A change
+    # between queue-eligible bases does not undo that public observation.
+    if tuple(bounds[0]) != tuple(bounds[1]) and not (visible and eligible):
+        return "overlap"
+    return "active" if eligible else "terminal"
+
+
+def check_priority(run, reports):
+    planned = {fixture.key: fixture for fixture in fixtures()}
+    chronology = ac5_chronology.resolve(run, planned)
+    failures = list(chronology.failures)
+    compared = set()
+    rank_pairs = set()
+    pages = {}
+    ranks_by_receipt = {}
+    settled = {}
+    display_floor = {}
+    for index, row in enumerate(run.observations):
+        prefix = f"{run.run_id}/{row.fixture_key}"
+        fixture = planned.get(row.fixture_key)
+        if fixture is None:
+            failures.append(f"{prefix}: unknown fixture for queue ranking")
+            continue
+        if row.priority != fixture.priority:
+            failures.append(f"{prefix}: expected {fixture.priority} input lane, observed {row.priority!r}")
+        order, ranks = row.observed_queue, row.observed_ranks
+        has_landing = (isinstance(order, (list, tuple)) and isinstance(ranks, (list, tuple))
+                       and len(order) == len(ranks) and order.count(row.intake_id) == 1)
+        if has_landing:
+            pages[row.intake_id] = order
+            ranks_by_receipt[row.intake_id] = ranks
+        else:
+            failures.append(f"{prefix}: missing or invalid first actionable queue page or ranks")
+        required = 2 if fixture.group == "model_refusal" else 1
+
+        def obligation(report_id, report_fixture, phase, displayed):
+            bound = chronology.by_receipt.get(report_id, {}).get((index, phase))
+            if bound is None:
+                failures.append(f"{prefix}: unknown order, unavailable source chronology")
+                bound = ac5_chronology.Bounds(0, 2, False, True)
+            levels = range(bound.minimum, bound.maximum + 1)
+            owed = {level: _owed_rank(report_fixture, ac5_chronology.CONDITIONS[level]) for level in levels}
+            ranks = frozenset(owed.values())
+            if len(ranks) > 1:
+                context = f" for waiting {report_id}" if report_id != row.intake_id else ""
+                reason = ("unavailable committed evidence" if bound.missing_read else
+                          "source commit overlapped the public page observation")
+                failures.append(f"{prefix}: unknown order{context}, {reason}")
+            # Displayed ranks can disprove a history, never establish its source.
+            # Keep the weakest still-possible level for the whole displayed sequence.
+            if type(displayed) is int and displayed in ranks:
+                floor = display_floor.get(report_id, 0)
+                consistent = [level for level, rank in owed.items() if level >= floor and rank == displayed]
+                if consistent:
+                    display_floor[report_id] = min(consistent)
+                else:
+                    failures.append(f"{prefix}: effective ranks for {report_id} cannot occur in observed order")
+            return bound, ranks
+
+        def grade_sample(page, phase, *, poll=None, completed=False, earned_rank=None):
+            if (not isinstance(page, (tuple, list))
+                    or not all(isinstance(entry, (tuple, list)) and len(entry) == 2 for entry in page)):
+                failures.append(f"{prefix}: unknown order, missing or invalid public queue page")
+                return False
+            if len(page) > 200:
+                failures.append(f"{prefix}: public queue page exceeds 200 rows")
+                return False
+            if not all(isinstance(entry[0], str) for entry in page):
+                failures.append(f"{prefix}: invalid receipt on the public queue page")
+                return False
+            observed = {}
+            for report_id, displayed in page:
+                if report_id in settled:
+                    _, observed[report_id] = obligation(report_id, settled[report_id], phase, displayed)
+            own_ranks = [rank for report_id, rank in page if report_id == row.intake_id]
+            verified_rank = None
+            if poll is not None and (own_ranks or poll.current is not None):
+                current = poll.current
+                if (not own_ranks or not isinstance(current, (tuple, list)) or len(current) != 4
+                        or tuple(current[:2]) != (row.intake_id, row.intake_card_id)
+                        or not isinstance(current[2], str) or not current[2] or current[3] is not False):
+                    failures.append(f"{prefix}: unknown order, earlier poll lacks a matching nonactionable receipt")
+            if own_ranks or completed:
+                displayed = own_ranks[0] if len(own_ranks) == 1 else None
+                bound, ranks_owed = obligation(row.intake_id, fixture, phase, displayed)
+                if completed and bound.maximum == 0:
+                    failures.append(f"{prefix}: missing committed condition on the post-pass page")
+                if own_ranks:
+                    observed[row.intake_id] = ranks_owed
+                    # A genuinely higher, persistent source can already establish a
+                    # promotion. A different event of the same kind does not date
+                    # the assigned event to this earlier GET.
+                    if (type(displayed) is int and ranks_owed == {displayed}
+                            and (bound.assigned_proven or bound.minimum > required)):
+                        verified_rank = displayed
+            failures.extend(_grade_page(page, prefix, observed, compared, rank_pairs))
+            if completed:
+                disposition = _disposition(row, visible=bool(own_ranks))
+                if disposition == "overlap":
+                    failures.append(f"{prefix}: unknown order, card revision overlapped the post-pass page")
+                elif not own_ranks and not (disposition == "terminal" and earned_rank is not None
+                                            and ranks_owed == {earned_rank}):
+                    failures.append(f"{prefix}: unknown order, missing post-pass receipt without a verified "
+                                    "effective landing and a stable terminal disposition")
+                elif own_ranks and disposition == "terminal":
+                    failures.append(f"{prefix}: terminal receipt appeared on the post-pass queue page")
+            return verified_rank
+
+        for poll_index, sample in enumerate(row.polling_pages or ()):
+            grade_sample(sample.page, poll_index, poll=sample)
+        effective_at_landing = None
+        if has_landing:
+            effective_at_landing = grade_sample(tuple(zip(order, ranks)), "landing")
+        if row.after_pass is not None:
+            grade_sample(row.after_pass, "after", completed=True, earned_rank=effective_at_landing)
+        elif fixture.rank_before_floor != fixture.effective_rank:
+            failures.append(f"{prefix}: unknown order, missing post-pass evidence for effective rank {fixture.effective_rank}")
+        settled[row.intake_id] = fixture
+
+    # The separate priority comparisons in existing transcripts quote the
+    # priority report's first landing. Bind each quote to the same page.
+    for pair in run.priority or ():
+        order = pages.get(pair.priority_id)
+        if (pair.kind not in {"tripwire", "lep"} or reports.get(pair.priority_id) != pair.kind
+                or reports.get(pair.ordinary_id) != "ordinary" or order is None
+                or not isinstance(pair.observed_queue, (list, tuple))
+                or tuple(order) != tuple(pair.observed_queue) or order.count(pair.ordinary_id) != 1
+                or ranks_by_receipt[pair.priority_id][order.index(pair.ordinary_id)] != 3):
+            failures.append(f"{run.run_id}: invalid {pair.kind} priority comparison for {pair.priority_id}")
+    missing_pairs = sorted({(1, 2), (1, 3), (2, 3)} - rank_pairs)
+    if missing_pairs:
+        failures.append(f"{run.run_id}: unknown order, no joint queue observation for rank pairs {missing_pairs}")
+    for report_id, fixture in settled.items():
+        if fixture.effective_rank < 3 and report_id not in compared:
+            failures.append(f"{run.run_id}: unknown order, missing priority comparison for {report_id}")
+    return failures
+
+
 def check_campaign(runs):
     """Return separate per-condition statistics and every transcript failure."""
     planned = {fixture.key: fixture for fixture in fixtures()}
@@ -332,7 +521,10 @@ def main(argv=None):
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--fixtures", action="store_true", help="print the fictional report roster")
     action.add_argument("--observations", type=Path, help="check a captured JSON transcript")
-    parser.add_argument("--source-chronology", nargs="?", const="*", metavar="FIXTURE",
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--measurement-only", action="store_true", help="only check receipt and provider measurements")
+    mode.add_argument("--require-queue-order", action="store_true", help="require ordering evidence on all public GETs")
+    mode.add_argument("--source-chronology", nargs="?", const="*", metavar="FIXTURE",
                         help="check source timelines and optionally show one fixture’s bounds on every GET")
     args = parser.parse_args(argv)
     if args.fixtures:
@@ -347,6 +539,7 @@ def main(argv=None):
         runs = transcript(args.observations)
         statistics, failures = check_campaign(runs)
         details = {}
+        queue_order = "unevaluated"
         if args.source_chronology:
             planned = {f.key: f for f in fixtures()}
             if args.source_chronology != "*" and args.source_chronology not in planned:
@@ -357,10 +550,23 @@ def main(argv=None):
                 summaries.append(chronology.summary(run, args.source_chronology))
                 failures.extend(chronology.failures)
             details["source_chronology"] = summaries
+        elif not args.measurement_only and (args.require_queue_order or any(run.priority is not None for run in runs)):
+            ordering = []
+            for run in runs:
+                if run.priority is None:
+                    ordering.append(f"{run.run_id}: unknown order, no recorded public pages")
+                else:
+                    reports = {row.intake_id: row.priority for row in run.observations}
+                    ordering.extend(check_priority(run, reports))
+            if ordering:
+                queue_order = "unknown" if all("unknown order" in msg for msg in ordering) else "failed"
+            else:
+                queue_order = "observed pages passed" if not failures else "incomplete campaign"
+            failures.extend(ordering)
     except (OSError, ValueError, TypeError, KeyError) as error:
         parser.exit(2, f"Invalid AC-5 transcript: {error}\n")
     print(json.dumps({**details, "ruling": RULE, "statistics": statistics, "failures": failures,
-                      "queue_order": "unevaluated", "approved_host_performance": "unevaluated"},
+                      "queue_order": queue_order, "approved_host_performance": "unevaluated"},
                      indent=2))
     return int(bool(failures))
 

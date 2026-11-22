@@ -48,3 +48,6 @@ class CollectorDatabase(unittest.TestCase):
             self.assertIn((index, "landing"), pages)
             if row.after_pass is not None:
                 self.assertTrue(pages[index, "after"].assigned_proven)
+        reports = {row.intake_id: row.priority for row in run.observations}
+        problems = qualifier.check_priority(run, reports)
+        self.assertTrue(all("source commit overlapped" in reason for reason in problems), problems)
