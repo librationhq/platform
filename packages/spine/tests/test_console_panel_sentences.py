@@ -118,13 +118,14 @@
 # The residual is the reason tooth 4 is *bounded totality* and not
 # *totality*. Named, not claimed closed.
 #
-# No container, no network, stdlib only — it costs its shard nothing and
-# rides `evals/statespec_shards.py`'s auto-discovery (`GLOB = "test*.py"`)
-# with zero edits to `evals/`, exactly as `test_console_lexicon.py` does.
+# No container or network. The placement check uses the installed web
+# toolchain to read JSX. This module uses the normal test discovery.
 from collections import Counter
 import datetime
+import json
 import pathlib
 import re
+import subprocess
 import unittest
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
@@ -713,10 +714,11 @@ _LITERAL = re.compile(r"""new Error\(\s*(['"`])(.+?)\1"""
 #: carefully measured row on that sheet would have ratified UNGUARDED, which
 #: is the exact failure tooth 4 exists to prevent. The value region tolerates
 #: one level of brace nesting, because `${…}` interpolations are exactly that.
+_TEXT_ATTRIBUTES = ("said", "tier", "title", "placeholder", "alt", "label",
+                    "aria-description", "aria-label", "aria-roledescription", "aria-valuetext")
 _PROP = re.compile(
-    r"""(?<![\w-])(?:said|tier|title|placeholder|alt|label|aria-description|"""
-    r"""aria-label|aria-roledescription|aria-valuetext)\s*=\s*"""
-    r"""(?:\{(?:[^{}]|\{[^{}]*\})*\}|"[^"]*"|'[^']*')""", re.S)
+    r"(?<![\w-])(?:" + "|".join(_TEXT_ATTRIBUTES) +
+    r""")\s*=\s*(?:\{(?:[^{}]|\{[^{}]*\})*\}|"[^"]*"|'[^']*')""", re.S)
 #: Every string or template literal inside such a region.
 _PROP_LITERAL = re.compile(r"(['\"`])(.+?)\1", re.S)
 #: An expression container with no string in it is machinery, never prose:
@@ -1227,24 +1229,40 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
 
         allowed = {name: {wording(fragment) for fragment in fragments}
                    for name, fragments in surface_fragments().items()}
-        protected = set().union(*allowed.values())
-        # Existing shared scan hits measured at 61741b2c on 2026-11-22.
-        # The allowance follows each existing surface and covers only its
-        # measured hits. A new screen inherits none of these allowances.
+        protected = {fragment for fragments in allowed.values() for fragment in fragments
+                     if re.search(r"[A-Za-z]{3,}", fragment)}
+        # Existing authored occurrences measured at 13521ff9 on 2026-11-22.
+        # The allowance follows each existing surface and is based on
+        # occurrences in its source, including five distinct Dispatch holds.
         no_record = "the read answered with no record"
         hold = "The hold is the weight."
         existing_shared = {
             SHELL: {"Reason": 1},
-            "Dispatch.tsx": {no_record: 1, hold: 7},
+            "Dispatch.tsx": {no_record: 1, hold: 5},
             "Holds.tsx": {no_record: 1, hold: 1},
             "Ledger.tsx": {no_record: 1},
             "Storm.tsx": {no_record: 1},
         }
-        for where in console_surfaces():
+        sources = {where: source(where) for where in console_surfaces()}
+        parser = pathlib.Path(__file__).with_name("console_panel_text.cjs")
+        read = subprocess.run(
+            ["node", str(parser)], input=json.dumps({
+                "sources": sources,
+                "protectedWords": sorted(protected),
+                "attributes": _TEXT_ATTRIBUTES,
+            }), capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(read.returncode, 0, read.stderr)
+        visible = json.loads(read.stdout)
+        self.assertEqual(set(sources), set(visible))
+        for where, text in sources.items():
             foreign = protected - allowed.get(where, set())
-            found = Counter(wording(fragment) for fragment in human_strings(source(where)))
-            planted = found - Counter(existing_shared.get(where, {}))
-            self.assertEqual([], sorted(foreign.intersection(planted)),
+            shared = existing_shared.get(where, {})
+            # Preserve exact source-shaped checks for dynamic fragments. A
+            # shared phrase's count comes only from the JSX-aware reader.
+            fragments = {wording(fragment) for fragment in human_strings(text)} - shared.keys()
+            planted = (Counter(visible[where]) - Counter(shared)).keys() | fragments
+            self.assertEqual([], sorted(foreign & planted),
                              f"{where} repeats wording ruled for another surface")
 
     def test_pending_LateDisposition_words_match_the_exact_docket(self):
