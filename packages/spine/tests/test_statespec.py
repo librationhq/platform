@@ -61,7 +61,9 @@ class TestExhaustiveModelCheck(unittest.TestCase):
 
     def test_no_dead_law(self):
         dead = sorted(n for n, k in self.result.fired.items() if k == 0)
-        self.assertEqual(dead, [], "a declared action never fired; provide a reachable case or correct the declared transition")
+        self.assertEqual(dead, [],
+                         "a declared action never fired. Provide a reachable case "
+                         "or correct the declared transition")
 
     def test_space_is_nontrivial(self):
         self.assertGreater(self.result.states, 1000)

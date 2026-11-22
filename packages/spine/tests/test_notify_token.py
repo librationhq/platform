@@ -173,8 +173,8 @@ class TypeLock(unittest.TestCase):
         # **THIS ASSERTION REDDENED THE MERGE GATE, AND ON THE GATE'S
         # INTERPRETER THE PROPERTY WENT UNTESTED.** `dataclasses.replace`
         # raises `ValueError` on Python 3.12 and `TypeError` on 3.13+.
-        # CI pins 3.12 (`ai-code-gates.yml`), I develop on 3.14, and I
-        # wrote "Oracle GREEN" from my own interpreter — so the witness
+        # The merge gate then ran on Python 3.12 and the maker used 3.14.
+        # The maker wrote "Oracle GREEN" from the local run, so the witness
         # for the MOST IMPORTANT property in this module errored on a
         # type problem instead of asserting, on the only run that
         # counts. **A LOCAL SUITE IS NOT THE GATE.** The refusal's

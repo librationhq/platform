@@ -3,11 +3,12 @@
 road/attack_status.py, road/decide.py, road/clone-for-agents, and of the two workflow files as text. No network;
 small git repositories and small trees in a temporary folder.     python3 road/test_checks.py"""
 import contextlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
+from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import attack_status, codeowners, decide, scan, suite, tier  # noqa: E402
+import attack_status, codeowners, decide, scan, suite, tier, weekly  # noqa: E402
 
 _loader = importlib.machinery.SourceFileLoader("check_fast", os.path.join(HERE, "check-fast"))
 fast = importlib.util.module_from_spec(importlib.util.spec_from_loader("check_fast", _loader))
@@ -951,7 +952,7 @@ class Fast(Tmp):
 
     def test_check_fast_itself_exits_1_when_a_line_fails_or_a_check_cannot_run(self):
         tree = self.made_tree()
-        every = ["tier", "scan", "road/test_road.py", "road/test_checks.py", "card", "pins", "pii-lint", "entry files",
+        every = ["tier", "scan", "expected failures", "road/test_road.py", "road/test_checks.py", "card", "pins", "pii-lint", "entry files",
                  "size caps", "code owners", "tests"]
         code, checks, last = self.run_fast(tree)
         self.assertEqual((code, list(checks)), (0, every))        # every line is run, the scan among them
@@ -974,6 +975,103 @@ class Fast(Tmp):
         self.assertEqual((code, [c for c, v in checks.items() if v == "FAIL"]), (1, ["tests"]))
         git(tree, "checkout", "-q", "--", f"{suite.TESTS}/test_plain.py")
         self.assertEqual(self.run_fast(tree)[0], 0)                # and the tree as it was passes again
+
+    def test_check_fast_names_only_affected_marks_including_one_removed_with_its_path(self):
+        tree = self.made_tree()
+        changed = f"{suite.TESTS}/test_marks.py"
+        removed = f"{suite.TESTS}/test_removed.py"
+        marked_test = '''\
+import unittest
+
+class Sample(unittest.TestCase):
+    @unittest.expectedFailure
+    def test_changed(self):
+        """EXPECTED_FAILURE: The sample writer produces a receipt.
+        EXPECTED_FAILURE_PATH: packages/spine/writer.py
+        """
+        self.fail('fictional receipt pending')
+
+    @unittest.expectedFailure
+    def test_unrelated(self):
+        """EXPECTED_FAILURE: The sample reader produces a receipt.
+        EXPECTED_FAILURE_PATH: packages/spine/reader.py
+        """
+        self.fail('fictional receipt pending')
+'''
+        commit(tree, "marks", **{
+            changed: marked_test,
+            removed: marked_test.split("\n    @unittest.expectedFailure\n    def test_unrelated", 1)[0]
+            .replace("test_changed", "test_removed").replace("writer.py", "old_writer.py"),
+            "packages/spine/old_writer.py": "pass\n",
+        })
+        git(tree, "update-ref", "refs/remotes/origin/main", "HEAD")
+        put(tree, "packages/spine/writer.py", "pass\n")
+        put(tree, "packages/spine/writer.py.bak", "pass\n")
+        os.remove(os.path.join(tree, removed))
+        os.remove(os.path.join(tree, "packages/spine/old_writer.py"))
+
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(fast.main(["--tree", tree]), 0)
+        output = out.getvalue()
+        self.assertIn("expected failures:", output)
+        self.assertIn("test_marks.Sample.test_changed", output)
+        self.assertIn("test_removed.Sample.test_removed", output)
+        self.assertIn("The sample writer produces a receipt.", output)
+        self.assertNotIn("test_unrelated", output)
+
+    def test_check_fast_reports_current_trigger_matches_when_history_omits_test_blobs(self):
+        tree = self.made_tree()
+        path = f"{suite.TESTS}/test_plain.py"
+        removed = f"{suite.TESTS}/test_old.py"
+        base = commit(tree, "base", **{removed: textwrap.dedent('''
+            import unittest
+            class Previous(unittest.TestCase):
+                @unittest.expectedFailure
+                def test_receipt(self):
+                    """EXPECTED_FAILURE: The original fictional writer produces a receipt.
+                    EXPECTED_FAILURE_PATH: packages/spine/writer.py
+                    """
+                    self.fail("fictional receipt missing")
+        ''')})
+        candidate = commit(tree, "candidate", **{
+            "packages/spine/writer.py": "pass\n",
+            removed: "import unittest\nclass Corrected(unittest.TestCase):\n    def test_receipt(self): pass\n",
+            path: textwrap.dedent('''
+                import unittest
+                class Sample(unittest.TestCase):
+                    @unittest.expectedFailure
+                    def testCurrent(self):
+                        """EXPECTED_FAILURE: The fictional writer produces a receipt.
+                        EXPECTED_FAILURE_PATH: packages/spine/writer.py
+                        """
+                        self.fail("fictional receipt missing")
+            '''),
+        })
+        git(tree, "config", "uploadpack.allowFilter", "true")
+        history = os.path.join(self.dir, "history")
+        git(self.dir, "clone", "-q", "--no-checkout", "--filter=blob:none", "file://" + tree, history)
+        git(history, "remote", "set-url", "origin", "file://" + os.path.join(self.dir, "absent"))
+        self.assertEqual(git(history, "rev-parse", "HEAD"), candidate)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(fast.main(["--tree", tree, "--history", history, "--base", base]), 0)
+        output = out.getvalue()
+        self.assertIn("test_plain.Sample.testCurrent: The fictional writer produces a receipt.", output)
+        self.assertIn(f"base test source unavailable: {path}", output)
+        self.assertIn(f"base test source unavailable: {removed}", output)
+        self.assertNotIn("test_old.Previous.test_receipt", output)
+
+        base_tests = os.path.join(self.dir, "base-tests")
+        git(self.dir, "clone", "-q", "--no-checkout", "--filter=blob:none", "file://" + tree, base_tests)
+        git(base_tests, "sparse-checkout", "set", "--no-cone", f"/{suite.TESTS}/test*.py")
+        git(base_tests, "checkout", "-q", base)
+        git(base_tests, "remote", "set-url", "origin", "file://" + os.path.join(self.dir, "absent"))
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(fast.main([
+                "--tree", tree, "--history", history, "--base", base, "--base-tests", base_tests,
+            ]), 0)
+        output = out.getvalue()
+        self.assertIn("test_old.Previous.test_receipt: The original fictional writer produces a receipt.", output)
+        self.assertNotIn("base test source unavailable:", output)
 
     def test_the_tests_line_fails_on_a_red_module_and_on_a_module_that_runs_no_test(self):
         tree = os.path.join(self.dir, "tree")
@@ -1116,7 +1214,7 @@ class Workflows(Tmp):
             self.assertEqual(len(used), text.count("uses:") - text.count("statuses:"), name)  # none was passed over
 
     def test_no_expression_is_written_into_a_script_and_the_workflows_own_token_is_none(self):
-        for name, scripts in (("road.yml", 5), ("checks.yml", 13)):
+        for name, scripts in (("road.yml", 5), ("checks.yml", 14)):
             text = workflow(name)
             runs = [run_of(step) for step in steps(text)]
             self.assertEqual(sum(1 for r in runs if r), scripts, name)
@@ -1128,10 +1226,12 @@ class Workflows(Tmp):
 
     def test_where_the_changes_code_runs_no_checkout_keeps_its_credentials(self):
         checkouts = [step for step in steps(workflow("checks.yml")) if any("uses: actions/checkout@" in line for line in step)]
-        self.assertEqual(len(checkouts), 6)
+        self.assertEqual(len(checkouts), 7)
         for step in checkouts:
             self.assertEqual([line.strip() for line in step].count("persist-credentials: false"), 1, step[0])
-            self.assertFalse([line for line in step if re.match(r" +(ref|repository|token):", line)], step[0])
+            refs = [line.strip() for line in step if re.match(r" +(ref|repository|token):", line)]
+            self.assertEqual(refs, ["ref: ${{ steps.fast_base.outputs.sha }}"]
+                             if step[0] == "      - name: The base's test source" else [], step[0])
         self.assertNotIn("github.token", workflow("checks.yml")); self.assertNotIn("GH_TOKEN", workflow("checks.yml"))
 
     def test_the_triggers_are_what_the_road_says_and_no_others(self):
@@ -1179,10 +1279,31 @@ class Workflows(Tmp):
         blocks = [block(step, "sparse-checkout") for step in steps(workflow("checks.yml"))]
         whole = [b for b in blocks if b and b[0] == "/*"]
         self.assertEqual(whole, [listed] * 3)
-        self.assertEqual(sum(1 for b in blocks if b), 4)  # the fourth is the tier job's, held by the test above
+        self.assertEqual(sum(1 for b in blocks if b), 5)  # includes the tier and fast jobs' narrow checkouts
         for step in steps(workflow("checks.yml")):
             if block(step, "sparse-checkout"):
                 self.assertIn("sparse-checkout-cone-mode: false", [line.strip() for line in step], step[0])
+
+    def test_the_fast_job_checks_out_only_eligible_test_sources_at_its_exact_base(self):
+        named = {step[0].split("name:", 1)[-1].strip(): step for step in steps(workflow("checks.yml"))}
+        resolver = named["Resolve the base of the fast checks"]
+        snapshot = named["The base's test source"]
+        check = named["The fast checks"]
+        order = list(named)
+        self.assertLess(order.index("Its history, names only"), order.index("Resolve the base of the fast checks"))
+        self.assertLess(order.index("Resolve the base of the fast checks"), order.index("The base's test source"))
+        self.assertLess(order.index("The base's test source"), order.index("Install toolchain"))
+        self.assertIn('git -C history merge-base "$BASE" HEAD >> "$GITHUB_OUTPUT"', run_of(resolver))
+        self.assertIn("          BASE_SHA: ${{ steps.fast_base.outputs.sha }}", check)
+        self.assertIn('--base "$BASE_SHA" --base-tests base-tests', run_of(check))
+        patterns = block(snapshot, "sparse-checkout")
+        self.assertEqual(patterns, ["/packages/spine/tests/test*.py", "!/packages/spine/tests/test*.py/"]
+                         + WALLS_OUT + ["!*[Dd][Oo][Ss][Ss][Ii][Ee][Rr]*"])
+        allowed = ["packages/spine/tests/testReceipt.py", "packages/spine/tests/test_receipt.py"]
+        omitted = ["packages/spine/tests/test_dossier.py", "packages/spine/tests/test_DOSSIER.py",
+                   "packages/spine/tests/test_nested.py/other.py", "packages/spine/tests/helper.py",
+                   "packages/spine/tests/.env.example", "packages/elsewhere/tests/test_one.py", "sheets/note.md"]
+        self.assertEqual(kept_by_git(os.path.join(self.dir, "base-sparse"), patterns, allowed + omitted), set(allowed))
 
     def test_the_list_leaves_out_exactly_the_walled_names(self):
         """Git's own sparse code, twenty names in exact letter case: out of the work tree exactly when
@@ -1233,7 +1354,7 @@ class Workflows(Tmp):
         self.assertEqual(sorted(absent), sorted(walled))           # their contents were not downloaded by this clone
         self.assertNotEqual(subprocess.run(["git", "-C", made, "config", "--get", "remote.origin.pushurl"],
                                            capture_output=True, env=own_env()).returncode, 0)  # pushing is left as it is
-        for line in ("  python3.12 -m venv .venv", "  .venv/bin/pip install -r road/requirements.txt", "  (cd web && npm ci)",
+        for line in ("  python3.14 -m venv .venv", "  .venv/bin/pip install -r road/requirements.txt", "  (cd web && npm ci)",
                      '  PATH="$PWD/.venv/bin:$PATH" road/check-fast'):
             self.assertIn(line, done.stdout.split("\n"))
         put(made, ".venv/x", "the toolchain\n")
@@ -1304,7 +1425,48 @@ class Workflows(Tmp):
 
 
 class Weekly(unittest.TestCase):
-    """road/weekly.py is the kit's reviewed file, byte for byte; here only that it still passes its own self-test."""
+    """The page counts deferred tests from merged source and still replays saved input offline."""
+
+    def test_week_end_counts_reuse_blobs_and_never_read_founder_paths_or_symlinks(self):
+        marked_oid, plain_oid = "a" * 40, "b" * 40
+        hidden_oid, link_oid = "c" * 40, "d" * 40
+        marked_source = textwrap.dedent('''
+            import unittest
+            class Sample(unittest.IsolatedAsyncioTestCase):
+                @unittest.expectedFailure
+                async def testDeferred(self):
+                    """EXPECTED_FAILURE: The fictional writer produces a receipt.
+                    EXPECTED_FAILURE_PATH: packages/spine/writer.py
+                    """
+                    self.fail("fictional receipt missing")
+        ''')
+        files = [
+            {"name": "test_marked.py", "mode": 33188, "oid": marked_oid},
+            {"name": "test_plain.py", "mode": 33188, "oid": plain_oid},
+            {"name": "test_DOSSIER.py", "mode": 33188, "oid": hidden_oid},
+            {"name": "test_link.py", "mode": 40960, "oid": link_oid},
+        ]
+        first = weekly.T("2026-01-05T00:00:00Z")
+        second = weekly.T("2026-01-12T00:00:00Z")
+        third = weekly.T("2026-01-19T00:00:00Z")
+        first_sha, second_sha, third_sha = "1" * 40, "2" * 40, "3" * 40
+        with (patch.object(weekly, "gh", side_effect=[[{"sha": first_sha}], [{"sha": second_sha}], [{"sha": third_sha}]]) as api,
+              patch.object(weekly, "graphql", side_effect=[
+                  {"repository": {"object": {"entries": files[:1]}}},
+                  {"repository": {"object": {"entries": files}}},
+                  {"repository": {"object": {"entries": files[1:2]}}},
+                  {"repository": {
+                      "b0": {"text": marked_source, "isTruncated": False},
+                      "b1": {"text": "", "isTruncated": False}}},
+              ]) as query):
+            self.assertEqual(weekly.fetch_expected_failure_counts([first, second, third]),
+                             {"2026-01-05": 1, "2026-01-12": 1, "2026-01-19": 0})
+        self.assertIn("until=2026-01-04T23:59:59Z", api.call_args_list[0].args[0][0])
+        blob_query = query.call_args_list[-1].args[0]
+        self.assertEqual(blob_query.count(marked_oid), 1)
+        self.assertEqual(blob_query.count(plain_oid), 1)
+        self.assertNotIn(hidden_oid, blob_query)
+        self.assertNotIn(link_oid, blob_query)
 
     def test_the_weekly_pages_own_self_test_passes_and_makes_no_call(self):
         done = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "weekly.py"), "--self-test"],

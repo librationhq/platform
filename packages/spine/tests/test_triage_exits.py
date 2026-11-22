@@ -133,7 +133,7 @@ class TriageExits(unittest.TestCase):
         payload = staged[0][1]
         self.assertEqual(payload["_actor"], {"type": "human", "ref": SEAT},
                          "the ratification did not seal a NAMED HUMAN — "
-                         "the card needs the accountable person's recorded act (the Card, gate 1)")
+                         "claim.ratified must show that 'a named human owned it'")
         self.assertEqual(payload["entities"], ["space-halvorsen-1"])
         self.assertEqual(payload["urgency"], "urgent")
         self.assertTrue(payload["safety_adjacent"],
