@@ -55,12 +55,12 @@
 #      LIST never reaches a page as "[object Object]"; the live scan checks the type rule at
 #      each site wherever the reader appears.
 #
-# No container, no network, stdlib only — it costs its shard nothing, and it
-# rides `evals/statespec_shards.py`'s auto-discovery (`GLOB = "test*.py"`)
-# with zero edits to `evals/`, exactly as `test_console_design.py` does.
+# No container or network. The fallback check uses the installed TypeScript
+# parser. This module keeps the normal test discovery used by the design checks.
 import ast
 import pathlib
 import re
+import subprocess
 import unittest
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
@@ -898,64 +898,19 @@ class TheMapIsTheOnlyHome(unittest.TestCase):
     SURFACES = sorted(p for p in (REPO / "web" / "src" / "console").rglob("*.tsx")
                       if not p.name.endswith((".test.tsx", ".spec.tsx")))
 
-    # Scan across the source because the fallback can use a value read from
-    # the map earlier, as in the fate row and ledger headline.
-    FALLBACK = re.compile(r"\?\?")
-
-    #: **THE ONE SHAPE A FALLBACK MAY TAKE: a bare read of the wire's own
-    #: field.** `x ?? n.state` renders the machine's word raw, which is what
-    #: `null` MEANS. Anything else on the right of `??` is a call site
-    #: composing — a concatenation, a template, a parenthesised expression, a
-    #: ternary — and every one of those can carry prose that never reaches the
-    #: map, never gets a cite and never reaches his sheet.
-    _BARE_READ = re.compile(
-        r"\s*[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*\s*(?=[)\]},;]|$)")
-
-    # An inline style object can default an optional numeric property. Only
-    # the operator of a complete numeric assignment is outside the word
-    # check. Other operators in the same style or JSX still get checked.
-    _INLINE_STYLE = re.compile(r"(?<![\w-])style\s*=\s*\{\s*\{([^{}]*)\}\s*\}")
-    _NUMERIC_STYLE_DEFAULT = re.compile(
-        r"(?:^|,)\s*[A-Za-z_$][\w$]*\s*:\s*"
-        r"[A-Za-z_$][\w$]*(?:(?:\.|\?\.)[A-Za-z_$][\w$]*)*\s*"
-        r"(\?\?)\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?\s*(?=,|$)")
-
-    def assert_bare_fallbacks(self, where: str, text: str) -> int:
-        """Read the whole file so a newline cannot hide composed prose."""
-        numeric_style_defaults = {
-            style.start(1) + default.start(1)
-            for style in self._INLINE_STYLE.finditer(_code_of(text))
-            for default in self._NUMERIC_STYLE_DEFAULT.finditer(style[1])
-        }
-        seen = 0
-        for fallback in self.FALLBACK.finditer(text):
-            if fallback.start() in numeric_style_defaults:
-                continue
-            seen += 1
-            line = text.count("\n", 0, fallback.start()) + 1
-            self.assertIsNotNone(
-                self._BARE_READ.match(text, fallback.end()),
-                f"{where}:{line} falls back to something other than the wire's "
-                f"own word: {text[fallback.start():fallback.start() + 70].strip()!r}")
-        return seen
-
     def test_no_surface_composes_prose_where_the_map_answers_null(self):
-        seen = 0
-        for path in self.SURFACES:
-            where = path.relative_to(REPO / "web" / "src").as_posix()
-            seen += self.assert_bare_fallbacks(where, path.read_text())
-        self.assertGreater(seen, 0, "the live lexicon fallback scan read no sites")
-
-    def test_the_fallback_scan_preserves_the_rule_at_any_site(self):
-        self.assertEqual(self.assert_bare_fallbacks(
-            "Fictional.tsx", "const first = said ?? receipt.state;\n"
-            "const second = name ?? literal;"), 2)
-        for fallback in ("raw + ' composed'",
-                         "raw\n  + ' composed'",
-                         "(raw)", "raw ? 'one' : 'another'"):
-            with self.subTest(fallback=fallback):
-                with self.assertRaisesRegex(AssertionError, "wire's own word"):
-                    self.assert_bare_fallbacks("Fictional.tsx", f"said ?? {fallback}")
+        """Use TypeScript's symbols to distinguish map values from other defaults."""
+        console = LEXICON_TS.parent
+        sources = sorted(path for path in console.rglob("*")
+                         if path.suffix in (".ts", ".tsx")
+                         and not path.name.endswith((".test.ts", ".test.tsx",
+                                                     ".spec.ts", ".spec.tsx")))
+        parser = pathlib.Path(__file__).with_name("console_word_fallbacks.cjs")
+        result = subprocess.run(
+            ["node", str(parser), str(REPO), *(str(path) for path in sources)],
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_no_surface_renders_a_CHANNEL_without_asking_the_map(self):
         """**A CALL SITE THAT NEVER ASKS HAS NO `??` TO FIND.**
