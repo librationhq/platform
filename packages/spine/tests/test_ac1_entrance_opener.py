@@ -687,7 +687,7 @@ class EntranceOpener(unittest.TestCase):
                     "iter_child_nodes", "keyword", "parse", "walk",
                     "withitem"},
             "os": {"environ"}, "os.environ": {"get", "pop"},
-            "pathlib": {"Path"}, "unittest": {"TestCase"},
+            "pathlib": {"Path"}, "unittest": {"TestCase", "expectedFailure"},
             "timedelta": set(), "psycopg": {"connect", "errors"},
             "psycopg.errors": {"InsufficientPrivilege"},
             "worker": {"beat", "Understanding"},

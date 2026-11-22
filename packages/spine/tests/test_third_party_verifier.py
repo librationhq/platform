@@ -564,7 +564,7 @@ class TheStandaloneVerifier(unittest.TestCase):
         """Door 4624's A1: F-1 is ONE verdict line, never a stack-trace, and
         the README says a defect in the file itself makes it unusable (exit
         2) — but a file nested deep enough was a traceback: under Python
-        3.12 (CI's) any file nested past about 10,000 at the parse, and
+        3.12 any file nested past about 10,000 at the parse, and
         under 3.14 a `literal` nested from about 104,589 in the CANONICAL
         layer's `json.dumps`, a `checkpoint_id` or two `seq`s about 116,200
         in `str()` and the sort, and past the parser's own limit at the

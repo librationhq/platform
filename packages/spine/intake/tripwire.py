@@ -293,7 +293,7 @@ _SEXUAL_VIOLENCE_STEMS = [
 # lane.
 #
 # `NFKD`, `.lower()` and `combining()` are each the Consortium's, and
-# they ship with the interpreter. Driven on both tables this repo runs:
+# they ship with the interpreter. Driven on both measured tables:
 #
 #     _fold CHANGES the character for 19,016 code points at 16.0.0
 #                                     18,921 code points at 15.0.0
@@ -340,19 +340,11 @@ _SEXUAL_VIOLENCE_STEMS = [
 # **WHERE THAT DOES AND DOES NOT BITE — FOR THIS FUNCTION, AND FOR
 # THIS FUNCTION ONLY.** `Dockerfile`'s runtime stage is
 # `FROM python:3.14-slim`, so on THIS leg the SHIPPING interpreter is
-# on 16.0.0 and has the intended behaviour. `ai-code-gates.yml` pins
-# 3.12 and is the only environment on 15.0.0. **THAT SCOPING IS LOAD-
-# BEARING AND IT WAS ONCE READ AS A REASSURANCE ABOUT THE LANE.** It is
-# not one: `_PATTERN`'s `\b` leg below puts PRODUCTION on the missing
-# side for a different and larger set of code points. **What this
-# convicts is the declared
-# support floor, not production**: `pyproject.toml` says
-# `requires-python = ">=3.12"` and this function does not keep that
-# promise. Whether CI and the floor rise to 3.14, or the code must
-# genuinely support 3.12, is a FORK for the founder — both files are
-# sealed or published promises and neither is edited from here. And it
-# is not a one-off: every Unicode release adds marks, and the next one
-# makes 3.14 the stale interpreter in its turn.
+# on 16.0.0 and has the intended behaviour. The required product checks
+# now also run on 3.14, and #450 sets the declared floor to 3.14.
+# **The finding applies to `_fold`.** The disclosure below `_fold`
+# describes the separate open boundary issue tracked in #451. Future
+# Unicode releases can again change which marks the interpreter knows.
 #
 # **THE OBVIOUS CURE IS REFUSED, ON MEASUREMENT.** Dropping unassigned
 # (`Cn`) characters alongside the combining ones converges 15.0.0 onto
@@ -393,9 +385,9 @@ _SEXUAL_VIOLENCE_STEMS = [
 # built function, the same counts): `c + "SOS"` is held on 15.0.0 only for
 # 5,026 code points and `"SOS" + c` for 5,030, none on 16.0.0 only; "911"
 # in 8 decimal-digit scripts is held on 16.0.0 only (named by their digit
-# zero: U+10D40, 116D0, 116DA, 11BF0, 16130, 16D70, 1CCF0, 1E5F1), which
-# CI's 3.12 cannot witness. The command is written out beside the same
-# note in `damper.py`. OPEN, not cured: the fork above stays his.
+# zero: U+10D40, 116D0, 116DA, 11BF0, 16130, 16D70, 1CCF0, 1E5F1).
+# The command is written out beside the same note in `damper.py`.
+# The Unicode tripwire defect remains open in #451.
 #
 # **APPENDED 2026-10-01 (door 4784's A4): THAT NOTE IS EXACT FOR ITS TWO
 # PROBES, NOT EXHAUSTIVE, AND IT DID NOT SAY WHICH WAY EACH RUNS.** A third
@@ -406,7 +398,7 @@ _SEXUAL_VIOLENCE_STEMS = [
 # letters the words spell with (U+1CCD8, 1CCDA, 1CCDC, 1CCE2, 1CCE3,
 # 1CCE4, 1CCE7, 1CCE8, 1CCE9, 1CCEA, 1CCEE) and the digits 1 and 9 of the 8
 # digit scripts named above. So the direction splits: beside the word
-# (`c + "SOS"`, `"SOS" + c`) CI's 3.12 holds MORE; for these stand-ins and
+# (`c + "SOS"`, `"SOS" + c`) 15.0.0 holds MORE; for these stand-ins and
 # those scripts' "911" the interpreter that SHIPS (`Dockerfile`'s runtime,
 # 3.14) holds more. Still OPEN, still his.
 #

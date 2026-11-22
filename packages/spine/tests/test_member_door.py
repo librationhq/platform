@@ -667,6 +667,12 @@ class MemberDoorWords(unittest.TestCase):
         # round 8 (doors 5063 and 5064, B1): the deflection page's words
         said += [door.DEFLECTION_HEADING, *door.DEFLECTION_SAYS,
                  door.CONTEST_RECEIVED, door.CONTEST_QUEUED]
+        # 2026-11-22 (issue #624): with more than one contest, the list's
+        # name, and each entry's label as it opens that entry's first
+        # sentence (`_contest_list`: the label, then HELD or UNHELD)
+        said += [door.CONTEST_LIST,
+                 *(door.CONTEST_ENTRY.format(n=1) + " " + opening
+                   for opening in (appeal.HELD, appeal.UNHELD))]
         self.assertEqual([s for w in said for s in _sentences(w)
                           if len(s.split()) > 20], [],
                          "a sentence the door can print is over 20 words")
