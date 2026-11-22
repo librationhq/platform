@@ -878,7 +878,7 @@ class ProbeEnrollment(Tmp):
                 changed = commit(self.dir, "move or remove probe")
                 self.decide_probe_change(first, changed, 2)
                 approved_path = self.enroll(self.path)
-                self.decide_probe_change(first, approved_path, 0)
+                self.assertIn("founder | YES", self.decide_probe_change(first, approved_path, 0).stdout)
 
     def test_only_exact_enrollment_and_matching_generated_owners_count(self):
         first = self.add_probe()
@@ -902,6 +902,43 @@ class ProbeEnrollment(Tmp):
         put(self.dir, self.path, "another fictional first version\n")
         other = commit(self.dir, "add the same probe name from an older tip")
         self.decide_probe_change(first, other, 2)
+
+    def test_a_stacked_addition_keeps_its_ordinary_route_after_the_first_probe_squashes(self):
+        first = commit(self.dir, "first callback", **{
+            self.path: "def probe(query):\n    query(\"SELECT 'first'\")\n",
+        })
+        second = commit(self.dir, "second callback", **{
+            self.new_name: "def probe(query):\n    query(\"SELECT 'second'\")\n",
+        })
+        git(self.dir, "checkout", "-q", "--detach", self.base)
+        git(self.dir, "merge", "--squash", first)
+        landed = commit(self.dir, "squash first callback into main")
+        self.assertNotEqual(landed, first)
+        result_tree = git(self.dir, "merge-tree", "--write-tree", landed, second)
+        self.assertEqual(git(self.dir, "diff", "--name-only", landed, result_tree), self.new_name)
+        self.assertEqual(git(self.dir, "ls-tree", landed, self.path),
+                         git(self.dir, "ls-tree", result_tree, self.path))
+
+        plan = self.decide_probe_change(landed, second, 0)
+        self.assertIn("founder | no", plan.stdout)
+        self.assertIn("suite | YES", plan.stdout)
+        self.assertIn("attack | YES", plan.stdout)
+
+    def test_stacked_probes_with_the_same_blob_and_different_modes_require_enrollment(self):
+        first = self.add_probe()
+        git(self.dir, "checkout", "-q", "--detach", self.base)
+        path = put(self.dir, self.path, "first fictional probe\n")
+        os.chmod(path, 0o755)
+        second = commit(self.dir, "stack a second probe on the executable first probe", **{
+            self.new_name: "second fictional probe\n",
+        })
+        first_mode, _, first_blob, _ = git(self.dir, "ls-tree", first, self.path).split()
+        second_mode, _, second_blob, _ = git(self.dir, "ls-tree", second, self.path).split()
+        self.assertEqual(first_blob, second_blob)
+        self.assertNotEqual(first_mode, second_mode)
+        self.decide_probe_change(first, second, 2)
+        enrolled = self.enroll(self.path)
+        self.assertIn("founder | YES", self.decide_probe_change(first, enrolled, 0).stdout)
 
     def test_near_match_is_outside_the_standalone_probe_namespace(self):
         put(self.dir, "db/nested/apply_probe_example.py", "a fictional nested helper\n")
