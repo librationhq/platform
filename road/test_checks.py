@@ -1108,6 +1108,67 @@ class Fast(Tmp):
                         with open(full, encoding="utf-8") as fh:
                             self.assertEqual(fh.read() != "reviewed\n", folds, where)
 
+    @unittest.expectedFailure
+    def test_a_path_the_agents_machine_cannot_write_is_refused_and_does_not_empty_the_work_tree(self):
+        """EXPECTED_FAILURE: no owning issue yet: a change that adds a path longer than the agents' machine can write (its PATH_MAX, 1,024 bytes; every segment within 255, so Linux and the workflow check it out) is refused by the fast checks' scan, or weighed as the walls it takes out of a work tree; today such a prose path needs only the fast checks and the scan is clean
+        EXPECTED_FAILURE_PATH: road/check-fast
+        EXPECTED_FAILURE_PATH: road/tier.py
+        Found in the attack on #732, round one: there before it on main, neither touched nor made reachable by it.
+        On the agents' Mac a checkout stops at the first path it cannot write. A fresh clone and road/clone-for-agents
+        then hold nothing that sorts after it (here nothing at all: no entry file, no Card, no walls), and a pull of
+        it fails and leaves the clone at the commit before, for every later change too."""
+        origin = os.path.join(self.dir, "origin")
+        put(origin, "CLAUDE.md", "the entry file\n"); put(origin, "AGENTS.md", "the entry file\n")
+        put(origin, "3_Engineering.md", "the law\n"); put(origin, "README.md", "plain\n")
+        git(origin, "init", "-q", "-b", "main"); git(origin, "add", "-A"); git(origin, "commit", "-qm", "base")
+        base = git(origin, "rev-parse", "HEAD")
+        long = "!notes/" + "/".join(["x" * 200] * 6) + "/a.md"  # 1,217 bytes, a document; it sorts before every wall
+        blob = subprocess.run(["git", "-C", origin, "hash-object", "-w", "--stdin"], input="words\n", capture_output=True,
+                              text=True, check=True, env=own_env()).stdout.strip()
+        index = dict(own_env(), GIT_INDEX_FILE=os.path.join(self.dir, "index"))
+        for args in (["read-tree", base], ["update-index", "--add", "--cacheinfo", f"100644,{blob},{long}"]):
+            subprocess.run(["git", "-C", origin, *args], check=True, env=index)
+        tree = subprocess.run(["git", "-C", origin, "write-tree"], capture_output=True, text=True, check=True, env=index).stdout.strip()
+        git(origin, "update-ref", "refs/heads/main", git(origin, "commit-tree", tree, "-p", base, "-m", "one new document"))
+        found = fast.change(origin, base, history=origin)
+        self.assertEqual(found[1], [("A", long)])  # the change is that one path
+        answer = tier.compute(found[1], tier.load_map())
+        verdict, words = fast.check_scan(origin, found, history=origin)
+        clone = os.path.join(self.dir, "clone")
+        subprocess.run(["git", "clone", "-q", "file://" + origin, clone], capture_output=True, env=own_env())
+        short = len(long.encode()) >= os.pathconf(self.dir, "PC_PATH_MAX")  # 1,024 on the agents' Mac, 4,096 on Linux
+        self.assertEqual(os.path.exists(os.path.join(clone, "CLAUDE.md")), not short)  # what git does here; no cure changes it
+        self.assertTrue(verdict == "FAIL" or answer["needs"]["founder"], f"{answer['line']}; and the scan: {words}")
+
+    @unittest.expectedFailure
+    def test_an_attributes_file_that_makes_git_write_other_bytes_at_a_wall_file_is_weighed_as_that_wall(self):
+        """EXPECTED_FAILURE: no owning issue yet: a `.gitattributes` whose rules reach a wall file (here `working-tree-encoding`: every checkout writes other bytes at the wall's place, and `git status` says nothing) asks the founder, or is refused by the scan; today the root one asks the suite and an attack but not the founder, and one in a prose folder that holds his ratified words needs only the fast checks
+        EXPECTED_FAILURE_PATH: road/tier.py
+        EXPECTED_FAILURE_PATH: road/path_map.toml
+        Found in the attack on #732, round one: there before it on main, neither touched nor made reachable by it."""
+        origin = os.path.join(self.dir, "origin")
+        walls = {"CLAUDE.md": "the entry file\n", "AGENTS.md": "the entry file\n", "design/console/DESIGN.md": "his words\n"}
+        for name, text in walls.items():
+            put(origin, name, text)
+        git(origin, "init", "-q", "-b", "main"); git(origin, "add", "-A"); git(origin, "commit", "-qm", "base")
+        base = git(origin, "rev-parse", "HEAD")
+        cases = ((".gitattributes", "CLAUDE.md working-tree-encoding=UTF-32\nAGENTS.md working-tree-encoding=UTF-32\n", "CLAUDE.md"),
+                 ("design/console/.gitattributes", "DESIGN.md working-tree-encoding=UTF-32\n", "design/console/DESIGN.md"))
+        for k, (attributes, text, wall) in enumerate(cases):
+            with self.subTest(path=attributes):
+                git(origin, "reset", "-q", "--hard", base)
+                put(origin, attributes, text); git(origin, "add", "--", attributes); git(origin, "commit", "-qm", "one attributes file")
+                found = fast.change(origin, base, history=origin)
+                self.assertEqual(found[1], [("A", attributes)])  # the change is that one file; no wall path is in it
+                clone = os.path.join(self.dir, f"clone{k}")
+                git(self.dir, "clone", "-q", "file://" + origin, clone)
+                with open(os.path.join(clone, wall), "rb") as fh:
+                    self.assertNotEqual(fh.read(), walls[wall].encode())  # what git does at checkout; no cure changes it
+                self.assertEqual(git(clone, "status", "--porcelain"), "")  # and it says nothing
+                answer = tier.compute(found[1], tier.load_map())
+                verdict, words = fast.check_scan(origin, found, history=origin)
+                self.assertTrue(answer["needs"]["founder"] or verdict == "FAIL", f"{answer['line']}; and the scan: {words}")
+
     def test_a_folder_name_does_not_switch_the_key_shape_scan_off(self):
         """Only a path the MAP classes WALL-FOUNDER is left unopened. A folder that merely carries one of his
         folders' names is nobody's wall (not the map's, the code-owner file's or the sparse list's): it is checked
