@@ -18,8 +18,10 @@
 //   default cache for this platform. It is started in one process (--single-process: the only form a sandboxed agent
 //   session can start), in a fresh profile under the temp folder, and driven over a pipe (--remote-debugging-pipe:
 //   no port is opened, and the engine ends when this tool ends, even when the tool is killed). It is ended, and its
-//   profile removed, on success, failure, an interruption (a second one waits for the first cleanup), and when the
-//   reader of the output goes away. Its pid is printed on stderr ("engine started (pid N)").
+//   profile removed, on success, failure, an interruption (SIGINT, SIGTERM or SIGHUP; a second one waits for the
+//   first cleanup), and when the reader of the output goes away. Its pid is printed on stderr ("engine started (pid
+//   N)"). A SIGKILL of this tool ends the engine but leaves its profile folder (libration-browser-check-*) in the temp
+//   folder: nothing can run to remove it, so remove it yourself.
 //
 // THE NETWORK FENCE. Every request the engine makes, for the page, its frames and any window it opens, is
 //   intercepted: one to a host other than 127.0.0.1 or localhost, or for a file outside the roots, is failed. What
@@ -27,17 +29,33 @@
 //   tool runs on 127.0.0.1, which refuses everything; only 127.0.0.1 and localhost bypass it. Each refused request
 //   or connection FAILS the run (non-local-request) and is listed, because the page was judged without it. A new
 //   window the page opens is closed at once, listed, and FAILS the run (new-window): it is not checked.
+//   WebRTC: the engine is started with --force-webrtc-ip-handling-policy=disable_non_proxied_udp, so STUN and TURN
+//   send no UDP. Each ICE server, and each remote candidate, that a page gives an RTCPeerConnection on a host other
+//   than 127.0.0.1 or localhost is listed and FAILS the run (non-local-request), as told by a wrapper of
+//   RTCPeerConnection put in place before the page's scripts run (a page that gets around the wrapper is not listed;
+//   the flag still holds). WebTransport: the engine sends none while its proxy is set; each one to a host that is not
+//   local is seen in the Network domain (the page's and its workers'), listed, and FAILS the run.
 //
-// WAITING. After the load event the tool waits until no request has been in flight for 500 ms (counted through the
-//   engine's Network domain) and the DOM has been quiet for 200 ms, at most 10 s in all. A page with a request
-//   still in flight then FAILS the run (still-loading), naming what was in flight. A page whose DOM keeps changing
-//   is checked as it stood after 4 s, with a note. A change a timer makes later than the wait is not seen.
+// WAITING. After the load event the tool waits until: no request is in flight (the page's, and each dedicated
+//   worker's: a worker is attached as it starts, before its script runs); each live connection (an open WebSocket,
+//   an event stream, a response streamed as text/event-stream, application/x-ndjson or multipart/x-mixed-replace)
+//   has delivered its first message; for 500 ms no request has started or ended and no live connection has
+//   delivered anything; and then the DOM has been quiet for 200 ms. At most 10 s in all. A request still in flight
+//   then, or requests that kept starting, FAIL the run (still-loading), naming what was in flight; any other
+//   response that keeps streaming counts as a request in flight. Live connections alone do not fail it: the page is
+//   checked as it stands at 10 s, with a note. The live connections open when the page is checked are listed in a
+//   note. A page whose DOM keeps changing is checked as it stood after 4 s, with a note. A change a timer makes, or
+//   a message a live connection delivers, after the wait is not seen; a service worker's own requests are fenced
+//   but not waited for.
 //
 // COMMANDS (each per target, and per width unless said):
 //   shots    a full-page PNG into --out (required). A width under 500 is emulated as a phone (mobile viewport, touch).
 //   axe      axe-core with the WCAG 2.0, 2.1 and 2.2 A and AA tags, in the top document and in every frame (each in
-//            an isolated world). Violations AND incomplete results fail. A frame it cannot enter fails the run as
-//            frames-not-checked. Its rule target-size is off: the `targets` command owns 2.5.8 and states its exceptions.
+//            an isolated world). Violations AND incomplete results fail, except that each element whose contrast axe
+//            could not judge is brought into view inside its scroller (a cell of a scrolled table) and judged again
+//            alone: then it passes, fails as a violation, or stays incomplete and fails. A frame it cannot enter, or
+//            whose timers do not fire within 3 s (a sandbox without allow-scripts), fails the run as
+//            frames-not-checked at once. Its rule target-size is off: the `targets` command owns 2.5.8.
 //   keys     Tab from the top until focus comes back to the first stop (or leaves the page twice), at most 200 stops.
 //            Per stop: the element, its role and name from the engine's Accessibility domain, its box, whether a
 //            focus indicator is visible (below), whether it is hidden behind other elements, whether it is outside
@@ -46,11 +64,19 @@
 //            outside the viewport (focus-offscreen), focus that does not move on or cycles without the first stop
 //            (keyboard-trap), more than 200 stops (tab-limit), an element a pointer can click that Tab never reached
 //            (pointer-only), and frames on the page (frames-not-checked: their contents are not walked).
-//            An element counts as reached only when it is a stop, holds a stop, or sits inside a stop that operates
-//            it (a native control, or an element with an interactive role and a key handler), never because it
-//            sits inside a focusable scroller. Inert elements (behind a modal dialog, or [inert]) are left out and
-//            counted in a note; one that a pointer cannot reach either (hit-tested at nine points of each box it
-//            draws) is left out and listed in a note.
+//            Clickable: a native control; an element with onclick, an interactive role or a click listener; one
+//            with cursor: pointer whose parent has none (not inside a native control, whose cursor it inherits); a
+//            label whose control is not drawn (display: none, visibility: hidden, or 2 px or less).
+//            A clickable counts as reached only when it is a stop; holds a stop (a click on the stop bubbles to
+//            it); is the one clickable inside a stop and covers 90% of it (its activation target); is a label whose
+//            control is a stop; or is a radio button whose group has a stop. Never because a stop is its ancestor
+//            (a link, a button, a focusable card or scroller around it). In a composite widget (toolbar, listbox,
+//            menu, menubar, tablist, grid, tree, treegrid, radiogroup) that holds a stop, the arrow keys are tried
+//            from that stop: Right until focus (or aria-activedescendant) reaches nothing new, then Down, then Left
+//            along that row, and so on (at most 20 widgets and 400 presses per walk); what they reach counts as
+//            reached, and the items they do not reach fail. Inert elements (behind a modal dialog, or [inert]) are
+//            left out and counted in a note; one that a pointer cannot reach either (hit-tested at nine points of
+//            each box it draws) is left out and listed in a note.
 //   reflow   once per target, at 320 CSS pixels as a desktop window (what 400% zoom of 1280 gives, WCAG 1.4.10):
 //            horizontal overflow of the document (horizontal-overflow), and a region that must be scrolled
 //            sideways to read its text (sideways-scroll). A region whose content beyond its edge is only tables,
@@ -58,8 +84,10 @@
 //   targets  pointer targets under 24 by 24 CSS pixels that no implemented exception of WCAG 2.2 SC 2.5.8 excuses
 //            (target-size). Implemented: Spacing (a 24 px circle on the target's centre meets no other target and
 //            no other undersized target's circle), Inline (an inline target next to visible text that is not a
-//            target, on the same line, and no taller than that line; visually hidden text never counts), User agent
-//            control (an <input> whose size equals an unstyled <input> of its type).
+//            target, on the same line: overlapping it vertically by half and within one em of it sideways, and no
+//            taller than that line; text that is clipped, transparent, under 1 px, or outside the box of the
+//            target's block, as text moved off-screen is, does not count; text coloured like its background does),
+//            User agent control (an <input> whose size equals an unstyled <input> of its type).
 //            NOT implemented, so never used to excuse: Equivalent, Essential. A target a pointer cannot reach (every
 //            one of nine points per box hits something else) is left out and listed in a note. Frames fail as
 //            frames-not-checked.
@@ -77,9 +105,13 @@
 // that changes nothing against before-focus is focus-not-visible. The stop is focus-indicator-unmeasured when the
 // place changes on its own with nothing focused (the two before-focus captures differ, or the page's script changes
 // an element there meanwhile), when focus changes pixels that blur does not take away, or when blur() does not move
-// focus. Endless CSS and Web animations are paused at their first frame during the walk (the indicator is not such
-// an animation), and smooth scrolling and text carets are turned off; animation by script, video and animated
-// images cannot be paused. The computed outline is reported beside it, as information only.
+// focus. Each capture is made when the finite CSS and Web animations and transitions that focus (or blur) started
+// have ended, waiting at most 3 s (older ones at most 1 s): a ring that fades out is judged gone, one that fades in
+// is judged there; one that appears, or keeps changing, later than 3 s after focus is judged as it stands at 3 s.
+// Endless CSS and Web animations are paused at their first frame during the walk (the indicator is not such an
+// animation), and smooth scrolling and text carets are turned off; animation by script, video and animated images
+// cannot be paused. A control drawn 2 px or less (visually hidden) is captured and hit-tested through its labels.
+// The computed outline is reported beside it, as information only.
 //
 // WHAT IT CANNOT TELL: printed with every result (CANNOT_TELL below) and written into every report.
 //
@@ -105,23 +137,28 @@ const DEFAULT_WIDTHS = [1280, 640, 320]
 const PHONE_BELOW = 500
 const REFLOW_WIDTH = 320
 const MAX_STOPS = 200
+const MAX_COMPOSITES = 20 // composite widgets in which the arrow keys are tried, per walk
+const MAX_ARROWS = 400 // arrow presses per walk
+const FOCUS_ANIMATION_CAP_MS = 3000 // an animation or transition that focus or blur starts is waited for this long at most
 const RING_MARGIN = 8 // CSS px around the focused element that the indicator screenshots cover
 const PIXEL_DELTA = 16 // a channel difference at least this large counts a pixel as changed
 const MIN_CHANGED = 4 // at least this many changed pixels count as a visible indicator
 const LOAD_TIMEOUT_MS = 20000 // for the load event
 const SETTLE_CAP_MS = 10000 // after the load event: network idle and DOM quiet within this, or still-loading
-const NET_QUIET_MS = 500 // no request in flight for this long
+const NET_QUIET_MS = 500 // no request started or ended, and no live connection delivered anything, for this long
 const DOM_QUIET_MS = 200 // no DOM change for this long
 const DOM_CAP_MS = 4000 // a DOM that keeps changing is checked as it stands after this, with a note
+const FRAME_PROBE_MS = 3000 // a frame whose timers do not fire in this long is not checked
+const RECHECK_MAX = 300 // incomplete contrast results brought into view and judged again, per frame
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa']
 const IS_NOT = ["one process: not how a member's browser runs", 'WebKit not checked']
 const CANNOT_TELL = [
-  'PASS means only that these checks found nothing in the one state the page reached once no request had been in flight for 500 ms and its DOM had been quiet for 200 ms after the load event (at most 10 s); a change a timer makes later, and anything after a click, typing or a submission, is not seen; a disabled control is never checked.',
-  'The focus indicator is the change that focus causes and blur takes away, in the element\'s box grown by 8 px, against the same place before anything was focused (the page loaded again); its contrast (3:1) and area (WCAG 2.4.13) are not judged, a ring drawn further out than 8 px is missed, and a change made by script, video or an animated image in step with the captures can still be mistaken for one.',
-  'Target size, pointer-only and obscured focus are heuristics: a click handler delegated to an ancestor is seen only through cursor: pointer; obscured is a hit test at 25 points of each box the element draws, so a cover with pointer-events: none is not seen; the Inline exception excuses a target next to visible text on its line (so the first link after a short label is excused).',
+  'PASS means only that these checks found nothing in the one state the page reached after the load event once no request of the page or its dedicated workers was in flight, each live connection (WebSocket, event stream) had delivered its first message, nothing had moved on the network for 500 ms and the DOM had been quiet for 200 ms (at most 10 s; live connections that stay silent or keep delivering are judged at 10 s); what a timer or a live connection changes later, and anything after a click, typing or a submission, is not seen; a service worker\'s own requests are not waited for; a disabled control is never checked.',
+  'The focus indicator is the change that focus causes and blur takes away, in the element\'s box grown by 8 px, against the same place before anything was focused (the page loaded again), captured when the animations focus started have ended (at most 3 s: a ring that appears later is judged absent); its contrast (3:1) and area (WCAG 2.4.13) are not judged, a ring drawn further out than 8 px is missed, and a change made by script, video or an animated image in step with the captures can still be mistaken for one.',
+  'Target size, pointer-only and obscured focus are heuristics: a click handler delegated to an ancestor, or attached by a framework at its root, is seen only through cursor: pointer; in a composite widget only Right, Left and Down are tried, row by row, so an item reached only by Up, Home, End or typing fails; obscured is a hit test at 25 points of each box the element draws, so a cover with pointer-events: none is not seen; the Inline exception cannot tell a label from a sentence: the first of a row of small links after a short visible label is excused.',
   'Reflow at 320 sees the document\'s sideways overflow and text that must be scrolled sideways inside a region; text clipped by overflow: hidden or clip is not seen; tables, pre, images, svg, canvas, video, maps and frames are exempted as two-dimensional and listed.',
-  'This is one Chromium engine in one process at emulated widths: not Safari, Firefox, a real phone, a screen reader, text-only zoom or a person; axe runs in the top document and in every frame it can enter (any other fails as frames-not-checked), and its incomplete results count as failures.',
-  'Requests and connections to hosts other than 127.0.0.1 and localhost are refused, listed and failed; host-name lookups the engine makes on its own, and anything outside this engine, are not watched.',
+  'This is one Chromium engine in one process at emulated widths: not WebKit, Firefox, Safari, a real phone, a screen reader, text-only zoom or a person; axe runs in the top document and in every frame it can enter (any other fails as frames-not-checked), and its incomplete results count as failures, except contrast it decides once the element is scrolled into view.',
+  'Requests and connections to hosts other than 127.0.0.1 and localhost are refused, listed and failed, WebTransport too; WebRTC sends no UDP, and its servers and remote candidates are listed and failed as an RTCPeerConnection wrapper tells them, which a page can get around; host-name lookups the engine makes on its own, and anything outside this engine, are not watched.',
 ]
 const ENGINE_FLAGS = ['--headless', '--disable-gpu', '--no-sandbox', '--single-process', '--no-zygote', '--remote-debugging-pipe',
   '--no-first-run', '--disable-background-networking', '--disable-component-update', '--disable-domain-reliability',
@@ -384,7 +421,12 @@ async function startEngine(shell) {
   return { cdp, child, profile, fence, version: version.product, userAgent: version.userAgent }
 }
 
-/** Runs before any of the page's own scripts: records elements that get a click-like or a key listener. */
+/**
+ * Runs before any of the page's own scripts: records elements that get a click-like or a key listener, and tells the
+ * tool (through the binding WEBRTC_BINDING) every ICE server and remote candidate a page gives an RTCPeerConnection.
+ * The engine's flag already keeps WebRTC from sending UDP; this is how an attempt is listed. A page can get around it.
+ */
+const WEBRTC_BINDING = '__lbcWebRTC'
 const RECORD_LISTENERS = `(() => {
   const clicks = new WeakSet(), keys = new WeakSet()
   const clickKinds = new Set(['click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend']), keyKinds = new Set(['keydown', 'keyup', 'keypress'])
@@ -395,12 +437,25 @@ const RECORD_LISTENERS = `(() => {
     if (this instanceof Element) { if (clickKinds.has(type)) clicks.add(this); if (keyKinds.has(type)) keys.add(this) }
     return add.call(this, type, ...rest)
   }
+  const RTC = window.RTCPeerConnection
+  if (RTC) {
+    const tell = what => { try { window.${WEBRTC_BINDING}(String(what)) } catch { /* no binding */ } }
+    const servers = cfg => { for (const s of (cfg && cfg.iceServers) || []) for (const u of [].concat(s.urls || s.url || [])) tell('server ' + u) }
+    const candidate = line => { const f = String(line).replace(/^a=/, '').split(' '); if (f.length > 5) tell('candidate ' + f[4] + ' ' + f[5]) }
+    const Wrapped = new Proxy(RTC, { construct(t, args, nt) { servers(args[0]); return Reflect.construct(t, args, nt) } })
+    window.RTCPeerConnection = Wrapped
+    if (window.webkitRTCPeerConnection) window.webkitRTCPeerConnection = Wrapped
+    const P = RTC.prototype, setC = P.setConfiguration, addC = P.addIceCandidate, setR = P.setRemoteDescription
+    P.setConfiguration = function (c) { servers(c); return setC.apply(this, arguments) }
+    P.addIceCandidate = function (c) { if (c && c.candidate) candidate(c.candidate); return addC.apply(this, arguments) }
+    P.setRemoteDescription = function (d) { for (const l of String((d && d.sdp) || '').split(/\\r?\\n/)) if (/^a=candidate:/.test(l)) candidate(l); return setR.apply(this, arguments) }
+  }
 })()`
 
 async function openSession(engine, roots) {
   const browser = engine.cdp
   // What each run is charged with: every entry carries the time it happened.
-  const log = { requests: [], connections: engine.fence.attempts, windows: [] }
+  const log = { requests: [], connections: engine.fence.attempts, windows: [], webrtc: [], transports: [] }
   browser.on('Fetch.requestPaused', p => {
     if (requestAllowed(p.request.url, roots)) browser.send('Fetch.continueRequest', { requestId: p.requestId }).catch(() => {})
     else { log.requests.push({ at: Date.now(), url: p.request.url }); browser.send('Fetch.failRequest', { requestId: p.requestId, errorReason: 'BlockedByClient' }).catch(() => {}) }
@@ -417,25 +472,89 @@ async function openSession(engine, roots) {
   await browser.send('Target.setDiscoverTargets', { discover: true })
   const { sessionId } = await browser.send('Target.attachToTarget', { targetId: pageInfo.targetId, flatten: true })
   const cdp = browser.session(sessionId)
-  const session = { cdp, browser, engine, roots, log, inflight: new Map(), recent: [], netChangedAt: 0 }
+  // inflight: requests that hold the page back (requestId -> { url, kind, from }). live: long-lived connections
+  // (an open WebSocket, an event stream) that do not, once open (requestId -> { url, kind, from, messages }).
+  // requestAt: the last time an ordinary request started or ended; liveAt: the last message on a live connection.
+  const session = { cdp, browser, engine, roots, log, inflight: new Map(), live: new Map(), recent: [], requestAt: 0, liveAt: 0 }
   cdp.on('Page.windowOpen', p => log.windows.push({ at: Date.now(), url: p.url || '(no address)' }))
   cdp.on('Page.javascriptDialogOpening', p => { cdp.send('Page.handleJavaScriptDialog', { accept: p.type === 'beforeunload' }).catch(() => {}) })
-  cdp.on('Network.requestWillBeSent', p => {
-    if (/^data:/.test(p.request.url)) return
-    session.inflight.set(p.requestId, p.request.url)
-    session.recent = [p.request.url, ...session.recent].slice(0, 5)
-    session.netChangedAt = Date.now()
+  cdp.on('Runtime.bindingCalled', p => {
+    if (p.name !== WEBRTC_BINDING) return
+    const m = /^(server|candidate) (.*)$/.exec(p.payload)
+    if (m && !webrtcLocal(m[1], m[2])) log.webrtc.push({ at: Date.now(), url: `WebRTC ${m[1] === 'server' ? 'ICE server' : 'remote candidate'} ${m[2]}` })
   })
-  const finished = p => { if (session.inflight.delete(p.requestId)) session.netChangedAt = Date.now() }
-  cdp.on('Network.loadingFinished', finished)
-  cdp.on('Network.loadingFailed', finished)
+  watchNetwork(session, cdp, sessionId)
   await cdp.send('Page.enable')
   await cdp.send('Network.enable')
+  await cdp.send('Runtime.enable') // a binding's calls are told only to a session with the Runtime domain on
+  await cdp.send('Runtime.addBinding', { name: WEBRTC_BINDING })
   await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true })
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: RECORD_LISTENERS })
-  session.mark = () => ({ requests: log.requests.length, connections: log.connections.length, windows: log.windows.length })
-  session.since = m => ({ requests: log.requests.slice(m.requests), connections: log.connections.slice(m.connections), windows: log.windows.slice(m.windows) })
+  // Workers: attached as they start (paused until their Network domain is on), so that their requests are waited for.
+  await cdp.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true })
+  const keys = ['requests', 'connections', 'windows', 'webrtc', 'transports']
+  session.mark = () => Object.fromEntries(keys.map(k => [k, log[k].length]))
+  session.since = m => Object.fromEntries(keys.map(k => [k, log[k].slice(m[k])]))
   return session
+}
+
+const LIVE_TYPES = /^(text\/event-stream|application\/x-ndjson|multipart\/x-mixed-replace)\b/i
+
+/** Counts the requests and live connections of one target (the page, or a worker it started), and adopts its workers. */
+function watchNetwork(session, cdp, from) {
+  const { log } = session
+  const request = () => { session.requestAt = Date.now() }
+  const message = id => { const c = session.live.get(id); if (c) { c.messages++; session.liveAt = Date.now() } }
+  const ended = id => { if (session.inflight.delete(id)) request(); if (session.live.delete(id)) session.liveAt = Date.now() }
+  cdp.on('Network.requestWillBeSent', p => {
+    if (/^data:/.test(p.request.url)) return
+    session.inflight.set(p.requestId, { url: p.request.url, kind: p.type === 'EventSource' ? 'event stream' : 'request', from })
+    session.recent = [p.request.url, ...session.recent].slice(0, 5)
+    request()
+  })
+  cdp.on('Network.responseReceived', p => { // an event stream, or a response of a streaming type, is live once it answers
+    const r = session.inflight.get(p.requestId)
+    if (!r || !(r.kind === 'event stream' || LIVE_TYPES.test(p.response.mimeType || ''))) return
+    session.inflight.delete(p.requestId)
+    session.live.set(p.requestId, { url: r.url, kind: r.kind === 'event stream' ? 'event stream' : `streamed ${p.response.mimeType}`, from, messages: 0 })
+    request()
+  })
+  cdp.on('Network.dataReceived', p => message(p.requestId))
+  cdp.on('Network.eventSourceMessageReceived', p => message(p.requestId))
+  cdp.on('Network.loadingFinished', p => ended(p.requestId))
+  cdp.on('Network.loadingFailed', p => ended(p.requestId))
+  cdp.on('Network.webSocketCreated', p => { session.inflight.set(p.requestId, { url: p.url, kind: 'WebSocket handshake', from }); request() })
+  cdp.on('Network.webSocketHandshakeResponseReceived', p => {
+    const r = session.inflight.get(p.requestId)
+    if (!r) return
+    session.inflight.delete(p.requestId)
+    session.live.set(p.requestId, { url: r.url, kind: 'WebSocket', from, messages: 0 })
+    request()
+  })
+  cdp.on('Network.webSocketFrameReceived', p => message(p.requestId))
+  cdp.on('Network.webSocketFrameSent', p => message(p.requestId))
+  cdp.on('Network.webSocketClosed', p => ended(p.requestId))
+  cdp.on('Network.webTransportCreated', p => { if (!requestAllowed(p.url, [])) log.transports.push({ at: Date.now(), url: `WebTransport ${p.url}` }) })
+  cdp.on('Target.attachedToTarget', async ({ sessionId, targetInfo }) => {
+    const child = session.browser.session(sessionId)
+    watchNetwork(session, child, sessionId)
+    try {
+      await child.send('Network.enable')
+      await child.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true })
+    } catch { /* a target that cannot be watched still runs */ }
+    child.send('Runtime.runIfWaitingForDebugger').catch(() => {})
+    void targetInfo
+  })
+  cdp.on('Target.detachedFromTarget', ({ sessionId }) => { // a worker that ended: what it had open ends with it
+    for (const map of [session.inflight, session.live]) for (const [id, r] of map) if (r.from === sessionId) { map.delete(id); request() }
+  })
+}
+
+/** A WebRTC server or candidate on 127.0.0.1 or localhost is local; anything else is not. */
+function webrtcLocal(kind, what) {
+  if (kind === 'candidate') return LOCAL_HOSTS.has(what.split(' ')[0])
+  const host = /^(?:stuns?|turns?):(\[[^\]]*\]|[^:?]*)/i.exec(what)
+  return !!host && LOCAL_HOSTS.has(host[1])
 }
 
 async function evaluate(cdp, expression, ms = 30000, contextId = undefined) {
@@ -464,7 +583,8 @@ async function load(session, url, width, mode) {
   await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: mode === 'phone', maxTouchPoints: mode === 'phone' ? 5 : 1 })
   await blank(session)
   session.inflight.clear()
-  session.netChangedAt = Date.now()
+  session.live.clear()
+  session.requestAt = session.liveAt = Date.now()
   const loaded = cdp.once('Page.loadEventFired', LOAD_TIMEOUT_MS)
   try {
     const nav = await cdp.send('Page.navigate', { url })
@@ -476,26 +596,44 @@ async function load(session, url, width, mode) {
   return settled.notes
 }
 
-/** After the load event: no request in flight for NET_QUIET_MS and the DOM quiet, within SETTLE_CAP_MS. */
+/**
+ * After the load event: quiet means no request in flight (the page's and its workers'), every live connection has
+ * delivered its first message, and for NET_QUIET_MS no request started or ended and no live connection delivered
+ * anything; then the DOM quiet for DOM_QUIET_MS. All within SETTLE_CAP_MS. At the cap, a request in flight (or
+ * requests that kept starting) FAILS the run as still-loading; live connections alone (silent, or still delivering)
+ * do not: the page is checked as it stands then, with a note.
+ */
 async function waitForQuiet(session) {
   const { cdp } = session
   const t0 = Date.now(), notes = []
   const over = () => Date.now() - t0 > SETTLE_CAP_MS
+  const silent = () => [...session.live.values()].filter(c => !c.messages)
+  const lastActivity = () => Math.max(session.requestAt, session.liveAt)
   const stillLoading = () => new StillLoading(`still loading after ${SETTLE_CAP_MS} ms: ${session.inflight.size
-    ? `in flight ${[...new Set(session.inflight.values())].slice(0, 5).join(', ')}`
+    ? `in flight ${[...new Set([...session.inflight.values()].map(r => r.kind === 'request' ? r.url : `${r.url} (${r.kind})`))].slice(0, 5).join(', ')}`
     : `requests kept starting, the last ${session.recent.join(', ')}`}`)
+  const describe = c => `${c.url} (${c.kind}, ${c.messages} message${c.messages === 1 ? '' : 's'})`
+  let capped = null
   for (;;) {
-    while (session.inflight.size || Date.now() - session.netChangedAt < NET_QUIET_MS) {
-      if (over()) throw stillLoading()
-      await sleep(50)
+    while (!capped && (session.inflight.size || silent().length || Date.now() - lastActivity() < NET_QUIET_MS)) {
+      if (!over()) { await sleep(50); continue }
+      if (session.inflight.size || Date.now() - session.requestAt < NET_QUIET_MS) throw stillLoading()
+      capped = silent().length
+        ? `live connection(s) had delivered nothing after ${SETTLE_CAP_MS} ms: ${silent().slice(0, 3).map(describe).join(', ')}; the page was checked as it stood then`
+        : `live connection(s) kept delivering for ${SETTLE_CAP_MS} ms; the page was checked as it stood then`
     }
-    const mark = session.netChangedAt
+    const mark = lastActivity()
     const r = await page(cdp, 'settle', { quietMs: DOM_QUIET_MS, capMs: Math.min(DOM_CAP_MS, Math.max(300, SETTLE_CAP_MS - (Date.now() - t0))) })
-    if (session.inflight.size === 0 && session.netChangedAt === mark) {
+    if (session.inflight.size === 0 && (capped || lastActivity() === mark)) {
       if (r.capped) notes.push(`the DOM kept changing for ${r.ms} ms; the page was checked as it stood then`)
+      if (capped) notes.push(capped)
+      if (session.live.size) notes.push(`live connection(s) open when the page was checked, not waited for beyond their first message and ${NET_QUIET_MS} ms of quiet: ${[...session.live.values()].slice(0, 5).map(describe).join(', ')}`)
       return { status: r.status, notes }
     }
-    if (over()) throw stillLoading()
+    if (over()) {
+      if (session.inflight.size || Date.now() - session.requestAt < NET_QUIET_MS) throw stillLoading()
+      capped = capped || `live connection(s) kept delivering for ${SETTLE_CAP_MS} ms; the page was checked as it stood then`
+    }
   }
 }
 
@@ -513,10 +651,16 @@ function inPage(task, arg) {
   const endless = a => { try { return a.effect && a.effect.getComputedTiming().endTime === Infinity } catch { return false } }
   /** Endless CSS and Web animations (spinners, pulses) stop at their first frame: they are not focus indicators. */
   function freeze() { for (const a of document.getAnimations()) if (endless(a)) { a.pause(); a.currentTime = 0 } }
-  const animationsDone = () => Promise.race([
-    Promise.all(document.getAnimations().filter(a => !endless(a)).map(a => a.finished.catch(() => null))),
-    new Promise(r => setTimeout(r, 1000)),
-  ])
+  /**
+   * Finite animations and transitions that started since markAnimations() (the ones focus or blur started) are waited
+   * for to their end, at most capMs; older finite ones at most 1 s.
+   */
+  const animationsDone = capMs => {
+    const all = document.getAnimations().filter(a => !endless(a))
+    const before = state.animBefore || new Set()
+    const until = (list, ms) => Promise.race([Promise.all(list.map(a => a.finished.catch(() => null))), new Promise(r => setTimeout(r, ms))])
+    return Promise.all([until(all.filter(a => !before.has(a)), capMs), until(all.filter(a => before.has(a)), 1000)])
+  }
   function cssPath(el) {
     const parts = []
     while (el && el.nodeType === 1 && parts.length < 6) {
@@ -567,7 +711,11 @@ function inPage(task, arg) {
   }
   const modal = () => document.querySelector(':modal')
   const inertHere = el => !!el.closest('[inert]') || (modal() && !modal().contains(el))
-  /** Elements a pointer can click, outermost of each control: [{ el, why }]; inert ones are counted, not listed. */
+  /**
+   * Elements a pointer can click: [{ el, why }]; inert ones are counted, not listed. Inside a native control only an
+   * element with its own handler or interactive role counts (its cursor is the control's). A label counts when its
+   * control is not drawn (display: none, visibility: hidden, or visually hidden): the label is then what is clicked.
+   */
   function clickables() {
     const out = []
     const rec = window.__lbcClickables
@@ -575,24 +723,56 @@ function inPage(task, arg) {
     for (const el of document.body ? document.body.querySelectorAll('*') : []) {
       if (out.length >= 5000) break
       if (el.matches(':disabled') || !visible(el)) continue
+      const inNative = !el.matches(NATIVE) && !!el.parentElement && !!el.parentElement.closest(NATIVE)
       let why = null
       if (el.matches(NATIVE)) why = 'native control'
-      else if (el.closest(NATIVE)) continue // part of a native control
       else if (el.hasAttribute('onclick') || typeof el.onclick === 'function') why = 'onclick'
       else if (ROLES.has(el.getAttribute('role'))) why = `role=${el.getAttribute('role')}`
       else if (rec && rec.has(el)) why = 'click listener'
-      else if (getComputedStyle(el).cursor === 'pointer' && !(el.parentElement && getComputedStyle(el.parentElement).cursor === 'pointer')) why = 'cursor: pointer'
+      else if (el.localName === 'label' && el.control && !el.control.disabled && !visible(el.control)) why = 'label of a control that is not drawn'
+      else if (!inNative && getComputedStyle(el).cursor === 'pointer' && !(el.parentElement && getComputedStyle(el.parentElement).cursor === 'pointer')) why = 'cursor: pointer'
       if (!why) continue
       if (inertHere(el)) { inert++; continue }
       out.push({ el, why })
     }
-    const list = out.filter(({ el }) => !out.some(o => o.el !== el && o.el.contains(el) && o.why === 'native control'))
-    list.inert = inert
-    return list
+    out.inert = inert
+    return out
   }
-  const hasKeyHandler = el => ['onkeydown', 'onkeyup', 'onkeypress'].some(h => el.hasAttribute(h) || typeof el[h] === 'function') || !!(window.__lbcKeyed && window.__lbcKeyed.has(el))
-  /** A stop that operates what it contains: a native control, or an interactive role with a key handler. */
-  const operates = s => s.matches(NATIVE) || (ROLES.has(s.getAttribute('role')) && hasKeyHandler(s))
+  const area = r => Math.max(0, r.width) * Math.max(0, r.height)
+  const overlap = (a, b) => area({ width: Math.min(a.right, b.right) - Math.max(a.left, b.left), height: Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) })
+  /**
+   * Whether clickable el counts as reached by the keyboard, given the elements focus reached (stops, and positions the
+   * arrow keys reached in a composite): el is one of them; or holds one (a click on it bubbles to el's handler); or is
+   * the one clickable inside one and fills it (90% of its box: its activation target); or is a label whose control
+   * was reached; or is a radio button whose group was reached (arrow keys move within a group of radio buttons).
+   * Never merely because a reached element is its ancestor.
+   */
+  function reachedBy(el, reached, all) {
+    if (reached.some(s => s === el || el.contains(s))) return true
+    for (const s of reached) {
+      if (!s.contains(el)) continue
+      const inside = all.filter(o => o.el !== s && s.contains(o.el))
+      if (inside.length === 1 && inside[0].el === el && overlap(el.getBoundingClientRect(), s.getBoundingClientRect()) >= 0.9 * area(s.getBoundingClientRect())) return true
+    }
+    if (el.localName === 'label' && el.control && reached.includes(el.control)) return true
+    return el.localName === 'input' && el.type === 'radio' && !!el.name && reached.some(s => s.localName === 'input' && s.type === 'radio' && s.name === el.name && s.form === el.form)
+  }
+  /** What a person sees of a focused control: its labels, when the control itself is visually hidden (2 px or less). */
+  function face(el) {
+    const r = el.getBoundingClientRect()
+    if (r.width > 2 && r.height > 2) return [el]
+    const labels = [...(el.labels || [])].filter(l => visible(l))
+    return labels.length ? labels : [el]
+  }
+  const union = els => { const rs = els.map(e => e.getBoundingClientRect()); const left = Math.min(...rs.map(r => r.left)), top = Math.min(...rs.map(r => r.top)), right = Math.max(...rs.map(r => r.right)), bottom = Math.max(...rs.map(r => r.bottom)); return { left, top, right, bottom, width: right - left, height: bottom - top } }
+  /** The element the arrow keys have moved to: the focused element, or the one its aria-activedescendant names. */
+  function position() {
+    const a = deepActive()
+    if (!a || a === document.body) return null
+    const id = a.getAttribute('aria-activedescendant')
+    const d = id ? a.getRootNode().getElementById(id) : null
+    return d || a
+  }
   const visibleFrames = () => [...document.querySelectorAll('iframe,frame')].filter(f => visible(f))
 
   const tasks = {
@@ -621,14 +801,17 @@ function inPage(task, arg) {
       state.stops.clear(); state.order.length = 0
       return frames()
     },
-    async quiet() { freeze(); await frames(); await animationsDone(); freeze(); await frames() },
+    markAnimations() { state.animBefore = new Set(document.getAnimations()) },
+    async quiet(capMs = 1000) { freeze(); await frames(); await animationsDone(capMs); freeze(); await frames(); state.animBefore = null },
     stop() {
       const el = deepActive()
       if (!el || el === document.body || el === document.documentElement) return { atStart: true }
       let index = state.stops.get(el)
       const seenBefore = index !== undefined
       if (!seenBefore) { index = state.order.length; state.stops.set(el, index); state.order.push(el) }
-      const r = el.getBoundingClientRect()
+      // A visually hidden control (a checkbox under a styled label) is seen, focused and hit through its labels.
+      const shown = face(el)
+      const r = shown.length === 1 && shown[0] === el ? el.getBoundingClientRect() : union(shown)
       const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight
       const outside = r.right <= 0 || r.bottom <= 0 || r.left >= vw || r.top >= vh
       let obscuredBy = null, partly = null, clip = null
@@ -639,7 +822,7 @@ function inPage(task, arg) {
         const root = el.getRootNode()
         const hitAt = (x, y) => (root.elementFromPoint ? root : document).elementFromPoint(x, y)
         const own = hit => hit && (hit === el || el.contains(hit) || (el.labels && [...el.labels].includes(hit)))
-        const pts = points(el, 5)
+        const pts = shown.flatMap(e => points(e, 5))
         const hits = (pts.length ? pts : [{ x: Math.min(Math.max((r.left + r.right) / 2, 0), vw - 1), y: Math.min(Math.max((r.top + r.bottom) / 2, 0), vh - 1) }]).map(p => hitAt(p.x, p.y))
         const mine = hits.filter(own).length
         const other = hits.find(h => !own(h))
@@ -664,14 +847,14 @@ function inPage(task, arg) {
         outline: `${cs.outlineStyle} ${cs.outlineWidth} ${cs.outlineColor}`, boxShadow: cs.boxShadow,
       }
     },
-    async unfocus(i) { const el = state.order[i]; el.blur(); await tasks.quiet(); return deepActive() !== el },
+    async unfocus({ i, capMs }) { const el = state.order[i]; tasks.markAnimations(); el.blur(); await tasks.quiet(capMs); return deepActive() !== el },
     async refocus(i) { const el = state.order[i]; el.focus({ preventScroll: true }); await frames(); return deepActive() === el },
     /** In the reloaded page: back to a stop's scroll position, then watch for script changes at its place. */
-    async restore({ place, clip }) {
+    async restore({ place, clip, capMs }) {
       window.scrollTo(place.scroll.x, place.scroll.y)
       let ok = place.restorable
       for (const s of place.scrolled) { const a = nodeAt(s.path); if (!a) { ok = false; continue } a.scrollLeft = s.left; a.scrollTop = s.top }
-      await tasks.quiet()
+      await tasks.quiet(capMs)
       ok = ok && Math.abs(scrollX - place.scroll.x) < 1 && Math.abs(scrollY - place.scroll.y) < 1
         && place.scrolled.every(s => { const a = nodeAt(s.path); return a && Math.abs(a.scrollLeft - s.left) < 1 && Math.abs(a.scrollTop - s.top) < 1 })
       if (state.mo) state.mo.disconnect()
@@ -688,25 +871,58 @@ function inPage(task, arg) {
       return { ok }
     },
     async watched() { await frames(); if (state.mo) state.mo.disconnect(); state.mo = null; return [...new Set(state.moved || [])] },
+    /**
+     * After the Tab walk: the clickables Tab did not reach. One inside a composite widget (COMPOSITE) that holds a
+     * stop is held back until the arrow keys have been tried there (composites: where to start); the rest are judged.
+     */
     unreached() {
-      const reached = state.order
-      const isReached = el => reached.some(s => s === el || el.contains(s) || (s.contains(el) && operates(s)))
-        || (el.localName === 'input' && el.type === 'radio' && el.name && reached.some(s => s.localName === 'input' && s.type === 'radio' && s.name === el.name && s.form === el.form))
-        || (el.closest(COMPOSITE) && reached.some(s => el.closest(COMPOSITE).contains(s)))
-        || (el.localName === 'label' && el.control && reached.includes(el.control))
       const all = clickables()
-      const pointerOnly = [], covered = []
-      for (const { el, why } of all) {
-        if (isReached(el)) continue
-        // A pointer cannot reach it either when every one of nine points per box hits something else.
-        el.scrollIntoView({ block: 'center', inline: 'center' })
-        const pts = points(el, 3)
-        const reachable = !pts.length || pts.some(p => { const h = document.elementFromPoint(p.x, p.y); return h && (h === el || el.contains(h)) })
-        const item = { selector: cssPath(el), html: snippet(el), why, box: box(el.getBoundingClientRect()) }
-        if (reachable) pointerOnly.push(item); else covered.push(item)
+      state.all = all
+      state.arrowReached = []
+      state.pending = []
+      const comps = new Map()
+      const out = { pointerOnly: [], covered: [], inert: all.inert, composites: [] }
+      for (const c of all) {
+        if (reachedBy(c.el, state.order, all)) continue
+        const comp = c.el.closest(COMPOSITE)
+        const from = comp ? state.order.findIndex(s => comp.contains(s)) : -1
+        if (from >= 0) { state.pending.push(c); if (!comps.has(comp)) comps.set(comp, from); continue }
+        tasks.judgeUnreached(c, out)
       }
+      out.composites = [...comps].map(([comp, from]) => ({ from, selector: cssPath(comp) }))
       window.scrollTo(0, 0)
-      return { pointerOnly, covered, inert: all.inert }
+      return out
+    },
+    judgeUnreached({ el, why }, out) {
+      // A pointer cannot reach it either when every one of nine points per box hits something else.
+      el.scrollIntoView({ block: 'center', inline: 'center' })
+      const pts = points(el, 3)
+      const reachable = !pts.length || pts.some(p => { const h = document.elementFromPoint(p.x, p.y); return h && (h === el || el.contains(h)) })
+      const item = { selector: cssPath(el), html: snippet(el), why, box: box(el.getBoundingClientRect()) }
+      if (reachable) out.pointerOnly.push(item); else out.covered.push(item)
+    },
+    /** Arrow keys in a composite: focus its first stop again; then each call says where the keys have moved. */
+    arrowStart(i) {
+      const s = state.order[i]
+      state.arrowComp = s.closest(COMPOSITE)
+      state.arrowSeen = []
+      s.focus()
+      return tasks.arrowAt()
+    },
+    arrowAt() {
+      const p = position()
+      const inside = !!p && !!state.arrowComp && state.arrowComp.contains(p)
+      const isNew = inside && !state.arrowSeen.includes(p)
+      if (isNew) { state.arrowSeen.push(p); state.arrowReached.push(p) }
+      return { inside, isNew }
+    },
+    /** After the arrow walks: the held-back clickables, reached now only through what the arrow keys reached. */
+    unreachedComposite() {
+      const out = { pointerOnly: [], covered: [] }
+      const reached = [...state.order, ...state.arrowReached]
+      for (const c of state.pending) if (!reachedBy(c.el, reached, state.all)) tasks.judgeUnreached(c, out)
+      window.scrollTo(0, 0)
+      return { ...out, arrowReached: state.arrowReached.length }
     },
     targets() {
       const all = clickables().map(c => ({ ...c, r: c.el.getBoundingClientRect() }))
@@ -726,8 +942,11 @@ function inPage(task, arg) {
         host.remove()
         return { width: r.width, height: r.height }
       }
-      /** The boxes of a text node a person can see: not clipped away, not transparent, not visually hidden. */
-      function seenTextRects(node) {
+      /**
+       * The boxes of a text node a person can see: not clipped away, not transparent, not visually hidden, and inside
+       * the box of the block the target sits in (text moved off-screen, or out of its block, is not seen there).
+       */
+      function seenTextRects(node, block) {
         const owner = node.parentElement
         if (!owner || !owner.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return []
         const cs = getComputedStyle(owner)
@@ -744,7 +963,9 @@ function inPage(task, arg) {
               .filter(r => r.right - r.left >= 2 && r.bottom - r.top >= 2)
           }
         }
-        return rects
+        const k = block.getBoundingClientRect()
+        return rects.filter(r => Math.min(r.right, k.right) - Math.max(r.left, k.left) >= 1 && Math.min(r.bottom, k.bottom) - Math.max(r.top, k.top) >= 1
+          && r.right + scrollX > 0 && r.bottom + scrollY > 0)
       }
       const lineHeight = el => { const s = getComputedStyle(el); const lh = parseFloat(s.lineHeight); return Number.isFinite(lh) ? lh : 1.2 * parseFloat(s.fontSize) }
       /** Inline exception: an inline target whose neighbour in its block is visible non-target text on its line, and no taller than that line. */
@@ -762,11 +983,15 @@ function inPage(task, arg) {
         })(block)
         const i = items.findIndex(x => x.target === t.el)
         const mine = [...t.el.getClientRects()].filter(r => r.width > 0 && r.height > 0)
-        const sameLine = (a, b) => Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5 * Math.min(a.bottom - a.top, b.bottom - b.top)
+        // On the same line: the boxes overlap vertically by half, and the text ends or begins within one em of the target.
+        const sameLine = (a, b, em) => Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5 * Math.min(a.bottom - a.top, b.bottom - b.top)
+          && Math.max(b.left - a.right, a.left - b.right, 0) <= em
         for (const n of [items[i - 1], items[i + 1]]) {
           if (!n || !n.text) continue
-          const line = Math.max(lineHeight(n.text.parentElement), ...seenTextRects(n.text).map(r => r.bottom - r.top))
-          if (seenTextRects(n.text).some(tr => mine.some(m => sameLine(m, tr))) && t.r.height <= line + 0.5) return true
+          const seen = seenTextRects(n.text, block)
+          const line = Math.max(lineHeight(n.text.parentElement), ...seen.map(r => r.bottom - r.top))
+          const em = parseFloat(getComputedStyle(n.text.parentElement).fontSize) || 16
+          if (seen.some(tr => mine.some(m => sameLine(m, tr, em))) && t.r.height <= line + 0.5) return true
         }
         return false
       }
@@ -954,10 +1179,41 @@ async function axe(session, axeSource) {
     try { ({ executionContextId: contextId } = await cdp.send('Page.createIsolatedWorld', { frameId: fr.id, worldName: 'browser-check-axe' })) } catch (e) { unchecked.push(`${fr.url} (${e.message})`); continue }
     let r
     try {
+      // axe needs timers: a frame where they never fire (a sandbox without allow-scripts) is not checked, at once.
+      try { await evaluate(cdp, 'new Promise(r => setTimeout(() => r(1), 0))', FRAME_PROBE_MS, contextId) } catch { throw new Error(`its scripts do not run (a timer did not fire in ${FRAME_PROBE_MS} ms: a sandbox without allow-scripts?)`) }
       await evaluate(cdp, `${axeSource}\n;0`, 30000, contextId)
       r = await evaluate(cdp, `axe.run(document, ${JSON.stringify(options)}).then(r => ({
         engine: r.testEngine.name + ' ' + r.testEngine.version, violations: r.violations, incomplete: r.incomplete,
       }))`, 120000, contextId)
+      // Contrast axe could not judge (a cell scrolled out of its region is "partially obscured"): each such element is
+      // brought into view inside its scroller and the rule run again on it. What is still incomplete stays a failure.
+      const cc = r.incomplete.find(x => x.id === 'color-contrast')
+      if (cc) {
+        const again = await evaluate(cdp, `(async (nodes, opts) => {
+          const out = []
+          for (const [i, t] of nodes) {
+            const el = typeof t === 'string' ? document.querySelector(t) : null
+            if (!el) continue
+            el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+            await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
+            const x = await axe.run(el, opts)
+            const own = list => (list.find(rule => rule.id === 'color-contrast') || { nodes: [] }).nodes.filter(n => n.target.length === 1 && n.target[0] === t)
+            out.push({ i, violation: own(x.violations)[0] || null, incomplete: own(x.incomplete).length > 0 })
+          }
+          window.scrollTo(0, 0)
+          return out
+        })(${JSON.stringify(cc.nodes.map((n, i) => [i, n.target.length === 1 ? n.target[0] : null]).filter(([, t]) => typeof t === 'string').slice(0, RECHECK_MAX))}, ${JSON.stringify({ runOnly: { type: 'rule', values: ['color-contrast'] }, resultTypes: ['violations', 'incomplete'], iframes: false })})`, 120000, contextId)
+        const settled = new Set()
+        const vio = r.violations.find(x => x.id === 'color-contrast') || (() => { const x = { ...cc, nodes: [] }; r.violations.push(x); return x })()
+        for (const a of again) {
+          if (a.incomplete) continue
+          settled.add(a.i)
+          if (a.violation) vio.nodes.push(a.violation)
+        }
+        cc.nodes = cc.nodes.filter((_, i) => !settled.has(i))
+        if (!vio.nodes.length) r.violations = r.violations.filter(x => x !== vio)
+        if (!cc.nodes.length) r.incomplete = r.incomplete.filter(x => x !== cc)
+      }
     } catch (e) { unchecked.push(`${fr.url} (${e.message.slice(0, 120)})`); continue }
     engine = r.engine
     const where = fr.depth ? `frame ${fr.url} >>> ` : ''
@@ -1010,13 +1266,18 @@ async function keys(session, url, width, mode) {
   const { cdp } = session
   await page(cdp, 'startWalk')
   const stops = [], failures = [], notes = [], places = []
-  let leftPage = 0, previous = -1, ended = null
+  let leftPage = 0, previous = -1, ended = null, arrowKeys = null
   const shoot = async clip => Buffer.from((await cdp.send('Page.captureScreenshot', { format: 'png', clip })).data, 'base64')
-  for (let press = 0; !ended; press++) {
-    if (stops.length >= MAX_STOPS || press > MAX_STOPS + 5) { ended = 'limit'; break }
-    await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 })
-    await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 })
-    await page(cdp, 'quiet')
+  const press = async key => {
+    const code = { Tab: 9, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 }[key]
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key, code: key, windowsVirtualKeyCode: code })
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key, windowsVirtualKeyCode: code })
+  }
+  for (let presses = 0; !ended; presses++) {
+    if (stops.length >= MAX_STOPS || presses > MAX_STOPS + 5) { ended = 'limit'; break }
+    await page(cdp, 'markAnimations')
+    await press('Tab')
+    await page(cdp, 'quiet', FOCUS_ANIMATION_CAP_MS)
     const s = await page(cdp, 'stop')
     if (s.atStart) { leftPage++; previous = -1; if (leftPage >= 2) ended = 'left the page twice'; continue }
     if (s.seenBefore) {
@@ -1031,7 +1292,7 @@ async function keys(session, url, width, mode) {
     const stop = { stop: s.index + 1, selector: s.selector, html: s.html, ...(await axName(cdp, s.index)), box: s.box, scroll: s.scroll, outsideViewport: s.outsideViewport, obscuredBy: s.obscuredBy, partlyHidden: s.partly, outline: s.outline }
     if (s.clip) {
       const focused = await shoot(s.clip)
-      const left = await page(cdp, 'unfocus', s.index)
+      const left = await page(cdp, 'unfocus', { i: s.index, capMs: FOCUS_ANIMATION_CAP_MS })
       const blurred = left ? await shoot(s.clip) : null
       await page(cdp, 'refocus', s.index)
       places[s.index] = { clip: s.clip, place: s.place, focused, blurred }
@@ -1047,7 +1308,32 @@ async function keys(session, url, width, mode) {
   const complete = ended !== 'trap' && ended !== 'limit'
   if (complete) {
     const u = await page(cdp, 'unreached')
-    for (const p of u.pointerOnly) failures.push({ rule: 'pointer-only', selector: p.selector, html: p.html, detail: `clickable (${p.why}) and never reached by Tab` })
+    // In a composite widget that holds a stop, the arrow keys are tried: Right (or Left) along a row until focus no
+    // longer moves to an element not seen before, then Down to the next row, the other way along it, and so on.
+    let arrowPresses = 0
+    for (const comp of u.composites.slice(0, MAX_COMPOSITES)) {
+      let at = await page(cdp, 'arrowStart', comp.from), along = 'ArrowRight'
+      walk: for (;;) {
+        do {
+          if (arrowPresses++ >= MAX_ARROWS) break walk
+          await press(along)
+          await page(cdp, 'quiet', 0)
+          at = await page(cdp, 'arrowAt')
+          if (!at.inside) break walk
+        } while (at.isNew)
+        if (arrowPresses++ >= MAX_ARROWS) break
+        await press('ArrowDown')
+        await page(cdp, 'quiet', 0)
+        at = await page(cdp, 'arrowAt')
+        if (!at.inside || !at.isNew) break
+        along = along === 'ArrowRight' ? 'ArrowLeft' : 'ArrowRight'
+      }
+    }
+    if (u.composites.length > MAX_COMPOSITES || arrowPresses > MAX_ARROWS) notes.push(`the arrow keys were tried in ${Math.min(u.composites.length, MAX_COMPOSITES)} of ${u.composites.length} composite widget(s), ${Math.min(arrowPresses, MAX_ARROWS)} presses in all; what they did not reach is judged as never reached`)
+    const v = await page(cdp, 'unreachedComposite')
+    arrowKeys = { composites: u.composites.map(c => c.selector), presses: arrowPresses, reached: v.arrowReached }
+    for (const p of [...u.pointerOnly, ...v.pointerOnly]) failures.push({ rule: 'pointer-only', selector: p.selector, html: p.html, detail: `clickable (${p.why}) and never reached by Tab${p.selector && v.pointerOnly.includes(p) ? ', nor by the arrow keys in its composite widget' : ''}` })
+    u.covered.push(...v.covered)
     if (u.covered.length) notes.push(`${u.covered.length} clickable element(s) were never reached by Tab, and a pointer cannot reach them either (covered at every point tried), so they were not judged: ${u.covered.slice(0, 3).map(c => c.selector).join(', ')}`)
     if (u.inert) notes.push(`${u.inert} clickable element(s) are inert (behind a modal dialog, or [inert]) and were left out`)
   }
@@ -1060,11 +1346,11 @@ async function keys(session, url, width, mode) {
     await page(cdp, 'startWalk')
     for (const st of toMeasure) {
       const p = places[st.stop - 1]
-      const back = await page(cdp, 'restore', { place: p.place, clip: p.clip })
+      const back = await page(cdp, 'restore', { place: p.place, clip: p.clip, capMs: FOCUS_ANIMATION_CAP_MS })
       if (!back.ok) { st.indicator = { visible: null, method: 'not measured: the reloaded page could not be scrolled back to where this stop was focused' }; continue }
       const before1 = await shoot(p.clip)
       await sleep(120)
-      await page(cdp, 'quiet')
+      await page(cdp, 'quiet', FOCUS_ANIMATION_CAP_MS)
       const before2 = await shoot(p.clip)
       const moved = await page(cdp, 'watched')
       st.indicator = judgeIndicator({ before1, before2, focused: p.focused, blurred: p.blurred, moved })
@@ -1078,7 +1364,7 @@ async function keys(session, url, width, mode) {
     if (st.obscuredBy) f('focus-obscured', `entirely hidden: at all 25 points of every box it draws the engine hits something else, first ${st.obscuredBy}`)
     else if (st.partlyHidden) notes.push(`stop ${st.stop} ${st.selector}: partly hidden (${st.partlyHidden.hidden} of ${st.partlyHidden.of} points hit ${st.partlyHidden.by.slice(0, 80)}); WCAG 2.4.11 AA fails only an entirely hidden one, 2.4.12 AAA fails this`)
   }
-  return { failures, notes, data: { ended, stops, pointerOnlyChecked: complete ? true : 'no: the walk did not finish' } }
+  return { failures, notes, data: { ended, stops, pointerOnlyChecked: complete ? true : 'no: the walk did not finish', arrowKeys } }
 }
 
 // ---------------------------------------------------------------- running a command over targets and widths
@@ -1109,6 +1395,8 @@ async function runOne(session, command, target, url, width, ctx, index) {
   const uniq = list => [...new Set(list.map(a => a.url))]
   for (const u of uniq(seen.requests)) result.failures.push({ rule: 'non-local-request', via: 'request', url: u, selector: '', html: '', detail: `${u}: failed by the tool (not 127.0.0.1 or localhost, or a file outside the roots); the page was judged without it` })
   for (const u of uniq(seen.connections)) result.failures.push({ rule: 'non-local-request', via: 'connection', url: u, selector: '', html: '', detail: `${u}: refused by the tool's proxy (a WebSocket, a new window or another connection to a host that is not local); the page was judged without it` })
+  for (const u of uniq(seen.webrtc)) result.failures.push({ rule: 'non-local-request', via: 'webrtc', url: u, selector: '', html: '', detail: `${u}: given to an RTCPeerConnection; the engine sends no UDP (its WebRTC flag) and the page was judged without it` })
+  for (const u of uniq(seen.transports)) result.failures.push({ rule: 'non-local-request', via: 'webtransport', url: u, selector: '', html: '', detail: `${u}: opened by the page, kept from the network by the tool's proxy; the page was judged without it` })
   for (const u of uniq(seen.windows)) result.failures.push({ rule: 'new-window', url: u, selector: '', html: '', detail: `the page opened a new window (${u}); the tool closed it and did not check it` })
   result.ms = Date.now() - t0
   return result
@@ -1268,7 +1556,8 @@ const FIXTURES = {
   },
   // F5: axe runs inside a same-origin frame.
   frame: {
-    expect: ['axe:color-contrast', 'axe:image-alt', 'targets:frames-not-checked', 'keys:frames-not-checked'], commands: ['axe', 'targets', 'keys'], widths: [1280],
+    // keys: Tab focuses the frame, and nothing shows it (focus-not-visible); its inside is not walked (frames-not-checked).
+    expect: ['axe:color-contrast', 'axe:image-alt', 'targets:frames-not-checked', 'keys:frames-not-checked', 'keys:focus-not-visible'], commands: ['axe', 'targets', 'keys'], widths: [1280],
     html: fixture('A frame', '<iframe title="Inner" src="/frame-inner" width="300" height="200"></iframe>'),
   },
   // F6: a WebSocket and new windows cannot reach another host; every attempt is listed and fails the run.
@@ -1472,9 +1761,10 @@ const FIXTURES = {
     expect: [], commands: ['targets'],
     html: fixture('Unstyled checkboxes', '<p><input type="checkbox" class="ua" aria-label="Morning"><input type="checkbox" class="ua" aria-label="Evening"></p>', '.ua{all:revert}'),
   },
+  // The 205 stops are kept off-screen (focus-offscreen each), so that the walk need not capture an indicator 200 times.
   'tab-limit': {
-    expect: ['keys:tab-limit'], commands: ['keys'], widths: [1280],
-    html: fixture('Too many stops', `<p>${Array.from({ length: 205 }, (_, n) => `<a href="#s${n}">${n + 1}</a>`).join(' ')}</p>`),
+    expect: ['keys:tab-limit', 'keys:focus-offscreen'], commands: ['keys'], widths: [1280],
+    html: fixture('Too many stops', `<p class="far">${Array.from({ length: 205 }, (_, n) => `<a href="#s${n}">${n + 1}</a>`).join(' ')}</p>`, '.far{position:fixed;left:-10000px;top:0;width:400px}'),
   },
   // G11: a sandboxed frame without scripts fails at once, not after the axe timeout.
   'frame-sandboxed': {
