@@ -1,17 +1,15 @@
 """F1-045, ruling 18 (2026-09-03): what a projected state can substantiate.
 
-The schema supplies the population, this table names evidence, and the
-classifier and the lexicon supply the implementations being checked. The
-separate CaseRoom rendering check is outstanding and can use this same
-delivery evidence table.
+The migrated-schema population is checked in test_projection_honesty_catalog.
+These fast tests check the evidence table, lexicon, classifier and source
+reader inventory. The separate CaseRoom rendering check is outstanding and
+can use the same delivery evidence table.
 """
 from collections import Counter
 import json
 from pathlib import Path
 import re
-import tempfile
 import unittest
-from unittest.mock import patch
 
 from packages.spine.console.notice_read import DeliveryRung, _classify
 from packages.spine.tests import test_console_lexicon as lexicon
@@ -90,46 +88,28 @@ CLASSIFICATION = {
 }
 
 
+def evidence_votes():
+    return Counter(
+        f"{axis}:{word}"
+        for axis, classes in EVIDENCE.items()
+        for words in classes.values()
+        for word in words.split()
+    )
+
+
 class ProjectionHonesty(unittest.TestCase):
-    def assert_total(self):
-        votes = Counter(
-            f"{axis}:{word}"
-            for axis, classes in EVIDENCE.items()
-            for words in classes.values()
-            for word in words.split()
-        )
-        schema = {f"event:{word}" for word in lexicon.event_literals()}
-        for axis, table, column in lexicon.REGISTRIES:
-            schema.update(f"{axis}:{word}" for word in lexicon.registry_words(table, column))
-        self.assertTrue(schema)
+    def test_evidence_is_unique_and_matches_the_lexicon(self):
+        votes = evidence_votes()
+        self.assertTrue(votes)
         self.assertEqual(
-            (sorted(schema - votes.keys()), sorted(votes.keys() - schema),
-             sorted(word for word, count in votes.items() if count != 1)),
-            ([], [], []),
-            "schema literals missing evidence, stale table literals, or duplicate assignments",
+            sorted(word for word, count in votes.items() if count != 1),
+            [],
+            "literals with duplicate evidence assignments",
         )
         answers, _ = lexicon.parse_lexicon()
         raw = lexicon.DELIBERATELY_RAW.keys() | lexicon.RULED_RAW.keys()
-        self.assertEqual(set(answers), schema - raw, "lexicon coverage differs from the schema")
-
-    def test_evidence_is_total_and_unique(self):
-        self.assert_total()
-
-    def test_a_new_check_literal_without_evidence_turns_totality_red(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            migrations = Path(tmp)
-            # Use the live migration sequence and add a new, later CHECK.
-            for path in lexicon.MIGRATIONS.glob("*.sql"):
-                (migrations / path.name).symlink_to(path)
-            populated = lexicon.registry_words("spine.delivery_projections", "state")
-            words = ", ".join(repr(word) for word in sorted(populated | {"fictional_new_rung"}))
-            (migrations / "9999_fictional_projection.sql").write_text(
-                "ALTER TABLE spine.delivery_projections ADD CHECK "
-                f"(state IN ({words}));"
-            )
-            with patch.object(lexicon, "MIGRATIONS", migrations):
-                with self.assertRaisesRegex(AssertionError, "delivery:fictional_new_rung"):
-                    self.assert_total()
+        self.assertEqual(set(answers), votes.keys() - raw,
+                         "lexicon coverage differs from the evidence table")
 
     def test_delivery_classifier_obeys_the_evidence_table(self):
         self.assertEqual(set(CLASSIFICATION), set(DELIVERY))
