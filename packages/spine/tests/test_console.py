@@ -210,18 +210,26 @@ class ConsoleReadPathTest(unittest.TestCase):
         name."""
         with self.conn.cursor() as cur:
             cur.execute(
-                "SELECT pg_get_userbyid(m.member) "
+                "SELECT pg_get_userbyid(m.member), m.admin_option, "
+                "m.inherit_option, m.set_option "
                 "FROM pg_auth_members m "
                 "JOIN pg_roles r ON r.oid = m.roleid "
                 "WHERE r.rolname = 'spine_console_reader'")
-            members = sorted(x[0] for x in cur.fetchall())
+            # The applier's edge is named only; spine_app's is pinned whole.
+            members = sorted((x[0],) if x[0] != "spine_app" else tuple(x)
+                             for x in cur.fetchall())
             cur.execute("SELECT current_user")
             applier = cur.fetchone()[0]
+        # #482 D5 (2026-11-22, the founder's standing delegation): Q-12's
+        # app role is named. ~~`members == [applier]`~~ — 0142 adds exactly
+        # one edge, spine_app, SET only: no ADMIN, no INHERIT.
         self.assertEqual(
-            members, [applier],
+            members, sorted([(applier,),
+                             ("spine_app", False, False, True)]),
             "the reader is assumable by someone other than the migration "
-            "applier, or by nobody — either way `SET LOCAL ROLE` in "
-            "read_queue is resting on an assumption nothing states")
+            "applier and spine_app (SET only), or by nobody — either way "
+            "`SET LOCAL ROLE` in read_queue is resting on an assumption "
+            "nothing states")
         # …and the OWNER is assumable by nobody at all. A definer view's
         # owner that anyone can become is not a boundary.
         with self.conn.cursor() as cur:

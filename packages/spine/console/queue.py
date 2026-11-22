@@ -365,11 +365,14 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200,
             except psycopg.errors.InsufficientPrivilege as exc:
                 # 0015's installer membership is not the app credential.
                 # 0142 admits spine_app to this reduced reader with SET
-                # only; a missing or drifted edge is a configuration fault.
+                # only (Q-12's app role, #482 D5); a missing or drifted
+                # edge is a configuration fault, and the refusal points at
+                # Q-12 so the reader of the error finds the decision.
                 raise RuntimeError(
                     f"the connected role cannot assume {READER_ROLE!r}: "
-                    "the spine_app SET-only reader membership is missing "
-                    "or was changed."
+                    "the app-role decision (Q-12) names spine_app, and 0142 "
+                    "grants it this reader SET-only; this role holds no "
+                    "such membership, or it was changed."
                 ) from exc
             cur.execute("SELECT set_config('app.tenant_id', %s, true)",
                         (tenant_id,))
@@ -452,8 +455,9 @@ def read_evidence(conn, *, tenant_id: str, card_id: str) -> list[EvidenceRow]:
                 # Match read_queue's named configuration refusal.
                 raise RuntimeError(
                     f"the connected role cannot assume {READER_ROLE!r}: "
-                    "the spine_app SET-only reader membership is missing "
-                    "or was changed."
+                    "the app-role decision (Q-12) names spine_app, and 0142 "
+                    "grants it this reader SET-only; this role holds no "
+                    "such membership, or it was changed."
                 ) from exc
             cur.execute("SELECT set_config('app.tenant_id', %s, true)",
                         (tenant_id,))
