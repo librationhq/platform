@@ -1,5 +1,6 @@
 """THE ATTACK ON THE APPEAL'S CLOCK (issue #634, pull request #713), round
-one, on head e4d0bb9279da89384652aeab2dfca6ad080fa6ae.
+one, on head e4d0bb9279da89384652aeab2dfca6ad080fa6ae. Three BLOCKING
+witnesses, one OPEN with no owning issue yet, and one OPEN owned by #696.
 
 The change claims that her answer is the only road that ends or delays her
 escalation: the guard of 0141 refuses every other write to
@@ -8,7 +9,8 @@ written by any role, keeps an unanswered appeal silent for more than a day",
 and one appeal that cannot be escalated never silences the others. Each
 witness below writes, as the application's own role (a real login of
 `spine_app` on this test database only, as `test_appeal_clock`'s round-two
-witnesses take it), one value the guard or the CHECK ADMITS, and then reads
+witnesses take it), one value the guard or the CHECK ADMITS (the last
+writes the appeal's own row, which main admits), and then reads
 the invariant the issue states: "At every moment an unanswered appeal has
 either time left on its clock or an open escalation."
 
@@ -97,9 +99,10 @@ class StartBeforeYearOne(_Attack):
         `LEAST(k.started_at, a.created_at)` to Python (`escalation.py`,
         `sweep_appeal_clocks`), which cannot hold that instant, so the organ
         raises before its per-appeal loop: no other appeal on the campus is
-        escalated, listed or paged, on this beat or any later one. The
+        escalated, listed or paged, on this beat or any later one, until a
+        seat happens to answer that one appeal (nothing names it). The
         start can never be moved back (the guard refuses a later start for
-        every role, in replica mode too)."""
+        every role, the owner's and in replica mode too)."""
         app = self._app_login()
         honest = self._contest(self._report("year-one-honest"),
                                "Fictionally, nobody answered me.")["appeal_id"]
@@ -247,6 +250,43 @@ class StartInTheFuture(_Attack):
             "appeal past a day; the beat said only "
             f"{out['errors'].get('appeal_clock')!r}")
         self.assertEqual(len(self._mine(old)), 1)
+
+
+class AnswerWrittenByTheRole(_Attack):
+    @unittest.expectedFailure
+    def test_OPEN_her_escalation_closes_only_under_a_named_human_s_SEALED_answer(self):  # noqa: E501
+        """OPEN (declared by the change; owned by #696). "Open" is computed
+        as escalated AND unanswered (`read_stale_tasks`, the page arm), and
+        the application's role may still write an appeal's answer columns
+        itself (0112 admits opened/routed -> answered with a class and a
+        name). One such write ends her escalation, with no
+        `appeal.answered` sealed and no human's act through the seat's
+        route: she drops out of the seat's open clocks and the page lane,
+        unanswered in fact. OPEN, not blocking: the write was the
+        application role's on main before this change; the change only
+        gives it this consequence, and says so.
+        EXPECTED_FAILURE: #696, an appeal is marked answered only together with its sealed appeal.answered by a named human (the seat's route), so no row write ends her escalation
+        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
+        EXPECTED_FAILURE_PATH: packages/spine/escalation.py
+        """
+        app = self._app_login()
+        mine, contest, _ = self._escalated("forged-answer")
+        appeal_id = contest["appeal_id"]
+        admitted = self._admitted(
+            app, "UPDATE spine.appeals SET state = 'answered', "
+                 "answer_class = 'covered', answered_by = %s "
+                 "WHERE tenant_id = %s AND appeal_id = %s",
+            clock.SEAT, T1, appeal_id)
+        sealed = self._q(
+            "SELECT count(*) FROM spine.event_staging WHERE tenant_id = %s "
+            "AND literal = 'appeal.answered' AND payload->>'appeal_id' = %s",
+            T1, appeal_id)[0][0]
+        self.assertTrue(
+            len(self._mine(appeal_id)) == 1 or sealed == 1,
+            "a row write by the application's role "
+            f"(admitted={admitted}) ended her escalation with no sealed "
+            "answer: she is no longer listed for the seat or paged, and no "
+            "named human answered her")
 
 
 if __name__ == "__main__":
