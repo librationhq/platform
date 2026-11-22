@@ -41,3 +41,10 @@ class CollectorDatabase(unittest.TestCase):
                 for fact in row.after_evidence:
                     self.assertEqual(fact[0], expected)
                 self.assertEqual(dict(row.after_pass)[row.intake_id], fixture.effective_rank)
+        chronology = qualifier.ac5_chronology.resolve(run, cases)
+        self.assertEqual(chronology.failures, [])
+        for index, row in enumerate(run.observations):
+            pages = chronology.by_receipt[row.intake_id]
+            self.assertIn((index, "landing"), pages)
+            if row.after_pass is not None:
+                self.assertTrue(pages[index, "after"].assigned_proven)

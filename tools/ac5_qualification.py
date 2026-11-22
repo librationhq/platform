@@ -10,6 +10,11 @@ from collections import Counter
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+if __package__:
+    from . import ac5_chronology
+else:
+    import ac5_chronology
+
 RULE = "https://github.com/librationhq/platform/blob/26aeddcf/exchange/RULINGS_2026-10-16.md#L59"
 LIMIT_NS = 5_000_000_000
 RUN_COUNT = 3
@@ -327,6 +332,8 @@ def main(argv=None):
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--fixtures", action="store_true", help="print the fictional report roster")
     action.add_argument("--observations", type=Path, help="check a captured JSON transcript")
+    parser.add_argument("--source-chronology", nargs="?", const="*", metavar="FIXTURE",
+                        help="check source timelines and optionally show one fixture’s bounds on every GET")
     args = parser.parse_args(argv)
     if args.fixtures:
         print(json.dumps({"ruling": RULE, "runs_required": RUN_COUNT,
@@ -337,10 +344,22 @@ def main(argv=None):
     if args.observations is None:
         parser.exit(2, "AC-5 UNMEASURED. Supply a functional transcript. Queue order and approved-host performance are unevaluated.\n")
     try:
-        statistics, failures = check_campaign(transcript(args.observations))
+        runs = transcript(args.observations)
+        statistics, failures = check_campaign(runs)
+        details = {}
+        if args.source_chronology:
+            planned = {f.key: f for f in fixtures()}
+            if args.source_chronology != "*" and args.source_chronology not in planned:
+                raise ValueError("unknown fixture for source chronology")
+            summaries = []
+            for run in runs:
+                chronology = ac5_chronology.resolve(run, planned)
+                summaries.append(chronology.summary(run, args.source_chronology))
+                failures.extend(chronology.failures)
+            details["source_chronology"] = summaries
     except (OSError, ValueError, TypeError, KeyError) as error:
         parser.exit(2, f"Invalid AC-5 transcript: {error}\n")
-    print(json.dumps({"ruling": RULE, "statistics": statistics, "failures": failures,
+    print(json.dumps({**details, "ruling": RULE, "statistics": statistics, "failures": failures,
                       "queue_order": "unevaluated", "approved_host_performance": "unevaluated"},
                      indent=2))
     return int(bool(failures))
