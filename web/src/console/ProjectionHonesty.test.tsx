@@ -53,17 +53,17 @@ const notice: CardNotice = {
   },
 }
 
-async function readCard() {
+async function readCard(cardNotice = notice) {
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-    Response.json({ card_id: cardId, notices: [notice] }),
+    Response.json({ card_id: cardId, notices: [cardNotice] }),
   )
-  const { container } = render(<CaseRoom cardId={cardId} />)
+  const { container, unmount } = render(<CaseRoom cardId={cardId} />)
   const panel = await waitFor(() => {
     const panel = container.querySelector('.deliverypanel')
     expect(panel).not.toBeNull()
     return panel!
   })
-  return { container, panel }
+  return { container, panel, unmount }
 }
 
 function assertHonestCard(container: ParentNode, panel: Element) {
@@ -111,6 +111,35 @@ function assertHonestCard(container: ParentNode, panel: Element) {
 it('renders every live delivery state and withheld evidence from the CaseRoom read', async () => {
   const { container, panel } = await readCard()
   assertHonestCard(container, panel)
+})
+
+it('only changes Entry text when delivery evidence changes', async () => {
+  const fates = deliveries.filter(({ honesty }) => honesty === 'did_not_go')
+  const rungs = deliveries.filter(({ honesty }) => honesty !== 'did_not_go')
+  const reason = 'We planned 1 on SMS, and the operator read the exercise brief.'
+  const adjacentNotice = {
+    ...notice,
+    approval: { ...notice.approval!, reason },
+  }
+
+  async function textOutsideEntries(receipts: DeliveryRung[]) {
+    const { container, unmount } = await readCard({
+      ...adjacentNotice, deliveries: [...receipts, ...fates],
+    })
+    const snapshot = container.cloneNode(true) as Element
+    unmount()
+    snapshot.querySelectorAll('[data-entry-witness]').forEach((entry) => entry.remove())
+    return (snapshot.textContent ?? '').replace(/\\s+/g, ' ').trim()
+  }
+
+  // Preserve the approved fate reasons and the unrelated approval text in
+  // every read. Change only the presence of the receipt supplying a claim.
+  const withoutReceipts = await textOutsideEntries([])
+  expect(withoutReceipts).toContain(reason)
+  expect(await textOutsideEntries(rungs)).toBe(withoutReceipts)
+  for (const rung of rungs) {
+    expect(await textOutsideEntries([rung]), rung.state).toBe(withoutReceipts)
+  }
 })
 
 const lies: [string, (panel: Element) => void][] = [
