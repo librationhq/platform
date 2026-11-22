@@ -50,6 +50,7 @@ function cleanLedger(): CardLedger {
         literal: 'notice.drafted',
         actor_type: 'system_job',
         actor_ref: 'notify.compose',
+        actor_kind: 'machine',
         recorded_at: '2026-08-12T20:12:03.000Z',
       },
       {
@@ -58,6 +59,7 @@ function cleanLedger(): CardLedger {
         literal: 'notice.approved',
         actor_type: 'human',
         actor_ref: 'dean-okonkwo',
+        actor_kind: 'seat',
         recorded_at: '2026-08-12T20:14:41.000Z',
       },
     ],
@@ -285,6 +287,97 @@ describe('§5.7 — every entry is attributed, in the voice its kind earns',
     expect(h.textContent).toBe('Correction issued')
     expect(h.textContent).not.toContain('correction.issued')
     expect(h.className).not.toContain('mono')
+  })
+})
+
+// Issue 675 — A MEMBER'S ACT IS SERVED WITH NO REFERENCE, AND SHOWN SO.
+//
+// The read withholds the actor's ref for the acts a member takes (her report,
+// her contest, her standing question, her ride-back answer) and serves the
+// wire's class word instead. The screen prints that word where a name would
+// be, in the machine's face, and mints no sentence about her: the words a
+// seat reads there are the founder's (issue 675).
+const E3 = 'aaaaaaaa-0000-4000-8000-000000000003'
+/** A fictional member's contact: it must never reach the DOM. */
+const MEMBER_CONTACT = 'ledger-screen-member@example.edu'
+
+function memberLedger(): CardLedger {
+  const l = cleanLedger()
+  l.entries.unshift({
+    event_id: E3,
+    seq: 1,
+    literal: 'report.received',
+    actor_type: 'human',
+    actor_ref: null,
+    actor_kind: 'member',
+    recorded_at: '2026-08-12T20:10:00.000Z',
+  })
+  return l
+}
+
+describe("Issue 675 — a member's act is shown without her reference", () => {
+  it('reads `act of` and the wire\'s class word, in the machine face', async () => {
+    const { container } = await withLedger(memberLedger())
+    await waitFor(() => expect(container.querySelectorAll('.lentry')).toHaveLength(3))
+    const [member, machine, seat] = [...container.querySelectorAll('.lentry')]
+    const who = member.querySelector('.who')!
+    expect(who.textContent).toBe('act of member')
+    expect(who.querySelector('b')!.className).toContain('mono')
+    // the positive controls: the seat is still named in the human face, the
+    // machine still by its ref
+    expect(seat.querySelector('.who b')!.textContent).toBe('dean-okonkwo')
+    expect(seat.querySelector('.who b')!.className).not.toContain('mono')
+    expect(machine.querySelector('.who')!.textContent).toContain('by notify.compose')
+    // nothing an empty or absent ref would print
+    expect(container.textContent).not.toContain('null')
+    expect(container.textContent).not.toContain('undefined')
+  })
+
+  it('a row reads, to a screen reader, as today\'s rows do: time, headline, who, seal', async () => {
+    const { container } = await withLedger(memberLedger())
+    await waitFor(() => expect(container.querySelectorAll('.lentry')).toHaveLength(3))
+    const row = container.querySelector('.lentry')!
+    expect(row.tagName).toBe('ARTICLE')
+    expect(row.getAttribute('aria-hidden')).toBeNull()
+    expect(row.querySelector('h4')!.textContent).toBe(sentence('event:report.received'))
+    expect(row.textContent).toContain('act of member')
+    expect(row.textContent).toContain(`${E3} · sealed`)
+    // no new stop on the Tab walk: a ledger line holds no control at all
+    expect(container.querySelectorAll(
+      '.lentry a, .lentry button, .lentry input, .lentry [tabindex]')).toHaveLength(0)
+  })
+
+  it('REFUSES a member line that arrives WITH a reference, and never prints it', async () => {
+    const leaked = memberLedger()
+    leaked.entries[0].actor_ref = MEMBER_CONTACT
+    const { container } = await withLedger(leaked)
+    await waitFor(() => expect(container.textContent).toContain('✕ no ledger'))
+    expect(container.textContent).toContain('the read answered with an invalid record')
+    expect(container.textContent).not.toContain(MEMBER_CONTACT)
+    expect(container.querySelector('.lentry')).toBeNull()
+  })
+
+  it('REFUSES a seat line that arrives with NO reference', async () => {
+    const nameless = cleanLedger()
+    nameless.entries[1].actor_ref = null
+    const { container } = await withLedger(nameless)
+    await waitFor(() => expect(container.textContent).toContain('✕ no ledger'))
+    expect(container.querySelector('.lentry')).toBeNull()
+  })
+
+  it('REFUSES a line whose kind the wire does not define', async () => {
+    const odd = memberLedger() as unknown as { entries: Record<string, unknown>[] }
+    odd.entries[0].actor_kind = 'reporter'
+    const { container } = await withLedger(odd)
+    await waitFor(() => expect(container.textContent).toContain('✕ no ledger'))
+    expect(container.querySelector('.lentry')).toBeNull()
+  })
+
+  it('finds no axe violation on a ledger with a withheld member act', async () => {
+    const { container } = await withLedger(memberLedger())
+    await waitFor(() => expect(container.querySelectorAll('.lentry')).toHaveLength(3))
+    const result = await axe.run(container, { resultTypes: ['violations'] })
+    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
   })
 })
 

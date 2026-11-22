@@ -66,6 +66,7 @@ from __future__ import annotations
 import hashlib
 import uuid
 from datetime import datetime, timezone
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -85,6 +86,112 @@ CHECKED_LAYERS = ("canonical", "chain")
 
 #: The two it does NOT reach, said out loud for the same reason.
 UNCHECKED_LAYERS = ("merkle", "timestamp", "coverage")
+
+# ── WHOSE ACT A LINE IS, AND WHETHER THIS READ NAMES THEM (#675) ─────────────
+#
+# Decided 2026-11-22 under the founder's standing delegation (fictional data;
+# it widens a protection; undoable), recorded on issue #675: **a seat reads
+# no member's reference off this ledger.** `report.received` is sealed with
+# the reporter's reference verbatim (a texter's number, a web reporter's
+# self-typed address, or `anonymous`), an un-anchored `appeal.opened` with
+# the appellant's, and a contest or a ride-back answer with
+# `reporter-of:<report id>` — a value equal across her acts on that card. The
+# chain keeps them (what the sealed record carries is the founder's and is
+# not touched here); this READ stops handing them out. A seat's own act
+# still names the seat, and a machine's its ref.
+#
+# **THE RULE IS THE ACT'S KIND, NEVER THE LOOK OF THE VALUE.** A member can
+# type anything as her reference, a seat's handle included, so nothing below
+# reads the actor's ref. The kind is the literal's, classified HERE and only
+# here; for the one literal a member and a seat both seal, it is the shape of
+# the payload the PRODUCER wrote (its keys), which no member can type.
+#
+# **THE CLASSIFICATION IS HELD COMPLETE BY A TEST, AND THE READ FAILS
+# CLOSED.** Every literal a human can seal — `store/fold.py`'s
+# `HUMAN_ACT_LITERALS` and `test_human_act_actor.py`'s `MIXED_ACTOR_LITERALS`,
+# which that module's tooth two holds complete against every production site
+# sealing a human actor — sits in exactly one set below
+# (`test_ledger_withholds_member_contact.py`). A human act under a literal in
+# none of them is served `unclassified`, with no reference: the day a new
+# member act lands unseated, this read withholds it rather than names her.
+# (Kept in this module, not beside `HUMAN_ACT_LITERALS`: the fold's
+# behaviour is not this change's, and the list of what a human can seal is
+# split across that module and a test module.)
+
+#: A MEMBER's own acts: the reporter's filing, the appellant's contest or
+#: standing question, the reporter's No to the ride-back ask.
+MEMBER_ACT_LITERALS = frozenset({
+    "report.received",        # intake/intake.py — her filing, by every door
+    "appeal.opened",          # appeal.py — her contest or standing question
+    "verification.negative",  # ride_back.py — her No, by the ask's link
+})
+
+#: The ONE literal a member and a seat both seal, and the payload key that
+#: marks the SEAT's shape. `verification.confirmed` is the reporter's Yes by
+#: the ride-back ask's link (`ride_back.py::answer`: class, leaf, `ask_id`,
+#: answer) AND a named operator's attestation (`verification.py::
+#: attest_verification`: class, leaf, `reason_code`). Named a seat's act only
+#: when the attestation's key is there and the ask's is not; any other shape
+#: — her answer, or a shape neither producer writes — is withheld.
+SPLIT_ACT_LITERALS = {
+    "verification.confirmed": {"seat_key": "reason_code",
+                               "member_key": "ask_id"},
+}
+
+#: A SEAT's own acts — a witnessed operator, a dispatcher, an assignee, the
+#: on-call: every other literal a human can seal, including the five a
+#: machine may also seal (a machine's line is `machine`, by its actor type).
+SEAT_ACT_LITERALS = frozenset({
+    "appeal.answered", "assign.acknowledged", "assign.acknowledged_on_behalf",
+    "assign.assigned", "assign.reassigned", "card.reopened",
+    "claim.ratified", "claim.reratified", "correction.issued",
+    "emergency_handoff.artifact_ratified",
+    "emergency_handoff.artifact_revoked", "notice.approved",
+    "notice.rejected", "notice.resolved", "notice.withdrawn",
+    "page.acknowledged", "page.manual_fallback_recorded",
+    "protect.obligation_discharged", "quarantine.readmitted",
+    "redirect.contact_attempted", "redirect.handoff_confirmed",
+    "report.dispositioned", "restore_reach.resolved",
+    "verification.class_selected",
+    # the five a human OR a machine may seal (MIXED_ACTOR_LITERALS)
+    "delivery.endpoint_suppressed", "notice.expired", "route.resolved",
+    "workorder.closed", "workorder.linked",
+})
+
+#: 0002's CHECK vocabulary for `spine.events.actor_type`, less the person:
+#: the two MACHINE words. Spelled as the machines rather than as the person
+#: so this READ is not counted as a site that seals a human actor
+#: (`test_human_act_actor.py`'s tooth two scans for that constant). A type
+#: outside the vocabulary cannot be stored; were one read, it is not a
+#: machine, and falls through to the literal's classification.
+MACHINE_ACTOR_TYPES = ("ai_run", "system_job")
+
+#: The wire's words for whose act a line is. `seat` and `machine` lines carry
+#: their ref; `member` and `unclassified` lines carry none.
+ACTOR_KINDS = ("seat", "member", "machine", "unclassified")
+
+
+def actor_kind(literal: str, actor_type: str, payload) -> str:
+    """Whose act this sealed line is — from the literal, the actor TYPE (a
+    column the producer's code sets) and, for the split literal, the
+    payload's keys. Never from the actor's ref: it is not an argument."""
+    if literal in MEMBER_ACT_LITERALS:
+        return "member"
+    if actor_type in MACHINE_ACTOR_TYPES:
+        return "machine"
+    split = SPLIT_ACT_LITERALS.get(literal)
+    if split is not None:
+        keys = payload if isinstance(payload, dict) else {}
+        return ("seat" if split["seat_key"] in keys
+                and split["member_key"] not in keys else "member")
+    if literal in SEAT_ACT_LITERALS:
+        return "seat"
+    return "unclassified"
+
+
+def serves_actor_ref(kind: str) -> bool:
+    """Only a seat's and a machine's line is named on this read."""
+    return kind in ("seat", "machine")
 
 _EVENTS = """
 SELECT event_id, tenant_id, seq, card_id, literal, actor_type, actor_ref,
@@ -121,11 +228,32 @@ class LedgerEntry(BaseModel):
     #: Collapsing the two into one string here would make that undecidable
     #: one layer up.
     actor_type: str
-    actor_ref: str
+    #: The sealed actor's ref for a SEAT's or a MACHINE's act; `None` for a
+    #: member's act and for an unclassified human act (#675, `actor_kind`).
+    #: Never a digest, a length or a stand-in: anything per-person here
+    #: would let a seat link one member's acts to each other.
+    actor_ref: str | None
+    #: Whose act this is: `seat` · `member` · `machine` · `unclassified`
+    #: (`ACTOR_KINDS`), by `actor_kind()` — the act's kind, never the look of
+    #: the ref.
+    actor_kind: Literal["seat", "member", "machine", "unclassified"]
     #: THE SHAPE OF THE PAYLOAD, NEVER ITS CONTENTS — see the module
     #: docstring. Sorted so two reads of one event render identically.
     payload_keys: list[str]
     recorded_at: datetime
+
+
+def _entry(r) -> LedgerEntry:
+    """One sealed row as a ledger line — the ONE construction both reads use,
+    so neither route can serve a member's ref the other withholds. The chain
+    walk reads the stored rows, never these lines."""
+    kind = actor_kind(r["literal"], r["actor_type"], r["payload"])
+    return LedgerEntry(
+        event_id=str(r["event_id"]), seq=r["seq"], literal=r["literal"],
+        actor_type=r["actor_type"],
+        actor_ref=r["actor_ref"] if serves_actor_ref(kind) else None,
+        actor_kind=kind, payload_keys=sorted(r["payload"]),
+        recorded_at=r["recorded_at"])
 
 
 class ChainCondition(BaseModel):
@@ -245,11 +373,7 @@ def read_ledger(conn, *, tenant_id: str, card_id: str) -> CardLedger:
         # the export link from this, and echoing back what was typed would
         # carry a caller's capitalisation into the proof's filename.
         card_id=str(wanted),
-        entries=[LedgerEntry(
-            event_id=str(r["event_id"]), seq=r["seq"], literal=r["literal"],
-            actor_type=r["actor_type"], actor_ref=r["actor_ref"],
-            payload_keys=sorted(r["payload"]), recorded_at=r["recorded_at"])
-            for r in mine],
+        entries=[_entry(r) for r in mine],
         chain=ChainCondition(
             entries=walked, breaks=len(breaks),
             first_break=breaks[0] if breaks else None,
@@ -323,11 +447,7 @@ def read_ledger_as_recorded(conn, *, tenant_id: str, card_id: str,
         card_id=str(wanted), recorded_before=cutoff, observed_at=observed,
         basis="stored sealed-event recorded_at",
         selection="matching sealed entries" if selected else "no matching sealed entries",
-        entries=[LedgerEntry(
-            event_id=str(r["event_id"]), seq=r["seq"], literal=r["literal"],
-            actor_type=r["actor_type"], actor_ref=r["actor_ref"],
-            payload_keys=sorted(r["payload"]), recorded_at=r["recorded_at"])
-            for r in selected],
+        entries=[_entry(r) for r in selected],
         chain_at_read=ChainCondition(
             entries=walked, breaks=len(breaks),
             first_break=breaks[0] if breaks else None, at=observed,

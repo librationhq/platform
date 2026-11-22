@@ -932,6 +932,14 @@ def console_card_ledger(
     queue stays open — `console.queue` is the shield's own projection and
     serves no `actor.ref`.
 
+    **AND SINCE #675 (2026-11-22, the founder's standing delegation) THE
+    SEAT IS NOT HANDED THE MEMBER EITHER.** A member's act — her report, her
+    contest or standing question, her ride-back answer — is served with
+    `actor_ref: null` and `actor_kind: "member"`, here and on
+    `…/as-recorded`, by the act's kind (`console/ledger.py::actor_kind`),
+    never the look of the ref. A seat's act still names the seat. The sealed
+    chain is unchanged, so the walk and the export are too.
+
     A READ. Nothing on this path can write an event; `spine.events` refuses
     UPDATE/DELETE/TRUNCATE at the trigger anyway (0002, `ENABLE ALWAYS`).
 
