@@ -53,6 +53,11 @@ VERIFIER = str(pathlib.Path(__file__).resolve().parents[3]
 BOUND = 60
 HELD = "You said this was wrong. A named human holds that."
 UNHELD = "You said this was wrong."
+#: every kind of escalation task opened on a card (`escalation.py`'s four
+#: sweep arms and `ride_back.ESCALATION_KIND`, her second No), each answered
+#: through `POST /api/console/stale/{task_id}/resolve`
+TASK_KINDS = ("notice_draft", "assignment_ack", "card_waiting_owner_assigned",
+              "handoff_unconfirmed", "ride_back_negatives")
 
 
 def _client():
@@ -627,13 +632,18 @@ class Contested(_Campus):
                        - MEMBER_ACT_LITERALS)
         # MEASURED at this change: 29 refusing (28 on the base, and
         # `appeal.routed`), 5 mixed, 2 card-free, 3 hers (the ledger's
-        # member acts, #675), so 29 kinds of a seat's act can stand on her
-        # card
+        # member acts, #675), so 29 kinds of a seat's act staged on her
+        # card; and (round two's D1) 1 kind recorded on a row alone, the
+        # clock answered on her card, driven through its route by C11:
+        # 30 kinds in all
+        from packages.spine.appeal import ROW_ONLY_SEAT_ACTS
         self.assertEqual(
             (len(HUMAN_ACT_LITERALS), len(census.MIXED_ACTOR_LITERALS),
              len(census._CARD_FREE_HUMAN_ACTS), len(MEMBER_ACT_LITERALS),
-             len(kinds)),
-            (29, 5, 2, 3, 29), "the census moved: count it again")
+             len(kinds), len(ROW_ONLY_SEAT_ACTS)),
+            (29, 5, 2, 3, 29, 1), "the census moved: count it again")
+        self.assertEqual([t for t, _c, _m in ROW_ONLY_SEAT_ACTS],
+                         ["spine.escalation_tasks"])
         self._on_call(OPS)
         for literal in kinds:
             with self.subTest(literal=literal):
@@ -645,6 +655,60 @@ class Contested(_Campus):
                 self.assertEqual(self._row(contest["appeal_id"])[1], OKAFOR,
                                  f"a seat's {literal} on her card did not "
                                  "make it contested")
+
+    def test_C11_the_seat_that_answered_an_escalation_on_her_card_through_the_stale_route(self):  # noqa: E501
+        """P3, round two's D1 (the check's F1, BLOCKING): a seat's recorded
+        act on her card counts WHEREVER it is recorded. The stale route's
+        answer is recorded on the task row alone (`escalation_tasks.
+        resolved_by`; the statespec rules `stale_resolved` internal, so
+        nothing is staged on her card in the seat's name). The seat that
+        answered her ride-back escalation with "the fix holds" must not
+        hold, answer or take over her "The fix did not hold." Every kind of
+        task the escalations open on a card. FIXTURE for the machine's half
+        only: each task opened by `escalation.open_task`, the one writer the
+        sweep and her second No use; the seat's half is the route. A task
+        answered after she contested does not count."""
+        from packages.spine import escalation
+        self._on_call(OPS)
+        for kind in TASK_KINDS:
+            with self.subTest(kind=kind):
+                mine = self._report(f"c11-{kind}")
+                card = mine["card_id"]
+                with self.conn.transaction(), self.conn.cursor() as cur:
+                    task = escalation.open_task(cur, tenant_id=T1,
+                                                card_id=card, kind=kind)
+                r = self._as(OPS, "POST", f"/api/console/stale/{task}/resolve",
+                             {"reason": "Fictional: checked, the fix holds."})
+                self.assertEqual(r.status_code, 200, r.text)
+                self.assertEqual(self._q(
+                    "SELECT count(*) FROM spine.event_staging WHERE "
+                    "tenant_id = %s AND card_id = %s AND "
+                    "payload->'_actor'->>'ref' = %s", T1, card, OPS), [(0,)],
+                    "fixture: the stale route staged an act on her card")
+                aid = self._contest(mine, "The fix did not hold.")[
+                    "appeal_id"]
+                self.assertEqual(self._row(aid)[:2], ("routed", OKAFOR),
+                                 "the seat that answered her card's "
+                                 f"{kind} escalation holds her contest")
+                self._refused(self._answer(OPS, aid), 403, "contested",
+                              OKAFOR, False)
+                self._refused(self._take(OPS, aid), 403, "contested",
+                              OKAFOR, False)
+                self.assertEqual(self._listed(OPS, aid)["this_seat"]["code"],
+                                 "contested")
+        mine = self._report("c11-after")
+        aid = self._contest(mine)["appeal_id"]
+        self.assertEqual(self._row(aid)[1], OPS)
+        with self.conn.transaction(), self.conn.cursor() as cur:
+            task = escalation.open_task(cur, tenant_id=T1,
+                                        card_id=mine["card_id"],
+                                        kind="card_waiting_owner_assigned")
+        r = self._as(OPS, "POST", f"/api/console/stale/{task}/resolve",
+                     {"reason": "Fictional: the owner has it now."})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._answer(OPS, aid).status_code, 200,
+                         "a seat whose clock answer came after her appeal "
+                         "was refused as contested")
 
 
 class Question(_Campus):

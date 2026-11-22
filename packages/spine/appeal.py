@@ -362,6 +362,24 @@ def _stage(cur, tenant_id, card_id, literal, payload, actor) -> None:
 #: test holds complete; spelled here so the store does not import a read.
 _MEMBER_ACTS = ["report.received", "appeal.opened", "verification.negative"]
 
+#: A seat's act on a card that is recorded on a ROW and nowhere else: no
+#: act is staged on the card in the seat's name, so the reading of the seats
+#: she contests reads the row itself (issue #651, round two's D1: "a seat's
+#: recorded act on her card counts wherever it is recorded"). Each entry is
+#: `(table, columns, the moment column)`; `_contested_sql` reads every one,
+#: and `test_appeal_holder_answers` counts them and drives each through its
+#: own route. Every other place the schema keeps a seat's handle beside a
+#: card is either written with an act staged on the card under the seat's
+#: name (read by the actor) or is not the seat's act (the unit's
+#: `SEAT-ACTS.md` names each).
+#:   - `spine.escalation_tasks.resolved_by`: a named human answers the
+#:     clock (`escalation.resolve_stale_task`, `POST /api/console/stale/
+#:     {task_id}/resolve`); the statespec rules `stale_resolved` internal,
+#:     so the task row is the whole record.
+ROW_ONLY_SEAT_ACTS = (
+    ("spine.escalation_tasks", ("resolved_by",), "resolved_at"),
+)
+
 
 def _contested_sql(card: str, since: str) -> str:
     """THE SEATS SHE CONTESTS ON ONE CARD, as SQL over `%(t)s` and
@@ -372,7 +390,9 @@ def _contested_sql(card: str, since: str) -> str:
     quarantined was never sealed and does not count), or it is named as
     assignee on any of the card's assignments: by the assignment's own sealed
     `assign.assigned`, or, for a row no act stages (a CMMS mirror), by the
-    row's own clock. Every kind of human act counts, by the actor, never by
+    row's own clock, or it is the seat of an act recorded on a row alone
+    (`ROW_ONLY_SEAT_ACTS`: the clock answered on her card), by that row's
+    moment. Every kind of human act counts, by the actor, never by
     a list of literals, so a new human act on a card is read the day it is
     sealed; the member's own acts are left out (`_MEMBER_ACTS`). The
     staged copy is kept for good (0131) and carries the act's own moment
@@ -406,7 +426,11 @@ def _contested_sql(card: str, since: str) -> str:
         "AND NOT EXISTS (SELECT 1 FROM spine.event_staging a "
         "  WHERE a.tenant_id = %(t)s AND a.card_id = x.card_id "
         "  AND a.literal = 'assign.assigned' "
-        "  AND a.payload->>'assignment_id' = x.assignment_id::text)")
+        "  AND a.payload->>'assignment_id' = x.assignment_id::text) "
+        # round two's D1: the clock answered on her card (ROW_ONLY_SEAT_ACTS)
+        "UNION SELECT r.resolved_by FROM spine.escalation_tasks r "
+        f"WHERE r.tenant_id = %(t)s AND r.card_id = {card} "
+        f"AND r.resolved_by IS NOT NULL AND r.resolved_at < {since}")
 
 
 def _contests(cur, tenant_id, card_id, since, seat) -> bool:
