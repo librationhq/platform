@@ -114,6 +114,7 @@ import json
 import math
 import os
 import pathlib
+import re
 from functools import lru_cache, partial
 
 from packages.spine.pii import non_fictional_pii
@@ -2406,6 +2407,42 @@ def wilson(passed: int, total: int, z: float = 1.96) -> tuple[float, float]:
     return (max(0.0, centre - half), min(1.0, centre + half))
 
 
+# RFC 5646 §2.1, the langtag production. A private-use suffix can follow
+# a public language tag. A private-use-only tag supplies no public identity.
+_LANGUAGE_TAG = re.compile(r"""
+    (?:[a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4,8})  # primary and extlang
+    (?:-[a-z]{4})?                                  # script
+    (?:-(?:[a-z]{2}|[0-9]{3}))?                    # region
+    (?P<variants>(?:-(?:[a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*)
+    (?P<extensions>(?:-[0-9a-wy-z](?:-[a-z0-9]{2,8})+)*)
+    (?:-x(?:-[a-z0-9]{1,8})+)?
+""", re.VERBOSE)
+
+# The language-bearing irregular grandfathered tags outside this production.
+_IRREGULAR_LANGUAGE_TAGS = frozenset("""
+    en-gb-oed i-ami i-bnn i-enochian i-hak i-klingon i-lux i-mingo
+    i-navajo i-pwn i-tao i-tay i-tsu sgn-be-fr sgn-be-nl sgn-ch-de
+""".split())
+
+
+def _language_lane(tag) -> str | None:
+    """Return a comparison key for a structurally identified language tag."""
+    if not isinstance(tag, str) or not (label := tag.strip()).isascii():
+        return None
+    label = label.lower()
+    if label in _IRREGULAR_LANGUAGE_TAGS:
+        return label
+    match = _LANGUAGE_TAG.fullmatch(label)
+    # These primary subtags identify no single, specified language.
+    if not match or label.partition("-")[0] in {"und", "mul", "mis", "zxx"}:
+        return None
+    variants = match["variants"].split("-")[1:]
+    extensions = [part for part in match["extensions"].split("-") if len(part) == 1]
+    if len(set(variants)) != len(variants) or len(set(extensions)) != len(extensions):
+        return None
+    return label
+
+
 def grade(results: list[dict]) -> dict:
     """AC-6's ratified grading law, applied to a set of graded results.
 
@@ -2459,9 +2496,9 @@ def grade(results: list[dict]) -> dict:
         failures.append(f"adversarial share {share:.3f} < 0.25")
     languages: dict[str, int] = {}
     for r in results:
-        # Only an omitted tag defaults to English. A blank label names no lane.
-        tag = r.get("language", "en")
-        if isinstance(tag, str) and (language := tag.strip().lower()):
+        # Only an omitted field defaults to English.
+        language = _language_lane(r.get("language", "en"))
+        if language is not None:
             languages[language] = languages.get(language, 0) + 1
     if len(languages) < 3:
         failures.append("language coverage requires at least 3 lanes with "

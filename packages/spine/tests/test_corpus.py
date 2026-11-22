@@ -2835,6 +2835,25 @@ class TheGradingLaw(unittest.TestCase):
                                                "zh-hant": 30})
         self.assertEqual(report["verdict"], "fail")
 
+    def test_only_a_well_formed_language_tag_can_supply_a_third_lane(self):
+        for tag, eligible in [
+            ("!!!", False), ("not a language", False), ("12", False),
+            ("en--US", False), ("x-practice", False),
+            ("und", False), ("mul", False), ("zxx", False),
+            ("sr-Latn-RS", True), ("es-419", True),
+            ("de-CH-1901", True), ("de-CH-1901-1901", False),
+            ("de-DE-u-co-phonebk", True), ("de-DE-u-co-phonebk-u-ca", False),
+            ("i-klingon", True),
+        ]:
+            with self.subTest(tag=tag):
+                rows = self._results(**{"u6.nothing_missing": (90, 90)})
+                for row, label in zip(rows, ["en", "fr", tag] * 30):
+                    row["language"] = label
+                report = H.grade(rows)
+                self.assertEqual(report["total"], 90)
+                self.assertEqual(report["verdict"], "pass" if eligible else "fail")
+                self.assertEqual(tag.lower() in report["languages"], eligible)
+
     def test_a_ZERO_TOLERANCE_miss_fails_however_high_the_MEAN(self):
         """The shared measurement law, item 1: *"no mean hides a zero in
         a safety stratum"*. 199 of 200 is a 99.5% aggregate and a red
