@@ -117,10 +117,23 @@ def _reopened(self):
 
 
 def _queue(self):
+    """The rows still WAITING (#510, founder ruling 160: a landed row is
+    marked `drained_at` and stays, with her words removed; the queue is
+    `damper.ACTIVE`)."""
     return self._rows(
         "SELECT payload->'appeal'->>'report_id', payload->>'content_text',"
         " priority, not_before > now() FROM spine.intake_overflow "
-        "WHERE tenant_id = %s ORDER BY enqueued_at", db_util.TENANT)
+        "WHERE tenant_id = %s AND " + damper.ACTIVE + " ORDER BY "
+        "enqueued_at", db_util.TENANT)
+
+
+def _done(self):
+    """The rows that LEFT the queue (#510): each marked, and what is left of
+    its payload, which must be the door's channel word and nothing of hers."""
+    return self._rows(
+        "SELECT priority, payload FROM spine.intake_overflow WHERE "
+        "tenant_id = %s AND drained_at IS NOT NULL ORDER BY enqueued_at",
+        db_util.TENANT)
 
 
 def _quarantined(self):
@@ -133,7 +146,8 @@ def _due(self):
     HELD_RETRY_SECONDS`): a row write, never a sleep."""
     self._rows("UPDATE spine.intake_overflow SET not_before = now() - "
                "interval '1 second' WHERE tenant_id = %s AND not_before "
-               "IS NOT NULL RETURNING overflow_id", db_util.TENANT)
+               "IS NOT NULL AND " + damper.ACTIVE + " RETURNING overflow_id",
+               db_util.TENANT)
 
 
 @contextlib.contextmanager
@@ -191,6 +205,7 @@ class _Borrowed:
     _held = _held
     _reopened = _reopened
     _queue = _queue
+    _done = _done
     _quarantined = _quarantined
     _due = _due
     _row_held = _row_held
@@ -423,6 +438,9 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
         tick = intake_worker.drain_tick(self.conn, tenant_id=db_util.TENANT)
         self.assertEqual(tick["drained"], 2, tick)
         self.assertEqual(self._queue(), [])
+        # #510: both rows stay, marked done, holding none of her words
+        self.assertEqual(self._done(), [("tripwire_lexicon",
+                                         {"source_channel": "member_web"})] * 2)
         appeals = self._appeals(report["report_id"])
         self.assertEqual(len(appeals), 2, "the drain did not open her own")
         self._holds_on_its_own(report, alarm, [first],
@@ -568,6 +586,7 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
                     "content_text": f"The fictional {tag} lift is stuck."}))
                 [third_done] = _answered([(tf, bf)])
                 after_third = self._queue()
+                after_third_done = self._done()
                 still = still and holding()
         self.assertEqual((drain_returned, still), (True, True),
                          "the drain waited on her held card's row with no "
@@ -590,6 +609,10 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
         self.assertEqual(after_third, [mine],
                          "the door's drain did not go on past her deferred "
                          "row to the report behind it")
+        # #510: the report behind it landed: its row is marked done and
+        # keeps none of that member's words
+        self.assertEqual(after_third_done,
+                         [("normal", {"source_channel": "member_web"})])
         self.assertEqual(self._quarantined(), 0)
         self._due()
         self._burst_live(report["report_id"], alarm)
