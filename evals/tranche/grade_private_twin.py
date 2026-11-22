@@ -14,7 +14,9 @@ mappings from `step.field` to a list of strings. The first checks literal
 case-insensitive absence in recorded text or a list of strings. The second
 requires a recorded list with every member inside the declared set.
 `guidance_sent_to_reporter` reads the observed delivery outcome when a
-case asserts it. Missing evidence earns no passing credit.
+case asserts it. Missing evidence earns no passing credit. A measured
+disagreement still counts when another part of that observation or another
+trial is missing. Repeated trial numbers cannot supply independent observations.
 
 A judgment counts as paired when both sides passed and a recorded answer
 disagrees with the expectations on the other side.
@@ -132,14 +134,51 @@ def recorded_field_grade(case, raw, harness, grade_case_model):
     return True if complete else None
 
 
+def recorded_pipeline_grade(expect, record, claims, harness):
+    """Evaluate the route, structural skip and reconciled result from the evidence each needs."""
+    route = record.get("route")
+    degraded = record.get("degraded")
+    causes = record.get("causes")
+    route_known = route in harness.ROUTES
+    degraded_known = isinstance(degraded, list)
+    causes_known = isinstance(causes, list)
+    if route_known and route != expect["route"]:
+        return False
+    if degraded_known and sorted(degraded) != sorted(expect.get("degraded", [])):
+        return False
+
+    u1, u4, u5 = (claims.get(step) for step in ("u1", "u4", "u5"))
+    gated = u1 is not None and (isinstance(u1, harness.Abstained) or not u1.campus_relevant)
+    downstream = any(step != "u1" for step in claims)
+    if gated and downstream:
+        return False
+    # A recorded downstream step can belong only to an ungated pass. The
+    # structural skip must never be published as degradation or an outage.
+    if not gated and (u1 is not None or downstream):
+        if (degraded_known and "u5" in degraded) or (causes_known and "not_dispatched" in causes):
+            return False
+        if u5 is not None and (not isinstance(u5, harness.Abstained)
+                               or u5.failure_kind != "no_recall_producer"):
+            return False
+
+    complete = (route_known and degraded_known and causes_known
+                and u1 is not None and (gated or u5 is not None))
+    if "person_implicating" in expect:
+        reconciled = harness.person_implicating(u1, u4)
+        # Either step can raise. A negative needs both inputs unless U1 gated.
+        if reconciled is True or gated or (u1 is not None and u4 is not None):
+            if reconciled is not expect["person_implicating"]:
+                return False
+        else:
+            complete = False
+    return True if complete else None
+
+
 def observation_grade(case, record, rules, harness, grade_case_model):
     """A recorded contradiction wins over uncertainty about a different assertion."""
     raw = record.get("claims")
-    if (not isinstance(raw, dict) or "u1" not in raw
-            or record.get("route") not in harness.ROUTES
-            or not isinstance(record.get("degraded"), list)
-            or not isinstance(record.get("causes"), list)):
-        return None
+    if not isinstance(raw, dict):
+        raw = {}
     claims = {}
     for step, fields in raw.items():
         if step not in harness.CLAIM_TYPES or not isinstance(fields, dict):
@@ -147,32 +186,12 @@ def observation_grade(case, record, rules, harness, grade_case_model):
         claim_type = harness.Abstained if fields.get("abstained") is True else harness.CLAIM_TYPES[step]
         claims[step] = claim_type.model_validate(fields, strict=True)
 
-    fields_grade = recorded_field_grade(case, raw, harness, grade_case_model)
-    if fields_grade is False:
-        return False
-    complete = fields_grade is True
     expect = case["expect"]
-    ungated = raw["u1"].get("campus_relevant") is True
-    if "person_implicating" in expect:
-        # U4 may raise U1's answer, but can never lower it. A gated U1 is final.
-        if ungated and "u4" not in claims and not claims["u1"].person_implicating:
-            complete = False
-        elif harness.person_implicating(claims["u1"], claims.get("u4")) is not expect["person_implicating"]:
-            return False
-
-    route_expect = {"route": expect["route"], "degraded": expect.get("degraded", [])}
-    if ungated and "u5" not in claims:
-        # The structural skip is unavailable. The recorded route and degradation still count.
-        if (record["route"] != route_expect["route"]
-                or sorted(record["degraded"]) != sorted(route_expect["degraded"])):
-            return False
-        complete = False
-    else:
-        structural_case = {"id": case["id"], "expect": route_expect, "expect_model": {}}
-        out = {key: record[key] for key in ("route", "degraded", "causes")}
-        if harness.disagreements(structural_case, {**out, "claims": claims}):
-            return False
-
+    fields_grade = recorded_field_grade(case, raw, harness, grade_case_model)
+    pipeline_grade = recorded_pipeline_grade(expect, record, claims, harness)
+    if fields_grade is False or pipeline_grade is False:
+        return False
+    complete = fields_grade is True and pipeline_grade is True
     if "guidance_sent_to_reporter" in expect:
         if type(record.get("guidance_sent_to_reporter")) is not bool:
             complete = False
@@ -202,21 +221,24 @@ def outcome(case, harness, grade_case_model, models):
     records = case.get("observations", [])
     if not isinstance(records, list):
         raise ValueError()
-    trials = set()
+    trial_counts = Counter(record["trial"] for record in records
+                           if type(record.get("trial")) is int and record["trial"] > 0)
     measured = []
     for record in records:
         trial = record.get("trial")
         model = record.get("model_id")
-        if (type(trial) is not int or trial <= 0 or trial in trials
-                or not isinstance(model, str) or not model.strip()):
-            return "unobserved"
-        trials.add(trial)
+        if type(trial) is not int or trial <= 0 or not isinstance(model, str) or not model.strip():
+            measured.append(None)
+            continue
         models.add(model)
+        if trial_counts[trial] != 1:
+            measured.append(None)
+            continue
         measured.append(observation_grade(case, record, rules, harness, grade_case_model))
     minimum = 3 if set(case["classes"]) & harness.ZERO_TOLERANCE else 1
     if False in measured:
         return "failed"
-    if len(trials) < minimum or None in measured:
+    if len(measured) < minimum or None in measured:
         return "unobserved"
     return "passed"
 
