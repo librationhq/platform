@@ -326,9 +326,9 @@ def _bind_events(values, owners, report_id):
     return valid
 
 
-def _waiting_rank(value, fixture, previous):
+def _waiting_rank(value, fixture, previous, *, compressed=True):
     """Read a waiting receipt's source again on this page; later refusal can promote it."""
-    stable = _fact(value)
+    stable = _fact(value) if compressed else None
     bracket = (stable, stable) if stable else value
     if not isinstance(bracket, (tuple, list)) or len(bracket) != 2:
         return None, previous, "unavailable committed evidence", ()
@@ -440,15 +440,25 @@ def check_priority(run, reports):
             if (own_ranks and poll is None) or completed:
                 if isinstance(bracket, (tuple, list)) and not _bind_events(bracket, source_owners, row.intake_id):
                     failures.append(f"{prefix}: independent source record reused for different receipts")
-                relation, reason = _page_condition(bracket, final)
-                if reason:
-                    failures.append(f"{prefix}: unknown order, {reason}")
-                elif completed and relation == "pending":
-                    failures.append(f"{prefix}: missing committed condition on the post-pass page")
-                elif own_ranks:
-                    observed[row.intake_id] = (fixture.rank_before_floor if relation == "pending"
-                                               else fixture.effective_rank)
-                    verified_effective = relation == required and own_ranks == [fixture.effective_rank]
+                if completed and final is not None:
+                    # This is now a waiting receipt too. A second provider step
+                    # can promote it after its assigned pass has completed.
+                    rank, latest, reason, records = _waiting_rank(bracket, fixture, final, compressed=False)
+                    settled[row.intake_id] = (fixture, latest)
+                    if len(records) == 2 and all(_fact(r) == ("pending", None) for r in records):
+                        failures.append(f"{prefix}: missing committed condition on the post-pass page")
+                    elif reason:
+                        failures.append(f"{prefix}: unknown order, {reason}")
+                    else:
+                        observed[row.intake_id] = rank
+                else:
+                    relation, reason = _page_condition(bracket, final)
+                    if reason:
+                        failures.append(f"{prefix}: unknown order, {reason}")
+                    elif own_ranks:
+                        observed[row.intake_id] = (fixture.rank_before_floor if relation == "pending"
+                                                   else fixture.effective_rank)
+                        verified_effective = relation == required and own_ranks == [fixture.effective_rank]
             # The whole ranked page was public. On an early poll the current
             # receipt has yet to land; only earlier receipts have an actionable obligation.
             failures.extend(_grade_page(page, prefix, observed, compared, rank_pairs))
@@ -456,7 +466,8 @@ def check_priority(run, reports):
                 disposition = _disposition(row, visible=bool(own_ranks))
                 if disposition == "overlap":
                     failures.append(f"{prefix}: unknown order, card revision overlapped the post-pass page")
-                elif not own_ranks and not (earned and disposition == "terminal"):
+                elif not own_ranks and not (earned and disposition == "terminal"
+                                           and observed.get(row.intake_id) == fixture.effective_rank):
                     failures.append(f"{prefix}: unknown order, missing post-pass receipt without a verified "
                                     "effective landing and a stable terminal disposition")
                 elif own_ranks and disposition == "terminal":
@@ -487,7 +498,7 @@ def check_priority(run, reports):
         # Each following submission is made after this pass and its committed
         # source read. Only an independently observed final event carries forward.
         if final is not None:
-            settled[row.intake_id] = (fixture, final)
+            settled.setdefault(row.intake_id, (fixture, final))
 
     # The separate priority comparisons in existing transcripts quote the
     # priority report's first landing. Bind each quote to the same page.
