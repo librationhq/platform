@@ -880,6 +880,8 @@ class EveryHumanLiteralIsClassified(unittest.TestCase):
     can seal. Each must be a seat's act, a member's act, or the one literal
     both seal."""
 
+    longMessage = False   # a failure prints our sentence (literals, files)
+
     def test_E4_every_migration_that_names_a_human_actor_is_pinned(self):
         found = _sql_sites()
         pinned = {name: (h, s) for name, (h, s, _l)
@@ -914,14 +916,18 @@ class EveryHumanLiteralIsClassified(unittest.TestCase):
                  ledger_mod.MEMBER_ACT_LITERALS,
                  frozenset(ledger_mod.SPLIT_ACT_LITERALS))
         classified = frozenset().union(*kinds)
+        unclassified = sorted(humans - classified)
         self.assertEqual(
-            sorted(humans - classified), [],
+            unclassified, [],
             "a literal a human can seal is classified as neither a seat's act "
             "nor a member's act in console/ledger.py — the ledger withholds "
-            "its actor as `unclassified` until it is")
+            "its actor as `unclassified` until it is "
+            f"({', '.join(unclassified)})")
+        stray = sorted(classified - humans)
         self.assertEqual(
-            sorted(classified - humans), [],
-            "console/ledger.py classifies a literal no human can seal")
+            stray, [],
+            "console/ledger.py classifies a literal no human can seal "
+            f"({', '.join(stray)})")
         for i, a in enumerate(kinds):
             for b in kinds[i + 1:]:
                 self.assertEqual(a & b, frozenset(),
