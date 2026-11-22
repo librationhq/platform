@@ -431,6 +431,13 @@ def validate(case: dict) -> None:
     if route not in ROUTES:
         raise DefectiveCase(f"{cid}: expect.route {route!r} is not one of "
                             f"{sorted(ROUTES)}")
+    if "scripted_low_confidence" in case:
+        step = case["scripted_low_confidence"]
+        if step not in STEPS:
+            raise DefectiveCase(f"{cid}: scripted_low_confidence must name a U-step")
+        if step in case["expect_model"]:
+            raise DefectiveCase(
+                f"{cid}: scripted_low_confidence and claim fields both supply {step}")
     for step in case["expect_model"]:
         if step not in STEPS:
             raise DefectiveCase(f"{cid}: {step!r} is not a U-step")
@@ -2088,6 +2095,11 @@ def response_for(case: dict, step: str) -> dict:
     same bytes a live answer would carry — a second translation is a
     second thing that has to keep agreeing.
     """
+    # An explicitly scripted decline is the provider's entire answer for this
+    # step. The expected route, degradation and cause are graded separately.
+    if case.get("scripted_low_confidence") == step:
+        return {"abstained": True, "cause": "low_confidence",
+                "detail": "The report gives too little information to answer this step."}
     fields = {name: (None if is_absent(value) else value)
               for name, value in case["expect_model"].get(step, {}).items()}
     return {**_BASE, **_SCAFFOLD[step], **fields}
