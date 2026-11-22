@@ -1341,8 +1341,17 @@ class AppealClock(_Walks):
             her = threading.Thread(target=answer)
             her.start()
             # her answer waits on the appeal the lane holds while it writes
-            _waiting_on_a_lock(self.conn, 1,
-                               "%FROM spine.appeals%FOR UPDATE%")
+            try:
+                _waiting_on_a_lock(self.conn, 1,
+                                   "%FROM spine.appeals%FOR UPDATE%", bound=10)
+            except AssertionError:
+                blocker.commit()
+                her.join(60)
+                lane.join(60)
+                self.fail("her answer did not wait for the page being written "
+                          "for her: nothing holds her appeal while its page is "
+                          "written (answer: "
+                          f"{getattr(answered.get('r'), 'status_code', None)})")
             blocker.commit()
         lane.join(60)
         her.join(60)
