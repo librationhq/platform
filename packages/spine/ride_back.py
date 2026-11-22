@@ -58,6 +58,8 @@ import os
 from datetime import timedelta
 from zoneinfo import ZoneInfo
 
+from psycopg.pq import TransactionStatus
+
 from packages.spine.escalation import open_task
 from packages.spine.notify.cascade import _in_quiet_hours, _next_window_end
 from packages.spine.notify.compose import NEWEST_SNAPSHOT
@@ -175,10 +177,10 @@ def newest_ask(cur, tenant_id: str, card_id: str) -> dict | None:
     return _row(cur.fetchone())
 
 
-def _fictional(cur, tenant_id: str) -> bool:
-    """The enclosure (`triage/handoff.py::_fictional`'s reading)."""
-    cur.execute("SELECT synthetic FROM spine.tenants WHERE tenant_id = %s",
-                (tenant_id,))
+def _fictional(cur, tenant_id: str, *, lock: bool = False) -> bool:
+    """Read the campus's fictional flag, optionally holding it through a write."""
+    query = "SELECT synthetic FROM spine.tenants WHERE tenant_id = %s"
+    cur.execute(query + (" FOR SHARE" if lock else ""), (tenant_id,))
     row = cur.fetchone()
     return row is not None and row[0] is True
 
@@ -479,7 +481,31 @@ def attestation_refusal(cur, tenant_id: str, card_id: str) -> str | None:
 
 
 # ── THE WINDOW'S END (U-CU; plan v3 §1.8 as the errata re-derives it) ────
+class TerminalCloseRefused(Exception):
+    """The campus is ineligible for the fictional ride-back close."""
+
+
+def terminal_close_belt(conn, tenant_id: str, _card) -> bool:
+    """Bind the campus flag to the state engine's close transaction.
+
+    The engine already holds the card and has checked its terminal guard.
+    Keep the campus row stable through the card move and proof staging.
+    """
+    if conn.info.transaction_status != TransactionStatus.INTRANS:
+        raise RuntimeError("the ride-back terminal check requires the close transaction")
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        if not _fictional(cur, tenant_id, lock=True):
+            raise TerminalCloseRefused
+    return True
+
+
 def closable(cur, tenant_id: str) -> dict[str, str]:
+    """Return current fictional close candidates to selector callers."""
+    return terminal_close_candidates(cur, tenant_id) or {}
+
+
+def terminal_close_candidates(cur, tenant_id: str) -> dict[str, str] | None:
     """The cards the terminal organ closes `closed_unverified`, each mapped
     to its lapsed ask: `('active', 'work_done', 'protect_complete')` whose
     NEWEST ask (`_NEWEST_ASK`) is `lapsed` — the reporter was asked and did
@@ -487,14 +513,17 @@ def closable(cur, tenant_id: str) -> dict[str, str]:
     and a card back at `work_done` after it is owed a new ask), never an
     ask still in its window, and never a card whose protect track still
     owes people: that one waits until the track completes (a notice's
-    honest end, or a named human's discharge). The caller has asserted the
-    session tenant; the statespec's `close_unverified` guard is asked again
-    under the card's lock.
+    honest end, or a named human's discharge). Return `None` when the
+    configured campus is ineligible, so the worker can report that hold.
+    The committing transaction rechecks the card and the campus.
 
     ponytail: read before the engine's lock, sound because a lapsed newest
     ask can only stop being the newest through an approval, and `approve`
     refuses on it; re-read under the card lock if a writer ever inserts an
     ask on a card whose newest ask is `lapsed`."""
+    assert_session_tenant(cur, tenant_id)
+    if not _fictional(cur, tenant_id):
+        return None
     cur.execute(
         "SELECT c.card_id::text, n.ask_id::text FROM spine.cards c "
         "JOIN LATERAL (SELECT a.ask_id, a.state FROM spine.ride_back_asks a "

@@ -335,7 +335,19 @@ HUMAN_ACTOR_SITES = {
     # appellant's own `appeal.opened` (by the identity the report door
     # holds) and the witnessed seat's `appeal.answered`. The route between
     # them, `appeal.routed`, is the machine's and is not counted.
-    "appeal.py": (2, ("appeal.opened", "appeal.answered")),
+    # ~~"appeal.py": (2, ("appeal.opened", "appeal.answered")),~~ — THREE
+    # since AP1 (2026-11-22, issue #481): the second tooth fired on
+    # `_recorded_appeal_hit`, and this is its answer. The third mention is
+    # NOT a producer: its inner `verdict` compares the actor ALREADY
+    # RECORDED on a prior `appeal.opened` (the staged `_actor`, and the
+    # sealed row's `actor_type`/`actor_ref`) with `{"type": "human", "ref":
+    # "reporter-of:<report_id>"}`, so that a new hit collapses only into an
+    # appeal its own receipt's holder opened. It stages nothing and adds no
+    # literal — a READ, as `triage/handoff.py`'s two are below — so the
+    # literals stay the two producers' and only the count moves (the count
+    # and the literals are pinned separately; see `triage/ratify.py`).
+    # Measured by this sweep at AP1's build: 3.
+    "appeal.py": (3, ("appeal.opened", "appeal.answered")),
     # ── NOT staging writers: the ENFORCER and a READ ──
     # (and, since PR-120, a SECOND read — `triage/handoff.py`, last below)
     # `store/fold.py` is the refusal itself — the one site that ASKS the
