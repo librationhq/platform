@@ -27,6 +27,8 @@ class WorkerNoticeClock(unittest.TestCase):
         self.organs = self.enterContext(patch.multiple(
             worker, _handoff=DEFAULT, _expire=DEFAULT, _sweep=DEFAULT, _seal=DEFAULT,
             _draft_work_orders=DEFAULT, sweep_stale=DEFAULT, _mark_beat=DEFAULT,
+            # issue #634: the appeal clock's organ, stubbed like its siblings
+            _appeal_clock=DEFAULT,
             _arm_approved=DEFAULT, _pending_items=DEFAULT, run_send=DEFAULT,
             resume_send=DEFAULT, mark_ambiguous=DEFAULT, reconcile_ambiguous=DEFAULT,
             release_deferred=DEFAULT))
