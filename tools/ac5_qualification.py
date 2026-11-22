@@ -272,8 +272,9 @@ def _grade_page(page, prefix, expected, compared, rank_pairs):
             failures.append(f"{prefix}: invalid effective queue rank or receipt")
             continue
         seen[report_id] = rank
-        if report_id in expected and rank != expected[report_id]:
-            failures.append(f"{prefix}: expected effective rank {expected[report_id]} "
+        if report_id in expected and rank not in expected[report_id]:
+            allowed = " or ".join(str(value) for value in sorted(expected[report_id]))
+            failures.append(f"{prefix}: expected effective rank {allowed} "
                             f"for {report_id}, observed {rank}")
         if rank < lowest:
             failures.append(f"{prefix}: priority inversion for {report_id} "
@@ -281,7 +282,7 @@ def _grade_page(page, prefix, expected, compared, rank_pairs):
         lowest = max(lowest, rank)
 
     campaign = {key: rank for key, rank in seen.items()
-                if key in expected and rank == expected[key]}
+                if key in expected and expected[key] == {rank}}
     ranks = set(campaign.values())
     if 3 in ranks:
         compared.update(key for key, rank in campaign.items() if rank < 3)
@@ -304,25 +305,33 @@ def _fact(value):
 _SOURCE_ORDER = {"pending": 0, "outage": 1, "native_refusal": 2}
 
 
-def _page_source(value, previous, *, compressed=False, arriving=None):
-    """Advance the evidence for one receipt through one public GET, in time order."""
-    stable = _fact(value) if compressed else None
-    bracket = (stable, stable) if stable else value
-    if not isinstance(bracket, (tuple, list)) or len(bracket) != 2:
-        bracket = (None, None)
+@dataclass(frozen=True)
+class _PageObligation:
+    ranks: frozenset[int]
+    minimum_at_get: str | None
+    latest_seen: str
+    issue: str | None
+
+
+def _page_obligation(fixture, previous, bracket):
+    """Bound the source at the GET without attributing a later commit to that GET."""
     before, after = (_fact(item) for item in bracket)
-    if before is None or after is None:
-        # Only the lexical tripwire's intake rank holds for every provider state.
-        if arriving is None or _owed_rank(arriving, None) is None:
-            return previous, "unavailable committed evidence", bracket
-    # Even a single available read constrains the source history for later pages.
-    left = before[0] if before else previous
-    right = after[0] if after else left
-    if not _SOURCE_ORDER[previous] <= _SOURCE_ORDER[left] <= _SOURCE_ORDER[right]:
-        return previous, "independent source records disagree", bracket
-    if left != right and (arriving is None or _owed_rank(arriving, left) != _owed_rank(arriving, right)):
-        return right, "source commit overlapped the public page observation", bracket
-    return right, None, bracket
+    lower = before[0] if before else previous
+    upper = after[0] if after else "native_refusal"
+    latest_seen = after[0] if after else lower
+    minimum_at_get = lower
+    issue = None
+    if not _SOURCE_ORDER[previous] <= _SOURCE_ORDER[lower] <= _SOURCE_ORDER[upper]:
+        # A contradictory timeline still cannot change a rank fixed by the input.
+        lower, upper = "pending", "native_refusal"
+        minimum_at_get, latest_seen = None, previous
+        issue = "independent source records disagree"
+    ranks = frozenset(_owed_rank(fixture, kind) for kind, level in _SOURCE_ORDER.items()
+                      if _SOURCE_ORDER[lower] <= level <= _SOURCE_ORDER[upper])
+    if len(ranks) > 1 and issue is None:
+        issue = ("source commit overlapped the public page observation" if before and after
+                 else "unavailable committed evidence")
+    return _PageObligation(ranks, minimum_at_get, latest_seen, issue)
 
 
 def _bind_events(values, owners, report_id):
@@ -340,8 +349,6 @@ def _bind_events(values, owners, report_id):
 def _owed_rank(fixture, condition):
     if fixture.priority == "tripwire" or condition == "native_refusal":
         return 1
-    if condition is None:
-        return None
     if condition == "pending":
         return fixture.rank_before_floor
     return {"tripwire": 1, "lep": 2, "ordinary": 3}[fixture.priority]
@@ -408,17 +415,19 @@ def check_priority(run, reports):
         elif not _bind_events([assigned], source_owners, row.intake_id):
             failures.append(f"{prefix}: independent source record reused for different receipts or conditions")
 
-        def page_source(report_id, evidence, *, waiting=False, arriving=None):
-            kind, issue, records = _page_source(evidence, latest.get(report_id, "pending"),
-                                                compressed=waiting, arriving=arriving)
-            latest[report_id] = kind
-            if not _bind_events(records, source_owners, report_id):
+        def page_source(report_id, report_fixture, evidence, *, waiting=False):
+            if waiting and _fact(evidence):
+                evidence = (evidence, evidence)
+            if not isinstance(evidence, (tuple, list)) or len(evidence) != 2:
+                evidence = (None, None)
+            if not _bind_events(evidence, source_owners, report_id):
                 failures.append(f"{prefix}: independent source record reused for different receipts or conditions")
-            if issue:
+            obligation = _page_obligation(report_fixture, latest.get(report_id, "pending"), evidence)
+            latest[report_id] = obligation.latest_seen
+            if obligation.issue:
                 context = f" for waiting {report_id}" if waiting else ""
-                failures.append(f"{prefix}: unknown order{context}, {issue}")
-                return None
-            return kind
+                failures.append(f"{prefix}: unknown order{context}, {obligation.issue}")
+            return obligation
 
         def grade_sample(page, bracket, prior_sources, *, poll=None, completed=False, earned_rank=None):
             if (not isinstance(page, (tuple, list))
@@ -436,13 +445,9 @@ def check_priority(run, reports):
                 if report_id not in settled:
                     continue
                 value = prior_sources.get(report_id) if isinstance(prior_sources, dict) else None
-                kind = page_source(report_id, value, waiting=True)
-                rank = _owed_rank(settled[report_id], kind)
-                if rank is not None:
-                    observed[report_id] = rank
+                observed[report_id] = page_source(report_id, settled[report_id], value, waiting=True).ranks
             own_ranks = [rank for report_id, rank in page if report_id == row.intake_id]
             verified_rank = None
-            kind = None
             if poll is not None and (own_ranks or poll.current is not None):
                 current = poll.current
                 if (not own_ranks or not isinstance(current, (tuple, list)) or len(current) != 4
@@ -450,21 +455,23 @@ def check_priority(run, reports):
                         or not isinstance(current[2], str) or not current[2] or current[3] is not False):
                     failures.append(f"{prefix}: unknown order, earlier poll lacks a matching nonactionable receipt")
             if own_ranks or completed:
-                kind = page_source(row.intake_id, bracket, arriving=fixture if poll is not None else None)
-                rank = _owed_rank(fixture, kind)
-                if kind == "pending" and completed:
+                obligation = page_source(row.intake_id, fixture, bracket)
+                minimum = obligation.minimum_at_get
+                if completed and minimum == "pending":
                     failures.append(f"{prefix}: missing committed condition on the post-pass page")
-                elif rank is not None and own_ranks:
-                    observed[row.intake_id] = rank
-                    if kind is not None and _SOURCE_ORDER[kind] >= _SOURCE_ORDER[required] and own_ranks == [rank]:
-                        verified_rank = rank
+                if own_ranks:
+                    observed[row.intake_id] = obligation.ranks
+                    if (minimum is not None and _SOURCE_ORDER[minimum] >= _SOURCE_ORDER[required]
+                            and len(own_ranks) == len(obligation.ranks) == 1
+                            and own_ranks[0] == next(iter(obligation.ranks))):
+                        verified_rank = own_ranks[0]
             failures.extend(_grade_page(page, prefix, observed, compared, rank_pairs))
             if completed:
                 disposition = _disposition(row, visible=bool(own_ranks))
                 if disposition == "overlap":
                     failures.append(f"{prefix}: unknown order, card revision overlapped the post-pass page")
-                elif not own_ranks and not (disposition == "terminal" and kind is not None
-                                            and earned_rank == _owed_rank(fixture, kind)):
+                elif not own_ranks and not (disposition == "terminal" and minimum is not None
+                                            and obligation.ranks == {earned_rank}):
                     failures.append(f"{prefix}: unknown order, missing post-pass receipt without a verified "
                                     "effective landing and a stable terminal disposition")
                 elif own_ranks and disposition == "terminal":
