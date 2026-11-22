@@ -47,8 +47,6 @@ def _tokens(text):
             kind, raw = match.lastgroup, match[0]
             if kind == "key":
                 raw = _unquote(raw[:-1]).lower()
-            elif kind == "quoted" and re.fullmatch(_NAME, _unquote(raw), re.I):
-                kind, raw = "word", _unquote(raw)
             if kind != "space":
                 tokens.append((kind, raw))
             pos = match.end()
@@ -146,8 +144,12 @@ class _Receipt:
             label = None
             if kind == "key":
                 label = raw
-            elif kind == "word" and raw not in self.vocabulary:
-                label = raw.lower()
+            elif kind in ("word", "quoted"):
+                # A quoted identifier can name a field here. Once a field
+                # is waiting for a value, the same quoted spelling is literal.
+                name = _unquote(raw)
+                if name not in self.vocabulary and re.fullmatch(_NAME, name, re.I):
+                    label = name.lower()
             if label is not None:
                 if (i == len(tokens) or tokens[i][0] in ("separator", "key")
                         or (kind != "key" and tokens[i][0] == "word" and tokens[i][1].lower() in _LABELS)):
