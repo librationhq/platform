@@ -56,7 +56,7 @@ class CollectorRoutes(unittest.TestCase):
     def submit(self, conn, *, content_text, **kwargs):
         # Retire the oldest completed fictional case before the next arrival.
         # Unprocessed backlog stays in the same bounded public window.
-        if len(self.completed) >= 200:
+        if self.completed and len(self.rows) - len(self.drop) >= 200:
             self.drop.add(self.completed.popleft())
         card_id = str(uuid.UUID(int=len(self.rows) + 1))
         report_id = str(uuid.UUID(int=len(self.rows) + 501))
