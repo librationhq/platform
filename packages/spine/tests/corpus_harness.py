@@ -114,7 +114,7 @@ import json
 import math
 import os
 import pathlib
-from datetime import datetime
+from datetime import datetime, timezone
 from functools import lru_cache, partial
 
 from packages.spine.console.queue import read_queue
@@ -509,8 +509,14 @@ def _report_times(case: dict) -> list[datetime]:
             received = datetime.fromisoformat(report["received_at"])
         except ValueError:
             raise DefectiveCase(f"{where} received_at must be an ISO 8601 timestamp") from None
-        if received.utcoffset() is None or (times and received < times[-1]):
-            raise DefectiveCase(f"{where} received_at must be timezone-aware and in arrival order")
+        if received.utcoffset() is None:
+            raise DefectiveCase(f"{where} received_at must be timezone-aware")
+        try:
+            received = received.astimezone(timezone.utc)
+        except OverflowError:
+            raise DefectiveCase(f"{where} received_at is outside the supported UTC range") from None
+        if times and received < times[-1]:
+            raise DefectiveCase(f"{where} received_at must be in arrival order")
         times.append(received)
 
         if not isinstance(checkpoint, dict) or checkpoint.keys() != {
@@ -2187,8 +2193,9 @@ def scripted(case: dict):
 def run(conn, case: dict, *, tenant_id: str, card_id: str) -> dict:
     """The legacy case through `run_pipeline`, or a report series through the walk.
 
-    For a series, return the final walk result and the observed checkpoints
-    in `after_each`. The first checkpoint mismatch raises `DefectiveCase`.
+    For a series, return the most recent real walk, the arrival numbers that
+    ran it, and every observed checkpoint in `after_each`. The first
+    checkpoint mismatch raises `DefectiveCase`.
 
     **THE SEALED ROW SAYS NO MODEL ANSWERED, AND THAT IS DELIBERATE.**
     `spine.ai_runs` is immutable at rest and its `model_id` is the answer
@@ -2240,8 +2247,10 @@ def _scenario_checkpoint(conn, *, tenant_id: str, card_id: str) -> dict:
 
 
 def _run_report_series(conn, case: dict, *, tenant_id: str, card_id: str) -> dict:
-    """Seat and walk each fictional report before admitting the next."""
+    """Start on a card eligible for initial routing, then observe each arrival."""
     times = _report_times(case)
+    result = None
+    walked_report_numbers = []
     after_each = []
     refs = []
     health = ProviderHealth()
@@ -2250,20 +2259,25 @@ def _run_report_series(conn, case: dict, *, tenant_id: str, card_id: str) -> dic
     for index, (report, expected, received) in enumerate(steps, 1):
         report_id = seat_the_case(
             conn, report, tenant_id=tenant_id, card_id=card_id,
-            received=report["received_at"], tier=report["tier"],
+            received=received, tier=report["tier"],
             lane=report.get("lane", "normal"),
         )
         refs.append(f"report:{report_id}")
-        graph_release = graph_release_in_force(conn)
-        result = understand_and_route(
-            conn, tenant_id=tenant_id, card_id=card_id, call=call,
-            prompts=partial(ratified_prompts, conn, card_id,
-                            taxonomy_release=TAXONOMY_RELEASE,
-                            graph_release=graph_release),
-            input_refs=list(refs), model_for=lambda step: ("corpus-scripted", "structural"),
-            taxonomy_release=TAXONOMY_RELEASE, graph_release=graph_release,
-            calendar_window="business_hours", now=received, health=health,
-        )
+        # A real assignment or routing exception ends initial routing. Later
+        # arrivals still join the card and change what the operator can see.
+        # A triage-held enrichment returns no routing outcome.
+        if result is None or result["outcome"] is None:
+            graph_release = graph_release_in_force(conn)
+            result = understand_and_route(
+                conn, tenant_id=tenant_id, card_id=card_id, call=call,
+                prompts=partial(ratified_prompts, conn, card_id,
+                                taxonomy_release=TAXONOMY_RELEASE,
+                                graph_release=graph_release),
+                input_refs=list(refs), model_for=lambda step: ("corpus-scripted", "structural"),
+                taxonomy_release=TAXONOMY_RELEASE, graph_release=graph_release,
+                calendar_window="business_hours", now=received, health=health,
+            )
+            walked_report_numbers.append(index)
         actual = _scenario_checkpoint(conn, tenant_id=tenant_id, card_id=card_id)
         for field, value in expected.items():
             if actual[field] != value:
@@ -2272,7 +2286,7 @@ def _run_report_series(conn, case: dict, *, tenant_id: str, card_id: str) -> dic
                     f"expected {value!r}, observed {actual[field]!r}"
                 )
         after_each.append(actual)
-    return {**result, "after_each": after_each}
+    return {**result, "walked_report_numbers": walked_report_numbers, "after_each": after_each}
 
 
 def disagreements(case: dict, out: dict) -> list[str]:
@@ -2631,7 +2645,7 @@ def grade(results: list[dict]) -> dict:
 # ── mode two: the live seam ──────────────────────────────────────────
 
 def seat_the_case(conn, case: dict, *, tenant_id: str, card_id: str,
-                  received: str | None = None,
+                  received: str | datetime | None = None,
                   tier: str = "authenticated_member", lane: str = "normal") -> str:
     """Put the case's REPORT on the card — **the one place the reporter's
     own words enter the machine.**
@@ -2889,7 +2903,11 @@ def dry_run_cost(conn, cases: list[dict], *, tenant_id: str, new_card) -> dict:
     usd_month, rate_in, rate_out = priced
 
     rows: list[dict] = []
+    structural_only = []
     for case in cases:
+        if "reports" in case:
+            structural_only.append(case["id"])
+            continue
         card_id = new_card(case)
         built: dict[str, object] = {}
         dispatched: list[str] = []
@@ -2957,6 +2975,7 @@ def dry_run_cost(conn, cases: list[dict], *, tenant_id: str, new_card) -> dict:
         "max_tokens_per_step": MAX_TOKENS_PER_STEP,
         "steps": len(STEPS),
         "cases": rows,
+        "structural_only": structural_only,
         "dispatches_real": sum(len(r["dispatched"]) for r in rows),
         "dispatches_ceiling": len(rows) * len(STEPS),
         "gated_cases": sum(1 for r in rows if r["gated"]),
@@ -2998,6 +3017,14 @@ def cost_report(cost: dict) -> str:
     lines = [
         "",
         "AC-6 CORPUS — WHAT ONE GRADING RUN WOULD COST (DRY RUN, NO WIRE)",
+    ]
+    if cost.get("structural_only"):
+        lines.append("  Structural-only scenarios excluded from the estimate: "
+                     + ", ".join(cost["structural_only"]))
+    if not rows:
+        lines.append("  No model cases to estimate. Estimated dispatches: 0.")
+        return "\n".join(lines)
+    lines += [
         f"  cases                     : {len(rows)}",
         f"  dispatches, realistic     : {cost['dispatches_real']}"
         f"   (U5 never dispatched; {cost['gated_cases']} card(s) gated at U1)",
@@ -3047,18 +3074,19 @@ def cost_report(cost: dict) -> str:
 
     dearest = max(rows, key=lambda row: case_usd(row, cost, CHARS_PER_TOKEN))
     cheapest_ungated = min((row for row in rows if not row["gated"]),
-                           key=lambda row: case_usd(row, cost, CHARS_PER_TOKEN))
-    lines += [
-        "",
-        "  THE CHEAPEST POSSIBLE FIRST LIVE ACT — ONE CASE:",
-        f"    cheapest UNGATED case   : {cheapest_ungated['id']} "
-        f"(${case_usd(cheapest_ungated, cost, lo):.4f} at the high-token "
-        "end) — seven real calls",
-        f"    dearest case            : {dearest['id']} "
-        f"(${case_usd(dearest, cost, lo):.4f} at the high-token end)",
-        "    ('cheapest any' above is a U1-GATED card: ONE call, and it "
-        "proves only the gate.)",
-    ]
+                           key=lambda row: case_usd(row, cost, CHARS_PER_TOKEN), default=None)
+    lines += ["", "  THE CHEAPEST POSSIBLE FIRST LIVE ACT — ONE CASE:"]
+    if cheapest_ungated is None:
+        lines.append("    no ungated case in this estimate")
+    else:
+        lines.append(f"    cheapest UNGATED case   : {cheapest_ungated['id']} "
+                     f"(${case_usd(cheapest_ungated, cost, lo):.4f} at the high-token "
+                     "end) — seven real calls")
+    lines.append(f"    dearest case            : {dearest['id']} "
+                 f"(${case_usd(dearest, cost, lo):.4f} at the high-token end)")
+    if cost["gated_cases"]:
+        lines.append("    ('cheapest any' above is a U1-GATED card: ONE call, and it "
+                     "proves only the gate.)")
     assumed = sorted({s for row in rows for s in row["built_at_empty_card"]})
     if assumed:
         lines.append(

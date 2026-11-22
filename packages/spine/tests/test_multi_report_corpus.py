@@ -1,6 +1,7 @@
 """Ruling 22 (2026-09-03): several fictional arrivals, one card."""
 from contextlib import contextmanager
 from copy import deepcopy
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import tempfile
@@ -9,7 +10,7 @@ from unittest.mock import patch
 
 import psycopg
 
-from packages.spine.tests import corpus_harness as H, db_util
+from packages.spine.tests import corpus_harness as H, db_util, test_walk_front
 
 CASE = {
     "id": "scenario.three-arrivals",
@@ -89,7 +90,7 @@ class MultiReportCorpusShape(unittest.TestCase):
     def run_with_stubs(self):
         with (
             patch.object(H, "seat_the_case", side_effect=["first", "second", "third"]) as seat,
-            patch.object(H, "understand_and_route", return_value={"route": "triage_review"}) as walk,
+            patch.object(H, "understand_and_route", return_value={"route": "triage_review", "outcome": None}) as walk,
             patch.object(H, "graph_release_in_force", return_value="meridian-ridge-graph/v0"),
             patch.object(H, "_scenario_checkpoint", side_effect=CASE["expect_after_each"]),
         ):
@@ -99,6 +100,7 @@ class MultiReportCorpusShape(unittest.TestCase):
         with self.run_with_stubs() as (seat, walk):
             result = H.run(None, CASE, tenant_id="fixture-tenant", card_id="card")
         self.assertEqual(result["after_each"], CASE["expect_after_each"])
+        self.assertEqual(result["walked_report_numbers"], [1, 2, 3])
         self.assertEqual(seat.call_count, 3)
         self.assertEqual([call.kwargs["card_id"] for call in walk.call_args_list], ["card"] * 3)
         self.assertEqual([call.kwargs["input_refs"] for call in walk.call_args_list], [
@@ -162,3 +164,82 @@ class MultiReportCorpusDatabase(unittest.TestCase):
             (db_util.TENANT, card),
         ).fetchone()
         self.assertEqual(count, 2)
+
+    def test_later_reports_keep_the_routing_decision_and_change_the_observed_tier(self):
+        ordinary = next(case for case in H.load() if case["id"] == "du.same_asset.01")
+        for state, event, candidates in (
+            ("routing_exception", "route.exception", None),
+            ("active", "route.resolved", test_walk_front._confident("u3")["candidates"]),
+        ):
+            case = deepcopy(CASE)
+            case["classes"] = ordinary["classes"]
+            case["expect_model"] = deepcopy(ordinary["expect_model"])
+            case["expect"] = {"route": "continue"}
+            if candidates:
+                case["expect_model"]["u3"] = {"candidates": candidates}
+            for report, words in zip(case["reports"], (
+                ordinary["report"], "The fictional Aspen lift doors are still closed.",
+                "The fictional Aspen lift is still stopped on this floor.",
+            ), strict=True):
+                report["report"] = words
+                report["received_at"] = report["received_at"].replace("2026-11-21", "2026-W47-6")
+            for wrong_second in (False, True):
+                with self.subTest(state=state, wrong_second=wrong_second):
+                    card = self.new_card()
+                    if wrong_second:
+                        case["expect_after_each"][1]["queue_tier"] = "normal"
+                        with self.assertRaisesRegex(H.DefectiveCase, "report 2 queue_tier"):
+                            H.run(self.conn, case, tenant_id=db_util.TENANT, card_id=card)
+                        count = 2
+                    else:
+                        out = H.run(self.conn, case, tenant_id=db_util.TENANT, card_id=card)
+                        self.assertEqual(out["walked_report_numbers"], [1])
+                        self.assertEqual(out["after_each"], case["expect_after_each"])
+                        self.assertEqual(H.disagreements(case, out), [])
+                        count = 3
+                    self.assertEqual(self.conn.execute(
+                        "SELECT base FROM spine.cards WHERE card_id=%s", (card,),
+                    ).fetchone(), (state,))
+                    reports = self.conn.execute(
+                        "SELECT content_text, received_at FROM spine.reports WHERE card_id=%s "
+                        "ORDER BY received_at", (card,),
+                    ).fetchall()
+                    self.assertEqual(reports, [
+                        (r["report"], datetime.fromisoformat(r["received_at"]))
+                        for r in case["reports"][:count]
+                    ])
+                    decisions = self.conn.execute(
+                        "SELECT literal FROM spine.event_staging WHERE card_id=%s "
+                        "AND literal IN ('route.resolved','route.exception')", (card,),
+                    ).fetchall()
+                    self.assertEqual(decisions, [(event,)])
+
+    def test_structural_cases_are_named_separately_from_the_ordinary_cost(self):
+        legacy = next(case for case in H.load() if case["id"] == "du.same_asset.01")
+
+        def new_card(case):
+            card = self.new_card()
+            H.seat_the_case(self.conn, case, tenant_id=db_util.TENANT, card_id=card,
+                            received=datetime(2026, 11, 21, tzinfo=timezone.utc))
+            return card
+
+        def estimate(cases):
+            return H.dry_run_cost(self.conn, cases, tenant_id=db_util.TENANT, new_card=new_card)
+
+        plain = estimate([legacy])
+        mixed = estimate([CASE, legacy])
+        self.assertEqual(mixed["structural_only"], [CASE["id"]])
+        self.assertEqual({k: v for k, v in plain.items() if k != "structural_only"},
+                         {k: v for k, v in mixed.items() if k != "structural_only"})
+        report = H.cost_report(mixed)
+        self.assertIn(CASE["id"], report)
+        self.assertEqual([line for line in report.splitlines() if CASE["id"] not in line],
+                         H.cost_report(plain).splitlines())
+        gated = next(case for case in H.load() if case["id"] == "ch.sms.notcampus.01")
+        gated_cost = estimate([CASE, gated])
+        self.assertEqual(gated_cost["dispatches_real"], 1)
+        self.assertIn("no ungated case", H.cost_report(gated_cost))
+        structural = estimate([CASE])
+        self.assertEqual(structural["cases"], [])
+        self.assertEqual(structural["dispatches_real"], 0)
+        self.assertIn(CASE["id"], H.cost_report(structural))
