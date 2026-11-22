@@ -21,9 +21,14 @@ def retained_grade(case, observation, channels):
     stamps = [u7_source.instant(value) for value in values]
     if None in stamps:
         return False
-    contradiction = (sources != [channel] or observation["unresolved_channel"]
-                     or any(stamp != received.replace(microsecond=0) for stamp in stamps))
+    wrong_channel = sources != [channel] or observation["unresolved_channel"]
     version = observation.get("timestamp_version")
+    if version == 4:
+        # A version-4 instant can be the local digits with a signed offset
+        # discarded. Even an apparent mismatch in those digits proves no
+        # time error. The independently recorded channel can still decide.
+        return observation.get("status") == "wrong" and wrong_channel
+    contradiction = wrong_channel or any(stamp != received.replace(microsecond=0) for stamp in stamps)
     # Version 2 could mistake receipts for dates. Both versions 2 and 3
     # lost the UTC spelling on unresolved timestamps.
     if version == u7_source.TIMESTAMP_VERSION or (version in (2, 3) and not observation["unresolved_timestamp"]):

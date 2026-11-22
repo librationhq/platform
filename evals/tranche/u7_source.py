@@ -6,22 +6,24 @@ from packages.spine.understand.prompts import render_report
 
 FIELD = "source_and_timestamp"
 DECLARATION = "tranche_u7_received_at"
-TIMESTAMP_VERSION = 4
+TIMESTAMP_VERSION = 5
 _TIME = r"\d{2}(?::?\d{2}){0,2}(?:[.,]\d+)?"
 _OFFSET = r"[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?"
-# A spelled UTC suffix may carry its own offset. Do not silently treat a
-# malformed signed suffix as zero when the words have an intervening space.
-_UTC = rf"[ \t]+(?i:UTC)(?:[ \t]*{_OFFSET}|(?![ \t]*[+-]\d))"
-_ZONE = rf"(?:[Zz]|{_OFFSET}|{_UTC})"
-_END = r"(?![\w:+-]|[.,]\d)"
-_CLOCK = rf"{_TIME}{_ZONE}?{_END}"
-# After a compact date and a space, require a recognizable clock. The
-# beginning of a following calendar date is not a clock for a receipt ID.
-_SPACE_CLOCK = rf"(?:\d{{2}}:|\d{{4}}(?:\d{{2}})?{_END}|{_TIME}{_ZONE}{_END})"
+_SPACE = r"[^\S\r\n]"
+# Capture the entire clock and appended zone, including malformed text.
+# Ordinary prose delimiters finish the token. A separate signed offset
+# still belongs to the clock, even if its glyph or value is invalid.
+_TAIL = r"(?:[^\s.,;!?()\[\]{}/]|[.,](?=\d)(?!\d{4}-\d{2}-\d{2}|\d{8}[Tt]))*"
+_SPACE_CLOCK = rf"(?:\d{{2}}:|\d{{4}}(?:\d{{2}})?(?![\w:+−-])|{_TIME}{_SPACE}*(?:Z|UTC|[+−-]))"
+_SIGN_AHEAD = rf"(?=[+−-]\S|[^\w\s.,;!?()\[\]{{}}/]+{_SPACE}*\d)"
+_SUFFIX = rf"(?:{_SPACE}+(?:(?:UTC|Z)\b|{_SIGN_AHEAD}){_TAIL}|{_SPACE}*[(\[]{_SPACE}*{_SIGN_AHEAD}{_TAIL}[)\]])"
 _STAMP = re.compile(
-    rf"(?<!\w)(?:\d{{4}}-\d{{2}}-\d{{2}}|\d{{8}}(?=[Tt]| {_SPACE_CLOCK}))"
-    rf"(?:[Tt ]{_CLOCK})?"
-)
+    rf"(?<!\w)(?P<date>\d{{4}}-\d{{2}}-\d{{2}}|\d{{8}}(?=[Tt]|{_SPACE}+(?!\d{{4}}-\d{{2}}-\d{{2}}){_SPACE_CLOCK}))"
+    rf"(?:(?:T|{_SPACE}+)(?P<body>{_TIME}{_TAIL}{_SUFFIX}*))?", re.I)
+# Recognition is separate from interpretation. Only a complete time and
+# one supported zone can establish an instant. Never accept a prefix here.
+_ZONED_CLOCK = re.compile(
+    rf"(?P<clock>{_TIME}){_SPACE}*(?:Z|UTC(?:{_SPACE}*(?P<utc_offset>{_OFFSET}))?|(?P<offset>{_OFFSET}))", re.I)
 _CHANNEL_LABEL = re.compile(r"""\b(?:channel|source_channel)\s*[:=]\s*['"]?(\w+)""", re.I)
 
 
@@ -32,10 +34,6 @@ def instant(value):
             # remainder cannot equal the whole second shown in the report.
             if re.search(r"[.,]\d{6}\d*[1-9]", value):
                 return None
-            # The database and ISO parser use numeric offsets. Normalize
-            # only the suffix of this timestamp, leaving unrelated text alone.
-            value = re.sub(r"[ \t]+UTC(?:[ \t]*([+-]\d{2}(?::?\d{2})?))?$",
-                           lambda match: match[1] or "+00:00", value, flags=re.I)
             value = datetime.fromisoformat(value)
         if not isinstance(value, datetime) or value.utcoffset() is None:
             return None
@@ -44,12 +42,21 @@ def instant(value):
         return None
 
 
+def _claimed_instant(candidate):
+    body = candidate["body"] or ""
+    zone = _ZONED_CLOCK.fullmatch(body.replace("−", "-"))
+    if zone is None:
+        return None
+    offset = zone["offset"] or zone["utc_offset"] or "+00:00"
+    return instant(f"{candidate['date']}T{zone['clock']}{offset}")
+
+
 def compare(channel, received, value, channels):
     """Only the normalized metadata is retained. Model prose is not copied."""
     words = value if isinstance(value, str) else ""
     sources = sorted(set(re.findall(r"\b\w+\b", words)).intersection(channels))
     unknown_channel = any(label not in channels for label in _CHANNEL_LABEL.findall(words))
-    stamps = [instant(match.group().replace("z", "Z")) for match in _STAMP.finditer(words)]
+    stamps = [_claimed_instant(match) for match in _STAMP.finditer(words)]
     times = sorted({stamp.isoformat() for stamp in stamps if stamp is not None})
     matches = (sources == [channel] and not unknown_channel and bool(stamps)
                and all(stamp == received for stamp in stamps))
@@ -61,8 +68,16 @@ def compare(channel, received, value, channels):
 
 
 def ambiguous_old_utc(observation):
-    """Version 3 discarded the spelling of genuinely invalid and spelled-UTC clocks alike."""
-    if not isinstance(observation, dict) or observation.get("timestamp_version") != 3:
+    """Earlier UTC grammars discarded facts needed to regrade the printed offset."""
+    if not isinstance(observation, dict):
+        return False
+    # Version 4 could keep just the UTC prefix before a mathematical minus.
+    # Both the apparently right and apparently wrong clock can change when
+    # the omitted offset is applied. A wrong channel independently survives.
+    if observation.get("timestamp_version") == 4:
+        return (observation.get("status") in ("correct", "wrong") and observation.get("unresolved_channel") is False
+                and observation.get("observed_channels") == [observation.get("expected_channel")])
+    if observation.get("timestamp_version") != 3:
         return False
     expected = instant(observation.get("expected_instant"))
     stamps = observation.get("observed_instants")

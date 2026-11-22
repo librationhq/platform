@@ -212,6 +212,27 @@ class OrdinaryU7Source(TestCase):
                     self.assertEqual(report["u7_source"]["correct"], int(correct))
                     self.assertEqual(report["u7_source"]["wrong"], int(not correct))
 
+    def test_zone_token_is_validated_in_full(self):
+        stamp = self.when
+        for token, expected in (
+            ("2026-08-13T21:14:00−05:00", True), ("2026-08-13 21:14:00UTC−05:00", True),
+            ("2026-08-13 21:14:00 UTC\u00a0−05:00", True),
+            ("2026-08-14 02:14:00 UTC−05:00", False), ("2026-08-14 02:14:00 UTC−25:00", False),
+            ("2026-08-14 02:14:00 UTC −05:00junk", False), ("2026-08-14 02:14:00 UTC− 05:00", False),
+            ("2026-08-14 02:14:00 UTC–05:00", False), ("2026-08-14 02:14:00Z−05:00", False),
+            ("(2026-08-14 02:14:00 UTC), received", True),
+            ("2026-08-14T02:14:00 UTC +00:00 −05:00", False),
+            ("2026-08-14T02:14:00 UTC(−05:00)", False),
+            ("2026-08-14T02:14:00Z Zone A", True), ("2026-08-14\u00a002:14:00 UTC", True),
+            ("2026-08-13 21:14:00UTC−05:00 or 20260814T021400Z", True),
+            ("2026-08-14 02:14:00UTC−05:00 or 20260814T021400Z", False),
+        ):
+            with self.subTest(token=token):
+                fields = {**self.fields, "source_and_timestamp": "member_web " + token}
+                out, _, _ = self.cli(headers=self.header, seals=[], walked={"route":"continue", "claims":{"u7":fields}})
+                self.assertEqual(out["u7_source"]["correct"], int(expected))
+                self.assertEqual(out["u7_source"]["wrong"], int(not expected))
+
     def test_prior_unresolved_zone_needs_historical_reconciliation(self):
         claim = {**self.fields, "source_and_timestamp": "member_web 2026-08-14T02:14:00Z"}
         output, _, _ = self.cli(headers=self.header, seals=[], walked={"route": "continue", "claims": {"u7": claim}})

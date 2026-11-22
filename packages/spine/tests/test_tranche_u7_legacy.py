@@ -117,7 +117,8 @@ class PriorPacket(TestCase):
                 (valid, 3, False, "correct"), (valid, 2, True, "unavailable"),
                 (different + " " + instant.isoformat(), None, False, "wrong"),
                 (different + " " + instant.isoformat(), 2, True, "wrong"),
-                (valid, 3, True, "unavailable"), (valid, 4, True, "wrong"),
+                (valid, 3, True, "unavailable"), (valid, 4, True, "unavailable"), (valid, 5, True, "wrong"),
+                (valid, 4, False, "unavailable"), (different + " " + instant.isoformat(), 4, False, "wrong"),
             ):
                 with self.subTest(case=case["id"], text=text, version=version, ambiguous=ambiguous):
                     source = fixture.tranche.u7_source.compare(case["channel"], instant, text, fixture.tranche._HARNESS.CHANNELS)
