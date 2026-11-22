@@ -115,7 +115,7 @@ if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
 import psycopg  # noqa: E402
-from evals.tranche import u7_capture, u7_receipt  # noqa: E402
+from evals.tranche import u7_capture, u7_fresh_score, u7_receipt  # noqa: E402
 from packages.spine import worker  # noqa: E402
 from packages.spine.understand import spend  # noqa: E402
 from packages.spine.understand.prompts import (  # noqa: E402
@@ -258,7 +258,7 @@ def declared_abstention_disagreements(step, want, got_f):
     return out
 
 
-def grade_case_model(case, fields_by_step):
+def grade_case_model(case, fields_by_step, *, fresh_source=False):
     """The expect_model grader, extracted pure so witnesses can drive it.
 
     ⟢ CURE ROUND 2 (the door's limb, 2026-08-23): the first cure landed
@@ -285,6 +285,8 @@ def grade_case_model(case, fields_by_step):
         got_f = fields_by_step.get(step, {})
         if step in declared:
             continue  # graded above, by the harness's own loop
+        if fresh_source and step == "u7":
+            fields = {name: want for name, want in fields.items() if name != u7_capture.FIELD}
         d = abstention_disagreement(step, fields, got_f)
         if d:
             disagreements.append(d)
@@ -462,6 +464,8 @@ def main() -> int:
     print(f"route: {route.provider} {route.model_id}", flush=True)
 
     cases = load_cases(files)
+    fresh = os.environ.get("TRANCHE_FRESH_U7") == "1"
+    selected_ids = {case["id"] for case in cases if fresh and u7_fresh_score.enrolled(case)}
     print(f"cases: {len(cases)} from {files}", flush=True)
 
     results, stop, stop_diag = [], None, None
@@ -482,14 +486,16 @@ def main() -> int:
     for i, case in enumerate(cases):
         if case["id"] in done_ids:
             continue
-        acquire_source = u7_capture.DECLARATION in case
+        score_source = fresh and u7_fresh_score.enrolled(case)
+        acquire_source = score_source or u7_capture.DECLARATION in case
         received = None
         if acquire_source:
             synthetic, = conn.execute("SELECT synthetic FROM spine.tenants WHERE tenant_id = %s", (tenant,)).fetchone()
             if not synthetic:
                 print("U7 source capture requires a fictional tenant.", flush=True)
                 return 2
-            received = u7_capture.fixture_time(case[u7_capture.DECLARATION])
+            fixture = u7_fresh_score.PACKET_RECEIPTS.get((case["id"], case.get("channel")))
+            received = u7_capture.fixture_time(case.get(u7_capture.DECLARATION, fixture))
         wait_out_open_breaker(conn)
         und = worker.assemble_understanding(
             conn, window_at=lambda now: "business_hours")
@@ -527,7 +533,7 @@ def main() -> int:
         secs = round(time.monotonic() - t0, 1)
         claims = walked.get("claims", {})
         fields_by_step = {s: claim_fields(v) for s, v in claims.items()}
-        disagreements, carried = grade_case_model(case, fields_by_step)
+        disagreements, carried = grade_case_model(case, fields_by_step, fresh_source=score_source)
         exp = case.get("expect", {})
         if "route" in exp and str(walked.get("route")) != str(exp["route"]):
             disagreements.append(f"route: {exp['route']!r} != {walked.get('route')!r}")
@@ -546,9 +552,20 @@ def main() -> int:
                         else u7_capture.unavailable("invalid_fixture_time"))
             row["u7_source_capture"] = evidence
             row["u7_source_observation"] = u7_receipt.recognize(evidence.get(u7_capture.FIELD, ...), _HARNESS.CHANNELS)
+        if score_source:
+            status = u7_fresh_score.grade(row["u7_source_capture"], row["u7_source_observation"])
+            row["u7_fresh_source"] = status
+            if status == "wrong":
+                disagreements.append("u7.source_and_timestamp: the answer disagrees with the report header")
+                row["passed"] = False
+            elif status == "unavailable" and not disagreements:
+                row["passed"] = None
         results.append(row)
+        verdict = "PASS" if row["passed"] else f"DISAGREE({len(disagreements)})"
+        if row["passed"] is None:
+            verdict = "UNAVAILABLE"
         print(f"[{i+1}/{len(cases)}] {case['id']}: "
-              f"{'PASS' if row['passed'] else 'DISAGREE(' + str(len(disagreements)) + ')'} "
+              f"{verdict} "
               f"route={row['route']} {secs}s ${usd:.3f}", flush=True)
         pathlib.Path(out_path).write_text(
             json.dumps({"results": results, "stop": reason,
@@ -567,15 +584,23 @@ def main() -> int:
     for r in results:
         for k in r["classes"]:
             strata.setdefault(k, []).append(r["passed"])
-    summary = {s: {"n": len(v), "pass": sum(v),
-                   "wilson95": [round(x, 4) for x in wilson(sum(v), len(v))]}
-               for s, v in strata.items()}
+    summary = {}
+    for name, values in strata.items():
+        unavailable = values.count(None)
+        measured = len(values) - unavailable
+        passed = values.count(True)
+        summary[name] = {"n": measured, "pass": passed,
+                         "wilson95": [round(x, 4) for x in wilson(passed, measured)] if measured else None}
+        if unavailable:
+            summary[name]["unavailable"] = unavailable
     final = {"ran_at": datetime.now(timezone.utc).isoformat(), "files": files,
              "cases_run": len(results),
-             "passed": sum(r["passed"] for r in results),
+             "passed": sum(r["passed"] is True for r in results),
              "stop": stop, "stop_diagnosis": stop_diag,
              "strata": summary, "results": results,
              "spend_total_usd": results[-1]["spend_total_usd"] if results else 0}
+    if selected_ids or any("u7_fresh_source" in row for row in results):
+        final["u7_fresh_source"] = u7_fresh_score.summarize(results, selected_ids)
     pathlib.Path(out_path).write_text(
         json.dumps(final, indent=1, default=str), encoding="utf-8")
     print(json.dumps({k: v for k, v in final.items() if k != "results"},

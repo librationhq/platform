@@ -56,3 +56,24 @@ records that acquisition supplied no readable attributed field, including
 digest-only captures. Its lists are empty and `invalid` is false. Recognition
 takes the retained field and the channel vocabulary as inputs. Each fresh
 case keeps its existing grade. A resumed run reads the original saved row.
+
+Set `TRANCHE_FRESH_U7=1` to score newly dispatched fictional U7 receipts.
+With `TRANCHE_FILES=packet_blanks.json`, the two complete-packet cases use
+their recovered receipt times of 02:14 UTC (web) and 02:15 UTC (SMS) on
+14 August 2026. A case with its own `tranche_u7_received_at` also qualifies.
+The usual provider and spending approvals apply to a live evaluation.
+
+The selected case row records `u7_fresh_source`. Its comparison uses the
+channel and whole-second UTC instant displayed on the SQL-attributed report.
+The source grade is correct when a completely read answer supplies both
+facts and every claim agrees. A known conflicting claim or an invalid value
+counts wrong, even alongside unsupported text. A fully read answer that
+omits either requested fact also counts wrong. Remaining partial, unreadable,
+or unattributable answers are unavailable.
+
+The summary counts correct, wrong and unavailable answers, with a denominator
+of correct plus wrong. A wrong source adds one case disagreement. An unavailable
+source leaves an otherwise passing case unmeasured in its stratum. Other case
+disagreements retain their effect. Each saved case carries its original grade
+on resume. A selected row from a prior run without a fresh source grade
+contributes one unavailable answer. Use a new output path for a new measurement.
