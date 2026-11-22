@@ -28,7 +28,9 @@ and, when the campus has one, `appeal.routed{to}` to a named human (the
 machine's act). `answer_appeal` is a witnessed seat's sealed
 `appeal.answered{outcome, reason}` (`by` is the event's actor, as every
 human act's is). `receipt` is what ~~the person's read~~ her receipt's
-page shows (`api/receipt_door.py`).
+page shows (`api/receipt_door.py`). (2026-11-22, issue #624: her report's
+receipt shows `contests`, every contest anchored on it, each in its own
+state; `receipt` is an un-anchored appeal's own page.)
 
 **THE NAMED HUMAN** is a seat in the operators directory (0092), active:
 the card's live assignee if its work is assigned (§5.4), else the campus's
@@ -92,6 +94,17 @@ un-anchored.
     appeals, so one receipt's identical alarms wrote a row each. The content
     leg runs on the SAME ANCHOR too: a receipt's identical words inside the
     burst are its one appeal; it never crosses to another anchor's card.
+    (2026-11-22, AP1, issue #481; the sentence above stands as written but
+    for this: ~~"a receipt's identical words inside the burst are its one
+    appeal"~~: an equal content key is not an equal danger verdict. When
+    the newer words trip the wire, they collapse only into an open appeal
+    of the same receipt, on the receipt's card and opened by its holder,
+    whose own `appeal.opened` recorded a true hit, read in one statement
+    over staging, the chain and quarantine (`_recorded_appeal_hit`). An
+    earlier appeal whose recorded verdict was false, or cannot be
+    established, keeps its act as sealed, and the hit opens its own appeal
+    and act. Calm words, and a hit that repeats a recorded true hit,
+    collapse as before.)
     What bounds a flood is the web door's cap (door 5050's B1,
     `submit_appeal`): every appeal counts against it, and an un-anchored
     appeal or an anchored alarm is gated by it.
@@ -202,6 +215,7 @@ un-anchored.
 from __future__ import annotations
 
 import json
+from datetime import datetime
 
 from packages.spine.intake import damper
 from packages.spine.intake.damper import content_key
@@ -311,7 +325,95 @@ def _named_human(cur, tenant_id, card_id) -> str | None:
     return row[0] if row else None
 
 
-def _same_words(cur, tenant_id, key, report_id=None, hit=False):
+_RECORDED_HIT_SQL = (
+    "SELECT 'quarantine'::text, NULL::text, NULL::jsonb, "
+    "NULL::boolean, NULL::text, NULL::text "
+    "FROM (SELECT 1 FROM spine.staging_quarantine WHERE tenant_id = %s "
+    "AND staging_row->>'literal' = 'appeal.opened' "
+    "AND staging_row->'payload'->>'appeal_id' = %s LIMIT 1) q "
+    "UNION ALL SELECT 'staged', s.card_id::text, s.payload, s.folded, "
+    "NULL::text, NULL::text FROM ("
+    "SELECT card_id, payload, folded FROM spine.event_staging "
+    "WHERE tenant_id = %s AND literal = 'appeal.opened' "
+    "AND payload->>'appeal_id' = %s LIMIT 2) s "
+    "UNION ALL SELECT 'sealed', e.card_id::text, e.payload, "
+    "NULL::boolean, e.actor_type, e.actor_ref FROM ("
+    "SELECT card_id, payload, actor_type, actor_ref FROM spine.events "
+    "WHERE tenant_id = %s AND literal = 'appeal.opened' "
+    "AND payload->>'appeal_id' = %s LIMIT 2) e"
+)
+
+
+def _recorded_appeal_hit(cur, tenant_id, appeal_id, card_id, report_id):
+    """The prior anchored appeal's recorded hit, or None if unestablished.
+
+    The staging row is retained after folding (0131); older chain-only acts
+    can also be read. A folded stage must agree with its chain event. Neither
+    the old words nor today's lexicon can stand in for the verdict that was
+    recorded when the human appealed. Ambiguity never suppresses a new hit.
+    """
+    appeal_id, card_id = str(appeal_id), str(card_id)
+    actor_ref = f"reporter-of:{report_id}"
+    # One READ COMMITTED statement means a concurrent fold cannot appear as
+    # an unfolded stage in one read and a sealed event in the next. A true
+    # repeat must not gain a second appeal merely because the fold committed
+    # between two queries. The rows are scoped to this tenant and act by
+    # 0140's three partial expression indexes. Off-card rows
+    # remain visible so a contradiction cannot hide behind a card filter.
+    # Two rows already prove ambiguity in a source; one quarantine row
+    # suffices to refuse the candidate.
+    cur.execute(
+        _RECORDED_HIT_SQL,
+        (tenant_id, appeal_id, tenant_id, appeal_id,
+         tenant_id, appeal_id))
+    rows = cur.fetchall()
+    quarantined = [row for row in rows if row[0] == "quarantine"]
+    staged = [row[1:] for row in rows if row[0] == "staged"]
+    sealed = [row[1:] for row in rows if row[0] == "sealed"]
+    if (quarantined or len(staged) > 1 or len(sealed) > 1
+            or not (staged or sealed)):
+        return None
+
+    def verdict(payload, recorded_card, actor):
+        if (recorded_card != card_id or not isinstance(payload, dict)
+                or payload.get("appeal_id") != appeal_id
+                or payload.get("via") != "receipt"
+                or payload.get("concerns") != {
+                    "kind": "report", "report_id": str(report_id)}
+                or actor != {"type": "human", "ref": actor_ref}):
+            return None
+        tripwire = payload.get("tripwire")
+        if (not isinstance(tripwire, dict)
+                or not isinstance(tripwire.get("version"), str)
+                or not tripwire["version"]
+                or type(tripwire.get("hit")) is not bool):
+            return None
+        return tripwire["hit"]
+
+    staged_hit = sealed_hit = None
+    if staged:
+        staged_card, staged_payload, folded, _, _ = staged[0]
+        staged_actor = (staged_payload.get("_actor")
+                        if isinstance(staged_payload, dict) else None)
+        staged_hit = verdict(staged_payload, staged_card, staged_actor)
+        if staged_hit is None or folded != bool(sealed):
+            return None
+    if sealed:
+        sealed_card, sealed_payload, _, actor_type, sealed_ref = sealed[0]
+        sealed_hit = verdict(
+            sealed_payload, sealed_card,
+            {"type": actor_type, "ref": sealed_ref})
+        if sealed_hit is None:
+            return None
+    if staged and sealed:
+        if ({k: v for k, v in staged_payload.items() if k != "_actor"}
+                != sealed_payload or staged_hit != sealed_hit):
+            return None
+    return sealed_hit if sealed else staged_hit
+
+
+def _same_words(cur, tenant_id, key, report_id=None, hit=False,
+                anchor_card=None):
     """THE CONTENT LEG, on 0011's short clock (door 5049's A5), and on ONE
     ANCHOR: the digest lives in `intake_meta.content_keys` under the
     namespace `appeal` (un-anchored) or `appeal:<report id>` (anchored) and
@@ -330,13 +432,22 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False):
     un-anchored `hit` skips a card that holds no live overlay. A bare card can
     end now, and joining one would give a frightened person the 911 reply
     with no hold and no page; she falls through to her own engaged card, or
-    joins a later card whose hold is live. Calm words join as they did.)"""
+    joins a later card whose hold is live. Calm words join as they did.)
+    (2026-11-22, AP1, issue #481: ~~"names the earliest open appeal ON THE
+    SAME ANCHOR with the same words"~~, for an anchored `hit`: it names the
+    earliest such appeal on the receipt's own card (`anchor_card`), opened
+    by the receipt's holder, whose own `appeal.opened` recorded a true hit
+    (`_recorded_appeal_hit`); an earlier appeal whose recorded verdict is
+    false or unestablished is passed over, and with none left the hit opens
+    its own appeal. Calm words, and un-anchored appeals, match as they
+    did.)"""
     namespace = "appeal" if report_id is None else f"appeal:{report_id}"
     if damper.record_content_key(cur.connection, tenant_id=tenant_id,
                                  source_channel=namespace, key=key) < 2:
         return None
     cur.execute(
-        "SELECT a.appeal_id, a.card_id, a.routed_to, a.concerns, c.overlay "
+        "SELECT a.appeal_id, a.card_id, a.routed_to, a.concerns, c.overlay, "
+        "a.opened_by "
         "FROM spine.appeals a JOIN spine.cards c "
         "ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id "
         "WHERE a.tenant_id = %s AND a.state <> 'answered' "
@@ -345,13 +456,22 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False):
         "ORDER BY a.created_at, a.appeal_id",
         (tenant_id, str(report_id) if report_id else None,
          APPEAL_BURST["window_seconds"]))
-    for appeal_id, card, held_by, concerns, overlay in cur.fetchall():
+    for appeal_id, card, held_by, concerns, overlay, opened_by in cur.fetchall():
         if (hit and report_id is None
                 and overlay not in ("engaged", "contact_attempted")):
             continue
         said = concerns.get("uncovered_claim", concerns)
         parts = (said.get("description"), said.get("where"), said.get("when"))
         if content_key(" ".join(p for p in parts if p)) == key:
+            if (hit and report_id is not None
+                    and (str(card) != str(anchor_card)
+                         or opened_by != f"reporter-of:{report_id}"
+                         or _recorded_appeal_hit(cur, tenant_id, appeal_id,
+                                                 card, report_id) is not True)):
+                # An equal digest is not an equal recorded danger verdict.
+                # A false or unestablished earlier act cannot inherit this
+                # hit; continue to a later true act, or open one now.
+                continue
             return appeal_id, card, held_by
     return None
 
@@ -408,11 +528,21 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                 return {"appeal_id": str(held[0]), "card_id": str(held[1]),
                         "report_id": held[3], "held_by": held[2],
                         "collapsed": True}
-        same = _same_words(cur, tenant_id, key, report_id, hit)
+        same = _same_words(cur, tenant_id, key, report_id, hit, card_id)
         if same is not None and report_id is not None:
             # THE SAME RECEIPT, the same words, inside the burst (doors 5063
             # and 5064, B1): a hit steps the identity leg aside, never this
             # one — the receipt's identical alarms are its one appeal
+            # (2026-11-22, AP1, issue #481; the sentence above stands as
+            # written but for this: ~~"never this one — the receipt's
+            # identical alarms are its one appeal"~~: a hit steps this leg
+            # aside too where the earlier appeal's own `appeal.opened`
+            # recorded a false verdict, or one that cannot be established.
+            # A hit collapses here only into an open appeal of this receipt,
+            # on its card and opened by its holder, whose recorded verdict
+            # is a true hit (`_same_words`, `_recorded_appeal_hit`); with
+            # none, it opens its own appeal and act. Calm words collapse as
+            # before.)
             return {"appeal_id": str(same[0]), "card_id": str(same[1]),
                     "report_id": str(report_id), "held_by": same[2],
                     "collapsed": True}
@@ -591,38 +721,85 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
     return {"appeal_id": appeal_id, "outcome": outcome, "answered_by": by}
 
 
-def receipt(cur, *, tenant_id: str, report_id: str | None = None,
-            appeal_id: str | None = None) -> str | None:
-    """The words her receipt's page shows of a contest (`receipt_door.status`,
-    first on the page): of the newest appeal anchored on her report — or,
-    by `appeal_id`, of the un-anchored appeal its own receipt names
-    (`receipt_door.appeal_said`). None when there is none. ~~What her read shows: the newest appeal anchored on
-    that report, or an un-anchored appeal by its own id.~~ — round 5b
-    (2026-10-12): MB-1 deleted the read keyed by an id (`GET
-    /api/reports/{report_id}`), so the contest is read through the
-    capability her receipt carries, and an id alone opens nothing."""
-    if appeal_id is not None:
-        cur.execute(
-            "SELECT a.routed_to, a.answer_class, s.payload "
-            "FROM spine.appeals a LEFT JOIN spine.event_staging s "
-            "  ON s.tenant_id = a.tenant_id AND s.card_id = a.card_id "
-            "  AND s.literal = 'appeal.answered' "
-            "  AND s.payload->>'appeal_id' = a.appeal_id::text "
-            "WHERE a.tenant_id = %s AND a.appeal_id = %s "
-            "AND a.concerns ? 'uncovered_claim'",
-            (tenant_id, appeal_id))
-    else:
-        cur.execute(
-            "SELECT a.routed_to, a.answer_class, s.payload "
-            "FROM spine.appeals a LEFT JOIN spine.event_staging s "
-            "  ON s.tenant_id = a.tenant_id AND s.card_id = a.card_id "
-            "  AND s.literal = 'appeal.answered' "
-            "  AND s.payload->>'appeal_id' = a.appeal_id::text "
-            "WHERE a.tenant_id = %s AND a.concerns->>'report_id' = %s "
-            "ORDER BY a.created_at DESC LIMIT 1",
-            (tenant_id, str(report_id)))
+def receipt(cur, *, tenant_id: str, appeal_id: str) -> str | None:
+    """The words an un-anchored appeal's own receipt shows of it
+    (`receipt_door.appeal_said`), by `appeal_id`; None when there is none.
+    ~~What her read shows: the newest appeal anchored on that report, or an
+    un-anchored appeal by its own id.~~ — round 5b (2026-10-12): MB-1
+    deleted the read keyed by an id (`GET /api/reports/{report_id}`), so
+    the contest is read through the capability her receipt carries, and an
+    id alone opens nothing. (2026-11-22, issue #624: ~~"of the newest
+    appeal anchored on her report"~~: her report's contests are read by
+    `contests`, every one; this read is the un-anchored appeal's alone.)"""
+    cur.execute(
+        "SELECT a.routed_to, a.answer_class, s.payload "
+        "FROM spine.appeals a LEFT JOIN spine.event_staging s "
+        "  ON s.tenant_id = a.tenant_id AND s.card_id = a.card_id "
+        "  AND s.literal = 'appeal.answered' "
+        "  AND s.payload->>'appeal_id' = a.appeal_id::text "
+        "WHERE a.tenant_id = %s AND a.appeal_id = %s "
+        "AND a.concerns ? 'uncovered_claim'",
+        (tenant_id, appeal_id))
     row = cur.fetchone()
     return None if row is None else _said(*row)
+
+
+def contests(cur, *, tenant_id: str, report_id: str) -> tuple[str, ...]:
+    """The words her receipt's page shows of EVERY contest anchored on her
+    report (`receipt_door.status`, first on the page), one per stored
+    appeal, in the order the door received them; empty when there is none.
+    Each is `_said` of that appeal alone: held or not, and its own answer
+    once given — never another's (issue #624; the founder's decision of
+    2026-11-21, "fix the page as its own issue"). It replaces the read of
+    the newest one only, which sealed an earlier contest's answer away from
+    her. An appeal's answer is its one `appeal.answered` (`answer_appeal`
+    refuses a second), read as the first staged, so no appeal is ever shown
+    twice.
+
+    ORDER: the moment the door received each contest, as its sealed
+    `appeal.opened` carries it (`provenance.time`, the server's own,
+    `api/app.py::_server_provenance`). A contest queued past the web cap
+    keeps that moment through the drain (`damper._open_queued_appeal`), and
+    its row's `created_at` is the drain's, so the stored order alone would
+    put the contest she sent first after one she sent later. Where the
+    sealed act has no readable time (an appeal opened outside the doors),
+    its `created_at` stands in; ties keep `created_at`, then `appeal_id`.
+    A contest still in the queue has no appeal, so no entry, until the
+    drain opens it; it then takes its place by that moment, and each entry
+    after it is numbered one higher than before. The seat's list keeps
+    `created_at`."""
+    cur.execute(
+        "SELECT a.routed_to, a.answer_class, s.payload, o.sent, "
+        "a.created_at "
+        "FROM spine.appeals a LEFT JOIN LATERAL ("
+        "  SELECT s.payload FROM spine.event_staging s "
+        "  WHERE s.tenant_id = a.tenant_id AND s.card_id = a.card_id "
+        "  AND s.literal = 'appeal.answered' "
+        "  AND s.payload->>'appeal_id' = a.appeal_id::text "
+        "  ORDER BY s.created_at, s.staging_seq LIMIT 1) s ON true "
+        "LEFT JOIN LATERAL ("
+        "  SELECT o.payload->'provenance'->>'time' AS sent "
+        "  FROM spine.event_staging o "
+        "  WHERE o.tenant_id = a.tenant_id AND o.card_id = a.card_id "
+        "  AND o.literal = 'appeal.opened' "
+        "  AND o.payload->>'appeal_id' = a.appeal_id::text "
+        "  ORDER BY o.created_at, o.staging_seq LIMIT 1) o ON true "
+        "WHERE a.tenant_id = %s AND a.concerns->>'report_id' = %s "
+        "ORDER BY a.created_at, a.appeal_id",
+        (tenant_id, str(report_id)))
+    rows = cur.fetchall()   # stable: the sort below keeps this tie order
+    return tuple(_said(*row[:3]) for row in sorted(
+        rows, key=lambda row: _received(row[3], row[4])))
+
+
+def _received(sent, created_at):
+    """The moment the door received a contest: its sealed provenance time
+    when it reads as an instant, else the appeal row's `created_at`."""
+    try:
+        moment = datetime.fromisoformat(sent)
+    except (TypeError, ValueError):
+        return created_at
+    return created_at if moment.tzinfo is None else moment
 
 
 def _said(held_by, outcome, answer) -> str:
