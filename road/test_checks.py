@@ -3,6 +3,7 @@
 road/attack_status.py, road/decide.py, road/clone-for-agents, and of the two workflow files as text. No network;
 small git repositories and small trees in a temporary folder.     python3 road/test_checks.py"""
 import contextlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
+from pathlib import Path
 from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -812,6 +813,51 @@ class Decide(Tmp):
         self.assertEqual(fast.printable("a\tb\n  ::error::x\n::y\rz|`"), "a\\x09b\n\\  ::error::x\n\\::y\\x0dz|`")
         verdict, words = fast.check_scan(self.dir, (base, [("A", ".GitHub/a\n::b.yml")], []))
         self.assertEqual(verdict, "FAIL"); self.assertNotIn("\n", words); self.assertIn(".GitHub/a\\x0a::b.yml", words)
+
+
+class CanonPins(Tmp):
+    def test_each_recovered_floor_source_requires_its_exact_bytes(self):
+        root, tree = Path(ROOT), Path(self.dir)
+        (tree / "exchange").mkdir()
+        for name in ("README.md", "GROUNDWORK.md", "ARCHITECTURE.md", "DECISIONS.md",
+                     "FORKS.md", "1_Vision.md", "3_Engineering.md", "exchange/MERGED_FLOORS_PROPOSAL.md"):
+            (tree / name).symlink_to(root / name)
+        sources = (
+            "exchange/FLOOR-ENUMERATIONS.md",
+            "exchange/DERIVED-FLOORS-PACKET-r2.md",
+            "exchange/AC-14-DERIVED-SPECIFICATION-r3.md",
+        )
+        for name in sources:
+            shutil.copyfile(root / name, tree / name)
+
+        def check():
+            return subprocess.run([sys.executable, root / "evals/check_pins.py"], cwd=tree,
+                                  capture_output=True, text=True)
+
+        intact = check()
+        self.assertEqual(intact.returncode, 0, intact.stdout + intact.stderr)
+        for name in sources:
+            path = tree / name
+            original = path.read_bytes()
+            self.assertIn(b"\n", original)
+            for change, replacement in (("missing", None), ("invalid bytes", b"\xff"),
+                                        ("changed line ending", original.replace(b"\n", b"\r\n", 1))):
+                with self.subTest(source=name, change=change):
+                    if replacement is None:
+                        path.unlink()
+                    else:
+                        path.write_bytes(replacement)
+                    result = check()
+                    self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                    self.assertIn(name, result.stdout)
+            with self.subTest(source=name, change="symlink to the intact source"):
+                path.unlink()
+                path.symlink_to(root / name)
+                result = check()
+                path.unlink()
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn(name, result.stdout)
+            path.write_bytes(original)
 
 
 class Fast(Tmp):
