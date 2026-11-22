@@ -637,17 +637,17 @@ class Contested(_Campus):
         # MEASURED at this change: 29 refusing (28 on the base, and
         # `appeal.routed`), 5 mixed, 2 card-free, 3 hers (the ledger's
         # member acts, #675), so 29 kinds of a seat's act staged on her
-        # card; and (round two's D1) 1 kind recorded on a row alone, the
-        # clock answered on her card, driven through its route by C11:
-        # 30 kinds in all
+        # card; and (round two's D1 and D4) 2 places recorded on a row
+        # alone: the clock answered on her card, driven through its route
+        # by C11, and the three seats a mirrored assignment names, by C12
         from packages.spine.appeal import ROW_ONLY_SEAT_ACTS
         self.assertEqual(
             (len(HUMAN_ACT_LITERALS), len(census.MIXED_ACTOR_LITERALS),
              len(census._CARD_FREE_HUMAN_ACTS), len(MEMBER_ACT_LITERALS),
              len(kinds), len(ROW_ONLY_SEAT_ACTS)),
-            (29, 5, 2, 3, 29, 1), "the census moved: count it again")
+            (29, 5, 2, 3, 29, 2), "the census moved: count it again")
         self.assertEqual([t for t, _c, _m in ROW_ONLY_SEAT_ACTS],
-                         ["spine.escalation_tasks"])
+                         ["spine.escalation_tasks", "spine.assignment_states"])
         self._on_call(OPS)
         for literal in kinds:
             with self.subTest(literal=literal):
@@ -713,6 +713,35 @@ class Contested(_Campus):
         self.assertEqual(self._answer(OPS, aid).status_code, 200,
                          "a seat whose clock answer came after her appeal "
                          "was refused as contested")
+
+    def test_C12_the_seats_a_mirrored_assignment_names_on_her_card(self):
+        """P3, round two's D4 (the check's F6, its mutant M02b) and D1's
+        class: an assignment mirrored from the campus CMMS (0007's
+        `mirrored_from_cmms`, §5.4 "where assignment lives in the campus
+        CMMS, we mirror it") stages no act on her card, so the row is the
+        whole record of who was given her fix, who gave it and who
+        acknowledged it. Each of the three seats it names before she
+        contested is contested; with all three, nobody holds it. FIXTURE:
+        the row in the shape 0049 and 0122 admit for an acknowledged
+        assignment (every named column with its moment), with no
+        `assign.assigned` staged, as a mirror writer would leave it; no
+        product writer mirrors yet."""
+        self._on_call(OPS)
+        mine = self._report("c12-mirrored")
+        self._q("INSERT INTO spine.assignment_states (tenant_id, card_id, "
+                "state, assignee_ref, assigned_by, assigned_at, ack_deadline, "
+                "acknowledged_at, acknowledged_by, mirrored_from_cmms) "
+                "VALUES (%s, %s, 'assignee_acknowledged', %s, %s, now(), "
+                "now() + interval '30 minutes', now(), %s, true)",
+                T1, mine["card_id"], OPS, OKAFOR, DEAN)
+        aid = self._contest(mine, "The fix did not hold.")["appeal_id"]
+        self.assertEqual(self._row(aid)[:2], ("opened", None),
+                         "a seat the mirrored assignment names holds her "
+                         "contest")
+        self.assertEqual(
+            {h: self._listed(h, aid)["this_seat"]["code"]
+             for h in (OPS, OKAFOR, DEAN)},
+            {OPS: "contested", OKAFOR: "contested", DEAN: "contested"})
 
 
 class Question(_Campus):

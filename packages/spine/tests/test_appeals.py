@@ -1471,8 +1471,12 @@ class Appeals(unittest.TestCase):
         self._sign_in(SEAT)
         other = self.client.post(url, json={"outcome": "covered",
                                             "reason": "Told."})
-        self.assertEqual((other.status_code, other.json()["detail"]["code"]),
-                         (403, "not_yours"), other.text)
+        # (#651 round two, D4: the status first, so the old fault, a seat
+        # that holds nothing given 200, reads as the status and not as a
+        # KeyError on a body with no refusal in it)
+        self.assertEqual(other.status_code, 403, other.text)
+        self.assertEqual(other.json()["detail"]["code"], "not_yours",
+                         other.text)
         self.assertEqual(self._staged(opened["appeal_id"],
                                       "appeal.answered"), [])
         # ~~self._sign_in()~~ — the holder's refusals and answer, below

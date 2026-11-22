@@ -416,8 +416,16 @@ _MEMBER_ACTS = ["report.received", "appeal.opened", "verification.negative"]
 #:     clock (`escalation.resolve_stale_task`, `POST /api/console/stale/
 #:     {task_id}/resolve`); the statespec rules `stale_resolved` internal,
 #:     so the task row is the whole record.
+#:   - `spine.assignment_states` mirrored from the campus CMMS (0007's
+#:     `mirrored_from_cmms`; round two's D4): a row with no `assign.assigned`
+#:     staged for it names who was given the fix, who gave it and who
+#:     acknowledged it, each with its moment (0049, 0122). No product writer
+#:     mirrors yet; the row is read the day one does.
 ROW_ONLY_SEAT_ACTS = (
     ("spine.escalation_tasks", ("resolved_by",), "resolved_at"),
+    ("spine.assignment_states",
+     ("assignee_ref", "assigned_by", "acknowledged_by"),
+     "assigned_at, acknowledged_at"),
 )
 
 
@@ -426,18 +434,34 @@ def _contested_sql(card: str, since: str) -> str:
     `%(member)s` (issue #651): `card` and `since` are SQL expressions (a
     parameter, or a column of an outer row). A ref is contested when, before
     `since` (her appeal's opening), it is the named human of an act on the
-    card that is sealed, or staged and not yet folded (a folded stage the fold
-    quarantined was never sealed and does not count), or it is named as
-    assignee on any of the card's assignments: by the assignment's own sealed
-    `assign.assigned`, or, for a row no act stages (a CMMS mirror), by the
-    row's own clock, or it is the seat of an act recorded on a row alone
-    (`ROW_ONLY_SEAT_ACTS`: the clock answered on her card), by that row's
-    moment. Every kind of human act counts, by the actor, never by
-    a list of literals, so a new human act on a card is read the day it is
-    sealed; the member's own acts are left out (`_MEMBER_ACTS`). The
-    staged copy is kept for good (0131) and carries the act's own moment
-    (`created_at`, its transaction's start); a chain row with no staged copy
-    (older than 0131) is read by its fold's moment. READ IN ONE STATEMENT:
+    card that is staged, folded and sealed or not yet folded (a folded stage
+    the fold quarantined was never sealed and does not count), or it is
+    named as assignee on any of the card's assignments by the assignment's
+    own staged `assign.assigned`, or it is the seat of an act recorded on a
+    row alone (`ROW_ONLY_SEAT_ACTS`: the clock answered on her card; the
+    three seats a mirrored assignment names), by that row's moment. Every
+    kind of human act counts, by the actor, never by a list of literals, so
+    a new human act on a card is read the day it is staged; the member's own
+    acts are left out (`_MEMBER_ACTS`). The staged copy is kept for good
+    (0131) and carries the act's own moment (`created_at`, its transaction's
+    start, or for a take-over or an answer its moment under the appeal's
+    lock).
+
+    (Round two's D4: ~~"a chain row with no staged copy (older than 0131) is
+    read by its fold's moment"~~. The chain is not read: its one product
+    writer is `store/fold.py::fold_staging`, which seals a staged row and
+    keeps it (it flips `folded`, never deletes), and since 0131 no staged
+    row is rewritten, deleted or truncated (for the app role and the owner
+    alike; `spine_app` holds no DELETE, 0116), so every chain row has its
+    staged copy, with the same card, literal and actor and an earlier
+    moment, and this reading reads it there. The only other ways to a
+    chain row are 0131's named ceilings: a superuser, the owner's DISABLE
+    TRIGGER, and `spine_app`'s direct INSERT into the chain, which is a
+    forgery, not a seat's act, and which ruling 262 closes before the first
+    real campus. No campus database holds rows from before 0131: nothing is
+    deployed, and every database applies the corpus from 0001.)
+
+    READ IN ONE STATEMENT:
     under READ COMMITTED a fold that commits between two reads would show an
     act as neither staged-unfolded nor sealed (AP1's `_recorded_appeal_hit`
     has the same reason). ponytail: no index reads the chain or the stage by
@@ -452,17 +476,18 @@ def _contested_sql(card: str, since: str) -> str:
         "AND NOT EXISTS (SELECT 1 FROM spine.staging_quarantine q "
         "  WHERE q.tenant_id = %(t)s "
         "  AND q.staging_row->>'staging_id' = s.staging_id::text) "
-        "UNION SELECT e.actor_ref FROM spine.events e "
-        f"WHERE e.tenant_id = %(t)s AND e.card_id = {card} "
-        f"AND e.recorded_at < {since} AND e.actor_type = 'human' "
-        "AND e.literal <> ALL(%(member)s) "
         "UNION SELECT s.payload->>'assignee' FROM spine.event_staging s "
         f"WHERE s.tenant_id = %(t)s AND s.card_id = {card} "
         f"AND s.literal = 'assign.assigned' AND s.created_at < {since} "
-        "UNION SELECT x.assignee_ref FROM spine.assignment_states x "
+        # round two's D4 and D1's class: a mirrored row's three named seats,
+        # each by its own moment (0049: an assigned row carries assigned_at;
+        # 0122: an acknowledgment carries its time with its name)
+        "UNION SELECT v.ref FROM spine.assignment_states x "
+        "CROSS JOIN LATERAL (VALUES (x.assignee_ref, x.assigned_at), "
+        "  (x.assigned_by, x.assigned_at), "
+        "  (x.acknowledged_by, x.acknowledged_at)) v(ref, at) "
         f"WHERE x.tenant_id = %(t)s AND x.card_id = {card} "
-        "AND x.assignee_ref IS NOT NULL "
-        f"AND COALESCE(x.assigned_at, x.updated_at) < {since} "
+        f"AND v.ref IS NOT NULL AND v.at < {since} "
         "AND NOT EXISTS (SELECT 1 FROM spine.event_staging a "
         "  WHERE a.tenant_id = %(t)s AND a.card_id = x.card_id "
         "  AND a.literal = 'assign.assigned' "
