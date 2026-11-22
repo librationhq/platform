@@ -38,6 +38,7 @@ import json
 import os
 import pathlib
 import sys
+import shutil
 import tempfile
 import unittest
 import uuid
@@ -53,6 +54,7 @@ from packages.spine.api import app as api
 from packages.spine.api import console_api
 from packages.spine.api import receipt_door as door
 from packages.spine.api import session
+from packages.spine.console import queue as console_queue
 from packages.spine.intake import damper
 from packages.spine.intake import intake
 from packages.spine.intake.intake import engages
@@ -615,6 +617,8 @@ def in_child(names):
             _unknown_in_a_second_process()
         elif name == "0z":
             _finished_without_removing_her_words()
+        elif name == "0z-another":
+            _landed_under_another_members_contact()
         else:
             raise AssertionError(f"no break named {name!r} for a child "
                                  "process")
@@ -1021,6 +1025,117 @@ class EveryStepItsBreakThirdRun(Breaks, unittest.TestCase):
 
     def test_4b_1_her_contest_not_listed(self):
         self.assertBroke("4b.1")
+
+
+# ── the reviewer's round two: the cure attacked, a different break of four
+#    behaviours the maker's own table breaks ──────────────────────────────
+#: Which of these breaks did reach the product while the walk ran: a test
+#: asserts its break happened before it reads the step's state.
+_APPLIED: set = set()
+
+#: 1.3: the queue drops to the console view's DEFINER, which holds the
+#: member columns the reduced reader is denied (0017), not to its reader.
+WRONG_READER = "spine_console_owner"
+
+#: 0z: whose contact her queued report lands under (the burst's first
+#: reporter, a real member of the campus by then).
+ANOTHER_MEMBER = "walk-crowd-0@example.edu"
+
+
+def _landed_under_another_members_contact():
+    """0z (in the standing intake worker): the drain lands her queued
+    report under another member's contact."""
+    real = damper.intake_report
+
+    def landed(conn, **kwargs):
+        kwargs["reporter_ref"] = ANOTHER_MEMBER
+        seen = os.environ.get("WALK_BREAK_SEEN")
+        if seen:
+            with open(seen, "a", encoding="utf-8") as f:
+                f.write("0z landed under another member's contact\n")
+        return real(conn, **kwargs)
+    damper.intake_report = landed
+
+
+def _old_route_left_in_a_comment(self, *args, **kwargs):
+    """0s: the holds panel posts its confirm to another route; the route it
+    named survives only in a comment beside the new one."""
+    text = _read_text(self, *args, **kwargs)
+    if walk.RUNNING["step"] == "0s" and self.name == "Holds.tsx":
+        old = "url={`/api/console/cards/${cardId}/handoff-confirmed`}"
+        if old in text:
+            _APPLIED.add("0s")
+            text = text.replace(
+                old, "url={`/api/console/cards/${cardId}/handoff-noted` "
+                "/* was /handoff-confirmed */}")
+    return text
+
+
+def _approval_recorded_as_the_approver(conn, *, approver_ref, **kwargs):
+    """1.5b: the approval is recorded under the campus's approver, whoever
+    pressed it."""
+    if approver_ref != case.APPROVER:
+        _APPLIED.add("1.5b")
+    return _approve(conn, approver_ref=case.APPROVER, **kwargs)
+
+
+class TheCureAttackedRoundTwo(unittest.TestCase):
+    """One walk, four breaks, one per step, none of which can spread into
+    another's step: each is a different break of a behaviour the maker's own
+    table breaks, and each step must be red. On 91f6b1c9 each step prints as
+    on a sound product: 1.3 NOT BUILT #464, 0z WALKED, 0s WALKED, 1.5b NOT
+    BUILT #636."""
+
+    @classmethod
+    def setUpClass(cls):
+        _APPLIED.clear()
+        folder = tempfile.mkdtemp(prefix="libration-walk-attack-r2-")
+        cls.addClassCleanup(shutil.rmtree, folder, True)
+        cls.child_seen = os.path.join(folder, "child.txt")
+        cls.run_ = walk_under([
+            mock.patch.object(console_queue, "READER_ROLE", WRONG_READER),
+            mock.patch.object(pathlib.Path, "read_text",
+                              _old_route_left_in_a_comment),
+            mock.patch.object(console_api, "record_approval",
+                              _approval_recorded_as_the_approver),
+        ], attrs={"child_env": {"WALK_BREAK": "0z-another",
+                                "WALK_BREAK_SEEN": cls.child_seen}})
+        with contextlib.suppress(FileNotFoundError):
+            with open(cls.child_seen, encoding="utf-8") as f:
+                cls.child_said = f.read()
+        cls.child_said = getattr(cls, "child_said", "")
+
+    def assertRed(self, step, said):
+        state = self.run_.states.get(step, "")
+        self.assertTrue(state.startswith("FAILED"),
+                        f"step {step} printed {state!r}: {said}")
+
+    def test_1_3_the_queue_assumes_the_view_definer_not_its_reader(self):
+        self.assertIn(WRONG_READER, self.run_.tb.get("1.3", ""),
+                      "the break did not reach the queue")
+        self.assertRed("1.3", "the queue tried to drop to the view's definer, "
+                       "which reads the member columns, and the walk gave it "
+                       "to #464 because it builds #464's error from the "
+                       "product's own constant")
+
+    def test_0z_her_report_lands_under_another_members_contact(self):
+        self.assertIn("another member's contact", self.child_said,
+                      "the break did not reach the standing intake worker")
+        self.assertRed("0z", "her queued report landed as another member's; "
+                       "the ledger withholds every member's ref, so the "
+                       "walk's 'her contact withheld' reads the same")
+
+    def test_0s_a_screen_whose_route_survives_only_in_a_comment(self):
+        self.assertIn("0s", _APPLIED, "the break did not reach the screens")
+        self.assertRed("0s", "the holds panel posts to a route the app does "
+                       "not have; its old route is a comment, and the walk's "
+                       "check is a substring")
+
+    def test_1_5b_an_approval_recorded_under_another_seat(self):
+        self.assertIn("1.5b", _APPLIED, "the break did not reach the approval")
+        self.assertRed("1.5b", "the route answered approved_by the assignee "
+                       "while the record names the approver: an answer "
+                       "untrue of the state it leaves, not #636's gap")
 
 
 if __name__ == "__main__":
