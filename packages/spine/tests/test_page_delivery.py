@@ -18,6 +18,8 @@ import os
 import pathlib
 import sys
 import unittest
+import uuid
+from unittest.mock import patch
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -1134,6 +1136,91 @@ def _record(text):
                       parse_constant=_refuse_number)
 
 
+def _colliding_attempt():
+    # The suffix comes from this module's fictional fixture. It lies inside
+    # the final UUID group, with hex letters immediately on either side.
+    return uuid.UUID(f"aaaaaaaa-aaaa-4aaa-8aaa-aa{EP_BACKUP[-7:]}aaa")
+
+
+class _PagingUUIDs:
+    """Observe the paging allocator before either its intent or seal is written."""
+
+    def __init__(self):
+        self.issued = set()
+        self.next_id = None
+
+    def uuid4(self):
+        value = self.next_id or uuid.uuid4()
+        self.next_id = None
+        self.issued.add(str(value))
+        return value
+
+    def intents(self, rows):
+        return {attempt: (page, slot, number) for attempt, page, slot, number in rows
+                if attempt in self.issued}
+
+
+def _seal_for_endpoint_scan(literal, text, attempts):
+    if literal != "page.delivery_attempted":
+        return text
+    record = _record(text)
+    if not isinstance(record, dict):
+        return text
+    identifier = record.get("attempt_id")
+    identity = (record.get("page_id"), record.get("slot"), record.get("try_no"))
+    if (not isinstance(identifier, str) or not UUID_TEXT.fullmatch(identifier)
+            or uuid.UUID(identifier).version != 4 or type(identity[2]) is not int or attempts.get(identifier) != identity):
+        return text
+    # event_staging.payload::text is PostgreSQL jsonb's canonical rendering.
+    # Credit exactly its attempt_id field. A second occurrence anywhere,
+    # or a different rendering, leaves every byte under the original scan.
+    token = f'"attempt_id": "{identifier}"'
+    if text.count(identifier) != 1 or token not in text:
+        return text
+    return text.replace(token, '"attempt_id": "<verified attempt>"', 1)
+
+
+def _endpoint_hits(raw, fixture_text):
+    # The general PII guard still sees the complete original text.
+    return (bool(_carried(fixture_text, PG2_ENDPOINTS)), bool(_spelled(fixture_text)),
+            pii.addresses_a_person(raw))
+
+
+class PagingPrivacyWitness(unittest.TestCase):
+    def test_only_the_independently_known_attempt_in_its_own_seal_is_credited(self):
+        source = _PagingUUIDs()
+        source.next_id = _colliding_attempt()
+        attempt = str(source.uuid4())
+        unknown = "bbbbbbbb" + attempt[8:]
+        attempts = source.intents([(attempt, A, "backup", 2), (unknown, B, "primary", 1)])
+        event = {"page_id": A, "slot": "backup", "try_no": 2,
+                 "attempt_id": attempt, "seat_ref": BACKUP}
+        literal = "page.delivery_attempted"
+
+        def hits(record, known=attempts, word=literal):
+            raw = json.dumps(record)
+            return _endpoint_hits(raw, _seal_for_endpoint_scan(word, raw, known))
+
+        self.assertEqual(hits(event), (False, False, False))
+        # The same event and same genuine ID, with an address exposed in an
+        # ordinary field. Both the fixture needles and the PII backstop bite.
+        self.assertEqual(hits({**event, "seat_ref": EP_BACKUP}), (True, True, True))
+        self.assertEqual(hits({**event, "unknown_field": EP_BACKUP}), (True, True, True))
+        for label, record, known, word in (
+            ("missing intent", event, {}, literal),
+            ("intent without allocation", {**event, "page_id": B, "slot": "primary",
+                                          "try_no": 1, "attempt_id": unknown}, attempts, literal),
+            ("wrong page", {**event, "page_id": B}, attempts, literal),
+            ("wrong try", {**event, "try_no": 1}, attempts, literal),
+            ("wrong slot", {**event, "slot": "primary"}, attempts, literal),
+            ("wrong literal", event, attempts, WORD),
+            ("malformed identifier", {**event, "attempt_id": attempt + "x"}, attempts, literal),
+            ("duplicate in ordinary text", {**event, "seat_ref": attempt}, attempts, literal),
+        ):
+            with self.subTest(control=label):
+                self.assertEqual(hits(record, known, word)[:2], (True, True))
+
+
 class Escalation(unittest.TestCase):
     """PG-2's witnesses. Every leg drives the real sweep, the real organ,
     the real routes and the real fold; a deadline is moved into the past
@@ -1141,6 +1228,8 @@ class Escalation(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        cls.paging_ids = _PagingUUIDs()
+        cls.enterClassContext(patch.object(page_delivery, "uuid", cls.paging_ids))
         db_util.start_db()
         os.environ["SPINE_DATABASE_URL"] = db_util.DSN
         os.environ["SPINE_TENANT_ID"] = A
@@ -1764,8 +1853,9 @@ class Escalation(unittest.TestCase):
         # wires recorded is scanned, and the backup's is pinned whole, so
         # that scan is never empty. (2) Every spelling: each number's
         # spellings (`_spellings`) and the address are needles over every
-        # text, read as raw text, and `pii.addresses_a_person` is false
-        # for every text. (3) Fields: this leg's own escalation row and
+        # text. Only the exact, independently verified attempt_id in its
+        # own seal can credit coincidental digits; pii.addresses_a_person
+        # still examines every raw text. (3) Fields: this leg's own escalation row and
         # manual-path record are pinned whole here, key sets included;
         # its own seals are pinned whole except their uuid- and
         # stamp-class keys, which `fixed()` checks for form and then drops
@@ -1799,6 +1889,8 @@ class Escalation(unittest.TestCase):
                 contextlib.redirect_stdout(stdout), \
                 contextlib.redirect_stderr(stderr):
             answers = [self.client.put(ROSTER, json=WITH_BACKUP)]
+            collision = _colliding_attempt()
+            self.paging_ids.next_id = collision
             page, _ = self._overdue(wire=wires[0])
             outs = []
             for wire in wires[1:]:
@@ -1821,11 +1913,13 @@ class Escalation(unittest.TestCase):
         texts += ["\n".join(logs.output), stdout.getvalue(),
                   stderr.getvalue()]
         with self.conn.cursor() as cur:
-            cur.execute("SELECT payload::text FROM spine.event_staging "
-                        "WHERE tenant_id = %s AND literal IN (%s, %s, %s)",
-                        (A, WORD, "page.delivery_attempted",
-                         "page.stale_escalated"))
-            texts += [t for (t,) in cur.fetchall()]
+            # The class shares the tenant's staging history. An intent from
+            # an earlier method is admissible on the same evidence as ours:
+            # the observed allocator issued its UUID and this tenant's attempt
+            # table independently binds it to the exact page, slot and try.
+            cur.execute("SELECT attempt_id::text, page_id::text, slot, try_no "
+                        "FROM spine.page_delivery_attempts WHERE tenant_id = %s", (A,))
+            attempts = self.paging_ids.intents(cur.fetchall())
             for table in ("page_deliveries", "page_manual_fallbacks"):
                 cur.execute(f"SELECT t::text FROM spine.{table} t")
                 texts += [t for (t,) in cur.fetchall()]
@@ -1843,13 +1937,20 @@ class Escalation(unittest.TestCase):
         self.assertEqual([s[:2] for s in wires[1].sent], [
             (EP_BACKUP, page_delivery.BACKUP_BODY.format(page_id=page))])
         texts += [body for w in wires for (_, body, _) in w.sent]
-        texts += [t for (_, t) in seals] + [t for ts in rows.values()
-                                             for t in ts]
-        # (2) every spelling, and the backstop.
+        texts += [t for ts in rows.values() for t in ts]
+        # (2) every spelling, and the backstop. Report the kind of finding;
+        # never echo a contact or its container in a failed assertion.
+        clear = (False, False, False)
+        self.assertEqual(attempts.get(str(collision)), (page, "primary", 1))
         for text in texts:
-            self.assertEqual(_carried(text, PG2_ENDPOINTS), [], text)
-            self.assertEqual(_spelled(text), [], text)
-            self.assertFalse(pii.addresses_a_person(text), text)
+            self.assertEqual(_endpoint_hits(text, text), clear)
+        credited = 0
+        for literal, text in seals:
+            scan = _seal_for_endpoint_scan(literal, text, attempts)
+            self.assertEqual(_endpoint_hits(text, scan), clear, literal)
+            if scan != text and str(collision) in text:
+                credited += 1
+        self.assertEqual(credited, 1, "expected the fixture's coincidental UUID in its seal")
         # (3) fields.
         revision = answers[0].json()["revision"]
         sweep = {"type": "system_job", "ref": "paging.sweep"}
