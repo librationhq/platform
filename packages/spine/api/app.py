@@ -17,12 +17,14 @@ import json
 import logging
 import os
 import pathlib
+import re
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from http import HTTPStatus
 from typing import Literal
 from urllib.parse import parse_qs
+from urllib.request import parse_http_list
 
 import psycopg
 from fastapi import FastAPI, HTTPException, Request
@@ -92,7 +94,46 @@ async def validation_refused(request: Request, exc: RequestValidationError):
         for e in exc.errors()]})
 
 
-def _wants_member_error_page(request: Request) -> bool:
+def _prefers_html(request: Request, default_media: str) -> bool:
+    """Require an explicit HTML range and honour the quality of each offered type."""
+    weights: dict[tuple[str, str | None], float] = {}
+    for header in request.headers.getlist("accept"):
+        for item in parse_http_list(header):
+            media, *parameters = (part.strip(" \t").lower() for part in item.split(";"))
+            quality = 1.0
+            charset = None
+            seen = set()
+            for parameter in parameters:
+                if not parameter:
+                    continue
+                name, _, value = parameter.partition("=")
+                if name in seen:
+                    break
+                seen.add(name)
+                if name == "q" and re.fullmatch(r"0(?:\.[0-9]{0,3})?|1(?:\.0{0,3})?", value):
+                    quality = float(value)
+                elif name == "charset" and value in ("utf-8", '"utf-8"'):
+                    charset = "utf-8"
+                else:
+                    break  # Unsupported parameter or malformed weight.
+            else:
+                key = (media, charset)
+                weights[key] = max(weights.get(key, 0), quality)
+
+    def quality_for(media: str) -> float:
+        for pattern in (media, media.split("/")[0] + "/*", "*/*"):
+            if media.startswith("text/") and (pattern, "utf-8") in weights:
+                return weights[pattern, "utf-8"]
+            if (pattern, None) in weights:
+                return weights[pattern, None]
+        return 0
+
+    html = quality_for("text/html")
+    explicit = ("text/html", None) in weights or ("text/html", "utf-8") in weights
+    return explicit and html > 0 and html >= quality_for(default_media)
+
+
+def _wants_member_error_page(request: Request, default_media: str) -> bool:
     path = request.scope["path"]
     root = request.scope.get("root_path", "").rstrip("/")
     if root and (path == root or path.startswith(f"{root}/")):
@@ -101,19 +142,13 @@ def _wants_member_error_page(request: Request) -> bool:
     if segment in (*_MACHINE_PREFIXES, "assets", "console", "docs", "redoc",
                    "openapi.json", "healthz"):
         return False
-    for item in request.headers.get("accept", "").split(","):
-        media, *parameters = item.lower().split(";")
-        if media.strip() != "text/html":
-            continue
-        quality = next((value.strip() for field in parameters
-                        for name, _, value in (field.partition("="),)
-                        if name.strip() == "q"), "1")
-        try:
-            if 0 < float(quality) <= 1:
-                return True
-        except ValueError:
-            continue
-    return False
+    return _prefers_html(request, default_media)
+
+
+def _report_form_available(request: Request) -> bool:
+    # The bundled router and asset URLs are configured for the origin root.
+    index = getattr(request.app.state, "console_index", None)
+    return not request.scope.get("root_path", "").rstrip("/") and index is not None and index.is_file()
 
 
 @app.exception_handler(StarletteHTTPException)
@@ -123,9 +158,10 @@ async def browser_http_error(request: Request, exc: StarletteHTTPException):
         HTTPStatus.METHOD_NOT_ALLOWED: "This page does not support that action",
     }
     if (exc.status_code in headlines and exc.detail == HTTPStatus(exc.status_code).phrase
-            and _wants_member_error_page(request)):
+            and _wants_member_error_page(request, "application/json")):
         return HTMLResponse(
-            receipt_door.browser_error_page(headlines[exc.status_code]),
+            receipt_door.browser_error_page(headlines[exc.status_code],
+                                        report_form=_report_form_available(request)),
             status_code=exc.status_code, headers={**_PAGE_HEADERS, **(exc.headers or {})},
         )
     return await http_exception_handler(request, exc)
@@ -133,9 +169,10 @@ async def browser_http_error(request: Request, exc: StarletteHTTPException):
 
 @app.exception_handler(Exception)
 async def browser_server_error(request: Request, _exc: Exception):
-    if _wants_member_error_page(request):
+    if _wants_member_error_page(request, "text/plain"):
         return HTMLResponse(
-            receipt_door.browser_error_page("Something went wrong here", unavailable=True),
+            receipt_door.browser_error_page("Something went wrong here", unavailable=True,
+                                        report_form=_report_form_available(request)),
             status_code=500, headers=_PAGE_HEADERS,
         )
     return PlainTextResponse(HTTPStatus.INTERNAL_SERVER_ERROR.phrase, status_code=500)
@@ -1966,6 +2003,8 @@ def mount_console(target: FastAPI, dist: pathlib.Path) -> None:
     # directory, and this module is imported by every API test and both
     # workers. A build that shipped no `assets/` must 404 its assets, never
     # take the whole process down at import.
+    index = dist / "index.html"
+    target.state.console_index = index
     target.mount("/assets",
                  StaticFiles(directory=dist / "assets", check_dir=False),
                  name="console-assets")
@@ -1994,7 +2033,6 @@ def mount_console(target: FastAPI, dist: pathlib.Path) -> None:
         segments = [seg for seg in spa_path.split("/") if seg]
         if segments and segments[0].casefold() in _MACHINE_PREFIXES:
             raise HTTPException(status_code=404)
-        index = dist / "index.html"
         if not index.is_file():
             # No build shipped. 404 is the honest answer; an empty page or a
             # placeholder would be this process pretending to have a console.

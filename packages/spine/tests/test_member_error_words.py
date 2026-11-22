@@ -3,9 +3,14 @@ import importlib
 import os
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from packages.spine.tests.test_member_error_next_step import ReportFormLinks
 
 api = importlib.import_module("packages.spine.api.app")
 HTML = {"Accept": "text/html,application/xhtml+xml;q=0.9"}
@@ -20,7 +25,6 @@ class MemberErrorWords(unittest.TestCase):
         self.assertEqual(reply.status_code, status)
         self.assertTrue(reply.headers["content-type"].startswith("text/html"), reply.text)
         self.assertIn(f"<h1>{headline}</h1>", reply.text)
-        self.assertIn('href="/"', reply.text)
         self.assertEqual(reply.headers["referrer-policy"], "no-referrer")
         self.assertEqual(reply.headers["cache-control"], "no-store")
         self.assertIn('call <a href="tel:911">911</a>', reply.text)
@@ -53,6 +57,53 @@ class MemberErrorWords(unittest.TestCase):
         self.assertIn("This page cannot be shown right now. Please try again later.", answer.text)
         self.assertNotIn("Fictional read failure", answer.text)
 
+    def test_report_form_links_follow_the_active_console_mount(self):
+        # The Vite bundle, router and report API use origin-root paths.
+        with TemporaryDirectory() as directory:
+            dist = Path(directory)
+            index = dist / "index.html"
+            shell = "<!doctype html><title>Fictional report form fixture</title>"
+            index.write_text(shell, encoding="utf-8")
+            for mounted, has_index, prefix, expected in (
+                (False, True, "", []), (True, True, "", ["/"]),
+                (True, False, "", []), (True, True, "/campus", []),
+            ):
+                with self.subTest(mounted=mounted, index=has_index, prefix=prefix):
+                    app = FastAPI(exception_handlers={
+                        StarletteHTTPException: api.browser_http_error,
+                        Exception: api.browser_server_error,
+                    })
+
+                    @app.get("/fictional-page")
+                    def page():
+                        raise HTTPException(status_code=404)
+
+                    @app.get("/fictional-unavailable")
+                    def unavailable():
+                        raise RuntimeError("Fictional read failure")
+
+                    if has_index:
+                        index.write_text(shell, encoding="utf-8")
+                    else:
+                        index.unlink()
+                    if mounted:
+                        api.mount_console(app, dist)
+                    with TestClient(app, root_path=prefix, raise_server_exceptions=False) as client:
+                        for method, path, status in (
+                            ("GET", "/fictional-page", 404), ("PUT", "/fictional-page", 405),
+                            ("GET", "/fictional-unavailable", 500),
+                        ):
+                            with self.subTest(status=status):
+                                reply = client.request(method, prefix + path, headers=HTML)
+                                self.assertEqual(reply.status_code, status)
+                                self.assertIn('<a href="tel:911">911</a>', reply.text)
+                                links = ReportFormLinks()
+                                links.feed(reply.text)
+                                self.assertEqual(links.destinations, expected)
+                                for destination in links.destinations:
+                                    form = client.get(destination, headers=HTML)
+                                    self.assertEqual((form.status_code, form.text), (200, shell))
+
     def test_receipt_refusal_keeps_its_specific_page(self):
         with (
             patch.dict(os.environ, SPINE_TENANT_ID="fictional-campus"),
@@ -68,6 +119,23 @@ class MemberErrorWords(unittest.TestCase):
                                  headers={"Accept": "text/html;q=0, application/json"})
         self.assertEqual((answer.status_code, answer.json()),
                          (405, {"detail": "Method Not Allowed"}))
+
+    def test_member_html_negotiates_against_the_default_representation(self):
+        for accept, html in (
+            ("TEXT/HTML ; Q=0.125", True), ("text/html;q=1.000", True),
+            ('text/html;charset="UTF-8";', True), ("text/html;charset=us-ascii", False),
+            ("text/html;q=0.25, application/*;q=0.75, application/json;q=0.125", True),
+            ("text/html;q=0.5, */*;q=0.8", False), ("text/html;q=0.6;q=0.8", False),
+            ("text/html;q=0.25, application/json;q=0.8", False),
+            ("text/html;q=0.8, application/json;q=0.25", True),
+            ("text/html;q=0, */*;q=1", False), ("*/*", False),
+            ("text/html;q=1e-1", False), ("text/html;q=0.1234", False),
+            ("text/html;q=1.1", False), ("text/html;q=", False),
+        ):
+            with self.subTest(accept=accept):
+                answer = self.client.put("/r/fictional-status-link", headers={"Accept": accept})
+                self.assertEqual(answer.status_code, 405)
+                self.assertEqual(answer.headers["content-type"].startswith("text/html"), html)
 
     def test_api_framework_responses_keep_their_shape(self):
         missing = self.client.get("/api/no-server-page-445", headers=HTML)
