@@ -96,13 +96,12 @@ def attest_narrowed_rights(conn, role: str, refusal: type[RuntimeError]) -> None
         if cur.fetchone()[0] is not False:
             raise refusal("connection refused: privileged schema, parameter "
                           "or table rights differ from the narrowed role")
-        # The mutable intake queue is the one lawful DELETE exception: the
-        # app's standing drain removes claimed rows, including poison and
-        # unchanneled rows. The fold login has no queue authority. All eight
-        # sealed/protected relations above still require DELETE=false.
+        # Neither runtime may delete from the intake queue (#482 D1; ruling
+        # 160: a drained row is marked and scrubbed, never deleted). The
+        # app's drain holds UPDATE only; the fold has no queue authority.
         cur.execute("SELECT pg_catalog.has_table_privilege("
                     "current_user, 'spine.intake_overflow', 'DELETE')")
-        if cur.fetchone()[0] is not (role == "spine_app"):
+        if cur.fetchone()[0] is not False:
             raise refusal("connection refused: intake queue DELETE right "
                           "differs from the narrowed role")
         # The app can execute one tenant-checked helper, but cannot assume

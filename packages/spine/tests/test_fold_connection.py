@@ -255,32 +255,40 @@ class FoldIdentity(unittest.TestCase):
             worker._connect_fold(FOLD_DSN, db_util.TENANT)
 
     def test_intake_queue_delete_drift_refuses_both_role_admissions(self):
-        """The lawful app dequeue right is absent from the fold role."""
+        """Neither runtime may delete from the intake queue (#482 D1;
+        ruling 160: a drained row is marked and scrubbed, never deleted).
+        A DELETE grant to either role refuses that role's socket."""
         def restore():
             # Administrator-only fixture: restore the intended grant shape
             # with a transaction-local DDL guard suspension, then attest
             # the restored catalog with event triggers enabled again.
             with psycopg.connect(db_util.DSN) as owner:
                 owner.execute("SET LOCAL event_triggers=off")
-                owner.execute("GRANT DELETE ON spine.intake_overflow "
-                              "TO spine_app")
+                owner.execute("REVOKE DELETE ON spine.intake_overflow "
+                              "FROM spine_app")
                 owner.execute("REVOKE DELETE ON spine.intake_overflow "
                               "FROM spine_fold")
             with psycopg.connect(db_util.DSN, autocommit=True) as owner:
                 assert_guard_census(owner)
 
         self.addCleanup(restore)
+        with psycopg.connect(db_util.DSN, autocommit=True) as owner:
+            self.assertEqual(owner.execute(
+                "SELECT pg_catalog.has_table_privilege('spine_app', "
+                "'spine.intake_overflow', 'DELETE'), "
+                "pg_catalog.has_table_privilege('spine_fold', "
+                "'spine.intake_overflow', 'DELETE')").fetchone(),
+                (False, False))
+        worker._connect(self.app_dsn, db_util.TENANT).close()
         with psycopg.connect(db_util.DSN) as owner:
             owner.execute("SET LOCAL event_triggers=off")
-            owner.execute("REVOKE DELETE ON spine.intake_overflow "
-                          "FROM spine_app")
+            owner.execute("GRANT DELETE ON spine.intake_overflow "
+                          "TO spine_app")
         with self.assertRaisesRegex(AppConnectionRefused,
                                     "intake queue DELETE right"):
             worker._connect(self.app_dsn, db_util.TENANT)
         with psycopg.connect(db_util.DSN) as owner:
             owner.execute("SET LOCAL event_triggers=off")
-            owner.execute("GRANT DELETE ON spine.intake_overflow "
-                          "TO spine_app")
             owner.execute("GRANT DELETE ON spine.intake_overflow "
                           "TO spine_fold")
         with self.assertRaisesRegex(worker.FoldConnectionRefused,

@@ -1509,10 +1509,9 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # The GRANT spellings are reviewed individually in 0142's source:
     # app four-column staging/heartbeat/mutable quarantine, fold proof
     # writes/reads, protected-owner temporary schema CREATE while ownership
-    # is moved, and one app DELETE on the RLS-bound mutable intake_overflow.
-    # The latter is necessary for the existing claim-and-delete/poison
-    # drain and crypto-shred behavior; actual app RED is recorded in
-    # unit9004 runtime evidence and GREEN is still required. Ten ALTER
+    # is moved. (The candidate's app DELETE on intake_overflow is gone:
+    # #482 D1, 2026-11-22; ruling 160, the drain marks and scrubs, #510.)
+    # Ten ALTER
     # FUNCTION spellings move keeper ownership to the protected non-login
     # role; an eleventh moves the handoff helper to its inert limited owner.
     # Three OR REPLACE statements narrow artifact-proof reads to the four
@@ -1524,7 +1523,7 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # independently after apply and restore; an unrelated definer refuses.
     # Named role/owner/column/guard refusals and source body hashes are
     # re-witnessed by test_fold_role_boundary and the full apply harness.
-    # The real acts are three role creations, 29 grants, three replacements
+    # The real acts are three role creations, 28 grants, three replacements
     # and eleven ownership alterations. The scanner also retains nine
     # inert "grant " occurrences inside assert_protected_catalog's dollar
     # body (comments and refusal messages); they confer no privilege. Keep
@@ -1532,7 +1531,7 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # the scanner or the guard's tested refusal messages/body attestations.
     # The final eleven lexical GRANTs are those nine followed by the two
     # real PUBLIC EXECUTEs on the read-only invoker guard functions.
-    "0142": (["CREATE ROLE"] * 3 + ["GRANT"] * 18
+    "0142": (["CREATE ROLE"] * 3 + ["GRANT"] * 17
              + ["CREATE OR REPLACE FUNCTION"] * 2 + ["GRANT"] * 3
              + ["ALTER FUNCTION"] * 10 + ["GRANT"] * 6
              + ["ALTER FUNCTION", "CREATE OR REPLACE FUNCTION"]

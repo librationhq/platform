@@ -86,12 +86,11 @@ REVOKE INSERT, UPDATE ON spine.events, spine.chain_state,
     spine.card_merkle, spine.checkpoints
     FROM spine_app;
 
--- The mutable intake queue must remove a claimed row in the same
--- transaction that lands its report, or after recording a poison row.
--- Its payload may contain a reporter's words and must not survive as a
--- tombstone. RLS still binds DELETE to the current tenant. This is the
--- only spine table on which the app receives DELETE.
-GRANT DELETE ON spine.intake_overflow TO spine_app;
+-- The app receives NO DELETE anywhere in spine (#482 D1, 2026-11-22;
+-- ruling 160, "the runtime still cannot delete any record"). The intake
+-- queue's drain marks a finished row and removes its words with the UPDATE
+-- 0116 already grants (#510, migration 0141); ruling 172's maintenance role,
+-- not the runtime, removes old finished rows.
 
 -- The governed handoff's existing global tenants SHARE lock requires a
 -- table-level privilege. Keep that lock/order without giving the app

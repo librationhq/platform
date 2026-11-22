@@ -423,8 +423,11 @@ class AccessMatrixTest(unittest.TestCase):
 
     def test_the_RUNTIME_role_holds_exactly_its_RULE(self):
         """The app keeps its 0116 reach except for 0142's seven protected
-        tables and one RLS-bound mutable overflow DELETE. Every table-level
-        cell is compared both ways; the boundary module checks columns."""
+        tables: spine.* SELECT+INSERT+UPDATE and NEVER DELETE (0116's rule;
+        ruling 160 and #482 D1: the intake queue is marked and scrubbed,
+        never deleted from); intake_meta.* S/I/U/D; console.* and graph.*
+        SELECT only. Every table-level cell is compared both ways; the
+        boundary module checks columns."""
         mismatches = []
         for surface, _kind, _owner in self.surfaces:
             schema = surface.split(".")[0]
@@ -442,14 +445,6 @@ class AccessMatrixTest(unittest.TestCase):
                     # only for table-level privileges.
                     want["INSERT"] = False
                     want["UPDATE"] = False
-                if surface == "spine.intake_overflow":
-                    # The drain and poison/unchanneled sweeps remove a
-                    # claimed payload after landing or quarantining it.
-                    # The row may carry a reporter's words, so retaining
-                    # a tombstone would violate the existing shred path.
-                    # RLS binds this DELETE to the app's tenant; no other
-                    # spine table has a runtime DELETE grant.
-                    want["DELETE"] = True
             elif schema == "intake_meta":
                 # the damper's own cache: dedup hashes that cannot
                 # identify a person (0011) and expiring device meta
@@ -469,7 +464,7 @@ class AccessMatrixTest(unittest.TestCase):
             mismatches, [],
             "spine_app's reach drifted from 0116 plus 0142's narrowed "
             "producer/fold boundary (spine=S/I/U except seven protected "
-            "relations; DELETE only intake_overflow; intake_meta=S/I/U/D; "
+            "relations; never DELETE; intake_meta=S/I/U/D; "
             "console/graph=SELECT only): "
             f"{mismatches}. A widening is a new power needing its "
             "restraint in the same breath; a narrowing is an app that "

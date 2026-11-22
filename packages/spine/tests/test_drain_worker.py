@@ -154,6 +154,10 @@ class DrainWorkerTest(unittest.TestCase):
             self._q("SELECT count(*) FROM spine.staging_quarantine"), 1)
 
     def test_app_role_cannot_delete_another_tenants_overflow_row(self):
+        """#482 D1: the app holds no DELETE on the queue at all (ruling
+        160), so a DELETE naming another campus's row is refused by the
+        privilege before RLS is consulted, and the drain leaves that row
+        alone."""
         other = "00000000-0000-4000-8000-000000000902"
 
         def clean_other():
@@ -179,10 +183,10 @@ class DrainWorkerTest(unittest.TestCase):
                 "VALUES (%s, '{}') RETURNING overflow_id",
                 (other,)).fetchone()[0]
         with open_app_connection(install_app_login(self), T) as app:
-            deleted = app.execute(
-                "DELETE FROM spine.intake_overflow WHERE overflow_id = %s "
-                "RETURNING overflow_id", (foreign_id,)).fetchall()
-            self.assertEqual(deleted, [])
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                app.execute(
+                    "DELETE FROM spine.intake_overflow WHERE overflow_id = %s "
+                    "RETURNING overflow_id", (foreign_id,))
             out = worker.drain_tick(app, tenant_id=T)
             self.assertEqual(out["swept"], 0)
         with psycopg.connect(db_util.DSN, autocommit=True) as owner:
