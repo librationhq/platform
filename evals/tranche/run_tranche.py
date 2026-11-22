@@ -115,7 +115,7 @@ if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
 import psycopg  # noqa: E402
-from evals.tranche import u7_legacy, u7_source  # noqa: E402
+from evals.tranche import checkpoint as checkpoint_io, u7_legacy, u7_source  # noqa: E402
 from packages.spine import worker  # noqa: E402
 from packages.spine.understand import spend  # noqa: E402
 from packages.spine.understand.prompts import (  # noqa: E402
@@ -495,7 +495,7 @@ def _retained_u7(conn, tenant, card_id, report_id):
     return None
 
 
-@u7_legacy.existing_checkpoint_lock()
+@checkpoint_io.output_lock()
 def main() -> int:
     out_path = os.environ["TRANCHE_OUT"]
     files = os.environ["TRANCHE_FILES"].split(",")
@@ -623,10 +623,8 @@ def main() -> int:
         print(f"[{i+1}/{len(cases)}] {case['id']}: "
               f"{verdict} "
               f"route={row['route']} {secs}s ${usd:.3f}", flush=True)
-        pathlib.Path(out_path).write_text(
-            json.dumps({"results": results, "stop": reason,
-                        "stop_diagnosis": stop_diagnosis(case, fields_by_step)},
-                       indent=1, default=str), encoding="utf-8")
+        checkpoint_io.save(out_path, {"results": results, "stop": reason,
+                                      "stop_diagnosis": stop_diagnosis(case, fields_by_step)})
         if reason:
             stop = reason
             # the record AT REST carries the shape, not only the
@@ -658,8 +656,7 @@ def main() -> int:
         correct, wrong = observations.count("correct"), observations.count("wrong")
         final["u7_source"] = {"correct": correct, "wrong": wrong, "n": correct + wrong,
                               "unavailable": observations.count("unavailable")}
-    pathlib.Path(out_path).write_text(
-        json.dumps(final, indent=1, default=str), encoding="utf-8")
+    checkpoint_io.save(out_path, final)
     print(json.dumps({k: v for k, v in final.items() if k != "results"},
                      indent=1, default=str), flush=True)
     return 0

@@ -85,7 +85,7 @@ class OrdinaryU7Source(TestCase):
                   patch.object(tranche.spend, "spend_this_month_usd", return_value=0)):
                 self.assertEqual(tranche.main(), expected_code)
             if snapshots is not None:
-                snapshots.update({item.name: item.read_bytes() for item in path.parent.iterdir() if item != path})
+                snapshots.update({item.name: item.read_bytes() for item in path.parent.glob(path.name + ".legacy-*")})
             return json.loads(path.read_text()), seat, walk
 
     def test_cli_grades_the_seated_header_and_the_routed_cards_retained_u7(self):
