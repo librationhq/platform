@@ -878,7 +878,131 @@ class DependencyLocks(Tmp):
                 self.assertIn("digest", message)
 
 
+class AdvisoryWatch(Tmp):
+    def test_debian_image_watch_reports_only_matched_configuration_platform_and_packages(self):
+        from pathlib import Path
+        import advisories as dep
+        digest, config = "sha256:" + "a" * 64, "sha256:" + "b" * 64
+        reference = "node:26-slim@" + digest
+        put(self.dir, "Dockerfile", "FROM " + reference + "\n")
+        remote = (
+            f"$ docker pull node@{digest}\n### `node:26-slim` - linux; amd64\n"
+            f"-\tImage ID: `{config}`\nRUN # debian.sh --arch 'amd64' out/ 'trixie' '@123'\n"
+        )
+        local = (
+            f"- Image ID: `{config}`\n- Arch: `linux`/`amd64`\n"
+            "## `dpkg` (`.deb`-based packages)\n### `dpkg` source package: `example=1:2.0-1`\n"
+        )
+        hit = {"vulns": [{"id": "DEBIAN-CVE-2026-12345"}]}
+        for change, record, status in (
+            ("matched", hit, "WARN OSV"), ("no matches", {}, "0 OSV matches"),
+            ("wrong index", hit, "UNKNOWN OCI"), ("wrong config", hit, "UNKNOWN OCI"),
+            ("other architecture", hit, "UNKNOWN OCI"), ("missing package heading", hit, "UNKNOWN OCI"),
+            ("missing result", None, "UNKNOWN OCI"), ("unrecognized row", {"error": "busy"}, "UNKNOWN OCI"),
+            ("more pages", {**hit, "next_page_token": "more"}, "UNKNOWN OCI"),
+        ):
+            calls = []
+            def read(request):
+                url = request.full_url
+                if "/remote/" in url:
+                    return (remote.replace(digest, config) if change == "wrong index" else remote).encode()
+                if "/local/" in url:
+                    text = (local.replace(config, digest) if change == "wrong config" else local)
+                    if change == "other architecture":
+                        text = text.replace("amd64", "arm64")
+                    if change == "missing package heading":
+                        text += "### unrecognized package syntax\n"
+                    return text.encode()
+                self.assertEqual(url, "https://api.osv.dev/v1/querybatch")
+                calls.extend(json.loads(request.data)["queries"])
+                return json.dumps({"results": [record] if record is not None else []}).encode()
+            with self.subTest(change=change), patch.object(dep.debian_images, "read", side_effect=read):
+                report = "\n".join(dep.image_advisories(Path(self.dir)))
+                self.assertIn(status, report)
+                self.assertIn("linux/arm64", report)
+                if change != "no matches":
+                    self.assertNotIn("0 OSV matches", report)
+                if change in {"matched", "more pages"}:
+                    self.assertIn("DEBIAN-CVE-2026-12345", report)
+                    self.assertIn("example==1:2.0-1", report)
+                if change in {"wrong index", "wrong config", "other architecture", "missing package heading"}:
+                    self.assertEqual(calls, [])
+                else:
+                    self.assertEqual(calls, [{"package": {"ecosystem": "Debian:13", "name": "example"},
+                                              "version": "1:2.0-1"}])
+
+    def test_npm_subprocess_only_receives_public_coordinates_and_anonymous_routing(self):
+        import advisories as a
+        from pathlib import Path
+        route = {"HTTPS_PROXY": "http://127.0.0.1:9", "http_proxy": "http://fixture@example.edu",
+                 "NPM_CONFIG_REGISTRY": "https://example.edu", "PRIVATE_FIXTURE": "discard"}
+        pairs = {"public-example": "1.0.0"}
+        with (patch.dict(os.environ, route), patch.object(a.subprocess, "run") as call,
+              tempfile.TemporaryDirectory() as folder):
+            report = {"metadata": {"dependencies": {"total": 1}, "vulnerabilities": {"total": 0}}, "vulnerabilities": {}}
+            call.return_value = subprocess.CompletedProcess([], 0, json.dumps(report).encode(), b"")
+            self.assertEqual(a.npm_audit(pairs, Path(folder)), report)
+            arguments, kwargs = call.call_args
+            self.assertIn("--ignore-scripts", arguments[0])
+            self.assertIn("--registry=https://registry.npmjs.org", arguments[0])
+            self.assertEqual(kwargs["env"]["HTTPS_PROXY"], route["HTTPS_PROXY"])
+            self.assertFalse({"PRIVATE_FIXTURE", "NPM_CONFIG_REGISTRY", "http_proxy"} & kwargs["env"].keys())
+            snapshot = json.loads((Path(folder) / "package-lock.json").read_text())["packages"]
+            self.assertEqual(snapshot[""]["dependencies"], pairs)
+            self.assertEqual(snapshot["node_modules/public-example"], {"version": "1.0.0"})
+
+    def test_unknown_dependencies_remain_local(self):
+        import advisories
+        known = {("published-example", "1.0")}
+        requested = known | {("local-only", "2.0"), ("published-example", "1.0.0-preview")}
+        with patch.object(advisories, "public_json", return_value={"info": {"name": "published-example"}, "releases": {"1.0": []}}) as read:
+            self.assertEqual(advisories.qualified("PyPI", requested, known), known)
+        self.assertEqual([call.args[0] for call in read.call_args_list], ["https://pypi.org/pypi/published-example/json"])
+
+    def test_npm_audit_accepts_only_exact_public_pairs_and_maps_findings_to_nodes(self):
+        import advisories
+        from pathlib import Path
+        lock = {"name": "fictional-private-project", "lockfileVersion": 3, "packages": {"": {},
+            "node_modules/public-example": {"version": "1.0.0",
+                "resolved": "https://registry.npmjs.org/public-example/-/public-example-1.0.0.tgz"},
+            "node_modules/local-only": {"version": "2.0.0", "resolved": "file:fictional-only"}}}
+        put(self.dir, "web/package-lock.json", json.dumps(lock))
+        def audit(pairs, folder):
+            self.assertEqual(pairs, {"public-example": "1.0.0"})
+            return {"metadata": {"dependencies": {"total": 1}, "vulnerabilities": {"total": 1}},
+                    "vulnerabilities": {"public-example": {"name": "public-example", "nodes": ["node_modules/public-example"],
+                                            "via": [{"source": 12345}]}}}
+        with (patch.object(advisories, "public_pairs", return_value={("public-example", "1.0.0")}),
+              patch.object(advisories, "npm_audit", side_effect=audit)):
+            notes = "\n".join(advisories.node_advisories(Path(self.dir)))
+        self.assertIn("public-example==1.0.0", notes)
+        self.assertIn("node_modules/public-example", notes)
+        self.assertIn("12345", notes)
+        self.assertIn("UNKNOWN", notes)
+        self.assertNotIn("local-only", notes)
+        self.assertNotIn("fictional-private-project", notes)
+    def test_incomplete_npm_count_retains_mapped_findings_without_a_clean_total(self):
+        import advisories as a
+        from pathlib import Path
+        data = {"metadata": {"dependencies": {"total": 0}, "vulnerabilities": {"total": 1}},
+                "vulnerabilities": {"public-example": {"name": "public-example", "nodes": ["node_modules/public-example"],
+                                                       "via": [{"source": 12345}]}}}
+        dep = {"version": "1.0.0", "resolved": "https://registry.npmjs.org/public-example/-/public-example-1.0.0.tgz"}
+        put(self.dir, "web/package-lock.json", json.dumps({"lockfileVersion": 3, "packages": {"": {}, "node_modules/public-example": dep}}))
+        with (patch.object(a, "public_pairs", return_value={("public-example", "1.0.0")}),
+              patch.object(a, "npm_audit", return_value=data)):
+            result = "\n".join(a.node_advisories(Path(self.dir)))
+        self.assertIn("WARN npm public-example==1.0.0", result)
+        self.assertIn("UNKNOWN npm", result)
+        self.assertNotIn("0 affected", result)
+
+
 class Fast(Tmp):
+    def setUp(self):
+        super().setUp()
+        self.real_watch = fast.advisories.watch
+        self.watch_status = self.enterContext(patch.object(fast.advisories, "watch", return_value=("note", "fixture advisory status")))
+
     def repo(self):
         git(self.dir, "init", "-q", "-b", "main")
         put(self.dir, "kept.md", "a\n"); put(self.dir, "gone.md", "a\n"); put(self.dir, "AGENTS.md", "x\n" * 3)
@@ -1019,6 +1143,26 @@ class Fast(Tmp):
         checks = {m.group(2): m.group(1) for m in (re.match(r"(ok|note|FAIL) +[0-9.]+s  ([^:]+):", line) for line in lines) if m}
         return code, checks, lines[-1]
 
+    def test_fast_reports_qualified_advisory_and_unavailable_coverage_as_notes(self):
+        tree = self.made_tree()
+        self.watch_status.side_effect = self.real_watch
+        def release(url, *unused):
+            self.assertIn("pypi.org/pypi/example/1.0/json", url)
+            return {"info": {"name": "example", "version": "1.0"},
+                    "vulnerabilities": [{"id": "PYSEC-2026-123"}]}
+        with (patch.object(fast.advisories, "public_pairs", return_value={("example", "1.0")}),
+              patch.object(fast.advisories, "public_json", side_effect=release),
+              patch.object(fast.advisories.debian_images, "read", side_effect=OSError("offline")),
+              contextlib.redirect_stdout(io.StringIO()) as output):
+            code = fast.main(["--tree", tree])
+        text = output.getvalue()
+        self.assertEqual(code, 0)
+        self.assertIn("WARN PyPI example==1.0", text)
+        self.assertIn("PYSEC-2026-123", text)
+        self.assertIn("UNKNOWN npm", text)
+        self.assertIn("UNKNOWN OCI", text)
+        self.assertIn("check-fast: PASS", text)
+
     def test_fast_accepts_an_earlier_named_stage_but_still_requires_external_pins(self):
         tree = self.made_tree()
         pinned = "FROM --platform=linux/amd64 python:3.14-slim@sha256:" + "a" * 64 + " AS Installed\n"
@@ -1062,7 +1206,7 @@ class Fast(Tmp):
     def test_check_fast_itself_exits_1_when_a_line_fails_or_a_check_cannot_run(self):
         tree = self.made_tree()
         every = ["tier", "scan", "expected failures", "road/test_road.py", "road/test_checks.py", "card", "pins", "pii-lint", "entry files",
-                 "size caps", "code owners", "dependency locks", "tests"]
+                 "size caps", "code owners", "dependency locks", "dependency watch", "tests"]
         code, checks, last = self.run_fast(tree)
         self.assertEqual((code, list(checks)), (0, every))        # every line is run, the scan among them
         self.assertEqual(sorted(set(checks.values())), ["note", "ok"]); self.assertIn("check-fast: PASS", last)
