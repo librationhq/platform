@@ -42,10 +42,12 @@ does not perform (the route says so at length).
 
 **`/escalations` WAS THE FIRST GATED READ, AND SINCE C2-3 IT IS NOT ALONE.**
 It NAMES the unreached person (`member_ref`) in its RESPONSE MODEL; the card
-ledger's entries carry their actor's ref (`LedgerEntry.actor_ref`), which on
-`report.received` is the reporter's own contact; the export reaches refs the
-other way, inside verbatim sealed payloads (above); and the three are now
-behind the same guard for the same reason. `/escalations` is the
+ledger's entries carried their actor's ref (`LedgerEntry.actor_ref`), which on
+`report.received` was the reporter's own contact (since #675, 2026-11-22, a
+member's act is served with no ref, `actor_kind: member`, and only a seat's
+or a machine's act carries one); the export reaches refs the other way,
+inside verbatim sealed payloads and every event's actor (above); and the
+three are now behind the same guard for the same reason. `/escalations` is the
 §11-A26 departure the founder ruled built during safety fork #2. This module
 previously flagged the unauthenticated-person-data question FOR HIM rather
 than deciding it; he decided it at the FRONTIER COUNCIL: *"gate that one read
@@ -931,6 +933,14 @@ def console_card_ledger(
     witnessed seat, not an accused party, so the floor is satisfied. The
     queue stays open — `console.queue` is the shield's own projection and
     serves no `actor.ref`.
+
+    **AND SINCE #675 (2026-11-22, the founder's standing delegation) THE
+    SEAT IS NOT HANDED THE MEMBER EITHER.** A member's act — her report, her
+    contest or standing question, her ride-back answer — is served with
+    `actor_ref: null` and `actor_kind: "member"`, here and on
+    `…/as-recorded`, by the act's kind (`console/ledger.py::actor_kind`),
+    never the look of the ref. A seat's act still names the seat. The sealed
+    chain is unchanged, so the walk and the export are too.
 
     A READ. Nothing on this path can write an event; `spine.events` refuses
     UPDATE/DELETE/TRUNCATE at the trigger anyway (0002, `ENABLE ALWAYS`).
