@@ -1884,6 +1884,55 @@ def main() -> int:
              tenant=TENANT, user="spine_app")
         print("• the exhausted send's word (0130, ruling 131): the task's "
               "reason allowlist admits `outcome_unknown`")
+        # The expired dispatch's re-witness (issue #483, its migration). It
+        # drops and re-adds TWO named CHECKs, each widened by one word, and
+        # this harness applies every migration before any probe runs, so
+        # these re-witness the RE-ADDED constraints in both directions.
+        # (1) notices_state_check is still CLOSED: a state outside it dies
+        # by the constraint's own name, the near miss included.
+        psql("INSERT INTO spine.notices (tenant_id, card_id, audience_idx,"
+             " state, owner_ref) VALUES"
+             f" ('{TENANT}', '{card}', 0, 'dispatch_lapsed', 'op-1');",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="notices_state_check")
+        # (2) …and it admits the tenth state, the deferred hold check
+        # included. Rolled back: the probes after this one read "a notice
+        # of this campus" with LIMIT 1, and an extra row must not change
+        # which notice that is.
+        assert psql("BEGIN; INSERT INTO spine.notices (tenant_id, card_id,"
+                    " audience_idx, state, owner_ref) VALUES"
+                    f" ('{TENANT}', '{card}', 0, 'dispatch_expired', 'op-1')"
+                    " RETURNING state; SET CONSTRAINTS ALL IMMEDIATE;"
+                    " ROLLBACK;",
+                    tenant=TENANT, user="spine_app") == "dispatch_expired", \
+            "notices_state_check does not admit `dispatch_expired`"
+        # (3) restore_reach_tasks_reason_check is still CLOSED to an unruled
+        # word, by its own name…
+        psql("INSERT INTO spine.restore_reach_tasks (tenant_id, notice_id,"
+             " member_ref, reason, high_need) SELECT %s, notice_id,"
+             " 'member-fictional-rr2', 'dispatch_lapsed', false FROM"
+             " spine.notices WHERE tenant_id = %s LIMIT 1;"
+             % (f"'{TENANT}'", f"'{TENANT}'"),
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="restore_reach_tasks_reason_check")
+        # (4) …and admits the fifth word (0130's form: the open task is
+        # closed by a name first, so one task stays open per person).
+        psql("UPDATE spine.restore_reach_tasks SET resolved_at = now(),"
+             " resolved_by = 'ops-lead',"
+             " resolved_reason = 'reached by hand (harness 483 probe)'"
+             f" WHERE tenant_id = '{TENANT}'"
+             " AND member_ref = 'member-fictional-rr' AND resolved_at IS NULL;"
+             " INSERT INTO spine.restore_reach_tasks (tenant_id, notice_id,"
+             " member_ref, reason, high_need) SELECT %s, notice_id,"
+             " 'member-fictional-rr', 'dispatch_expired', false FROM"
+             " spine.notices WHERE tenant_id = %s LIMIT 1;"
+             % (f"'{TENANT}'", f"'{TENANT}'"),
+             tenant=TENANT, user="spine_app")
+        print("• the expired dispatch's words (issue #483): "
+              "notices_state_check refuses an unruled state by name and "
+              "admits `dispatch_expired`; the task's reason allowlist "
+              "refuses an unruled word by name and admits "
+              "`dispatch_expired`")
         # 0095's re-witness — R4a (the same council). The RESOLVE act's
         # schema half: a task closes with its human and their reason or it
         # does not close. The three probes are the three ways a caller can
