@@ -16,7 +16,8 @@ on GitHub's 2-CPU runner). A module the file does not know is dealt after the ot
 `run` deals N x W groups and job K takes the K-th W of them, one process each, each with its own database
 (SPINE_TEST_WORKER 1..W): the heaviest groups share a job, since a job lasts as long as its heaviest group.
 W is given, never read from the machine, so every job of a run cuts the same deal.
-In a multi-process matrix, the two-contact ladder may move from its module to a lighter job.
+In a multi-process matrix, the two-contact ladder may move from its measured module to a lighter job.
+Any change to that module restores normal whole-module discovery until the split is qualified again.
 Its two successive minute-long waits stay together; its sibling cadence runs with the other cases.
 `run` prints one ROAD-SECONDS line per selection with elapsed seconds and tests. `weights` combines the two
 parts of a split module when both are supplied and rewrites the per-module file from the saved output.
@@ -26,7 +27,7 @@ parts of a split module when both are supplied and rewrites the per-module file 
 
 The programs are main's; the tree under check is data to `list` and code only to the test processes `run` and
 `fixed` start. Standard library only. The required suite and fixed jobs use the shipping runtimes."""
-import argparse, ast, concurrent.futures, json, os, re, shlex, statistics, subprocess, sys, time
+import argparse, ast, concurrent.futures, hashlib, json, os, re, shlex, statistics, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TESTS, PKG = "packages/spine/tests", "packages.spine.tests"
@@ -42,6 +43,8 @@ _RAN = re.compile(r"^Ran (\d+) tests? in ")
 # C-W2 waits on two successive one-minute entries. The unchanged case took 120.880 seconds
 # on 2026-11-22; use the two required minutes to estimate its part of the recorded module weight.
 HANDOFF = "test_governed_handoff"
+# Source whose discovery and independent class fixtures were qualified for this split.
+HANDOFF_SHA256 = "df847ec4cf7f421517c4cb83800e6ee83ebd57250f7eabdcd93d16525554b06b"
 LADDER_CLASS = "GovernedHandoffCutCDiscoveryAndLadder"
 LADDER_METHOD = "test_C_W2_two_contact_ladder_advances_from_entry_then_exhausts"
 LADDER = f"{HANDOFF}.{LADDER_CLASS}.{LADDER_METHOD}"
@@ -121,18 +124,13 @@ def deal(modules, weights, n):
 
 
 def _can_split_ladder(tree):
-    """Other versions of the module, including a custom discovery hook, use the ordinary whole-module run."""
+    """Only the qualified module can split. Let each worker import its tests in its own environment."""
     path = os.path.join(tree, TESTS, HANDOFF + ".py")
     try:
         with open(path, "rb") as fh:
-            body = ast.parse(fh.read(), filename=path).body
-    except (OSError, SyntaxError):
+            return hashlib.file_digest(fh, "sha256").hexdigest() == HANDOFF_SHA256
+    except OSError:
         return False  # let the ordinary unittest invocation report its original error
-    if any(getattr(node, "name", None) == "load_tests" for node in body):
-        return False
-    return any(isinstance(cls, ast.ClassDef) and cls.name == LADDER_CLASS and
-               any(isinstance(method, ast.FunctionDef) and method.name == LADDER_METHOD for method in cls.body)
-               for cls in body)
 
 
 def job_groups(modules, weights, k, n, workers, *, tree=None):

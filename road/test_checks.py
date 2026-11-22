@@ -2,7 +2,7 @@
 """road/test_checks.py: tests of road/check-fast, road/suite.py, road/scan.py, road/codeowners.py,
 road/attack_status.py, road/decide.py, road/clone-for-agents, and of the two workflow files as text. No network;
 small git repositories and small trees in a temporary folder.     python3 road/test_checks.py"""
-import contextlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
+import contextlib, hashlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
 from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -210,8 +210,10 @@ class Suite(Tmp):
         ladder = "test_C_W2_two_contact_ladder_advances_from_entry_then_exhausts"
         cadence = "test_C_W24_a_clean_refusal_keeps_the_cadence"
         fixture = f"""
-            import unittest
+            import os, unittest
             class {cls}(unittest.TestCase):
+                def setUp(self):
+                    self.assertNotEqual(os.getenv("FAIL_HANDOFF_CASE"), self._testMethodName)
                 def {ladder}(self): pass
                 def {cadence}(self): pass
                 def test_future_witness(self): pass
@@ -222,6 +224,9 @@ class Suite(Tmp):
         real, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "weights.tsv",
             f"{module}\t360.0\ntest_a\t250.0\ntest_b\t210.0\ntest_c\t200.0\n")
         self.addCleanup(setattr, suite, "WEIGHTS", real)
+        # Qualify the lightweight fixture for this test, just as the measured source was qualified.
+        digest = hashlib.sha256(textwrap.dedent(fixture).encode()).hexdigest()
+        self.enterContext(patch.object(suite, "HANDOFF_SHA256", digest))
 
         def run_jobs():
             results = []
@@ -244,9 +249,8 @@ class Suite(Tmp):
             public = subprocess.run([sys.executable, "-m", "unittest", name], cwd=tree, capture_output=True)
             self.assertEqual(public.returncode, 0, public.stderr)
         for method in (ladder, "test_future_witness"):
-            failing = fixture.replace(f"def {method}(self): pass", f"def {method}(self): self.fail('{method}')")
-            self.make(**{module: failing})
-            result = run_jobs()
+            with patch.dict(os.environ, FAIL_HANDOFF_CASE=method):
+                result = run_jobs()
             self.assertEqual(sorted(code for code, _ in result), [0, 1])
             self.assertIn("FAIL: " + method, "".join(said for _, said in result))
 
@@ -1547,4 +1551,6 @@ class Weekly(unittest.TestCase):
         self.assertIn("self-test: OK", done.stdout)
 
 if __name__ == "__main__":
+    sys.path.insert(0, ROOT)
+    from road.test_handoff_shared_suite import SharedDiscovery
     unittest.main()
