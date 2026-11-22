@@ -26,10 +26,14 @@
 --   (2) the guard, ENABLE ALWAYS (so replica mode does not turn it off): a
 --       clock row is never deleted or truncated, never re-keyed, its start
 --       only moves earlier, an escalation once written is never withdrawn or
---       rewritten, and a clock names an appeal of its own campus.
+--       rewritten, a first escalation is dated neither after the database's
+--       clock nor before her start, and a clock names an appeal of its own
+--       campus.
 --   (3) the clock's value: send_policy_value_is_typed restated whole from its
---       newest statement (0136), every arm byte-identical, one arm added; and
---       its first row, PROVISIONAL (exchange/PROVISIONAL_SETTINGS.md, PS-119).
+--       newest statement (0136), every arm byte-identical, one arm added, its
+--       value bounded to (0, 1440] minutes so that no setting keeps an
+--       unanswered appeal silent for more than a day; and its first row,
+--       PROVISIONAL (exchange/PROVISIONAL_SETTINGS.md, PS-119).
 --   (4) the page lane's subject list restated whole from its newest
 --       statement (0127), one subject appended: a page for an unanswered
 --       appeal names the appeal (subject_id = appeal_id).
@@ -72,7 +76,14 @@ CREATE INDEX appeal_clocks_escalated
 -- (2)
 CREATE FUNCTION spine.an_appeal_clock_runs_toward_her()
 RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    first_escalation boolean;
 BEGIN
+    IF TG_OP IN ('DELETE', 'TRUNCATE') THEN
+        RAISE EXCEPTION USING ERRCODE = 'check_violation',
+            MESSAGE = 'an appeal''s clock is kept: removing it would return '
+                      'an unanswered appeal to silence (issue #634)';
+    END IF;
     IF TG_OP = 'INSERT' THEN
         IF NOT EXISTS (SELECT 1 FROM spine.appeals a
                        WHERE a.tenant_id = NEW.tenant_id
@@ -81,30 +92,51 @@ BEGIN
                 MESSAGE = 'an appeal''s clock names an appeal of its own '
                           'campus';
         END IF;
-        RETURN NEW;
+        first_escalation := NEW.escalated_at IS NOT NULL;
+    ELSE
+        IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
+           OR NEW.appeal_id IS DISTINCT FROM OLD.appeal_id THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                MESSAGE = 'an appeal''s clock is not re-keyed';
+        END IF;
+        IF NEW.started_at > OLD.started_at THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                MESSAGE = 'an appeal''s clock never starts later: moved '
+                          'later, it would keep her waiting longer than her '
+                          'clock';
+        END IF;
+        IF OLD.escalated_at IS NOT NULL
+           AND (NEW.escalated_at IS DISTINCT FROM OLD.escalated_at
+                OR NEW.clock_minutes IS DISTINCT FROM OLD.clock_minutes
+                OR NEW.clock_version IS DISTINCT FROM OLD.clock_version) THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                MESSAGE = 'an appeal''s escalation is not withdrawn or '
+                          'rewritten: only her answer ends it';
+        END IF;
+        first_escalation := NEW.escalated_at IS NOT NULL
+                            AND OLD.escalated_at IS NULL;
     END IF;
-    IF TG_OP IN ('DELETE', 'TRUNCATE') THEN
-        RAISE EXCEPTION USING ERRCODE = 'check_violation',
-            MESSAGE = 'an appeal''s clock is kept: removing it would return '
-                      'an unanswered appeal to silence (issue #634)';
-    END IF;
-    IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
-       OR NEW.appeal_id IS DISTINCT FROM OLD.appeal_id THEN
-        RAISE EXCEPTION USING ERRCODE = 'check_violation',
-            MESSAGE = 'an appeal''s clock is not re-keyed';
-    END IF;
-    IF NEW.started_at > OLD.started_at THEN
-        RAISE EXCEPTION USING ERRCODE = 'check_violation',
-            MESSAGE = 'an appeal''s clock never starts later: moved later, '
-                      'it would keep her waiting longer than her clock';
-    END IF;
-    IF OLD.escalated_at IS NOT NULL
-       AND (NEW.escalated_at IS DISTINCT FROM OLD.escalated_at
-            OR NEW.clock_minutes IS DISTINCT FROM OLD.clock_minutes
-            OR NEW.clock_version IS DISTINCT FROM OLD.clock_version) THEN
-        RAISE EXCEPTION USING ERRCODE = 'check_violation',
-            MESSAGE = 'an appeal''s escalation is not withdrawn or '
-                      'rewritten: only her answer ends it';
+    -- A FIRST escalation (a row written escalated, or one escalated where it
+    -- was not) is dated by the database's clock: never after it, beyond one
+    -- second of skew between the writer's reading of the clock and this
+    -- statement's (the sweep writes now(), which is never after
+    -- clock_timestamp()), and never before her clock started. A row dated in
+    -- the future would be listed and paged with no clock run out. That the
+    -- sweep's seal accompanies it is not the schema's to know: a write dated
+    -- now by the application's role still opens an unsealed escalation
+    -- (listed and paged, never silent).
+    IF first_escalation THEN
+        IF NEW.escalated_at > clock_timestamp() + interval '1 second' THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                MESSAGE = 'an appeal''s escalation is not dated after the '
+                          'database''s clock: no clock has run out in the '
+                          'future';
+        END IF;
+        IF NEW.escalated_at < NEW.started_at THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                MESSAGE = 'an appeal''s escalation is not dated before her '
+                          'clock started';
+        END IF;
     END IF;
     RETURN NEW;
 END $$;
@@ -207,12 +239,17 @@ ALTER TABLE spine.send_policy ADD CONSTRAINT send_policy_value_is_typed CHECK (
         AND value ? 'minutes'
         AND jsonb_typeof(value->'minutes') = 'number'
         AND (value->>'minutes')::numeric > 0)
-    -- #634: the appeal's answer clock (register row PS-119)
+    -- #634: the appeal's answer clock (register row PS-119), bounded ABOVE
+    -- by one day (1440 minutes): no setting, written by any role, keeps an
+    -- unanswered appeal silent for more than a day. A longer clock is a new
+    -- migration, a visible act, never a row edit (decided 2026-11-22 under
+    -- the founder's standing delegation: it widens a protection).
     OR (policy_key = 'appeal_answer_escalation'
         AND jsonb_typeof(value) = 'object'
         AND value ? 'minutes'
         AND jsonb_typeof(value->'minutes') = 'number'
-        AND (value->>'minutes')::numeric > 0)
+        AND (value->>'minutes')::numeric > 0
+        AND (value->>'minutes')::numeric <= 1440)
 );
 
 INSERT INTO spine.send_policy (policy_key, value, version, ratified_by,

@@ -255,7 +255,9 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
     # escalated AND unanswered). The subject is the appeal itself, so the
     # schema's one page per subject holds per appeal; counted with the
     # tasks' pages, and delivered, backed up and made manual by the lane as
-    # it stands. No word of the page changes.
+    # it stands. No word of the page changes. (Round two: this read only
+    # proposes; `_page` writes her page only while she is still unanswered,
+    # read again under her appeal's row lock in the page's own transaction.)
     with conn.cursor() as cur:
         cur.execute(
             "SELECT k.appeal_id, a.card_id FROM spine.appeal_clocks k "
@@ -304,9 +306,28 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
     reserved `paged_at` mark — one transaction, mirroring
     `escalation._open`'s three-writes shape. Returns 1 if a page was
     sent, 0 if this subject was already paged (the unique holds; telling
-    the on-call again every beat would bury the page that mattered)."""
+    the on-call again every beat would bury the page that mattered).
+
+    (2026-11-22, issue #634, round two: a page for an unanswered appeal is
+    written only while she is still unanswered, read again in this
+    transaction under `FOR SHARE` on her appeal's row, which her answer's
+    `FOR UPDATE` (`appeal.answer_appeal`) excludes: an answer that committed
+    after the arm's read finds no page written, and one that comes later
+    waits for this page. Returns 0, writing nothing, when she was answered
+    since the read. THE ORDER: the appeal's row first, then the page and its
+    seal, as her answer (the appeal's row, then its seal) and the sweep's
+    re-check (the appeal's row, then the clock and its seal) take them;
+    none of the three takes the appeal's row after another lock it holds.
+    Other subjects are untouched.)"""
     with conn.transaction():
         with conn.cursor() as cur:
+            if subject_kind == APPEAL_KIND:
+                cur.execute(
+                    "SELECT 1 FROM spine.appeals WHERE tenant_id = %s "
+                    "AND appeal_id = %s AND state <> 'answered' FOR SHARE",
+                    (tenant_id, subject_id))
+                if cur.fetchone() is None:
+                    return 0   # answered since the arm's read: no page
             cur.execute(
                 "INSERT INTO spine.pages (tenant_id, subject_kind, "
                 "subject_id, card_id, contact_ref, channel, ack_deadline) "
