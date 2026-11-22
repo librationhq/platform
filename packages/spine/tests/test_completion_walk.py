@@ -661,8 +661,8 @@ class CompletionWalk(unittest.TestCase):
 
     @unittest.expectedFailure
     def test_13_the_operator_reads_her_queue_in_her_own_session(self):
-        """EXPECTED_FAILURE: #464 the application's login is the reduced
-        reader's grantee, so the console's reads answer under it.
+        """EXPECTED_FAILURE: #464 the console's reads answer under the app login.
+        (#464: the app login is made the reduced reader's grantee.)
         EXPECTED_FAILURE_PATH: packages/spine/console/queue.py
         EXPECTED_FAILURE_PATH: packages/spine/api/app.py
         """
@@ -1124,8 +1124,7 @@ class CompletionWalk(unittest.TestCase):
     # ── WHAT THE PRODUCT HAS NOT BUILT (run after the proof) ──────────────
     @unittest.expectedFailure
     def test_81_a_carrier_message_delivered_twice_is_applied_once(self):
-        """EXPECTED_FAILURE: #486 inbound SMS is deduplicated by the
-        carrier's message identity.
+        """EXPECTED_FAILURE: #486 inbound SMS is deduplicated by carrier id.
         EXPECTED_FAILURE_PATH: packages/spine/api/app.py
         """
         text = "The Aspen west door opener is jammed half open."
@@ -1142,8 +1141,8 @@ class CompletionWalk(unittest.TestCase):
 
     @unittest.expectedFailure
     def test_82_an_operator_act_sent_twice_is_applied_once(self):
-        """EXPECTED_FAILURE: #619 six triage acts carry a command id and
-        answer a repeat with the recorded outcome.
+        """EXPECTED_FAILURE: #619 a repeated triage act answers its outcome.
+        (#619: six triage acts carry a command id.)
         EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
         """
         desk = self.seat(case.APPROVER)
@@ -1162,8 +1161,7 @@ class CompletionWalk(unittest.TestCase):
 
     @unittest.expectedFailure
     def test_83_an_approval_made_stale_by_changed_words_is_refused(self):
-        """EXPECTED_FAILURE: #493 approval binds the exact artifact the
-        approver reviewed.
+        """EXPECTED_FAILURE: #493 approval binds the artifact reviewed.
         EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
         EXPECTED_FAILURE_PATH: packages/spine/notify/compose.py
         """
@@ -1185,8 +1183,7 @@ class CompletionWalk(unittest.TestCase):
 
     @unittest.expectedFailure
     def test_84_only_a_seat_with_the_approval_right_approves(self):
-        """EXPECTED_FAILURE: #636 only a seat holding the approval right
-        approves a notice.
+        """EXPECTED_FAILURE: #636 only a seat with the approval right approves.
         EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
         """
         card, = self.need("b_card")
@@ -1200,8 +1197,7 @@ class CompletionWalk(unittest.TestCase):
 
     @unittest.expectedFailure
     def test_85_only_the_holder_answers_an_appeal(self):
-        """EXPECTED_FAILURE: #651 only the seat that holds an appeal
-        answers it.
+        """EXPECTED_FAILURE: #651 the holder answers, not the contested seat.
         EXPECTED_FAILURE_PATH: packages/spine/appeal.py
         """
         card, receipt = self.need("b_card", "b_receipt")
@@ -1226,8 +1222,8 @@ class CompletionWalk(unittest.TestCase):
 
     @unittest.expectedFailure
     def test_86_a_notice_expiring_during_dispatch_leaves_a_follow_up(self):
-        """EXPECTED_FAILURE: #483 an expired dispatch leaves a human
-        follow-up with reason dispatch_expired.
+        """EXPECTED_FAILURE: #483 an expired dispatch leaves a follow-up.
+        (#483: its reason is `reason:dispatch_expired`.)
         EXPECTED_FAILURE_PATH: packages/spine/worker.py
         EXPECTED_FAILURE_PATH: packages/spine/notify/lifecycle.py
         """
@@ -1281,8 +1277,8 @@ class CompletionWalk(unittest.TestCase):
     # ── 0 · STEP ZERO, LAST: THE BURST ────────────────────────────────────
     @unittest.expectedFailure
     def test_90_step_zero_a_queued_report_drains_under_the_app_login(self):
-        """EXPECTED_FAILURE: #510 the drain finishes an overflow row without
-        a delete the application's login is not granted.
+        """EXPECTED_FAILURE: #510 the drain runs under the app login.
+        (#510: it finishes a row without a delete that login lacks.)
         EXPECTED_FAILURE_PATH: packages/spine/intake/damper.py
         """
         words = "A queued report: the Aspen west door opener beeps and stops."
