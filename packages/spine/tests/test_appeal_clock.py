@@ -189,10 +189,10 @@ class _Clock(unittest.TestCase):
         return r
 
     # ── the worker ───────────────────────────────────────────────────────
-    def _beat(self, wire=None, sign=None, conn=None):
+    def _beat(self, wire=None, sign=None, conn=None, window=AFTER_HOURS):
         out = worker.beat(conn or self.conn, tenant_id=T1,
                           adapter=wire if wire is not None else FakeWire(),
-                          window_at=AFTER_HOURS, sign=sign)
+                          window_at=window, sign=sign)
         return out
 
     def _authority(self):
@@ -588,6 +588,32 @@ class AppealClock(_Walks):
         for appeal_id in both:
             self.assertEqual(len(self._seals(appeal_id)), 1)
             self.assertEqual(len(self._pages(appeal_id)), 1)
+
+    # ── M31 · paged after hours, and only while open ─────────────────────
+    def test_an_escalation_opened_in_DAYLIGHT_is_paged_at_NIGHT_only_while_she_is_UNANSWERED(self):  # noqa: E501
+        daylight = lambda now: "business_hours"  # noqa: E731
+        open_ = self._contest(self._report("clock-day-open"),
+                              "Fictionally, still nobody.")["appeal_id"]
+        shut = self._contest(self._report("clock-day-shut"),
+                             "Fictionally, answered by day.")["appeal_id"]
+        self._age(open_)
+        self._age(shut)
+        wire = FakeWire()
+        out = self._beat(wire, window=daylight)
+        self.assertEqual(out["errors"], {}, out)
+        for appeal_id in (open_, shut):
+            self.assertEqual(len(self._mine(appeal_id)), 1)
+            self.assertEqual(self._pages(appeal_id), [],
+                             "the page lane paged in business hours")
+        self.assertEqual(wire.sent, [])
+        self.assertEqual(self._answer(shut).status_code, 200)
+        wire = FakeWire()
+        self.assertEqual(self._beat(wire)["errors"], {})
+        [page] = self._pages(open_)
+        self.assertEqual([s[0] for s in wire.sent if f"(ref {page})" in s[1]],
+                         [EP_ONCALL])
+        self.assertEqual(self._pages(shut), [],
+                         "an answered appeal was paged")
 
     # ── M5 · answered before the clock ───────────────────────────────────
     def test_an_appeal_ANSWERED_before_its_clock_NEVER_escalates(self):
