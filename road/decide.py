@@ -14,6 +14,8 @@ tabled without GitHub. The workflows call these three verbs and decide nothing t
 WHAT A RUN NEEDS (`plan`), from the event, the one mode line and the tier's flags:
   road.yml, a pull request to main (pull_request_target; no code of the change runs):
       attack, when the tier asks for it or says it is owed after the merge. The mode does not bear on it.
+      standalone migration probe changes require current main in the PR's history. An existing probe
+      needs an exact wall rule and generated ownership before it changes.
   checks.yml, where the change's code runs:
       a pull request      the fast checks; the suite when the tier asks for it AND the mode is NO-QUEUE
       a merge group       the fast checks; the suite when the tier asks for it (the exact candidate)
@@ -36,11 +38,11 @@ allows the unbound mode.
 
 WHAT IS PRINTED: every text an author chose (a file name, a status's words) goes through road/scan.py's `shown`.
 Standard library only; runs on Python 3.12."""
-import argparse, json, os, re, subprocess, sys
+import argparse, json, os, re, subprocess, sys, tomllib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import attack_status  # noqa: E402  (the status's name, whose counts, and which is the newest)
+import attack_status, codeowners, tier  # noqa: E402
 from scan import shown  # noqa: E402  (how an author-chosen text is printed)
 
 FLAGS = ("suite", "attack", "founder", "attack_after_merge")
@@ -128,18 +130,86 @@ def attack(needs_attack, after_merge, statuses, who, head, author=""):
                    f"run of `checks`). {bound}")
 
 
-def tier_flags(repo, base, head, tree=None):
+def _revisions(repo, base, head):
+    def commit(name):
+        return subprocess.run(["git", "-C", repo, "rev-parse", "--verify", "--quiet", "--end-of-options",
+                               name + "^{commit}"], capture_output=True, text=True, check=True).stdout.strip()
+    base, head = commit(base), commit(head)
+    start = subprocess.run(["git", "-C", repo, "merge-base", base, head], capture_output=True, text=True,
+                           check=True).stdout.strip()
+    return base, head, start
+
+
+def _tree_entries(repo, rev, paths):
+    records = subprocess.run(["git", "-C", repo, "--literal-pathspecs", "ls-tree", "--full-tree", "-z",
+                              rev, "--", *paths], capture_output=True, check=True).stdout.split(b"\0")
+    entries = {}
+    for record in filter(None, records):
+        mode, name = record.split(b"\t", 1)
+        entries[os.fsdecode(name)] = mode.split(b" ", 1)[0]
+    return entries
+
+
+def _policy_blob(repo, rev, path, entries):
+    if entries.get(path) not in (b"100644", b"100755"):
+        raise ValueError(f"probe enrollment requires a regular file at {path}")
+    return subprocess.run(["git", "-C", repo, "show", f"{rev}:{path}"], capture_output=True, check=True).stdout
+
+
+def _require_probe_enrollment(repo, base, head, start):
+    """The base owns the first edit through the protected map and owner files."""
+    changes = {path: status for status, path in tier.read_changes_git(start, head, repo)}
+    probes = [path for path in changes if os.path.dirname(path) == "db"
+              and path.startswith("db/apply_probe_") and path.endswith(".py")]
+    if not probes:
+        return
+    if start != base:
+        raise ValueError("probe enrollment requires a branch based on current main. Update the branch "
+                         "or replay only its outstanding contribution on current main, then run the checks again.")
+    for path in probes:
+        if not tier.APPLY_PROBE_NAME.fullmatch(os.path.basename(path)):
+            raise ValueError(f"probe enrollment requires a valid probe filename for {path}")
+
+    map_path, owners_path = "road/path_map.toml", ".github/CODEOWNERS"
+    at_head = _tree_entries(repo, head, [map_path, owners_path, *probes])
+    for path in probes:
+        if changes[path] != "D" and at_head.get(path) not in (b"100644", b"100755"):
+            raise ValueError(f"probe enrollment requires a regular file at {path}")
+    existing = [path for path in probes if changes[path] != "A"]
+    if not existing:
+        return
+
+    at_base = _tree_entries(repo, base, [map_path])
+    baseline = tier.parse_map(tomllib.loads(_policy_blob(repo, base, map_path, at_base).decode("utf-8")))
+    pending = [path for path in existing if not _explicit_floor_probe(path, baseline)]
+    if not pending:
+        return
+    if changes.get(map_path) != "M" or changes.get(owners_path) != "M":
+        raise ValueError(f"probe enrollment requires changes to {map_path} and {owners_path} for {pending}")
+    candidate = tier.parse_map(tomllib.loads(_policy_blob(repo, head, map_path, at_head).decode("utf-8")))
+    if any(not _explicit_floor_probe(path, candidate) for path in pending):
+        raise ValueError(f"probe enrollment requires an exact effective FLOOR-TEST entry for {pending}")
+    owners = _policy_blob(repo, head, owners_path, at_head)
+    if owners != codeowners.render(candidate).encode("utf-8"):
+        raise ValueError("probe enrollment requires the generated CODEOWNERS for the candidate map")
+
+
+def _explicit_floor_probe(path, m):
+    klass, rule = tier.classify(path, m)
+    return klass == "FLOOR-TEST" and rule["glob"] == path and not rule["retired"]
+
+
+def tier_flags(repo, base, head, tree=None, *, require_probe_enrollment=False):
     """Run road/tier.py on the change from the merge base of base and head to head: two commits' trees are
     compared, nothing is checked out. Trust is read at `base` itself (the caller names main's tip), not at the
     merge base: a change cut from an old commit must not carry that old commit's trust. tree: a checkout whose
     test files tier.py reads. -> (flags, tier's answer). Any failure gives the full weight, and says why."""
+    if require_probe_enrollment:
+        base, head, start = _revisions(repo, base, head)
+        _require_probe_enrollment(repo, base, head, start)
     try:
-        def commit(name):
-            return subprocess.run(["git", "-C", repo, "rev-parse", "--verify", "--quiet", "--end-of-options",
-                                   name + "^{commit}"], capture_output=True, text=True, check=True).stdout.strip()
-        base, head = commit(base), commit(head)
-        start = subprocess.run(["git", "-C", repo, "merge-base", base, head], capture_output=True, text=True,
-                               check=True).stdout.strip()
+        if not require_probe_enrollment:
+            base, head, start = _revisions(repo, base, head)
         done = subprocess.run([sys.executable, os.path.join(HERE, "tier.py"), "--base", start, "--head", head,
                                "--trust-at", base, *(["--tree", os.path.abspath(tree)] if tree else [])],
                               cwd=repo, capture_output=True, text=True)
@@ -161,7 +231,8 @@ def _say(text, key="GITHUB_STEP_SUMMARY"):
 
 def cmd_plan(a):
     plan(a.event, a.mode, FULL)  # an event or a mode with no plan is refused before anything runs
-    flags, answer = tier_flags(a.repo or ".", a.base, a.head, a.tree or None)
+    flags, answer = tier_flags(a.repo or ".", a.base, a.head, a.tree or None,
+                               require_probe_enrollment=a.event == "pull_request_target")
     need = plan(a.event, a.mode, flags)
     out = {**{f: flags[f] for f in FLAGS}, **{"run_" + j: need[j] for j in JOBS}}
     if os.environ.get("GITHUB_OUTPUT"):

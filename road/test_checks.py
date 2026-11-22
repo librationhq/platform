@@ -52,7 +52,7 @@ def road_copy(folder, since, widen_after=2, narrow_for=2):
     real process. -> the copy's folder."""
     road = os.path.join(folder, "road")
     os.makedirs(road)
-    for name in ("tier.py", "trust.py", "decide.py", "attack_status.py", "scan.py", "attack_identity.toml"):
+    for name in ("tier.py", "trust.py", "decide.py", "attack_status.py", "scan.py", "codeowners.py", "attack_identity.toml"):
         shutil.copy(os.path.join(HERE, name), road)
     with open(os.path.join(HERE, "path_map.toml"), encoding="utf-8") as fh:
         text = fh.read()
@@ -812,6 +812,149 @@ class Decide(Tmp):
         self.assertEqual(fast.printable("a\tb\n  ::error::x\n::y\rz|`"), "a\\x09b\n\\  ::error::x\n\\::y\\x0dz|`")
         verdict, words = fast.check_scan(self.dir, (base, [("A", ".GitHub/a\n::b.yml")], []))
         self.assertEqual(verdict, "FAIL"); self.assertNotIn("\n", words); self.assertIn(".GitHub/a\\x0a::b.yml", words)
+
+
+class ProbeEnrollment(Tmp):
+    path = "db/apply_probe_example.py"
+    new_name = "db/apply_probe_next.py"
+
+    def setUp(self):
+        super().setUp()
+        git(self.dir, "init", "-q", "-b", "main")
+        with open(os.path.join(HERE, "path_map.toml"), encoding="utf-8") as fh:
+            self.map_text = fh.read()
+        self.base = commit(self.dir, "baseline", **{
+            "road/path_map.toml": self.map_text,
+            ".github/CODEOWNERS": codeowners.render(tier.load_map()),
+        })
+        programs = self.dir + "-programs"
+        self.road = road_copy(programs, self.base)
+        self.addCleanup(shutil.rmtree, programs)
+
+    def decide_probe_change(self, base, head, want):
+        result = subprocess.run([sys.executable, os.path.join(self.road, "decide.py"), "plan",
+                                 "--event", "pull_request_target", "--base", base, "--head", head, "--repo", self.dir],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, want, result.stdout + result.stderr)
+        if want:
+            self.assertIn("probe enrollment", result.stderr)
+        return result
+
+    def add_probe(self):
+        put(self.dir, self.path, "first fictional probe\n")
+        return commit(self.dir, "add probe")
+
+    def enroll(self, pattern, *, regenerate=True, shadowed=False):
+        rule = f'  {{ glob = "{pattern}", class = "FLOOR-TEST" }},\n'
+        anchor = '  { glob = "db/apply_probe_*.py", class = "TEST" },\n' if shadowed else "rules = [\n"
+        current = self.map_text.replace(anchor, anchor + rule)
+        map_path = put(self.dir, "road/path_map.toml", current)
+        if regenerate:
+            put(self.dir, ".github/CODEOWNERS", codeowners.render(tier.load_map(map_path)))
+        return commit(self.dir, "register a floor probe")
+
+    def test_first_addition_and_later_edit_after_enrollment(self):
+        first = self.add_probe()
+        initial = self.decide_probe_change(self.base, first, 0)
+        self.assertIn("(TEST 1)", initial.stdout)
+        self.assertIn("founder | no", initial.stdout)
+        put(self.dir, self.path, "updated fictional probe\n")
+        edit = commit(self.dir, "edit probe")
+        self.decide_probe_change(first, edit, 2)
+        registered = self.enroll(self.path)
+        guarded = self.decide_probe_change(first, registered, 0)
+        self.assertIn("founder | YES", guarded.stdout)
+        put(self.dir, self.path, "next fictional probe version\n")
+        next_edit = commit(self.dir, "edit the registered probe")
+        self.decide_probe_change(registered, next_edit, 0)
+
+    def test_deletion_and_rename_require_enrollment_for_the_source(self):
+        first = self.add_probe()
+        for rename in (False, True):
+            with self.subTest(rename=rename):
+                git(self.dir, "checkout", "-q", "--detach", first)
+                command = ("mv", self.path, self.new_name) if rename else ("rm", self.path)
+                git(self.dir, *command)
+                changed = commit(self.dir, "move or remove probe")
+                self.decide_probe_change(first, changed, 2)
+                approved_path = self.enroll(self.path)
+                self.decide_probe_change(first, approved_path, 0)
+
+    def test_only_exact_enrollment_and_matching_generated_owners_count(self):
+        first = self.add_probe()
+        put(self.dir, self.path, "updated fictional probe\n")
+        edit = commit(self.dir, "edit probe")
+        for pattern, regenerate, shadowed in ((self.new_name, True, False), ("db/apply_probe_*.py", True, False),
+                                              (self.path, True, True), (self.path, False, False)):
+            with self.subTest(pattern=pattern, regenerate=regenerate, shadowed=shadowed):
+                git(self.dir, "checkout", "-q", "--detach", edit)
+                change = self.enroll(pattern, regenerate=regenerate, shadowed=shadowed)
+                if not regenerate:
+                    owner_path = os.path.join(self.dir, ".github/CODEOWNERS")
+                    with open(owner_path, "a", encoding="utf-8") as fh:
+                        fh.write("# Formatting-only change\n")
+                    change = commit(self.dir, "add a comment to owners")
+                self.decide_probe_change(first, change, 2)
+
+    def test_addition_uses_main_tip_as_well_as_the_merge_base(self):
+        first = self.add_probe()
+        git(self.dir, "checkout", "-q", "--detach", self.base)
+        put(self.dir, self.path, "another fictional first version\n")
+        other = commit(self.dir, "add the same probe name from an older tip")
+        self.decide_probe_change(first, other, 2)
+
+    def test_stale_sibling_requests_replay_and_the_identical_current_main_tree_runs_normally(self):
+        self.add_probe()
+        enrolled = self.enroll(self.path)
+        sibling = commit(self.dir, "new sibling", **{self.new_name: "second fictional probe\n"})
+        git(self.dir, "checkout", "-q", "--detach", self.base)
+        git(self.dir, "merge", "--squash", enrolled)
+        commit(self.dir, "land first probe and its enrollment")
+        other = "db/apply_probe_other.py"
+        put(self.dir, other, "third fictional probe\n")
+        map_file = os.path.join(self.dir, "road/path_map.toml")
+        with open(map_file, encoding="utf-8") as stream:
+            current = stream.read()
+        anchor = '  { glob = "db/apply_harness.py", class = "FLOOR-TEST" },\n'
+        rule = f'  {{ glob = "{other}", class = "FLOOR-TEST" }},\n'
+        self.assertEqual(current.count(anchor), 1)
+        put(self.dir, "road/path_map.toml", current.replace(anchor, anchor + rule))
+        put(self.dir, ".github/CODEOWNERS", codeowners.render(tier.load_map(map_file)))
+        main = commit(self.dir, "land a separate legitimate enrollment")
+        merged = git(self.dir, "merge-tree", "--write-tree", main, sibling)
+        self.assertEqual(git(self.dir, "diff", "--name-status", main, merged), "A\t" + self.new_name)
+        for name in (self.path, other, "road/path_map.toml", ".github/CODEOWNERS"):
+            self.assertEqual(git(self.dir, "ls-tree", merged, name), git(self.dir, "ls-tree", main, name))
+        stale = self.decide_probe_change(main, sibling, 2)
+        self.assertIn("replay", stale.stderr)
+        self.assertNotIn("founder |", stale.stdout)
+        git(self.dir, "cherry-pick", sibling)
+        fresh = git(self.dir, "rev-parse", "HEAD")
+        self.assertEqual(git(self.dir, "rev-parse", "HEAD^{tree}"), merged)
+        result = self.decide_probe_change(main, fresh, 0).stdout
+        for line in ("1 changed paths (TEST 1)", "suite | YES", "attack | YES", "founder | no"):
+            self.assertIn(line, result)
+
+    def test_stale_branch_outside_admission_keeps_its_regular_route(self):
+        main = self.add_probe()
+        git(self.dir, "checkout", "-q", "--detach", self.base)
+        branch = commit(self.dir, "a guide on its older branch", **{"docs/guide.md": "public guide\n"})
+        self.assertIn("1 changed paths (PROSE 1)", self.decide_probe_change(main, branch, 0).stdout)
+
+    def test_existing_mode_change_requires_enrollment(self):
+        first = self.add_probe()
+        os.chmod(os.path.join(self.dir, self.path), 0o755)
+        mode_change = commit(self.dir, "adjust the probe mode")
+        self.decide_probe_change(first, mode_change, 2)
+        enrolled = self.enroll(self.path)
+        self.assertIn("founder | YES", self.decide_probe_change(first, enrolled, 0).stdout)
+
+    def test_near_match_is_outside_the_standalone_probe_namespace(self):
+        put(self.dir, "db/nested/apply_probe_example.py", "a fictional nested helper\n")
+        first = commit(self.dir, "add nested helper")
+        put(self.dir, "db/nested/apply_probe_example.py", "updated fictional helper\n")
+        edit = commit(self.dir, "edit nested helper")
+        self.decide_probe_change(first, edit, 0)
 
 
 class Fast(Tmp):
