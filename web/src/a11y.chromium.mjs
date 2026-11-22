@@ -1,0 +1,259 @@
+import { execFile, spawn, spawnSync } from 'node:child_process'
+import { readdirSync } from 'node:fs'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { setTimeout as delay } from 'node:timers/promises'
+import { promisify } from 'node:util'
+import { build } from 'vite'
+
+const execute = promisify(execFile)
+const scriptTag = '<script type="module" src="/src/main.tsx"></script>'
+const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; frame-src 'self' about:">`
+const outputTag = '<output id="browser-audit" hidden></output>'
+
+function cacheEntries(directory) {
+  try {
+    return readdirSync(directory, { withFileTypes: true })
+  } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return []
+    throw error
+  }
+}
+
+function installedShells(cache, depth = 0) {
+  return cacheEntries(cache).flatMap((entry) => {
+    const path = join(cache, entry.name)
+    if (entry.isFile() && entry.name === 'chrome-headless-shell') return [path]
+    if (entry.isDirectory() && depth < 2) return installedShells(path, depth + 1)
+    return []
+  })
+}
+
+export function findChromium(env = process.env) {
+  const required = Boolean(env.CI || env.LIBRATION_REQUIRE_BROWSER === '1')
+  const configured = env.LIBRATION_BROWSER_SHELL || env.CHROME_BIN
+  const cache = env.PLAYWRIGHT_BROWSERS_PATH
+  const cached = cache && !configured
+    ? cacheEntries(cache)
+      .filter(entry => entry.isDirectory() && /^chromium_headless_shell-\d+$/.test(entry.name))
+      .sort((a, b) => Number(b.name.split('-')[1]) - Number(a.name.split('-')[1]))
+      .flatMap(entry => installedShells(join(cache, entry.name)))
+    : []
+  const commands = configured ? [configured] : [...cached, 'google-chrome', 'chromium', 'chromium-browser']
+  for (const command of commands) {
+    const result = spawnSync(command, ['--version'], { encoding: 'utf8', timeout: 5000, env: { PATH: env.PATH } })
+    if (result.status === 0 && /(?:Chrome(?: for Testing)?|Chromium)\s+\d/.test(result.stdout)) {
+      return { required, command, version: result.stdout.trim() }
+    }
+  }
+  const search = cache && !configured ? ` under ${cache} and on PATH` : ''
+  return { required, error: `Chromium unavailable${search} (tried ${commands.join(', ')})` }
+}
+
+async function bundleFixture(entryName) {
+  const entry = fileURLToPath(new URL(entryName, import.meta.url))
+  const { output: files } = await build({
+    configFile: fileURLToPath(new URL('../vite.config.ts', import.meta.url)),
+    logLevel: 'error',
+    build: {
+      write: false,
+      cssCodeSplit: false,
+      modulePreload: false,
+      rolldownOptions: { input: entry, output: { format: 'iife', codeSplitting: false } },
+    },
+  })
+  const script = files.find((file) => file.type === 'chunk' && file.isEntry)
+  const css = files.find((file) => file.type === 'asset' && file.fileName.endsWith('.css'))
+  if (!script) throw new Error(`No browser script was bundled for ${entryName}.`)
+  return { code: script.code, css: css?.source }
+}
+
+async function compileBrowserDocument() {
+  const template = await readFile(new URL('../index.html', import.meta.url), 'utf8')
+  const { code, css } = await bundleFixture('./a11y.browser.fixture.ts')
+  const script = `<script>${code.replace(/<\/script/gi, '<\\/script')}</script>`
+  if (!template.includes(scriptTag) || !css) throw new Error('The served SPA shell or its styles are missing.')
+  // All resources are in this one document. It needs no server or listener.
+  return template.replace('<head>', () => `<head>${csp}<style>${css}</style>`)
+    .replace(scriptTag, () => outputTag + script)
+}
+
+export async function browserDocument() {
+  // A fresh process lets Vite select its regular application build defaults.
+  const { stdout } = await execute(process.execPath, [fileURLToPath(import.meta.url)], {
+    cwd: fileURLToPath(new URL('../', import.meta.url)),
+    env: { PATH: process.env.PATH },
+    timeout: 15000,
+    maxBuffer: 4 * 1024 * 1024,
+  })
+  return stdout
+}
+
+// The headless shell does not apply --force-dark-mode to the media query.
+// Its private CDP pipe also sets the exact CSS viewport without an iframe.
+function chromiumPipe(child) {
+  const pending = new Map()
+  let input = ''
+  let sequence = 0
+  function stop(error) {
+    for (const { reject, timer } of pending.values()) {
+      clearTimeout(timer)
+      reject(error)
+    }
+    pending.clear()
+  }
+  child.on('error', stop)
+  child.stdio[3].on('error', stop)
+  child.stdio[4].on('error', stop)
+  child.stdio[4].on('close', () => stop(new Error('Chromium closed the audit pipe.')))
+  child.stdio[4].setEncoding('utf8')
+  child.stdio[4].on('data', (chunk) => {
+    input += chunk
+    let end
+    while ((end = input.indexOf('\0')) !== -1) {
+      const { id, error, result } = JSON.parse(input.slice(0, end))
+      input = input.slice(end + 1)
+      const call = pending.get(id)
+      if (!call) continue
+      pending.delete(id)
+      clearTimeout(call.timer)
+      if (error) call.reject(new Error(error.message))
+      else call.resolve(result)
+    }
+  })
+  return (method, params, sessionId) => new Promise((resolve, reject) => {
+    const id = ++sequence
+    const timer = setTimeout(() => {
+      pending.delete(id)
+      reject(new Error(`Chromium did not answer ${method}.`))
+    }, 8000)
+    pending.set(id, { resolve, reject, timer })
+    child.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0')
+  })
+}
+
+async function withChromium(command, audit) {
+  const directory = await mkdtemp(join(tmpdir(), 'libration-wcag-'))
+  let child
+  try {
+    child = spawn(command, [
+      '--headless', '--single-process', '--no-zygote', '--no-sandbox', '--disable-gpu',
+      '--remote-debugging-pipe', '--no-first-run', '--disable-background-networking',
+      '--disable-component-update', '--disable-sync', '--disable-background-timer-throttling',
+      '--host-resolver-rules=MAP * ~NOTFOUND',
+      `--user-data-dir=${join(directory, 'profile')}`, 'about:blank',
+    ], {
+      env: { PATH: process.env.PATH, HOME: directory, TMPDIR: directory, MAC_CHROMIUM_TMPDIR: directory },
+      stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'],
+    })
+    const send = chromiumPipe(child)
+    const { targetId } = await send('Target.createTarget', { url: 'about:blank' })
+    const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true })
+    const session = (method, params) => send(method, params, sessionId)
+    await session('Network.enable')
+    await session('Network.setBlockedURLs', { urls: ['http://*', 'https://*', 'ws://*', 'wss://*'] })
+    return await audit(directory, session)
+  } finally {
+    if (child && child.exitCode === null && child.signalCode === null) {
+      const exited = new Promise(resolve => child.once('exit', resolve))
+      child.kill()
+      await Promise.race([exited, delay(1000)])
+      if (child.exitCode === null && child.signalCode === null) {
+        child.kill('SIGKILL')
+        await Promise.race([exited, delay(1000)])
+      }
+    }
+    await rm(directory, { force: true, recursive: true })
+  }
+}
+
+async function loadAuditPage(session, file, html, width, dark) {
+  await writeFile(file, html)
+  await session('Emulation.setDeviceMetricsOverride', {
+    width, height: 900, deviceScaleFactor: 1, mobile: false,
+  })
+  await session('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }],
+  })
+  const url = pathToFileURL(file).href
+  const { errorText, frameId } = await session('Page.navigate', { url })
+  if (errorText) throw new Error(errorText)
+  await pollPage(session, `location.href === ${JSON.stringify(url)} && document.readyState === "complete"`)
+  return frameId
+}
+
+async function pollPage(session, expression) {
+  const deadline = Date.now() + 25000
+  while (Date.now() < deadline) {
+    const { result } = await session('Runtime.evaluate', { expression, returnByValue: true })
+    if (result.value) return result.value
+    await delay(50)
+  }
+  throw new Error('Chromium did not return a completed accessibility audit.')
+}
+
+export async function runChromium(command, html, width, dark = false) {
+  return withChromium(command, async (directory, session) => {
+    await loadAuditPage(session, join(directory, 'spa.html'), html, width, dark)
+    const output = await pollPage(session, 'document.querySelector("#browser-audit")?.textContent')
+    return JSON.parse(decodeURIComponent(output))
+  })
+}
+
+async function auditServer(pages) {
+  const browser = findChromium()
+  if (browser.error) {
+    if (browser.required) throw new Error(browser.error)
+    return { unavailable: browser.error }
+  }
+  const { code } = await bundleFixture('./a11y.server.fixture.ts')
+  const rows = await withChromium(browser.command, async (directory, session) => {
+    const rows = []
+    for (const [name, html] of Object.entries(pages)) {
+      for (const width of [1280, 320]) {
+        const file = join(directory, `page-${rows.length}.html`)
+        const frameId = await loadAuditPage(session, file, html, width, false)
+        // The served HTML and its CSP stay intact. Run the tester in a
+        // dedicated DevTools world rather than asking the page to allow a script.
+        const { executionContextId } = await session('Page.createIsolatedWorld', {
+          frameId, worldName: 'libration-fixture-audit',
+        })
+        const expression = `${code}
+; window.auditServerPage(${JSON.stringify(name)}, ${width})`
+        const { result, exceptionDetails } = await session('Runtime.evaluate', {
+          expression, contextId: executionContextId, returnByValue: true, awaitPromise: true,
+        })
+        if (exceptionDetails || !result.value) {
+          throw new Error(`${name} at ${width}: ${exceptionDetails?.exception?.description ?? 'no audit result'}`)
+        }
+        rows.push(result.value)
+      }
+    }
+    return rows
+  })
+  const names = Object.keys(pages)
+  const expected = names.flatMap((name) => [1280, 320].map((width) => `${name} at ${width}`))
+  const actual = rows.map((row) => `${row.surface} at ${row.width}`)
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error('The server page census is incomplete.')
+  const failures = rows.flatMap((row, i) => [
+    ...row.violations.map((issue) => `${actual[i]} violation: ${issue}`),
+    ...row.incomplete.map((issue) => `${actual[i]} incomplete: ${issue}`),
+    ...row.focus.failures.map((issue) => `${actual[i]} obscured focus: ${issue}`),
+    ...(row.horizontalOverflow ? [`${actual[i]} horizontal overflow: ${row.horizontalOverflow}px`] : []),
+  ])
+  const diagnostics = [browser.version, ...rows.map((row, i) =>
+    `${actual[i]}: target-size ${row.targetSize}, ${row.focus.targets} focus targets`)].join('\n')
+  return { pages: names, failures, diagnostics }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  if (process.argv[2] === '--server') {
+    let input = ''
+    for await (const chunk of process.stdin) input += chunk
+    process.stdout.write(JSON.stringify(await auditServer(JSON.parse(input))))
+  } else {
+    process.stdout.write(await compileBrowserDocument())
+  }
+}
