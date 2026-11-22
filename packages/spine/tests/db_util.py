@@ -15,7 +15,7 @@ import sys
 import time
 from pathlib import Path
 
-IMAGE = "pgvector/pgvector:pg18"
+IMAGE = "pgvector/pgvector:pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782"
 
 #: **THE ONE-TEST-PROCESS LAW, KEPT BY GIVING EACH PROCESS ITS OWN DATABASE.**
 #: The law's intent is DB isolation per process — never a global lock on the

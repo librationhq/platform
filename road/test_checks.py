@@ -201,7 +201,13 @@ class Suite(Tmp):
             self.assertTrue(all(len(j) == workers for j in jobs))
 
     def test_the_database_image_is_read_from_the_test_helper(self):
-        self.assertRegex(suite.image(ROOT), r"^[a-z0-9./-]+:[a-z0-9.-]+$")
+        actual = suite.image(ROOT)
+        self.assertRegex(actual, r"^pgvector/pgvector:pg18@sha256:[0-9a-f]{64}$")
+        migration_image = subprocess.check_output(
+            [sys.executable, "-c", "from db.apply_harness import IMAGE; print(IMAGE)"],
+            cwd=ROOT, text=True,
+        ).strip()
+        self.assertEqual(actual, migration_image)
         tree = self.make(db_util='import os\nOTHER = "x"\nIMAGE = "example/pg:9"\n\ndef f():\n    IMAGE = "inner"\n')
         self.assertEqual(suite.image(tree), "example/pg:9")
         with contextlib.redirect_stdout(io.StringIO()) as out:
@@ -818,8 +824,11 @@ class DependencyLocks(Tmp):
     pin = "example==1.0 --hash=sha256:" + "a" * 64 + "\n"
     options = "--require-hashes\n--only-binary=:all:\n"
 
+    service = 'IMAGE = "pgvector/pgvector:pg18@sha256:' + "c" * 64 + '"\n'
+
     def setUp(self):
         super().setUp()
+        put(self.dir, f"{suite.TESTS}/db_util.py", self.service)
         import dependencies
         self.dependencies = dependencies
         for name in ("road/requirements.txt", "packages/spine/requirements-runtime.txt"):
@@ -971,6 +980,7 @@ class Fast(Tmp):
         put(tree, ".github/CODEOWNERS", codeowners.render(tier.load_map()))
         for name in ("road/requirements.txt", "packages/spine/requirements-runtime.txt"):
             put(tree, name, DependencyLocks.options + DependencyLocks.pin)
+        put(tree, f"{suite.TESTS}/db_util.py", DependencyLocks.service)
         put(tree, "Dockerfile", "FROM node:26-slim@sha256:" + "a" * 64 + "\n"
             + "FROM python:3.14-slim@sha256:" + "b" * 64 + "\n")
         put(tree, "AGENTS.md", "x\n"); put(tree, "CLAUDE.md", "x\n")
@@ -986,6 +996,15 @@ class Fast(Tmp):
         self.assertEqual([line for line in lines if line.lstrip().startswith("::")], [])  # no line is a command to the runner
         checks = {m.group(2): m.group(1) for m in (re.match(r"(ok|note|FAIL) +[0-9.]+s  ([^:]+):", line) for line in lines) if m}
         return code, checks, lines[-1]
+
+    def test_fast_check_rejects_a_database_image_without_a_digest(self):
+        tree = self.made_tree()
+        for source in ('IMAGE = "pgvector/pgvector:pg18"\n', 'IMAGE = "scratch"\n', ''):
+            with self.subTest(source=source):
+                put(tree, f"{suite.TESTS}/db_util.py", source)
+                code, checks, _ = self.run_fast(tree)
+                self.assertEqual(checks["dependency locks"], "FAIL")
+                self.assertEqual(code, 1)
 
     def test_check_fast_itself_exits_1_when_a_line_fails_or_a_check_cannot_run(self):
         tree = self.made_tree()

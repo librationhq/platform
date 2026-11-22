@@ -1,6 +1,11 @@
-"""Check Python wheel hashes and Dockerfile base image digests."""
+"""Check Python wheel hashes, Dockerfile base images and the test database image."""
 from pathlib import Path
 import re
+
+if __package__:
+    from . import suite
+else:
+    import suite  # road/check-fast runs as a script
 
 
 LOCKS = ("road/requirements.txt", "packages/spine/requirements-runtime.txt")
@@ -44,4 +49,10 @@ def check_locks(tree):
     images = re.findall(r"^[ \t]*FROM[ \t]+(?:--platform=\S+[ \t]+)?(\S+)", dockerfile, re.I | re.M)
     if not images or any(image.lower() != "scratch" and not IMAGE.fullmatch(image) for image in images):
         return "FAIL", "Dockerfile base images need a SHA-256 digest"
-    return "ok", "both Python locks require wheel hashes and the Dockerfile base images carry digests"
+    try:
+        database = suite.image(tree)
+    except (OSError, SyntaxError, SystemExit):
+        return "FAIL", "the test database image must be a static image reference with a SHA-256 digest"
+    if not IMAGE.fullmatch(database):
+        return "FAIL", "the test database image needs a SHA-256 digest"
+    return "ok", "both Python locks require wheel hashes and the base and test database images carry digests"
