@@ -7,10 +7,11 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
 from tempfile import TemporaryDirectory
 from unittest.mock import MagicMock, patch
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 import psycopg
 from fastapi import APIRouter, FastAPI
@@ -54,19 +55,100 @@ def declares_html(route: RouteContext) -> bool:
     )
 
 
+def schema_objects(schema: dict, node: object) -> Iterator[dict]:
+    # Only follow pointers into this already-generated schema. No remote
+    # references are loaded, and a repeated pointer stops the walk.
+    seen = set()
+    while isinstance(node, dict):
+        yield node
+        ref = node.get("$ref")
+        if not isinstance(ref, str) or not ref.startswith("#/") or ref in seen:
+            return
+        seen.add(ref)
+        node = schema
+        for part in unquote(ref[2:]).split("/"):
+            if not isinstance(node, dict):
+                return
+            node = node.get(part.replace("~1", "/").replace("~0", "~"))
+
+
+def schema_declares_html(schema: dict, path: str | None, method: str) -> bool:
+    path_item = schema.get("paths", {}).get(path)
+    for item in schema_objects(schema, path_item):
+        operation = item.get(method.lower()) or {}
+        for response in (operation.get("responses") or {}).values():
+            for resolved in schema_objects(schema, response):
+                if any(is_html(media_type) for media_type in (resolved.get("content") or {})):
+                    return True
+    return False
+
+
 def declared_html_routes(app: FastAPI) -> set[tuple[str, str]]:
+    # Use the same effective document the openapi.json handler publishes,
+    # including the app's own schema augmentation. Keep live declarations
+    # as well so hidden-from-schema routes retain their coverage.
+    schema = app.openapi()
     return {
         (method, route.path)
-        # FastAPI resolves include prefixes and defaults in this iterator.
-        # Original route paths can differ from the paths the app serves.
         for route in iter_route_contexts(app.routes)
         if isinstance(route.original_route, APIRoute)
         if route.path is not None and route.methods
-        if declares_html(route)
         for method in route.methods
+        # OpenAPI uses paths without converter types and lower-case verbs.
+        # Keep the actual registered path in the served-response census.
+        if declares_html(route) or schema_declares_html(schema, route.path_format, method)
     }
 
+
 class ResolvedAccessibilityRoutes(unittest.TestCase):
+    def test_published_local_references_resolve_for_the_live_path_and_method(self):
+        app = FastAPI()
+        router = APIRouter()
+        path = "/fictional/directions/7"
+        schema_path = "/fictional/directions/{card}"
+        response_ref = "#/components/responses/DirectionsHelp"
+        item_ref = "#/components/pathItems/Directions"
+
+        @router.get("/directions/{card:int}", openapi_extra={"responses": {"406": {"$ref": response_ref}}})
+        def directions(card: int):
+            return HTMLResponse("<title>Directions help</title>", status_code=406,
+                                media_type="Text/HTML; charset=UTF-8")
+
+        @router.post("/directions/{card:int}")
+        def acknowledge(card: int):
+            return {"card": card}
+
+        app.include_router(router, prefix="/fictional")
+
+        def openapi():
+            original = FastAPI.openapi(app)
+            return {
+                **original,
+                "components": {
+                    **original.get("components", {}),
+                    "responses": {
+                        "DirectionsHelp": {"description": "Fictional help",
+                                           "content": {"TEXT/HTML; charset=UTF-8": {}}},
+                    },
+                    "pathItems": {"Directions": original["paths"][schema_path]},
+                },
+                "paths": {**original["paths"], schema_path: {"$ref": item_ref}},
+            }
+
+        app.openapi = openapi
+        with TestClient(app, base_url="http://example.edu") as client:
+            served = client.get("/openapi.json").json()
+            self.assertEqual(served["paths"][schema_path]["$ref"], item_ref)
+            self.assertEqual(
+                served["components"]["pathItems"]["Directions"]["get"]["responses"]["406"]["$ref"],
+                response_ref,
+            )
+            reply = client.get(path)
+            self.assertEqual(reply.status_code, 406)
+            self.assertTrue(is_html(reply.headers["content-type"]))
+            self.assertEqual(client.post(path).json(), {"card": 7})
+        self.assertEqual(declared_html_routes(app), {("GET", "/fictional/directions/{card:int}")})
+
     def test_nested_prefixes_and_alternative_html_responses(self):
         app = FastAPI(openapi_url=None)
         outer = APIRouter(prefix="/member")
