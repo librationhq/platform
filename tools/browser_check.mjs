@@ -1241,12 +1241,14 @@ const FIXTURES = {
     expect: ['targets:target-size'], commands: ['targets'],
     html: fixture('Share row', `<div class="ico"><span class="sr">Share on</span>${[1, 2, 3].map(n => `<a href="#n${n}" aria-label="Network ${n}"><svg width="12" height="12" aria-hidden="true"><rect width="12" height="12" fill="#333"/></svg></a>`).join('')}</div>`,
       '.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.ico svg{vertical-align:middle}'),
+    check: runs => [runs.every(r => r.failures.filter(f => f.rule === 'target-size').length === 3), `icons-srlabel: all three links fail, the first too, though hidden text precedes it (found ${runs.map(r => r.failures.filter(f => f.rule === 'target-size').length).join(', ')})`],
   },
   // F3: a label before a row of touching links is not a sentence around each of them.
   rating: {
     expect: ['targets:target-size'], commands: ['targets'],
     html: fixture('Rating row', `<p class="stars">Rate this: <a href="#1" aria-label="1 star">&#9733;</a><a href="#2" aria-label="2 stars">&#9733;</a><a href="#3" aria-label="3 stars">&#9733;</a></p>`,
       'a{text-decoration:none}.stars a{font-size:12px}'),
+    check: runs => [runs.every(r => r.failures.filter(f => f.rule === 'target-size').map(f => f.selector).join() === 'html > body > main > p > a:nth-of-type(2),html > body > main > p > a:nth-of-type(3)'), 'rating: the second and third stars fail; the first, next to the visible label on its line, is excused (the stated limit)'],
   },
   // F4: content that arrives after the load event, from a slow local API, is what gets checked.
   'late-data': {
