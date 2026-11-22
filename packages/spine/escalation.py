@@ -59,6 +59,7 @@ here.
 from __future__ import annotations
 
 import json
+from datetime import datetime
 
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
@@ -215,6 +216,9 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
     # appeal's card now, after a named human's attempt and confirmation. The
     # exclusion stands: no organ moves either off `received`, so this clock
     # would still re-open its task after every answer.)
+    # (2026-11-22, issue #634: ~~"The appeal's own aging is `appeal.py`'s
+    # owed clock"~~: it is built, as its own organ, `sweep_appeal_clocks`
+    # below; the exclusion here is unchanged.)
     with conn.cursor() as cur:
         cur.execute(
             "SELECT c.card_id, c.base, c.created_at FROM spine.cards c "
@@ -506,7 +510,15 @@ def resolve_stale_task(conn, *, tenant_id: str, task_id: str,
 
 def read_stale_tasks(conn, *, tenant_id: str) -> list[dict]:
     """The open clocks, oldest first — ids and kinds and ages, never a
-    person (C3-4's law: ids and counts in a surface, never the people)."""
+    person (C3-4's law: ids and counts in a surface, never the people).
+
+    (2026-11-22, issue #634: and every OPEN APPEAL ESCALATION beside the
+    tasks, merged by when it opened — `task_id` null, because there is no
+    stale task to resolve: her answer at `POST /api/console/appeals/{id}/
+    answer` is the only close. Each carries the appeal's id, its age since it
+    escalated and `held_by`: the seat it was routed to while that seat is an
+    active seat, otherwise nobody. Never who asked, never her words. The
+    task rows keep their shape.)"""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
@@ -515,7 +527,182 @@ def read_stale_tasks(conn, *, tenant_id: str) -> list[dict]:
             "FROM spine.escalation_tasks "
             "WHERE tenant_id = %s AND resolved_at IS NULL "
             "ORDER BY opened_at", (tenant_id,))
-        return [{"task_id": str(t), "card_id": str(c) if c else None,
-                 "kind": k, "opened_at": o.isoformat(),
-                 "age_minutes": int(m)}
+        rows = [(o, {"task_id": str(t), "card_id": str(c) if c else None,
+                     "kind": k, "opened_at": o.isoformat(),
+                     "age_minutes": int(m)})
                 for t, c, k, o, m in cur.fetchall()]
+        cur.execute(
+            "SELECT a.appeal_id, a.card_id, k.escalated_at, "
+            "  round(extract(epoch FROM now() - k.escalated_at) / 60), "
+            "  o.handle "
+            "FROM spine.appeal_clocks k JOIN spine.appeals a "
+            "  ON a.tenant_id = k.tenant_id AND a.appeal_id = k.appeal_id "
+            "LEFT JOIN spine.operators o ON o.tenant_id = a.tenant_id "
+            "  AND o.handle = a.routed_to AND o.active "
+            "WHERE k.tenant_id = %s AND k.escalated_at IS NOT NULL "
+            "  AND a.state <> 'answered' "
+            "ORDER BY k.escalated_at, a.appeal_id", (tenant_id,))
+        rows += [(o, {"task_id": None, "card_id": str(c) if c else None,
+                      "kind": APPEAL_KIND, "opened_at": o.isoformat(),
+                      "age_minutes": int(m), "appeal_id": str(a),
+                      "held_by": h})
+                 for a, c, o, m, h in cur.fetchall()]
+    return [row for _, row in sorted(rows, key=lambda r: r[0])]
+
+
+# ── THE APPEAL'S OWN CLOCK (issue #634) ────────────────────────────────────
+# "Only a named human may … answer every appeal" (3_Engineering.md), and a
+# member who said "this is wrong" is not left waiting in silence: when no
+# authorized human has answered her contest by the end of the campus's clock,
+# her appeal escalates — sealed on its card, listed for the seat above, paged
+# after hours by the page lane — and stays escalated until a named human
+# answers her. Its own record, `spine.appeal_clocks` (0141), one row per
+# appeal, NOT `escalation_tasks`: a task sets the card's `stale_pending`,
+# which 0115 refuses on a closed case; 0115 keeps one open task per card and
+# kind, which would silently swallow a second appeal on the card; and the
+# generic resolve would close it without answering her. "Open" is computed
+# everywhere as `escalated_at` set AND the appeal unanswered, so her answer
+# (`appeal.answer_appeal`, unchanged) is the only road that ends it; the
+# guard (0141) refuses every other.
+
+#: The clock's policy row: PROVISIONAL (ruling 72; exchange/
+#: PROVISIONAL_SETTINGS.md, PS-119), `{"minutes": 240}` at version 1,
+#: borrowed from the founder's ratified waiting-card clock; his own number
+#: supersedes it as a new version of the row.
+APPEAL_CLOCK_KEY = "appeal_answer_escalation"
+#: The escalation's kind: in the seal, the listing and the page's subject.
+APPEAL_KIND = "appeal_unanswered"
+
+
+class AppealClockPartial(Exception):
+    """Some appeals escalated and some could not: `report` is what moved
+    and the counts of what failed, by exception type (never its text, which
+    can carry a row). The worker records both (`worker._Partial`)."""
+
+    def __init__(self, report: dict, sentence: str):
+        super().__init__(sentence)
+        self.report = report
+
+
+def _clock_row(cur, key: str) -> tuple:
+    """`_clock_minutes`' read and refusal, with the row's version: the seal
+    records which version ran out."""
+    cur.execute(
+        "SELECT value, version FROM spine.send_policy WHERE policy_key = %s "
+        "ORDER BY version DESC LIMIT 1", (key,))
+    row = cur.fetchone()
+    if row is None:
+        raise LookupError(
+            f"send_policy carries no {key!r} row — the floor-4 clock is "
+            "unconfigured and this sweep refuses to guess a number")
+    return row[0], row[1]
+
+
+def start_appeal_clock(cur, *, tenant_id: str, appeal_id: str,
+                       provenance: dict | None) -> None:
+    """Her clock starts when the door RECEIVED her contest: the server's own
+    stamped `provenance.time` (`api/app.py::_server_provenance`; a queued
+    contest keeps it through the drain), never later than now. Called by
+    `appeal.open_appeal` inside its own transaction, after the appeal's
+    insert. An unreadable or naive time stands in as now."""
+    received = None
+    try:
+        moment = datetime.fromisoformat((provenance or {}).get("time"))
+        received = moment if moment.tzinfo is not None else None
+    except (TypeError, ValueError):
+        received = None
+    cur.execute(
+        "INSERT INTO spine.appeal_clocks (tenant_id, appeal_id, started_at) "
+        "VALUES (%s, %s, LEAST(now(), %s::timestamptz))",
+        (tenant_id, appeal_id, received))
+
+
+def sweep_appeal_clocks(conn, *, tenant_id: str, now=None) -> dict:
+    """One pass of the appeal's clock — the worker's `appeal_clock` organ.
+    Every unanswered appeal whose clock ran out and that has no escalation
+    gets one: in one transaction per appeal, the clock row's escalation and
+    the seal `report.stale_escalated{kind: appeal_unanswered}` on its card.
+    Returns `{"escalated": n}` (and `cardless` when an appeal had no card to
+    seal on). Raises `LookupError` before anything is written when the
+    policy row is missing, and `AppealClockPartial` after the others when
+    any appeal could not be escalated.
+
+    It reads `spine.appeals` itself and LEFT JOINs the clock, so an appeal
+    with no clock row (one opened before 0141) is clocked from its own
+    `created_at`; the age is `LEAST(started_at, created_at)` on the
+    DATABASE's clock (`sweep_stale`'s law; `now` is unused). It never reads
+    the card's base, overlay or anchor, and never writes `stale_pending` or
+    an escalation task: an open case, a closed one, the un-anchored
+    appeal's own card and a second appeal on one card are clocked alike."""
+    del now  # the database's clock is the clock
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        value, version = _clock_row(cur, APPEAL_CLOCK_KEY)
+        minutes = value["minutes"]
+        cur.execute(
+            "SELECT a.appeal_id, a.card_id, LEAST(k.started_at, a.created_at) "
+            "FROM spine.appeals a LEFT JOIN spine.appeal_clocks k "
+            "  ON k.tenant_id = a.tenant_id AND k.appeal_id = a.appeal_id "
+            "WHERE a.tenant_id = %s AND a.state <> 'answered' "
+            "  AND k.escalated_at IS NULL "
+            "  AND now() - LEAST(k.started_at, a.created_at) "
+            "      >= make_interval(secs => %s::numeric * 60) "
+            "ORDER BY 3, a.appeal_id", (tenant_id, minutes))
+        due = cur.fetchall()
+    opened, cardless, failed = 0, 0, {}
+    for appeal_id, card_id, since in due:
+        try:
+            with conn.transaction(), conn.cursor() as cur:
+                # her answer takes this row FOR UPDATE: under this share
+                # lock an answer either committed before (no row) or waits
+                cur.execute(
+                    "SELECT routed_to FROM spine.appeals WHERE tenant_id = %s "
+                    "AND appeal_id = %s AND state <> 'answered' FOR SHARE",
+                    (tenant_id, appeal_id))
+                held = cur.fetchone()
+                if held is None:
+                    continue   # answered since the read: nothing to escalate
+                cur.execute(
+                    "INSERT INTO spine.appeal_clocks (tenant_id, appeal_id, "
+                    "started_at, escalated_at, clock_minutes, clock_version) "
+                    "VALUES (%s, %s, %s, now(), %s, %s) "
+                    "ON CONFLICT (tenant_id, appeal_id) DO UPDATE SET "
+                    "  escalated_at = now(), "
+                    "  clock_minutes = EXCLUDED.clock_minutes, "
+                    "  clock_version = EXCLUDED.clock_version "
+                    "WHERE spine.appeal_clocks.escalated_at IS NULL "
+                    "RETURNING escalated_at",
+                    (tenant_id, appeal_id, since, minutes, version))
+                if cur.fetchone() is None:
+                    continue   # another beat escalated it first
+                if card_id is None:
+                    # no writer births a card-less appeal since ruling 252
+                    # (`appeal.py`); a card-free seal would be quarantined by
+                    # card_scope, so it opens listed and paged, unsealed
+                    cardless += 1
+                else:
+                    cur.execute(
+                        "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                        "literal, payload) VALUES (%s, %s, %s, %s)",
+                        (tenant_id, card_id, "report.stale_escalated",
+                         json.dumps({
+                             "kind": APPEAL_KIND,
+                             "appeal_id": str(appeal_id),
+                             "clock_minutes": minutes,
+                             "clock_version": version,
+                             "routed_to": held[0],
+                             "_actor": {"type": "system_job",
+                                        "ref": "escalation.sweep"}})))
+            opened += 1
+        except Exception as exc:  # noqa: BLE001 — one appeal never silences the rest
+            name = type(exc).__name__
+            failed[name] = failed.get(name, 0) + 1
+    out = {"escalated": opened}
+    if cardless:
+        out["cardless"] = cardless
+    if failed:
+        raise AppealClockPartial(
+            {**out, "failed": failed},
+            f"{sum(failed.values())} unanswered appeal(s) past their clock "
+            "could not be escalated this beat")
+    return out

@@ -209,11 +209,19 @@ un-anchored.
   * Not built: the SMS door (its receipt carries no id to anchor on, and a
     keyword needs new reply sentences), a page or an escalation clock for
     an unanswered appeal, and the departed member's non-SSO door.
+    (2026-11-22, issue #634: ~~"a page or an escalation clock for an
+    unanswered appeal"~~: built. Her clock starts when the door received
+    her contest (`escalation.start_appeal_clock`, in `open_appeal`'s own
+    transaction); the worker's `appeal_clock` organ escalates it when the
+    clock runs out, the seat's `GET /api/console/stale` lists it, the page
+    lane pages it after hours, and only a named human's answer ends it. Her
+    page reads no clock and gains no word.)
 """
 from __future__ import annotations
 
 import json
 
+from packages.spine.escalation import start_appeal_clock
 from packages.spine.intake import damper
 from packages.spine.intake.damper import content_key
 from packages.spine.intake.tripwire import TRIPWIRE_VERSION, tripwire_hit
@@ -584,6 +592,9 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             (tenant_id, card_id, by, json.dumps(concerns),
              "routed" if held_by else "opened", held_by))
         appeal_id = str(cur.fetchone()[0])
+        # issue #634: her clock, from the moment the door received her
+        start_appeal_clock(cur, tenant_id=tenant_id, appeal_id=appeal_id,
+                           provenance=provenance)
         # `tier` is the reporter's tier as witnessed at intake (anchored) or
         # the door's (un-anchored); `via` is the proof this door took.
         _stage(cur, tenant_id, card_id, "appeal.opened",

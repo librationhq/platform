@@ -14,6 +14,10 @@ when the campus's current on-call roster names one, and
 `none_configured` otherwise, and `page_delivery` then pages that backup
 or asks for the campus's manual path; this module still sends nothing,
 so the seam paragraph below stays true.)*
+*(Corrected 2026-11-22, issue #634: arm 1 also pages, after hours, every
+open escalation of an appeal nobody has answered (`appeal_clocks`, subject
+`appeal_unanswered`, subject id the appeal's), a fourth subject beside the
+three below; the lane, its words and its idempotence are unchanged.)*
 
 The charter, from the ruling itself: after hours the machine does ALL
 the work and holds NONE of the authority; urgent breaches page the
@@ -75,6 +79,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 
+from packages.spine.escalation import APPEAL_KIND
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
@@ -244,6 +249,31 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
             subject_id=str(task_id), card_id=card_id,
             contact_ref=contact_ref, channel=channel,
             ack_minutes=ack_minutes, extra={"kind": kind})
+    # (2026-11-22, issue #634) …and every OPEN APPEAL ESCALATION not yet
+    # paged: escalated by the appeal's own clock and not yet answered
+    # (`escalation.sweep_appeal_clocks`; open is never stored, it is
+    # escalated AND unanswered). The subject is the appeal itself, so the
+    # schema's one page per subject holds per appeal; counted with the
+    # tasks' pages, and delivered, backed up and made manual by the lane as
+    # it stands. No word of the page changes.
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT k.appeal_id, a.card_id FROM spine.appeal_clocks k "
+            "JOIN spine.appeals a ON a.tenant_id = k.tenant_id "
+            "  AND a.appeal_id = k.appeal_id "
+            "LEFT JOIN spine.pages p ON p.tenant_id = k.tenant_id "
+            "  AND p.subject_kind = %s AND p.subject_id = k.appeal_id "
+            "WHERE k.tenant_id = %s AND k.escalated_at IS NOT NULL "
+            "  AND a.state <> 'answered' AND p.page_id IS NULL "
+            "ORDER BY k.escalated_at, k.appeal_id",
+            (APPEAL_KIND, tenant_id))
+        unanswered = cur.fetchall()
+    for appeal_id, card_id in unanswered:
+        out["pages_sent"] += _page(
+            conn, tenant_id=tenant_id, subject_kind=APPEAL_KIND,
+            subject_id=str(appeal_id), card_id=card_id,
+            contact_ref=contact_ref, channel=channel,
+            ack_minutes=ack_minutes, extra={"kind": APPEAL_KIND})
 
     # ── arm 2: fold-quarantined rows not yet paged (the F5 owed seam;
     # `paged_at` is 0002's reserved column and doubles as this arm's
