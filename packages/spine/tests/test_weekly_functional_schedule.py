@@ -81,6 +81,16 @@ class FunctionalSchedulePage(unittest.TestCase):
         self.assertIn("functional checks overdue: 0", page)
         self.assertIn("no landing whose day ran out this week needed attack", page)
 
+    def test_offset_job_finishes_at_deadline_or_one_nanosecond_later(self):
+        for finish, status, on_time in (
+            ("2026-01-07T09:07:00+05:30", 0, 1),
+            ("2026-01-06T22:37:00.000000001-05:00", 1, 0),
+        ):
+            with self.subTest(finish=finish):
+                code, page = self.page([scheduled(finished=finish)])
+                self.assertEqual(code, status)
+                self.assertIn(f"1 started, {on_time} passed on time", page)
+
     def test_late_previous_slot_uses_UTC_and_fires(self):
         status, page = self.page([
             scheduled(finished="2026-01-07T03:37:01Z"),
