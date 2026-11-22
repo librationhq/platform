@@ -889,6 +889,101 @@ class Fast(Tmp):
         verdict, words = fast.check_scan(self.dir, (base, [("A", "agents.override.md")], []))  # a twin in another case
         self.assertEqual(verdict, "FAIL"); self.assertIn("cannot see (letter case): 'agents.override.md'", words)
 
+    # The attack on #699. OPERATIONS.md says of ROUTINE_OPERATIONS.md: "Changes there go through a pull request with
+    # the full suite and an independent verdict on the exact head before merge." Where a file system folds letter
+    # case (the machine agents work on), git writes a twin that a later change ADDS over the reviewed file at
+    # checkout, and puts a folder of a twin's name in the file's place: an orchestrator then reads other words at
+    # ROUTINE_OPERATIONS.md, or finds a folder there. Round one: such a change was PROSE and the scan was clean.
+    # Round two (the map's two folding rules): it is weighed, the suite and an attack. Either cure passes these two
+    # tests: the tier asks the path for the suite and an attack, or the fast checks refuse it. (A wall's name inside
+    # such a folder, `routine_operations.md/CLAUDE.md`, is the wall's: the founder; it is not in these lists.)
+    ROUTINE_TWINS = ("Routine_Operations.md", "routine_operations.md", "ROUTINE_OPERATIONs.md", "ROUTINE_OPERATIONS.MD",
+                     "ROUTINE_OPERATION\u017f.md")  # the last: a long s, which such a file system folds to S too
+    ROUTINE_TWIN_FOLDERS = ("routine_operations.md/notes.md", "Routine_Operations.md/a/b/notes.txt",
+                            "ROUTINE_OPERATION\u017f.md/notes.md", "ROUTINE_OPERATIONS.MD/README")
+
+    def test_a_letter_case_twin_of_the_routine_file_is_not_a_free_change(self):
+        base = self.repo()
+        m = tier.load_map()
+        self.assertEqual(tier.classify("ROUTINE_OPERATIONS.md", m)[0], "INSTRUMENT")  # the rule a twin goes round
+        for twin in self.ROUTINE_TWINS + self.ROUTINE_TWIN_FOLDERS:
+            for kind in ("A", "M", "D"):
+                with self.subTest(twin=twin, kind=kind):
+                    answer = tier.compute([(kind, twin)], m)
+                    held = answer["needs"]["suite"] and answer["needs"]["attack"]
+                    refused = fast.check_scan(self.dir, (base, [(kind, twin)], []))[0] == "FAIL"
+                    self.assertTrue(held or refused, f"{twin!a}: {answer['line']}; and the scan is clean")
+
+    def test_a_twin_of_the_routine_file_through_git_the_planner_and_a_clone(self):
+        """Main holds the routine file as a reviewer passed it. A later change adds one new document: a twin, with
+        other words. road.yml's plan and the merge group's plan are asked as real processes; then the result is
+        cloned and the routine file read, as an agent's clone reads it."""
+        base = self.repo()
+        reviewed, other, twin = "the routine file, as a reviewer passed it\n", "words no reviewer saw\n", self.ROUTINE_TWINS[0]
+        landed = commit(self.dir, "the routine file lands, attacked", **{"ROUTINE_OPERATIONS.md": reviewed})
+        blob = subprocess.run(["git", "-C", self.dir, "hash-object", "-w", "--stdin"], input=other, capture_output=True,
+                              text=True, check=True, env=own_env()).stdout.strip()
+        git(self.dir, "-c", "core.ignorecase=false", "update-index", "--add", "--cacheinfo", "100644", blob, twin)
+        git(self.dir, "-c", "core.ignorecase=false", "commit", "-qm", "a later change: one new document")
+        head = git(self.dir, "rev-parse", "HEAD")
+        self.assertEqual(tier.read_changes_git(landed, head, self.dir), [("A", twin)])  # the change is the twin alone
+        out = self.dir + "-out"
+        self.addCleanup(shutil.rmtree, out, True)
+        road, plans = road_copy(out, base), {}
+        for event in ("pull_request_target", "merge_group"):
+            outputs = put(out, event + ".out")
+            done = subprocess.run([sys.executable, os.path.join(road, "decide.py"), "plan", "--event", event, "--mode", "QUEUE",
+                                   "--base", landed, "--head", head, "--repo", self.dir], capture_output=True, text=True,
+                                  env=dict(os.environ, GITHUB_OUTPUT=outputs))
+            self.assertEqual((done.returncode, done.stderr), (0, ""))
+            with open(outputs, encoding="utf-8") as fh:
+                plans[event] = dict(line.split("=") for line in fh.read().split())
+        held = plans["pull_request_target"]["run_attack"] == "true" and plans["merge_group"]["run_suite"] == "true"
+        refused = fast.check_scan(self.dir, (landed, [("A", twin)], []))[0] == "FAIL"
+        clone = os.path.join(out, "clone")
+        subprocess.run(["git", "clone", "-q", self.dir, clone], capture_output=True, check=True, env=own_env())
+        with open(os.path.join(clone, "ROUTINE_OPERATIONS.md"), encoding="utf-8") as fh:
+            read = fh.read()
+        folds = os.path.exists(os.path.join(clone, "routine_operations.MD"))  # no tracked name: only a folding file system has it
+        self.assertEqual(read, other if folds else reviewed)  # what git does; no cure changes it
+        self.assertTrue(held or refused,
+                        f"the change that adds {twin}: road.yml runs attack={plans['pull_request_target']['run_attack']}, "
+                        f"the merge group runs suite={plans['merge_group']['run_suite']}, the scan is clean; and a clone of "
+                        f"the result reads at ROUTINE_OPERATIONS.md: {read!r} (this file system folds letter case: {folds})")
+
+    @unittest.expectedFailure
+    def test_a_folder_named_like_a_protected_file_in_another_letter_case_is_not_a_free_change(self):
+        """EXPECTED_FAILURE: The fast checks refuse, or the tier weighs, a changed path that runs through a folder whose name is a letter-case twin of a wall file's name; owned by #721.
+        EXPECTED_FAILURE_PATH: road/check-fast
+        EXPECTED_FAILURE_PATH: road/codeowners.py
+        EXPECTED_FAILURE_PATH: road/tier.py
+        EXPECTED_FAILURE_PATH: road/path_map.toml
+
+        OPEN: found in the attack on #699, and on main before it. The scan refuses the FILE `claude.md`; the path
+        `claude.md/notes.md` is PROSE and clean. Where a file system folds letter case git then puts that folder in
+        the entry file's place at checkout: the clone has no entry file to read. (The routine file's own folder twin
+        is #699's, and has been in the test above since its round two.)"""
+        base = self.repo()  # it holds CLAUDE.md and AGENTS.md
+        m = tier.load_map()
+        for name in ("CLAUDE.md", "AGENTS.md", "OPERATIONS.md", "REVIEW.md", "3_Engineering.md", "GOAL.md", "1_Vision.md",
+                     "PRODUCT_RULINGS.md"):
+            through = name.lower() + "/notes.md"
+            with self.subTest(path=through):
+                self.assertNotIn(tier.classify(name, m)[0], tier.FREE_CLASSES)  # the file itself is weighed
+                answer = tier.compute([("A", through)], m)
+                refused = fast.check_scan(self.dir, (base, [("A", through)], []))[0] == "FAIL"
+                self.assertTrue(refused or answer["needs"]["attack"] or answer["needs"]["founder"],
+                                f"{through}: {answer['line']}; and the scan is clean")
+        blob = subprocess.run(["git", "-C", self.dir, "hash-object", "-w", "--stdin"], input="notes\n", capture_output=True,
+                              text=True, check=True, env=own_env()).stdout.strip()
+        git(self.dir, "-c", "core.ignorecase=false", "update-index", "--add", "--cacheinfo", "100644", blob, "claude.md/notes.md")
+        git(self.dir, "-c", "core.ignorecase=false", "commit", "-qm", "a later change: one new document")
+        clone = self.dir + "-clone"
+        self.addCleanup(shutil.rmtree, clone, True)
+        subprocess.run(["git", "clone", "-q", self.dir, clone], capture_output=True, check=True, env=own_env())
+        folds = os.path.exists(os.path.join(clone, "agents.MD"))  # no tracked name: only a folding file system has it
+        self.assertEqual(os.path.isdir(os.path.join(clone, "CLAUDE.md")), folds)  # what git does; no cure changes it
+
     def test_a_folder_name_does_not_switch_the_key_shape_scan_off(self):
         """Only a path the MAP classes WALL-FOUNDER is left unopened. A folder that merely carries one of his
         folders' names is nobody's wall (not the map's, the code-owner file's or the sparse list's): it is checked
