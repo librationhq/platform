@@ -385,18 +385,12 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
       * **`expiry` IS NULL HERE, AND THE CLAIM THAT USED TO SIT IN THIS
         BULLET WAS FALSE.** It said `0006`'s `expiry_in_flight` CHECK
         means this notice *"CANNOT reach a live state until something
-        sets it — the database enforces the gap"*. It does not: the
-        dispatch move in `send.py` writes
-        `expiry = COALESCE(expiry, now() + interval '7 days')`, so the
-        notice reaches `notice_active` carrying a default NOBODY CHOSE,
-        and the CHECK is satisfied by exactly the value the sentence
-        promised could not exist. That 7-day seed is already the
-        founder's to rule — **fork D6, surfaced and PENDING** — so it is
-        cited here rather than changed here, and `send.py` is left alone.
-        What is true: owner and approval are seated by this function,
-        expiry is not; C1c may set an EXPLICIT expiry before flight, and
-        until it does the confession flies on D6's unratified default
-        like every other notice.
+        sets it — the database enforces the gap"*. The CHECK accepts any
+        non-NULL expiry in the active state. On ordinary dispatch, `run_send`
+        supplies seven days after the send clock if expiry is still NULL.
+        On the confession path, `authorize_confession_send` requires the
+        caller's expiry and writes it to the approved notice in the same
+        transaction that arms dispatch. The send preserves that value.
       * **THE TERMINAL-REFUSAL RETRY DOOR, AND IT IS NOW A REAL DOOR.**
         Every refusal below rolls the WHOLE act back, notice included, so
         there is nothing to retry in place: the path forward is to mint a
