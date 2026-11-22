@@ -1437,6 +1437,9 @@ def _seal(conn, *, tenant_id: str, sign) -> dict:
 
 
 # ── organ 10: the terminal (D-7) ─────────────────────────────────────────
+_TERMINAL_LOCK_ERRORS = (psycopg.errors.DeadlockDetected, psycopg.errors.LockNotAvailable)
+
+
 class _Unsealable(Exception):
     """No checkpoint the seal may name: the card holds at `seal`, and the
     reason is this sentence, said in words (door 4481 A5)."""
@@ -1723,6 +1726,10 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                               "resolve_pending_proof", None,
                               expect_base="active",
                               expect_resolve="verified_resolved")
+            except _TERMINAL_LOCK_ERRORS as exc:
+                held.append({"card_id": card_id, "action": "resolve_pending_proof",
+                             "layer": "contention", "detail": f"{type(exc).__name__}: {exc}"})
+                continue
             except ActionRefused:
                 held.append({"card_id": card_id, "layer": "guard",
                              "detail": "resolve_pending_proof"})
@@ -1799,7 +1806,7 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
         except _Unsealable as exc:
             held.append({"card_id": card_id, "layer": "seal",
                          "detail": str(exc)})
-        except (psycopg.errors.DeadlockDetected, psycopg.errors.LockNotAvailable) as exc:
+        except _TERMINAL_LOCK_ERRORS as exc:
             # The terminal move rolled back. Its card stays eligible next beat.
             held.append({"card_id": card_id, "layer": "contention",
                          "detail": f"{type(exc).__name__}: {exc}"})
