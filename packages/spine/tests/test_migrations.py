@@ -1505,7 +1505,8 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # Issue #634: 0142's TWO drops are 0115's own DROP+re-ADD discipline.
     # (a) send_policy_value_is_typed restated whole from its newest statement
     # (0136), every prior arm byte-identical, one arm added:
-    # appeal_answer_escalation, {"minutes": a number > 0}, its first row
+    # appeal_answer_escalation, {"minutes": a whole number from 1 to 1440}
+    # and no other field (round one of the attack), its first row
     # PROVISIONAL (PS-119). (b) the page lane's subject vocabulary restated
     # whole from its newest statement (0127) with one word appended,
     # appeal_unanswered: a page for an unanswered appeal names the appeal,

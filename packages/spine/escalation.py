@@ -59,7 +59,7 @@ here.
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
@@ -518,7 +518,15 @@ def read_stale_tasks(conn, *, tenant_id: str) -> list[dict]:
     answer` is the only close. Each carries the appeal's id, its age since it
     escalated and `held_by`: the seat it was routed to while that seat is an
     active seat, otherwise nobody. Never who asked, never her words. The
-    task rows keep their shape.)"""
+    task rows keep their shape.)
+
+    (Round one of the attack, D4: one appeal row never fails this read
+    whole. Its instant and age are computed in SQL, and only for an
+    instant inside the range the schema admits (`APPEAL_INSTANTS`); a row
+    outside it, which only a breach of the schema can write, is still
+    listed, with `opened_at` and `age_minutes` null, first. Before, one
+    escalation dated before year one answered 500 and hid every open
+    clock, the card's own among them.)"""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
@@ -532,8 +540,12 @@ def read_stale_tasks(conn, *, tenant_id: str) -> list[dict]:
                      "age_minutes": int(m)})
                 for t, c, k, o, m in cur.fetchall()]
         cur.execute(
-            "SELECT a.appeal_id, a.card_id, k.escalated_at, "
-            "  round(extract(epoch FROM now() - k.escalated_at) / 60), "
+            "SELECT a.appeal_id, a.card_id, "
+            "  CASE WHEN k.escalated_at >= %s AND k.escalated_at < %s "
+            "    THEN k.escalated_at END, "
+            "  CASE WHEN k.escalated_at >= %s AND k.escalated_at < %s "
+            "    THEN round(extract(epoch FROM now() - k.escalated_at) "
+            "               / 60)::bigint END, "
             "  o.handle "
             "FROM spine.appeal_clocks k JOIN spine.appeals a "
             "  ON a.tenant_id = k.tenant_id AND a.appeal_id = k.appeal_id "
@@ -541,13 +553,17 @@ def read_stale_tasks(conn, *, tenant_id: str) -> list[dict]:
             "  AND o.handle = a.routed_to AND o.active "
             "WHERE k.tenant_id = %s AND k.escalated_at IS NOT NULL "
             "  AND a.state <> 'answered' "
-            "ORDER BY k.escalated_at, a.appeal_id", (tenant_id,))
+            "ORDER BY k.escalated_at, a.appeal_id",
+            (*APPEAL_INSTANTS, *APPEAL_INSTANTS, tenant_id))
         rows += [(o, {"task_id": None, "card_id": str(c) if c else None,
-                      "kind": APPEAL_KIND, "opened_at": o.isoformat(),
-                      "age_minutes": int(m), "appeal_id": str(a),
-                      "held_by": h})
+                      "kind": APPEAL_KIND,
+                      "opened_at": o.isoformat() if o is not None else None,
+                      "age_minutes": int(m) if m is not None else None,
+                      "appeal_id": str(a), "held_by": h})
                  for a, c, o, m, h in cur.fetchall()]
-    return [row for _, row in sorted(rows, key=lambda r: r[0])]
+    # an instant no reader could hold sorts first: the oldest is unknown
+    return [row for _, row in sorted(
+        rows, key=lambda r: (r[0] is not None, r[0] or 0))]
 
 
 # ── THE APPEAL'S OWN CLOCK (issue #634) ────────────────────────────────────
@@ -572,30 +588,59 @@ def read_stale_tasks(conn, *, tenant_id: str) -> list[dict]:
 APPEAL_CLOCK_KEY = "appeal_answer_escalation"
 #: The escalation's kind: in the seal, the listing and the page's subject.
 APPEAL_KIND = "appeal_unanswered"
+#: The range every instant of an appeal's clock lies in (0142's
+#: `appeal_clock_instants_in_range`, the 0048 to 0054 form): no contest
+#: predates the product, and every reader holds every instant inside it.
+APPEAL_INSTANTS = (datetime(2000, 1, 1, tzinfo=timezone.utc),
+                   datetime(2100, 1, 1, tzinfo=timezone.utc))
+#: The clock's bounds, in whole minutes (0142's CHECK arm and
+#: `appeal_clock_minutes_in_bounds`): no setting keeps an unanswered appeal
+#: silent for more than a day.
+APPEAL_CLOCK_BOUNDS = (1, 1440)
+#: How many of the appeals a beat could not escalate its sentence names;
+#: the report names them all.
+_NAMED_IN_SENTENCE = 10
 
 
 class AppealClockPartial(Exception):
-    """Some appeals escalated and some could not: `report` is what moved
-    and the counts of what failed, by exception type (never its text, which
-    can carry a row). The worker records both (`worker._Partial`)."""
+    """Some appeals escalated and some could not: `report` is what moved,
+    the counts of what failed by exception type (never its text, which can
+    carry a row) and, under `failed_appeals`, the ids of the appeals that
+    could not be escalated (an appeal id is a reference, never her data),
+    so a seat can find each one. The worker records both
+    (`worker._Partial`)."""
 
     def __init__(self, report: dict, sentence: str):
         super().__init__(sentence)
         self.report = report
 
 
-def _clock_row(cur, key: str) -> tuple:
-    """`_clock_minutes`' read and refusal, with the row's version: the seal
-    records which version ran out."""
+def _appeal_clock_row(cur) -> tuple:
+    """The clock's policy row, read as SQL `numeric` (a `Decimal`, never a
+    float), and its version: the seal records which version ran out.
+    Refuses LOUDLY, before anything is written, when the row is missing
+    (`_clock_minutes`' law) or holds what the schema refuses (only a breach
+    of the schema writes one): this sweep never guesses a number. Returns
+    the minutes as an `int`, exact, because they are whole."""
     cur.execute(
-        "SELECT value, version FROM spine.send_policy WHERE policy_key = %s "
-        "ORDER BY version DESC LIMIT 1", (key,))
+        "SELECT (value->>'minutes')::numeric, version FROM spine.send_policy "
+        "WHERE policy_key = %s ORDER BY version DESC LIMIT 1",
+        (APPEAL_CLOCK_KEY,))
     row = cur.fetchone()
     if row is None:
         raise LookupError(
-            f"send_policy carries no {key!r} row — the floor-4 clock is "
-            "unconfigured and this sweep refuses to guess a number")
-    return row[0], row[1]
+            f"send_policy carries no {APPEAL_CLOCK_KEY!r} row — the floor-4 "
+            "clock is unconfigured and this sweep refuses to guess a number")
+    minutes, version = row
+    low, high = APPEAL_CLOCK_BOUNDS
+    if (minutes is None or not minutes.is_finite()
+            or minutes != minutes.to_integral_value()
+            or not low <= minutes <= high):
+        raise ValueError(
+            f"send_policy's {APPEAL_CLOCK_KEY!r} row is not a whole number "
+            f"of minutes from {low} to {high} — the schema refuses it, and "
+            "this sweep refuses to guess a number")
+    return int(minutes), version
 
 
 def start_appeal_clock(cur, *, tenant_id: str, appeal_id: str,
@@ -604,7 +649,13 @@ def start_appeal_clock(cur, *, tenant_id: str, appeal_id: str,
     stamped `provenance.time` (`api/app.py::_server_provenance`; a queued
     contest keeps it through the drain), never later than now. Called by
     `appeal.open_appeal` inside its own transaction, after the appeal's
-    insert. An unreadable or naive time stands in as now."""
+    insert. An unreadable or naive time stands in as now.
+
+    (Round one of the attack, D1 and D2: never later than now, so the
+    guard's refusal of a future start never refuses her contest; and never
+    before the floor, `APPEAL_INSTANTS[0]`, which the schema refuses and
+    which would roll back her contest's whole transaction. A door time
+    before it is clamped to it: her appeal is due sooner, never silent.)"""
     received = None
     try:
         moment = datetime.fromisoformat((provenance or {}).get("time"))
@@ -613,8 +664,9 @@ def start_appeal_clock(cur, *, tenant_id: str, appeal_id: str,
         received = None
     cur.execute(
         "INSERT INTO spine.appeal_clocks (tenant_id, appeal_id, started_at) "
-        "VALUES (%s, %s, LEAST(now(), %s::timestamptz))",
-        (tenant_id, appeal_id, received))
+        "VALUES (%s, %s, GREATEST(LEAST(now(), %s::timestamptz), "
+        "%s::timestamptz))",
+        (tenant_id, appeal_id, received, APPEAL_INSTANTS[0]))
 
 
 def sweep_appeal_clocks(conn, *, tenant_id: str, now=None) -> dict:
@@ -623,9 +675,10 @@ def sweep_appeal_clocks(conn, *, tenant_id: str, now=None) -> dict:
     gets one: in one transaction per appeal, the clock row's escalation and
     the seal `report.stale_escalated{kind: appeal_unanswered}` on its card.
     Returns `{"escalated": n}` (and `cardless` when an appeal had no card to
-    seal on). Raises `LookupError` before anything is written when the
-    policy row is missing, and `AppealClockPartial` after the others when
-    any appeal could not be escalated.
+    seal on). Raises `LookupError` (missing) or `ValueError` (a value the
+    schema refuses) before anything is written when the policy row cannot
+    be read, and `AppealClockPartial` after the others when any appeal
+    could not be escalated, naming each such appeal.
 
     It reads `spine.appeals` itself and LEFT JOINs the clock, so an appeal
     with no clock row (one opened before 0142) is clocked from its own
@@ -633,24 +686,34 @@ def sweep_appeal_clocks(conn, *, tenant_id: str, now=None) -> dict:
     DATABASE's clock (`sweep_stale`'s law; `now` is unused). It never reads
     the card's base, overlay or anchor, and never writes `stale_pending` or
     an escalation task: an open case, a closed one, the un-anchored
-    appeal's own card and a second appeal on one card are clocked alike."""
+    appeal's own card and a second appeal on one card are clocked alike.
+
+    (Round one of the attack, D3 and D4: due-ness is computed in SQL from
+    the policy row's own number, a whole number of minutes, and the clock
+    recorded on the escalation and in its seal is that same number, never
+    passed through a float. The fetch of due appeals loads only their ids:
+    no instant is loaded into Python, so no row's instant can fail it, and
+    each appeal then stands alone in its own transaction. A new clock row
+    starts at its appeal's `created_at`, or at the floor if that is earlier
+    (0004's column has none): before, one appeal the application's role
+    dated before year one failed the fetch and silenced the campus.)"""
     del now  # the database's clock is the clock
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
-        value, version = _clock_row(cur, APPEAL_CLOCK_KEY)
-        minutes = value["minutes"]
+        minutes, version = _appeal_clock_row(cur)
         cur.execute(
-            "SELECT a.appeal_id, a.card_id, LEAST(k.started_at, a.created_at) "
+            "SELECT a.appeal_id, a.card_id "
             "FROM spine.appeals a LEFT JOIN spine.appeal_clocks k "
             "  ON k.tenant_id = a.tenant_id AND k.appeal_id = a.appeal_id "
             "WHERE a.tenant_id = %s AND a.state <> 'answered' "
             "  AND k.escalated_at IS NULL "
-            "  AND now() - LEAST(k.started_at, a.created_at) "
-            "      >= make_interval(secs => %s::numeric * 60) "
-            "ORDER BY 3, a.appeal_id", (tenant_id, minutes))
+            "  AND LEAST(k.started_at, a.created_at) "
+            "      <= now() - make_interval(mins => %s::integer) "
+            "ORDER BY LEAST(k.started_at, a.created_at), a.appeal_id",
+            (tenant_id, minutes))
         due = cur.fetchall()
-    opened, cardless, failed = 0, 0, {}
-    for appeal_id, card_id, since in due:
+    opened, cardless, failed, failed_appeals = 0, 0, {}, []
+    for appeal_id, card_id in due:
         try:
             with conn.transaction(), conn.cursor() as cur:
                 # her answer takes this row FOR UPDATE: under this share
@@ -665,14 +728,19 @@ def sweep_appeal_clocks(conn, *, tenant_id: str, now=None) -> dict:
                 cur.execute(
                     "INSERT INTO spine.appeal_clocks (tenant_id, appeal_id, "
                     "started_at, escalated_at, clock_minutes, clock_version) "
-                    "VALUES (%s, %s, %s, now(), %s, %s) "
+                    "SELECT a.tenant_id, a.appeal_id, "
+                    "  GREATEST(a.created_at, %s::timestamptz), now(), "
+                    "  %s::numeric, %s "
+                    "FROM spine.appeals a "
+                    "WHERE a.tenant_id = %s AND a.appeal_id = %s "
                     "ON CONFLICT (tenant_id, appeal_id) DO UPDATE SET "
                     "  escalated_at = now(), "
                     "  clock_minutes = EXCLUDED.clock_minutes, "
                     "  clock_version = EXCLUDED.clock_version "
                     "WHERE spine.appeal_clocks.escalated_at IS NULL "
-                    "RETURNING escalated_at",
-                    (tenant_id, appeal_id, since, minutes, version))
+                    "RETURNING 1",
+                    (APPEAL_INSTANTS[0], minutes, version, tenant_id,
+                     appeal_id))
                 if cur.fetchone() is None:
                     continue   # another beat escalated it first
                 if card_id is None:
@@ -697,12 +765,17 @@ def sweep_appeal_clocks(conn, *, tenant_id: str, now=None) -> dict:
         except Exception as exc:  # noqa: BLE001 — one appeal never silences the rest
             name = type(exc).__name__
             failed[name] = failed.get(name, 0) + 1
+            failed_appeals.append(str(appeal_id))
     out = {"escalated": opened}
     if cardless:
         out["cardless"] = cardless
     if failed:
+        named = ", ".join(failed_appeals[:_NAMED_IN_SENTENCE])
+        more = len(failed_appeals) - _NAMED_IN_SENTENCE
         raise AppealClockPartial(
-            {**out, "failed": failed},
+            {**out, "failed": failed, "failed_appeals": failed_appeals},
             f"{sum(failed.values())} unanswered appeal(s) past their clock "
-            "could not be escalated this beat")
+            f"could not be escalated this beat: {named}"
+            + (f" and {more} more (every id is in the report)"
+               if more > 0 else ""))
     return out

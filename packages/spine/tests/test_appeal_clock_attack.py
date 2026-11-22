@@ -206,7 +206,6 @@ class ClockTooSmallToHold(_Attack):
 
 
 class StartInTheFuture(_Attack):
-    @unittest.expectedFailure
     def test_OPEN_a_clock_row_inserted_with_a_start_in_the_FUTURE_never_blocks_an_old_appeal_s_escalation(self):  # noqa: E501
         """OPEN. An appeal opened before 0141 has no clock row until the
         sweep escalates it (the sweep clocks it from its own `created_at`).
@@ -220,9 +219,6 @@ class StartInTheFuture(_Attack):
         appeal opened before 0141 and not yet escalated has no clock row
         (a database that held unanswered appeals when 0141 landed, for at
         most one clock after it); no campus is deployed.
-        EXPECTED_FAILURE: no owning issue yet; the guard refuses an inserted clock row whose start is after the database's clock, or the sweep's escalation moves the start to LEAST(started_at, created_at), so no clock row can block an overdue appeal's escalation
-        EXPECTED_FAILURE_PATH: db/migrations/0141_an_unanswered_appeal_is_never_silent.sql
-        EXPECTED_FAILURE_PATH: packages/spine/escalation.py
         """
         app = self._app_login()
         # the shape a database holds at landing: an appeal opened before

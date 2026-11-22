@@ -25,15 +25,19 @@
 --       orphaned, and every reader starts from spine.appeals.
 --   (2) the guard, ENABLE ALWAYS (so replica mode does not turn it off): a
 --       clock row is never deleted or truncated, never re-keyed, its start
---       only moves earlier, an escalation once written is never withdrawn or
+--       is never inserted after the database's clock and only moves
+--       earlier, an escalation once written is never withdrawn or
 --       rewritten, a first escalation is dated neither after the database's
 --       clock nor before her start, and a clock names an appeal of its own
---       campus.
+--       campus. Every instant lies in [2000-01-01, 2100-01-01) and the
+--       recorded clock is a whole number of minutes from 1 to 1440: the
+--       table admits only what every reader holds (round one of the
+--       attack; the cure's ADMITTED-VALUES list names each column).
 --   (3) the clock's value: send_policy_value_is_typed restated whole from its
 --       newest statement (0136), every arm byte-identical, one arm added, its
---       value bounded to (0, 1440] minutes so that no setting keeps an
---       unanswered appeal silent for more than a day; and its first row,
---       PROVISIONAL (exchange/PROVISIONAL_SETTINGS.md, PS-119).
+--       value a whole number of minutes from 1 to 1440, so that no setting
+--       keeps an unanswered appeal silent for more than a day; and its first
+--       row, PROVISIONAL (exchange/PROVISIONAL_SETTINGS.md, PS-119).
 --   (4) the page lane's subject list restated whole from its newest
 --       statement (0127), one subject appended: a page for an unanswered
 --       appeal names the appeal (subject_id = appeal_id).
@@ -57,11 +61,26 @@ CREATE TABLE spine.appeal_clocks (
     CONSTRAINT appeal_clock_escalation_is_whole CHECK (
         (escalated_at IS NULL) = (clock_minutes IS NULL)
         AND (escalated_at IS NULL) = (clock_version IS NULL)),
-    CONSTRAINT appeal_clock_minutes_positive CHECK (
-        clock_minutes IS NULL OR clock_minutes > 0),
-    CONSTRAINT appeal_clock_instants_finite CHECK (
-        isfinite(started_at)
-        AND (escalated_at IS NULL OR isfinite(escalated_at)))
+    -- (round one of the attack, D3) the clock that ran is the policy's own
+    -- number, so it admits exactly what the policy admits: a WHOLE number
+    -- of minutes from 1 to 1440. NaN (which numeric orders above every
+    -- number, so `> 0` admitted it), ±Infinity, 1e-400, a fraction and
+    -- 1441 are refused here as there.
+    CONSTRAINT appeal_clock_minutes_in_bounds CHECK (
+        clock_minutes IS NULL
+        OR (clock_minutes BETWEEN 1 AND 1440
+            AND scale(clock_minutes) = 0)),
+    -- (round one of the attack, D1) every instant inside the range every
+    -- reader holds, in the form 0048 to 0054 give their instants: no
+    -- contest predates the product, and a start moved earlier but above
+    -- this floor only makes her appeal due sooner (never silent). Before,
+    -- `isfinite` admitted a start before year one, which the sweep's fetch
+    -- could not load: one row silenced every appeal on the campus.
+    CONSTRAINT appeal_clock_instants_in_range CHECK (
+        started_at >= '2000-01-01Z' AND started_at < '2100-01-01Z'
+        AND (escalated_at IS NULL
+             OR (escalated_at >= '2000-01-01Z'
+                 AND escalated_at < '2100-01-01Z')))
 );
 
 ALTER TABLE spine.appeal_clocks ENABLE ROW LEVEL SECURITY;
@@ -91,6 +110,19 @@ BEGIN
             RAISE EXCEPTION USING ERRCODE = 'foreign_key_violation',
                 MESSAGE = 'an appeal''s clock names an appeal of its own '
                           'campus';
+        END IF;
+        -- (round one of the attack, D2) a clock never starts in the
+        -- future, beyond the escalation's one second of skew: a start
+        -- ahead of the database's clock kept an overdue appeal's
+        -- escalation refused as "before her clock started", on every
+        -- beat. The door writes the earlier of its own time and the
+        -- database's clock (`escalation.start_appeal_clock`), so it is
+        -- never refused here.
+        IF NEW.started_at > clock_timestamp() + interval '1 second' THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                MESSAGE = 'an appeal''s clock does not start after the '
+                          'database''s clock: started in the future, it '
+                          'would keep her waiting longer than her clock';
         END IF;
         first_escalation := NEW.escalated_at IS NOT NULL;
     ELSE
@@ -244,12 +276,17 @@ ALTER TABLE spine.send_policy ADD CONSTRAINT send_policy_value_is_typed CHECK (
     -- unanswered appeal silent for more than a day. A longer clock is a new
     -- migration, a visible act, never a row edit (decided 2026-11-22 under
     -- the founder's standing delegation: it widens a protection).
+    -- (Round one of the attack, D3: and BELOW by one whole minute, in whole
+    -- minutes only, its one field alone. 1e-400 was admitted and read as
+    -- 0.0; a fraction passes through a float in every seal's fold, so the
+    -- seal would not record the number that ran.)
     OR (policy_key = 'appeal_answer_escalation'
         AND jsonb_typeof(value) = 'object'
         AND value ? 'minutes'
+        AND value - 'minutes' = '{}'::jsonb
         AND jsonb_typeof(value->'minutes') = 'number'
-        AND (value->>'minutes')::numeric > 0
-        AND (value->>'minutes')::numeric <= 1440)
+        AND (value->>'minutes')::numeric BETWEEN 1 AND 1440
+        AND scale((value->>'minutes')::numeric) = 0)
 );
 
 INSERT INTO spine.send_policy (policy_key, value, version, ratified_by,
