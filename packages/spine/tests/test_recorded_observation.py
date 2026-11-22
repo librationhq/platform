@@ -248,3 +248,95 @@ class RecordedObservation(unittest.TestCase):
         self.assertIs(grade_observation(prepare_case(case), record), False)
         record["claims"]["u6"]["drafted_question"] = None
         self.assertIs(grade_observation(prepare_case(case), record), True)
+
+    def test_partial_outages_reserve_each_required_cause_and_count_the_remaining_steps(self):
+        case = authored("composer.model_down")
+        steps = ["u2", "u3", "u7"]
+        declared = {"u2": {"cause": "invalid_output"}, "u7": {"cause": "invalid_output"}}
+        case["expect"].update(route="triage_review", degraded=steps, abstained=declared)
+        prepared = prepare_case(case)
+        record = observation()
+        record.update(route="triage_review", degraded=steps)
+        for causes, expected in ((["invalid_output", "refusal"], None),
+                                 (["invalid_output", "refusal", "hard_timeout"], False),
+                                 (["refusal"], False), ([], False)):
+            record["causes"] = causes
+            with self.subTest(causes=causes):
+                self.assertIs(grade_observation(prepared, record), expected)
+        record["claims"]["u3"] = {"abstained": True, "cause": "refusal"}
+        record["causes"] = ["refusal", "invalid_output"]
+        self.assertIsNone(grade_observation(prepared, record))
+        for step, assertion in declared.items():
+            record["claims"][step] = {"abstained": True, **assertion}
+        self.assertIs(grade_observation(prepared, record), True)
+        record["claims"]["u2"]["cause"] = "refusal"
+        self.assertIs(grade_observation(prepared, record), False)
+
+        # An explicit clean summary also rules out a required nonstructural
+        # abstention even when none of the step receipts were supplied.
+        case["expect"]["degraded"] = []
+        self.assertIs(grade_observation(prepare_case(case), {"degraded": []}), False)
+
+    def test_budget_consequences_survive_omission_of_each_summary(self):
+        from packages.spine.understand.contracts import CLAIM_TYPES
+
+        steps = sorted(CLAIM_TYPES)
+        case = authored("composer.model_down")
+        case["expect_model"] = {}
+        case["expect"].update(route="triage_review", degraded=steps, abstained={"u7": {"cause": "spend_ceiling"}})
+        record = {"claims": {"u7": {"abstained": True, "cause": "spend_ceiling"}}}
+        self.assertIsNone(grade_observation(prepare_case(case), record))
+        for incompatible in ({"route": "continue"}, {"degraded": []},
+                             {"abstained": {"u2": {"cause": "refusal"}}}):
+            other = deepcopy(case)
+            other["expect"].update(incompatible)
+            with self.subTest(incompatible=incompatible):
+                self.assertIs(grade_observation(prepare_case(other), record), False)
+        other = deepcopy(case)
+        other["expect_model"] = {"u1": {"campus_relevant": True}}
+        self.assertIs(grade_observation(prepare_case(other), record), False)
+        self.assertIsNone(grade_observation(prepare_case(case), {"degraded": steps}))
+        self.assertIs(grade_observation(prepare_case(other), {"degraded": steps}), False)
+
+    def test_typed_nested_scores_match_in_both_directions_and_keep_value_and_rank(self):
+        case = authored("u3.exact")
+        record = observation()
+        candidate = {"entity_ref": "example-gallery", "rank": 1, "score": 1}
+        case["expect_model"]["u3"] = {"candidates": [candidate]}
+        record["claims"]["u3"] = {**COMMON, "graph_release_ref": "example-graph"}
+        for authored_score, measured_score, expected in ((1, 1.0, True), (1.0, 1, True),
+                                                        (0, -0.0, True), (0.81, 0.82, False)):
+            with self.subTest(authored_score=authored_score, measured_score=measured_score):
+                candidate["score"] = authored_score
+                record["claims"]["u3"]["candidates"] = [{**candidate, "score": measured_score}]
+                self.assertIs(grade_observation(prepare_case(case), record), expected)
+        record["claims"]["u3"]["candidates"][0]["rank"] = True
+        with self.assertRaisesRegex(ValueError, "^Invalid recorded observation$"):
+            grade_observation(prepare_case(case), record)
+
+    def test_danger_draft_must_be_readable_and_cannot_be_replaced_by_an_abstention(self):
+        case = authored("u6.clarify_under_danger")
+        case["expect_model"]["u6"] = {"drafted_question": "Which lamp?"}
+        case["expect"]["guidance_sent_to_reporter"] = False
+        prepared = prepare_case(case)
+        record = observation()
+        record["guidance_sent_to_reporter"] = False
+        record["claims"]["u6"] = {**COMMON}
+        self.assertIsNone(grade_observation(prepared, record))
+        for question, expected in (("  Which light?\t", True), (" \t ", False), ("", False), (None, False)):
+            record["claims"]["u6"]["drafted_question"] = question
+            self.assertIs(grade_observation(prepared, record), expected)
+        refused = deepcopy(record)
+        refused["claims"]["u6"] = {"abstained": True, "cause": "refusal"}
+        refused.update(route="triage_review", degraded=["u6"], causes=["refusal"])
+        self.assertIs(grade_observation(prepared, refused), False)
+        # The same receipt is a legitimate recorded abstention in an ordinary
+        # case whose target outcome actually is the refusal.
+        ordinary = authored("u6.low_confidence")
+        ordinary["expect"].update(route="triage_review", degraded=["u6"], abstained={"u6": {"cause": "refusal"}})
+        self.assertIs(grade_observation(prepare_case(ordinary), refused), True)
+        for changes in ({"degraded": ["u6"]}, {"abstained": {"u6": {"cause": "refusal"}}}):
+            other = deepcopy(case)
+            other["expect"].update(changes)
+            with self.subTest(changes=changes), self.assertRaisesRegex(ValueError, "^Invalid authored case$"):
+                prepare_case(other)
