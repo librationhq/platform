@@ -221,6 +221,14 @@ class _Fixture(unittest.TestCase):
         self._own(revoke)
         self.addCleanup(self._own, grant)
 
+    def _hold_against_writers(self, stack, table):
+        """The owner, in one open transaction of its own, holds `table`
+        against writers (readers pass) until `stack` closes."""
+        holder = psycopg.connect(db_util.DSN)
+        stack.callback(holder.close)
+        stack.callback(holder.rollback)
+        holder.execute(f"LOCK TABLE {table} IN EXCLUSIVE MODE")
+
 
 class OverflowMarkAndScrubTest(_Fixture):
     # ── the witnesses ───────────────────────────────────────────────────
@@ -965,10 +973,7 @@ class OverflowMarkAndScrubTest(_Fixture):
                 "SPINE_DATABASE_URL": make_conninfo(
                     self.app_dsn,
                     options="-c role=spine_app -c lock_timeout=300ms")}))
-            holder = psycopg.connect(db_util.DSN)  # one open transaction
-            stack.callback(holder.close)
-            stack.callback(holder.rollback)
-            holder.execute("LOCK TABLE spine.reports IN EXCLUSIVE MODE")
+            self._hold_against_writers(stack, "spine.reports")
 
         def a_programming_error(stack):
             stack.enter_context(mock.patch.object(
