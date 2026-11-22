@@ -1297,15 +1297,19 @@ class AppealClock(_Walks):
         lane.join(60)
         self.assertFalse(lane.is_alive(), "the page lane never finished")
         self.assertIsInstance(results["pages"], dict, results)
-        self.assertEqual(self._pages(second), [],
-                         "a page was written for an appeal already answered")
+        wire = FakeWire()
+        self.assertEqual(self._beat(wire)["errors"], {})
+        hers = self._pages(second)
+        self.assertEqual(
+            (hers, [s[0] for s in wire.sent for p in hers
+                    if f"(ref {p})" in s[1]]), ([], []),
+            "a page was written, and delivered to the fictional pager, for "
+            "an appeal already answered")
         self.assertEqual(self._q(
             "SELECT 1 FROM spine.event_staging WHERE literal = 'page.sent' "
             "AND payload->>'subject_id' = %s", second), [])
-        [page] = self._pages(first)
         self.assertEqual(results["pages"]["pages_sent"], 1, results)
-        wire = FakeWire()
-        self.assertEqual(self._beat(wire)["errors"], {})
+        [page] = self._pages(first)
         self.assertEqual([s[0] for s in wire.sent if f"(ref {page})" in s[1]],
                          [EP_ONCALL])
         self.assertEqual(self._mine(second), [])
@@ -1366,10 +1370,10 @@ class AppealClock(_Walks):
                   "'minutes', %s::numeric) WHERE policy_key = "
                   "'appeal_answer_escalation'")
         for minutes in ("1441", "1440.01", "100000000", "0", "-5"):
-            with self.subTest(minutes=minutes), self.assertRaises(
-                    psycopg.errors.CheckViolation) as refused:
-                app.execute(update, (minutes,))
-            self.assertIn("send_policy_value_is_typed", str(refused.exception))
+            with self.subTest(minutes=minutes):
+                with self.assertRaises(psycopg.errors.CheckViolation) as no:
+                    app.execute(update, (minutes,))
+                self.assertIn("send_policy_value_is_typed", str(no.exception))
         _, version = self._policy()
         with self.assertRaises(psycopg.errors.CheckViolation):
             app.execute(
@@ -1394,11 +1398,11 @@ class AppealClock(_Walks):
                 ("clock_timestamp() + interval '5 seconds'",
                  "after the database's clock"),
                 ("started_at - interval '1 minute'", "before her clock")):
-            with self.subTest(at=at), self.assertRaises(
-                    psycopg.errors.CheckViolation) as refused:
-                app.execute("UPDATE spine.appeal_clocks SET escalated_at = "
-                            + at + whole, (appeal_id,))
-            self.assertIn(guard, str(refused.exception))
+            with self.subTest(at=at):
+                with self.assertRaises(psycopg.errors.CheckViolation) as no:
+                    app.execute("UPDATE spine.appeal_clocks SET escalated_at"
+                                " = " + at + whole, (appeal_id,))
+                self.assertIn(guard, str(no.exception))
         # an appeal with no clock row yet (the shape before 0141): its first
         # row cannot arrive already escalated from the future either
         [(card,)] = self._q("INSERT INTO spine.cards (tenant_id) VALUES (%s) "
