@@ -470,8 +470,10 @@ ROW_WAIT_MS = 250
 #: it reaches every lock the decision takes, the implicit ones (the key
 #: share an insert's foreign key takes, the compare-and-swap's row, the
 #: content key's upsert) as well as the explicit; `NOWAIT` reaches only a
-#: `SELECT ... FOR` lock, and was measured no quicker (round two's
-#: REPLAY and PR text).
+#: `SELECT ... FOR` lock, and was measured no quicker (#690 round two's
+#: pull request: the report that carries the drain over three queued
+#: alarms on held rows, 0.032-0.058 s either way, against 0.78-1.15 s at
+#: the door's bound).
 QUEUED_ROW_WAIT_MS = 1
 
 
