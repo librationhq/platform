@@ -152,6 +152,12 @@ WORLD = (psycopg.OperationalError, psycopg.InternalError,
 # opportunistic drain, logs one line, and her submission goes on to its
 # own disposition. A missing right is about the role, so it must not cost
 # her report either.
+# The class is SQLSTATE 42501, and PostgreSQL raises it for two causes: a
+# grant the role lacks, and a row-security policy that refuses a write
+# ("new row violates row-level security policy"; #510 round three ran
+# one). Both are about the role's access, never the row or her report,
+# so both are held here; the arrival's log line names the SQLSTATE and
+# does not claim which.
 MISSING_RIGHT = (psycopg.errors.InsufficientPrivilege,)
 NOT_THE_ROW = WORLD + MISSING_RIGHT
 
@@ -947,12 +953,17 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
                 _drain_locked(conn, tenant_id=tenant_id,
                               source_channel=source_channel,
                               limit=min(_DRAIN_BATCH, headroom))
+            # The line says only what the class tells (#510 round three,
+            # measured): SQLSTATE 42501 is a grant the role lacks AND a
+            # row-security policy refusing a write, so it names the code
+            # and never calls it a missing right.
             except MISSING_RIGHT as exc:
                 _log.warning(
-                    "intake: the opportunistic drain on %s was refused a "
-                    "right the role lacks (%s); this arrival goes on and "
-                    "the queue waits for the standing worker",
-                    source_channel, type(exc).__name__)
+                    "intake: the opportunistic drain on %s was refused by "
+                    "an access rule (%s, SQLSTATE %s insufficient_privilege"
+                    "); this arrival goes on and the queue waits for the "
+                    "standing worker",
+                    source_channel, type(exc).__name__, exc.sqlstate)
 
         landed, queued = window_counts(conn, tenant_id=tenant_id,
                                         source_channel=source_channel)

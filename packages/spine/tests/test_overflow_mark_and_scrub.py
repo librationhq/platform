@@ -26,6 +26,7 @@ reader to prove what the done row still holds.
 
 Fictional campus and identities only (`example.edu`).
 """
+import contextlib
 import json
 import logging
 import os
@@ -917,6 +918,162 @@ class OverflowMarkAndScrubTest(_Fixture):
                                           tenant_id=T)
                 finally:
                     self.doCleanups()
+
+    def test_any_other_failure_of_the_drain_beside_an_arrival_is_raised(
+            self):
+        """D5's other half (#510 round three, the checker's G1). The door
+        catches `MISSING_RIGHT` and ONLY that class around the drain beside
+        an arrival. Every other failure of that drain still fails her
+        request, as it did before the cure: it is raised through the door
+        (this test's client lets the server's exception through, so its
+        class is seen), nothing of hers is stored half-way (the door's one
+        transaction rolls back), the waiting rows stay waiting with their
+        words, nothing is dead-lettered, and the access line is not
+        written for it.
+
+        Each failure arrives AFTER the drain's own savepoint has rolled
+        back, so her transaction is still usable and only the catch
+        decides: a catch widened past `MISSING_RIGHT` would let her go on
+        (here to `queued`, which writes only to the queue) and answer 200.
+
+        - THE WORLD (`LockNotAvailable`, an `OperationalError`): the owner
+          holds `spine.reports` against writers and the door's login waits
+          at most `lock_timeout`, so the drain's landing gives up. (A
+          killed connection is not used: her next statement fails on the
+          dead socket whatever the catch, so it could not tell.)
+        - A PROGRAMMING ERROR that is not a right (`UndefinedColumn`): the
+          claim names a column the table does not have.
+        - THE DRAIN'S OWN `RuntimeError` ("finished by another transaction
+          while this one held its claim"). By construction it never
+          leaves `_drain_locked`: it is raised inside the row's savepoint
+          and taken by the dead-letter arm, which files nothing when the
+          other transaction finished the row
+          (`test_a_row_one_worker_failed_and_another_landed_is_not_dead_
+          lettered`). So it is raised at the drain's boundary, as any
+          internal error escaping the drain would arrive."""
+        from fastapi.testclient import TestClient
+        from packages.spine.api.app import app
+        claim_without_its_column = damper._CLAIM_SQL.replace(
+            "priority), enqueued_at LIMIT", "priority), enqueued_gone LIMIT")
+        self.assertNotEqual(claim_without_its_column, damper._CLAIM_SQL,
+                            "fixture: the claim's text moved")
+
+        def the_world(stack):
+            stack.enter_context(mock.patch.dict(os.environ, {
+                "SPINE_DATABASE_URL": make_conninfo(
+                    self.app_dsn,
+                    options="-c role=spine_app -c lock_timeout=300ms")}))
+            holder = psycopg.connect(db_util.DSN)  # one open transaction
+            stack.callback(holder.close)
+            stack.callback(holder.rollback)
+            holder.execute("LOCK TABLE spine.reports IN EXCLUSIVE MODE")
+
+        def a_programming_error(stack):
+            stack.enter_context(mock.patch.object(
+                damper, "_CLAIM_SQL", claim_without_its_column))
+
+        def the_drains_own(stack):
+            stack.enter_context(mock.patch.object(
+                damper, "_drain_locked", side_effect=RuntimeError(
+                    "queue row 0 was finished by another transaction "
+                    "while this one held its claim")))
+
+        for failure, raised in (
+                (the_world, psycopg.errors.LockNotAvailable),
+                (a_programming_error, psycopg.errors.UndefinedColumn),
+                (the_drains_own, RuntimeError)):
+            with self.subTest(raised.__name__):
+                try:
+                    self.setUp()
+                    tag = uuid.uuid4().hex[:10]
+                    self._fill_the_window(tag)
+                    waiting = [f"The fictional {tag} room {i} has no heat."
+                               for i in range(CAP)]
+                    for i, w in enumerate(waiting):
+                        self._queue_one(w, f"dee{i}.{tag}@example.edu")
+                    self._roll_the_window()
+                    keys = self._own("SELECT count(*) FROM "
+                                     "intake_meta.content_keys")[0][0]
+                    door = TestClient(app, raise_server_exceptions=True)
+                    self.addCleanup(door.close)
+                    words = (f"The fictional {tag} side gate is unlocked "
+                             "at night.")
+                    logged = self._warnings_from(damper.__name__)
+                    with contextlib.ExitStack() as stack:
+                        failure(stack)
+                        with self.assertRaises(raised):
+                            door.post("/api/reports", json={
+                                "reporter_ref": f"eli.{tag}@example.edu",
+                                "content_text": words})
+                    self.assertEqual(logged, [],
+                                     "a failure that is not a right was "
+                                     "logged and swallowed")
+                    self.assertEqual(self._reports_saying(words), 0)
+                    self.assertEqual(self._own(
+                        "SELECT count(*) FROM spine.intake_overflow WHERE "
+                        "payload->>'content_text' = %s", words)[0][0], 0,
+                        "her report was queued although her request failed")
+                    self.assertEqual(self._own(
+                        "SELECT count(*) FROM intake_meta.content_keys")[0][0],
+                        keys)
+                    self.assertEqual(sorted(self._own(
+                        "SELECT payload->>'content_text' FROM "
+                        "spine.intake_overflow WHERE drained_at IS NULL")),
+                        sorted((w,) for w in waiting))
+                    self.assertEqual(self._own(
+                        "SELECT count(*) FROM spine.intake_overflow WHERE "
+                        "drained_at IS NOT NULL")[0][0], 0)
+                    self.assertEqual(self._dead_letters(), [])
+                finally:
+                    self.doCleanups()
+
+    def test_a_row_security_refusal_beside_an_arrival_is_named_as_it_is(
+            self):
+        """The checker's reasoned note on G1, run. SQLSTATE 42501
+        (`InsufficientPrivilege`) is raised for a missing grant AND for a
+        row-security policy that refuses a write ("new row violates
+        row-level security policy"). Built by construction: a RESTRICTIVE
+        policy, made for this test only, refuses `spine_app` the queue
+        UPDATE that marks a row done. The door's catch takes it, as the
+        same class: like a missing grant it is about the role's access,
+        never her report and never the waiting row, so she goes on, the
+        row keeps its words and nothing is dead-lettered. The one line
+        says what is known, the SQLSTATE and its class, and does not call
+        it a right the role lacks, which it is not."""
+        tag = uuid.uuid4().hex[:10]
+        self._fill_the_window(tag)
+        waiting = f"The fictional {tag} room 0 has no heat."
+        oid = self._queue_one(waiting, f"dee.{tag}@example.edu")
+        self._roll_the_window()
+        self._own("CREATE POLICY overflow_r3_refuses_the_mark ON "
+                  "spine.intake_overflow AS RESTRICTIVE FOR UPDATE TO "
+                  "spine_app USING (true) WITH CHECK (drained_at IS NULL)")
+        self.addCleanup(self._own, "DROP POLICY overflow_r3_refuses_the_mark"
+                                   " ON spine.intake_overflow")
+        with self.assertRaises(psycopg.errors.InsufficientPrivilege) as ctx:
+            damper.drain_overflow(self._fresh_app_conn(), tenant_id=T,
+                                  source_channel="member_web")
+        self.assertIn("row-level security", str(ctx.exception),
+                      "fixture: the refusal is not the policy's")
+        words = f"The fictional {tag} side gate is unlocked at night."
+        contact = f"eli.{tag}@example.edu"
+        logged = self._warnings_from(damper.__name__)
+        got = self._report(words, contact)
+        self.assertEqual(got[0], 200, got)
+        self.assertEqual(got[1]["disposition"], "admitted", got)
+        self.assertEqual(self._reports_saying(words), 1)
+        self.assertEqual(self._reports_saying(waiting), 0)
+        row = self._row(oid)
+        self.assertIsNone(row["drained_at"])
+        self.assertEqual(row["payload"]["content_text"], waiting)
+        self.assertEqual(self._dead_letters(), [])
+        self.assertEqual(len(logged), 1, logged)
+        self.assertIn("InsufficientPrivilege", logged[0])
+        self.assertIn("42501", logged[0])
+        self.assertNotIn("right the role lacks", logged[0],
+                         "a row-security refusal named a missing right")
+        for hers in (tag, contact, waiting, words):
+            self.assertNotIn(hers, logged[0])
 
     def _warnings_from(self, name):
         """Every WARNING-or-worse line the named logger emits for the rest
