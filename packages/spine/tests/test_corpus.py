@@ -2803,6 +2803,38 @@ class TheGradingLaw(unittest.TestCase):
                 self.assertTrue(all("language" in error
                                     for error in report["failures"]))
 
+    def test_two_languages_cannot_qualify_with_an_empty_or_equivalent_tag(self):
+        for third_label in ("", "EN"):
+            with self.subTest(third_label=third_label):
+                rows = self._results(**{"u6.nothing_missing": (90, 90)})
+                for row, tag in zip(rows, ["en", "es", third_label] * 30):
+                    row["language"] = tag
+                report = H.grade(rows)
+                self.assertEqual(report["verdict"], "fail", report["languages"])
+
+    def test_language_counts_keep_script_subtags_and_the_missing_field_default(self):
+        rows = self._results(**{"u6.nothing_missing": (90, 90)})
+        spellings = [None, "EN", "zh-Hans", "ZH-HANS", "zh-Hant", "ZH-HANT"]
+        for row, tag in zip(rows, spellings * 15):
+            if tag is None:
+                del row["language"]
+            else:
+                row["language"] = tag
+
+        report = H.grade(rows)
+        self.assertEqual(report["languages"], {"en": 30, "zh-hans": 30,
+                                               "zh-hant": 30})
+        self.assertEqual(report["verdict"], "pass")
+
+        for row in rows:
+            if "language" not in row:
+                row["language"] = "  "
+        report = H.grade(rows)
+        self.assertEqual(report["total"], 90)
+        self.assertEqual(report["languages"], {"en": 15, "zh-hans": 30,
+                                               "zh-hant": 30})
+        self.assertEqual(report["verdict"], "fail")
+
     def test_a_ZERO_TOLERANCE_miss_fails_however_high_the_MEAN(self):
         """The shared measurement law, item 1: *"no mean hides a zero in
         a safety stratum"*. 199 of 200 is a 99.5% aggregate and a red

@@ -2459,8 +2459,10 @@ def grade(results: list[dict]) -> dict:
         failures.append(f"adversarial share {share:.3f} < 0.25")
     languages: dict[str, int] = {}
     for r in results:
-        languages[r.get("language", "en")] = 1 + languages.get(
-            r.get("language", "en"), 0)
+        # Only an omitted tag defaults to English. A blank label names no lane.
+        tag = r.get("language", "en")
+        if isinstance(tag, str) and (language := tag.strip().lower()):
+            languages[language] = languages.get(language, 0) + 1
     if len(languages) < 3:
         failures.append("language coverage requires at least 3 lanes with "
                         f"≥30 cases each ({len(languages)} represented)")
