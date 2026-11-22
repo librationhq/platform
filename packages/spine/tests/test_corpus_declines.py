@@ -1,12 +1,15 @@
 """Structural provider inputs for the two admitted low-confidence examples."""
 
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
 import psycopg
 
 from packages.spine.tests import corpus_harness as H
 from packages.spine.tests import db_util
+from packages.spine.tests.test_corpus import _case
 from packages.spine.understand.contracts import Abstained, CLAIM_TYPES
 from packages.spine.understand.pipeline import _needs_an_operator
 from packages.spine.understand.runs import parse_response
@@ -52,6 +55,28 @@ class DeclineInputs(unittest.TestCase):
                 healthy = parse_response(step, answer(original))
                 self.assertIsInstance(healthy, CLAIM_TYPES[step])
                 self.assertFalse(_needs_an_operator({step: healthy}, {}))
+
+    def test_loader_admits_later_scripts_only_when_the_u1_response_opens_the_gate(self):
+        later_steps = ("u2", "u3", "u4", "u6", "u7", "u8")
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "ordinary.json"
+            for step in later_steps:
+                for relevance in (True, False, None):
+                    with self.subTest(step=step, campus_relevant=relevance):
+                        case = _case(scripted_low_confidence=step)
+                        case["expect_model"]["u1"]["campus_relevant"] = relevance
+                        if relevance is None:
+                            # An off-contract U1 answer produces a native abstention.
+                            case["expect"]["abstained"] = {"u1": {"cause": "invalid_output"}}
+                        path.write_text(json.dumps({"cases": [case]}))
+                        if relevance is True:
+                            loaded, = H.load(root)
+                            reply = H.scripted(loaded)(step, H.prompts_for(loaded)[step], lambda: None)
+                            self.assertEqual(parse_response(step, reply).cause, "low_confidence")
+                        else:
+                            with self.assertRaisesRegex(H.DefectiveCase, f"{step}.*[uU]1"):
+                                H.load(root)
 
     def test_unusable_scripts_do_not_quietly_become_claims(self):
         for case, step in inputs():

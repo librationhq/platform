@@ -120,7 +120,8 @@ from packages.spine.pii import non_fictional_pii
 from packages.spine.understand.contracts import (
     CLAIM_TYPES, STEPS, Abstained, U4Urgency, person_implicating,
 )
-from packages.spine.understand.pipeline import STEPS_WITHOUT_AN_INPUT
+from packages.spine.understand.pipeline import ROUNDS, STEPS_WITHOUT_AN_INPUT, _gated
+from packages.spine.understand.runs import parse_response
 #: **THE PRODUCTION BUILDER, UNDER THE NAME `worker.py` GIVES IT.** Mode two
 #: grades a MIND, so the prompt it is graded against must be the one
 #: production sends — never this module's `prompts_for`, which is scaffolding
@@ -438,6 +439,10 @@ def validate(case: dict) -> None:
         if step in case["expect_model"]:
             raise DefectiveCase(
                 f"{cid}: scripted_low_confidence and claim fields both supply {step}")
+        if step in STEPS_WITHOUT_AN_INPUT or not any(step in group for group in ROUNDS):
+            raise DefectiveCase(f"{cid}: scripted_low_confidence names {step}, which is never dispatched")
+        if step not in ROUNDS[0] and _gated({"u1": parse_response("u1", response_for(case, "u1"))}):
+            raise DefectiveCase(f"{cid}: scripted_low_confidence names {step}, but this U1 response ends the pass")
     for step in case["expect_model"]:
         if step not in STEPS:
             raise DefectiveCase(f"{cid}: {step!r} is not a U-step")
