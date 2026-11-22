@@ -423,13 +423,22 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                                 "served": to_state in _SERVES})
             if to_state == "dispatch_expired":
                 # **THE REACH THIS END PROVES, SEALED WITH THE END (#483).**
-                # Read under the parent lock this act holds, which every
-                # wire answer and provider callback also takes (`send._move`
-                # with its notice), so no answer lands between this read and
-                # the end. Only the rows at the bar NOW are proof of reach;
-                # an answer that lands after this end is recorded as the fact
-                # it is and proves nothing about it (`restore_reach.py`,
-                # `_REACH_PROVEN`). Delivery ids, never people.
+                # Read under the parent lock this act holds. Every move that
+                # can put a row AT the bar takes the same lock (`send._move`
+                # with its notice): the wire's answer in a drive,
+                # `record_dlr` (so every delivery report and ESP event), and
+                # `reconcile_ambiguous`'s accept. So no such move lands
+                # between this read and the end. Two moves take no parent
+                # lock, and neither can make this seal untrue:
+                # `mark_ambiguous` moves `sending → outcome_ambiguous`, a row
+                # this end neither withdraws nor counts as reach; the resend
+                # (`_resend_on_ambiguity`, and 0130's trigger) takes a share
+                # lock on the notice row only, which this end's lock on that
+                # row still orders. Only the rows at the bar NOW are proof
+                # of reach; an answer that lands after this end is recorded
+                # as the fact it is and proves nothing about it
+                # (`restore_reach.py`, `_REACH_PROVEN`). Delivery ids, never
+                # people.
                 from packages.spine.notify.restore_reach import _REACHED
                 cur.execute(
                     "SELECT delivery_id::text FROM "
@@ -515,7 +524,8 @@ def withdraw_from_approved_notice(conn, *, tenant_id: str, notice_id: str,
 
 
 def expire_due_notices(conn, *, tenant_id: str, now=None,
-                       errors: list[dict] | None = None) -> list[dict]:
+                       errors: list[dict] | None = None,
+                       activated: list[dict] | None = None) -> list[dict]:
     """Q-35, ruled 2026-08-08: a SWEEPER MAY expire a notice on the clock
     a human already set. The expiry timestamp is itself a named human's
     act (set at dispatch, §5.6's triad); a sweeper ending the notice when
@@ -543,6 +553,15 @@ def expire_due_notices(conn, *, tenant_id: str, now=None,
     its own clock in its CAS. Each failure is logged and appended to
     `errors` when supplied, so a bad notice cannot starve later ones or read
     as an unqualified clean sweep.
+
+    **AN ACTIVATION THAT HELD THE LOCK FIRST IS NOT A FAILURE (#483).** The
+    read above takes no lock. An activation admitted before the expiry (its
+    own CAS reads the same clock, under the parent lock) may commit after
+    this read: the end then finds the notice `notice_active`, not
+    `dispatching`, and its CAS refuses. Nothing is wrong: the notice is
+    active and ends on its own clock at a later sweep. It is appended to
+    `activated` when supplied and logged as what it is, never counted as an
+    error. Every other refusal is still an error.
     """
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -580,6 +599,14 @@ def expire_due_notices(conn, *, tenant_id: str, now=None,
                                 (tenant_id, notice_id))
                     latest = cur.fetchone()
                 if latest and latest[0] in ("expired", "dispatch_expired"):
+                    continue
+                if dispatching and latest and latest[0] == "notice_active":
+                    _LOG.info("notice %s became active before its end "
+                              "reached it; it ends on its own clock at a "
+                              "later sweep", notice_id)
+                    if activated is not None:
+                        activated.append({"notice_id": str(notice_id),
+                                          "state": "notice_active"})
                     continue
             # A malformed notice cannot starve the rest of this campus.
             _LOG.exception("expiry refused notice %s; continuing", notice_id)

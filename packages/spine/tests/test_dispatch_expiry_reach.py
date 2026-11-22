@@ -30,9 +30,42 @@ Failure modes, named before the tests were written:
        no person and no clock can move;
   (c2) a late callback on that confession releases the told-first record
        although no human walked the person.
+  (d1) the boundary is not inclusive where it must be: at `expiry ==` the
+       database's clock the sweep leaves the dispatch running, or the
+       activation, the wire handoff or the resend is still admitted;
+  (d2) "before expiry" is read early: a dispatch whose expiry is one
+       microsecond after the clock is ended, or one of the three refuses it;
+  (d3) the sweep's read and its compare-and-swap mask each other: a CAS
+       that does not re-check the clock ends whatever the read hands it, and
+       a read that runs early hands the CAS a notice it then refuses, which
+       the sweep reports as an error while the dispatch runs on;
+  (e1) the wire handoff and the expiry's end interleave: a handoff held open
+       is decided around by an end that writes before it commits, or a
+       handoff starts writing a row while the end that withdraws it is open;
+  (f1) an activation admitted before the expiry and committed after the
+       sweep's read is reported as an expiry error, though nothing is wrong;
+  (g1) the reconciler's accept (a row moved to the bar from the provider's
+       message list) lands between the end's read of the reach it proves and
+       its commit: the record shows the accept before an end that says
+       nothing was reached.
 
-State is held by construction — rows, a held lock, an injected clock inside a
-provider call — never by speed. Fixtures are fictional (555-01xx, example.edu).
+State is held by construction — rows, a held lock, a transaction held open,
+an injected clock inside a provider call, and for (d)-(f) the DATABASE'S CLOCK
+HELD STILL — never by speed. Fixtures are fictional (555-01xx, example.edu).
+
+**THE HELD CLOCK, AND WHY IT IS HONEST.** The product's statements spell the
+database's clock as an unqualified `clock_timestamp()` and set no
+`search_path` of their own; no role carries one (0116's `spine_app` included).
+PostgreSQL resolves an unqualified function along the session's `search_path`,
+searching `pg_catalog` first only when the path does not name it. So a session
+whose path is `ex1_clock, pg_catalog, "$user", public` reads
+`ex1_clock.clock_timestamp()`: one row of `ex1_clock.held`, which only the
+test moves, each read counted by a sequence (sequences do not roll back, so a
+refused move's read is counted too). The product's SQL is unchanged and
+production reads `pg_catalog`'s clock exactly as before; only these witnesses'
+own connections are given the path. (d) runs as postgres (the tests' role)
+and as `spine_app` (0116's, the role Gate A connects as), and asserts that
+each statement it drives read the held clock.
 """
 import json
 import os
@@ -56,10 +89,13 @@ from packages.spine.notify.confession import (  # noqa: E402
 from packages.spine.notify.correction import (  # noqa: E402
     correction_holds, issue_correction)
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
+from packages.spine.notify.dispatch import EpochStale  # noqa: E402
 from packages.spine.notify.lifecycle import (  # noqa: E402
-    expire_due_notices, resolve_notice)
+    _end_notice, expire_due_notices, resolve_notice)
 from packages.spine.notify.restore_reach import derive_unreached  # noqa: E402
-from packages.spine.notify.send import record_dlr, run_send  # noqa: E402
+from packages.spine.notify.send import (  # noqa: E402
+    _activate, _move, _resend_on_ambiguity, reconcile_ambiguous, record_dlr,
+    run_send)
 from packages.spine.notify.token import issue_token  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
@@ -72,6 +108,12 @@ SEAT = {"handle": NAMED, "password": "meridian-sandbox"}
 #: the operator sentence #483 approves, verbatim (the console renders it;
 #: this module reads the reason word the API serves)
 REASON = "dispatch_expired"
+#: the session path that puts the held clock ahead of pg_catalog's
+CLOCK_PATH = 'ex1_clock, pg_catalog, "$user", public'
+#: the instant the database's clock is held at, chosen far from the host's
+#: own clock so a statement that read the real clock cannot pass
+HELD = datetime(2031, 3, 1, 9, 0, tzinfo=timezone.utc)
+US = timedelta(microseconds=1)
 
 
 class Wire:
@@ -137,6 +179,22 @@ class DispatchExpiryReach(unittest.TestCase):
                 "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
                 (T, RELEASE, cls.ontology,
                  '{"source":"synthetic fixture","ingestion_run":"ex1"}'))
+            # THE HELD CLOCK (the module docstring): this class's database
+            # only, read only by connections given CLOCK_PATH.
+            cur.execute("CREATE SCHEMA ex1_clock")
+            cur.execute("CREATE TABLE ex1_clock.held (at timestamptz "
+                        "NOT NULL)")
+            cur.execute("INSERT INTO ex1_clock.held VALUES (%s)", (HELD,))
+            cur.execute("CREATE SEQUENCE ex1_clock.reads")
+            cur.execute(
+                "CREATE FUNCTION ex1_clock.clock_timestamp() RETURNS "
+                "timestamptz LANGUAGE plpgsql VOLATILE AS $$ BEGIN "
+                "PERFORM nextval('ex1_clock.reads'); "
+                "RETURN (SELECT at FROM ex1_clock.held); END $$")
+            cur.execute("GRANT USAGE ON SCHEMA ex1_clock TO spine_app")
+            cur.execute("GRANT SELECT ON ex1_clock.held TO spine_app")
+            cur.execute("GRANT USAGE ON SEQUENCE ex1_clock.reads "
+                        "TO spine_app")
         from fastapi.testclient import TestClient
 
         from packages.spine.api.app import app
@@ -584,6 +642,426 @@ class DispatchExpiryReach(unittest.TestCase):
                          "the walk of a named human did not move the hold")
         self.assertTrue(confession_told_first(
             self.conn, tenant_id=T, notice_id=cnotice)["told_first"])
+
+    # ── (d)-(f) on the database's clock, held still ──────────────────────
+    def _on_the_held_clock(self, name, role=None):
+        """A connection like the product's (the tenant set, autocommit),
+        whose session path reads the held clock; as `role` when named."""
+        conn = self._connect(name)
+        self.addCleanup(conn.close)
+        with conn.cursor() as cur:
+            cur.execute("SET search_path = " + CLOCK_PATH)
+            if role is not None:
+                cur.execute("SET ROLE " + role)
+        return conn
+
+    def _hold(self, at):
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE ex1_clock.held SET at = %s", (at,))
+
+    def _reads(self):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT CASE WHEN is_called THEN last_value ELSE 0 "
+                        "END FROM ex1_clock.reads")
+            return cur.fetchone()[0]
+
+    def _decide(self, call):
+        """Run `call` on the held clock: `(its result or the exception it
+        raised, whether it read the held clock)`. The decision is asserted
+        first, the read after it."""
+        before = self._reads()
+        try:
+            outcome = call()
+        except Exception as exc:  # noqa: BLE001 — a refusal is the outcome
+            outcome = exc
+        return outcome, self._reads() > before
+
+    def _dispatching_at(self, expiry, row=None):
+        """A dispatching notice for one person whose own expiry is
+        `expiry`, with one SMS row in state `row` when named:
+        `(card, notice, ref, (delivery_id, updated_at, attempt_count))`."""
+        node, tag = self._hall()
+        ref = f"{tag}-edge"
+        self._member(node, ref, sms="+15550194")
+        card, notice = self._signed_notice(node)
+        leg = None
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET state = 'dispatching', "
+                        "expiry = %s WHERE tenant_id = %s AND notice_id = %s",
+                        (expiry, T, notice))
+            if row is not None:
+                cur.execute(
+                    "INSERT INTO spine.delivery_projections (tenant_id, "
+                    "notice_id, recipient_ref, channel, endpoint, state) "
+                    "VALUES (%s,%s,%s,'sms','+15550194',%s) RETURNING "
+                    "delivery_id::text, updated_at, attempt_count",
+                    (T, notice, ref, row))
+                leg = cur.fetchone()
+        return card, notice, ref, leg
+
+    def _clear_due(self, conn, at):
+        """End whatever an earlier witness left due at `at`, so each
+        witness sweeps only its own notices; nothing may refuse."""
+        self._hold(at)
+        errors = []
+        expire_due_notices(conn, tenant_id=T, errors=errors)
+        self.assertEqual(errors, [])
+
+    def _row(self, delivery):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state, detail FROM spine.delivery_projections "
+                        "WHERE tenant_id=%s AND delivery_id=%s",
+                        (T, delivery))
+            return cur.fetchone()
+
+    def test_d_one_held_instant_decides_the_end_and_each_move_it_races(self):
+        """(d1)-(d3). The database's clock is held at one instant `at`, and
+        a dispatching notice's expiry is put at `at - 1µs`, `at` and
+        `at + 1µs`. At or after its expiry (the first two) the sweep ENDS
+        the dispatch with no error, the end's own compare-and-swap ends it,
+        and the activation, the wire handoff and the resend each REFUSE.
+        One microsecond before it, the sweep leaves it running and reports
+        no error, the compare-and-swap refuses it, and each of the three is
+        admitted. Each statement is shown to have read the held clock."""
+        for role in (None, "spine_app"):
+            at = HELD + (timedelta(days=1) if role else timedelta(0))
+            who = role or "postgres"
+            with self.subTest(role=who):
+                conn = self._on_the_held_clock(f"ex1-edge-{who}", role)
+                self._clear_due(conn, at - timedelta(seconds=1))
+                self._hold(at)
+                with conn.cursor() as cur:
+                    cur.execute("SELECT current_user, clock_timestamp(), "
+                                "pg_catalog.clock_timestamp()")
+                    user, held, host = cur.fetchone()
+                self.assertEqual((user, held), (who, at))
+                self.assertNotEqual(host, at)
+                # one microsecond before the expiry first: a CAS or a read
+                # that runs early is caught on its decision, not only on
+                # the clock it read
+                for offset, due in ((US, False), (timedelta(0), True),
+                                    (-US, True)):
+                    expiry = at + offset
+                    when = f"{who}: expiry = clock {offset}"
+                    # the sweep, both legs together, through its own entry
+                    _, notice, _, _ = self._dispatching_at(expiry)
+                    errors = []
+                    ended, read = self._decide(
+                        lambda: expire_due_notices(conn, tenant_id=T,
+                                                   errors=errors))
+                    self.assertNotIsInstance(ended, Exception, when)
+                    self.assertEqual(
+                        (notice, "dispatch_expired") in
+                        [(e["notice_id"], e["state"]) for e in ended], due,
+                        f"{when}: the sweep's decision")
+                    self.assertEqual(errors, [],
+                                     f"{when}: the sweep reported a refusal "
+                                     "(its read and its CAS disagree)")
+                    self.assertEqual(self._state(notice),
+                                     "dispatch_expired" if due
+                                     else "dispatching", when)
+                    self.assertTrue(read, f"{when}: the sweep's clock")
+                    # the end's own compare-and-swap, handed the notice
+                    _, notice, _, _ = self._dispatching_at(expiry)
+                    out, read = self._decide(lambda: _end_notice(
+                        conn, tenant_id=T, notice_id=notice,
+                        actor_ref="notify.expiry_sweeper",
+                        reason="the witness hands the CAS this notice",
+                        act="dispatch_expire", actor_type="system_job",
+                        require_due=True))
+                    if due:
+                        self.assertEqual(out["state"], "dispatch_expired",
+                                         f"{when}: the CAS's decision")
+                    else:
+                        self.assertIsInstance(out, ValueError,
+                                              f"{when}: the CAS's decision")
+                        self.assertIn("no due expiry on the sweeper's clock",
+                                      str(out))
+                        self.assertEqual(self._state(notice), "dispatching")
+                    self.assertTrue(read, f"{when}: the CAS's clock")
+                    # the activation
+                    _, notice, _, _ = self._dispatching_at(expiry)
+                    out, read = self._decide(lambda: _activate(
+                        conn, tenant_id=T, notice_id=notice))
+                    if due:
+                        self.assertIsInstance(out, ValueError,
+                                              f"{when}: the activation")
+                        self.assertIn("unexpired", str(out))
+                    else:
+                        self.assertIsNone(out, f"{when}: the activation")
+                    self.assertEqual(self._state(notice),
+                                     "dispatching" if due
+                                     else "notice_active", when)
+                    self.assertTrue(read, f"{when}: the activation's clock")
+                    # the wire handoff
+                    card, notice, _, leg = self._dispatching_at(expiry,
+                                                                "queued")
+                    out, read = self._decide(lambda: _move(
+                        conn, tenant_id=T, card_id=card, delivery_id=leg[0],
+                        expect="queued", to="sending", notice_id=notice,
+                        wire="fake", channel="sms"))
+                    if due:
+                        self.assertIsInstance(out, EpochStale,
+                                              f"{when}: the handoff")
+                    else:
+                        self.assertIsNone(out, f"{when}: the handoff")
+                    self.assertEqual(self._row(leg[0])[0],
+                                     "queued" if due else "sending", when)
+                    self.assertTrue(read, f"{when}: the handoff's clock")
+                    # the resend
+                    card, notice, _, leg = self._dispatching_at(
+                        expiry, "outcome_ambiguous")
+                    out, read = self._decide(lambda: _resend_on_ambiguity(
+                        conn, tenant_id=T, card_id=card, notice_id=notice,
+                        delivery_id=leg[0], channel="sms",
+                        read_attempts=leg[2], read_since=leg[1],
+                        send_clock=datetime.now(timezone.utc)))
+                    self.assertEqual(out, "ended" if due else "resent",
+                                     f"{when}: the resend")
+                    self.assertEqual(self._row(leg[0])[0],
+                                     "outcome_ambiguous" if due
+                                     else "queued", when)
+                    self.assertTrue(read, f"{when}: the resend's clock")
+
+    # ── (e) the wire handoff and the end, each held open ─────────────────
+    def _locks(self, name, observer, table, mode):
+        """How many `mode` locks the backend named `name` holds on
+        `table`: RowExclusiveLock is taken by the first UPDATE, so none
+        means it has not begun to write that table."""
+        with observer.cursor() as cur:
+            cur.execute("SELECT pg_stat_clear_snapshot()")
+            cur.execute("SELECT count(*) FROM pg_locks l JOIN "
+                        "pg_stat_activity a ON a.pid = l.pid WHERE "
+                        "a.application_name = %s AND l.locktype = 'relation'"
+                        " AND l.relation = %s::regclass AND l.mode = %s "
+                        "AND l.granted", (name, table, mode))
+            return cur.fetchone()[0]
+
+    def _held_open(self, first, second, name, writes):
+        """Run `first` inside a transaction held open on its own
+        connection, then start `second` on the connection named `name`,
+        observe whether it waits on a lock and whether it has begun to write
+        `writes` while it waits, then commit `first`. Returns (first's
+        result, second's result or the exception it raised, the
+        observation); `_waited_first` judges the observation, after the
+        caller has judged the outcome."""
+        observer = self._connect("ex1-held-observer")
+        self.addCleanup(observer.close)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            conn, run = first
+            with conn.transaction():
+                done = run(conn)
+                later = pool.submit(second)
+                waited = self._waiting_on_a_lock(name, observer)
+                wrote = self._locks(name, observer, writes,
+                                    "RowExclusiveLock")
+            try:
+                after = later.result(timeout=30)
+            except Exception as exc:  # noqa: BLE001 — the refusal is data
+                after = exc
+        return done, after, (name, writes, waited, wrote)
+
+    def _waited_first(self, seen):
+        name, writes, waited, wrote = seen
+        self.assertEqual((waited, wrote), (True, 0),
+                         f"{name} did not wait for the notice's parent lock "
+                         f"before writing {writes} (waited, wrote)")
+
+    def _seq_of(self, card, literal, **match):
+        (seq,) = [s for s, lit, p in self._staged(card) if lit == literal
+                  and all(p.get(k) == v for k, v in match.items())]
+        return seq
+
+    def test_e1_a_handoff_held_open_then_the_end_waits_for_it(self):
+        """(e1), handoff first. One microsecond before the expiry a row is
+        handed to the wire, and that transaction is held open; the clock
+        reaches the expiry and the sweep starts. The end must wait on the
+        notice's parent before it writes anything, then end the dispatch
+        without touching the row in flight: the record shows the handoff,
+        then the end, and the person is still owed (a row `sending` proves
+        no reach)."""
+        at = HELD + timedelta(days=7)
+        hand = self._on_the_held_clock("ex1-e1-hand")
+        sweep = self._on_the_held_clock("ex1-e1-sweep")
+        self._clear_due(sweep, at - timedelta(seconds=1))
+        card, notice, ref, leg = self._dispatching_at(at, "queued")
+        self._hold(at - US)
+
+        def handoff(conn):
+            _move(conn, tenant_id=T, card_id=card, delivery_id=leg[0],
+                  expect="queued", to="sending", notice_id=notice,
+                  wire="fake", channel="sms")
+            self._hold(at)
+        errors = []
+        _, ended, seen = self._held_open(
+            (hand, handoff),
+            lambda: expire_due_notices(sweep, tenant_id=T, errors=errors),
+            "ex1-e1-sweep", "spine.notices")
+        self.assertEqual(([(e["notice_id"], e["state"]) for e in ended],
+                          errors), ([(notice, "dispatch_expired")], []))
+        self.assertEqual(self._row(leg[0])[0], "sending",
+                         "the end touched the row handed over before it")
+        end = self._seq_of(card, "notice.expired", notice_id=notice)
+        self.assertLess(self._seq_of(card, "delivery.state_changed",
+                                     delivery_id=leg[0], to="sending"), end,
+                        "the record's order is not the lock's order")
+        (seal,) = [p for s, lit, p in self._staged(card) if s == end]
+        self.assertEqual((seal["held_rows_withdrawn"], seal["reached_at_end"]),
+                         (0, []))
+        worker._sweep(self.conn, tenant_id=T, now=NOW)
+        self.assertEqual({m: v[:2] for m, v in
+                          self._follow_up(notice).items()},
+                         {ref: (REASON, "dispatch_expired")})
+        self._waited_first(seen)
+
+    def test_e2_an_end_held_open_then_the_handoff_waits_and_refuses(self):
+        """(e1), end first. At the expiry the sweep's end is held open, and
+        a handoff of the notice's queued row starts. It must wait on the
+        parent before it writes the row, then refuse: the row was
+        withdrawn, never sent, and nothing was handed to a wire."""
+        at = HELD + timedelta(days=8)
+        hand = self._on_the_held_clock("ex1-e2-hand")
+        sweep = self._on_the_held_clock("ex1-e2-sweep")
+        self._clear_due(sweep, at - timedelta(seconds=1))
+        card, notice, ref, leg = self._dispatching_at(at, "queued")
+        self._hold(at)
+        errors = []
+        ended, refused, seen = self._held_open(
+            (sweep, lambda c: expire_due_notices(c, tenant_id=T,
+                                                 errors=errors)),
+            lambda: _move(hand, tenant_id=T, card_id=card,
+                          delivery_id=leg[0], expect="queued", to="sending",
+                          notice_id=notice, wire="fake", channel="sms"),
+            "ex1-e2-hand", "spine.delivery_projections")
+        self.assertEqual(([(e["notice_id"], e["state"]) for e in ended],
+                          errors), ([(notice, "dispatch_expired")], []))
+        self.assertIsInstance(refused, EpochStale)
+        state, detail = self._row(leg[0])
+        self.assertEqual(state, "endpoint_suppressed")
+        self.assertIn("never sent", detail)
+        self.assertEqual([p for s, lit, p in self._staged(card)
+                          if lit == "delivery.state_changed"
+                          and p.get("to") == "sending"], [],
+                         "a row was handed to the wire after the end")
+        self._waited_first(seen)
+
+    # ── (f) an activation that held the lock first ───────────────────────
+    def test_f_an_activation_that_held_the_lock_first_is_no_expiry_error(self):
+        """(f1). One microsecond before the expiry the activation is
+        admitted, and its transaction is held open; the clock reaches the
+        expiry and the beat's expiry organ runs. Its end waits on the
+        parent, finds the notice active, and says so: no refusal is
+        counted, nothing is ended, and the notice stays active."""
+        at = HELD + timedelta(days=14)
+        act = self._on_the_held_clock("ex1-f-act")
+        sweep = self._on_the_held_clock("ex1-f-sweep")
+        self._clear_due(sweep, at - timedelta(seconds=1))
+        card, notice, _, _ = self._dispatching_at(at)
+        self._hold(at - US)
+
+        def activate(conn):
+            _activate(conn, tenant_id=T, notice_id=notice)
+            self._hold(at)
+        _, report, seen = self._held_open(
+            (act, activate), lambda: worker._expire(sweep, tenant_id=T),
+            "ex1-f-sweep", "spine.notices")
+        self.assertEqual(report, {"expired": 0, "activated_before_end": 1},
+                         "an activation admitted before the expiry was "
+                         "reported as an expiry failure (f1)")
+        self.assertEqual(self._state(notice), "notice_active")
+        self.assertEqual([p for s, lit, p in self._staged(card)
+                          if lit == "notice.expired"], [])
+        self._waited_first(seen)
+
+    # ── (g) the reconciler's accept and the end, each held open ──────────
+    class _Listed:
+        """An SMS seam whose message list holds one send."""
+        wire = "fake"
+
+        def __init__(self, delivery, ref):
+            self.delivery, self.ref = delivery, ref
+
+        def send(self, *, endpoint, body, client_ref):
+            raise AssertionError("nothing is sent here")
+
+        def lookup(self, *, client_ref):
+            return self.ref if client_ref == self.delivery else None
+
+    def _ambiguous_and_due(self):
+        """A dispatching notice due on the database's (real) clock whose
+        one SMS row is `outcome_ambiguous`."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT clock_timestamp() - interval '1 second'")
+            due = cur.fetchone()[0]
+        card, notice, ref, leg = self._dispatching_at(due,
+                                                      "outcome_ambiguous")
+        return card, notice, ref, leg[0]
+
+    def _reconcile(self, conn, delivery):
+        return reconcile_ambiguous(
+            conn, tenant_id=T,
+            adapter=self._Listed(delivery, f"SM-{delivery[:12]}"),
+            now=datetime.now(timezone.utc))
+
+    def _recon_and_sweep(self, tag):
+        recon = self._connect(f"ex1-{tag}-recon")
+        self.addCleanup(recon.close)
+        sweep = self._connect(f"ex1-{tag}-sweep")
+        self.addCleanup(sweep.close)
+        expire_due_notices(sweep, tenant_id=T)
+        return recon, sweep
+
+    def test_g1_an_accept_held_open_then_the_end_proves_it(self):
+        """(g1), accept first. The reconciler finds the send in the
+        provider's list and moves the row to the bar, held open; the sweep
+        starts. The end must wait on the parent, then seal that row as the
+        reach it proves: the person is not owed, and the record shows the
+        accept before the end. Without the lock the end decides around the
+        open accept, and the record shows an accept before an end that says
+        nothing was reached."""
+        recon, sweep = self._recon_and_sweep("g1")
+        card, notice, ref, delivery = self._ambiguous_and_due()
+        counts, ended, seen = self._held_open(
+            (recon, lambda c: self._reconcile(c, delivery)),
+            lambda: expire_due_notices(sweep, tenant_id=T),
+            "ex1-g1-sweep", "spine.notices")
+        self.assertEqual(counts["reconciled"], 1)
+        self.assertIn((notice, "dispatch_expired"),
+                      [(e["notice_id"], e["state"]) for e in ended])
+        end = self._seq_of(card, "notice.expired", notice_id=notice)
+        accept = self._seq_of(card, "delivery.state_changed",
+                              delivery_id=delivery, to="gateway_accepted")
+        self.assertLess(accept, end)
+        (seal,) = [p for s, lit, p in self._staged(card) if s == end]
+        self.assertEqual(seal["reached_at_end"], [delivery],
+                         "the record shows the accept before the end, and "
+                         "the end says nothing was reached (g1)")
+        worker._sweep(self.conn, tenant_id=T, now=NOW)
+        self.assertEqual(self._follow_up(notice), {})
+        self._waited_first(seen)
+
+    def test_g2_an_end_held_open_then_the_accept_lands_after_it(self):
+        """(g1), end first. The end is held open, and the reconciler's
+        accept must wait on the parent, then land after it: the person stays
+        owed (the orchestrator's ruling (ii) on #483)."""
+        recon, sweep = self._recon_and_sweep("g2")
+        card, notice, ref, delivery = self._ambiguous_and_due()
+        ended, counts, seen = self._held_open(
+            (sweep, lambda c: expire_due_notices(c, tenant_id=T)),
+            lambda: self._reconcile(recon, delivery),
+            "ex1-g2-recon", "spine.delivery_projections")
+        self.assertIn((notice, "dispatch_expired"),
+                      [(e["notice_id"], e["state"]) for e in ended])
+        self.assertEqual(counts["reconciled"], 1)
+        end = self._seq_of(card, "notice.expired", notice_id=notice)
+        self.assertGreater(self._seq_of(card, "delivery.state_changed",
+                                        delivery_id=delivery,
+                                        to="gateway_accepted"), end)
+        worker._sweep(self.conn, tenant_id=T, now=NOW)
+        self.assertEqual({m: v[:2] for m, v in
+                          self._follow_up(notice).items()},
+                         {ref: (REASON, "dispatch_expired")})
+        self._waited_first(seen)
 
 
 if __name__ == "__main__":

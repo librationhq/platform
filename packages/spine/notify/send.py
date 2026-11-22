@@ -1908,6 +1908,10 @@ def mark_ambiguous(conn, *, tenant_id: str,
         stuck = cur.fetchall()
     swept = 0
     for delivery_id, card_id, since, attempts in stuck:
+        # No parent lock (#483), deliberately: `sending → outcome_ambiguous`
+        # neither leaves nor reaches the bar, and an expiry's end neither
+        # withdraws a `sending` row nor counts one as reach, so no order of
+        # the two can make that end's seal untrue.
         try:
             _move(conn, tenant_id=tenant_id, card_id=str(card_id),
                   delivery_id=delivery_id, expect="sending",
@@ -2042,12 +2046,19 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
             ref = None
         try:
             if ref:
+                # #483: an accept puts the row AT the bar, which an expiry's
+                # end seals as the reach it proves (`reached_at_end`). So it
+                # takes the notice's parent lock, as every wire answer does:
+                # it lands wholly before that end, inside what the end
+                # proves, or wholly after it, never between the end's read
+                # and its commit, where the record would show the accept
+                # before an end that says nothing was reached.
                 _move(conn, tenant_id=tenant_id, card_id=str(card_id),
                       delivery_id=delivery_id, expect="outcome_ambiguous",
                       to=_ACCEPT_STATE[channel], provider_ref=ref,
                       detail="reconciled: the provider's message list holds "
                              "this send", wire=wires[channel], channel=channel,
-                      send_clock=now)
+                      send_clock=now, notice_id=str(notice_id))
                 counts["reconciled"] += 1
             elif since > retry_cutoff:
                 counts["waiting"] += 1

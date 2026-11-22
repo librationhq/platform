@@ -733,17 +733,21 @@ def _expire(conn, *, tenant_id: str) -> dict:
     (2026-09-30; PR-135 A1; plan v3 §1.5b).** This organ is ungated, so an
     ask no text can ever carry still ends here on every campus. Since #483
     `expire_due_notices` also isolates each notice: a notice that refuses is
-    logged, counted as `expiry_refused`, and does not starve the rest. Its
-    report rides out under `ride_back` only when non-zero.
+    logged, counted as `expiry_refused`, and does not starve the rest. A
+    dispatching notice whose activation held the parent lock before its end
+    is no refusal: it is counted `activated_before_end` and ends on its own
+    clock at a later sweep. Each count, and the housekeeping's report under
+    `ride_back`, rides out only when non-zero.
     """
     try:
         asks = ride_back.housekeep(conn, tenant_id=tenant_id)
     except Exception as exc:  # noqa: BLE001 — the asks, never the notices
         asks = {"errors": [{"code": "housekeeping",
                             "error": type(exc).__name__}]}
-    failures = []
+    failures, activated = [], []
     ended = expire_due_notices(conn, tenant_id=tenant_id,
-                               now=datetime.now(timezone.utc), errors=failures)
+                               now=datetime.now(timezone.utc), errors=failures,
+                               activated=activated)
     # COUNT ONLY: each entry names a notice and its ending, and the record
     # already carries every one (`notice.expired`, sealed). γ-D2's
     # log-shape question is RULED and this is its answer (C3-4).
@@ -751,6 +755,7 @@ def _expire(conn, *, tenant_id: str) -> dict:
     preactive = len(ended) - active
     return {"expired": active,
             **({"dispatch_expired": preactive} if preactive else {}),
+            **({"activated_before_end": len(activated)} if activated else {}),
             **({"expiry_refused": len(failures)} if failures else {}),
             **({"ride_back": asks} if asks else {})}
 
