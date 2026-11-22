@@ -150,6 +150,24 @@ from packages.spine.tenancy import assert_session_tenant
 EPOCH_COMPONENTS = ("approval", "freeze_state", "policy_cap",
                     "graph_release")
 
+#: **THE EXPIRY LEG, SPELLED ONCE, ON THE DATABASE'S CLOCK (#483).** A
+#: notice over alias `n` is still IN FORCE for a wire handoff, an
+#: activation or a resend while its own expiry has not reached the
+#: database's clock. The boundary is the same instant the expiry sweeper
+#: ends on (`lifecycle.expire_due_notices`: `expiry <= clock_timestamp()`),
+#: so the two can never both win: at `expiry == clock_timestamp()` the
+#: sweeper ends the notice and this refuses. `clock_timestamp()` and not
+#: `now()`: a long transaction must not keep a clock that has already
+#: passed. It lives HERE, beside this fence's own expiry legs, because
+#: `send.py`'s walked send paths read the beat's send clock and no clock of
+#: their own (`tests/test_send_clock.py`, whose docstring keeps the fence's
+#: expiry legs on the database's clock by rule); the send paths import it.
+NOTICE_UNEXPIRED = "(n.expiry IS NULL OR n.expiry > clock_timestamp())"
+#: …and in a state that may still send at all (0130's resend trigger reads
+#: the same two states as "still in effect").
+NOTICE_IN_FORCE = ("(n.state IN ('dispatching','notice_active') AND "
+                   + NOTICE_UNEXPIRED + ")")
+
 
 def _assert_connection_contract(conn) -> None:
     """**A FENCE HAS A CONNECTION CONTRACT, AND THIS ONE WENT UNSTATED.**

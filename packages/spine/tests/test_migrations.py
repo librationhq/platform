@@ -1502,6 +1502,20 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # the admitted PostgreSQL environment. No universal collation claim.
     # Provisional number: re-key together with the migration at integration.
     "0138": ["DROP CONSTRAINT"],
+    # EX1 (#483): a dispatch whose own expiry reaches the database's clock
+    # before activation ends `dispatch_expired`, unserved. Two drops, each
+    # immediately re-added under the SAME name in the same transaction:
+    # `notices_state_check` (0003's inline CHECK, nine states) restated
+    # whole with `dispatch_expired` as a tenth, and
+    # `restore_reach_tasks_reason_check` (last restated by 0130, four words)
+    # restated whole with `dispatch_expired` as a fifth last-inch reason.
+    # Both are widenings by one word and nothing else; both are declared in
+    # KNOWN_WIDENINGS below. The reason CHECK still refuses an unruled word:
+    # db/apply_harness.py's probe named="restore_reach_tasks_reason_check"
+    # re-witnesses that refusal on the widened CHECK. The operator sentence
+    # for the fifth reason is the one issue #483 approves verbatim.
+    # Provisional number: re-key together with the migration at landing.
+    "0141": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
@@ -1674,6 +1688,11 @@ KNOWN_WIDENINGS = {
     # last-inch reason joins 0094's three.
     ("0130", "spine.restore_reach_tasks.reason", "0094",
      ("outcome_unknown",)),
+    # EX1 (#483): the non-serving end of a dispatch the clock overtook, and
+    # the fifth person-grain last-inch reason it opens.
+    ("0141", "spine.notices.state", "0003", ("dispatch_expired",)),
+    ("0141", "spine.restore_reach_tasks.reason", "0130",
+     ("dispatch_expired",)),
 }
 
 
@@ -2224,9 +2243,9 @@ class TestMigrationCorpus(unittest.TestCase):
                     f"{p.name}: L2 — {name} has no policy")
 
     def test_tuple_checks_match_the_model(self):
-        """H-5's own law at the schema boundary: 0003's CHECK lists must equal
-        the statespec enums byte-for-byte — the model is the source of truth,
-        and schema drift from it is refused here, not discovered in prod."""
+        """H-5's law at the schema boundary: the effective CHECK lists must
+        equal the statespec enums byte-for-byte. A later migration may
+        restate a named CHECK; the latest restatement is the effective law."""
         from packages.spine.statespec.model import (
             REOPENABLE, Aud, Base, Notice, Overlay, Protect, Resolve)
         sql = next(p for p in MIGRATIONS if p.name.startswith("0003")).read_text()
@@ -2244,7 +2263,19 @@ class TestMigrationCorpus(unittest.TestCase):
         self.assertEqual(check_list("prior_terminal"),
                          {b.value for b in REOPENABLE})
         self.assertEqual(check_list("status"), {a.value for a in Aud})
-        self.assertEqual(check_list("state"), {n.value for n in Notice})
+        # 0141 (EX1) widens the named notices CHECK. Resolve its latest complete
+        # restatement rather than comparing the current model to 0003's
+        # superseded definition or merely unioning the new word in a test.
+        state_check = check_list("state")
+        restatement = re.compile(
+            r"ALTER\s+TABLE\s+spine\.notices\s+ADD\s+CONSTRAINT\s+"
+            r"notices_state_check\s+CHECK\s*\(\s*state\s+IN\s*\("
+            r"\s*([^)]+)\)\s*\)", re.IGNORECASE | re.DOTALL)
+        for migration in MIGRATIONS:
+            match = restatement.search(strip_comments(migration.read_text()))
+            if match:
+                state_check = set(re.findall(r"'([a-z_]+)'", match.group(1)))
+        self.assertEqual(state_check, {n.value for n in Notice})
 
         # G5S3-5: the invariant expressions' embedded sets must also track
         # the model (TERMINALS in I2's base list; OVERLAY_LIVE in its overlay

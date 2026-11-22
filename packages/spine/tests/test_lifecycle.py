@@ -39,7 +39,11 @@ import json
 import os
 import pathlib
 import sys
+import threading
+import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import patch
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -54,8 +58,10 @@ from packages.spine.notify.correction import (  # noqa: E402
     issue_correction, reopen_for_correction)
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.lifecycle import (  # noqa: E402
-    complete_protect, expire_notice, reject_notice, resolve_notice,
+    complete_protect, expire_due_notices, expire_notice, reject_notice, resolve_notice,
     withdraw_notice, withdraw_from_approved_notice)
+from packages.spine.notify.send import _activate, _move  # noqa: E402
+from packages.spine.notify.dispatch import EpochStale  # noqa: E402
 from packages.spine.notify.reassess import reassess_notice  # noqa: E402
 from packages.spine.notify.send import release_deferred  # noqa: E402
 from packages.spine.protect import discharge_audience  # noqa: E402
@@ -128,7 +134,8 @@ def initialize_lifecycle(cls):
                     # U11j (a reopened card's stale draft; the race).
                     "reop0", "reop1", "race0", "race1",
                     # R-1 (the rail's card predicate).
-                    "r1arm"):
+                    "r1arm", "fexzero", "fexclock", "fexflight", "fexactive",
+                    "fexrace", "fexbad", "fexgood"):
             cur.execute(
                 "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                 "ontology_release, node_id, node_type, label, "
@@ -1549,6 +1556,273 @@ class Lifecycle(unittest.TestCase):
                         self._would_arm(draft), 0,
                         f"an approved ordinary notice on a {base!r} card was "
                         "put on the rail toward the wire")
+
+
+    def test_due_dispatch_ends_nonserving_with_clock_seal_and_no_attempts(self):
+        """The existing expiry organ closes a stranded dispatch even if no
+        delivery row was ever minted; the audience remains owed."""
+        notice, card, ref = self._drafted("fexzero", routed=True)
+        record_approval(self.conn, tenant_id=T1, notice_id=notice,
+                        approver_ref="dean-rivera", reason="fictional hall")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET state = 'dispatching', "
+                        "expiry = clock_timestamp() WHERE tenant_id = %s "
+                        "AND notice_id = %s", (T1, notice))
+            cur.execute("SELECT expiry FROM spine.notices WHERE notice_id = %s",
+                        (notice,))
+            original_expiry = cur.fetchone()[0]
+        beat = worker.beat(self.conn, tenant_id=T1, understanding=None,
+                           adapter=None, sign=None, window_at=None, now=NOW)
+        self.assertEqual(beat["lifecycle"]["dispatch_expired"], 1)
+        self.assertGreaterEqual(beat["last_inch"]["opened"], 1)
+        self.assertNotIn("lifecycle", beat["errors"])
+        self.assertNotIn("last_inch", beat["errors"])
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT n.state, a.status, c.protect FROM spine.notices n "
+                        "JOIN spine.audiences a ON a.tenant_id = n.tenant_id "
+                        "AND a.card_id = n.card_id AND a.audience_idx = n.audience_idx "
+                        "JOIN spine.cards c ON c.tenant_id = n.tenant_id "
+                        "AND c.card_id = n.card_id WHERE n.notice_id = %s",
+                        (notice,))
+            self.assertEqual(cur.fetchone(),
+                             ("dispatch_expired", "unserved", "guiding"))
+        with self.conn.cursor() as cur:
+            self.assertFalse(complete_protect(cur, tenant_id=T1,
+                                              card_id=card))
+        seals = [r[0] for r in self._seal_of(card, "notice.expired")
+                 if r[0].get("notice_id") == notice]
+        self.assertEqual(len(seals), 1)
+        self.assertEqual((seals[0]["from_state"], seals[0]["to_state"],
+                          seals[0]["expiry"], seals[0]["served"]),
+                         ("dispatching", "dispatch_expired",
+                          original_expiry.isoformat(), False))
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT task_id,member_ref,reason FROM "
+                        "spine.restore_reach_tasks WHERE tenant_id = %s "
+                        "AND notice_id = %s", (T1, notice))
+            task_id, task_ref, task_reason = cur.fetchone()
+        self.assertEqual((task_ref, task_reason), (ref, "dispatch_expired"))
+        self.client.cookies.clear()
+        self.assertEqual(self.client.get("/api/console/escalations").status_code,
+                         401)
+        self.assertEqual(self._sign_in().status_code, 200)
+        seen = self.client.get("/api/console/escalations")
+        self.assertEqual(seen.status_code, 200, seen.text)
+        self.assertIn(ref, {e["member_ref"] for e in seen.json()["escalations"]})
+        resolved = self.client.post(
+            f"/api/console/escalations/{task_id}/resolve",
+            json={"reason": "fictional operator checked by phone"})
+        self.assertEqual(resolved.status_code, 200, resolved.text)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT resolved_by FROM spine.restore_reach_tasks "
+                        "WHERE task_id = %s", (task_id,))
+            self.assertEqual(cur.fetchone()[0], "dean-rivera")
+        self.assertEqual(expire_due_notices(self.conn, tenant_id=T1, now=NOW), [])
+        with self.assertRaises(ValueError):
+            _activate(self.conn, tenant_id=T1, notice_id=notice)
+
+    def test_inflight_accept_survives_end_and_new_handoff_is_fenced(self):
+        notice, card, ref = self._drafted("fexflight")
+        record_approval(self.conn, tenant_id=T1, notice_id=notice,
+                        approver_ref="dean-rivera", reason="fictional hall")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET state = 'dispatching', "
+                        "expiry = clock_timestamp() WHERE notice_id = %s",
+                        (notice,))
+            cur.execute("INSERT INTO spine.delivery_projections "
+                        "(tenant_id,notice_id,recipient_ref,channel,endpoint,state) "
+                        "VALUES (%s,%s,%s,'sms','+15550191','sending') "
+                        "RETURNING delivery_id", (T1, notice, ref))
+            in_flight = cur.fetchone()[0]
+            cur.execute("INSERT INTO spine.delivery_projections "
+                        "(tenant_id,notice_id,recipient_ref,channel,endpoint,state) "
+                        "VALUES (%s,%s,%s,'email','r@example.edu','queued') "
+                        "RETURNING delivery_id", (T1, notice, ref))
+            queued = cur.fetchone()[0]
+        expire_due_notices(self.conn, tenant_id=T1, now=NOW)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state,detail FROM spine.delivery_projections "
+                        "WHERE delivery_id = %s", (queued,))
+            queued_state, detail = cur.fetchone()
+            self.assertEqual(queued_state, "endpoint_suppressed")
+            self.assertIn("never sent", detail)
+            cur.execute("SELECT state FROM spine.delivery_projections "
+                        "WHERE delivery_id = %s", (in_flight,))
+            self.assertEqual(cur.fetchone()[0], "sending")
+        sealed_rows = [r[0] for r in self._seal_of(
+            card, "delivery.endpoint_suppressed")
+            if r[0].get("notice_id") == notice]
+        self.assertEqual(len(sealed_rows), 1)
+        self.assertEqual(sealed_rows[0]["member_ref"], ref)
+        _move(self.conn, tenant_id=T1, card_id=card, delivery_id=in_flight,
+              expect="sending", to="gateway_accepted", provider_ref="fake-accept")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state,receipt_ref,page_token FROM spine.delivery_projections "
+                        "WHERE delivery_id = %s", (in_flight,))
+            state, receipt, token = cur.fetchone()
+            self.assertEqual((state, receipt),
+                             ("gateway_accepted", "fake-accept"))
+            cur.execute("INSERT INTO spine.delivery_projections "
+                        "(tenant_id,notice_id,recipient_ref,channel,endpoint,state) "
+                        "VALUES (%s,%s,%s,'sms','+15550191','queued') "
+                        "RETURNING delivery_id", (T1, notice, ref + "-late"))
+            after_end = cur.fetchone()[0]
+        page = self.client.get(f"/n/{token}")
+        self.assertEqual(page.status_code, 200, page.text)
+        self.assertIn("This notice has expired.", page.text)
+        self.assertNotIn("status of this notice could not be determined",
+                         page.text)
+        with self.assertRaises(EpochStale):
+            _move(self.conn, tenant_id=T1, card_id=card,
+                  delivery_id=after_end, expect="queued", to="sending",
+                  notice_id=notice, wire="fake", channel="sms")
+
+    def test_database_clock_refuses_future_dispatch_then_ends_due_dispatch(self):
+        notice, _, _ = self._drafted("fexclock")
+        record_approval(self.conn, tenant_id=T1, notice_id=notice,
+                        approver_ref="dean-rivera", reason="fictional hall")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET state = 'dispatching', "
+                        "expiry = clock_timestamp() + interval '60 seconds' "
+                        "WHERE tenant_id = %s AND notice_id = %s",
+                        (T1, notice))
+        caller_future = datetime.now(timezone.utc) + timedelta(days=365)
+        self.assertEqual(expire_due_notices(self.conn, tenant_id=T1,
+                                            now=caller_future), [])
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.notices WHERE notice_id = %s",
+                        (notice,))
+            self.assertEqual(cur.fetchone()[0], "dispatching")
+            cur.execute("UPDATE spine.notices SET expiry = clock_timestamp() "
+                        "WHERE tenant_id = %s AND notice_id = %s",
+                        (T1, notice))
+        self.assertEqual(
+            [(e["notice_id"], e["state"]) for e in
+             expire_due_notices(self.conn, tenant_id=T1, now=NOW)],
+            [(notice, "dispatch_expired")])
+
+    def test_two_sweepers_and_activation_share_one_due_end(self):
+        notice, card, ref = self._drafted("fexrace")
+        record_approval(self.conn, tenant_id=T1, notice_id=notice,
+                        approver_ref="dean-rivera", reason="fictional hall")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET state = 'dispatching', "
+                        "expiry = clock_timestamp() WHERE notice_id = %s",
+                        (notice,))
+
+        start = threading.Barrier(4)
+
+        def contender(activate):
+            conn = psycopg.connect(db_util.DSN, autocommit=True,
+                                   application_name="fex-race")
+            try:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                                (T1,))
+                start.wait(timeout=10)
+                if activate:
+                    try:
+                        _activate(conn, tenant_id=T1, notice_id=notice)
+                    except ValueError:
+                        return []
+                    return ["activated"]
+                return expire_due_notices(conn, tenant_id=T1, now=NOW)
+            finally:
+                conn.close()
+
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            with self.conn.transaction(), self.conn.cursor() as cur:
+                cur.execute("SELECT card_id FROM spine.cards WHERE tenant_id = %s "
+                            "AND card_id = %s FOR NO KEY UPDATE", (T1, card))
+                futures = [pool.submit(contender, False),
+                           pool.submit(contender, False),
+                           pool.submit(contender, True)]
+                start.wait(timeout=10)
+                deadline = time.monotonic() + 10
+                waiting = 0
+                while time.monotonic() < deadline:
+                    cur.execute("SELECT pg_stat_clear_snapshot()")
+                    cur.execute("SELECT count(*) FROM pg_stat_activity "
+                                "WHERE application_name = 'fex-race' "
+                                "AND wait_event_type = 'Lock'")
+                    waiting = cur.fetchone()[0]
+                    if waiting == 3:
+                        break
+                    time.sleep(0.05)
+                self.assertEqual(waiting, 3, "contenders did not overlap on "
+                                 "the notice's parent lock")
+            # Exiting this transaction releases the deliberately held lock.
+            outcomes = [f.result(timeout=20) for f in futures]
+        self.assertEqual(sum(len(o) for o in outcomes), 1)
+        self.assertEqual(outcomes[2], [])
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.notices WHERE notice_id = %s",
+                        (notice,))
+            self.assertEqual(cur.fetchone()[0], "dispatch_expired")
+        seals = [r[0] for r in self._seal_of(card, "notice.expired")
+                 if r[0].get("notice_id") == notice]
+        self.assertEqual(len(seals), 1)
+
+    def test_other_tenant_cannot_end_or_activate_this_notice(self):
+        other = "00000000-0000-4000-8000-0000000000e5"
+        notice, _, _ = self._drafted("fexactive")
+        record_approval(self.conn, tenant_id=T1, notice_id=notice,
+                        approver_ref="dean-rivera", reason="fictional hall")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET state = 'dispatching', "
+                        "expiry = clock_timestamp() WHERE notice_id = %s",
+                        (notice,))
+            cur.execute("INSERT INTO spine.tenants "
+                        "(tenant_id,slug,display_name,synthetic) "
+                        "VALUES (%s,'fex-other','Other Fictional Campus',true) "
+                        "ON CONFLICT DO NOTHING", (other,))
+        conn = psycopg.connect(db_util.DSN, autocommit=True)
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                            (other,))
+            self.assertEqual(expire_due_notices(conn, tenant_id=other,
+                                                now=NOW), [])
+            with self.assertRaises(LookupError):
+                _activate(conn, tenant_id=other, notice_id=notice)
+        finally:
+            conn.close()
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.notices WHERE notice_id = %s",
+                        (notice,))
+            self.assertEqual(cur.fetchone()[0], "dispatching")
+        expire_due_notices(self.conn, tenant_id=T1)
+
+    def test_one_expiry_failure_is_counted_and_next_notice_still_ends(self):
+        from packages.spine.notify import lifecycle
+
+        notices = []
+        for suffix in ("fexbad", "fexgood"):
+            notice, _, _ = self._drafted(suffix)
+            record_approval(self.conn, tenant_id=T1, notice_id=notice,
+                            approver_ref="dean-rivera", reason="fictional hall")
+            with self.conn.cursor() as cur:
+                cur.execute("UPDATE spine.notices SET state = 'dispatching', "
+                            "expiry = clock_timestamp() WHERE notice_id = %s",
+                            (notice,))
+            notices.append(notice)
+        original = lifecycle._end_notice
+
+        def one_broken(conn, **kw):
+            if kw["notice_id"] == notices[0]:
+                raise RuntimeError("fictional malformed record")
+            return original(conn, **kw)
+
+        with patch.object(lifecycle, "_end_notice", side_effect=one_broken):
+            result = worker._expire(self.conn, tenant_id=T1)
+        self.assertEqual(result["dispatch_expired"], 1)
+        self.assertEqual(result["expiry_refused"], 1)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.notices WHERE notice_id = %s",
+                        (notices[1],))
+            self.assertEqual(cur.fetchone()[0], "dispatch_expired")
+        # Clean the deliberately refused fixture through the ordinary path.
+        self.assertEqual(len(expire_due_notices(self.conn, tenant_id=T1)), 1)
 
 
 if __name__ == "__main__":

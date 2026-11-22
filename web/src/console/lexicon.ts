@@ -12,7 +12,10 @@
 // literal→sentence map is prose ABOUT sealed events shown AS the record —
 // §11-A20's own objection — so the authority for each word has to be
 // checkable, not asserted. It is: `test_console_lexicon.py` refuses a sentence
-// that carries no cite of either shape.
+// that carries no cite of either shape. **ONE ENTRY CARRIES A THIRD SHAPE
+// (EX1, 2026-11-22):** `reason:dispatch_expired`'s sentence is the one issue
+// #483 approves verbatim, cited `#483`; the guard pins that one entry, its
+// words and its cite, exactly, and admits the shape for no other key.
 //
 // **THE A35 SHEET RETURNED FULLY RULED — `A35-RAT 2026-08-14`, the fifth
 // council's sitting.** Sixteen candidates were ratified as drafted and are
@@ -63,8 +66,14 @@
 // 2026-09-30: 0128, the ride-back ask, minted ONE word (92 → 93) —
 // `verification.negative`, a reporter's No (his rulings 134 and 135) — and
 // it is `null`: he has drawn and ratified no sentence for it (a console
-// headline for it is drafted for his seating, not wired). The map now
-// counts 118 keys · 26 with a sentence · 92 `null`.**
+// headline for it is drafted for his seating, not wired). ~~The map now
+// counts 118 keys · 26 with a sentence · 92 `null`.~~** **RE-COUNTED
+// 2026-11-22 (EX1, #483), from this file's bytes: 123 keys · 27 with a
+// sentence · 96 `null` — by axis, `event` 9 of 95, `notice_state` 9 of 10,
+// `reason` 4 of 5, `delivery` 2 of 8, `channel` 3 of 5. Since 2026-09-30,
+// 0136 minted `page.manual_fallback_recorded` (`null`), and 0141 minted
+// `notice_state:dispatch_expired` (`null`) and `reason:dispatch_expired`
+// (the sentence #483 approves).**
 //
 // **~~"every word the four built slots can actually render now speaks in his
 // voice"~~ — RETIRED 2026-08-21 (the re-door's c9f0232 F4). It was false when
@@ -74,8 +83,11 @@
 // sentence, 81 `null`~~ ~~114 keys, 26 with a sentence, 88 `null`~~ at
 // 2026-08-29, **117 keys, 26 with a sentence, 91 `null`** at 2026-09-29:
 //
-//   · SPEAK IN HIS VOICE, COMPLETELY — `notice_state` (9 of 9) and the
-//     restore-reach `reason` axis (3 of 3). Those two slots are total.
+//   · ~~SPEAK IN HIS VOICE, COMPLETELY — `notice_state` (9 of 9) and the
+//     restore-reach `reason` axis (3 of 3). Those two slots are total.~~
+//     Re-counted 2026-11-22 (EX1): `notice_state` 9 of 10
+//     (`dispatch_expired` is null) and `reason` 4 of 5 (`outcome_unknown`,
+//     0130's word, is null). Neither slot is total.
 //   · SPEAK IN PART — `channel` 3 of 5 (`in_app` and `push` are null),
 //     `delivery` 2 of 8, `event` 9 of ~~82~~ ~~89~~ ~~92~~ **93**. The ledger
 //     headline is the slot
@@ -341,6 +353,10 @@ export const LEXICON: Record<string, string | null> = {
   'notice_state:approved': 'signed, not yet sent', // A35-RAT 2026-08-14
   // Avoids "sent" for the same reason his own delivery panel does.
   'notice_state:dispatching': 'going out now', // A35-RAT 2026-08-14
+  // EX1 (#483, 0141): a dispatch its own clock overtook before activation.
+  // He has seated no operator sentence for the STATE, so it is null, renders
+  // raw, and stands on §11-A35; the active expiry's words are not borrowed.
+  'notice_state:dispatch_expired': null,
   'notice_state:draft': 'drafted, unsigned', // A35-RAT 2026-08-14
   // THE PAIR THAT CARRIES HIS LEDGER DISCRIMINATION ONTO THE KICKER, and
   // the kicker is where an operator meets it FIRST, before any ledger entry
@@ -398,8 +414,9 @@ export const LEXICON: Record<string, string | null> = {
   'channel:voice': 'voice', // L393
 
   // ── RESTORE-REACH REASON · `spine.restore_reach_tasks.reason` (0091,
-  //    WIDENED by 0094 to three) → the last inch's `why`. HE DREW NONE — the
-  //    escalations surface is undrawn (§11-A26) — AND HE RATIFIED ALL THREE.
+  //    WIDENED by 0094 to three, 0130 to four and 0141 to five) → the last
+  //    inch's `why`. HE DREW NONE — the escalations surface is undrawn
+  //    (§11-A26) — AND HE RATIFIED THE FIRST THREE.
   // THE LOUDEST ROW ON THE SHEET, ANSWERED. This renders bare on a live
   // safety surface until it lands: 0091's CHECK admitted two reasons and
   // `Escalations.tsx` answered two; 0094 widened it to three for the
@@ -429,6 +446,13 @@ export const LEXICON: Record<string, string | null> = {
   // message reached them, and the machine will not try again — the last inch
   // is a human’s to walk.
   'reason:outcome_unknown': null,
+  // THE FIFTH REASON (0141, EX1): the notice expired before its dispatch
+  // finished, and the record does not confirm reach for this person. The
+  // sentence is the one issue #483 approves, verbatim; the guard pins this
+  // entry's words and its cite exactly.
+  'reason:dispatch_expired': 'The notice expired before dispatch finished. The record does '
+    + 'not confirm reach for this person. A human must check the last inch.',
+    // #483 (EX1): approved verbatim
 }
 
 /** The founder's sentence for a wire word, or `null` when he drew none.

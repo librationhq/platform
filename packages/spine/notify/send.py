@@ -134,7 +134,9 @@ from packages.spine.notify.cascade import plan_channels
 # a second thing that can drift from what the approver actually signed.
 from packages.spine.notify.compose import artifact_hash
 from packages.spine.notify.dispatch import (
-    EpochStale, claim_for_send, proceed_to_wire, verify_hold_epoch)
+    NOTICE_IN_FORCE, NOTICE_UNEXPIRED, EpochStale, claim_for_send,
+    proceed_to_wire, verify_hold_epoch)
+from packages.spine.notify.locking import lock_notice_parent
 from packages.spine.notify.sms import SendAmbiguous, SendRefused
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
@@ -186,7 +188,8 @@ def _seal(cur, tenant_id, card_id, literal, payload):
 
 def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
           detail=None, provider_ref=None, wire=None, channel=None,
-          observed_attempt: tuple[datetime, int] | None = None, send_clock=None):
+          observed_attempt: tuple[datetime, int] | None = None, send_clock=None,
+          notice_id=None):
     """One honest state move + its seal, in ONE transaction; refuses when
     the row is not where the caller believed (the CAS discipline).
 
@@ -234,7 +237,16 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
     it. A caller that passes none, as `record_dlr`'s webhook does, keeps
     the database's `now()` for both, as before: that fallback is the one
     database clock the no-own-clock witness admits here, and no send path
-    reaches it."""
+    reaches it.
+
+    **THE HANDOFF TAKES THE NOTICE'S PARENT LOCK (#483).** A move INTO
+    `sending` names its `notice_id`, locks the notice's card and then the
+    notice (`locking.lock_notice_parent`, the order every ending takes), and
+    lands only while that notice is in force on the database's clock
+    (`dispatch.NOTICE_IN_FORCE`). So the expiry sweeper and a wire handoff
+    are serialized: either the handoff lands first and its row is `sending`
+    when the notice ends, or the end lands first and nothing more is handed
+    to a wire."""
     stamp = "%(clock)s" if send_clock is not None else "now()"
     since, read_attempts = observed_attempt or (None, None)
     freeze_legs = ""
@@ -248,6 +260,13 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
             "WHERE f.tenant_id = %(t)s), false)")
     with conn.transaction():
         with conn.cursor() as cur:
+            if to == "sending":
+                if notice_id is None:
+                    raise ValueError("a wire handoff requires its notice")
+                parent = lock_notice_parent(
+                    cur, tenant_id=tenant_id, notice_id=notice_id)
+                if parent.card_id != str(card_id):
+                    raise ValueError("delivery and locked notice disagree on card")
             cur.execute(
                 # kept one literal so the tenancy census sees tenant_id in it
                 ("UPDATE spine.delivery_projections SET state = %(to)s, "
@@ -260,6 +279,15 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
                  " WHERE tenant_id = %(t)s AND delivery_id = %(d)s "
                  "AND state = %(expect)s").replace("{stamp}", stamp)
                 + freeze_legs
+                # THE HANDOFF IS FENCED BY ITS NOTICE (#483): under the
+                # parent lock taken above, the row moves to `sending` only
+                # while its own notice is in force on the database's clock,
+                # so a notice the sweeper ended, or whose expiry reached
+                # the database's clock, hands nothing more to a wire.
+                + (" AND notice_id = %(n)s AND EXISTS (SELECT 1 FROM "
+                   "spine.notices n WHERE n.tenant_id = %(t)s "
+                   "AND n.notice_id = %(n)s AND " + NOTICE_IN_FORCE + ")"
+                   if to == "sending" else "")
                 # A sweep must still see the attempt it read, even when a
                 # later attempt has the same send timestamp.
                 + (" AND updated_at = %(since)s AND attempt_count = %(read_attempts)s"
@@ -267,7 +295,8 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
                 {"to": to, "detail": detail, "ref": provider_ref,
                  "accept": sorted(set(_ACCEPT_STATE.values())),
                  "t": tenant_id, "d": delivery_id, "expect": expect,
-                 "since": since, "read_attempts": read_attempts, "clock": send_clock})
+                 "since": since, "read_attempts": read_attempts, "clock": send_clock,
+                 "n": notice_id})
             if cur.rowcount != 1:
                 if to == "sending":
                     cur.execute(
@@ -278,9 +307,9 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
                     if still and still[0] == "queued":
                         from packages.spine.notify.dispatch import EpochStale
                         raise EpochStale(
-                            "the send FREEZE engaged mid-loop: this and "
-                            "every remaining recipient stays honestly "
-                            "queued for `resume_send` after the thaw")
+                            "the send freeze or notice expiry/end engaged "
+                            "mid-loop: no wire handoff occurred; the row "
+                            "stays queued until lawful release or expiry end")
                 from packages.spine.notify.dispatch import EpochStale
                 raise EpochStale(
                     f"delivery {delivery_id!r} was not in {expect!r} — "
@@ -1073,7 +1102,7 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
         said = {"wire": wires[channel], "channel": channel}
         _move(conn, tenant_id=tenant_id, card_id=card_id,
               delivery_id=delivery_id, expect="queued", to="sending",
-              send_clock=send_clock, **said)
+              notice_id=notice_id, send_clock=send_clock, **said)
         try:
             if channel == "email":
                 ref = seam.send(endpoint=endpoint, subject=subject,
@@ -1108,22 +1137,30 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
 def _activate(conn, *, tenant_id, notice_id) -> None:
     """dispatching → notice_active — the computed consequence (the
     module docstring's stated choice). Rowcount 0 is lawful ONLY when the
-    notice is already active; anything else refuses (the door's F6)."""
-    with conn.cursor() as cur:
+    notice is already active; anything else refuses (the door's F6).
+
+    **NOT PAST ITS OWN EXPIRY (#483).** Under the notice's parent lock, the
+    move lands only while the expiry has not reached the database's clock
+    (`dispatch.NOTICE_UNEXPIRED`): a dispatch the clock overtook is the
+    sweeper's to end `dispatch_expired`, and activating it would let the
+    next sweep end it `expired`, which says the audience was served."""
+    with conn.transaction(), conn.cursor() as cur:
+        lock_notice_parent(cur, tenant_id=tenant_id, notice_id=notice_id)
         cur.execute(
-            "UPDATE spine.notices SET state = 'notice_active' "
-            "WHERE tenant_id = %s AND notice_id = %s "
-            "AND state = 'dispatching'",
+            "UPDATE spine.notices n SET state = 'notice_active' "
+            "WHERE n.tenant_id = %s AND n.notice_id = %s "
+            "AND n.state = 'dispatching' AND " + NOTICE_UNEXPIRED,
             (tenant_id, notice_id))
         if cur.rowcount != 1:
             cur.execute("SELECT state FROM spine.notices WHERE "
                         "tenant_id = %s AND notice_id = %s",
                         (tenant_id, notice_id))
             got = cur.fetchone()
-            if not got or got[0] != "notice_active":
-                raise ValueError(
-                    "activation expected 'dispatching' and found "
-                    f"{got[0] if got else None!r}")
+            if got and got[0] == "notice_active":
+                return
+            raise ValueError(
+                "activation expected unexpired 'dispatching' and found "
+                f"{got[0] if got else None!r}")
 
 
 def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
@@ -2083,19 +2120,26 @@ def _resend_on_ambiguity(conn, *, tenant_id, card_id, notice_id, delivery_id,
     detail = (f"resent on ambiguity: no provider evidence within the "
               f"{window}-minute reconciliation window")
     with conn.transaction(), conn.cursor() as cur:
-        cur.execute("SELECT state FROM spine.notices WHERE tenant_id = %s "
-                    "AND notice_id = %s FOR SHARE", (tenant_id, notice_id))
+        cur.execute("SELECT n.state, " + NOTICE_UNEXPIRED + " FROM "
+                    "spine.notices n WHERE n.tenant_id = %s "
+                    "AND n.notice_id = %s FOR SHARE", (tenant_id, notice_id))
         notice = cur.fetchone()
         if notice is None or notice[0] not in ("dispatching",
                                                "notice_active"):
+            return "ended"
+        if not notice[1]:
+            # #483: its expiry reached the database's clock — the sweeper's
+            # to end, never a resend's to extend.
             return "ended"
         cur.execute(
             "UPDATE spine.delivery_projections SET state = 'queued', "
             "detail = %s, updated_at = %s WHERE tenant_id = %s "
             "AND delivery_id = %s AND state = 'outcome_ambiguous' "
-            "AND attempt_count = %s AND updated_at = %s",
+            "AND attempt_count = %s AND updated_at = %s "
+            "AND EXISTS (SELECT 1 FROM spine.notices n WHERE "
+            "n.tenant_id = %s AND n.notice_id = %s AND " + NOTICE_IN_FORCE + ")",
             (detail, send_clock, tenant_id, delivery_id, read_attempts,
-             read_since))
+             read_since, tenant_id, notice_id))
         if cur.rowcount != 1:
             return "raced"
         # `delivery.resent_on_ambiguity` is NOT staged here: 0130's trigger

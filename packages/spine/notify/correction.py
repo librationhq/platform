@@ -231,11 +231,11 @@ RETURN_HOLDS = ("reopen_not_sealed", "correction_not_sealed",
                 "reach_unreadable", "returns_to_triage")
 
 #: A notice DISPATCHED to its audience: every state the model reaches only
-#: through `notice_dispatch` (approved → dispatching → notice_active →
-#: notice_resolved | expired).
+#: through `notice_dispatch` (including a non-serving expiry before
+#: activation). This means dispatch began, never that reach was proven.
 DISPATCHED = sorted(n.value for n in (
     Notice.DISPATCHING, Notice.NOTICE_ACTIVE, Notice.NOTICE_RESOLVED,
-    Notice.EXPIRED))
+    Notice.EXPIRED, Notice.DISPATCH_EXPIRED))
 
 #: G-4'S REPORTER-FACING BRANCH (J-1.outsider, ruling 117), over card alias
 #: `c`, ONE spelling for the organ that performs it
@@ -373,6 +373,7 @@ def correction_holds(conn, *, tenant_id: str,
             "  AND e.literal IN ('notice.resolved', 'notice.expired') "
             "  AND e.payload->>'notice_id' = n.notice_id::text "
             "WHERE n.tenant_id = %s AND n.card_id = %s AND n.harm_correction "
+            "AND n.state IN ('notice_resolved','expired') "
             "ORDER BY e.seq", (tenant_id, tenant_id, card_id))
         ended = cur.fetchall()
         # every harm correction on the card with no confession whose honest
@@ -400,7 +401,8 @@ def correction_holds(conn, *, tenant_id: str,
             "  AND x.literal IN ('notice.resolved', 'notice.expired') "
             "  AND x.payload->>'notice_id' = n.notice_id::text "
             "  WHERE n.tenant_id = %s AND n.card_id = e.card_id "
-            "  AND n.harm_correction AND n.correction_event_id = e.event_id) "
+            "  AND n.harm_correction AND n.correction_event_id = e.event_id "
+            "  AND n.state IN ('notice_resolved','expired')) "
             "ORDER BY e.seq",
             (tenant_id, tenant_id, card_id, tenant_id, tenant_id))
         named = cur.fetchall()

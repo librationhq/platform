@@ -233,6 +233,15 @@ class UnclassifiablePerson(ValueError):
         self.notice_id = notice_id
         self.member_refs = member_refs
 
+
+class UnknownSuppressionReason(ValueError):
+    """A suppression detail whose obligation meaning has not been ruled.
+
+    The named-notice read still raises this ValueError with its full reason.
+    The campus sweep catches only this known refusal shape and returns all
+    candidate people on that notice as refused, without guessing a task.
+    """
+
 #: The bar canon sets: `gateway-accepted-or-better` (ARCHITECTURE.md:803),
 #: spelled in the rungs 0070/0089 actually built.
 _REACHED = ("gateway_accepted", "carrier_delivered", "confirmed_read")
@@ -484,7 +493,7 @@ def _obligation_survives(details, member_ref) -> bool:
               or any(mark in detail for mark in _ENDING_MARKS)):
             continue
         else:
-            raise ValueError(
+            raise UnknownSuppressionReason(
                 f"{member_ref} carries an endpoint_suppressed row whose "
                 f"reason is {detail!r}, which this worker does not know. "
                 "The state means two different things (the invalidation "
@@ -495,7 +504,8 @@ def _obligation_survives(details, member_ref) -> bool:
     return survives
 
 
-def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
+def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
+                     errors: list[dict] | None = None
                      ) -> list[dict]:
     """WHO IS STILL OWED THIS NOTICE — a read, and only a read.
 
@@ -541,6 +551,15 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
     anyone: it opens a task, and only their being reached, or a name on its
     resolve, ends the hold. No backfill either: this derives on read, so a
     person already stuck is tasked by the next beat.
+
+    **A DISPATCH THAT EXPIRED BEFORE IT FINISHED (`dispatch_expired`, #483)
+    owes every signed person** it did not reach, read from the approval's
+    snapshot rather than from rows, because the end can come before a row is
+    minted. A terminal dispatch whose signed audience cannot be read is
+    skipped only for this campus pass and counted in the optional `errors`
+    output; a named-notice call raises. An unreadable need trace also
+    refuses its candidates and records a notice-level error. Neither path
+    opens a task with an invented person or high-need mark.
     """
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -577,9 +596,72 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
              "ending": [f"%{mark}%" for mark in _ENDING_MARKS],
              "t": tenant_id, "n": notice_id})
         rows = cur.fetchall()
+        # A dispatch may expire before any row reaches a wire, including
+        # before rows are minted. Read the signed people, not merely rows.
+        from packages.spine.notify.send import _signed_audience
+        cur.execute(
+            "SELECT n.notice_id, a.artifact->>'snapshot_id' "
+            "FROM spine.notices n LEFT JOIN spine.approvals a "
+            "ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
+            "WHERE n.tenant_id = %s AND n.state = 'dispatch_expired' "
+            "AND (%s::uuid IS NULL OR n.notice_id = %s::uuid) "
+            "ORDER BY n.notice_id", (tenant_id, notice_id, notice_id))
+        ended = cur.fetchall()
+        accepted = {(str(nid), ref) for nid, ref, reached, *_ in rows
+                    if reached}
+        terminal_people = []
+        terminal_withdrawn = set()
+        terminal_unreadable = set()
+        for nid, snapshot_ref in ended:
+            try:
+                if not snapshot_ref:
+                    raise ValueError("expired dispatch has no signed snapshot id")
+                # The artifact's UUID cast and snapshot lookup belong to
+                # THIS notice, not the campus-wide census. A malformed
+                # sealed pointer must not starve unrelated people's tasks.
+                cur.execute(
+                    "SELECT inclusion_traces FROM spine.impact_snapshots "
+                    "WHERE tenant_id = %s AND snapshot_id = %s::uuid",
+                    (tenant_id, snapshot_ref))
+                snap = cur.fetchone()
+                if snap is None:
+                    raise ValueError("expired dispatch's signed snapshot is absent")
+                signed, _, withdrawn = _signed_audience(
+                    cur, tenant_id=tenant_id, traces=snap[0])
+            except Exception as exc:
+                if notice_id is not None or conn.closed:
+                    raise
+                # SQL error text can carry a malformed artifact value and
+                # trace data. Logs name the notice and bounded error class;
+                # the gated return/DB retain person-grain detail.
+                _LOG.error("signed audience unreadable on expired dispatch "
+                           "%s (code=signed_audience_unreadable, "
+                           "error_type=%s); continuing", nid,
+                           type(exc).__name__)
+                if errors is not None:
+                    errors.append({"notice_id": str(nid),
+                                   "code": "signed_audience_unreadable"})
+                terminal_unreadable.add(str(nid))
+                continue
+            # A member's own declaration revocation removes the last-inch
+            # obligation, just as declaration_revoked suppressions do.
+            terminal_withdrawn.update((str(nid), ref) for ref in withdrawn)
+            terminal_people.extend((str(nid), ref) for ref in signed
+                                   if ref not in withdrawn
+                                   if (str(nid), ref) not in accepted)
+        terminal_set = set(terminal_people)
+        suppression_by_person = {
+            (str(nid), member_ref): suppressions
+            for (nid, member_ref, _, _, _, _, _, suppressions, _) in rows
+        }
         candidates = []
         for (nid, member_ref, reached, any_closed, all_closed, any_dead,
              any_unknown, suppressions, unknown) in rows:
+            if str(nid) in terminal_unreadable or \
+                    (str(nid), member_ref) in terminal_withdrawn:
+                continue
+            if (str(nid), member_ref) in terminal_set:
+                continue
             if reached:
                 continue
             if unknown:
@@ -597,12 +679,32 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
                 # machine is still working, under either leg of R5.
                 continue
             candidates.append((str(nid), member_ref, any_closed, all_closed,
-                               any_dead, any_unknown, suppressions))
+                               any_dead, any_unknown, suppressions, False))
+        candidates.extend(
+            (nid, ref, False, False, False, False,
+             suppression_by_person.get((nid, ref)), True)
+            for nid, ref in sorted(terminal_set))
         if not candidates:
             return []
         owed: dict[str, set[str]] = {}
         for nid, member_ref, *_ in candidates:
             owed.setdefault(nid, set()).add(member_ref)
+        # Validate EVERY candidate's suppression meaning before emitting
+        # even one person. A later unknown word must refuse the whole notice
+        # rather than letting an earlier candidate open a task first. The
+        # direct/named-notice call still raises the typed ValueError below.
+        suppression_survives: dict[tuple[str, str], bool] = {}
+        suppression_bad = set()
+        for (nid, member_ref, _, _, _, _, suppressions, _) in candidates:
+            if not suppressions:
+                continue
+            try:
+                suppression_survives[(nid, member_ref)] = (
+                    _obligation_survives(suppressions, member_ref))
+            except UnknownSuppressionReason:
+                if notice_id is not None:
+                    raise
+                suppression_bad.add(nid)
         # **P2-2 — THE REFUSAL IS SCOPED TO ITS NOTICE, NEVER TO THE CAMPUS
         # (ARC-β door docket, cured under founder ruling C2-1's entry
         # conditions).** This was one dict comprehension, so a SINGLE
@@ -618,7 +720,20 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
         # is the only call that has other notices to keep answering for.
         high: dict[str, set[str]] = {}
         refused: dict[str, str] = {}
+        for nid in sorted(suppression_bad):
+            _LOG.error("restore-reach sweep REFUSED notice %s "
+                       "(%d candidate person(s), "
+                       "code=unknown_suppression_reason); continuing",
+                       nid, len(owed[nid]))
+            if errors is not None:
+                errors.append({"notice_id": nid,
+                               "code": "unknown_suppression_reason"})
+            refused[nid] = (
+                f"notice {nid} has an unknown suppression reason; "
+                "no task was opened")
         for nid, refs in sorted(owed.items()):
+            if nid in refused:
+                continue
             try:
                 high[nid] = _high_need(cur, tenant_id, nid, refs)
             except UnclassifiablePerson as exc:
@@ -656,9 +771,27 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
                     "the sealed traces cannot classify) and swept the rest "
                     "of the campus", nid, len(exc.member_refs))
                 refused[nid] = str(exc)
+            except Exception as exc:
+                if notice_id is not None or conn.closed:
+                    raise
+                # Invalid trace booleans/UUIDs can raise inside SQL before
+                # `_high_need` can construct its typed person refusal. Keep
+                # the people in the return, refuse their classification,
+                # count the notice, and continue with clean notices.
+                _LOG.error("restore-reach need unreadable on notice %s "
+                           "(%d candidate person(s), "
+                           "code=high_need_unreadable, error_type=%s); "
+                           "continuing", nid, len(refs),
+                           type(exc).__name__)
+                if errors is not None:
+                    errors.append({"notice_id": nid,
+                                   "code": "high_need_unreadable"})
+                refused[nid] = (
+                    f"notice {nid}'s signed need could not be classified "
+                    f"({type(exc).__name__}); no task was opened")
     unreached = []
     for (nid, member_ref, any_closed, all_closed, any_dead, any_unknown,
-         suppressions) in candidates:
+         suppressions, dispatch_ended) in candidates:
         if nid in refused:
             # **THE REFUSAL SURFACES ITS PEOPLE, AND ALL OF THEM.** Not the
             # named ghost alone: with `_high_need` refused there is no
@@ -679,7 +812,12 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
         # (`any_closed` on both legs since 2026-11-04: `all_closed` alone also
         # answers true of a person whose every leg was withdrawn with no seal,
         # who has no closed channel and no word.)
-        if any_closed and (mark or all_closed):
+        # A dispatch that expired before it finished is the fifth reason, and
+        # it comes first: no channel clock decides a notice that has ended.
+        # Its operator sentence is the one issue #483 approves verbatim.
+        if dispatch_ended:
+            reason = "dispatch_expired"
+        elif any_closed and (mark or all_closed):
             # a dead channel is not a clock that ran out, and the human
             # working the last inch is owed the difference (R6, 0094) — nor
             # is an outcome nobody can know (ruling 131, 0130): a person
@@ -688,7 +826,7 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
             reason = ("channel_failed" if any_dead else
                       "outcome_unknown" if any_unknown else
                       "unreached_timeout")
-        elif suppressions and _obligation_survives(suppressions, member_ref):
+        elif suppressions and suppression_survives[(nid, member_ref)]:
             reason = "endpoint_suppressed"
         else:
             continue
@@ -789,7 +927,8 @@ def _high_need(cur, tenant_id: str, notice_id: str,
 
 
 def open_restore_reach_tasks(conn, *, tenant_id: str,
-                             notice_id: str | None = None) -> list[dict]:
+                             notice_id: str | None = None,
+                             errors: list[dict] | None = None) -> list[dict]:
     """THE SWEEP. Worker-callable, `mark_ambiguous`'s shape — a cadence
     is the caller's, and no cron is invented here.
 
@@ -833,6 +972,8 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
     clean notices open their tasks, and the refused notice's people come
     back carrying `refused` instead of quietly vanishing. A call that NAMES
     a notice still raises, because there is nothing else it was asked about.
+    This also covers an unruled suppression detail: every candidate on its
+    notice is refused before any task mutation, while other notices proceed.
 
     Returns one dict per unreached person whose last inch is not resolved
     (or whose derivation was refused) — `notice_id`, `member_ref`,
@@ -842,14 +983,16 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
     broken one. **A dict carrying `refused` is the third case and the loud
     one:** no task was opened and none could be — `reason` and `high_need`
     are None because the sealed record cannot say — and a caller that treats
-    it as a task is writing a value nobody ruled."""
+    it as a task is writing a value nobody ruled. `errors`, when supplied,
+    receives notice-level unreadable signed-audience, need, or suppression
+    refusals; the worker reports their count separately."""
     if (not conn.autocommit
             or conn.info.transaction_status != TransactionStatus.IDLE):
         raise ValueError(
             "open_restore_reach_tasks requires an idle AUTOCOMMIT connection: "
             "each task needs its own transaction and fresh closure reads")
     unreached = derive_unreached(conn, tenant_id=tenant_id,
-                                 notice_id=notice_id)
+                                 notice_id=notice_id, errors=errors)
     if not unreached:
         return []
     opened = []

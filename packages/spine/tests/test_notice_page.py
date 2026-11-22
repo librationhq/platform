@@ -95,7 +95,7 @@ class EmailAdapter:
 
 
 class LifecycleMap(unittest.TestCase):
-    """The page's live/over split must COVER 0003's ratified lifecycle.
+    """The page's live/over split must cover the migrated lifecycle.
 
     A door read the previous version's comment — "keyed off the ratified
     lifecycle" — and pointed out that this was a claim about provenance
@@ -106,20 +106,28 @@ class LifecycleMap(unittest.TestCase):
     build failure instead of a resident being told a closed notice is live.
     """
 
-    def _states_in_0003(self):
-        sql = (pathlib.Path(__file__).resolve().parents[3] / "db" /
-               "migrations" / "0003_cards_and_tuple.sql").read_text()
+    def _schema_states(self):
+        root = pathlib.Path(__file__).resolve().parents[3] / "db" / "migrations"
+        sql = (root / "0003_cards_and_tuple.sql").read_text()
         # the notices CHECK, taken from the file rather than restated.
         block = sql.split("CREATE TABLE spine.notices", 1)[1]
         block = block.split("CHECK (state IN (", 1)[1].split("))", 1)[0]
-        return {s.strip().strip("'") for s in block.split(",") if s.strip()}
+        states = {s.strip().strip("'") for s in block.split(",") if s.strip()}
+        for migration in sorted(root.glob("[0-9]*.sql")):
+            text = migration.read_text()
+            marker = "ADD CONSTRAINT notices_state_check CHECK (state IN ("
+            if marker in text:
+                block = text.split(marker, 1)[1].split("))", 1)[0]
+                states = {s.strip().strip("'") for s in block.split(",")
+                          if s.strip()}
+        return states
 
     def test_the_page_map_COVERS_the_whole_ratified_lifecycle(self):
         from packages.spine.api.app import LIVE_STATES, OVER_STATES
-        schema = self._states_in_0003()
+        schema = self._schema_states()
         self.assertEqual(
             LIVE_STATES | set(OVER_STATES), schema,
-            "the notice page's lifecycle map and 0003's CHECK disagree — a "
+            "the notice page's lifecycle map and latest CHECK disagree — a "
             "state the page does not know is a state it would guess about "
             "to a person reading an emergency notice")
         self.assertEqual(LIVE_STATES & set(OVER_STATES), set(),
@@ -173,7 +181,7 @@ class NoticePage(unittest.TestCase):
             for sfx in ("page", "exp", "two", "tok", "many", "fail",
                         "stop", "noexp", "unk", "pre", "seal", "dlr",
                         "mail", "mx",
-                        "closed0", "closed1", "closed2", "closed3"):
+                        "closed0", "closed1", "closed2", "closed3", "closed4"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -450,6 +458,7 @@ class NoticePage(unittest.TestCase):
         EXPECTED = {
             "notice_resolved": "This notice has been resolved.",
             "expired": "This notice has expired.",
+            "dispatch_expired": "This notice has expired.",
             "withdrawn": "withdrawn before it was ever approved",
             "rejected": "not approved, and a message should not have gone",
         }
@@ -463,16 +472,20 @@ class NoticePage(unittest.TestCase):
                 token, delivery_id = rows[0]
                 self.client.get(f"/n/{token}")
                 with self.conn.cursor() as cur:
-                    # state ends it; the clock is left RUNNING on purpose.
-                    cur.execute("UPDATE spine.notices SET state = %s "
-                                "WHERE notice_id = %s", (state, notice))
+                    # state ends it; only the earlier terminals deliberately
+                    # retain a future clock after their end.
+                    cur.execute("UPDATE spine.notices SET state = %s, "
+                                "expiry = CASE WHEN %s = 'dispatch_expired' "
+                                "THEN clock_timestamp() ELSE expiry END "
+                                "WHERE notice_id = %s", (state, state, notice))
                     cur.execute("SELECT expiry FROM spine.notices WHERE "
                                 "notice_id = %s", (notice,))
                     expiry = cur.fetchone()[0]
-                self.assertGreater(
-                    expiry, datetime.now(timezone.utc),
-                    "the fixture did not reproduce the case — the clock "
-                    "must still be running for this to bite")
+                if state != "dispatch_expired":
+                    self.assertGreater(
+                        expiry, datetime.now(timezone.utc),
+                        "the fixture did not reproduce the case — the clock "
+                        "must still be running for this to bite")
                 r = self.client.get(f"/n/{token}")
                 self.assertEqual(r.status_code, 200,
                                  "a closed notice vanished")
@@ -497,10 +510,20 @@ class NoticePage(unittest.TestCase):
         notice, rows, _ = self._sent_notice("unk")
         token, delivery_id = rows[0]
         with self.conn.cursor() as cur:
-            # 0003's CHECK forbids a bogus state, which is exactly why the
-            # map is guarded by LifecycleMap above — this drops the CHECK
-            # for one row to prove the RUNTIME's own behaviour, then
-            # restores it, so the schema law is never left weakened.
+            # The latest migration's CHECK forbids a bogus state. Capture
+            # the actual validated, table-bound definition before dropping
+            # it: a later migration may have widened the vocabulary.
+            cur.execute(
+                "SELECT pg_get_constraintdef(c.oid), c.convalidated "
+                "FROM pg_constraint AS c WHERE "
+                "c.conrelid = 'spine.notices'::regclass "
+                "AND c.conname = 'notices_state_check' "
+                "AND c.contype = 'c'")
+            original_check = cur.fetchone()
+            self.assertIsNotNone(original_check)
+            check_definition, validated = original_check
+            self.assertTrue(validated, "the notice state CHECK was not validated")
+            # Drop it only to prove the runtime's own unknown-state behaviour.
             cur.execute("ALTER TABLE spine.notices DROP CONSTRAINT "
                         "notices_state_check")
             try:
@@ -511,12 +534,19 @@ class NoticePage(unittest.TestCase):
             finally:
                 cur.execute("UPDATE spine.notices SET state = "
                             "'notice_active' WHERE notice_id = %s", (notice,))
+                # This text came from pg_constraint for this exact table and
+                # constraint, never from a request or a duplicated state list.
                 cur.execute(
                     "ALTER TABLE spine.notices ADD CONSTRAINT "
-                    "notices_state_check CHECK (state IN ('draft',"
-                    "'pending_approval','approved','dispatching',"
-                    "'notice_active','withdrawn','rejected','expired',"
-                    "'notice_resolved'))")
+                    "notices_state_check " + check_definition)
+            cur.execute(
+                "SELECT pg_get_constraintdef(c.oid), c.convalidated "
+                "FROM pg_constraint AS c WHERE "
+                "c.conrelid = 'spine.notices'::regclass "
+                "AND c.conname = 'notices_state_check' "
+                "AND c.contype = 'c'")
+            self.assertEqual(cur.fetchone(), original_check,
+                             "the exact validated notice CHECK was not restored")
         self.assertEqual(r.status_code, 200)
         self.assertIn(UNKNOWN_STATE, r.text,
                       "the page guessed at a status it does not know")
@@ -531,6 +561,14 @@ class NoticePage(unittest.TestCase):
                         "WHERE delivery_id = %s", (delivery_id,))
             self.assertEqual(cur.fetchone()[0], 0,
                              "an unrecognised state still counted")
+        with self.assertRaises(psycopg.errors.CheckViolation) as refused:
+            with self.conn.cursor() as cur:
+                cur.execute("UPDATE spine.notices SET state = "
+                            "'notice_superseded' WHERE notice_id = %s",
+                            (notice,))
+        self.assertEqual(refused.exception.diag.constraint_name,
+                         "notices_state_check",
+                         "a different guard refused the bogus state")
 
     def test_a_notice_with_NO_EXPIRY_never_says_None(self):
         """`spine.notices.expiry` is nullable — `expiry_in_flight` (0006)

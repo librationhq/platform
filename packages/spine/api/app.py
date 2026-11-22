@@ -948,10 +948,9 @@ def _appeal(body: ReportIn) -> ReportOut:
 LIVE_STATES = frozenset({"draft", "pending_approval", "approved",
                          "dispatching", "notice_active"})
 
-# The POST-DISPATCH endings — per `statespec/model.py` both are reachable
-# only from `notice_active`, so these are the two a page-holder can
-# lawfully meet. Each ends the notice for a DIFFERENT reason and the reader
-# is owed the real one; "expired" is not a polite synonym for "resolved".
+# The post-dispatch endings can reach a page-holder after activation, or
+# after expiry while a row was already sending. Each ends the notice for a
+# reason the reader is owed; "expired" is not a synonym for "resolved".
 #
 # The DRAFT-SIDE terminals are here too, and they say something different
 # ON PURPOSE. §5.9 (B-4) makes `withdrawn` and `rejected` alike reachable
@@ -971,6 +970,10 @@ OVER_STATES = {
     "rejected": "This notice was not approved, and a message should not "
                 "have gone out for it.",
 }
+# A dispatch can now expire before activation while an already-sending row
+# still returns a receipt. Reuse the existing accurate clock-ending words;
+# this maps a known terminal without authoring new member-facing copy.
+OVER_STATES["dispatch_expired"] = OVER_STATES["expired"]
 UNKNOWN_STATE = ("The status of this notice could not be determined, so "
                  "this page does not say whether it is still in effect.")
 
@@ -1579,9 +1582,9 @@ def _notice_html(owner_ref, expiry, approver_ref, approved_at,
     if expiry is None:
         validity = "No expiry was recorded for this notice."
     elif over_by_state is not None:
-        # The clock is NOT why this ended, so it is reported as the
-        # recorded fact it is — never as a validity window that outlived
-        # the notice.
+        # A terminal state's recorded expiry is a fact, never a validity
+        # window that outlived the notice. For dispatch_expired the clock
+        # also caused the ending; the banner above says that plainly.
         validity = f"Its recorded expiry was {esc(expiry)}."
     elif expired_by_clock:
         validity = f"This notice was valid until {esc(expiry)}."
