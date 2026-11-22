@@ -503,17 +503,14 @@ def _mark_unmeasured_resumed_sources(results, source_cases):
         if case is None:
             continue
         observation = row.get("u7_source_observation")
-        if isinstance(observation, dict):
-            if observation.get("status") == "unavailable" and observation.get("reason") != legacy_reason:
-                row["passed"] = False if row.get("disagreements") else None
+        if isinstance(observation, dict) and observation.get("status") in ("correct", "wrong"):
+            if u7_source.retained_grade(case, observation, _HARNESS.CHANNELS):
+                if observation["status"] == "wrong" or row.get("disagreements"):
+                    row["passed"] = False
                 continue
-            if observation.get("status") in ("correct", "wrong"):
-                if u7_source.retained_grade(case, observation, _HARNESS.CHANNELS):
-                    if observation["status"] == "wrong" or row.get("disagreements"):
-                        row["passed"] = False
-                    continue
-                row["legacy_u7_source_observation"] = observation
-        row["u7_source_observation"] = {"status": "unavailable", "reason": legacy_reason}
+            row["legacy_u7_source_observation"] = observation
+        if not isinstance(observation, dict) or observation.get("status") != "unavailable":
+            row["u7_source_observation"] = {"status": "unavailable", "reason": legacy_reason}
         notes = row.get("disagreements", [])
         packet_notes = [note for note in notes if note.startswith(("u7.", "u7:"))]
         # The old grader compared every expected field to its empty default
@@ -522,9 +519,11 @@ def _mark_unmeasured_resumed_sources(results, source_cases):
         # is independent evidence and stays in the grade.
         missing, _ = grade_case_model({"expect_model": {"u7": case["expect_model"]["u7"]}}, {})
         old_source = row.get("legacy_u7_source_observation", {})
-        captured_claim = isinstance(old_source, dict) and "observed_channels" in old_source and "observed_instants" in old_source
-        if (not captured_claim and sorted(packet_notes) == sorted(missing)
-                and not any(note.startswith("u7.") for note in row.get("carried", []))):
+        captured_claim = bool(row.get("u7_observed_fields")) or (
+            isinstance(old_source, dict) and "observed_channels" in old_source and "observed_instants" in old_source)
+        carried_claim = any(note.startswith("u7.") and ": unavailable" not in note
+                            for note in row.get("carried", []))
+        if not captured_claim and not carried_claim and sorted(packet_notes) == sorted(missing):
             unmeasured = packet_notes
         else:
             unmeasured = [note for note in packet_notes if note.startswith("u7.source_and_timestamp:")]
@@ -640,6 +639,11 @@ def main() -> int:
                "spend_total_usd": usd}
         if source is not None:
             row["u7_source_observation"] = source
+            if source["status"] == "unavailable":
+                # Field names distinguish captured nulls from an absent packet
+                # on resume without retaining the contents of the claim.
+                fields = fields_by_step.get("u7", {})
+                row["u7_observed_fields"] = sorted(case["expect_model"]["u7"].keys() & fields.keys())
             if source["status"] == "unavailable" and not disagreements:
                 row["passed"] = None
         results.append(row)

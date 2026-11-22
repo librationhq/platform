@@ -195,6 +195,38 @@ class OrdinaryU7Source(TestCase):
                 self.assertEqual(len(row["disagreements"]), int(failed))
                 self.assertEqual(report["u7_source"]["n"], 0)
 
+    def test_receipt_number_cannot_hide_a_conflicting_basic_or_extended_instant(self):
+        for case in tranche.load_cases(["packet_blanks.json"])[:2]:
+            stamp = datetime.fromisoformat(case[tranche.u7_source.DECLARATION])
+            actual = stamp.isoformat()
+            later = stamp.replace(hour=stamp.hour + 1)
+            for other in (later.isoformat(), later.strftime("%Y%m%d %H%M%S%z")):
+                for number in ("12345678", "20260814"):
+                    with self.subTest(case=case["id"], other=other, number=number):
+                        fields = tranche._HARNESS.response_for(case, "u7")
+                        fields["source_and_timestamp"] = f"{case['channel']} receipt {number} {actual} or {other}"
+                        result, _, _ = self.cli(case=case, headers=[("report", case["channel"], stamp)], seals=[],
+                                                walked={"route": "continue", "claims": {"u7": fields}})
+                        self.assertEqual(result["u7_source"], {"correct": 0, "wrong": 1, "n": 1, "unavailable": 0})
+
+    def test_unavailable_source_preserves_explicitly_observed_packet_errors_on_resume(self):
+        for case in tranche.load_cases(["packet_blanks.json"])[:2]:
+            fields = {key: None for key in case["expect_model"]["u7"] if key != "source_and_timestamp"}
+            stamp = datetime.fromisoformat(case[tranche.u7_source.DECLARATION])
+            with self.subTest(case=case["id"]):
+                result, _, _ = self.cli(case=case, headers=[("report", case["channel"], stamp)], seals=[],
+                                        walked={"route": "continue", "claims": {"u7": fields}})
+                row = result["results"][0]
+                omitted, _ = tranche.grade_case_model({"expect_model": case["expect_model"]}, {})
+                self.assertEqual(row["disagreements"], omitted)
+                self.assertEqual(row["u7_observed_fields"], sorted(fields))
+                resumed, _, walk = self.cli(case=case, headers=[], seals=[], prior=row)
+                walk.assert_not_called()
+                self.assertEqual(result["results"], resumed["results"])
+                self.assertIs(resumed["results"][0]["passed"], False)
+                self.assertEqual(resumed["u7_source"]["n"], 0)
+                self.assertEqual(resumed["strata"][case["classes"][0]]["n"], 1)
+
     def test_undeclared_ordinary_case_retains_its_existing_grade(self):
         ordinary = {**self.case}
         del ordinary["tranche_u7_received_at"]

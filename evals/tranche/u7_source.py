@@ -6,14 +6,17 @@ from packages.spine.understand.prompts import render_report
 
 FIELD = "source_and_timestamp"
 DECLARATION = "tranche_u7_received_at"
-TIMESTAMP_VERSION = 2
-# An extended date is recognizable on its own. A basic date needs a clock
-# marker to distinguish it from an ordinary eight-digit report identifier.
-# Keeping the date when its clock is malformed makes a competing stamp visible.
+TIMESTAMP_VERSION = 3
+_TIME = r"\d{2}(?::?\d{2}){0,2}(?:[.,]\d+)?"
+_ZONE = r"(?:[Zz]|[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?)"
+_END = r"(?![\w:+-]|[.,]\d)"
+_CLOCK = rf"{_TIME}{_ZONE}?{_END}"
+# After a compact date and a space, require a recognizable clock. The
+# beginning of a following calendar date is not a clock for a receipt ID.
+_SPACE_CLOCK = rf"(?:\d{{2}}:|\d{{4}}(?:\d{{2}})?{_END}|{_TIME}{_ZONE}{_END})"
 _STAMP = re.compile(
-    r"(?<!\w)(?:\d{4}-\d{2}-\d{2}|\d{8}(?=[Tt]| \d{2}))"
-    r"(?:[Tt ]\d{2}(?::?\d{2}){0,2}(?:[.,]\d+)?"
-    r"(?:[Zz]|[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?)?(?![\w:+-]|[.,]\d))?"
+    rf"(?<!\w)(?:\d{{4}}-\d{{2}}-\d{{2}}|\d{{8}}(?=[Tt]| {_SPACE_CLOCK}))"
+    rf"(?:[Tt ]{_CLOCK})?"
 )
 _CHANNEL_LABEL = re.compile(r"""\b(?:channel|source_channel)\s*[:=]\s*['"]?(\w+)""", re.I)
 
@@ -67,12 +70,15 @@ def retained_grade(case, observation, channels):
         return False
     contradiction = (sources != [channel] or observation["unresolved_channel"]
                      or any(stamp != received.replace(microsecond=0) for stamp in stamps))
-    if observation.get("timestamp_version") == TIMESTAMP_VERSION:
+    version = observation.get("timestamp_version")
+    # Version 2 could record a receipt number as an extra unresolved date.
+    # Its normalized observations without that ambiguity retain their grade.
+    if version == TIMESTAMP_VERSION or (version == 2 and not observation["unresolved_timestamp"]):
         wrong = contradiction or not stamps or observation["unresolved_timestamp"]
         return observation.get("status") == ("wrong" if wrong else "correct")
-    # The old extractor could omit a basic timestamp, including a conflicting
-    # one. An independently wrong channel or retained instant still holds.
-    return observation.get("timestamp_version") is None and observation.get("status") == "wrong" and contradiction
+    # The unversioned extractor could omit a basic timestamp. Either older
+    # grammar still proves failure from an independently wrong channel or time.
+    return version in (None, 2) and observation.get("status") == "wrong" and contradiction
 
 
 def observe(case, fields, headers, channels):
