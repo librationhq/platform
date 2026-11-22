@@ -25,7 +25,7 @@ wall 7.)
 
 For an ordinary review, follow the founder's current model and effort ruling for the assigning harness.
 Name the requested model in the brief. Follow `REVIEW.md` for served-model evidence and for the one
-fallback assignment after `CANNOT JUDGE`. [Recorded ordinary ruling](https://github.com/librationhq/platform/issues/563#issuecomment-7075500355) · [Fallback ruling](https://github.com/librationhq/platform/issues/563#issuecomment-7075386936)
+fallback assignment after `CANNOT JUDGE`.
 
 ## How many at once
 
