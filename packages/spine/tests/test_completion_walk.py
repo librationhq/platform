@@ -9,7 +9,20 @@ today is an ordinary test. A step it cannot walk today is the same real test,
 marked as a documented expected failure that names the open issue owning it;
 when that issue lands the test passes, unittest calls the pass an unexpected
 success and fails the run, and the change that built the step must remove
-the mark. A step that fails with no owning issue is not marked.
+the mark. A step that fails with no owning issue is not marked. Four marks cannot
+flip on their issue's landing alone (R4 #486, R5 #619, 4c #635, F #461):
+each says so in its mark and its row, and names what the change that lands
+its issue must update in the step.
+
+**COMPLETE MEANS ALL OF IT.** The last line of the result says `complete:
+yes` only when no step says NOT BUILT or FAILED, no screen a person meets
+says NOT PROVED, every floor's row is printed by its program, and every
+connection the product opened, counted at connect and by the database, was
+the application's own login. Keyboard reach is not walked by any step
+today: every screen a step names is listed as NOT PROVED with its owner
+(#590, under floor #454), no mark flips it, and until a change gives those
+screens a step of their own the walk is not complete, whatever its steps
+say.
 
 **A MARK OWNS ONLY ITS PROMISE.** Whatever a NOT BUILT step needs first is
 walked by a step of its own before it, and fails there, loudly. Inside a
@@ -21,11 +34,15 @@ reported FAILED by `run` below, so a mark never hides a broken behaviour.
 **WHO CONNECTS AS WHAT** (asked of the database, not assumed): from the
 first line of the fixture to the last step, `walk_case.Logins` asks every
 new connection who it is (session_user, current_user, superuser, row-
-security bypass, row_security, campuses visible with no campus set), and
-`test_99` fails if any connection the product opened (the API's routes, the
-worker, the intake worker, the second API process, the worker processes
-that die) was not the application's own login `spine_app` (0116), made a
-login in this class's own database the way `db/apply_harness.py:972` does.
+security bypass, row_security, campuses visible with no campus set),
+through every entry psycopg offers (`walk_case.ENTRIES`), and the database
+itself counts every login to the class's database (`walk_case.AUDIT`, a
+login trigger). `test_99` fails if any connection the product opened (the
+API's routes, the worker, the intake worker, the second API process, the
+worker processes that die) was not the application's own login `spine_app`
+(0116), made a login in this class's own database the way
+`db/apply_harness.py:972` does, and if the database counted a login that no
+observed entry opened.
 Until #482 lands the API and the worker share it. Migrations and seeding:
 the owner (`db_util.DSN`), on one connection the fixture closes before the
 first step; the class cleanup opens one more after the last step only to
@@ -38,8 +55,9 @@ access problem at the Aspen west door opener (journeys 1, 3, 4, 5 and 7);
 card B, danger words by web at the same door (journeys 2 and 6, and the
 #651 probe); card C, danger words by text (journey 2); card D, the card a
 worker dies on twice, in understanding and in dispatch, and whose apology
-expires in flight (the recoveries, and 5.2); card E, a draft for the #493
-probe; and, last, the burst that step 0 needs.
+expires in flight (the recoveries, and 5.2); the report filed just before
+the database restarts (8c); card E, a draft for the #493 probe; and, last,
+the burst that step 0 needs.
 
 **ORDER.** The steps run in the order of their method names. The probes of
 steps the product has not built run after the proof (steps 8x and 9x): on
@@ -70,6 +88,7 @@ from psycopg.conninfo import conninfo_to_dict
 
 from packages.spine import appeal, ride_back, worker
 from packages.spine.api import receipt_door as door
+from packages.spine.console import queue as console_queue
 from packages.spine.intake import worker as intake_worker
 from packages.spine.tests import db_util
 from packages.spine.tests import test_living_loop as living
@@ -197,6 +216,19 @@ def page_words(html):
     return reader.texts
 
 
+def _chain(exc):
+    """An error, the errors it groups, and their causes, in order."""
+    seen, todo = [], [exc]
+    while todo:
+        e = todo.pop(0)
+        if e is None or any(e is s for s in seen):
+            continue
+        seen.append(e)
+        todo += list(getattr(e, "exceptions", ())) + [e.__cause__,
+                                                     e.__context__]
+    return seen
+
+
 class Unbuilt(AssertionError):
     """The one failure a NOT BUILT step's mark owns: its promise."""
 
@@ -229,11 +261,14 @@ STEPS = {
         "notices (GET /api/console/cards/{card}/notices): one draft"),
     "test_14_the_operator_reads_her_queue_in_her_own_session": (
         "1.3", "report to proof: the approver's own session reads her queue "
-        "(GET /api/console/queue) and finds card A"),
+        "(GET /api/console/queue) and finds card A; #464's gap is only the "
+        "server's own refusal to assume the console's reader role, and any "
+        "other failure of the read fails the step"),
     "test_15_a_stranger_cannot_reach_her_report": (
-        "R1", "refusal: a stranger with no receipt, with another campus's "
-        "receipt over her report, and with another report's receipt gets the "
-        "one refused page and writes no contest"),
+        "R1", "refusal: a stranger with no receipt, and with another "
+        "campus's receipt over her report, gets the one refused page and "
+        "writes no contest; another report's receipt opens that report's "
+        "page, never hers"),
     "test_16_no_session_a_forged_session_and_another_campus_are_refused": (
         "R2", "refusal: the approval of card A's draft with no session, a "
         "forged session and a seat of another campus: 401 each, and the "
@@ -300,11 +335,13 @@ STEPS = {
         "escalation_task page on B; she acknowledges; the dispatcher hands "
         "the work on with a reason; the new assignee acknowledges"),
     "test_65_a_worker_killed_in_understanding_and_cut_connections_lose_nothing": (
-        "8", "recovery: a worker process killed while it understands card D, "
-        "and every connection of the application's login cut (the stand-in "
-        "for a database restart): the next worker reconnects and carries D "
+        "8", "recovery: no card is left received by an earlier step (else "
+        "the step names it); a worker process killed while it understands "
+        "card D, and every connection of the application's login cut "
+        "(pg_terminate_backend): the next worker reconnects and carries D "
         "on; no report is left received or understanding (the walk's own "
-        "read). No send is in flight here: that is step 8b"),
+        "read). No send is in flight here: that is step 8b; the database "
+        "itself restarts in 8c"),
     "test_67_a_worker_killed_during_dispatch_sends_nothing_twice": (
         "8b", "recovery: the approver approves D's notice; a worker process "
         "dies during its dispatch with the harmed person's text taken by the "
@@ -313,6 +350,18 @@ STEPS = {
         "the send unknown and finds it in the carrier's message list; each "
         "phone holds the notice once, and the approver's read shows every "
         "fate"),
+    "test_68_the_database_restarts_and_the_worker_carries_on": (
+        "8c", "recovery: a report is filed; the database restarts for real "
+        "(the container the test helper started for this worker, through "
+        "docker, and no other; the server's own start time read before and "
+        "after); the worker's beat on its old connection fails, it "
+        "reconnects as run_forever does and its next beat carries the "
+        "report on; no report is left received or understanding (the walk's "
+        "own read); nothing is sent again: the case's phones and the "
+        "stand-in mail wire hold nothing new, a page that reaches the pager "
+        "is one the pager never held and opened after the restart (the "
+        "walk's own read), and no send's id is twice on the carrier's list. "
+        "Nothing was in flight at the restart: an in-flight send is 8b's"),
     "test_70_a_stranger_verifies_the_export_and_refuses_a_rewritten_one": (
         "7", "proof: the approver fetches card A's export; the stranger, "
         "holding the file, the authority's certificate and the head, runs "
@@ -324,18 +373,24 @@ STEPS = {
         "clock waits at the desk, each read in the approver's own session"),
     "test_81_a_carrier_message_delivered_twice_makes_one_report": (
         "R4", "refusal: the stand-in carrier delivers the same text from the "
-        "same phone twice to today's webhook; it makes one report (the "
-        "walk's own count)"),
+        "same phone twice to today's webhook; the first delivery makes a "
+        "report, and the two make one (the walk's own count). This step "
+        "cannot flip on #486's landing alone: the change that lands #486 "
+        "must put the carrier's message id into these two deliveries"),
     "test_82_an_operator_act_sent_twice_is_applied_once": (
         "R5a", "refusal: the approver resolves one open clock twice; the "
         "first is taken, the repeat is refused and the clock is gone from "
         "her list: applied once"),
     "test_83_a_repeated_operator_act_answers_its_known_outcome": (
         "R5", "refusal: the repeat of that act answers the act's known "
-        "outcome (the same status and body as the first)"),
+        "outcome (the same status and body as the first). This step cannot "
+        "flip on #619's landing alone: the change that lands #619 must send "
+        "R5a's two acts through the command id it adds"),
     "test_84_the_words_change_after_the_approver_reviewed_them": (
         "R3a", "the approver reads card E's draft in her session; the "
-        "dispatcher then types an instruction into it"),
+        "dispatcher then types an instruction into it; her session's read "
+        "of the draft now carries the typed line in the words she would "
+        "approve"),
     "test_85_an_approval_made_stale_by_changed_words_is_refused": (
         "R3", "refusal: the approver's approval of words she did not review "
         "is refused and nothing is written (her read still shows the "
@@ -348,7 +403,9 @@ STEPS = {
         "4c", "appeal: the seat the product routed her contest to answers it "
         "(today's only answers speak of a notice); her page, as served, "
         "shows an answer, and the answer says nothing about a notice she "
-        "never contested"),
+        "never contested. This step cannot flip on #635's landing alone: "
+        "the change that lands #635 must have it give one of the answers "
+        "#635 defines for a contested handling"),
     "test_88_a_second_contest_is_filed_and_listed": (
         "4b.1", "appeal: the witness contests card B's handling through her "
         "receipt page; the dispatcher's list shows it and the seat it was "
@@ -370,15 +427,20 @@ STEPS = {
         "until the door answers queued"),
     "test_94_step_zero_the_queued_report_drains_under_the_app_login": (
         "0z", "step zero: the intake worker, on the application's login, "
-        "drains the queued report and it arrives"),
+        "drains the queued report and it arrives; #510's gap is only the "
+        "refusal of the missing right on spine.intake_overflow, and any "
+        "other database error fails the step"),
     "test_95_the_floor_rows_come_from_their_program": (
         "F", "the sixteen acceptance floors' rows, printed by the program "
-        "#461 owns"),
+        "#461 owns. This step cannot flip on #461's landing alone: it runs "
+        "a guessed entry (road/floors.py), and the change that lands #461 "
+        "must point it at the program it lands"),
     "test_99_every_connection_the_product_opened_was_the_app_login": (
         "0 (end)", "who connects as what, to the end: every connection the "
         "product opened in the whole walk, the processes it started "
         "included, answered as spine_app, no superuser, no row-security "
-        "bypass, row security on, no campus visible unset"),
+        "bypass, row security on, no campus visible unset; and every login "
+        "the database itself counted was one an observed entry opened"),
 }
 
 #: The steps whose passing means the product refused what it must refuse.
@@ -489,6 +551,9 @@ KEYBOARD = "keyboard reach: NOT PROVED (#590; floor #454)"
 class CompletionWalk(unittest.TestCase):
     #: (method, state, why) as each step ends; the report is rendered from it.
     outcomes: list = []
+    #: The logins the database counted that no observed entry opened (step
+    #: 0 (end)); None until that step reads the count.
+    unseen = None
 
     # ── the fixture: the owner seeds, then leaves ─────────────────────────
     @classmethod
@@ -580,6 +645,8 @@ class CompletionWalk(unittest.TestCase):
         owner.execute(f"GRANT USAGE ON SCHEMA spine, graph TO {case.READ_ROLE}")
         owner.execute("GRANT SELECT ON ALL TABLES IN SCHEMA spine, graph TO "
                       f"{case.READ_ROLE}")
+        # the database's own count of every login from here on
+        case.count_logins(owner, case.READ_ROLE)
         story = NOW
         with owner.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id',%s,false)",
@@ -678,7 +745,7 @@ class CompletionWalk(unittest.TestCase):
             "NOT BUILT step's whole traceback is in the run's log.")
         text, head = case.render(rows, screens, drafts, arrangement,
                                  cls.logins.wrong(), case.STAND_INS,
-                                 floor_state)
+                                 floor_state, cls.unseen)
         case.write(text, head)
 
     # ── the report reads each step's own result ────────────────────────────
@@ -1009,12 +1076,22 @@ class CompletionWalk(unittest.TestCase):
         EXPECTED_FAILURE_PATH: packages/spine/console/queue.py
         """
         card, = self.need("a_card")
-        desk = self.seat(case.APPROVER, raising=False)
-        queue = desk.get("/api/console/queue")
-        listed = (queue.status_code == 200 and card in
-                  [row["card_id"] for row in queue.json()["rows"]])
-        self.promise("#464", listed, f"her queue answered "
-                     f"{queue.status_code} and does not list card A")
+        refused = None
+        try:
+            queue = self.seat(case.APPROVER).get("/api/console/queue")
+        except Exception as exc:  # noqa: BLE001 — only #464's is kept
+            # the server's own error: #464's gap is the refusal to assume
+            # the reader role; any other error is not the mark's
+            said = [f"{type(e).__name__}: {e}" for e in _chain(exc)]
+            owned = f"cannot assume {console_queue.READER_ROLE!r}"
+            if not any(owned in line for line in said):
+                raise
+            refused = " / ".join(said)
+        self.promise("#464", refused is None,
+                     f"her queue was refused by the server: {refused}")
+        self.assertEqual(queue.status_code, 200, queue.text)
+        self.assertIn(card, [row["card_id"] for row in queue.json()["rows"]],
+                      "her queue does not list card A")
 
     def test_15_a_stranger_cannot_reach_her_report(self):
         report, receipt = self.need("a_report", "a_receipt")
@@ -1384,8 +1461,32 @@ class CompletionWalk(unittest.TestCase):
         self.assertEqual(took.status_code, 200, took.text)
 
     # ── RECOVERY ──────────────────────────────────────────────────────────
+    def left_behind(self):
+        """Every card still received or understanding (the walk's own read),
+        each named by the step that filed it (read from who reported it)."""
+        filed = {case.MEMBER: "1.1", case.WITNESS: "2.1",
+                 case.TEXTER: "2.2 or R4",
+                 "walk-passerby@example.edu": "R1",
+                 case.MAIL[case.HARMED]: "8",
+                 "walk-restart@example.edu": "8c",
+                 "walk-second@example.edu": "8x"}
+        return [f"{card} (filed in step {filed.get(who, 'none named')}) is "
+                f"{base}" for card, base, who in self.read(
+                    "SELECT c.card_id::text, c.base, min(r.reporter_ref) "
+                    "FROM spine.cards c LEFT JOIN spine.reports r ON "
+                    "r.tenant_id = c.tenant_id AND r.card_id = c.card_id "
+                    "WHERE c.tenant_id = %s AND c.base IN ('received', "
+                    "'understanding') GROUP BY c.card_id, c.base, "
+                    "c.created_at ORDER BY c.created_at", T1)]
+
     def test_65_a_worker_killed_in_understanding_and_cut_connections_lose_nothing(
             self):
+        # the worker that dies takes the oldest received card: it must be
+        # D, so nothing an earlier step filed may still wait
+        behind = self.left_behind()
+        self.assertEqual(behind, [], "an earlier step left a card behind, so "
+                         "the worker that dies would not take card D: this "
+                         "is that step's failure, not step 8's")
         r = self.member.post("/api/reports", json={
             "reporter_ref": case.MAIL[case.HARMED],
             "content_text": "The Aspen west door opener is dead again this "
@@ -1397,8 +1498,8 @@ class CompletionWalk(unittest.TestCase):
                              label="the worker that dies")
         self.assertEqual(dying.returncode, -signal.SIGKILL, dying.stderr)
         self.assertEqual(self.base_of(card)[0], "understanding")
-        # every connection the application's login holds is cut, the way a
-        # database restart cuts them (the stand-in the report names)
+        # every connection the application's login holds is cut (the
+        # database's own restart is step 8c)
         with psycopg.connect(APP_DSN, autocommit=True) as cutter:
             cutter.execute(
                 "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
@@ -1484,6 +1585,70 @@ class CompletionWalk(unittest.TestCase):
                                              "endpoint_suppressed": 1}, read)
         self.case["d_notice"] = notice
 
+    def test_68_the_database_restarts_and_the_worker_carries_on(self):
+        self.assertEqual(self.left_behind(), [], "an earlier step left a card "
+                         "behind: this is that step's failure, not 8c's")
+        r = self.member.post("/api/reports", json={
+            "reporter_ref": "walk-restart@example.edu",
+            "content_text": "The Aspen west door opener chimes but does not "
+                            "move."})
+        self.assertEqual(r.status_code, 200, r.text)
+        card = r.json()["card_id"]
+        self.case["f_card"] = card
+        self.assertEqual(self.base_of(card)[0], "received")
+        carried = len(self.carrier.store.rows())
+        mailed = len(self.mail.store.rows())
+        [(started,)] = self.read("SELECT pg_postmaster_start_time()::text")
+        # the real restart: the walk's own container, and no other
+        reader, was, now = case.restart_database(db_util, READ_DSN)
+        print(f"\n--- step 8c: the container started at {was}, then at {now}",
+              file=sys.stderr)
+        self.addClassCleanup(reader.close)
+        reader.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+        type(self).reader = reader
+        [(again,)] = self.read("SELECT pg_postmaster_start_time()::text")
+        self.assertNotEqual(again, started, "the server did not restart")
+        # the worker's beat on the connection the restart cut fails…
+        with self.assertRaises(psycopg.OperationalError):
+            worker.beat(self.machine, tenant_id=T1, adapter=self.carrier,
+                        now=NOW)
+        # …it reconnects as `run_forever` does, and its next beat carries on
+        type(self).machine = worker._connect(APP_DSN, T1)
+        out = self.beat()
+        self.assertEqual(out["understanding"]["understood"], 1, out)
+        self.assertEqual(self.base_of(card)[0], "active", out)
+        self.assertEqual(self.left_behind(), [], "a report was left behind")
+        # nothing sent again: nothing new at any phone of the case or on the
+        # stand-in mail wire; a page at the pager is a new page, never one
+        # the pager held before, opened after the restart (a clock that came
+        # due may page); and no send's id twice on the carrier's list
+        rows = self.carrier.store.rows()
+        held = " ".join(r["body"] for r in rows[:carried]
+                        if r["endpoint"] == case.PAGER)
+        pages = []
+        for row in rows[carried:]:
+            self.assertEqual(row["endpoint"], case.PAGER,
+                             f"the restart sent to a phone of the case: {row}")
+            [page] = re.findall(r"ref ([0-9a-f-]{36})", row["body"])
+            self.assertNotIn(page, held, "a page reached the pager again")
+            pages.append(page)
+        opened = self.read(
+            "SELECT page_id::text, subject_kind, sent_at > %s::timestamptz "
+            "FROM spine.pages WHERE tenant_id = %s AND page_id::text = "
+            "ANY(%s)", again, T1, pages)
+        print(f"\n--- step 8c: new pages at the pager: {opened}",
+              file=sys.stderr)
+        self.assertEqual(sorted((p, True) for p in pages),
+                         sorted((p, after) for p, _k, after in opened),
+                         "a page at the pager was not opened after the "
+                         "restart")
+        self.assertEqual(self.mail.store.rows()[mailed:], [],
+                         "the restart mailed something")
+        refs = [row["client_ref"] for row in self.carrier.store.rows()
+                if row.get("wire") == "sms"]
+        self.assertEqual(sorted({x for x in refs if refs.count(x) > 1}), [],
+                         "a send's id reached the carrier twice")
+
     # ── 7 · PROOF ─────────────────────────────────────────────────────────
     def test_70_a_stranger_verifies_the_export_and_refuses_a_rewritten_one(
             self):
@@ -1543,24 +1708,31 @@ class CompletionWalk(unittest.TestCase):
 
     @unittest.expectedFailure
     def test_81_a_carrier_message_delivered_twice_makes_one_report(self):
-        """EXPECTED_FAILURE: #486 one carrier message delivered twice makes one report.
+        """EXPECTED_FAILURE: #486 one carrier message delivered twice makes one report; this step cannot flip on #486's landing alone: the change that lands #486 must put the carrier's message id into this step's two deliveries and remove this mark.
         (Pins today's webhook: a delivery carries no carrier id, so the same
-        message is the same phone and the same words, delivered twice; if
-        #486 keys identity on a carrier id the webhook does not take today,
-        its change puts the id into this delivery.)
+        message is the same phone and the same words, delivered twice. #486
+        keys identity on the carrier's message id, which today's webhook
+        does not take, and admits a distinct message with the same words
+        separately, so a correct cure leaves this step as it is until its
+        change edits it. Before the promise, the first delivery must have
+        made a report: a texted report silently lost is not #486's gap.)
         EXPECTED_FAILURE_PATH: packages/spine/api/app.py
         """
         text = "The Aspen west door opener is jammed half open."
+        count = ("SELECT count(*) FROM spine.reports WHERE tenant_id = %s "
+                 "AND content_text = %s")
         first = self.carrier.text_in(self.wire, from_number=case.TEXTER,
                                      body=text)
+        self.assertEqual(first.status_code, 200, first.text)
+        # the reports the first delivery made (the walk's own count)
+        [(made_first,)] = self.read(count, T1, text)
+        self.assertGreaterEqual(made_first, 1, "the first delivery of a "
+                                "texted report made no report: it was "
+                                f"silently lost ({first.text})")
         again = self.carrier.text_in(self.wire, from_number=case.TEXTER,
                                      body=text)
-        self.assertEqual((first.status_code, again.status_code), (200, 200),
-                         first.text + again.text)
-        # the reports it made (the walk's own count)
-        [(made,)] = self.read(
-            "SELECT count(*) FROM spine.reports WHERE tenant_id = %s AND "
-            "content_text = %s", T1, text)
+        self.assertEqual(again.status_code, 200, again.text)
+        [(made,)] = self.read(count, T1, text)
         self.promise("#486", made == 1, f"one message delivered twice made "
                      f"{made} reports")
 
@@ -1583,10 +1755,11 @@ class CompletionWalk(unittest.TestCase):
 
     @unittest.expectedFailure
     def test_83_a_repeated_operator_act_answers_its_known_outcome(self):
-        """EXPECTED_FAILURE: #619 a repeated triage act answers its known outcome.
+        """EXPECTED_FAILURE: #619 a repeated triage act answers its known outcome; this step cannot flip on #619's landing alone: the change that lands #619 must send step R5a's two acts through the command id it adds and remove this mark.
         (Pins today's stale-resolve route with no command id: the repeat of
-        step R5a must answer what the first answered. If #619's command id
-        is a new field or route, its change sends this act through it.)
+        step R5a must answer what the first answered. #619 keeps today's
+        direct actions working as they are, so today's 409 stays until its
+        change sends R5a's acts through its command id.)
         EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
         """
         first_status, first, again_status, again = self.need("r5")[0]
@@ -1596,13 +1769,20 @@ class CompletionWalk(unittest.TestCase):
 
     def test_84_the_words_change_after_the_approver_reviewed_them(self):
         card, notice = self.need("e_card", "e_notice")
+        line = "Use the east entrance until the opener is fixed."
         reviewed = self.notices(card)
         self.assertEqual([(n["notice_id"], n["state"]) for n in reviewed],
                          [(notice, "draft")])
+        self.assertNotIn(line, reviewed[0]["words"]["body"])
         typed = self.seat(case.DISPATCHER).post(
-            f"/api/console/notices/{notice}/instruction",
-            json={"line": "Use the east entrance until the opener is fixed."})
+            f"/api/console/notices/{notice}/instruction", json={"line": line})
         self.assertEqual(typed.status_code, 200, typed.text)
+        # the words she would now approve, in her own session's read
+        [now] = [n for n in self.notices(card) if n["notice_id"] == notice]
+        self.assertEqual(now["state"], "draft", now)
+        self.assertIn(line, now["words"]["body"],
+                      "the typed line is not in the words she would approve")
+        self.case["e_changed"] = now["words"]["body"]
 
     @unittest.expectedFailure
     def test_85_an_approval_made_stale_by_changed_words_is_refused(self):
@@ -1611,7 +1791,7 @@ class CompletionWalk(unittest.TestCase):
         EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
         EXPECTED_FAILURE_PATH: packages/spine/notify/compose.py
         """
-        card, notice = self.need("e_card", "e_notice")
+        card, notice, _changed = self.need("e_card", "e_notice", "e_changed")
         signed = self.seat(case.APPROVER).post(
             f"/api/console/notices/{notice}/approve",
             json={"reason": "reviewed and approved"})
@@ -1641,7 +1821,7 @@ class CompletionWalk(unittest.TestCase):
 
     @unittest.expectedFailure
     def test_87_the_answer_to_her_contest_is_true_of_what_she_contested(self):
-        """EXPECTED_FAILURE: #635 the answer to a contested handling is true of it.
+        """EXPECTED_FAILURE: #635 the answer to a contested handling is true of it; this step cannot flip on #635's landing alone: the change that lands #635 must have this step give one of the answers #635 defines for a contested handling and remove this mark.
         (Pins today's answer route and today's word `covered`, given by the
         seat the product routed her contest to; #635 names the answers a
         seat may give to a contested handling, and its change gives one of
@@ -1809,7 +1989,11 @@ class CompletionWalk(unittest.TestCase):
         while time.monotonic() < deadline:
             try:
                 intake_worker.drain_tick(drainer, tenant_id=T1)
-            except psycopg.Error as exc:
+            except psycopg.errors.InsufficientPrivilege as exc:
+                # #510's gap is the missing right on the queue table; any
+                # other database error is not the mark's
+                if "intake_overflow" not in str(exc):
+                    raise
                 refused = f"{type(exc).__name__}: {exc}"
                 break
             # whether her report arrived (the walk's own read)
@@ -1819,13 +2003,13 @@ class CompletionWalk(unittest.TestCase):
             if arrived:
                 break
             time.sleep(3)
-        self.promise("#510", refused is None and arrived,
-                     f"the drain was refused: {refused}" if refused else
-                     "her queued report never arrived")
+        self.promise("#510", refused is None,
+                     f"the drain was refused: {refused}")
+        self.assertTrue(arrived, "her queued report never arrived")
 
     @unittest.expectedFailure
     def test_95_the_floor_rows_come_from_their_program(self):
-        """EXPECTED_FAILURE: #461 a program prints the sixteen floors' rows.
+        """EXPECTED_FAILURE: #461 a program prints the sixteen floors' rows; this step cannot flip on #461's landing alone: the change that lands #461 must point this step at the program it lands and remove this mark.
         (Pins a guessed entry, road/floors.py: no program on main prints
         them. #461's change points this step at the program it lands; the
         floors are read from exchange/MERGED_FLOORS_PROPOSAL.md.)
@@ -1846,17 +2030,23 @@ class CompletionWalk(unittest.TestCase):
                      f"{len(missing)} of the {len(gates)} floors")
 
     def test_99_every_connection_the_product_opened_was_the_app_login(self):
-        kinds = {case.kind_of(case.Logins.split(o)[1]) for _s, o, _w in
+        kinds = {case.kind_of(case.Logins.split(o)[1]) for _s, o, _w, _k in
                  self.logins.seen if case.Logins.product(o)}
         self.assertTrue({"API", "worker", "intake worker"} <= kinds, kinds)
-        processes = {case.Logins.split(o)[0] for _s, o, _w in
+        processes = {case.Logins.split(o)[0] for _s, o, _w, _k in
                      self.logins.seen} - {None}
         self.assertEqual(processes, {"second API process",
                                      "the worker that dies"}, processes)
+        # the database's own count of logins, against what was observed
+        unseen = self.logins.unseen(self.read(case.LOGINS_READ))
+        type(self).unseen = unseen
         wrong = self.logins.wrong()
         self.assertFalse(wrong, f"{len(wrong)} connections the product "
                          "opened were not the application's own login; the "
                          f"first: {wrong[:2]}")
+        self.assertFalse(unseen, f"the database counted {len(unseen)} logins "
+                         "that no observed entry opened; the first: "
+                         f"{unseen[:2]}")
 
     def api(self):
         from packages.spine.api import app as api

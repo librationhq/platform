@@ -5,7 +5,8 @@ what the steps share and what no step decides: the fictional case (every
 name, number and address is fictional: `example.edu`, `555-01xx`, the seeded
 synthetic campus of 0032), the stand-in carrier that is every phone and the
 pager, the stand-in mail wire, the observer that asks the database who each
-new connection is, and the tables the module prints. The test results are
+new connection is, the database's own count of every login, the restart of
+the walk's own database container, and the tables the module prints. The test results are
 the source of truth for the tables; this file only renders them.
 """
 import json
@@ -16,6 +17,7 @@ import signal
 import subprocess
 import sys
 import threading
+import time
 
 from packages.spine.notify.sms import SendRefused
 
@@ -102,9 +104,15 @@ STAND_INS = (
     "every screen a step names is listed as keyboard reach NOT PROVED",
     "a restart, stood in by a second API process: a new interpreter started "
     "while the first still serves",
-    "a database restart, stood in by terminating every connection the "
-    "application's login holds (pg_terminate_backend); the test helper "
-    "offers no restart and the walk's maker may run no docker command",
+    "who connects as what is asked at connect through psycopg's "
+    "Connection.connect (psycopg.connect, and every subclass that does not "
+    "define its own connect) and AsyncConnection.connect, and counted from "
+    "the database's side by a login trigger in the class's own database "
+    "(walk_audit.logins); no pool is used in the tree. Unseen by both: a "
+    "connection to another database of the cluster, and a superuser's "
+    "connection that turns event triggers off at its own start; unseen at "
+    "connect but counted by the database: a connection opened below "
+    "psycopg's Connection (libpq directly), listed under 'the database saw'",
 )
 
 
@@ -219,9 +227,14 @@ class Mail:
 #: role it acts as, whether that role is a superuser or bypasses row
 #: security, whether row security is on, and how many campuses it sees with
 #: no campus set (row security binding sees none).
+#: The last two columns are the connection's own key (its server process and
+#: that process's start, in microseconds), the key the database's own count
+#: of logins carries too.
 WHO = ("SELECT session_user::text, current_user::text, r.rolsuper, "
        "r.rolbypassrls, current_setting('row_security'), "
-       "(SELECT count(*) FROM spine.tenants)::int "
+       "(SELECT count(*) FROM spine.tenants)::int, pg_backend_pid(), "
+       "(SELECT (extract(epoch FROM a.backend_start) * 1000000)::bigint "
+       "FROM pg_stat_activity a WHERE a.pid = pg_backend_pid()) "
        "FROM pg_roles r WHERE r.rolname = current_user")
 
 #: What every connection the product opens must answer.
@@ -254,15 +267,28 @@ def kind_of(opener):
     return "worker"
 
 
+#: Every entry by which code in this process can open a psycopg connection,
+#: as the tree stands (a search of packages/, db/, road/ and verifier/: every
+#: product module dials `psycopg.connect`; operations/beat_watch.py dials a
+#: subclass's `Connection.connect`; nothing uses AsyncConnection, and no
+#: module imports psycopg_pool, which would dial `connection_class.connect`).
+ENTRIES = ("psycopg.connect", "psycopg.Connection.connect and every subclass "
+           "that does not define its own", "psycopg.AsyncConnection.connect "
+           "and its subclasses")
+
+
 class Logins:
     """Asks the database who each new connection is, at connect, and keeps
-    the answer with the step it happened in. It wraps `psycopg.connect`, the
-    one entry every product module dials through (api/app.py,
-    api/console_api.py, api/session.py, worker.py, intake/worker.py), runs
-    `WHO` on the new connection and hands the connection back unchanged."""
+    the answer with the step it happened in. It wraps every entry `ENTRIES`
+    names: `Connection.connect` and `AsyncConnection.connect` at the class
+    (so a subclass, and a pool that dials its connection class, go through
+    it) and `psycopg.connect`, which psycopg binds once at import. It runs
+    `WHO` on the new connection and hands it back unchanged. What it cannot
+    see (a connection opened below psycopg's Connection) the database's own
+    count of logins (`AUDIT`) sees."""
 
     def __init__(self, echo=False):
-        self.seen = []          # [step, opener, identity]
+        self.seen = []          # [step, opener, identity, key]
         self.step = "fixture"
         self.echo = echo
         self._lock = threading.Lock()
@@ -271,26 +297,54 @@ class Logins:
     def install(self):
         import psycopg
         from psycopg.rows import tuple_row
-        original = psycopg.connect
+        sync_cls, async_cls = psycopg.Connection, psycopg.AsyncConnection
+        sync_orig = sync_cls.__dict__["connect"]
+        async_orig = async_cls.__dict__["connect"]
+        plain = psycopg.connect
+        walk = self
 
-        def connect(*args, **kwargs):
-            conn = original(*args, **kwargs)
+        def connect(cls, *args, **kwargs):
+            conn = sync_orig.__func__(cls, *args, **kwargs)
             opener = _opener()
             try:
                 with conn.cursor(row_factory=tuple_row) as cur:
                     cur.execute(WHO)
-                    who = list(cur.fetchone())
+                    row = list(cur.fetchone())
                 if not conn.autocommit:
                     conn.rollback()
             except Exception as exc:  # noqa: BLE001 — said in the report
-                who = [f"unasked ({type(exc).__name__})"]
+                row = [f"unasked ({type(exc).__name__})"]
                 if not conn.autocommit:
                     conn.rollback()
-            self.note(self.step, opener, who)
+            walk.note(walk.step, opener, row[:6], row[6:8])
             return conn
 
-        psycopg.connect = connect
-        self._undo = lambda: setattr(psycopg, "connect", original)
+        async def aconnect(cls, *args, **kwargs):
+            conn = await async_orig.__func__(cls, *args, **kwargs)
+            opener = _opener()
+            try:
+                async with conn.cursor(row_factory=tuple_row) as cur:
+                    await cur.execute(WHO)
+                    row = list(await cur.fetchone())
+                if not conn.autocommit:
+                    await conn.rollback()
+            except Exception as exc:  # noqa: BLE001 — said in the report
+                row = [f"unasked ({type(exc).__name__})"]
+                if not conn.autocommit:
+                    await conn.rollback()
+            walk.note(walk.step, opener, row[:6], row[6:8])
+            return conn
+
+        sync_cls.connect = classmethod(connect)
+        async_cls.connect = classmethod(aconnect)
+        psycopg.connect = sync_cls.connect
+
+        def undo():
+            sync_cls.connect = sync_orig
+            async_cls.connect = async_orig
+            psycopg.connect = plain
+
+        self._undo = undo
         return self
 
     def uninstall(self):
@@ -298,11 +352,12 @@ class Logins:
             self._undo()
             self._undo = None
 
-    def note(self, step, opener, who):
+    def note(self, step, opener, who, key=()):
         with self._lock:
-            self.seen.append([step, opener, who])
+            self.seen.append([step, opener, who, list(key)])
         if self.echo:
-            print("WALK-LOGIN " + json.dumps({"opener": opener, "who": who}),
+            print("WALK-LOGIN " + json.dumps({"opener": opener, "who": who,
+                                              "key": list(key)}),
                   flush=True)
 
     def take(self, step, label, text):
@@ -310,10 +365,21 @@ class Logins:
         for line in text.splitlines():
             if line.startswith("WALK-LOGIN "):
                 got = json.loads(line[len("WALK-LOGIN "):])
-                self.note(step, f"{label}:{got['opener']}", got["who"])
+                self.note(step, f"{label}:{got['opener']}", got["who"],
+                          got.get("key", ()))
 
     def of(self, step):
-        return [(o, w) for s, o, w in self.seen if s == step]
+        return [(o, w) for s, o, w, _k in self.seen if s == step]
+
+    def unseen(self, logins):
+        """The logins the database counted (`AUDIT`'s rows: pid, process
+        start, login, superuser, bypasses row security, application name)
+        that no observed entry opened."""
+        keys = {tuple(k) for *_x, k in self.seen if len(k) == 2}
+        pids = {k[0] for k in keys}
+        return [row for row in logins
+                if ((row[0], row[1]) not in keys if row[1] is not None
+                    else row[0] not in pids)]
 
     @staticmethod
     def split(opener):
@@ -331,7 +397,7 @@ class Logins:
     def wrong(self):
         """Every connection the product opened that is not the application's
         own login, with its step."""
-        return [(s, o, w) for s, o, w in self.seen
+        return [(s, o, w) for s, o, w, _k in self.seen
                 if self.product(o) and w != APP_IDENTITY]
 
     def column(self, step):
@@ -350,6 +416,87 @@ class Logins:
             counts[key] = counts.get(key, 0) + 1
         return "; ".join(f"{k} x{n}" for k, n in sorted(counts.items())) \
             or "no connection opened"
+
+
+# ── who logged in, counted from the database's own side ─────────────────────
+#: A login trigger in the class's own database (PostgreSQL 17 and later): every
+#: connection that logs in to it, whoever opens it and through whatever entry,
+#: writes one row before it is handed to its opener. The owner makes it while
+#: it seeds; the walk's reader reads it. It lives in the class's `postgres`,
+#: which the next class's clone replaces, so no cluster-wide state changes.
+AUDIT = (
+    "CREATE SCHEMA walk_audit",
+    "CREATE TABLE walk_audit.logins (n bigserial PRIMARY KEY, pid int NOT "
+    "NULL, backend_start bigint, login text NOT NULL, superuser boolean, "
+    "bypassrls boolean, application_name text, at timestamptz NOT NULL "
+    "DEFAULT clock_timestamp())",
+    "CREATE FUNCTION walk_audit.note_login() RETURNS event_trigger "
+    "LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, "
+    "pg_temp AS $$ BEGIN INSERT INTO walk_audit.logins (pid, backend_start, "
+    "login, superuser, bypassrls, application_name) SELECT pg_backend_pid(), "
+    "(SELECT (extract(epoch FROM a.backend_start) * 1000000)::bigint FROM "
+    "pg_stat_activity a WHERE a.pid = pg_backend_pid()), session_user, "
+    "r.rolsuper, r.rolbypassrls, current_setting('application_name') FROM "
+    "pg_roles r WHERE r.rolname = session_user; END $$",
+    "CREATE EVENT TRIGGER walk_logins ON login EXECUTE FUNCTION "
+    "walk_audit.note_login()",
+)
+LOGINS_READ = ("SELECT pid, backend_start, login, superuser, bypassrls, "
+               "application_name FROM walk_audit.logins ORDER BY n")
+
+
+def count_logins(owner, reader):
+    """Make the login trigger on the owner's connection; let `reader` read
+    what it counts."""
+    for statement in AUDIT:
+        owner.execute(statement)
+    owner.execute(f"GRANT USAGE ON SCHEMA walk_audit TO {reader}")
+    owner.execute(f"GRANT SELECT ON walk_audit.logins TO {reader}")
+
+
+# ── a real restart of the walk's own database ────────────────────────────────
+def restart_database(db_util, ready_dsn, wait=120):
+    """Restart the one container the test helper started for this worker,
+    and no other: by the name `db_util.CONTAINER` the helper computes,
+    through the helper's own `docker` call (`db_util._run`), only when that
+    name is the running container this process started (`db_util._reuse`'s
+    own test). PostgreSQL stops (the image's stop signal is a fast
+    shutdown: every connection is cut) and starts again on its data. Returns
+    a new connection on `ready_dsn`, opened once the server accepts it, and
+    what the container said of its start before and after."""
+    import psycopg
+
+    def state():
+        seen = db_util._run("docker", "inspect", "--format",
+                            "{{.Id}} {{.State.Running}} {{.State.StartedAt}}",
+                            db_util.CONTAINER)
+        return seen.stdout.decode().split()
+
+    if db_util._started_pid != os.getpid() or not db_util._started_id:
+        raise AssertionError("the test helper started no container in this "
+                             "process: there is no database of the walk's "
+                             "own to restart")
+    before = state()
+    if before[:2] != [db_util._started_id, "true"]:
+        raise AssertionError(f"{db_util.CONTAINER} is not the running "
+                             f"container this process started: {before}")
+    done = db_util._run("docker", "restart", db_util.CONTAINER, timeout=wait)
+    if done.returncode != 0:
+        raise AssertionError("the restart failed: "
+                             + done.stderr.decode(errors="replace"))
+    after = state()
+    if after[:2] != [db_util._started_id, "true"] or after[2] == before[2]:
+        raise AssertionError(f"the container did not restart: {before} -> "
+                             f"{after}")
+    deadline = time.monotonic() + wait
+    while True:
+        try:
+            return psycopg.connect(ready_dsn, autocommit=True,
+                                   connect_timeout=3), before[2], after[2]
+        except psycopg.OperationalError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(0.5)
 
 
 def commit():
@@ -397,7 +544,7 @@ def floors():
 
 
 def render(rows, screens, drafts, arrangement, logins_wrong, stand_ins,
-           floor_state):
+           floor_state, unseen=None):
     """The result: the commit, each step's row, each screen a person meets,
     the DRAFT sentences shown, the floors, the stand-ins, the counts, and
     one last line that says whether the walk is complete."""
@@ -429,6 +576,14 @@ def render(rows, screens, drafts, arrangement, logins_wrong, stand_ins,
             "application's own login", ""]
     out += [f"- step {s}: {o} as {w}" for s, o, w in logins_wrong] or [
         "- none"]
+    out += ["", "## Connections the database saw that no observed entry "
+            "opened (its own count of logins, read at step 0 (end))", ""]
+    if unseen is None:
+        out += ["- not counted: step 0 (end) did not read the count"]
+    else:
+        out += [f"- server process {p} as {login} (superuser {sup}, "
+                f"bypasses row security {byp}, application name {app!r})"
+                for p, _start, login, sup, byp, app in unseen] or ["- none"]
     out += ["", "## Stand-ins in use", ""]
     out += [f"- {s}" for s in stand_ins]
     counts = {}
@@ -441,15 +596,19 @@ def render(rows, screens, drafts, arrangement, logins_wrong, stand_ins,
     floors_open = len(flo)
     out += ["", "counts: " + ", ".join(
         f"{k} {v}" for k, v in sorted(counts.items()))
-        + f"; screens NOT PROVED {unproved}; floor rows NOT BUILT "
-        f"{floors_open}"]
+        + f"; screens NOT PROVED (keyboard reach) {unproved}; floor rows NOT "
+        f"BUILT {floors_open}"]
     gaps = sum(v for k, v in counts.items()
                if k not in ("WALKED", "REFUSED AS EXPECTED"))
-    if gaps or unproved or floors_open or logins_wrong:
+    unseen_n = "uncounted" if unseen is None else len(unseen)
+    if (gaps or unproved or floors_open or logins_wrong or unseen is None
+            or unseen):
         out.append(f"complete: NO ({gaps} steps not walked, {unproved} "
-                   f"screens not proved, {floors_open} floor rows not "
-                   f"printed by their program, {len(logins_wrong)} "
-                   "connections not on the application's login)")
+                   "screens whose keyboard reach is not proved (no step "
+                   f"proves it yet: #590, floor #454), {floors_open} floor "
+                   f"rows not printed by their program, {len(logins_wrong)} "
+                   "connections not on the application's login, "
+                   f"{unseen_n} connections no observed entry opened)")
     else:
         out.append("complete: yes")
     return "\n".join(out) + "\n", head
