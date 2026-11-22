@@ -855,8 +855,209 @@ class DependencyLocks(Tmp):
                 self.assertEqual(verdict, "FAIL")
                 self.assertIn("digest", message)
 
+    def advisory_fixture(self, version):
+        put(self.dir, "Dockerfile", self.images.replace("FROM ", "FROM fictional/"))
+        put(self.dir, "road/requirements.txt", self.options + self.pin.replace("1.0", version))
+        resolved = "https://registry.npmjs.org/fictional-web-library/-/fictional-web-library-"
+        packages = {"": {"name": "fictional-web"},
+                    "node_modules/fictional-web-library": {"version": version,
+                                                          "resolved": resolved + version + ".tgz"},
+                    "node_modules/fixture/node_modules/fictional-web-library": {
+                        "version": "5.0.0", "resolved": resolved + "5.0.0.tgz"}}
+        lock = json.dumps({"lockfileVersion": 3, "packages": packages})
+        put(self.dir, "web/package.json", '{"name":"fictional-web","private":true}')
+        put(self.dir, "web/package-lock.json", lock)
+        put(self.dir, f"{suite.TESTS}/db_util.py", 'IMAGE = "fictional/service:testing"\n')
+        put(self.dir, "db/apply_harness.py", 'IMAGE = test_database_image(ROOT.parent)\n')
+        return lock
+
+    def test_changed_locks_report_affected_exact_versions_without_blocking(self):
+        from unittest.mock import patch
+        from pathlib import Path
+
+        def pypi(request, timeout):
+            version = request.full_url.split("/")[-2]
+            advisories = ([{"id": "PYSEC-2026-1000"},
+                           {"id": "PYSEC-2026-1001", "withdrawn": "2026-11-20"}]
+                          if version == "2.0.0" else [])
+            return io.StringIO(json.dumps({"info": {"name": "example", "version": version},
+                                           "vulnerabilities": advisories}))
+
+        def audit(command, **kwargs):
+            self.assertIn("--ignore-scripts", command)
+            self.assertIn("--package-lock-only", command)
+            self.assertIn("--registry=https://registry.npmjs.org", command)
+            self.assertEqual(set(kwargs["env"]), {"HOME", "PATH"})
+            self.assertEqual(kwargs["env"]["HOME"], str(kwargs["cwd"]))
+            sandbox = Path(kwargs["cwd"])
+            self.assertNotEqual(sandbox, Path(self.dir) / "web")
+            direct = json.loads((sandbox / "package-lock.json").read_text())["packages"]
+            bad = direct["node_modules/fictional-web-library"]["version"] == "2.0.0"
+            vuln = {"fictional-web-library": {"name": "fictional-web-library",
+                    "via": [{"source": 12345, "dependency": "fictional-web-library"}],
+                    "nodes": ["node_modules/fictional-web-library"]}} if bad else {}
+            report = {"metadata": {"vulnerabilities": {"total": len(vuln)}, "dependencies": {"total": 2}},
+                      "vulnerabilities": vuln}
+            return subprocess.CompletedProcess(command, int(bad), json.dumps(report).encode(), b"")
+
+        with (patch.object(self.dependencies, "urlopen", side_effect=pypi),
+              patch.object(self.dependencies.subprocess, "run", side_effect=audit)):
+            original = self.advisory_fixture("2.0.0")
+            verdict, report = self.dependencies.watch(self.dir)
+            self.assertEqual(verdict, "note")
+            self.assertIn("WARN PyPI example==2.0.0", report)
+            self.assertIn("road/requirements.txt", report)
+            self.assertIn("PYSEC-2026-1000", report)
+            self.assertNotIn("PYSEC-2026-1001", report)
+            self.assertIn("WARN npm registry fictional-web-library==2.0.0", report)
+            self.assertIn("12345", report)
+            self.assertNotIn("fictional-web-library==5.0", report)
+            self.assertIn("UNKNOWN OCI", report)
+            self.assertIn("fictional/service:testing", report)
+            self.assertIn("missing immutable digest", report)
+            self.assertEqual((Path(self.dir) / "web/package-lock.json").read_text(), original)
+            self.advisory_fixture("3.0.0")
+            verdict, report = self.dependencies.watch(self.dir)
+            self.assertEqual(verdict, "note")
+            self.assertIn("PyPI: 0 advisory matches across 2 checked locked versions", report)
+            self.assertIn("npm registry: 0 affected packages reported", report)
+            self.assertNotIn("WARN", report)
+            self.assertIn("UNKNOWN OCI", report)
+
+    def test_unavailable_sources_or_inconsistent_audit_cannot_report_clean(self):
+        from unittest.mock import patch
+
+        def pypi(request, timeout):
+            version = request.full_url.split("/")[-2]
+            if version != "1.0":
+                return io.StringIO(json.dumps({"info": {"name": "wrong", "version": version},
+                                               "vulnerabilities": []}))
+            return io.StringIO(json.dumps({"info": {"name": "example", "version": version},
+                                           "vulnerabilities": [{"id": "PYSEC-2026-1000"}]}))
+
+        self.advisory_fixture("2.0.0")
+        clean_looking_error = json.dumps({
+            "metadata": {"vulnerabilities": {"total": 0}},
+            "vulnerabilities": {},
+            "error": {"code": "unavailable"},
+        }).encode()
+        with (patch.object(self.dependencies, "urlopen", side_effect=pypi),
+              patch.object(self.dependencies.subprocess, "run", return_value=subprocess.CompletedProcess(
+                  [], 1, clean_looking_error, b"unavailable"))):
+            verdict, report = self.dependencies.watch(self.dir)
+        self.assertEqual(verdict, "note")
+        self.assertIn("UNKNOWN PyPI example==2.0.0", report)
+        self.assertIn("WARN PyPI example==1.0", report)
+        self.assertIn("UNKNOWN npm registry", report)
+        self.assertNotIn("npm registry: 0 affected packages reported", report)
+
+    def test_image_watch_uses_the_suites_single_reference_including_its_digest(self):
+        from pathlib import Path
+        self.advisory_fixture("2.0.0")
+        service = "fictional/service:testing@sha256:" + "c" * 64
+        put(self.dir, f"{suite.TESTS}/db_util.py", f'IMAGE = "{service}"\n')
+        lines = self.dependencies.image_advisories(Path(self.dir))
+        self.assertEqual(len(lines), 3)
+        self.assertTrue(all(line.startswith("UNKNOWN OCI ") for line in lines))
+        self.assertTrue(any(service in line for line in lines))
+        self.assertFalse(any("missing immutable digest" in line for line in lines))
+
+    def test_debian_image_watch_reports_only_matched_configuration_platform_and_packages(self):
+        from pathlib import Path
+        dep = self.dependencies
+        digest, config = "sha256:" + "a" * 64, "sha256:" + "b" * 64
+        reference = "node:26-slim@" + digest
+        put(self.dir, "Dockerfile", "FROM " + reference + "\n")
+        remote = (
+            f"$ docker pull node@{digest}\n### `node:26-slim` - linux; amd64\n"
+            f"-\tImage ID: `{config}`\nRUN # debian.sh --arch 'amd64' out/ 'trixie' '@123'\n"
+        )
+        local = (
+            f"- Image ID: `{config}`\n- Arch: `linux`/`amd64`\n"
+            "## `dpkg` (`.deb`-based packages)\n### `dpkg` source package: `example=1:2.0-1`\n"
+        )
+        hit = {"vulns": [{"id": "DEBIAN-CVE-2026-12345"}]}
+        for change, record, status in (
+            ("matched", hit, "WARN OSV"), ("no matches", {}, "0 OSV matches"),
+            ("wrong index", hit, "UNKNOWN OCI"), ("wrong config", hit, "UNKNOWN OCI"),
+            ("other architecture", hit, "UNKNOWN OCI"), ("missing package heading", hit, "UNKNOWN OCI"),
+            ("missing result", None, "UNKNOWN OCI"), ("unrecognized row", {"error": "busy"}, "UNKNOWN OCI"),
+            ("more pages", {**hit, "next_page_token": "more"}, "UNKNOWN OCI"),
+        ):
+            calls = []
+            def read(request):
+                url = request.full_url
+                if "/remote/" in url:
+                    return (remote.replace(digest, config) if change == "wrong index" else remote).encode()
+                if "/local/" in url:
+                    text = (local.replace(config, digest) if change == "wrong config" else local)
+                    if change == "other architecture":
+                        text = text.replace("amd64", "arm64")
+                    if change == "missing package heading":
+                        text += "### unrecognized package syntax\n"
+                    return text.encode()
+                self.assertEqual(url, "https://api.osv.dev/v1/querybatch")
+                calls.extend(json.loads(request.data)["queries"])
+                return json.dumps({"results": [record] if record is not None else []}).encode()
+            with self.subTest(change=change), patch.object(dep.debian_images, "read", side_effect=read):
+                report = "\n".join(dep.image_advisories(Path(self.dir)))
+                self.assertIn(status, report)
+                self.assertIn("linux/arm64", report)
+                if change != "no matches":
+                    self.assertNotIn("0 OSV matches", report)
+                if change in {"matched", "more pages"}:
+                    self.assertIn("DEBIAN-CVE-2026-12345", report)
+                    self.assertIn("example==1:2.0-1", report)
+                if change in {"wrong index", "wrong config", "other architecture", "missing package heading"}:
+                    self.assertEqual(calls, [])
+                else:
+                    self.assertEqual(calls, [{"package": {"ecosystem": "Debian:13", "name": "example"},
+                                              "version": "1:2.0-1"}])
+
+    def test_npm_report_for_an_unmatched_package_node_is_unknown(self):
+        from unittest.mock import patch
+
+        self.advisory_fixture("2.0.0")
+        data = {"metadata": {"vulnerabilities": {"total": 1}, "dependencies": {"total": 2}},
+                "vulnerabilities": {
+            "fictional-web-library": {"name": "fictional-web-library",
+                "via": [{"source": 12345, "dependency": "fictional-web-library"}],
+                "nodes": ["node_modules/another-package"]}}}
+        with patch.object(self.dependencies.subprocess, "run", return_value=subprocess.CompletedProcess(
+                [], 1, json.dumps(data).encode(), b"")):
+            report = "\n".join(self.dependencies.node_advisories(self.dir))
+        self.assertIn("UNKNOWN npm registry", report)
+        self.assertNotIn("WARN npm registry fictional-web-library", report)
+
+    def test_npm_zero_count_requires_coverage_of_every_locked_node(self):
+        from unittest.mock import patch
+
+        self.advisory_fixture("2.0.0")
+        partial = json.dumps({"metadata": {"vulnerabilities": {"total": 0},
+                                            "dependencies": {"total": 1}},
+                              "vulnerabilities": {}}).encode()
+        with patch.object(self.dependencies.subprocess, "run", return_value=subprocess.CompletedProcess(
+                [], 0, partial, b"")):
+            report = "\n".join(self.dependencies.node_advisories(self.dir))
+        self.assertIn("UNKNOWN npm registry", report)
+        self.assertNotIn("0 affected packages reported", report)
+
+    def test_npm_does_not_audit_a_lock_resolved_outside_the_public_registry(self):
+        from unittest.mock import patch
+
+        lock = self.advisory_fixture("2.0.0")
+        put(self.dir, "web/package-lock.json", lock.replace("registry.npmjs.org", "example.edu"))
+        with patch.object(self.dependencies.subprocess, "run") as audit:
+            report = "\n".join(self.dependencies.node_advisories(self.dir))
+        audit.assert_not_called()
+        self.assertIn("UNKNOWN npm registry", report)
+
 
 class Fast(Tmp):
+    def setUp(self):
+        super().setUp()
+        self.enterContext(patch.object(fast.dependencies, "watch", return_value=("note", "fictional advisory report")))
+
     def repo(self):
         git(self.dir, "init", "-q", "-b", "main")
         put(self.dir, "kept.md", "a\n"); put(self.dir, "gone.md", "a\n"); put(self.dir, "AGENTS.md", "x\n" * 3)
@@ -1009,7 +1210,7 @@ class Fast(Tmp):
     def test_check_fast_itself_exits_1_when_a_line_fails_or_a_check_cannot_run(self):
         tree = self.made_tree()
         every = ["tier", "scan", "expected failures", "road/test_road.py", "road/test_checks.py", "card", "pins", "pii-lint", "entry files",
-                 "size caps", "code owners", "dependency locks", "tests"]
+                 "size caps", "code owners", "dependency locks", "dependency watch", "tests"]
         code, checks, last = self.run_fast(tree)
         self.assertEqual((code, list(checks)), (0, every))        # every line is run, the scan among them
         self.assertEqual(sorted(set(checks.values())), ["note", "ok"]); self.assertIn("check-fast: PASS", last)
