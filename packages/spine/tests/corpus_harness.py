@@ -2407,14 +2407,12 @@ def wilson(passed: int, total: int, z: float = 1.96) -> tuple[float, float]:
     return (max(0.0, centre - half), min(1.0, centre + half))
 
 
-# RFC 5646 §2.1, the langtag production. A private-use suffix can follow
-# a public language tag. A private-use-only tag supplies no public identity.
+# RFC 5646 §§2.1–2.2.2. Four-letter primaries are reserved for future use;
+# a second or third extlang is permanently reserved.
 _LANGUAGE_TAG = re.compile(r"""
-    (?P<lane>
-        (?:[a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4,8})  # primary and extlang
-        (?:-[a-z]{4})?                                  # script
-        (?:-(?:[a-z]{2}|[0-9]{3}))?                    # region
-    )
+    (?P<language>[a-z]{2,3}(?:-[a-z]{3})?|[a-z]{5,8})
+    (?:-(?P<script>[a-z]{4}))?
+    (?:-(?P<region>[a-z]{2}|[0-9]{3}))?
     (?P<variants>(?:-(?:[a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*)
     (?P<extensions>(?:-[0-9a-wy-z](?:-[a-z0-9]{2,8})+)*)
     (?:-x(?:-[a-z0-9]{1,8})+)?
@@ -2438,20 +2436,38 @@ def _language_lane(tag) -> str | None:
     if label in _GRANDFATHERED_LANGUAGE_TAGS:
         return label
     match = _LANGUAGE_TAG.fullmatch(label)
-    # These primary subtags identify no single, specified language.
-    if not match or label.partition("-")[0] in {"und", "mul", "mis", "zxx"}:
+    if not match:
+        return None
+    subtags = match["language"].split("-")
+    # Neither generic language values nor private-use qaa–qtz identify a
+    # specific public language. Reject these even when decorated.
+    if any(part in {"und", "mul", "mis", "zxx"} or re.fullmatch(r"q[a-t][a-z]", part)
+           for part in subtags):
         return None
     variants = match["variants"].split("-")[1:]
     extensions = [part for part in match["extensions"].split("-") if len(part) == 1]
     if len(set(variants)) != len(variants) or len(set(extensions)) != len(extensions):
         return None
-    return match["lane"]
+    # The preferred primary form of an extlang is that subtag itself (§4.5).
+    lane = [subtags[-1]]
+    script, region = match["script"], match["region"]
+    if script and not ("qaaa" <= script <= "qabx"):
+        lane.append(script)
+    # RFC 5646 §2.2.4 lists the alphabetic local-use regions. UN M49 also
+    # sets aside 900–999 for users' own purposes.
+    if region and not re.fullmatch(r"aa|q[m-z]|x[a-z]|zz|9[0-9]{2}", region):
+        lane.append(region)
+    return "-".join(lane)
 
 
 def grade(results: list[dict]) -> dict:
     """AC-6's ratified grading law, applied to a set of graded results.
 
     Each result: `{"id", "classes", "passed", "adversarial", "language"}`.
+
+    Language counts describe observed tag structure. Registration, enrollment
+    in a campus's qualifying lanes, and the language of the content require
+    separate evidence.
 
     The law, verbatim from the merged floor (D-058): *"100% on
     hard-invariant/emergency/wrong-recipient/shield classes; ≥95% macro
@@ -2522,6 +2538,7 @@ def grade(results: list[dict]) -> dict:
         "macro_adjudicated": macro,
         "adversarial_share": share,
         "languages": languages,
+        "language_coverage_basis": "observed_tag_structure",
         "total": total,
         "failures": failures,
         "verdict": "pass" if not failures else "fail",

@@ -2857,6 +2857,38 @@ class TheGradingLaw(unittest.TestCase):
                 self.assertEqual(report["total"], 90)
                 self.assertEqual(report["verdict"], "pass" if lane else "fail")
 
+    def test_private_use_subtags_cannot_supply_a_third_public_language_lane(self):
+        # RFC 5646 sections 2.2.1, 2.2.3, and 2.2.4 reserve private-use
+        # ranges for primary language, script, and region respectively.
+        for tag in ("qaa", "qtz", "en-Qaaa", "en-XA"):
+            with self.subTest(tag=tag):
+                rows = self._results(**{"u6.nothing_missing": (90, 90)})
+                for row, label in zip(rows, ["en", "es", tag] * 30):
+                    row["language"] = label
+                report = H.grade(rows)
+                self.assertEqual(report["verdict"], "fail", report["languages"])
+
+    def test_language_counts_preserve_the_public_parts_of_local_use_tags(self):
+        samples = [
+            ("qaa-Cyrl-RS", None), ("qtz-Latn", None),
+            ("sr-Qaaa-RS", "sr-rs"), ("sr-Qabx-ZZ", "sr"),
+            ("sr-Cyrl-XZ", "sr-cyrl"), ("sr-Cyrl-AA", "sr-cyrl"),
+            ("sr-Cyrl-QM", "sr-cyrl"), ("sr-Cyrl-QZ", "sr-cyrl"),
+            ("sr-Cyrl-900", "sr-cyrl"), ("sr-Cyrl-999", "sr-cyrl"),
+            ("sr-Cyrl-RS", "sr-cyrl-rs"), ("es-419", "es-419"),
+            ("abcd", None), ("zh-cmn-yue", None),
+            ("zh-cmn-Hans-CN", "cmn-hans-cn"),
+        ]
+        for tag, lane in samples:
+            with self.subTest(tag=tag):
+                rows = self._results(**{"u6.nothing_missing": (30, 30)})
+                for row in rows:
+                    row["language"] = tag
+                report = H.grade(rows)
+                self.assertEqual(report["languages"], {lane: 30} if lane else {})
+                self.assertEqual(report["total"], 30)
+                self.assertEqual(report["language_coverage_basis"], "observed_tag_structure")
+
     def test_language_preferences_do_not_supply_an_additional_lane(self):
         for core, decorated in [
             ("en", "en-u-ca-gregory"),
