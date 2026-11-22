@@ -226,16 +226,22 @@ class FictionalWorkflowPublication(unittest.TestCase):
     def refs(self, repo, *prefixes):
         return self.git(repo, "for-each-ref", "--format=%(refname) %(objectname)", *prefixes)
 
+    def candidate(self):
+        target = self.grant.transfer
+        return self.git(self.publisher, "commit-tree", target.tree, "-p", target.expected_head,
+                        "-m", "Fictional approved workflow transfer")
+
     def publish_fixture(self, registration, *, after_verification=None):
         target = self.grant.transfer
-        commit = self.git(self.publisher, "commit-tree", target.tree, "-p", target.expected_head,
-                          "-m", "Fictional approved workflow transfer")
-        self.import_commit(commit)
+        commit = self.candidate()
+        observed = self.git(self.destination, "show-ref", "--hash", "--verify", target.destination)
+        self.git(self.publisher, "update-ref", "--no-deref", target.destination, observed)
         with patch.dict(os.environ, self.env, clear=True):
             paths = verify_transfer(
-                self.destination, pull_request=self.pr, request=self.request, grant=self.grant,
+                self.publisher, pull_request=self.pr, request=self.request, grant=self.grant,
                 registrations=(registration,), publisher=self.registration.publisher, candidate_commit=commit,
             )
+        self.import_commit(commit)
         if after_verification is not None:
             after_verification()
         try:
@@ -302,6 +308,8 @@ class FictionalWorkflowPublication(unittest.TestCase):
                     self.publish_fixture(registration)
                 self.assertEqual(self.refs(self.destination), refs)
                 self.assertEqual(self.refs(self.publisher, self.receipt_ref), "")
+                with self.assertRaises(subprocess.CalledProcessError):
+                    self.git(self.destination, "cat-file", "-t", self.candidate())
 
 
 if __name__ == "__main__":
