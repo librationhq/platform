@@ -304,21 +304,25 @@ def _fact(value):
 _SOURCE_ORDER = {"pending": 0, "outage": 1, "native_refusal": 2}
 
 
-def _page_source(value, previous, *, compressed=False):
+def _page_source(value, previous, *, compressed=False, arriving=None):
     """Advance the evidence for one receipt through one public GET, in time order."""
     stable = _fact(value) if compressed else None
     bracket = (stable, stable) if stable else value
     if not isinstance(bracket, (tuple, list)) or len(bracket) != 2:
-        return previous, "unavailable committed evidence", ()
+        bracket = (None, None)
     before, after = (_fact(item) for item in bracket)
     if before is None or after is None:
-        return previous, "unavailable committed evidence", bracket
-    if not _SOURCE_ORDER[previous] <= _SOURCE_ORDER[before[0]] <= _SOURCE_ORDER[after[0]]:
+        # Only the lexical tripwire's intake rank holds for every provider state.
+        if arriving is None or _owed_rank(arriving, None) is None:
+            return previous, "unavailable committed evidence", bracket
+    # Even a single available read constrains the source history for later pages.
+    left = before[0] if before else previous
+    right = after[0] if after else left
+    if not _SOURCE_ORDER[previous] <= _SOURCE_ORDER[left] <= _SOURCE_ORDER[right]:
         return previous, "independent source records disagree", bracket
-    if before[0] != after[0]:
-        return after[0], "source commit overlapped the public page observation", bracket
-    # Multiple valid committed events of the same kind carry the same rank.
-    return after[0], None, bracket
+    if left != right and (arriving is None or _owed_rank(arriving, left) != _owed_rank(arriving, right)):
+        return right, "source commit overlapped the public page observation", bracket
+    return right, None, bracket
 
 
 def _bind_events(values, owners, report_id):
@@ -334,8 +338,10 @@ def _bind_events(values, owners, report_id):
 
 
 def _owed_rank(fixture, condition):
-    if condition == "native_refusal":
+    if fixture.priority == "tripwire" or condition == "native_refusal":
         return 1
+    if condition is None:
+        return None
     if condition == "pending":
         return fixture.rank_before_floor
     return {"tripwire": 1, "lep": 2, "ordinary": 3}[fixture.priority]
@@ -402,8 +408,9 @@ def check_priority(run, reports):
         elif not _bind_events([assigned], source_owners, row.intake_id):
             failures.append(f"{prefix}: independent source record reused for different receipts or conditions")
 
-        def page_source(report_id, evidence, *, waiting=False):
-            kind, issue, records = _page_source(evidence, latest.get(report_id, "pending"), compressed=waiting)
+        def page_source(report_id, evidence, *, waiting=False, arriving=None):
+            kind, issue, records = _page_source(evidence, latest.get(report_id, "pending"),
+                                                compressed=waiting, arriving=arriving)
             latest[report_id] = kind
             if not _bind_events(records, source_owners, report_id):
                 failures.append(f"{prefix}: independent source record reused for different receipts or conditions")
@@ -430,8 +437,9 @@ def check_priority(run, reports):
                     continue
                 value = prior_sources.get(report_id) if isinstance(prior_sources, dict) else None
                 kind = page_source(report_id, value, waiting=True)
-                if kind is not None:
-                    observed[report_id] = _owed_rank(settled[report_id], kind)
+                rank = _owed_rank(settled[report_id], kind)
+                if rank is not None:
+                    observed[report_id] = rank
             own_ranks = [rank for report_id, rank in page if report_id == row.intake_id]
             verified_rank = None
             kind = None
@@ -441,17 +449,15 @@ def check_priority(run, reports):
                         or tuple(current[:2]) != (row.intake_id, row.intake_card_id)
                         or not isinstance(current[2], str) or not current[2] or current[3] is not False):
                     failures.append(f"{prefix}: unknown order, earlier poll lacks a matching nonactionable receipt")
-            if (own_ranks and poll is None) or completed:
-                kind = page_source(row.intake_id, bracket)
+            if own_ranks or completed:
+                kind = page_source(row.intake_id, bracket, arriving=fixture if poll is not None else None)
+                rank = _owed_rank(fixture, kind)
                 if kind == "pending" and completed:
                     failures.append(f"{prefix}: missing committed condition on the post-pass page")
-                elif kind is not None and own_ranks:
-                    rank = _owed_rank(fixture, kind)
+                elif rank is not None and own_ranks:
                     observed[row.intake_id] = rank
-                    if _SOURCE_ORDER[kind] >= _SOURCE_ORDER[required] and own_ranks == [rank]:
+                    if kind is not None and _SOURCE_ORDER[kind] >= _SOURCE_ORDER[required] and own_ranks == [rank]:
                         verified_rank = rank
-            # The whole ranked page was public. On an early poll the current
-            # receipt has yet to land; only earlier receipts have an actionable obligation.
             failures.extend(_grade_page(page, prefix, observed, compared, rank_pairs))
             if completed:
                 disposition = _disposition(row, visible=bool(own_ranks))

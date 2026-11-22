@@ -11,8 +11,9 @@ def order_like_console(rows):
     # independently of the report's original language/words.
     tier = {"normal": 3, "lep_low_confidence": 2, "tripwire_lexicon": 1}
     for row in rows:
-        refused = "AC-5 model_refusal-" in row.content_text and row.base == "triage_review"
-        row.intake_rank = 1 if refused else tier[row.intake_priority]
+        if row.base == "triage_review":
+            refused = "AC-5 model_refusal-" in row.content_text
+            row.intake_rank = 1 if refused else tier[row.intake_priority]
     rows.sort(key=lambda row: (row.intake_rank, row.card_created_at, str(row.card_id)))
 
 
