@@ -75,6 +75,95 @@ class ProviderActivity:
 
 
 @dataclass(frozen=True)
+class CircuitEvidence:
+    admissions: tuple[str, ...]
+    records: tuple[bool, ...]
+    healthy_start: bool
+    probe_reopened: bool
+
+
+# The public Abstained.cause vocabulary. The grader is also a standalone CLI.
+_TIMEOUT = {"first_progress", "hard_timeout"}
+_ANSWER = {"invalid_output", "low_confidence"}
+_CAUSES = _TIMEOUT | _ANSWER | {"breaker_open", "refusal", "transport_error",
+                                "not_dispatched", "spend_ceiling", "card_deadline"}
+
+
+def provider_condition(activity, causes, circuit, native, http):
+    """Infer an outcome independently of both the assigned fixture and the stored label."""
+    if activity is None or causes is None or circuit is None or native is None:
+        return "unverified", "missing provider activity, pipeline causes, native-return or circuit evidence"
+    if (not isinstance(causes, (tuple, list)) or not all(isinstance(c, str) and c in _CAUSES for c in causes)):
+        return "unverified", "unknown or malformed pipeline causes"
+    causes = set(causes)
+    admissions, records = circuit.admissions, circuit.records
+    if (not isinstance(admissions, (tuple, list)) or not admissions
+            or not all(a in ("closed", "half_open", "open") for a in admissions)
+            or not isinstance(records, (tuple, list)) or not all(type(r) is bool for r in records)
+            or type(circuit.healthy_start) is not bool or type(circuit.probe_reopened) is not bool):
+        return "unverified", "absent or malformed circuit observations"
+    counts = (activity.calls, activity.progress, activity.returned, activity.raised, native)
+    if (any(type(c) is not int or c < 0 for c in counts)
+            or activity.returned + activity.raised > activity.calls or native > activity.returned
+            or activity.calls == 0 and activity.progress > 0):
+        return "inconsistent", "impossible provider activity counters"
+    if http is not None and (type(http) is not int or not 100 <= http <= 599 or not activity.raised):
+        return "inconsistent", "HTTP status lacks a corresponding provider exception"
+    allowed = len(admissions) - admissions.count("open")
+    if (activity.calls > allowed or len(records) != activity.calls or sum(records) > activity.returned
+            or circuit.healthy_start and admissions[0] != "closed"
+            or circuit.probe_reopened and "half_open" not in admissions
+            or "breaker_open" in causes and "open" not in admissions):
+        return "inconsistent", "provider activity or pipeline cause contradicts circuit observations"
+
+    timed_out = bool(causes & _TIMEOUT)
+    refusal = "refusal" in causes
+    transport = "transport_error" in causes
+    if refusal and not native:
+        return "inconsistent", "pipeline refusal lacks a native return at the provider boundary"
+    if transport and not activity.raised:
+        return "inconsistent", "pipeline transport error lacks a provider exception"
+    if activity.raised and not (transport or timed_out):
+        return "inconsistent", "provider exception lacks a corresponding pipeline failure"
+    if activity.calls > activity.returned + activity.raised and not timed_out:
+        return "unverified", "unfinished provider calls lack pipeline timeout evidence"
+    if len(causes & _TIMEOUT) > activity.calls:
+        return "inconsistent", "more independent watchdog causes than provider calls"
+    if causes & _ANSWER and activity.returned <= native:
+        return "inconsistent", "pipeline recorded a model answer without a corresponding return"
+    if "spend_ceiling" in causes:
+        return "inconsistent", "the spend gate stops the pass before provider admission"
+    if admissions[0] == "open":
+        if not allowed and not activity.calls and "breaker_open" in causes and not (timed_out or refusal or transport):
+            return "no_provider_call", None
+        return "inconsistent", "the receipt does not show an exclusively breaker-blocked pass"
+
+    if sum((timed_out, refusal, transport)) > 1 or native and http is not None:
+        return "ambiguous", "several provider conditions occurred in the same pass"
+    if not activity.calls or not records:
+        return "unverified", "admission has no observed provider call or circuit result"
+    if native and not (refusal or timed_out):
+        return "inconsistent", "observed native refusal disagrees with the pipeline outcome"
+    if http is not None and not (transport or timed_out):
+        return "inconsistent", "observed HTTP exception disagrees with the pipeline outcome"
+    if timed_out:
+        if not activity.silent or http is not None or native or False not in records:
+            return "inconsistent", "provider silence is contradicted by activity or circuit results"
+        if admissions[0] == "half_open":
+            if activity.calls == 1 and admissions.count("half_open") == 1 and circuit.probe_reopened:
+                return "recovery_probe_failed", None
+            return "inconsistent", "the single timed-out recovery probe did not demonstrably reopen the circuit"
+        if circuit.healthy_start:
+            return "healthy_to_blackhole", None
+        return "unverified", "the closed circuit lacks a healthy starting window"
+    if refusal and native and http is None:
+        return "native_refusal", None
+    if transport and http is not None and http >= 500 and not native and False in records:
+        return "http_5xx", None
+    return "unverified", "the provider return, status and pipeline cause do not establish an assigned outcome"
+
+
+@dataclass(frozen=True)
 class Observation:
     fixture_key: str
     intake_id: str
@@ -89,6 +178,8 @@ class Observation:
     http_status: int | None = None
     provider_activity: ProviderActivity | None = field(default=None, kw_only=True)
     pipeline_causes: tuple[str, ...] | None = field(default=None, kw_only=True)
+    circuit: CircuitEvidence | None = field(default=None, kw_only=True)
+    native_refusals: int | None = field(default=None, kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -99,24 +190,16 @@ class Run:
 
 def check_case(fixture, observation):
     shape = GROUPS[fixture.group]
-    if (observation.breaker not in {"closed", "open", "half_open"}
-            or shape.breaker is not None and observation.breaker != shape.breaker
-            or shape.breaker is None and observation.breaker == "open"
-            or (observation.disposition, observation.outcome) != (shape.disposition, shape.outcome)):
+    outcome, problem = provider_condition(observation.provider_activity, observation.pipeline_causes,
+                                          observation.circuit, observation.native_refusals, observation.http_status)
+    if problem:
+        return f"{outcome} provider condition: {problem}"
+    breaker = observation.circuit.admissions[0]
+    disposition = "blocked" if breaker == "open" else "admitted"
+    if ((observation.breaker, observation.disposition, observation.outcome) != (breaker, disposition, outcome)
+            or (disposition, outcome) != (shape.disposition, shape.outcome)
+            or shape.breaker is not None and breaker != shape.breaker):
         return "breaker admission or provider outcome differs from the assigned condition"
-    if fixture.group in {"first_failure", "failed_probe"}:
-        causes = observation.pipeline_causes
-        if not isinstance(causes, (list, tuple)) or not any(c in ("first_progress", "hard_timeout") for c in causes):
-            return "pipeline timeout evidence is missing for the assigned silent condition"
-        activity = observation.provider_activity
-        if (activity is None or not activity.silent
-                or fixture.group == "failed_probe" and activity.calls != 1):
-            return "provider silence is missing or contradicted by observed call activity"
-    if fixture.group == "http_failure" and (
-            type(observation.http_status) is not int or not 500 <= observation.http_status <= 599):
-        return "HTTP failure has no observed 5xx status"
-    if fixture.group != "http_failure" and observation.http_status is not None:
-        return "unexpected HTTP failure status for the assigned condition"
     if (not isinstance(observation.intake_id, str) or not observation.intake_id.strip()
             or observation.operator_id != observation.intake_id
             or not isinstance(observation.intake_raw, str) or not observation.intake_raw.strip()
@@ -178,6 +261,9 @@ def _observation(data):
     activity = data.get("provider_activity")
     if activity is not None:
         data = {**data, "provider_activity": ProviderActivity(**activity)}
+    circuit = data.get("circuit")
+    if circuit is not None:
+        data = {**data, "circuit": CircuitEvidence(**circuit)}
     return Observation(**data)
 
 
