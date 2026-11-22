@@ -236,8 +236,8 @@ export async function withChromiumTarget(command, useTarget) {
       else if (first.unreadable) outcome = 'unreadable-reply'
       else if (first.rejected) outcome = 'command-rejected'
       else if (first.firstReplyMs !== null) outcome = 'invalid-reply'
-      else if (first.replyPipeClosedMs !== null) outcome = 'reply-pipe-closed'
       else if (child.exitCode !== null || child.signalCode !== null) outcome = 'process-exited'
+      else if (first.replyPipeClosedMs !== null) outcome = 'reply-pipe-closed'
       else if (first.deadlineExpired) outcome = 'deadline'
       startup = snapshot(outcome)
     }
