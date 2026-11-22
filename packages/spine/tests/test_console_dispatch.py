@@ -88,6 +88,10 @@ class Dispatch(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
+        cls.open_dispatch_fixture()
+
+    @classmethod
+    def open_dispatch_fixture(cls):
         os.environ["SPINE_DATABASE_URL"] = db_util.DSN
         os.environ["SPINE_TENANT_ID"] = TENANT
         # A FIXED signing secret (the test_console_approve.py protocol) —
@@ -866,10 +870,13 @@ class Dispatch(unittest.TestCase):
                          "the new assignment did not seal its own act")
         self.assertEqual(new_seal[0]["assignee"], "grounds-night")
         self._fold_clean()
-        sealed = self._sealed("assign.reassigned", "reason", why)
-        self.assertEqual(len(sealed), 1)
-        self.assertEqual((sealed[0][0], sealed[0][1]), ("human", HANDLE))
-        self.assertEqual(str(sealed[0][3]), card)
+        sealed = self.conn.execute(
+            "SELECT actor_type, actor_ref, card_id::text, payload->>'from', "
+            "payload->>'to', payload->>'by', payload->>'reason' "
+            "FROM spine.events WHERE tenant_id = %s AND card_id = %s "
+            "AND literal = 'assign.reassigned'", (TENANT, card)).fetchall()
+        self.assertEqual(sealed, [("human", HANDLE, card, "facilities-day",
+                                   "grounds-night", HANDLE, why)])
         mine = [a for a in self._read()["assignments"]
                 if a["card_id"] == card]
         self.assertEqual([a["assignment_id"] for a in mine], [new_id],
