@@ -10,13 +10,15 @@ tripwire fired (2 if GitHub could not be read).
     weekly.py --functional-since YYYY-MM-DD  explicit first active UTC day for historical readings
     weekly.py --self-test              the arithmetic and the tripwires on a small made-up week: no call
 
-WHAT IS READ (reads only; `gh api`): merged pull requests and their commits and reviews (a GraphQL query);
+WHAT IS READ (reads only; `gh api`): merged pull requests and their commits, reviews and changed files (GraphQL);
 workflow runs by creation date (REST list); the jobs and commit statuses of the runs' commits (GraphQL queries,
-40 commits a call); the test source on main as each week ended (distinct blobs in batches). No call per pull
-request and none per run.
+40 commits a call); the test source on main as each week ended (distinct blobs in batches). Extra file pages
+are read for landings with more than 100 changed files. No call per run.
 
 DEFINITIONS
   landing            a pull request merged into main inside the week (by its merge time)
+  lines and files    lines are GitHub's additions and deletions for each pull request. Files count only change
+                     types ADDED and DELETED. Weekly totals sum the landings. Old readings may lack these counts
   hours              from the pull request's opening to its merge
   commits after      commits of the pull request, as merged, dated after its opening (a commit that a force-push
                      replaced is not seen)
@@ -70,6 +72,7 @@ FUNCTIONAL_JOB = "functional-checks"
 FUNCTIONAL_UTC = datetime.time(3, 37, tzinfo=datetime.timezone.utc)
 ONE_DAY = datetime.timedelta(days=1)
 LEAD_DAYS = 14                                  # runs older than this before the first week are not read
+FILE_PAGE = "pageInfo{hasNextPage endCursor} nodes{changeType}"
 
 REPO = os.environ.get("ENACT_REPO", "librationhq/platform")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -108,6 +111,27 @@ def key(title):
     return hashlib.sha256(re.sub(r"\W+", " ", title or "").strip().lower().encode()).hexdigest()[:16]
 
 
+def file_counts(owner, name, pr):
+    number, files = pr["number"], pr["files"]
+    statuses, cursors = [], set()
+    while files is not None and files["nodes"] is not None:
+        statuses.extend(n["changeType"] for n in files["nodes"] if n is not None)
+        page = files["pageInfo"]
+        if not page["hasNextPage"]:
+            if len(statuses) == pr["changedFiles"]:
+                return statuses.count("ADDED"), statuses.count("DELETED")
+            break
+        cursor = page["endCursor"]
+        if not cursor or cursor in cursors:
+            break
+        cursors.add(cursor)
+        q = ('query{repository(owner:"%s",name:"%s"){pullRequest(number:%d){files(first:100, after:%s){%s}}}}'
+             % (owner, name, number, json.dumps(cursor), FILE_PAGE))
+        next_pr = graphql(q, f"changed files of pull request #{number}")["repository"]["pullRequest"]
+        files = next_pr["files"] if next_pr else None
+    raise RuntimeError(f"GitHub did not return a complete file list for pull request #{number}")
+
+
 def fetch(start, end):
     """Everything the pages need for [start, end), cut down to the fields used. No person's login is kept."""
     owner, name = REPO.split("/")
@@ -116,13 +140,14 @@ def fetch(start, end):
         q = ('query{repository(owner:"%s",name:"%s"){pullRequests(first:50%s,states:MERGED,baseRefName:"main",'
              'orderBy:{field:UPDATED_AT,direction:DESC}){pageInfo{hasNextPage endCursor} nodes{number title bodyText '
              'createdAt mergedAt updatedAt headRefName headRefOid mergeCommit{oid} '
+             'additions deletions changedFiles files(first:100){%s} '
              'commits(first:100){totalCount nodes{commit{oid committedDate}}} '
              'reviews(first:40){nodes{state author{__typename ... on Bot{login}}}}}}}}'
-             % (owner, name, ', after:"%s"' % after if after else ""))
+             % (owner, name, ', after:"%s"' % after if after else "", FILE_PAGE))
         page = graphql(q, f"merged pull requests, page {len(prs) // 50 + 1}")["repository"]["pullRequests"]
         for n in page["nodes"]:
             m = re.match(r'Revert "(.*)"\s*$', n["title"] or "")
-            prs.append({
+            pr = {
                 "number": n["number"], "created": n["createdAt"], "merged": n["mergedAt"], "branch": n["headRefName"],
                 "head": n["headRefOid"], "merge_commit": (n["mergeCommit"] or {}).get("oid"),
                 "title_key": key(n["title"]),             # a digest: titles are compared, never kept or printed
@@ -131,7 +156,12 @@ def fetch(start, end):
                 "commits": [(c["commit"]["oid"], c["commit"]["committedDate"]) for c in n["commits"]["nodes"]],
                 "commit_count": n["commits"]["totalCount"],
                 "reviews": [(r["state"], (r["author"] or {}).get("__typename"), (r["author"] or {}).get("login"))
-                            for r in n["reviews"]["nodes"]]})
+                            for r in n["reviews"]["nodes"]]}
+            if start <= T(n["mergedAt"]) < end:
+                files_added, files_removed = file_counts(owner, name, n)
+                pr.update(lines_added=n["additions"], lines_removed=n["deletions"],
+                          files_added=files_added, files_removed=files_removed)
+            prs.append(pr)
         last = page["nodes"][-1]["updatedAt"] if page["nodes"] else None
         if not page["pageInfo"]["hasNextPage"] or not last or T(last) < start - ATTACK_DUE:
             break
@@ -513,16 +543,25 @@ def week(data, start, end, functional_since=None):
             "overdue": attack and not attacked and read_at >= T(p["merged"]) + ATTACK_DUE,
             "founder": any(s == "APPROVED" and typ == "User" for s, typ, _ in p["reviews"]),
             "reverted": bool(later),
-            "revert_minutes": min((minutes(p["merged"], q["merged"]) for q in later), default=None)})
+            "revert_minutes": min((minutes(p["merged"], q["merged"]) for q in later), default=None),
+            "lines_added": p.get("lines_added"), "lines_removed": p.get("lines_removed"),
+            "files_added": p.get("files_added"), "files_removed": p.get("files_removed")})
     in_week = [r for r in runs if start <= T(r["created"]) < end]
     total_min = sum(m for r in in_week for _, m in cost[r["id"]])
     stray_min = sum(m for r in in_week if owner[r["id"]] is None for _, m in cost[r["id"]])
     n = len(rows)
     num = lambda x, d=1: "n/a" if x is None else f"{x:,.{d}f}"
     deferred = data.get("expected_failure_counts", {}).get(end.date().isoformat(), "unavailable in saved data")
+
+    def change_total(field):
+        counts = [r[field] for r in rows]
+        return "n/a" if None in counts else f"{sum(counts):,}"
+
     L = [f"THE ROAD, WEEK {start.date()} to {(end - datetime.timedelta(days=1)).date()} (Monday to Sunday, UTC)   {data['repo']}",
          f"from GitHub alone, read {data['read_at']}; definitions: road/weekly.py, first lines", "",
          f"landings (pull requests merged into main)      {n}",
+         f"lines added / removed                          {change_total('lines_added')} / {change_total('lines_removed')}",
+         f"files added / removed                          {change_total('files_added')} / {change_total('files_removed')}",
          f"hours from opened to merged                    median {num(med([r['hours'] for r in rows]))}   p90 {num(p90([r['hours'] for r in rows]))}",
          f"commits after opening, per landing             median {num(med([r['commits_after'] for r in rows]), 0)}   most {num(max([r['commits_after'] for r in rows], default=None), 0)}",
          f"workflow runs on the landings                  {sum(r['runs'] for r in rows)}   ({num(sum(r['runs'] for r in rows) / n if n else None)} a landing)",
@@ -575,10 +614,15 @@ def week(data, start, end, functional_since=None):
         state = f"not evaluated: {empty}" if value is None else ("FIRED" if value > limit else "quiet")
         fired += state == "FIRED"
         L.append(f"  {i}. {what}: {num(value, 2) if isinstance(value, float) else value if value is not None else '-'} (limit {limit}): {state}")
-    L += ["", f"THE COSTLIEST LANDINGS ({min(n, 12)} of {n})   pull request  hours  commits after  runs  runner-min  marks"]
+    L += ["", f"THE COSTLIEST LANDINGS ({min(n, 12)} of {n})   pull request  hours  commits after  runs  runner-min"
+          "  lines added  lines removed  files added  files removed  marks"]
     for r in sorted(rows, key=lambda r: -r["runner_min"])[:12]:
         marks = "".join(k for k, f in (("S", "suite"), ("A", "attack"), ("F", "founder"), ("N", "overdue"), ("R", "reverted")) if r[f]) or "-"
-        L.append(f"  #{r['number']:<6} {r['hours']:>8.1f} {r['commits_after']:>6} {r['runs']:>6} {r['runner_min']:>9.0f}   {marks}")
+        L.append(f"  #{r['number']:<6} {r['hours']:>8.1f} {r['commits_after']:>6} {r['runs']:>6} {r['runner_min']:>9.0f}"
+                 f"  {num(r['lines_added'], 0):>11}  {num(r['lines_removed'], 0):>13}"
+                 f"  {num(r['files_added'], 0):>11}  {num(r['files_removed'], 0):>13}  {marks}")
+    if n > 12:
+        L.append(f"  --out DIR writes all {n} landings to weekly-{start.date()}.tsv")
     L += ["  marks: S the new suite ran, A needed attack, F needed him, N no attack success a day after the merge, R reverted later",
           f"notes: of this week's runs, {unread} whose jobs GitHub did not show are counted by the run's own clock and {reruns} "
           f"were re-run (only the last attempt's jobs are counted); runs before {data['runs_from']} are not read"]
