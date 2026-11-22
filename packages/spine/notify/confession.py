@@ -388,6 +388,7 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
         sets it — the database enforces the gap"*. The CHECK accepts any
         non-NULL expiry in the active state. On ordinary dispatch, `run_send`
         supplies seven days after the send clock if expiry is still NULL.
+        That ordinary fallback awaits the founder's ratification (fork D6).
         On the confession path, `authorize_confession_send` requires the
         caller's expiry and writes it to the approved notice in the same
         transaction that arms dispatch. The send preserves that value.
@@ -894,10 +895,10 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
     (ARCHITECTURE.md:530, E5.1) and `0006`'s `expiry_in_flight` CHECK
     (`state <> 'notice_active' OR expiry IS NOT NULL`) makes the third leg
     binding at exactly the state where people are reached. C1b seats owner
-    and approval; nothing seated expiry, so a confession reached
-    `notice_active` on `send.py`'s `COALESCE(expiry, now() + interval '7
-    days')` — a seed its own comment calls unratified, and fork D6
-    surfaced-and-PENDING. Canon was searched for a confession window and
+    and approval. Before C1c supplied an expiry, a confession could reach
+    `notice_active` on the sender's seven-day fallback. That ordinary
+    fallback still awaits ratification under fork D6. Canon was searched
+    for a confession window and
     names none: ARCHITECTURE's confession chapters (635-641, 1024-1061) and
     W13-1 rule the never-held DELIVERY and never a duration; D-046's
     `correction.reach_expired` clock is the RETENTION of reach-refs, a
