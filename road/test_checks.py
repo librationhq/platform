@@ -1035,6 +1035,19 @@ class Fast(Tmp):
             with self.subTest(changes=ascii(changes)):  # a rename in another case, a plain change, distinct names
                 self.assertEqual(fast.check_scan(self.dir, (base, changes, []))[0], "ok")
         self.assertEqual(fast.check_scan(self.dir, ("0" * 40, [("A", "x.md")], []))[0], "FAIL")  # no tree to list: not clean
+        # a link and a submodule are nodes of the tree like a file (F6): the tree the change starts from holds both
+        index = dict(own_env(), GIT_INDEX_FILE=os.path.join(self.dir, ".git", "other-index"))
+        link = subprocess.run(["git", "-C", self.dir, "hash-object", "-w", "--stdin"], input="kept.md", capture_output=True,
+                              text=True, check=True, env=own_env()).stdout.strip()
+        for args in (["read-tree", base], ["update-index", "--add", "--cacheinfo", f"120000,{link},Notes"],
+                     ["update-index", "--add", "--cacheinfo", f"160000,{base},vendor/lib"]):
+            subprocess.run(["git", "-C", self.dir, *args], check=True, env=index)
+        tree = subprocess.run(["git", "-C", self.dir, "write-tree"], capture_output=True, text=True, check=True, env=index).stdout.strip()
+        linked = git(self.dir, "commit-tree", tree, "-p", base, "-m", "a link and a submodule")
+        for path in ("notes/a.md", "NOTES", "vendor/LIB", "Vendor/lib/x.md"):
+            with self.subTest(path=path):
+                self.assertEqual(fast.check_scan(self.dir, (linked, [("A", path)], []))[0], "FAIL", path)
+        self.assertEqual(fast.check_scan(self.dir, (linked, [("A", "vendor/other.md")], []))[0], "ok")
         elsewhere = os.path.join(self.dir, "a checkout of one commit")  # the workflow's form: the tree has no
         os.makedirs(elsewhere)                                          # history, the history repository is named
         self.assertEqual(fast.check_scan(elsewhere, (base, [("A", "architecture.md")], []), history=self.dir)[0], "FAIL")
