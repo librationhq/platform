@@ -1363,8 +1363,8 @@ def _readmit_origin_time(conn, tenant_id: str, locator: object, quarantined_at: 
     with conn.cursor() as cur:
         cur.execute(
             "SELECT enqueued_at FROM spine.intake_overflow "
-            "WHERE tenant_id = %s AND overflow_id = %s AND drained_at IS NOT NULL "
-            "AND enqueued_at <= %s", (tenant_id, overflow_id, quarantined_at))
+            "WHERE tenant_id = %s AND overflow_id = %s AND drained_at IS NOT NULL",
+            (tenant_id, overflow_id))
         row = cur.fetchone()
     return row[0] if row else quarantined_at
 
@@ -1419,9 +1419,10 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
 
     A channel-supplied provenance time survives re-entry. When it is absent,
     the quarantine envelope's overflow ID identifies the original queue row.
-    A finished row in this tenant can still supply its earlier enqueue time.
-    Older envelopes and rows already removed by retention use the quarantine
-    creation time as the earliest receipt the remaining record can establish.
+    A finished row in this tenant supplies its enqueue time. Both database
+    timestamps record transaction starts, so overlapping writers can put the
+    quarantine timestamp first. An unusable locator or a removed row leaves
+    the quarantine creation time as the available receipt.
 
     **AND SINCE C5-7 THE REVERSAL IS IN THE SEALED CHAIN, NOT ONLY ON THE
     ROW** (the fifth council, 2026-08-14: *"a named human's reversal of the
@@ -1563,7 +1564,7 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
                 "write, and guessing a report out of it is exactly the "
                 "invention this act refuses")
         provenance = payload.get("provenance")
-        if isinstance(provenance, dict) and "time" not in provenance:
+        if isinstance(provenance, dict) and provenance.get("time") is None:
             origin = _readmit_origin_time(conn, tenant_id, row_.get("overflow_id"), quarantined_at)
             provenance = {**provenance, "time": origin.isoformat()}
         out = submit_report(

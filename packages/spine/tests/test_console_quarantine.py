@@ -439,8 +439,8 @@ class Quarantine(unittest.TestCase):
         the earlier moment lives in `provenance.time`, which is what §5.0
         asks that field to be.
 
-        The quarantine row is aged two days first, so a backdate would be
-        unmistakable rather than a matter of milliseconds.
+        The original queue receipt is three days old and quarantine is two
+        days old, so a backdate would be unmistakable.
 
         SABOTAGE (pass the quarantine clock as `received_at`): the first
         assertion goes RED, and the cap silently reopens at full rate for
@@ -452,6 +452,10 @@ class Quarantine(unittest.TestCase):
             cur.execute("UPDATE spine.staging_quarantine SET created_at = "
                         "now() - interval '2 days' WHERE quarantine_id = %s",
                         (qid,))
+            cur.execute("UPDATE spine.intake_overflow o SET enqueued_at = o.enqueued_at - interval '3 days', "
+                        "drained_at = o.drained_at - interval '2 days' FROM spine.staging_quarantine q "
+                        "WHERE q.tenant_id = %s AND q.quarantine_id = %s AND o.tenant_id = q.tenant_id "
+                        "AND o.overflow_id = (q.staging_row->>'overflow_id')::uuid", (T1, qid))
         readmit_quarantined(self.conn, tenant_id=T1, quarantine_id=qid,
                             operator_ref=OPERATOR, reason="put it back")
         fresh, prov_old = self._q(
@@ -494,6 +498,49 @@ class Quarantine(unittest.TestCase):
         self.assertEqual(origin, enqueued_at)
         [reversal] = self._staged_readmit(qid)
         self.assertEqual(datetime.fromisoformat(reversal["quarantined_at"]), quarantined_at)
+
+    def _assert_readmitted_origin(self, qid, expected):
+        self._sign_in()
+        result = self._readmit(str(qid), reason="Restore the fictional report")
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(result.json()["disposition"], "admitted")
+        self.assertEqual(self._q(
+            "SELECT (provenance->>'time')::timestamptz FROM spine.reports "
+            "WHERE tenant_id = %s AND report_id = %s", T1, result.json()["report_id"]), [(expected,)])
+
+    def test_null_channel_time_uses_the_finished_queue_receipt(self):
+        qid, _ = self._destroyed_lawful_report(
+            provenance={"source": "member_sms", "chain": "twilio", "time": None})
+        [(enqueued_at,)] = self._q(
+            "SELECT o.enqueued_at FROM spine.staging_quarantine q JOIN spine.intake_overflow o "
+            "ON o.tenant_id = q.tenant_id AND o.overflow_id = (q.staging_row->>'overflow_id')::uuid "
+            "WHERE q.tenant_id = %s AND q.quarantine_id = %s AND o.drained_at IS NOT NULL", T1, qid)
+        self._assert_readmitted_origin(qid, enqueued_at)
+
+    def test_queue_receipt_survives_a_drain_transaction_that_started_before_enqueue(self):
+        channel = "campus_email"
+        self._fill_the_window(channel)
+        with self.conn.transaction():
+            [(started,)] = self._q("SELECT transaction_timestamp()")
+            with psycopg.connect(db_util.DSN, autocommit=True) as writer:
+                writer.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                queued = submit_report(
+                    writer, tenant_id=T1, source_channel=channel, verification_tier="unverified",
+                    reporter_ref="clock@example.edu", content_text="The fictional reading lamp is dim.",
+                    provenance={"source": channel, "chain": "direct"})
+            self.assertEqual(queued["disposition"], "overflowed")
+            with mock.patch.object(damper, "intake_report", side_effect=ValueError("fictional transfer failure")):
+                damper.drain_overflow(self.conn, tenant_id=T1, source_channel=channel, limit=1)
+        [(qid, quarantined_at, enqueued_at)] = self._q(
+            "SELECT q.quarantine_id, q.created_at, o.enqueued_at "
+            "FROM spine.staging_quarantine q JOIN spine.intake_overflow o ON o.tenant_id = q.tenant_id "
+            "AND o.overflow_id = (q.staging_row->>'overflow_id')::uuid "
+            "WHERE q.tenant_id = %s AND o.overflow_id = %s AND o.drained_at IS NOT NULL",
+            T1, queued["overflow_id"])
+        self.assertEqual(quarantined_at, started)
+        self.assertGreater(enqueued_at, quarantined_at)
+        self._the_window_rolls()
+        self._assert_readmitted_origin(qid, enqueued_at)
 
     def test_old_quarantine_envelopes_without_a_usable_queue_receipt_keep_their_time(self):
         self._sign_in()

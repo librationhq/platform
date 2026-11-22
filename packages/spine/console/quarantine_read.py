@@ -110,7 +110,7 @@ becomes true and this one is still right.
 
 The operator sees `quarantined_at`, the moment the machine wrote this row
 into quarantine. On re-admission the report's provenance follows the channel
-time or, where it is absent, the earlier receipt in the finished overflow
+time or, where it is absent, the enqueue receipt in the finished overflow
 row when that row is still available. Those clocks describe separate events.
 """
 from __future__ import annotations
