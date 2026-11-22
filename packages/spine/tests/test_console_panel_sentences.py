@@ -21,8 +21,8 @@
 # both surfaces now enter the scan WHOLE. **`ConsoleShell.tsx` JOINED THEM AT
 # THE RE-DOOR'S WAVE 4 (F-5):** it was a FILE-shaped exemption, so build prose
 # appended to any of its sentences was invisible to tooth 4 — the exemption is
-# now a LIST of the exact strings his queue has not reached (`SHELL_DOCKET`),
-# and a twenty-seventh sentence on that surface reds.
+# now uses a docket. #447 subsequently released the specifically named routine
+# positions. The remaining shell entries and seated sentences stay exact.
 #
 # **WHY A NEW SIBLING AND NOT A WIDENING OF `test_console_lexicon.py`.**
 # That guard's power is a DERIVED domain: it reads the migrations, computes
@@ -59,8 +59,8 @@
 #      regex gone deaf reds instead of passing over nothing. **PER SURFACE
 #      AND BY EQUALITY SINCE bc8f690's P2-1:** the old flat join of all 87
 #      fragments, tested with `assertIn`, admitted a delivery claim planted
-#      on any panel. The shell's un-ruled sentences are exempt BY NAME
-#      (`SHELL_DOCKET`), never by being in an unscanned file.
+#      on any panel. The shell docket enumerates each retained string and
+#      each routine position specifically released under #447.
 #
 # **TOOTH 4 IS THE WHOLE POINT AND ITS CEILING IS DECLARED RATHER THAN
 # CLAIMED CLOSED.** Teeth 1–3 make a list that is CORRECT; only tooth 4 makes
@@ -106,17 +106,11 @@
 #     (`Entry.tsx:50`) is BUILD-AUTHORED and in no register at all. It is
 #     A44's flag F-A, docketed rather than smuggled into a row — stated here
 #     so the exception is a decision and not a discovery.
-#   * `ConsoleShell.tsx`'s 26 UN-RULED strings — §11-A32's flagged
-#     sentences (*Lift the cover* · *Lift the cover to thaw* · the throw's
-#     and the lift's consequence lines), the sign-in ceremony's chrome, the
-#     posture rail's labels and the sandbox banner. A guard demanding cites
-#     for sentences nobody has ruled on would be a red gate against his own
-#     queue, so they stay exempt — but the exemption is now `SHELL_DOCKET`,
-#     26 exact strings, each re-checked for still being on the surface, and
-#     four of them named as MACHINERY the region splitter reports rather
-#     than as prose. **An exemption is not a cite and this file does not
-#     pretend otherwise;** what changed is that the hole is exactly the size
-#     of the queue instead of the size of a file.
+#   * The shell docket keeps the §11-A32 freeze controls, safety rail,
+#     campus-provider affordance and non-production banner as written.
+#     The #447 founder decision releases seven named sign-in text positions
+#     and four implementation fragments. Each is recognized at its own JSX
+#     slot. The four seated freeze rows still have their separate citations.
 #
 # The residual is the reason tooth 4 is *bounded totality* and not
 # *totality*. Named, not claimed closed.
@@ -228,99 +222,99 @@ UNRULED_SURFACES: dict[str, str] = {
 # disposition. The reporter can appeal it through the report door.' in
 # both scanned places below; nothing else in the queue moved.
 LATE_DISPOSITION_PENDING: tuple[str, ...] = (
-    'Late disposition facts could not be read',
+    'routine read prefix',
     "— {session.at === 'out' ? 'Sign in to read this card.' : 'The operator session could not be read; obligations are unknown.'}",
-    'if (!read || read.card !== cardId || read.identity !== identity) return null const data = read.data return',
-    'Late disposition facts could not be read',
+    'routine_read_context return',
+    'routine read prefix',
     'Late completion is not available.',
     'Ending this card as not campus: this is a snapshot, not permission to close. Viewing it changes no work or obligations.',
     'This card is not active; late disposition does not apply to its current state:',
     'Reporter return is not available for this disposition. The reporter can appeal it through the report door. Proof for this disposition has not been evaluated. Accepted-work and transfer accounting are not available.',
     "Existing holds above: {data.holds.unserved.length} owed audience slots, {data.holds.in_flight.length} notices in flight, {data.holds.open_tasks.length} open clock tasks. Emergency hold: {data.holds.live_overlays.includes(data.holds.overlay) ? 'present' : 'not present'}. Clearing these is not readiness.",
-    'Audience history',
+    'routine audiences heading',
     'No audience rows recorded. This does not establish readiness.',
-    'Audience slot {a.audience_idx}:',
-    '. Dispatch record:',
-    "{a.final_update === 'unavailable' &&",
+    'routine audience slot {a.audience_idx}',
+    'routine dispatch record',
+    "{routine === 'final_update' &&",
     'Final update still needed; its performer and linked completion evidence are unavailable. Ending an old notice is not this update.',
-    "{a.status === 'unserved' &&",
+    "{routine === 'unserved' &&",
     'This audience is still owed. Withdrawn or rejected drafts do not discharge it.',
-    'Recorded discharge by',
+    'routine discharge',
     "; reason {a.discharge_reason_recorded ? 'recorded' : 'not recorded'}. A future disposition by the same human has not been evaluated.",
     'No notice rows recorded; no claim that people were reached.',
     "{n.harm_correction && ' · harm correction, not a routine final update'} {n.deliveries.length === 0 ? ' · no delivery rows recorded' :",
-    ': {d.count} delivery rows',
+    'routine {d.count} deliveries',
     'Delivery states are historical facts, not final-update reach. Missing, suppressed or ambiguous rows and email provider acceptance do not establish that people were reached.',
-    'Work-order history',
+    'routine work_orders heading',
     'No work-order rows recorded; foreign work has not been ruled out.',
-    '· created',
-    '. Local close causes:',
-    "{w.local_close_causes.join(', ') || 'not recorded'}",
+    'routine created',
+    'routine close causes',
+    "{w.local_close_causes.join(', ') || 'routine missing causes'}",
     "{w.abandoned && ' · abandoned locally'}. Foreign cancellation is unknown; local closure is not a vendor receipt.",
-    'Last-inch work',
+    'routine last_inch heading',
     'Open high-need tasks already enter the on-call page lane at any hour when configured. That lane does not prove a physical send, receipt, acceptance or transfer.',
     'No last-inch task rows recorded. Acceptance and transfer remain unevaluated.',
-    '· notice',
+    'routine notice',
     "{t.high_need && ' · high need'} · {t.evidence === 'open' ? 'open task' :",
-    'Human resolution claim by',
+    'routine claim',
     '— not a delivery receipt',
-    'Late disposition facts could not be read',
+    'routine read prefix',
     'Late completion is not available.',
     'Ending this card as not campus: this is a snapshot, not permission to close. Viewing it changes no work or obligations.',
     'This card is not active; late disposition does not apply to its current state:',
     'Reporter return is not available for this disposition. The reporter can appeal it through the report door. Proof for this disposition has not been evaluated. Accepted-work and transfer accounting are not available.',
     "Existing holds above: {data.holds.unserved.length} owed audience slots, {data.holds.in_flight.length} notices in flight, {data.holds.open_tasks.length} open clock tasks. Emergency hold: {data.holds.live_overlays.includes(data.holds.overlay) ? 'present' : 'not present'}. Clearing these is not readiness.",
-    'Audience history',
+    'routine audiences heading',
     'No audience rows recorded. This does not establish readiness.',
-    'Audience slot {a.audience_idx}:',
-    '. Dispatch record:',
-    "{a.final_update === 'unavailable' &&",
+    'routine audience slot {a.audience_idx}',
+    'routine dispatch record',
+    "{routine === 'final_update' &&",
     'Final update still needed; its performer and linked completion evidence are unavailable. Ending an old notice is not this update.',
-    "{a.status === 'unserved' &&",
+    "{routine === 'unserved' &&",
     'This audience is still owed. Withdrawn or rejected drafts do not discharge it.',
-    'Recorded discharge by',
+    'routine discharge',
     "; reason {a.discharge_reason_recorded ? 'recorded' : 'not recorded'}. A future disposition by the same human has not been evaluated.",
     'No notice rows recorded; no claim that people were reached.',
     "{n.harm_correction && ' · harm correction, not a routine final update'} {n.deliveries.length === 0 ? ' · no delivery rows recorded' :",
-    ': {d.count} delivery rows',
+    'routine {d.count} deliveries',
     'Delivery states are historical facts, not final-update reach. Missing, suppressed or ambiguous rows and email provider acceptance do not establish that people were reached.',
-    'Work-order history',
+    'routine work_orders heading',
     'No work-order rows recorded; foreign work has not been ruled out.',
-    '· created',
-    '. Local close causes:',
-    "{w.local_close_causes.join(', ') || 'not recorded'}",
+    'routine created',
+    'routine close causes',
+    "{w.local_close_causes.join(', ') || 'routine missing causes'}",
     "{w.abandoned && ' · abandoned locally'}. Foreign cancellation is unknown; local closure is not a vendor receipt.",
-    'Last-inch work',
+    'routine last_inch heading',
     'Open high-need tasks already enter the on-call page lane at any hour when configured. That lane does not prove a physical send, receipt, acceptance or transfer.',
     'No last-inch task rows recorded. Acceptance and transfer remain unevaluated.',
-    '· notice',
+    'routine notice',
     "{t.high_need && ' · high need'} · {t.evidence === 'open' ? 'open task' :",
-    'Human resolution claim by',
+    'routine claim',
     '— not a delivery receipt',
-    'Audience slot {a.audience_idx}:',
-    '. Dispatch record:',
-    "{a.final_update === 'unavailable' &&",
+    'routine audience slot {a.audience_idx}',
+    'routine dispatch record',
+    "{routine === 'final_update' &&",
     'Final update still needed; its performer and linked completion evidence are unavailable. Ending an old notice is not this update.',
-    "{a.status === 'unserved' &&",
+    "{routine === 'unserved' &&",
     'This audience is still owed. Withdrawn or rejected drafts do not discharge it.',
-    'Recorded discharge by',
+    'routine discharge',
     "; reason {a.discharge_reason_recorded ? 'recorded' : 'not recorded'}. A future disposition by the same human has not been evaluated.",
     'No notice rows recorded; no claim that people were reached.',
     "{n.harm_correction && ' · harm correction, not a routine final update'} {n.deliveries.length === 0 ? ' · no delivery rows recorded' :",
-    ': {d.count} delivery rows',
+    'routine {d.count} deliveries',
     "{n.harm_correction && ' · harm correction, not a routine final update'} {n.deliveries.length === 0 ? ' · no delivery rows recorded' :",
-    ': {d.count} delivery rows',
-    ': {d.count} delivery rows',
-    '· created',
-    '. Local close causes:',
-    "{w.local_close_causes.join(', ') || 'not recorded'}",
-    '· notice',
+    'routine {d.count} deliveries',
+    'routine {d.count} deliveries',
+    'routine created',
+    'routine close causes',
+    "{w.local_close_causes.join(', ') || 'routine missing causes'}",
+    'routine notice',
     "{t.high_need && ' · high need'} · {t.evidence === 'open' ? 'open task' :",
-    'Human resolution claim by',
+    'routine claim',
     '— not a delivery receipt',
     'The response was incomplete; obligations are unknown.',
-    'Late disposition facts',
-    'Late disposition facts',
+    'routine disposition region',
+    'routine disposition region',
 )
 
 
@@ -945,6 +939,109 @@ def human_strings(text: str) -> list[str]:
     return out
 
 
+def routine_docket_view(name: str, text: str) -> str:
+    """Name only the editable positions from #447's ruling on #575.
+
+    The panel table, cross-panel checks and rendered tests keep the real
+    source. This view is only for the two legacy source-string dockets.
+    Adjacent mixed text, interpolated facts and additional JSX remain
+    visible. A different layout must still account for its protected rows.
+    """
+    if name not in (SHELL, "LateDisposition.tsx"):
+        return text
+    # The release applies to routine copy. A label cannot claim a seated
+    # sentence or a still-held docket entry even when it occupies a routine
+    # position. This comparison happens before substituting the position.
+    registered = set().union(*surface_fragments().values())
+    for entry in SHELL_DOCKET | set(LATE_DISPOSITION_PENDING):
+        if not entry.startswith(("routine ", "routine_", "{routine === ")) and "'routine " not in entry:
+            registered.add(entry)
+    held = {flat(words).casefold() for words in registered}
+
+    def slot(pattern: str, value: str, *, condition: bool = False) -> None:
+        nonlocal text
+        # Replace only the named capture. Keep both pieces of context,
+        # including their JSX, for the next slot and the wording scan.
+        def substitute(match: re.Match) -> str:
+            supplied = match["slot"]
+            if not condition and flat(supplied) != value:
+                words = [supplied, *(m.group(2) for m in _PROP_LITERAL.finditer(supplied))]
+                if any(flat(word).casefold() in held for word in words):
+                    raise AssertionError(f"{name}: a routine position repeats held or seated wording")
+            start, end = match.span("slot")
+            begin = match.start()
+            return match[0][:start - begin] + value + match[0][end - begin:]
+        text = re.sub(pattern, substitute, text)
+
+    if name == SHELL:
+        # S03, S05–S10. S04's campus-provider link stays in the real source.
+        slot(r'<section className="card signin" aria-label="(?P<slot>[^"{}<>]+)"',
+             "routine sign-in region")
+        slot(r'<section className="card signin"[^>]*>\s*<h3>(?P<slot>[^<>{}]+)</h3>',
+             "routine sign-in heading")
+        for field in ("handle", "password"):
+            slot(fr'<label htmlFor="op-{field}">(?P<slot>[^<>{{}}]+)</label>',
+                 f"routine sign-in {field}")
+        slot(r'<button\s+type="submit"[^>]*>\s*\{state === \'sending\'\s*\?\s*'
+             r"(?P<slot>'[^'\n]*'\s*:\s*'[^'\n]*')\s*\}", "'routine sending' : 'routine submit'")
+        # The two status paragraphs belong to distinct branches in SignIn.
+        # The status in the retired branch is the server's own readout.
+        for label, next_arm in (("refusal", r"&&\s*\(\s*<p"), ("error", r"\?\s*\(\s*<>")):
+            slot(r'\{[^{}<>;]+?&&\s*\(\s*<p className="refused" role="status">'
+                 r'(?P<slot>[^<>{}]+)</p>\s*\)\s*\}\s*\{[^{}<>;]+?' + next_arm,
+                 f"routine sign-in {label}")
+        # S23–S26. Only the condition before an identified JSX branch is
+        # code. Project onto the original docket's four spellings; these
+        # representatives do not prescribe how a condition must be written.
+        for label, state in (("refusal", "refused"), ("error", "failed")):
+            slot(r'\{(?P<slot>[^{}<>;]+?)\s*&&\s*\(\s*<p className="refused" role="status">'
+                 + f"routine sign-in {label}</p>", f"state === '{state}'", condition=True)
+        slot(r'\{(?P<slot>[^{}<>;]+?)\s*\?\s*\(\s*<>\s*<p className="refused" role="status">'
+             r'\s*\{retired\}\s*</p>', "state === 'retired'", condition=True)
+        slot(r'\{(?P<slot>[^{}<>;]+?)\s*&&\s*<SignIn\s+onSignedIn=', "seat.at === 'out'", condition=True)
+    elif name == "LateDisposition.tsx":
+        # L01/04/37: the two bold prefixes. The session and read detail
+        # following each prefix have their own scope.
+        for following in ("session.at", "read.error"):
+            slot(r'<p className="escrefused" role="status"><b>(?P<slot>[^<>{}]+)</b> — \{'
+                 + re.escape(following), "routine read prefix")
+        # L92/93 name these two regions. All the obligations inside remain.
+        slot(r'<section className="holds" aria-label="(?P<slot>[^"{}<>]+)"',
+             "routine disposition region")
+        for collection in ("audiences", "work_orders"):
+            slot(r'<h3>(?P<slot>[^<>{}]+)</h3>\s*\{data\.' + collection + r'\.length',
+                 f"routine {collection} heading")
+        slot(r'<h3>(?P<slot>[^<>{}]+)</h3>\s*<p>Open high-need tasks already enter',
+             "routine last_inch heading")
+        # Limit editable prose beside a fact to its original text node. The
+        # displayed identifiers, counts and neighbouring caveats stay bound.
+        slot(r'<p>(?P<slot>[^<>{}]*\{a\.audience_idx\}[^<>{}]*)<span className="mono">\{a\.status\}',
+             "routine audience slot {a.audience_idx}")
+        for fact, label in (("a.dispatch_class", "dispatch record"), ("a.discharged_by", "discharge"),
+                            ("w.created_at", "created"), ("t.notice_id", "notice"), ("t.resolved_by", "claim")):
+            slot(r'>(?P<slot>[^<>{}]+)<span className="mono">\{' + re.escape(fact) + r'\}',
+                 f"routine {label}")
+        slot(r'\{d\.state\}</span>(?P<slot>[^<>{}]*\{d\.count\}[^<>{}]*)</li>',
+             "routine {d.count} deliveries")
+        slot(r'\{w\.created_at\}</span>(?P<slot>[^<>{}]+)<span className="mono">\{w\.local_close_causes',
+             "routine close causes")
+        slot(r"\{w\.local_close_causes\.join\(', '\)\s*\|\|\s*(?P<slot>'[^'\n]*')\}",
+             "'routine missing causes'")
+        # L14/47/72, L16/49/74: conditions alone, up to the opening tag.
+        for first_words, label in (("Final update still needed;", "final_update"),
+                                   ("This audience is still owed.", "unserved")):
+            slot(r'\{(?P<slot>[^{}<>;]+?)\s*&&\s*<p>' + re.escape(first_words),
+                 f"routine === '{label}'", condition=True)
+        # L03: the legacy JSX splitter includes ordinary statements between
+        # two returned sections. Recognize the early-return/read binding,
+        # retaining any rendered JSX and all error text in the real source.
+        slot(r'</section>\s*(?P<slot>if\s*\([^{}<>;\n]+\)\s*return null;?\s*'
+             r'const\s+(?:data\s*=\s*read\.data|\{\s*data\s*\}\s*=\s*read);?)\s*'
+             r'return <section className="holds" aria-label="routine disposition region">',
+             "routine_read_context", condition=True)
+    return text
+
+
 def _scan_pieces(fragment: str) -> set[str]:
     """Everything TOOTH 4 could see of one ratified fragment.
 
@@ -977,39 +1074,25 @@ def surface_fragments() -> dict[str, set[str]]:
     return out
 
 
-#: **THE SHELL'S DOCKET — WHAT WAS A FILE-SHAPED EXEMPTION, ENUMERATED.**
-#:
-#: `ConsoleShell.tsx` carries A43-ruled sentences (teeth 1–3 already check
-#: them) beside sentences nobody has ruled on: §11-A32's flagged set, the
-#: seventh fallback A43's six-member class never measured, the sign-in
-#: form's own chrome, and the sandbox banner. **NONE OF THEM IS RULED AND
-#: THIS FILE DOES NOT PRETEND OTHERWISE** — an exemption is not a cite.
-#: What changes is that the hole is now the exact size of the queue: 26
-#: strings, each written out, each re-checked above for still being on the
-#: surface. A twenty-seventh is a new sentence and reds.
-#:
-#: **FOUR OF THEM ARE MACHINERY, NOT PROSE, AND ARE NAMED AS SUCH** — the
-#: region splitter's `_LEADING_OPEN` class is quote-free by construction,
-#: so an expression that OPENS with a quoted comparison (`{state ===
-#: 'refused' && (`) survives the strike and reaches the scan looking like
-#: words. They are listed here rather than by widening the strike, because
-#: widening it would blind the scan to the three ratified sentences that
-#: genuinely live inside expression containers.
+#: The ruling on #447 releases #575 rows S03, S05–S10 and S23–S26.
+#: This docket keeps the other literal words and all four seated freeze
+#: rows are independently checked against TABLE. The sign-in refusal
+#: remains one shared rendered status.
 SHELL_DOCKET: set[str] = {
     # §11-A32's flagged five and the seventh fallback — A44's own docket.
     "{throwing ? 'Lift the cover' : 'Lift the cover to thaw'}",
     "{throwing ? 'Every send stops. The ones already held stop too.' "
     ": 'Sends can move again. The fence re-opens; nothing is re-sent ' "
     "+ 'by lifting.'}",
-    # the sign-in ceremony's chrome
-    "Sign in to the console",
+    # #447 released these sign-in labels. The campus-provider link stays exact.
+    "routine sign-in heading",
     "Sign in with your campus account",
-    "Operator sign-in",
-    "Operator handle",
-    "Password",
-    "{state === 'sending' ? 'Signing in…' : 'Sign in'}",
-    "The handle and password did not match an active seat.",
-    "The sign-in could not be sent. Please try again.",
+    "routine sign-in region",
+    "routine sign-in handle",
+    "routine sign-in password",
+    "{state === 'sending' ? 'routine sending' : 'routine submit'}",
+    "routine sign-in refusal",
+    "routine sign-in error",
     # the posture rail
     "This seat",
     "Sends",
@@ -1219,7 +1302,7 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
     #: §11-A32's flagged-and-never-ruled sentences are the founder's own
     #: queue, and a guard demanding cites for them would be a red gate
     #: against it — so the exemption stops being a FILE and becomes a
-    #: LIST: `SHELL_DOCKET` names every one of them, by its exact string.
+    #: LIST: `SHELL_DOCKET` names every retained string and each released position.
     #: A sentence that grows on that surface tomorrow is on neither list
     #: and reds.
     def panels(self) -> list[tuple[str, str]]:
@@ -1249,7 +1332,7 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         allowed = surface_fragments()
         found = 0
         for where, body in self.panels():
-            for said in human_strings(body):
+            for said in human_strings(routine_docket_view(where, body)):
                 found += 1
                 if where == SHELL and said in SHELL_DOCKET:
                     continue
@@ -1283,7 +1366,7 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         # AND THE DOCKET IS A LIST OF THINGS THAT ARE REALLY THERE. An
         # entry that stops matching is a sentence that moved — the exemption
         # must not outlive the string it was written for.
-        shell_said = set(human_strings(source(SHELL)))
+        shell_said = set(human_strings(routine_docket_view(SHELL, source(SHELL))))
         self.assertEqual(
             [], sorted(SHELL_DOCKET - shell_said),
             "the shell docket names strings the shell no longer renders: "
@@ -1320,12 +1403,50 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             "has; delete the entry rather than leaving it to be inherited")
 
     def test_pending_LateDisposition_words_match_the_exact_docket(self):
-        """Pending words stay bounded; this supplies no ratification cite."""
+        """Keep every pending or mixed row, in order, around the released positions."""
         self.assertEqual(
             LATE_DISPOSITION_PENDING,
-            tuple(human_strings(source("LateDisposition.tsx"))),
+            tuple(human_strings(routine_docket_view("LateDisposition.tsx", source("LateDisposition.tsx")))),
             "LateDisposition pending wording changed. Review and update its "
             "explicit docket; pending words are never founder-ratified words")
+
+    def test_released_slots_leave_their_mixed_neighbours_visible(self):
+        sign_in = ('<section className="card signin" aria-label="Operator access">'
+                   '<h3>Open the console</h3><a>Seated campus link</a></section>')
+        late = ('<p className="escrefused" role="status"><b>Could not load the card</b> — '
+                "{session.at === 'out' ? 'Sign in.' : 'Obligations are unknown.'}</p>"
+                '<h3>Audience records</h3>{data.audiences.length === 0 && <p>Read limit</p>}'
+                "{a.status === 'unserved' && <p>This audience is still owed.</p>}")
+        examples = (
+            (SHELL, sign_in, (("Open the console", "Console access"),),
+             ("Seated campus link", "Changed campus link")),
+            ("LateDisposition.tsx", late,
+             (("Could not load the card", "Card read unavailable"), ("Audience records", "Audience history"),
+              ("a.status === 'unserved'", "isUnserved")),
+             ("Obligations are unknown.", "Changed limitation.")),
+        )
+        for name, original, routine, retained in examples:
+            with self.subTest(surface=name):
+                edited = original
+                for old, new in routine:
+                    edited = edited.replace(old, new)
+                expected = routine_docket_view(name, original)
+                self.assertEqual(routine_docket_view(name, edited), expected)
+                self.assertIn(retained[0], expected)
+                self.assertNotEqual(routine_docket_view(name, edited.replace(*retained)), expected)
+
+    def test_a_released_label_cannot_repeat_seated_or_held_words(self):
+        examples = (
+            (SHELL, '<section className="card signin" aria-label="Sign in"><h3>{}</h3></section>',
+             "the read answered with no record"),
+            ("LateDisposition.tsx", '<h3>{}</h3>{{data.audiences.length === 0 && <p>No rows</p>}}',
+             "Sign in with your campus account"),
+            (SHELL, "<button type=\"submit\">{{state === 'sending' ? 'Opening…' : '{}'}}</button>",
+             "Hold to stop every send"),
+        )
+        for name, element, words in examples:
+            with self.subTest(surface=name, words=words), self.assertRaisesRegex(AssertionError, "wording"):
+                routine_docket_view(name, element.format(words))
 
     def test_the_SCAN_would_SEE_a_sentence_nobody_ratified(self):
         """**THE SABOTAGE, STANDING.** A guard whose scan is subtly wrong
