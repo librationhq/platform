@@ -98,6 +98,7 @@ class Chronology:
 
 def resolve(run, planned):
     """Read serial receipt windows in order, keeping the before/GET/after order even on timestamp ties."""
+    campaign_receipts = {row.intake_id for row in run.observations if isinstance(row.intake_id, str) and row.intake_id}
     timelines, completion, assignments, owners = {}, {}, {}, {}
     failures = []
     last_finish = None
@@ -139,8 +140,13 @@ def resolve(run, planned):
                 timelines[report_id].append((key, left, right))
             add(report, evidence)
             for prior_id in dict.fromkeys(ids):
-                if prior_id != report and prior_id in timelines:
+                if prior_id == report:
+                    continue
+                if prior_id in timelines:
                     add(prior_id, prior.get(prior_id) if isinstance(prior, dict) else None, waiting=True)
+                elif prior_id in campaign_receipts:
+                    page_name = f"poll {phase + 1}" if isinstance(phase, int) else phase
+                    failures.append(f"{prefix}: {page_name} page shows campaign receipt {prior_id} before its intake")
 
         def page_ids(page):
             if (not isinstance(page, (list, tuple)) or
