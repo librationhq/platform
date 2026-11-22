@@ -287,3 +287,26 @@ class TrancheSourceAcquisition(unittest.TestCase):
                 row = self.run_case({FIELD: answer})
                 self.assertEqual(row["u7_source_observation"], {
                     "channels": channels, "instants": instants, "invalid": invalid, "coverage": coverage})
+
+    def test_quoted_values_follow_the_field_across_aliases_and_separators(self):
+        complete = {"coverage": "complete", "channels": [], "instants": [STAMP], "invalid": True}
+        partial = {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False}
+        for alias, separator in (("channel", ", "), ('"source_channel"', " / "), ("'source'", " ")):
+            for binding in (" ", ": ", "="):
+                for quote in ("'", '"'):
+                    for word in ("received", "at"):
+                        field = alias + binding + quote + word + quote
+                        clock = quote + word + quote + " " + STAMP
+                        for pair in ((field, clock), (clock, field)):
+                            answer = separator.join(pair)
+                            with self.subTest(answer=answer):
+                                row = self.run_case({FIELD: answer})
+                                self.assertEqual(row["u7_source_observation"], complete)
+        # A separator or an assigned next key marks its own field. A bare
+        # reserved word can also introduce a separate clock in the space form.
+        for answer in (f'channel, "at" {STAMP}', f"'source' / received {STAMP}",
+                       f'source_channel "at":{STAMP}', f'channel: \'received\'={STAMP}',
+                       f'channel received {STAMP}', f'via "at":{STAMP}'):
+            with self.subTest(answer=answer):
+                row = self.run_case({FIELD: answer})
+                self.assertEqual(row["u7_source_observation"], partial)
