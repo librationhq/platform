@@ -206,7 +206,11 @@ export function ReportPage() {
 
   useEffect(() => {
     if (completion > 0 && (state === 'done' || state === 'failed')) {
-      statusRef.current?.focus()
+      const status = statusRef.current
+      // A member may already be using another receipt's emergency guidance.
+      if (status && !status.ownerDocument.activeElement?.closest('.deflection')) {
+        status.focus()
+      }
     }
   }, [completion, state])
 

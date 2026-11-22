@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { admitted, at, deferred, response } from './FrontDoor.fixture'
 import { router } from './router'
 
@@ -178,7 +178,8 @@ it('keeps A’s emergency visible while B is sending, and then presents B’s ow
   appeal('A person needs emergency help at the fictional ramp.')
   sendReport('Someone needs help at the fictional sink.')
   await act(async () => firstAppeal.resolve(emergencyAppeal(false)))
-  expect(screen.getByRole('region', {name: heading})).toBeTruthy()
+  const warningA = screen.getByRole('region', {name: heading})
+  within(warningA).getByRole('link', {name: '555-0199 (demo)'}).focus()
   expect(screen.getByRole('button', {name: 'Sending…'})).toBeTruthy()
   await act(async () => nextReport.resolve(response({ ...returned(second), emergency_redirect: true })))
   const main = screen.getByRole('main')
@@ -253,4 +254,29 @@ it('keeps A’s warning accessible and the report form usable after B’s report
   expect(within(warning).getByRole('link', {name: statusLink}).getAttribute('href')).toBe('/r/' + first)
   expect(seals).toEqual([{ path: '/api/reports/' + firstId + '/deflection-rendered',
     token: first + '-render', visibleReceipts: ['/r/' + first] }])
+})
+
+describe.each(['admitted', 'queued', 'failed'] as const)('when the newer ordinary report is %s', outcome => {
+  it.each([false, true])('focuses its status unless the member is using the older warning (using warning: %s)', async usingWarning => {
+    const { firstAppeal, nextReport } = await openFirst()
+    appeal('Emergency help is needed at the fictional ramp.')
+    sendReport('The fictional sink needs repair.')
+    await act(async () => firstAppeal.resolve(emergencyAppeal(false)))
+    const warning = screen.getByRole('region', {name: heading})
+    const safetyPhone = within(warning).getByRole('link', {name: '555-0199 (demo)'})
+    const status = within(screen.getByRole('main')).getByRole('status')
+    const pendingPhone = within(status).getByRole('link', {name: '555-0100 (demo)'})
+    const selected = usingWarning ? safetyPhone : pendingPhone
+    selected.focus()
+    expect(document.activeElement).toBe(selected)
+    await act(async () => {
+      if (outcome === 'failed') nextReport.reject(Error('fictional report reply lost'))
+      else if (outcome === 'queued') nextReport.resolve(response({ disposition: 'queued', receipt: null }))
+      else nextReport.resolve(response(returned(second)))
+    })
+    const expectedStatus = { admitted: 'Received.', queued: 'Received, and waiting in line.', failed: 'We could not confirm' }
+    expect(status.textContent).toContain(expectedStatus[outcome])
+    expect(safetyPhone.isConnected).toBe(true)
+    expect(document.activeElement).toBe(usingWarning ? safetyPhone : status)
+  })
 })
