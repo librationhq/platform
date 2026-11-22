@@ -184,15 +184,19 @@ class RowHeld(Exception):
     poison: at the door it is queued here, as an arrival past the cap is,
     and answered at once; at the drain its row stays queued, is not
     claimable for `HELD_RETRY_SECONDS`, and the pass goes on with the rows
-    behind it, so a pass pays the bound at most once for it."""
+    behind it, so a pass ~~pays the bound at most once for it~~ meets it at
+    most once (2026-11-22, #690 round two: and the drain opens a queued
+    appeal under `appeal.QUEUED_ROW_WAIT_MS`, not the door's bound, so
+    meeting it costs the pass at most that, never `appeal.ROW_WAIT_MS`)."""
 
 
 #: 2026-11-22, issue #690: how long a queued row that `RowHeld` turned back
 #: waits before a drain claims it again. One second: long enough that one
 #: pass (the worker's tick, or the drain inside another member's report)
-#: never claims it twice, so the bound is paid at most once per pass; short
-#: beside the worker's own five-second tick, so it lands at the first drain
-#: after the holder lets go.
+#: never claims it twice, so ~~the bound is paid~~ the row is met at most
+#: once per pass (2026-11-22, #690 round two: at a cost of at most
+#: `appeal.QUEUED_ROW_WAIT_MS`); short beside the worker's own five-second
+#: tick, so it lands at the first drain after the holder lets go.
 HELD_RETRY_SECONDS = 1
 
 # A model-free floor heuristic — NOT language identification. §5.1's LEP
@@ -1102,6 +1106,9 @@ def _open_queued_appeal(conn, tenant_id: str, payload: dict,
         conn, tenant_id=tenant_id, by=payload["reporter_ref"],
         words=payload["content_text"], where=said.get("where"),
         when=said.get("when"), report_id=said.get("report_id"),
+        # #690 round two: under the drain's own bound, never the door's
+        # (`appeal.QUEUED_ROW_WAIT_MS`): nobody waits on her queued row
+        queued=True,
         # the moment it was RECEIVED survives the queue, as the report
         # branch's `arrived_at` keeps it (door F5; door 5064's A8)
         provenance={**payload.get("provenance", {}),

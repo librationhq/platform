@@ -447,19 +447,42 @@ _CAN_ENGAGE = ("overlay = 'none' AND base NOT IN ('resolved', "
 #: one, and a person waiting for her 911 line waits a quarter of a second
 #: at most for a lock. Past it she is answered at once and her appeal is
 #: queued as one past the web door's cap is (`submit_appeal`), and the
-#: drain opens it under this same rule (`damper.RowHeld`). So the longest
-#: any other member's reply waits behind hers is this bound.
+#: drain opens it under ~~this same rule~~ `QUEUED_ROW_WAIT_MS`
+#: (`damper.RowHeld`). ~~So the longest any other member's reply waits
+#: behind hers is this bound.~~ (2026-11-22, #690 round two: the
+#: independent check measured that sentence false, 0.80 s for one report
+#: whose door's drain met three queued alarms on held rows. What is true
+#: now: another member's reply waits at most one such bound behind each
+#: appeal ahead of it on the campus's locks, and on a queued row it never
+#: waits more than `QUEUED_ROW_WAIT_MS`.) This bound is her own first
+#: attempt's, at the door, and only that.
 ROW_WAIT_MS = 250
 
+#: THE DRAIN'S BOUND (2026-11-22, #690 round two; the independent check's
+#: finding 1): the longest the drain waits on any row lock when it opens a
+#: QUEUED appeal, at the door's opportunistic drain (inside another
+#: member's report, holding the campus's `member_web` lock) and at the
+#: intake worker's tick alike. Her alarm was answered when it was queued,
+#: so nobody's reply should pay for it again: a row the drain cannot have at
+#: once is turned back (`damper.RowHeld`), deferred whole and never
+#: quarantined, and opened by a later drain once its holder lets go. 1 ms
+#: is the smallest `lock_timeout` PostgreSQL takes (0 means no limit), and
+#: it reaches every lock the decision takes, the implicit ones (the key
+#: share an insert's foreign key takes, the compare-and-swap's row, the
+#: content key's upsert) as well as the explicit; `NOWAIT` reaches only a
+#: `SELECT ... FOR` lock, and was measured no quicker (round two's
+#: REPLAY and PR text).
+QUEUED_ROW_WAIT_MS = 1
 
-def _bound(cur) -> str:
-    """Set THE BOUND for the rest of this transaction; returns the value it
-    replaced, which `_unbound` puts back before the transaction goes on
-    (the door's drain runs inside another member's report)."""
+
+def _bound(cur, ms: int) -> str:
+    """Set THE BOUND (`ms`) for the rest of this transaction; returns the
+    value it replaced, which `_unbound` puts back before the transaction
+    goes on (the door's drain runs inside another member's report)."""
     cur.execute("SELECT current_setting('lock_timeout')")
     before = cur.fetchone()[0]
     cur.execute("SELECT set_config('lock_timeout', %s, true)",
-                (f"{ROW_WAIT_MS}ms",))
+                (f"{ms}ms",))
     return before
 
 
@@ -579,7 +602,8 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
 def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                 report_id: str | None = None,
                 where: str | None = None, when: str | None = None,
-                provenance: dict | None = None) -> dict:
+                provenance: dict | None = None,
+                queued: bool = False) -> dict:
     """Open (or collapse into) this identity's appeal. Returns
     `{appeal_id, card_id, report_id, held_by, collapsed}` — of the open
     appeal when collapsed, so the receipt named is that contest's. Raises
@@ -591,7 +615,9 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
     re-reads a receipt. (2026-11-22, issue #690: ~~"never refuses for
     volume"~~ still true; and it raises `damper.RowHeld`, having written
     nothing, when a row it must lock is held past `ROW_WAIT_MS`: the door
-    queues her appeal and the drain keeps it queued.)"""
+    queues her appeal and the drain keeps it queued.) (2026-11-22, #690
+    round two: ~~"held past `ROW_WAIT_MS`"~~ for a `queued` appeal, the
+    drain's: past `QUEUED_ROW_WAIT_MS`.)"""
     if report_id is None and not has_visible_character(by):
         raise ValueError("an appeal carries the identity that asks it")
     with conn.transaction(), conn.cursor() as cur:
@@ -616,7 +642,7 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         # 2026-11-22, issue #690: from here to the end of the decision no
         # lock is waited on past THE BOUND, so the campus's locks are never
         # held across an unbounded wait on one card's row
-        before = _bound(cur)
+        before = _bound(cur, QUEUED_ROW_WAIT_MS if queued else ROW_WAIT_MS)
         # THE IDENTITY LEG — a hit steps it aside (B4)
         if not hit:
             cur.execute(

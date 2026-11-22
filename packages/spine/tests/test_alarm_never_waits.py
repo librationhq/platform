@@ -72,13 +72,57 @@ def _deadlocks(conn):
                         "datname = current_database()").fetchone()[0]
 
 
-def _app_conn():
+#: #690 round two (D4): a test-only login that IS the application's role,
+#: as `test_overflow_mark_and_scrub`'s probe is: NOSUPERUSER NOBYPASSRLS
+#: NOINHERIT, holding one membership, `spine_app` (0116: RLS-bound, no
+#: DELETE on any `spine` table), which it becomes at connection start. Made
+#: in each class's own database cluster and dropped with it.
+APP_LOGIN, APP_PASSWORD = "never_waits_app_login", "never-waits-login"
+
+
+def _make_app_login(cls):
+    with psycopg.connect(db_util.DSN, autocommit=True) as owner:
+        owner.execute("DROP ROLE IF EXISTS " + APP_LOGIN)
+        owner.execute(
+            "CREATE ROLE " + APP_LOGIN + " LOGIN PASSWORD '" + APP_PASSWORD
+            + "' NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEDB NOCREATEROLE "
+            "NOREPLICATION")
+        owner.execute("GRANT spine_app TO " + APP_LOGIN)
+    cls.addClassCleanup(_drop_app_login)
+    cls.app_dsn = make_conninfo(db_util.DSN, user=APP_LOGIN,
+                                password=APP_PASSWORD,
+                                options="-c role=spine_app")
+
+
+def _drop_app_login():
+    # a role is the cluster's: it goes, or the next class in this process
+    # finds the cluster changed and rebuilds (`test_overflow_mark_and_scrub`)
+    db_util.stop_db()
+    admin = db_util.DSN.rsplit("/", 1)[0] + "/template1"
+    with psycopg.connect(admin, autocommit=True) as conn:
+        conn.execute("DROP ROLE IF EXISTS " + APP_LOGIN)
+
+
+def _app(self, tenant=db_util.TENANT):
+    """The intake worker's own connection: the application's login."""
+    conn = psycopg.connect(self.app_dsn, autocommit=True)
+    self.addCleanup(conn.close)
+    conn.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant,))
+    who = conn.execute("SELECT current_user, r.rolsuper, r.rolbypassrls "
+                       "FROM pg_roles r WHERE r.rolname = session_user"
+                       ).fetchone()
+    self.assertEqual(who, ("spine_app", False, False),
+                     "fixture: the drain does not run as the application")
+    return conn
+
+
+def _app_conn(dsn=None):
     """The door's own connection, as the application's role (0116's
     `spine_app`, which RLS binds)."""
     @contextlib.contextmanager
     def _conn():
         conn = psycopg.connect(
-            make_conninfo(db_util.DSN, options="-c role=spine_app"),
+            dsn or make_conninfo(db_util.DSN, options="-c role=spine_app"),
             autocommit=True)
         try:
             yield conn
@@ -206,6 +250,7 @@ class _Borrowed:
     _reopened = _reopened
     _queue = _queue
     _done = _done
+    _app = _app
     _quarantined = _quarantined
     _due = _due
     _row_held = _row_held
@@ -234,6 +279,7 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
         cls.conn.execute(
             "INSERT INTO spine.oncall_contacts (tenant_id, contact_ref) "
             "VALUES (%s, %s)", (db_util.TENANT, ONCALL))
+        _make_app_login(cls)
 
     def setUp(self):
         self.client.cookies.clear()
@@ -651,6 +697,135 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
         self.assertEqual(self._appeals(report["report_id"]), [first])
         self.assertEqual(self._card(report["card_id"]),
                          ("none", "closed_not_campus"))
+
+    # ── N: the drain never makes another member pay her bound ────────────
+    def test_N1_another_members_report_never_waits_on_her_queued_held_alarms(self):
+        """N-1 (the independent check's finding 1; #690 round two, D2).
+        Three members' alarms, each on her own card that can hold, each
+        card's row held FOR UPDATE by a second session until the reply below
+        has been read. At the door, as the application's login, each alarm
+        is answered within her own bound (her first attempt keeps
+        `appeal.ROW_WAIT_MS`) and queued. Then another member's report,
+        whose door carries the opportunistic drain over those three rows,
+        with the door's bound lifted far past the test's deadline: a drain
+        that waited on a queued row by the door's bound would still be
+        waiting when the reply is read. What it waited on is read from the
+        database (no backend is blocked by anyone) and from the bound each
+        queued row was opened under (a hook on `appeal._bound`). Its reply
+        comes while every holder holds; each row was opened under the
+        drain's own bound; the worker's tick, run the same way, waits on
+        none either; each row is still queued, whole, deferred, never
+        quarantined. The holders let go; once the deferral has passed
+        (FIXTURE), the intake worker's tick, as the application's login,
+        lands each once: her own act, which holds her card. A second tick
+        lands nothing.
+
+        Red on round one (54730189) at the first assertion after the
+        fixtures: the report's drain waits on the first held row by the
+        door's bound, so its reply has not come and a backend is blocked."""
+        from packages.spine import appeal
+        from packages.spine.api import app as app_module
+        from packages.spine.intake import worker as intake_worker
+        three = [self._reopened() for _ in range(3)]
+        app = self._app()
+        filer = made._client()
+        self.addCleanup(filer.close)
+        tag = uuid.uuid4().hex[:12]
+        seen = []
+        real_bound = appeal._bound
+
+        def bound(cur, *args):
+            # what this row may wait, read back from the database
+            before = real_bound(cur, *args)
+            cur.execute("SELECT setting::int FROM pg_settings WHERE name = "
+                        "'lock_timeout'")
+            seen.append(cur.fetchone()[0])
+            return before
+
+        def blocked():
+            return self._rows(
+                "SELECT count(*) FROM pg_stat_activity WHERE pid <> "
+                "pg_backend_pid() AND cardinality(pg_blocking_pids(pid)) > 0"
+            )[0][0]
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(mock.patch.object(
+                app_module, "_conn", _app_conn(self.app_dsn)))
+            stack.enter_context(mock.patch.object(appeal, "_bound", bound))
+            holding = [stack.enter_context(self._row_held(r["card_id"]))
+                       for r, _, _ in three]
+            replies = []
+            for report, alarm, _ in three:
+                self._burst_live(report["report_id"], alarm)
+                replies.append(self._contest(report["receipt"], alarm))
+            at_the_door = list(seen)
+            seen.clear()
+            with mock.patch.object(appeal, "ROW_WAIT_MS", 3 * BOUND * 1000):
+                run = made._run(lambda: filer.post("/api/reports", json={
+                    "reporter_ref": f"filer-{tag}@example.edu",
+                    "content_text": f"The fictional {tag} door is stuck."}))
+                [answered] = _answered([run])
+                waits = blocked()
+                still = [h() for h in holding]
+                at_the_report = list(seen)
+                seen.clear()
+                if answered and not waits:
+                    # the worker's tick, the same way (the deferral passed)
+                    self._due()
+                    tick = made._run(lambda: intake_worker.drain_tick(
+                        app, tenant_id=db_util.TENANT))
+                    [ticked] = _answered([tick])
+                    tick_waits = blocked()
+                    at_the_tick = list(seen)
+            waiting = self._queue()
+            quarantined = self._quarantined()
+        self.assertEqual([(r["disposition"], r["emergency_redirect"])
+                          for r in replies], [("queued", True)] * 3,
+                         "fixture: her alarms were not queued at the bound")
+        self.assertEqual(at_the_door, [appeal.ROW_WAIT_MS] * 3,
+                         "her own first attempt at the door lost its bound")
+        self.assertEqual(
+            (answered, waits, still), (True, 0, [True] * 3),
+            "another member's report waited on her queued alarms' held rows "
+            "(the door's drain paid the bound for each)")
+        filed = made._result(self, *run)
+        self.assertEqual((filed.status_code, filed.json()["disposition"]),
+                         (200, "admitted"), filed.text)
+        self.assertEqual(at_the_report, [appeal.QUEUED_ROW_WAIT_MS] * 3,
+                         "the door's drain opened a queued alarm under more "
+                         "than the drain's own bound")
+        self.assertEqual((ticked, tick_waits), (True, 0),
+                         "the worker's tick waited on a queued alarm's held "
+                         "row")
+        self.assertEqual(made._result(self, *tick)["drained"], 0)
+        self.assertEqual(at_the_tick, [appeal.QUEUED_ROW_WAIT_MS] * 3)
+        self.assertEqual(
+            waiting, [(r["report_id"], alarm, "tripwire_lexicon", True)
+                      for r, alarm, _ in three],
+            "her alarms were not kept, whole and deferred")
+        self.assertEqual(quarantined, 0, "her alarm was taken for poison")
+        for report, _, first in three:
+            self.assertEqual(self._appeals(report["report_id"]), [first])
+            self.assertEqual(self._card(report["card_id"]),
+                             ("none", "reopened_for_correction"))
+
+        # the holders let go: each lands once, as the application's login
+        self._due()
+        for report, alarm, _ in three:
+            self._burst_live(report["report_id"], alarm)
+        tick = intake_worker.drain_tick(app, tenant_id=db_util.TENANT)
+        self.assertEqual(tick["drained"], 3, tick)
+        for report, alarm, first in three:
+            appeals = self._appeals(report["report_id"])
+            self.assertEqual(len(appeals), 2, "her queued alarm landed "
+                             "other than once")
+            self._holds_on_its_own(report, alarm, [first],
+                                   again={"appeal_id": appeals[1]})
+            self.assertEqual(self._opened_on(report["card_id"]), 2)
+        again = intake_worker.drain_tick(app, tenant_id=db_util.TENANT)
+        self.assertEqual(again["drained"], 0, again)
+        self.assertEqual(self._queue(), [])
+        self.assertEqual(self._done(), [("tripwire_lexicon",
+                                         {"source_channel": "member_web"})] * 3)
 
     # ── W-7: the bound never leaks ───────────────────────────────────────
     def test_W7_the_bound_never_outlives_the_appeals_decision(self):
