@@ -78,6 +78,15 @@ class BrowserLaunchDiagnostics(unittest.TestCase):
         self.assertEqual(result.stdout, "")
         return result.stderr
 
+    def test_chromium_profile_cleanup(self):
+        node = shutil.which("node")
+        self.assertIsNotNone(node, "Node is required to check Chromium profile cleanup")
+        result = subprocess.run(
+            [node, "--test", "src/a11y.profile.test.mjs"], cwd=WEB,
+            capture_output=True, text=True, timeout=20,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_required_chromium_classifies_startup_failure_without_raw_stderr(self):
         cases = (
             ("No usable sandbox!", "sandbox unavailable"),

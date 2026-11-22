@@ -186,16 +186,49 @@ function chromiumPipe(child) {
         : answered ? '' : ` (${startupClass(stderr)})`
       reject(new Error(`Chromium did not answer ${method}${category}.`))
     }, 8000)
+    if (method === 'Browser.close') timer.unref()
     pending.set(id, { resolve, reject, timer })
     child.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0')
   })
 }
 
+async function closeChromium(child, closed, send) {
+  const running = () => child.pid && child.exitCode === null && child.signalCode === null
+  const waitForClose = () => Promise.race([closed, delay(1000, false, { ref: false })])
+  // Chromium can close its DevTools pipe before replying to Browser.close.
+  // Wait for the process and its inherited stdio, then escalate if necessary.
+  if (running()) void send('Browser.close').catch(() => {})
+  for (const signal of ['SIGTERM', 'SIGKILL']) {
+    if (await waitForClose()) return
+    if (running()) child.kill(signal)
+  }
+  if (await waitForClose()) return
+  for (const stream of child.stdio) stream?.destroy()
+  child.unref()
+  throw new Error('Chromium did not close before the shutdown deadline. Its profile was retained.')
+}
+
+async function removeProfile(directory) {
+  // A Chromium helper can finish writing after the browser closes its pipes.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await rm(directory, { force: true, recursive: true })
+      return
+    } catch (error) {
+      if (error.code !== 'ENOTEMPTY' || attempt === 4) {
+        throw new Error(`Chromium profile removal failed (${error.code ?? 'unknown error'}).`, { cause: error })
+      }
+      await delay(50 * attempt)
+    }
+  }
+}
+
 async function withChromium(command, audit) {
   const directory = await mkdtemp(join(tmpdir(), 'libration-wcag-'))
-  let child
+  let shutdown
+  let auditError
   try {
-    child = spawn(command, [
+    const child = spawn(command, [
       '--headless', ...chromiumPlatformArguments(), '--disable-gpu',
       '--remote-debugging-pipe', '--no-first-run', '--disable-background-networking',
       '--disable-component-update', '--disable-sync', '--disable-background-timer-throttling',
@@ -205,24 +238,27 @@ async function withChromium(command, audit) {
       env: { PATH: process.env.PATH, HOME: directory, TMPDIR: directory, MAC_CHROMIUM_TMPDIR: directory },
       stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'],
     })
+    const closed = new Promise(resolve => child.once('close', () => resolve(true)))
     const send = chromiumPipe(child)
+    shutdown = () => closeChromium(child, closed, send)
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' })
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true })
     const session = (method, params) => send(method, params, sessionId)
     await session('Network.enable')
     await session('Network.setBlockedURLs', { urls: ['http://*', 'https://*', 'ws://*', 'wss://*'] })
     return await audit(directory, session)
+  } catch (error) {
+    auditError = error
+    throw error
   } finally {
-    if (child?.pid && child.exitCode === null && child.signalCode === null) {
-      const exited = new Promise(resolve => child.once('exit', resolve))
-      child.kill()
-      await Promise.race([exited, delay(1000)])
-      if (child.exitCode === null && child.signalCode === null) {
-        child.kill('SIGKILL')
-        await Promise.race([exited, delay(1000)])
-      }
+    try {
+      await shutdown?.()
+      await removeProfile(directory)
+    } catch (cleanupError) {
+      if (!auditError) throw cleanupError
+      throw new AggregateError([auditError, cleanupError],
+        `${auditError.message} ${cleanupError.message}`, { cause: auditError })
     }
-    await rm(directory, { force: true, recursive: true })
   }
 }
 
@@ -259,6 +295,18 @@ export async function runChromium(command, html, width, dark = false) {
   })
 }
 
+function serverFindings(rows) {
+  return rows.flatMap(row => {
+    const page = `${row.surface} at ${row.width}`
+    return [
+      ...row.violations.map(issue => `${page} violation: ${issue}`),
+      ...row.incomplete.map(issue => `${page} incomplete: ${issue}`),
+      ...row.focus.failures.map(issue => `${page} obscured focus: ${issue}`),
+      ...(row.horizontalOverflow ? [`${page} horizontal overflow: ${row.horizontalOverflow}px`] : []),
+    ]
+  })
+}
+
 async function auditServer(pages) {
   const browser = findChromium()
   if (browser.error) {
@@ -266,8 +314,8 @@ async function auditServer(pages) {
     return { unavailable: browser.error }
   }
   const { code } = await bundleFixture('./a11y.server.fixture.ts')
-  const rows = await withChromium(browser.command, async (directory, session) => {
-    const rows = []
+  const rows = []
+  await withChromium(browser.command, async (directory, session) => {
     // Install the bundled tester once for this session's isolated world. Each
     // navigation still creates a fresh document and runs its own complete audit.
     const worldName = 'libration-fixture-audit'
@@ -295,18 +343,16 @@ async function auditServer(pages) {
         }
       }
     }
-    return rows
+  }).catch(error => {
+    const findings = serverFindings(rows)
+    if (!findings.length) throw error
+    throw new Error([error.message, ...findings].join(' | '), { cause: error })
   })
   const names = Object.keys(pages)
   const expected = names.flatMap((name) => [1280, 320].map((width) => `${name} at ${width}`))
   const actual = rows.map((row) => `${row.surface} at ${row.width}`)
   if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error('The server page census is incomplete.')
-  const failures = rows.flatMap((row, i) => [
-    ...row.violations.map((issue) => `${actual[i]} violation: ${issue}`),
-    ...row.incomplete.map((issue) => `${actual[i]} incomplete: ${issue}`),
-    ...row.focus.failures.map((issue) => `${actual[i]} obscured focus: ${issue}`),
-    ...(row.horizontalOverflow ? [`${actual[i]} horizontal overflow: ${row.horizontalOverflow}px`] : []),
-  ])
+  const failures = serverFindings(rows)
   const diagnostics = [browser.version, ...rows.map((row, i) =>
     `${actual[i]}: target-size ${row.targetSize}, ${row.focus.targets} focus targets, SHA-256 ${row.sha256}`)].join('\n')
   const observations = rows.map(({ surface, width, sha256 }) => ({ surface, width, sha256 }))
