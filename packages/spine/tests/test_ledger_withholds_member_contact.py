@@ -34,6 +34,7 @@ fixture's variables, so no failure message can print one.
 import json
 import os
 import pathlib
+import re
 import sys
 import unittest
 import uuid
@@ -275,7 +276,8 @@ class LedgerWithholdsMemberContact(unittest.TestCase):
         for literal in ("report.received", "appeal.opened",
                         "quarantine.readmitted", "appeal.answered",
                         "appeal.routed"):
-            self.assertIn(literal, literals)
+            self.assertTrue(literal in literals,
+                            "an act the doors made is not on any ledger")
         for content in TEXT.values():   # every report reached a card
             self._card(content)
         for words in (QUESTION, Q_QUESTION):
@@ -406,9 +408,10 @@ class LedgerWithholdsMemberContact(unittest.TestCase):
                   if e["literal"] == "appeal.routed"]
         self.assertTrue(routed, "no machine act in the scene")
         for e in routed:
-            self.assertEqual((e["actor_type"], e["actor_ref"],
-                              e["actor_kind"]),
-                             ("system_job", "appeal.route", "machine"))
+            self.assertTrue((e["actor_type"], e["actor_ref"],
+                             e["actor_kind"])
+                            == ("system_job", "appeal.route", "machine"),
+                            "a machine's act lost its name")
 
     def test_D_the_chain_header_still_reads_the_whole_chain_unbroken(self):
         [(total,)] = self._q("SELECT count(*) FROM spine.events "
@@ -428,7 +431,8 @@ class LedgerWithholdsMemberContact(unittest.TestCase):
     def test_G_no_session_reads_nothing_and_names_nobody(self):
         for r in self.no_session:
             self.assertEqual(r.status_code, 401)
-            self.assertIn("no witnessed session", r.json()["detail"])
+            self.assertTrue("no witnessed session" in r.json()["detail"],
+                            "the 401 is not the guard's own flat refusal")
             for contact, klass in CONTACTS.items():
                 self.assertFalse(contact in r.text,
                                  f"the 401 carries {klass}")
@@ -467,6 +471,146 @@ class LedgerWithholdsMemberContact(unittest.TestCase):
             for contact, klass in CONTACTS.items():
                 self.assertFalse(contact in mine.text,
                                  f"another campus's seat reads {klass}")
+
+
+class ASeatsHandoffActsStillNameTheSeat(unittest.TestCase):
+    """D, round two (the check's F1) — a seat's own act SEALED BY A
+    MIGRATION'S SQL keeps its name on both routes.
+
+    `redirect.handoff_progress` is staged by 0127's episode guard
+    (`spine.eh_episode_guard` through `eh_progress_payload` and
+    `eh_stage_capture`), not by Python. Its actor is the worker
+    (`system_job`) for every operation but two, which are a seat's:
+    `owner_claimed` (`{human, actor.handle}`, where `actor` is
+    `spine.eh_actor`: the ACTIVE operator of the campus whose id
+    `triage/handoff.py::_actor` declares from the witnessed session) and
+    `human_confirmed` (the `_actor` of the seat's own
+    `redirect.handoff_confirmed`, copied, which the guard requires to be a
+    human whose ref equals the confirmation's `by`, and which the console's
+    confirm route seals with the session's handle). No member-supplied
+    value reaches either.
+
+    THROUGH THE PRODUCT'S OWN DOORS, as `test_overlay_release.py`'s W1 drives
+    them: a danger text through the webhook, the worker's own beat (it
+    discovers the episode), the seat's sign-in, the console's handoff list,
+    the seat's claim, the seat's own recorded attempt, the seat's
+    confirmation, a second beat (it ends the episode `human_confirmed`), the
+    fold, and both ledger routes for the card."""
+
+    longMessage = False
+    PHONE = "+15550149"                 # a fictional texter in danger
+    DANGER = "There is smoke in the Loop Hall stairwell, ledger witness."
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_TENANT_ID"] = T1
+        os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
+        from fastapi.testclient import TestClient
+
+        from packages.spine.api.app import app
+        from packages.spine.worker import beat
+        cls.client = TestClient(app)
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        cls.conn.execute("SELECT set_config('app.tenant_id', %s, false)",
+                         (T1,))
+        c = cls.client
+        cls.status = {}
+        r = c.post("/webhooks/sms/inbound",
+                   json={"from_number": cls.PHONE, "body": cls.DANGER})
+        cls.status["text"] = r.status_code
+        cls.redirected = r.status_code == 200 and r.json().get(
+            "emergency_redirect") is True
+        [(cls.card,)] = cls.conn.execute(
+            "SELECT card_id::text FROM spine.reports WHERE tenant_id = %s "
+            "AND content_text = %s", (T1, cls.DANGER)).fetchall()
+        beat(cls.conn, tenant_id=T1, adapter=None,
+             claimant="ledger-handoff-w1")
+        r = c.post("/api/console/session/login",
+                   json={"handle": SEAT, "password": PW})
+        cls.status["login"] = r.status_code
+        listed = c.get("/api/console/emergency-handoffs")
+        cls.status["list"] = listed.status_code
+        episodes = [i["episode_id"] for i in listed.json()["items"]
+                    if i["card_id"] == cls.card]
+        cls.listed = len(episodes)
+        if episodes:
+            r = c.post(f"/api/console/emergency-handoffs/{episodes[0]}/claim",
+                       json={"request_id": str(uuid.uuid4()),
+                             "reason": "The on-call seat takes the text."})
+            cls.status["claim"] = r.status_code
+        r = c.post(f"/api/console/cards/{cls.card}/contact-attempted",
+                   json={"reason": "Called back; she is on the line."})
+        cls.status["attempt"] = r.status_code
+        r = c.post(f"/api/console/cards/{cls.card}/handoff-confirmed",
+                   json={"reason": "She reached the emergency line."})
+        cls.status["confirm"] = r.status_code
+        beat(cls.conn, tenant_id=T1, adapter=None,
+             claimant="ledger-handoff-w1")
+        fold_staging(cls.conn, tenant_id=T1)
+        cls.operations = [row[0] for row in cls.conn.execute(
+            "SELECT payload->>'operation' FROM spine.events WHERE "
+            "tenant_id = %s AND card_id = %s AND literal = "
+            "'redirect.handoff_progress' ORDER BY seq",
+            (T1, cls.card)).fetchall()]
+        cls.bodies = {
+            "ledger": c.get(f"/api/console/cards/{cls.card}/ledger"),
+            "as-recorded": c.get(
+                f"/api/console/cards/{cls.card}/ledger/as-recorded",
+                params={"recorded_before": _later()})}
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        db_util.stop_db()
+
+    def test_0_the_doors_reached_a_claim_and_a_confirmation(self):
+        self.assertTrue(self.redirected, "the danger text was not redirected")
+        self.assertEqual(self.listed, 1, "the seat's handoff list does not "
+                         "name the texted card's episode")
+        self.assertEqual(self.status, {
+            "text": 200, "login": 200, "list": 200, "claim": 200,
+            "attempt": 200, "confirm": 200},
+            "a door of the handoff did not answer the seat")
+        self.assertTrue(
+            "owner_claimed" in self.operations
+            and "human_confirmed" in self.operations,
+            "the sealed chain carries no seat's claim and confirmation of "
+            "the episode")
+
+    def test_D_a_seats_claim_and_confirmation_name_the_seat_on_both_routes(
+            self):
+        for route, r in self.bodies.items():
+            self.assertTrue(r.status_code == 200,
+                            f"{route}: the card's ledger did not answer")
+            progress = [e for e in r.json()["entries"]
+                        if e["literal"] == "redirect.handoff_progress"]
+            human = [e for e in progress if e["actor_type"] == "human"]
+            self.assertEqual(len(human), 2, f"{route}: the seat's claim and "
+                             "confirmation are not both on the ledger")
+            for e in human:
+                self.assertTrue(
+                    (e["actor_kind"], e["actor_ref"]) == ("seat", SEAT),
+                    f"{route}: a seat's own act on an emergency handoff "
+                    "(sealed by a migration's SQL) lost its name")
+            for e in progress:
+                if e["actor_type"] != "human":
+                    self.assertTrue(
+                        e["actor_kind"] == "machine" and e["actor_ref"],
+                        f"{route}: the worker's handoff progress lost its "
+                        "name")
+
+    def test_A_the_texter_in_danger_is_still_withheld(self):
+        for route, r in self.bodies.items():
+            self.assertFalse(self.PHONE in r.text
+                             or self.PHONE.lstrip("+") in r.text,
+                             f"{route}: serves a texter's phone number")
+            [e] = [x for x in r.json()["entries"]
+                   if x["literal"] == "report.received"]
+            self.assertTrue(e["actor_ref"] is None
+                            and e["actor_kind"] == "member",
+                            f"{route}: the texter's report is not withheld")
 
 
 class TheRideBacksAnswersAreAMembersActs(unittest.TestCase):
@@ -553,19 +697,219 @@ class TheRideBacksAnswersAreAMembersActs(unittest.TestCase):
                 "are not told apart by the act's kind")
 
 
+class TheReadFailsClosedThroughTheRoute(unittest.TestCase):
+    """E, through the route (round two, the check's F6) — the two rules that
+    fail CLOSED, witnessed on the signed-in seat's GET bodies rather than on
+    the function alone.
+
+    **A FIXTURE BY STAGED ROWS, SAID SO.** No product entry seals either
+    shape today; that is the point of a fail-closed rule. Each row is staged
+    as the product stages a sealed act (`spine.event_staging`, an `_actor`
+    inside the payload), folded by the real fold, and read through both
+    ledger routes:
+      - a HUMAN act under a literal no class names (`notice.drafted`, which
+        the product seals as the composer's machine act), its actor ref a
+        fictional member's address: served `unclassified`, with no
+        reference;
+      - two `verification.confirmed` rows of a shape NEITHER producer
+        writes (both the ask's and the attestation's key; neither), each
+        actor ref a fictional member's address: served `member`, with no
+        reference."""
+
+    longMessage = False
+    UNSEATED = "ledger-unseated-member@example.edu"
+    BOTH_KEYS = "ledger-both-keys-member@example.edu"
+    NO_KEYS = "ledger-no-keys-member@example.edu"
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_TENANT_ID"] = T1
+        os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
+        from fastapi.testclient import TestClient
+
+        from packages.spine.api.app import app
+        cls.client = TestClient(app)
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        db_util.stop_db()
+
+    def _read(self, rows):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (T1,))
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'triaged') RETURNING card_id", (T1,))
+            card = str(cur.fetchone()[0])
+            for literal, payload in rows:
+                cur.execute("INSERT INTO spine.event_staging (tenant_id, "
+                            "card_id, literal, payload) VALUES (%s,%s,%s,%s)",
+                            (T1, card, literal, json.dumps(payload)))
+        self.assertTrue(
+            fold_staging(self.conn, tenant_id=T1)["quarantined"] == 0,
+            "the fold quarantined the fixture's rows")
+        self.client.cookies.clear()
+        r = self.client.post("/api/console/session/login",
+                             json={"handle": SEAT, "password": PW})
+        self.assertTrue(r.status_code == 200, "the seat could not sign in")
+        return {
+            "ledger": self.client.get(f"/api/console/cards/{card}/ledger"),
+            "as-recorded": self.client.get(
+                f"/api/console/cards/{card}/ledger/as-recorded",
+                params={"recorded_before": _later()})}
+
+    def test_E1_an_unclassified_human_act_is_served_with_no_reference(self):
+        bodies = self._read([("notice.drafted", {
+            "notice_id": str(uuid.uuid4()),
+            "_actor": {"type": "human", "ref": self.UNSEATED}})])
+        for route, r in bodies.items():
+            self.assertTrue(r.status_code == 200,
+                            f"{route}: the card's ledger did not answer")
+            self.assertFalse(self.UNSEATED in r.text,
+                             f"{route}: a human act under a literal no class "
+                             "names serves its actor's self-typed address")
+            got = [(e["actor_type"], e["actor_kind"], e["actor_ref"] is None)
+                   for e in r.json()["entries"]
+                   if e["literal"] == "notice.drafted"]
+            self.assertTrue(got == [("human", "unclassified", True)],
+                            f"{route}: a human act under a literal no class "
+                            "names is not served `unclassified` with no "
+                            "reference")
+
+    def test_E3_a_split_literal_of_neither_shape_is_served_with_no_reference(
+            self):
+        lit, ask = "verification.confirmed", str(uuid.uuid4())
+        bodies = self._read([
+            (lit, {"class": "operator_attestation", "leaf": "access.entrance",
+                   "reason_code": "observed_in_person", "ask_id": ask,
+                   "_actor": {"type": "human", "ref": self.BOTH_KEYS}}),
+            (lit, {"class": "reporter_ride_back", "leaf": "access.entrance",
+                   "_actor": {"type": "human", "ref": self.NO_KEYS}})])
+        for route, r in bodies.items():
+            self.assertTrue(r.status_code == 200,
+                            f"{route}: the card's ledger did not answer")
+            for contact in (self.BOTH_KEYS, self.NO_KEYS):
+                self.assertFalse(contact in r.text,
+                                 f"{route}: a `{lit}` of a shape neither "
+                                 "producer writes serves its actor's "
+                                 "self-typed address")
+            got = [(e["actor_kind"], e["actor_ref"] is None)
+                   for e in r.json()["entries"] if e["literal"] == lit]
+            self.assertTrue(got == [("member", True)] * 2,
+                            f"{route}: a `{lit}` of a shape neither producer "
+                            "writes is not served as a member's act with no "
+                            "reference")
+
+
+#: ── THE MIGRATIONS' OWN HUMAN-ACTOR SITES, PINNED (round two, the check's F1)
+#:
+#: `test_human_act_actor.py`'s tooth two holds the PYTHON sites complete; it
+#: scans `*.py` only, so a literal a migration's SQL seals with a human actor
+#: was invisible to E1, and `redirect.handoff_progress` (0127) reached the
+#: ledger `unclassified`. A sound DERIVATION of "which literal does this SQL
+#: seal with a human actor" from the text is not possible: 0127 builds a
+#: payload in one trigger and stages it from another (`ratification_proof`),
+#: and copies one event's `_actor` into another's (`human_confirmed` takes the
+#: seat's `redirect.handoff_confirmed` actor). So the sites are PINNED, by
+#: hand, per migration file, and E4 holds the pin to the text: every
+#: migration that NAMES THE HUMAN ACTOR TYPE (the SQL constant `'human'`, not
+#: the start of `'human''s …'`, or the JSON text `"human"`) or STAGES OR SEALS
+#: AN EVENT itself (`INSERT INTO spine.event_staging` / `spine.events`) must
+#: be here, with both counts exact; and every literal named here must appear
+#: in its file and be classified by the ledger. A new migration of either
+#: kind, or a changed count, is red until a human reads it and says which
+#: literals it seals with a human actor.
+#:
+#: file -> (human-type constants, staging/sealing INSERTs, literals the file
+#: seals with a HUMAN actor)
+SQL_HUMAN_ACTOR_SITES = {
+    # 0002's CHECK vocabulary (`actor_type IN ('human', …)`): seals nothing.
+    "0002_sealed_store.sql": (1, 0, frozenset()),
+    # The governed emergency handoff. Eight mentions: five checks of an
+    # actor already sealed and three builders — `eh_artifact_prepare`'s
+    # `ratification_proof` (the ratifying operator, `eh_actor`), staged by
+    # `eh_artifact_record`; `eh_revocation_record` (`revoked_by`); and
+    # `eh_episode_guard`'s `owner_claimed` (`eh_actor`), beside its
+    # `human_confirmed`, which copies the seat's confirmation's `_actor` —
+    # both staged by `eh_stage_capture` as `redirect.handoff_progress`. Its
+    # fourth staging site, `redirect.contact_attempted`
+    # (`eh_attempt_mirrors`), carries the worker's actor.
+    "0127_governed_emergency_handoff.sql": (8, 4, frozenset({
+        "emergency_handoff.artifact_ratified",
+        "emergency_handoff.artifact_revoked",
+        "redirect.handoff_progress",
+    })),
+    # `delivery.resent_on_ambiguity`, staged by a trigger with a
+    # `system_job` actor: no human.
+    "0130_an_ambiguous_send_reconciles_or_resends.sql": (0, 1, frozenset()),
+}
+SQL_HUMAN_LITERALS = frozenset().union(
+    *(lits for _h, _s, lits in SQL_HUMAN_ACTOR_SITES.values()))
+MIGRATIONS = pathlib.Path(__file__).resolve().parents[3] / "db" / "migrations"
+_HUMAN_TYPE = re.compile(r"""(?<!')'human'(?!')|"human\"""")
+_STAGES = re.compile(
+    r"INSERT\s+INTO\s+spine\s*\.\s*(?:event_staging|events)\b", re.I)
+
+
+def _sql_sites(directory=MIGRATIONS):
+    """Every file in the migrations folder that names the human actor type
+    or stages an event: name -> (human-type constants, staging INSERTs)."""
+    found = {}
+    for path in sorted(directory.iterdir()):
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8")
+        counts = (len(_HUMAN_TYPE.findall(text)), len(_STAGES.findall(text)))
+        if any(counts):
+            found[path.name] = counts
+    return found
+
+
 class EveryHumanLiteralIsClassified(unittest.TestCase):
     """E — the classification is complete, exclusive and fails CLOSED.
 
     No database. `HUMAN_ACT_LITERALS` (the fold's refusing set) and
     `MIXED_ACTOR_LITERALS` (`test_human_act_actor.py`, held complete against
-    every production site that seals a human actor by that module's tooth
-    two) are together every literal a human can seal. Each must be a seat's
-    act, a member's act, or the one literal both seal."""
+    every PYTHON site that seals a human actor by that module's tooth two),
+    with `SQL_HUMAN_LITERALS` (the migrations' own sites, pinned above and
+    held to the migrations' text by E4), are together every literal a human
+    can seal. Each must be a seat's act, a member's act, or the one literal
+    both seal."""
+
+    def test_E4_every_migration_that_names_a_human_actor_is_pinned(self):
+        found = _sql_sites()
+        pinned = {name: (h, s) for name, (h, s, _l)
+                  in SQL_HUMAN_ACTOR_SITES.items()}
+        unpinned = sorted(set(found) - set(pinned))
+        self.assertEqual(
+            unpinned, [],
+            "a migration names the human actor type or stages an event and "
+            "is not in SQL_HUMAN_ACTOR_SITES: read it, and pin the literals "
+            f"it seals with a human actor ({', '.join(unpinned)})")
+        changed = sorted(n for n in pinned if found.get(n) != pinned[n])
+        self.assertEqual(
+            changed, [],
+            "a pinned migration's count of human-type constants or staging "
+            "INSERTs is not what was read by hand: read it again "
+            f"({', '.join(changed)})")
+        from packages.spine.statespec.model import CLOSED_LITERALS
+        for name, (_h, _s, literals) in SQL_HUMAN_ACTOR_SITES.items():
+            text = (MIGRATIONS / name).read_text(encoding="utf-8")
+            for literal in sorted(literals):
+                self.assertTrue(f"'{literal}'" in text,
+                                f"{name} no longer names {literal}: the pin "
+                                "is stale")
+                self.assertTrue(literal in CLOSED_LITERALS,
+                                f"{literal} is not in the closed table")
 
     def test_E1_every_literal_a_human_can_seal_is_classified(self):
         from packages.spine.tests.test_human_act_actor import (
             MIXED_ACTOR_LITERALS)
-        humans = HUMAN_ACT_LITERALS | MIXED_ACTOR_LITERALS
+        humans = HUMAN_ACT_LITERALS | MIXED_ACTOR_LITERALS | SQL_HUMAN_LITERALS
         kinds = (ledger_mod.SEAT_ACT_LITERALS,
                  ledger_mod.MEMBER_ACT_LITERALS,
                  frozenset(ledger_mod.SPLIT_ACT_LITERALS))

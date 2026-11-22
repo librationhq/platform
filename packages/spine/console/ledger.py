@@ -107,13 +107,18 @@ UNCHECKED_LAYERS = ("merkle", "timestamp", "coverage")
 # the payload the PRODUCER wrote (its keys), which no member can type.
 #
 # **THE CLASSIFICATION IS HELD COMPLETE BY A TEST, AND THE READ FAILS
-# CLOSED.** Every literal a human can seal — `store/fold.py`'s
-# `HUMAN_ACT_LITERALS` and `test_human_act_actor.py`'s `MIXED_ACTOR_LITERALS`,
-# which that module's tooth two holds complete against every production site
-# sealing a human actor — sits in exactly one set below
-# (`test_ledger_withholds_member_contact.py`). A human act under a literal in
-# none of them is served `unclassified`, with no reference: the day a new
-# member act lands unseated, this read withholds it rather than names her.
+# CLOSED.** Every literal a human can seal sits in exactly one set below
+# (`test_ledger_withholds_member_contact.py`, E1). The literals come from two
+# kinds of producer, each held by its own test: PYTHON sites —
+# `store/fold.py`'s `HUMAN_ACT_LITERALS` and `test_human_act_actor.py`'s
+# `MIXED_ACTOR_LITERALS`, which that module's tooth two holds complete
+# against every Python module naming the human actor type (it scans `*.py`
+# only) — and the MIGRATIONS' SQL sites, pinned by file and literal in
+# `test_ledger_withholds_member_contact.py`'s `SQL_HUMAN_ACTOR_SITES`, whose
+# E4 fails when a migration names the human actor type, or stages an event,
+# without that pin being updated. A human act under a literal in none of the
+# sets is served `unclassified`, with no reference: the day a new member act
+# lands unseated, this read withholds it rather than names her.
 # (Kept in this module, not beside `HUMAN_ACT_LITERALS`: the fold's
 # behaviour is not this change's, and the list of what a human can seal is
 # split across that module and a test module.)
@@ -139,8 +144,9 @@ SPLIT_ACT_LITERALS = {
 }
 
 #: A SEAT's own acts — a witnessed operator, a dispatcher, an assignee, the
-#: on-call: every other literal a human can seal, including the five a
-#: machine may also seal (a machine's line is `machine`, by its actor type).
+#: on-call: every other literal a human can seal, Python's and the
+#: migrations', including those a machine may also seal (a machine's line is
+#: `machine`, by its actor type).
 SEAT_ACT_LITERALS = frozenset({
     "appeal.answered", "assign.acknowledged", "assign.acknowledged_on_behalf",
     "assign.assigned", "assign.reassigned", "card.reopened",
@@ -156,6 +162,13 @@ SEAT_ACT_LITERALS = frozenset({
     # the five a human OR a machine may seal (MIXED_ACTOR_LITERALS)
     "delivery.endpoint_suppressed", "notice.expired", "route.resolved",
     "workorder.closed", "workorder.linked",
+    # sealed by MIGRATION 0127's SQL, not Python (the round-one check's F1):
+    # the worker's (`system_job`) for every operation but two, and a SEAT's
+    # for those two — `owner_claimed`, whose actor is `spine.eh_actor`, the
+    # active operator the witnessed session declares (`triage/handoff.py::
+    # _actor`), and `human_confirmed`, which copies the `_actor` of the
+    # seat's own `redirect.handoff_confirmed`. No member value reaches either.
+    "redirect.handoff_progress",
 })
 
 #: 0002's CHECK vocabulary for `spine.events.actor_type`, less the person:

@@ -31,10 +31,14 @@ import { sentence } from './lexicon'
 //     wall §11-A14 records for the masthead's seat. The ref renders as the
 //     ref. **And since issue 675 it is a SEAT's or a MACHINE's ref only:** a
 //     member's act (her report, contest, standing question, ride-back
-//     answer) arrives with `actor_ref: null` and `actor_kind: 'member'`, and
-//     this screen prints the wire's own class word in the machine's face
-//     where a name would be. No sentence about her is minted here: the
-//     words a seat reads for a withheld member are the founder's (issue 675).
+//     answer) arrives with `actor_ref: null` and `actor_kind: 'member'`
+//     (or `'unclassified'`, a human act under a literal no class names yet),
+//     and this screen shows that wire word, raw, in the machine's face where
+//     a name would be — as it shows every wire word that has no seated
+//     sentence (see 1. above). It is not a sentence and carries no DRAFT
+//     mark of its own (the file's one DRAFT mark is on the cutoff form,
+//     ruling 147, and these rows sit outside it). The words a seat should
+//     read there are the founder's to seat: issue 675, his item 3.
 //  3. **THE PAYLOAD'S CONTENTS.** `read_ledger` carries the payload's KEYS
 //     and never its values (its docstring says why: `spine.events.payload`
 //     is unshielded jsonb and this is the operator surface). This screen
@@ -214,9 +218,11 @@ function Who({ entry }: { entry: LedgerEntry }) {
     ? 'a model run'
     : entry.actor_type === 'system_job' ? 'a system job' : null
   // Issue 675 — A WITHHELD ACT SHOWS THE WIRE'S OWN WORD FOR WHOSE ACT IT IS
-  // (`member`), in the machine's face, because the machine minted it. It is
-  // not a name and must not wear a name's face; nor is it a sentence this
-  // build wrote about her.
+  // (`member`, or `unclassified`), raw, in the machine's face, because no
+  // sentence is seated for it and the machine minted it — as every unseated
+  // wire word shows. It is not a name and must not wear a name's face; it is
+  // not a sentence and carries no DRAFT mark. What a seat should read there
+  // is the founder's to seat (issue 675, his item 3).
   const withheld = entry.actor_ref === null
   return (
     <div className="who">

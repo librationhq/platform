@@ -42,10 +42,12 @@ does not perform (the route says so at length).
 
 **`/escalations` WAS THE FIRST GATED READ, AND SINCE C2-3 IT IS NOT ALONE.**
 It NAMES the unreached person (`member_ref`) in its RESPONSE MODEL; the card
-ledger's entries carry their actor's ref (`LedgerEntry.actor_ref`), which on
-`report.received` is the reporter's own contact; the export reaches refs the
-other way, inside verbatim sealed payloads (above); and the three are now
-behind the same guard for the same reason. `/escalations` is the
+ledger's entries carried their actor's ref (`LedgerEntry.actor_ref`), which on
+`report.received` was the reporter's own contact (since #675, 2026-11-22, a
+member's act is served with no ref, `actor_kind: member`, and only a seat's
+or a machine's act carries one); the export reaches refs the other way,
+inside verbatim sealed payloads and every event's actor (above); and the
+three are now behind the same guard for the same reason. `/escalations` is the
 §11-A26 departure the founder ruled built during safety fork #2. This module
 previously flagged the unauthenticated-person-data question FOR HIM rather
 than deciding it; he decided it at the FRONTIER COUNCIL: *"gate that one read
