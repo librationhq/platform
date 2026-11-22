@@ -814,6 +814,129 @@ class Decide(Tmp):
         self.assertEqual(verdict, "FAIL"); self.assertNotIn("\n", words); self.assertIn(".GitHub/a\\x0a::b.yml", words)
 
 
+class PortablePathAdoption(Tmp):
+    def new_notes_tree(self):
+        git(self.dir, "init", "-q", "-b", "main")
+        put(self.dir, "notes/field.md", "A fictional field note.\n")
+        git(self.dir, "add", ".")
+        git(self.dir, "commit", "-qm", "Record a fictional note")
+        return git(self.dir, "rev-parse", "HEAD")
+
+    def test_normal_git_listings_are_scanned_and_failed_listings_refuse(self):
+        base = self.new_notes_tree()
+        names = {"notes/Résumé.md", "notes/日本語.md", "notes/मराठी.md", "notes/Ελληνικά.md"}
+        for name in names:
+            put(self.dir, name, "Another fictional note.\n")
+        found = fast.change(self.dir, base)
+        self.assertEqual(len(found[1]), len(names))
+        self.assertEqual(fast.check_scan(self.dir, found)[0], "ok")
+        ordinary_git = fast._git
+        for command in ("diff", "ls-files"):
+            def unavailable(tree, *args):
+                if args[0] == command:
+                    return subprocess.CompletedProcess(args, 1, stdout=b"", stderr=b"read failed")
+                return ordinary_git(tree, *args)
+
+            with self.subTest(command=command), patch.object(fast, "_git", unavailable):
+                with self.assertRaisesRegex(RuntimeError, "Git could not list"):
+                    fast.change(self.dir, base)
+
+    def test_unsupported_changed_metadata_refuses_before_scan(self):
+        for name in ("notes/reserved-\u0378.md", "notes/harp-\U0001fa89.md",
+                     os.fsdecode(b"notes/record-\xff.md")):
+            with patch.object(fast.scan, "scan_change", return_value=[]) as scan:
+                verdict, message = fast.check_scan(self.dir, ("fictional-tree", [("A", name)], []))
+            self.assertEqual(verdict, "FAIL")
+            self.assertIn("portable Unicode", message)
+            self.assertNotIn(name, message)
+            scan.assert_not_called()
+
+    def test_unavailable_tree_inventory_does_not_pass_as_empty(self):
+        unavailable = subprocess.CompletedProcess(["git", "ls-tree"], 1, stdout=b"", stderr=b"read failed")
+        with patch.object(fast.subprocess, "run", return_value=unavailable), \
+                patch.object(fast.scan, "scan_change", return_value=[]) as scan:
+            verdict, message = fast.check_scan(self.dir, ("fictional-tree", [], []))
+        self.assertEqual(verdict, "FAIL")
+        self.assertIn("the tree the change starts from cannot be listed", message)
+        scan.assert_not_called()
+
+    def test_unavailable_inventory_stops_test_source_discovery(self):
+        stdout = io.StringIO()
+        with patch.object(fast, "change", side_effect=RuntimeError("Git could not list the changed tracked files")), \
+                patch.object(fast.suite, "oracle_rows", side_effect=AssertionError("read test inputs")) as read, \
+                contextlib.redirect_stdout(stdout):
+            self.assertEqual(fast.main(["--tree", self.dir]), 1)
+        self.assertIn("Git could not list the changed tracked files", stdout.getvalue())
+        read.assert_not_called()
+
+    def test_unsupported_tree_metadata_stops_test_source_discovery(self):
+        name = "notes/reserved-\u0378.md"
+        stdout = io.StringIO()
+        with patch.object(fast, "change", return_value=("fictional-tree", [], [])), \
+                patch.object(fast, "tree_after", return_value={name}), \
+                patch.object(fast.suite, "oracle_rows", side_effect=AssertionError("read test inputs")) as read, \
+                contextlib.redirect_stdout(stdout):
+            self.assertEqual(fast.main(["--tree", self.dir]), 1)
+        self.assertIn("proposed tree: name contains a character outside portable Unicode", stdout.getvalue())
+        self.assertNotIn(name, stdout.getvalue())
+        read.assert_not_called()
+
+    def test_mixed_metadata_keeps_valid_tier_reasons_without_naming_the_refused_path(self):
+        known = "field-notes/report.txt"
+        unavailable = "field-notes/reserved-\u0378.txt"
+        changes = put(self.dir, "changes", f"A\t{known}\nA\t{unavailable}\n")
+        stdout = io.StringIO()
+        with patch.object(tier, "read_tests", side_effect=AssertionError("read test inputs")) as read, \
+                contextlib.redirect_stdout(stdout):
+            self.assertEqual(tier.main(["--changes", changes, "--tree", self.dir]), 0)
+        result = json.loads(stdout.getvalue())
+        self.assertIn(known, result["reasons"]["suite"])
+        self.assertTrue(result["needs"]["attack"])
+        self.assertIn("<name outside portable Unicode 15.0>", result["unknown_paths"])
+        self.assertNotIn(unavailable, stdout.getvalue())
+        read.assert_not_called()
+
+    def test_unsupported_trust_history_preserves_strict_tier_and_valid_reasons(self):
+        import trust
+
+        ordinary = "packages/spine/report.py"
+        stdout = io.StringIO()
+        with patch.object(tier, "read_changes_git", return_value=[("M", ordinary)]), \
+                patch.object(trust, "read_history", return_value=[]), \
+                patch.object(trust, "final", side_effect=tier.PortableNameError("unsupported")), \
+                contextlib.redirect_stdout(stdout):
+            self.assertEqual(tier.main(["--base", "fictional-base", "--head", "fictional-head"]), 0)
+        result = json.loads(stdout.getvalue())
+        self.assertEqual(result["reasons"]["attack"], [ordinary])
+        self.assertTrue(result["needs"]["attack"])
+        self.assertFalse(result["needs"]["attack_after_merge"])
+
+    def test_neutral_unicode_names_have_a_stable_canonical_key(self):
+        composed = "notes/Résumé.txt"
+        decomposed = "notes/re\u0301sume\u0301.txt"
+        self.assertEqual(tier.fold(composed), tier.fold(decomposed))
+        self.assertEqual(tier.fold(composed + ". "), tier.fold(decomposed))
+        self.assertEqual(tier._norm("notes//index.txt"), "notes/index.txt")
+        self.assertEqual(tier.twins([composed, decomposed, "notes/日本語.txt"]),
+                         [sorted([composed, decomposed])])
+        self.assertEqual(tier.twins([composed, "notes/日本語.txt"]), [])
+
+    def test_owner_class_is_preserved_in_neutral_file_and_directory_comparisons(self):
+        for glob, path, exact_path in (
+            ("manual/Guide", "manual/guide/notes.md", "manual/Guide"),
+            ("manual/Guide/**", "manual/guide", "manual/Guide/notes.md"),
+        ):
+            with self.subTest(rule=glob):
+                rules = [(glob, "WALL-WORDS"), ("manual/**", "PROSE")]
+                mapping = {
+                    "rules": [{"glob": rule, "class": klass, "re": tier._glob_re(rule, tier._any_case(klass))}
+                              for rule, klass in rules],
+                    "trust": {"widening": False},
+                }
+                self.assertTrue(tier.compute([("A", path)], mapping)["needs"]["founder"])
+                self.assertEqual(codeowners.unseen([exact_path, path], mapping), [path])
+
+
 class Fast(Tmp):
     def repo(self):
         git(self.dir, "init", "-q", "-b", "main")
