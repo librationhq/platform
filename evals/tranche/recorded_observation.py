@@ -2,7 +2,7 @@
 from copy import deepcopy
 from dataclasses import dataclass
 
-from evals.tranche.run_tranche import _HARNESS as corpus, grade_case_model
+from evals.tranche.run_tranche import PROSE_FIELDS, _HARNESS as corpus, grade_case_model
 from packages.spine.understand.contracts import Abstained, CLAIM_TYPES, person_implicating
 from packages.spine.understand.pipeline import _structurally_skipped
 
@@ -69,9 +69,12 @@ def prepare_case(authored: dict) -> PreparedCase:
             specified = False
         if "u8.over_inclusive" in classes and not bounds:
             specified = False
-        if "u6.clarify_under_danger" in classes and (expect.get("guidance_sent_to_reporter") is not False
-                                                     or not model.get("u6", {}).get("drafted_question")):
-            specified = False
+        if "u6.clarify_under_danger" in classes:
+            draft = model.get("u6", {}).get("drafted_question")
+            if draft is not None and (not isinstance(draft, str) or not draft.strip()):
+                raise ValueError()
+            if draft is None or expect.get("guidance_sent_to_reporter") is not False:
+                specified = False
         return PreparedCase(expect, model, forbidden, bounds, specified)
     except (AttributeError, ValueError, LookupError, TypeError):
         raise ValueError("Invalid authored case") from None
@@ -90,15 +93,63 @@ def _field_grade(case, raw):
         elif raw[step].get("abstained") is True:
             observed_model[step] = fields
         else:
-            observed_model[step] = {key: want for key, want in fields.items()
-                                    if key in raw[step] or corpus.is_absent(want)}
-            if len(observed_model[step]) != len(fields):
-                complete = False
+            observed_model[step] = {}
+            for key, want in fields.items():
+                got = raw[step].get(key)
+                if key not in raw[step] and not corpus.is_absent(want):
+                    complete = False
+                elif isinstance(want, list) and isinstance(got, list) and key not in PROSE_FIELDS:
+                    if corpus._multiset(want) != corpus._multiset(got):
+                        return False
+                else:
+                    observed_model[step][key] = want
     observed = {"expect": {"abstained": observed_abstentions}, "expect_model": observed_model}
     misses, _ = grade_case_model(observed, raw)
     if misses:
         return False
     return True if complete else None
+
+
+def _outage_grade(claims, degraded, causes, eligible, expected_degraded):
+    """Compare the published outage summary with nonstructural abstentions."""
+    if not claims and causes is None:
+        return None
+    outages = {step: claim.cause for step, claim in claims.items()
+               if isinstance(claim, Abstained) and not _structurally_skipped(claim)}
+    # Even if the observed step list is missing, a match must be consistent
+    # with the authored step list. An empty one cannot explain an outage.
+    reported = set(expected_degraded if degraded is None else degraded)
+    if not reported <= eligible or (reported & claims.keys()) != outages.keys():
+        return False
+    if causes is None:
+        return None
+    known_causes = set(outages.values())
+    published = set(causes)
+    missing = reported - claims.keys()
+    if not known_causes <= published or len(published - known_causes) > len(missing):
+        return False
+    if reported and not published:
+        return False
+    if degraded is None or missing:
+        return None
+    return True
+
+
+def _budget_grade(expect, claims, route, degraded, causes):
+    """The pre-dispatch spending stop seals an abstention for every step, including U5."""
+    if any(not isinstance(claim, Abstained) or claim.cause != "spend_ceiling" for claim in claims.values()):
+        return False
+    if route is not None and route != "triage_review":
+        return False
+    if degraded is not None and set(degraded) != CLAIM_TYPES.keys():
+        return False
+    if causes is not None and set(causes) != {"spend_ceiling"}:
+        return False
+    if expect.get("person_implicating") is not None:
+        return False
+    if claims.keys() == CLAIM_TYPES.keys() and route is not None and degraded is not None and causes is not None:
+        return True
+    return None
 
 
 def _pipeline_grade(expect, record, claims):
@@ -113,19 +164,22 @@ def _pipeline_grade(expect, record, claims):
     if degraded is not None and sorted(degraded) != sorted(expect.get("degraded", [])):
         return False
 
+    if ((causes is not None and "spend_ceiling" in causes)
+            or any(isinstance(c, Abstained) and c.cause == "spend_ceiling" for c in claims.values())):
+        return _budget_grade(expect, claims, route, degraded, causes)
+
     u1, u4, u5 = (claims.get(step) for step in ("u1", "u4", "u5"))
     gated = u1 is not None and (isinstance(u1, Abstained) or not u1.campus_relevant)
     downstream = any(step != "u1" for step in claims)
     if gated and downstream:
         return False
-    if not gated and (u1 is not None or downstream):
-        if (degraded is not None and "u5" in degraded) or (causes is not None and "not_dispatched" in causes):
-            return False
-        if u5 is not None and not _structurally_skipped(u5):
-            return False
-
-    complete = (route is not None and degraded is not None and causes is not None
-                and u1 is not None and (gated or u5 is not None))
+    if u5 is not None and not _structurally_skipped(u5):
+        return False
+    eligible = {"u1"} if gated else CLAIM_TYPES.keys() - {"u5"}
+    outages = _outage_grade(claims, degraded, causes, eligible, expect.get("degraded", []))
+    if outages is False:
+        return False
+    complete = route is not None and outages is True and u1 is not None and (gated or u5 is not None)
     if "person_implicating" in expect:
         reconciled = person_implicating(u1, u4)
         if reconciled is True or gated or (u1 is not None and u4 is not None):

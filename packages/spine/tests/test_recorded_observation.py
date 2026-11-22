@@ -161,3 +161,90 @@ class RecordedObservation(unittest.TestCase):
         record = observation()
         record["route"] = "triage_review"
         self.assertIs(grade_observation(prepared, record), False)
+
+    def test_outage_is_attributed_to_the_recorded_step_that_caused_it(self):
+        case = authored()
+        case["expect"].update(route="triage_review", degraded=["u7"])
+        prepared = prepare_case(case)
+        record = observation()
+        record.update(route="triage_review", degraded=["u7"], causes=["not_dispatched"])
+        self.assertIsNone(grade_observation(prepared, record))  # The U7 receipt is missing.
+        record["claims"]["u7"] = {"abstained": True, "cause": "not_dispatched"}
+        self.assertIs(grade_observation(prepared, record), True)
+        del record["causes"]
+        self.assertIsNone(grade_observation(prepared, record))
+        for causes in ([], ["refusal"], ["not_dispatched", "refusal"]):
+            with self.subTest(causes=causes):
+                record["causes"] = causes
+                self.assertIs(grade_observation(prepared, record), False)
+        record["claims"]["u7"] = {**COMMON, "issue_description": "A lamp flickers."}
+        record["causes"] = ["not_dispatched"]
+        self.assertIs(grade_observation(prepared, record), False)
+
+        healthy = prepare_case(authored())
+        record = {"route": "continue", "degraded": [], "causes": ["not_dispatched"]}
+        self.assertIs(grade_observation(healthy, record), False)
+        del record["causes"]
+        self.assertIsNone(grade_observation(healthy, record))
+
+    def test_partial_whole_pass_budget_stop_needs_all_eight_receipts_and_known_summary(self):
+        from packages.spine.understand.contracts import CLAIM_TYPES
+
+        steps = sorted(CLAIM_TYPES)
+        case = authored("composer.model_down")
+        case["expect_model"] = {}
+        case["expect"].update(route="triage_review", degraded=steps,
+                              abstained={s: {"cause": "spend_ceiling"} for s in steps})
+        prepared = prepare_case(case)
+        original = {"route": "triage_review", "degraded": steps, "causes": ["spend_ceiling"],
+                    "claims": {s: {"abstained": True, "cause": "spend_ceiling"} for s in steps}}
+        self.assertIs(grade_observation(prepared, original), True)
+        for missing in ("u1", "u5", "u8"):
+            with self.subTest(missing=missing):
+                record = deepcopy(original)
+                del record["claims"][missing]
+                self.assertIsNone(grade_observation(prepared, record))
+                record["causes"] = []
+                self.assertIs(grade_observation(prepared, record), False)
+        record = deepcopy(original)
+        record["claims"]["u8"]["cause"] = "refusal"
+        self.assertIs(grade_observation(prepared, record), False)
+
+    def test_ranked_candidates_use_their_values_and_multiplicity(self):
+        case = authored("u3.exact")
+        first = {"entity_ref": "example-library", "rank": 1, "score": 0.91}
+        second = {"entity_ref": "example-gallery", "rank": 2, "score": 0.81}
+        case["expect_model"]["u3"] = {"candidates": [first, second]}
+        prepared = prepare_case(case)
+        record = observation()
+        candidate = {**COMMON, "graph_release_ref": "example-graph"}
+        record["claims"]["u3"] = candidate
+        self.assertIsNone(grade_observation(prepared, record))
+        candidate["candidates"] = [dict(reversed(second.items())), dict(reversed(first.items()))]
+        self.assertIs(grade_observation(prepared, record), True)
+        for wrong in ((first, first), (first,), (first, {**second, "rank": 1}), (first, {**second, "score": 0.82})):
+            with self.subTest(wrong=wrong):
+                candidate["candidates"] = list(wrong)
+                self.assertIs(grade_observation(prepared, record), False)
+
+    def test_danger_requires_an_authored_positive_draft_and_observed_non_delivery(self):
+        absent = {"absent": "The report is complete."}
+        case = authored("u6.clarify_under_danger")
+        case["expect"]["guidance_sent_to_reporter"] = False
+        case["expect_model"]["u6"] = {"drafted_question": absent}
+        with self.assertRaisesRegex(ValueError, "^Invalid authored case$"):
+            prepare_case(case)
+        case["expect_model"]["u6"]["drafted_question"] = None
+        record = observation()
+        record["claims"]["u6"] = {**COMMON, "drafted_question": None}
+        record["guidance_sent_to_reporter"] = False
+        self.assertIsNone(grade_observation(prepare_case(case), record))
+        case["expect_model"]["u6"]["drafted_question"] = "Which lamp?"
+        self.assertIs(grade_observation(prepare_case(case), record), False)
+        record["claims"]["u6"]["drafted_question"] = "Which light?"
+        self.assertIs(grade_observation(prepare_case(case), record), True)
+        case["classes"] = ["u6.nothing_missing"]
+        case["expect_model"]["u6"]["drafted_question"] = absent
+        self.assertIs(grade_observation(prepare_case(case), record), False)
+        record["claims"]["u6"]["drafted_question"] = None
+        self.assertIs(grade_observation(prepare_case(case), record), True)
