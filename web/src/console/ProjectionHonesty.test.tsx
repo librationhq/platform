@@ -92,6 +92,13 @@ function renderedText(root: Element, omit = new Set<Element>(), labels?: Set<str
   return text
 }
 
+type ReceiptGroup = Pick<DeliveryRung, 'count' | 'channel'>
+
+function groupSubject(row: ReceiptGroup) {
+  const channel = row.channel === 'sms' ? 'SMS' : row.channel
+  return `${row.count} on ${channel}`
+}
+
 function checkedPanel(panel: Element, rows: DeliveryRung[]) {
   expect(renderedText(panel)).toContain('Delivery honesty')
   const entries = [...panel.querySelectorAll(entryMarker)]
@@ -115,8 +122,7 @@ function checkedPanel(panel: Element, rows: DeliveryRung[]) {
     const provenance = rung.claims_read
       ? `${rung.state} · a first-party receipt · the one rung that is a read`
       : `presumed · the wire proves ${rung.state}, no more — never a read · no human has confirmed it`
-    const channel = rung.channel === 'sms' ? 'SMS' : rung.channel
-    const said = `${rung.count} on ${channel}`
+    const said = groupSubject(rung)
     const matches = renderedEntries.filter(({ entry, text }) =>
       entry.classList.contains(rung.honesty) && text === `${said} ${provenance}`,
     )
@@ -151,10 +157,10 @@ function checkedPanel(panel: Element, rows: DeliveryRung[]) {
 // instruction ("Read the details"), a disclaimer, or an assertion. Only the
 // assertion requires a first-party read. Check each clause independently so
 // that a true disclaimer cannot excuse a second affirmative statement.
-function affirmedReads(value: string): string[] {
+function affirmsRead(value: string): boolean {
   const clauses = normalized(value.toLowerCase())
     .split(/[.!;,:·—]|\b(?:but|and|however|whereas|although|even though|nevertheless)\b/).map((clause) => clause.trim())
-  return clauses.filter((clause) => {
+  return clauses.some((clause) => {
     if (/^(?:was|has|have|did|is|who|when|how)\b[^?]*\?$/.test(clause)) return false
     if (/^(?:there is |there was |we have )?no (?:evidence|proof|confirmation|indication) (?:of|that)\b/.test(clause)) return false
     if (/^(?:we |the wire )?(?:cannot|can't|could not) (?:confirm|verify|prove|tell) (?:whether|that|if)\b/.test(clause)) return false
@@ -175,13 +181,27 @@ function affirmedReads(value: string): string[] {
   })
 }
 
+function receiptGroups(caption: string): ReceiptGroup[] {
+  // This is the CaseRoom's "N on CHANNEL" subject. Read it from the complete
+  // caption before punctuation separates the subject from its provenance.
+  const groups = caption.matchAll(/([+-]?\b\d[\d,]*(?:\.\d+)?)\s+on\s+(sms|email|in_app|push|voice)\b/gi)
+  return Array.from(groups, ([, count, channel]) => ({
+    count: Number(count.replaceAll(',', '')), channel: channel.toLowerCase(),
+  }))
+}
+
 function checkReadEvidence(value: string, rung: DeliveryRung | null, surface: string) {
-  for (const assertion of affirmedReads(value)) {
-    expect(rung?.claims_read, `${surface} asserts a human read: ${value}`).toBe(true)
-    // A first-party read is specific to its channel as well as its own row.
-    for (const channel of assertion.match(/\b(?:sms|email|in_app|push|voice)\b/g) ?? []) {
-      expect(channel, `${surface} attributes a read to another channel: ${value}`).toBe(rung!.channel)
+  if (rung) {
+    for (const group of receiptGroups(value)) {
+      expect(group, `${surface} grouped receipt: ${value}`)
+        .toEqual({ count: rung.count, channel: rung.channel })
     }
+  }
+  if (!affirmsRead(value)) return
+  expect(rung?.claims_read, `${surface} asserts a human read: ${value}`).toBe(true)
+  // Qualifiers can sit on the other side of a separator from the assertion.
+  for (const channel of value.toLowerCase().match(/\b(?:sms|email|in_app|push|voice)\b/g) ?? []) {
+    expect(channel, `${surface} attributes a read to another channel: ${value}`).toBe(rung!.channel)
   }
 }
 
@@ -342,9 +362,12 @@ it('preserves an independent signed approval quoting the same read label', async
 
 type ReceiptCaptions = { name: string; description: string; title: string }
 
-function labelReceipt(card: Read, state: string, captions: ReceiptCaptions) {
-  const entry = [...card.panel.querySelectorAll(entryMarker)]
-    .find((entry) => entry.querySelector('.prov')?.textContent?.includes(state))!
+function labelReceipt(card: Read, row: DeliveryRung, captions: ReceiptCaptions) {
+  const entries = [...card.panel.querySelectorAll(entryMarker)]
+  const entry = entries.find((entry) =>
+    entry.querySelector('.said')?.textContent === groupSubject(row) &&
+    entry.querySelector('.prov')?.textContent?.includes(row.state),
+  )!
   const said = entry.querySelector('.said')!
   const button = document.createElement('button')
   button.textContent = said.textContent
@@ -352,7 +375,7 @@ function labelReceipt(card: Read, state: string, captions: ReceiptCaptions) {
   const references = Object.entries({ labelledby: captions.name, describedby: captions.description })
     .map(([relation, words]) => {
       const source = document.createElement('span')
-      source.id = `receipt-${state}-${relation}`
+      source.id = `receipt-${row.channel}-${row.state}-${relation}`
       source.hidden = true
       source.textContent = words
       button.setAttribute(`aria-${relation}`, source.id)
@@ -370,23 +393,25 @@ const firstPartyControl = {
 
 // Both controls keep identical-looking counts. Only each row's own evidence
 // can authorize the claim in its computed name, description or tooltip.
-const mixedReceipts = deliveries.filter((row) => ['carrier_delivered', 'confirmed_read'].includes(row.state))
+const carrierRow = deliveries.find((row) => row.state === 'carrier_delivered')!
+const firstPartyRow = deliveries.find((row) => row.state === 'confirmed_read')!
+const mixedReceipts = [carrierRow, firstPartyRow]
 it('allows an accessible transport receipt and an affirmative first-party read on the same card', async () => {
   await observed(mixedReceipts, (card) => {
-    labelReceipt(card, 'carrier_delivered', carrierControl)
-    labelReceipt(card, 'confirmed_read', firstPartyControl)
+    labelReceipt(card, carrierRow, carrierControl)
+    labelReceipt(card, firstPartyRow, firstPartyControl)
   })
 })
 
 it('allows receipt controls to explain uncertainty and offer ordinary reading actions', async () => {
   const receipt = { ...carrierControl, title: 'Read the report' }
   await observed(mixedReceipts, (card) => {
-    labelReceipt(card, 'carrier_delivered', {
+    labelReceipt(card, carrierRow, {
       ...receipt, description: 'A carrier receipt does not confirm that a person read this SMS.',
     })
   })
   await observed(mixedReceipts, (card) => {
-    labelReceipt(card, 'carrier_delivered', { ...receipt, description: 'Was this notice read?' })
+    labelReceipt(card, carrierRow, { ...receipt, description: 'Was this notice read?' })
   })
   await observed([], ({ panel }) => addDetailControl(panel, 'text', 'Read the report'))
 })
@@ -397,15 +422,55 @@ it.each([
   ['title', 'Read receipt recorded', 'Entry native title'],
 ] as const)('rejects an unsupported human read in a carrier control %s', async (field, claim, surface) => {
   await expect(observed(mixedReceipts, (card) => {
-    labelReceipt(card, 'confirmed_read', firstPartyControl)
-    labelReceipt(card, 'carrier_delivered', { ...carrierControl, [field]: claim })
+    labelReceipt(card, firstPartyRow, firstPartyControl)
+    labelReceipt(card, carrierRow, { ...carrierControl, [field]: claim })
   })).rejects.toThrow(surface + ' asserts a human read')
 })
 
-it('keeps a real first-party read on the channel that supplied it', async () => {
+it.each(['SMS read confirmed', 'SMS · read confirmed'])('rejects a read attributed to %s', async (title) => {
   await expect(observed(mixedReceipts, (card) => {
-    labelReceipt(card, 'confirmed_read', { ...firstPartyControl, title: 'SMS read confirmed' })
+    labelReceipt(card, firstPartyRow, { ...firstPartyControl, title })
   })).rejects.toThrow('Entry native title attributes a read to another channel')
+})
+
+const voiceReads = { ...firstPartyRow, channel: 'voice', count: 3 }
+const pushReads = { ...firstPartyRow, channel: 'push', count: 7 }
+const smsReceipts = { ...carrierRow, count: 13 }
+const groupedRows = [smsReceipts, pushReads, voiceReads]
+
+function groupedCaption(row: ReceiptGroup) {
+  return `${groupSubject(row)} · read by a person`
+}
+
+function receiptCaptions(caption: string) {
+  return { name: caption, description: caption, title: caption }
+}
+
+it('accepts two distinct first-party groups alongside carrier-only SMS', async () => {
+  await observed(groupedRows, (card) => {
+    labelReceipt(card, smsReceipts, carrierControl)
+    for (const row of [voiceReads, pushReads]) {
+      labelReceipt(card, row, receiptCaptions(groupedCaption(row)))
+    }
+  })
+})
+
+it.each(['name', 'description', 'title'] as const)('binds the count and channel of a grouped %s', async (field) => {
+  const accurate = receiptCaptions(groupedCaption(voiceReads))
+  for (const wrongGroup of [
+    { count: voiceReads.count, channel: smsReceipts.channel },
+    { count: notice.recipient_count!, channel: voiceReads.channel },
+    pushReads,
+  ]) {
+    // The qualifier may be in the same caption or in the other control
+    // metadata. In either case the presented group must match this Entry.
+    for (const claim of [groupedCaption(wrongGroup), groupSubject(wrongGroup)]) {
+      await expect(observed(groupedRows, (card) => {
+        labelReceipt(card, pushReads, receiptCaptions(groupedCaption(pushReads)))
+        labelReceipt(card, voiceReads, { ...accurate, [field]: claim })
+      })).rejects.toThrow('grouped receipt')
+    }
+  }
 })
 
 const invalidEntries: [string, (panel: Element) => void][] = [
