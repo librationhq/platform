@@ -279,22 +279,6 @@ def blocks(src: str) -> list[tuple[str, str, int]]:
     return out
 
 
-def _resolve(expr: str, bindings: dict[str, str], depth: int = 0) -> str:
-    """`expr` with every locally-bound identifier replaced by `(its value)`,
-    transitively. Unresolved identifiers are left standing — they are props,
-    and `arming_props` turns them into edges of their own."""
-    if depth > 4:
-        return expr
-    spans = []
-    start = 0
-    for ident in _IDENT.finditer(_mask_noncode(expr)):
-        if ident.group() in bindings:
-            value = _resolve(bindings[ident.group()], bindings, depth + 1)
-            spans.extend((expr[start:ident.start()], "(" + value + "\n)"))
-            start = ident.end()
-    return "".join(spans) + expr[start:]
-
-
 def arming_props(panel_blocks) -> dict[str, dict[str, str]]:
     """`component -> {prop name: the `disabled={…}` expression reading it}`.
 
@@ -326,10 +310,11 @@ def arming_props(panel_blocks) -> dict[str, dict[str, str]]:
     return out
 
 
-def arming_edges(block: str, bound: dict[str, str], panel_props) -> list[str]:
-    """Every condition a control in `block` is **ARMED** under, resolved —
-    the `disabled={…}` written here, plus every `<Hold … prop={…}>` this
-    file's own hold components read their `disabled` from.
+def arming_edges(block: str, bound: dict[str, str], panel_props):
+    """The disabled expressions and binding scopes the parser must resolve.
+
+    Include the `disabled={…}` written here and the props read by its own
+    hold components. A forwarded prop is resolved before the local bindings.
 
     **ARMED, NOT `disabled` — THE POLARITY IS DONE HERE AND NOT GUESSED
     LATER.** ~~The caller stripped leading `!`s off whatever the edge said
@@ -345,14 +330,13 @@ def arming_edges(block: str, bound: dict[str, str], panel_props) -> list[str]:
     edges = []
     masked = _mask_noncode(block)
     for m in _DISABLED.finditer(masked):
-        edges.append("!(" + _brace_span(block, masked, m.end() - 1) + "\n)")
+        edges.append((_brace_span(block, masked, m.end() - 1), {}, bound))
     for props in panel_props.values():
         for prop, disabled_expr in props.items():
             for m in re.finditer(r"\b%s\s*=\s*\{" % re.escape(prop), masked):
                 carried = _brace_span(block, masked, m.end() - 1)
-                edges.append("!(" + _resolve(disabled_expr,
-                                             {prop: carried}) + "\n)")
-    return [_resolve(e, bound) for e in edges]
+                edges.append((disabled_expr, {prop: carried}, bound))
+    return edges
 
 
 #: **THE OPERAND STRUCTURE, BECAUSE A SPLIT COULD NOT DO IT.**
@@ -449,32 +433,61 @@ function condition(node) {
   return ['atom', node.getText(), null]
 }
 
-function expressionTree(expression) {
-  const source = parse('arming-expression.tsx', `const arming = (${expression}\n);`)
+const expressionPrefix = 'const arming = ('
+
+function parseExpression(expression) {
+  const source = parse('arming-expression.tsx', `${expressionPrefix}${expression}\n);`)
   const [statement] = source.statements
   if (source.statements.length !== 1 || !ts.isVariableStatement(statement)
       || statement.declarationList.declarations.length !== 1
       || !ts.isParenthesizedExpression(statement.declarationList.declarations[0].initializer)) {
     throw new Error('invalid TypeScript arming expression')
   }
-  return condition(statement.declarationList.declarations[0].initializer)
+  return statement.declarationList.declarations[0].initializer.expression
+}
+
+function substitute(expression, bindings, depth = 0) {
+  if (depth > 4 || Object.keys(bindings).length === 0) return expression
+  const spans = []
+  let start = 0
+  function visit(node) {
+    // A property token or declaration name is not a local value read, even
+    // when it has the same spelling as a binding used in this expression.
+    if (ts.isIdentifier(node) && ts.isInExpressionContext(node)
+        && !ts.isIdentifierName(node) && !ts.isDeclarationName(node)
+        && Object.hasOwn(bindings, node.text)) {
+      const first = node.getStart() - expressionPrefix.length
+      const last = node.getEnd() - expressionPrefix.length
+      const value = substitute(bindings[node.text], bindings, depth + 1)
+      spans.push(expression.slice(start, first), '(' + value + '\n)')
+      start = last
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(parseExpression(expression))
+  return spans.join('') + expression.slice(start)
+}
+
+function resolveEdge([disabled, forwarded, local]) {
+  return substitute('!(' + substitute(disabled, forwarded) + '\n)', local)
 }
 
 try {
-  const { sources, blockStarts, expressions } = JSON.parse(fs.readFileSync(0, 'utf8'))
+  const { sources, blockStarts, expressions, edges } = JSON.parse(fs.readFileSync(0, 'utf8'))
   const bindings = {}
   for (const [filename, text] of Object.entries(sources)) {
     const source = parse(filename, text)
     if (blockStarts) bindings[filename] = bindingsByBlock(source, blockStarts[filename])
   }
-  process.stdout.write(JSON.stringify({ bindings, trees: expressions.map(expressionTree) }))
+  const trees = expressions.map(expression => condition(parseExpression(expression)))
+  process.stdout.write(JSON.stringify({ bindings, trees, resolved: edges.map(resolveEdge) }))
 } catch (error) {
   process.stdout.write(JSON.stringify({ error: error.message }))
 }
 """
 
 
-def _run_console_parser(sources, expressions, block_starts=None):
+def _run_console_parser(sources, expressions, block_starts=None, *, edges=()):
     node = shutil.which("node")
     if node is None:
         raise RuntimeError("Node is required to parse the console reason gate")
@@ -482,7 +495,7 @@ def _run_console_parser(sources, expressions, block_starts=None):
         process = subprocess.run(
             [node, "-e", _READ_ARMING_EXPRESSIONS], cwd=_CONSOLE_WEB,
             input=json.dumps({"sources": sources, "expressions": expressions,
-                              "blockStarts": block_starts}),
+                              "blockStarts": block_starts, "edges": edges}),
             capture_output=True, text=True, encoding="utf-8", check=True,
             timeout=15,
         )
@@ -703,7 +716,7 @@ class ConsoleGateIsShared(unittest.TestCase):
         starts = {panel: [start for _, _, start in parts] for panel, parts in panels.items()}
         bindings = _run_console_parser(sources, [], starts)["bindings"]
         by_panel = {}
-        expressions = set()
+        collected = []
         for panel, parts in panels.items():
             acts = []
             panel_blocks = [(name, body, bound) for (name, body, _), bound
@@ -712,15 +725,18 @@ class ConsoleGateIsShared(unittest.TestCase):
             for name, body, bound in panel_blocks:
                 if _REASON_STATE.search(_mask_noncode(body)):
                     edges = arming_edges(body, bound, props)
-                    expressions.update(edges)
-                    acts.append((name, edges, sent_reasons(body)))
+                    sites = range(len(collected), len(collected) + len(edges))
+                    collected.extend(edges)
+                    acts.append((name, sites, sent_reasons(body)))
             by_panel[panel] = acts
 
         # The required check validates file syntax and every collected edge
         # before any arming condition can count as reason evidence.
-        trees = _read_arming_expressions({}, sorted(expressions))
+        resolved = _run_console_parser({}, [], edges=collected)["resolved"]
+        trees = _read_arming_expressions({}, sorted(set(resolved)))
         for panel, acts in by_panel.items():
-            for name, edges, sent in acts:
+            for name, sites, sent in acts:
+                edges = [resolved[index] for index in sites]
                 with self.subTest(panel=panel, act=name):
                     self.assertTrue(
                         sent,
@@ -896,6 +912,34 @@ class ConsoleGateParser(unittest.TestCase):
                     check.test_every_control_that_ARMS_an_act_routes_through_the_gate()
                 expressions = read_conditions.call_args.args[1]
                 self.assertTrue(any(condition in expr for expr in expressions))
+
+    def test_the_quarantine_action_distinguishes_local_references_from_member_names(self):
+        panel = "Quarantine.tsx"
+        read_panel = _panel_source
+        original = read_panel(panel)
+        gate = "const ready = hasVisibleCharacter(reason) && !sending"
+        self.assertEqual(original.count(gate), 1)
+        for local, initializer in (
+            ("length", "q.quarantine_id.length"),
+            ("rowLength", "q.quarantine_id.length"),
+            ("length", "({length: q.quarantine_id.length}).length"),
+        ):
+            with self.subTest(local=local, initializer=initializer):
+                changed = original.replace(
+                    gate, f"const {local}: number = {initializer}\n"
+                    f"  const ready = {local} > 0 && hasVisibleCharacter(reason) && !sending",
+                )
+                with (
+                    patch(f"{__name__}._panel_source",
+                          side_effect=lambda name: changed if name == panel else read_panel(name)),
+                    patch(f"{__name__}._read_arming_expressions",
+                          wraps=_read_arming_expressions) as read_conditions,
+                ):
+                    check = ConsoleGateIsShared(
+                        "test_every_control_that_ARMS_an_act_routes_through_the_gate")
+                    check.test_every_control_that_ARMS_an_act_routes_through_the_gate()
+                expressions = read_conditions.call_args.args[1]
+                self.assertTrue(any(f"({initializer}\n) > 0" in expr for expr in expressions))
 
     def test_a_malformed_condition_is_refused(self):
         with self.assertRaisesRegex(ValueError, "invalid TypeScript"):
