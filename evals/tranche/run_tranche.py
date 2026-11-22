@@ -115,7 +115,7 @@ if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
 import psycopg  # noqa: E402
-from evals.tranche import u7_capture, u7_receipt  # noqa: E402
+from evals.tranche import u7_capture, u7_receipt, u7_source_metric  # noqa: E402
 from packages.spine import worker  # noqa: E402
 from packages.spine.understand import spend  # noqa: E402
 from packages.spine.understand.prompts import (  # noqa: E402
@@ -462,6 +462,7 @@ def main() -> int:
     print(f"route: {route.provider} {route.model_id}", flush=True)
 
     cases = load_cases(files)
+    measure_source = os.environ.get("TRANCHE_FRESH_U7") == "1"
     print(f"cases: {len(cases)} from {files}", flush=True)
 
     results, stop, stop_diag = [], None, None
@@ -546,6 +547,8 @@ def main() -> int:
                         else u7_capture.unavailable("invalid_fixture_time"))
             row["u7_source_capture"] = evidence
             row["u7_source_observation"] = u7_receipt.recognize(evidence.get(u7_capture.FIELD, ...), _HARNESS.CHANNELS)
+            if measure_source:
+                row[u7_source_metric.FIELD] = u7_source_metric.measure(evidence, row["u7_source_observation"])
         results.append(row)
         print(f"[{i+1}/{len(cases)}] {case['id']}: "
               f"{'PASS' if row['passed'] else 'DISAGREE(' + str(len(disagreements)) + ')'} "
@@ -576,6 +579,11 @@ def main() -> int:
              "stop": stop, "stop_diagnosis": stop_diag,
              "strata": summary, "results": results,
              "spend_total_usd": results[-1]["spend_total_usd"] if results else 0}
+    if measure_source or any(u7_source_metric.FIELD in row for row in results):
+        enrolled_ids = {case["id"] for case in cases if u7_capture.DECLARATION in case}
+        source_summary = u7_source_metric.summarize(results, enrolled_ids)
+        if source_summary is not None:
+            final[u7_source_metric.FIELD] = source_summary
     pathlib.Path(out_path).write_text(
         json.dumps(final, indent=1, default=str), encoding="utf-8")
     print(json.dumps({k: v for k, v in final.items() if k != "results"},
