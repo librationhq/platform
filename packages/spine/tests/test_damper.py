@@ -703,13 +703,26 @@ class DamperTest(unittest.TestCase):
         with self.conn.cursor() as cur:  # the flood is over
             cur.execute("UPDATE spine.reports "
                         "SET received_at = now() - interval '2 hours'")
+        # ~~`SELECT count(*) FROM spine.intake_overflow`, before and after,
+        # with `after < before + 1`~~ — 2026-11-22, founder ruling 160
+        # (#510): the runtime cannot delete, so a drained row STAYS, marked
+        # `drained_at`, and only a DELETE could make the raw count fall.
+        # "The queue" is the rows still WAITING (`damper.ACTIVE`). The
+        # arrival may itself be queued, so the rows that were waiting
+        # before it are counted without it: fewer of THEM wait now. Where
+        # the arrival is queued this is the old arithmetic exactly; where
+        # it is admitted it is stricter.
+        arrival = "A calm-day arrival, long after the surge."
         before = self._q(
-            "SELECT count(*) FROM spine.intake_overflow")[0][0]
+            "SELECT count(*) FROM spine.intake_overflow WHERE "
+            + damper.ACTIVE)[0][0]
         self.assertGreaterEqual(before, cap)
-        self._submit("A calm-day arrival, long after the surge.")
+        self._submit(arrival)
         after = self._q(
-            "SELECT count(*) FROM spine.intake_overflow")[0][0]
-        self.assertLess(after, before + 1,
+            "SELECT count(*) FROM spine.intake_overflow WHERE "
+            + damper.ACTIVE + " AND payload->>'content_text' "
+            "IS DISTINCT FROM %s", arrival)[0][0]
+        self.assertLess(after, before,
                         "a full queue must still drain — otherwise one "
                         "flood bricks member intake forever and the "
                         "surface's promise is a lie")
@@ -795,9 +808,25 @@ class DamperTest(unittest.TestCase):
                 self.assertEqual(
                     self._q("SELECT count(*) FROM spine.staging_quarantine"
                             )[0][0], 1, "the poison is dead-lettered")
+                # ~~`SELECT count(*) FROM spine.intake_overflow` == 0~~ —
+                # 2026-11-22, founder ruling 160 (#510): the runtime
+                # cannot delete, so the row that left the queue stays,
+                # marked and holding none of the person's words. Not
+                # wedged means no row is left WAITING (`damper.ACTIVE`).
                 self.assertEqual(
-                    self._q("SELECT count(*) FROM spine.intake_overflow"
-                            )[0][0], 0, "and never wedges the queue")
+                    self._q("SELECT count(*) FROM spine.intake_overflow "
+                            "WHERE " + damper.ACTIVE)[0][0], 0,
+                    "and never wedges the queue")
+                self.assertEqual(
+                    self._q("SELECT drained_at IS NOT NULL, payload FROM "
+                            "spine.intake_overflow"),
+                    [(True, {"source_channel": "member_web"})],
+                    "the row that left the queue is kept, marked, and "
+                    "holds none of the person's words")
+                self.assertEqual(
+                    self._q("SELECT staging_row->'payload' FROM "
+                            "spine.staging_quarantine"), [(payload,)],
+                    "the dead letter holds what it held before")
 
     def test_TWO_RACING_DRAINERS_FILE_ONE_DEAD_LETTER_NOT_TWO(self):
         """**THE RE-DOOR'S WAVE-2 F-1, CURED BY 0110 AND WITNESSED HERE.**
@@ -1039,20 +1068,33 @@ class DamperTest(unittest.TestCase):
         # The other side of the same cut: widening the world set must
         # not reopen R3-A. A row-shaped failure stays dead-lettered.
         import json
+        payload = {"source_channel": "member_web",
+                   "verification_tier": "unverified",
+                   "content_text": "x", "provenance": {}}
         with self.conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.intake_overflow (tenant_id, payload, "
                 "priority) VALUES (%s, %s, 'normal')",
-                (T, json.dumps({"source_channel": "member_web",
-                                "verification_tier": "unverified",
-                                "content_text": "x", "provenance": {}})))
+                (T, json.dumps(payload)))
         drain_overflow(self.conn, tenant_id=T, source_channel="member_web",
                                 limit=5)
         self.assertEqual(
             self._q("SELECT count(*) FROM spine.staging_quarantine")[0][0],
             1, "poison is still poison")
+        # ~~`SELECT count(*) FROM spine.intake_overflow` == 0~~ —
+        # 2026-11-22, founder ruling 160 (#510): the row that left the
+        # queue stays, marked and holding none of the person's words; no
+        # row is left WAITING (`damper.ACTIVE`).
         self.assertEqual(
-            self._q("SELECT count(*) FROM spine.intake_overflow")[0][0], 0)
+            self._q("SELECT count(*) FROM spine.intake_overflow WHERE "
+                    + damper.ACTIVE)[0][0], 0)
+        self.assertEqual(
+            self._q("SELECT drained_at IS NOT NULL, payload FROM "
+                    "spine.intake_overflow"),
+            [(True, {"source_channel": "member_web"})])
+        self.assertEqual(
+            self._q("SELECT staging_row->'payload' FROM "
+                    "spine.staging_quarantine"), [(payload,)])
 
     def test_bad_occurred_at_refused_at_entry_door_r5b(self):
         # DOOR R5-B (P3): R4-B named TWO fields; I moved provenance to
