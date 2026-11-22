@@ -298,7 +298,11 @@ def _generate_local_tsa(d):
 #: its own for the reopen — the statespec's `audience_added` rides ⑥'s mint
 #: `impact.assessed`, already one of the three — so ⑥ loses
 #: `"impact.expanded": 1`, and the total is 47 again.
+#: #618 adds three card-free access records before the final fold: the two
+#: witnessed escalation queue reads and the response to the successful
+#: resolve. The export's own record is staged after reading this bundle.
 SEALED_CHAIN = {
+    "access.member_view": 3,
     "correction.issued": 1,
     "delivery.endpoint_suppressed": 3,
     "delivery.state_changed": 16,
@@ -1208,6 +1212,14 @@ class FullLoopRehearsal(unittest.TestCase):
             "and say which organ moved")
         self.assertEqual(len(chain), sum(SEALED_CHAIN.values()),
                          "the pin and the chain disagree about the total")
+        reads = [(event["card_id"], event["actor_type"], event["actor_ref"],
+                  event["payload"]["scope"], event["payload"]["subjects"].get("task", []))
+                 for event in ordered if event["literal"] == "access.member_view"]
+        self.assertEqual(reads, [
+            (None, "human", SEAT, "console.escalations", sorted({row["task_id"] for row in listed})),
+            (None, "human", SEAT, "console.resolve_escalation", [task]),
+            (None, "human", SEAT, "console.escalations", sorted({row["task_id"] for row in left})),
+        ])
         spine = ["report.received", "understand.pipeline_completed",
                  "route.resolved", "notice.approved", "notice.dispatched",
                  "correction.issued", "restore_reach.opened",

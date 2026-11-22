@@ -800,9 +800,21 @@ class OperatorAccepts(unittest.TestCase):
             ("C", "workorder.linked", *linked),
             ("D", "report.received", *member),
             ("D", "report.dispositioned", *seat),
-            ("D", "card.reopened", *seat)]),
+            ("D", "card.reopened", *seat),
+            ("?", "access.member_view", *seat),
+            ("?", "access.member_view", *seat),
+            ("?", "access.member_view", *seat)]),
             "the verified chain does not carry every sealed human act, once, "
             "under the name that made it (or a human word under another)")
+        # The three gated ledger reads while preparing and checking the
+        # correction are card-free access records. Each names its exact
+        # served card, and the multiset above counts its witnessed actor.
+        reads = [(e["card_id"], e["payload"]["scope"], e["payload"]["subjects"])
+                 for e in events if e["literal"] == "access.member_view"]
+        self.assertEqual(reads, [
+            (None, "console.card_ledger", {"card": [read_card]})
+            for read_card in (b, card, card)
+        ])
         [(taken, by)] = [(e["payload"]["to"], e["payload"]["from"])
                          for e in story if e["literal"] == "assign.reassigned"]
         self.assertEqual((taken, by), (ASSIGNEE, ABSENT))
