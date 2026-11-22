@@ -68,6 +68,7 @@
 # number. Both are recorded in the ledger, not silently deferred.
 import hashlib
 import json
+import logging
 import re
 import unicodedata
 from datetime import datetime
@@ -144,9 +145,17 @@ WORLD = (psycopg.OperationalError, psycopg.InternalError,
 # stays queued with its words. It is kept OUT of `WORLD` on purpose: the
 # standing worker backs off quietly and retries a world failure, and a
 # missing grant does not heal by waiting, so it ends the worker loudly
-# (`worker.run_forever` lets every non-WORLD error through) and reaches
-# the arriving member's request as the error it is.
-NOT_THE_ROW = WORLD + (psycopg.errors.InsufficientPrivilege,)
+# (`worker.run_forever` lets every non-WORLD error through) ~~and reaches
+# the arriving member's request as the error it is.~~ — 2026-11-22 (#510
+# round two, F4): the arriving member's request is not where it surfaces.
+# `submit_report` catches `MISSING_RIGHT`, and only it, around its
+# opportunistic drain, logs one line, and her submission goes on to its
+# own disposition. A missing right is about the role, so it must not cost
+# her report either.
+MISSING_RIGHT = (psycopg.errors.InsufficientPrivilege,)
+NOT_THE_ROW = WORLD + MISSING_RIGHT
+
+_log = logging.getLogger(__name__)
 
 # WHAT "ACTIVE" MEANS FOR A QUEUE ROW — ONE DEFINITION FOR EVERY READER
 # (founder ruling 160, 2026-09-30: "every reader of the queue must agree on
@@ -923,9 +932,27 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
             # A poisoned queue row must never take down the ARRIVING
             # member's report (door R2-2): fold.py quarantines poison and
             # keeps going; so does this.
-            _drain_locked(conn, tenant_id=tenant_id,
-                          source_channel=source_channel,
-                          limit=min(_DRAIN_BATCH, headroom))
+            # …nor a right the ROLE lacks (#510 round two, F4; ruling 160's
+            # reading: "a missing permission is never filed as poison").
+            # The drain raises it (`NOT_THE_ROW`) only after the row's own
+            # savepoint has rolled back, so her transaction is whole and
+            # the waiting row keeps its words: her submission goes on to
+            # the disposition the rule below gives when the drain lands
+            # nothing (as when another drainer holds every row). Not
+            # swallowed: the standing worker's tick raises the same
+            # refusal and ends loudly (`worker.run_forever`), and this one
+            # line names its class and the channel, never a person's data.
+            # A WORLD failure is not caught here: it is the connection's.
+            try:
+                _drain_locked(conn, tenant_id=tenant_id,
+                              source_channel=source_channel,
+                              limit=min(_DRAIN_BATCH, headroom))
+            except MISSING_RIGHT as exc:
+                _log.warning(
+                    "intake: the opportunistic drain on %s was refused a "
+                    "right the role lacks (%s); this arrival goes on and "
+                    "the queue waits for the standing worker",
+                    source_channel, type(exc).__name__)
 
         landed, queued = window_counts(conn, tenant_id=tenant_id,
                                         source_channel=source_channel)

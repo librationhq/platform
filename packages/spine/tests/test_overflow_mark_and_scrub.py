@@ -27,6 +27,7 @@ reader to prove what the done row still holds.
 Fictional campus and identities only (`example.edu`).
 """
 import json
+import logging
 import os
 import pathlib
 import sys
@@ -209,6 +210,13 @@ class OverflowMarkAndScrubTest(unittest.TestCase):
     def _dead_letters(self):
         return self._own("SELECT staging_row, reason FROM "
                          "spine.staging_quarantine ORDER BY created_at")
+
+    def _revoke(self, revoke, grant):
+        """Take one right from `spine_app` for this test only (the probe
+        login IS `spine_app` at connection start, so the right is the
+        role's); the owner gives it back whatever happens."""
+        self._own(revoke)
+        self.addCleanup(self._own, grant)
 
     # ── the witnesses ───────────────────────────────────────────────────
     def test_the_product_really_runs_as_the_restricted_role(self):
@@ -686,6 +694,98 @@ class OverflowMarkAndScrubTest(unittest.TestCase):
         row = self._row(oid)
         self.assertIsNotNone(row["drained_at"])
         self.assertEqual(row["payload"], {"source_channel": "member_web"})
+
+    def test_an_arrival_is_not_lost_when_the_drain_beside_it_lacks_a_right(
+            self):
+        """F4, under the founder's standing delegation of 22 November 2026.
+        The report door carries a little of the queue forward on each
+        arrival (`submit_report`'s opportunistic drain, door F1). When the
+        role lacks a right that drain needs (here UPDATE on the queue,
+        which its claim's `FOR UPDATE` requires), that is about the ROLE,
+        never her report and never the waiting row (ruling 160's reading:
+        "a missing permission is never filed as poison"). Her submission
+        goes on to the disposition the same admission rule gives when the
+        drain lands nothing: admitted while the window has room for her
+        beside the backlog, queued when it does not. The refusal is not
+        swallowed: the standing worker's own tick still raises it, and
+        one log line names it, carrying nobody's words or contact. The
+        waiting row keeps its words and stays waiting.
+
+        THE CONTEST DOOR (`appeal.submit_appeal`) and the receipt page's
+        contest run no drain of their own (`_drain_locked` has one caller,
+        `submit_report`; its callers are the web report door and the text
+        door), so this cure has nothing to confine there."""
+        for disposition in ("admitted", "queued"):
+            with self.subTest(disposition):
+                try:
+                    self.setUp()
+                    self._sign_in()
+                    tag = uuid.uuid4().hex[:10]
+                    self._fill_the_window(tag)
+                    waiting = [f"The fictional {tag} room {i} has no heat."
+                               for i in range(1 if disposition == "admitted"
+                                              else CAP)]
+                    for i, w in enumerate(waiting):
+                        self._queue_one(w, f"dee{i}.{tag}@example.edu")
+                    self._roll_the_window()
+                    self._revoke("REVOKE UPDATE ON spine.intake_overflow "
+                                 "FROM spine_app",
+                                 "GRANT UPDATE ON spine.intake_overflow "
+                                 "TO spine_app")
+                    words = (f"The fictional {tag} side gate is unlocked "
+                             "at night.")
+                    contact = f"eli.{tag}@example.edu"
+                    logged = self._warnings_from(damper.__name__)
+                    got = self._report(words, contact)
+                    self.assertEqual(got[0], 200, got)
+                    self.assertEqual(got[1]["disposition"], disposition, got)
+                    self.assertEqual(len(logged), 1, logged)
+                    self.assertIn("InsufficientPrivilege", logged[0])
+                    for hers in [tag, contact, *waiting]:
+                        self.assertNotIn(hers, logged[0])
+                    page = self._operator_queue()
+                    if disposition == "admitted":
+                        self.assertEqual(self._reports_saying(words), 1)
+                        self.assertEqual(
+                            len(self._cards_saying(page, words)), 1)
+                        self.assertEqual(page["backlog"]["waiting"], 1)
+                    else:
+                        self.assertEqual(self._reports_saying(words), 0)
+                        self.assertEqual(self._own(
+                            "SELECT count(*) FROM spine.intake_overflow "
+                            "WHERE drained_at IS NULL AND "
+                            "payload->>'content_text' = %s", words)[0][0], 1)
+                        self.assertEqual(page["backlog"]["waiting"], CAP + 1)
+                    # the waiting rows: untouched, waiting, every word kept
+                    self.assertEqual(sorted(self._own(
+                        "SELECT payload->>'content_text' FROM "
+                        "spine.intake_overflow WHERE drained_at IS NULL AND "
+                        "payload->>'content_text' <> %s", words)),
+                        sorted((w,) for w in waiting))
+                    self.assertEqual(self._dead_letters(), [])
+                    # …and the standing worker still ends loudly on it
+                    with self.assertRaises(
+                            psycopg.errors.InsufficientPrivilege):
+                        worker.drain_tick(self._fresh_app_conn(),
+                                          tenant_id=T)
+                finally:
+                    self.doCleanups()
+
+    def _warnings_from(self, name):
+        """Every WARNING-or-worse line the named logger emits for the rest
+        of this test, formatted as it would be written."""
+        lines, logger = [], logging.getLogger(name)
+        handler = logging.Handler(logging.WARNING)
+        handler.emit = lambda record: lines.append(
+            f"{record.levelname}:{record.name}:{record.getMessage()}")
+        logger.addHandler(handler)
+        self.addCleanup(logger.removeHandler, handler)
+        return lines
+
+    def _fresh_app_conn(self):
+        conn = self._app_conn(T)
+        self.addCleanup(conn.close)
+        return conn
 
     def test_the_waiting_rows_are_read_by_their_own_indexes(self):
         """F3, cured by migration `MIGRATION`. Done rows stay until #516's
