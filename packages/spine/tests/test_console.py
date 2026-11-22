@@ -1002,17 +1002,34 @@ class ConsoleReadPathTest(unittest.TestCase):
                          "the operator cannot tell whether a gas-leak "
                          "report is in the backlog")
         self.assertIsNotNone(page.backlog.oldest_enqueued_at)
-        # …and a DRAINED row is not still waiting. The first version of
+        # …and a DRAINED row is not still waiting. ~~The first version of
         # this leg did `UPDATE … SET drained_at = now()` — a state the
         # system NEVER PRODUCES: `drain_overflow` DELETEs the row, and
         # `grep drained_at` finds no production writer at all. It was
         # asserting a property about something the production artifact
         # does not do, which is the same class as the P0 this slice
-        # started with. Drainage is a DELETE, so the witness deletes.
-        with self.conn.cursor() as cur:
-            cur.execute("DELETE FROM spine.intake_overflow WHERE "
-                        "tenant_id = %s", (T1,))
-        self.assertEqual(read_queue(self.conn, tenant_id=T1).backlog.waiting, 0)
+        # started with. Drainage is a DELETE, so the witness deletes.~~
+        # — 2026-11-22, founder ruling 160 (#510): the runtime cannot
+        # delete, so drainage is now exactly that mark. `drain_overflow`
+        # sets `drained_at` and cuts the payload to its channel word
+        # (`damper._FINISH_SQL`) and the row stays. The witness marks the
+        # rows by hand, as the owner, with the product's own SET (each
+        # payload here is `{}`, which names no channel, so it stays `{}`),
+        # then removes them as the fixture, as its siblings do.
+        try:
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.intake_overflow SET drained_at = now(), "
+                    "payload = CASE WHEN source_channel IS NULL THEN "
+                    "'{}'::jsonb ELSE jsonb_build_object('source_channel', "
+                    "source_channel) END WHERE tenant_id = %s "
+                    "AND drained_at IS NULL", (T1,))
+            self.assertEqual(
+                read_queue(self.conn, tenant_id=T1).backlog.waiting, 0)
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("DELETE FROM spine.intake_overflow WHERE "
+                            "tenant_id = %s", (T1,))
 
     def test_the_page_is_read_at_ONE_snapshot(self):
         """P2-1. `read_queue` runs TWO statements and its docstring
