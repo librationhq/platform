@@ -70,9 +70,11 @@ as above. The contest is read only through this receipt: MB-1 deleted the
 read keyed by an id. (2026-11-22, issue #624; the founder's decision of
 2026-11-21: ~~"her page leads with that contest"~~: her page leads with
 every contest anchored on her report, each in its own state, in the order
-filed (`appeal.contests`). With one, the page is byte for byte what it was;
-with more, they are one ordered list, each item that contest's own words
-after a routine label, `CONTEST_ENTRY`, inside the mark.)
+the door received them (`appeal.contests`; a contest still queued past the
+cap has no entry until the drain opens it). With one, the page is byte for
+byte what it was; with more, they are one list named by a routine label,
+`CONTEST_LIST`, each item that contest's own words after a routine label,
+`CONTEST_ENTRY`, inside the mark.)
 
 **BEFORE ANY REAL CAMPUS** (PLAN-V2 §1.2, D-1, verbatim): "Before any real
 campus: this receipt is keyed by the operator-session secret
@@ -187,8 +189,12 @@ CONTEST_BUTTON = "Say this is wrong"
 #: Issue #624 (2026-11-22): the routine label on each of her contests when
 #: her receipt holds more than one. It only tells the entries apart, and says
 #: nothing of a right, an outcome or a promise; each entry's sentences are
-#: `appeal`'s, unchanged. The hand's, DRAFT inside each entry's mark.
+#: `appeal`'s, unchanged. The hand's, DRAFT inside each entry's mark. Its
+#: number is the order the door received her contests (`appeal.contests`).
 CONTEST_ENTRY = "Contest {n}:"
+#: Issue #624: the routine label that names that list, for a screen reader
+#: (the list's accessible name) and on the page; the hand's, DRAFT.
+CONTEST_LIST = "Your contests"
 #: The states whose page adds D11 (PLAN-V2 §1.4).
 _STILL_OPEN = {"received", "unrouted", "routed", "reopened"}
 
@@ -271,8 +277,8 @@ class Status(NamedTuple):
     place: str | None
     role: str | None
     # ruling 252 (round 5b): ~~her contest's words, shown first, or None~~
-    # issue #624 (2026-11-22): every contest's words, in the order filed,
-    # shown first; empty when she has contested nothing
+    # issue #624 (2026-11-22): every contest's words, in the order the door
+    # received them, shown first; empty when she has contested nothing
     contests: tuple[str, ...] = ()
 
 
@@ -370,15 +376,20 @@ def _form() -> str:
 
 
 def _contest_list(contests: tuple[str, ...]) -> str:
-    """Her contests when her receipt holds more than one (issue #624): one
-    ordered list, an item per contest in the order filed, each one
-    paragraph — the routine label that tells it apart, then that contest's
-    own words and the mark — so keyboard and screen reader meet them in
-    order, each with its state as text, nothing carried by position or
-    colour alone."""
-    return "<ol>" + "".join(
-        f"<li>{_drafted(CONTEST_ENTRY.format(n=n) + ' ' + said)}</li>"
-        for n, said in enumerate(contests, 1)) + "</ol>"
+    """Her contests when her receipt holds more than one (issue #624): the
+    list's name, then one list, an item per contest in the order the door
+    received them, each one paragraph — the routine label that tells it
+    apart, then that contest's own words and the mark — so keyboard and
+    screen reader meet them in order, each with its state as text, nothing
+    carried by position or colour alone. The name is shown as the form's
+    label is, its mark beside it and outside the name, and the list takes it
+    by `aria-labelledby`. A list without numbers of its own: the label
+    carries the one number, so no entry reads as "1. Contest 1:"."""
+    return (f"<p><span id=contests>{html.escape(CONTEST_LIST)}</span> "
+            f"<small>{NOT_SEATED}</small></p><ul aria-labelledby=contests>"
+            + "".join(
+                f"<li>{_drafted(CONTEST_ENTRY.format(n=n) + ' ' + said)}</li>"
+                for n, said in enumerate(contests, 1)) + "</ul>")
 
 
 def render(st: Status) -> str:

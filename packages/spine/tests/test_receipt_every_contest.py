@@ -17,19 +17,23 @@ The tables are read only to say that the page is true of the stored appeals
 
 **WHAT HOLDS EACH STATE.** Rows, never speed: the web door's cap and the
 damper's burst clock are lengthened for every test, so no state depends on how
-fast the machine answers; and each contest is its own request, so the order
-the page reads (`created_at`, then `appeal_id`) is the order they were filed,
-which each fixture checks against the stored rows.
+fast the machine answers; and each contest is its own request. The page's
+order is the moment the door received each contest, as its sealed
+`appeal.opened` carries it (`provenance.time`), which each fixture reads from
+the stored rows. For a contest the door took at once that is also the order of
+`created_at`; for one queued past the cap it is not (the drain stamps the
+appeal row), and one test drives that road.
 
 **THE WORDS** for a held contest and for each outcome are written out here,
 as `test_appeals` writes them, so a change in the organ cannot move the
 expectation with it; they are the hand's drafts under the DRAFT mark. The one
-word this change adds is the routine label "Contest {n}:", which only tells
-entries apart on a receipt that holds more than one.
+words this change adds are two routine labels, on a receipt that holds more
+than one contest only: "Contest {n}:", which tells the entries apart, and
+"Your contests", which names their list.
 
 **NOT COVERED.** A receipt minted under a key that has since rotated
 (issue #601's cases, not supported on main); a browser or a screen reader
-(none exists in this tree: the accessible route is shown by the served
+(none runs in this tree: the accessible route is shown here by the served
 markup); the SMS door (no receipt to anchor on).
 
 The first two tests are a reviewer's (AP1 attack, round one, on `e1877b65`,
@@ -225,15 +229,26 @@ class ReceiptEveryContest(unittest.TestCase):
 
     def _stored(self, report_id):
         """Her report's contests as stored: (id, held, outcome), in the
-        order they were filed. A fixture check, never the assertion."""
+        order the door received them (the sealed `appeal.opened`'s
+        provenance time; every contest here came through a door, so each
+        has one). A fixture check, never the assertion."""
         rows = self._rows(
-            "SELECT appeal_id::text, routed_to IS NOT NULL, answer_class, "
-            "created_at FROM spine.appeals WHERE tenant_id = %s "
-            "AND concerns->>'report_id' = %s ORDER BY created_at, appeal_id",
-            TENANT, report_id)
+            "SELECT a.appeal_id::text, a.routed_to IS NOT NULL, "
+            "a.answer_class, (o.payload->'provenance'->>'time')::timestamptz "
+            "FROM spine.appeals a JOIN spine.event_staging o "
+            "ON o.tenant_id = a.tenant_id AND o.card_id = a.card_id "
+            "AND o.literal = 'appeal.opened' "
+            "AND o.payload->>'appeal_id' = a.appeal_id::text "
+            "WHERE a.tenant_id = %s AND a.concerns->>'report_id' = %s "
+            "ORDER BY 4", TENANT, report_id)
         self.assertEqual(len({r[3] for r in rows}), len(rows),
-                         "fixture: two contests share a filing time, so the "
-                         "order would rest on the tie-break")
+                         "fixture: two contests share a received moment, or "
+                         "one has none, so the order would rest on the "
+                         "tie-break")
+        self.assertEqual(len(rows), self._rows(
+            "SELECT count(*) FROM spine.appeals WHERE tenant_id = %s "
+            "AND concerns->>'report_id' = %s", TENANT, report_id)[0][0],
+            "fixture: a contest has no one sealed opening")
         return [r[:3] for r in rows]
 
     # ── her page, as she receives it ─────────────────────────────────────
@@ -263,9 +278,10 @@ class ReceiptEveryContest(unittest.TestCase):
 
     def _expected_page(self, contests):
         """Her page's exact bytes for a received report whose contests are
-        `contests`, [(held, outcome)] in filing order — built here, never by
-        the renderer: today's page for none or one; for more, the same page
-        with the contests' list where the one contest stood, leading."""
+        `contests`, [(held, outcome)] in the order the door received them —
+        built here, never by the renderer: today's page for none or one; for
+        more, the same page with the contests' named list where the one
+        contest stood, leading."""
         from packages.spine import ride_back
         from packages.spine.api import receipt_door as door
         rest = [f"{door.DRAFTS['received']} {MARK}",
@@ -275,34 +291,42 @@ class ReceiptEveryContest(unittest.TestCase):
         if len(contests) <= 1:
             return _page_html(
                 head + [f"{_said(*c)} {MARK}" for c in contests] + rest)
-        listed = "<ol>" + "".join(
-            f"<li><p>{html.escape(f'Contest {n}: {_said(*c)}')} "
-            f"<small>{MARK}</small></p></li>"
-            for n, c in enumerate(contests, 1)) + "</ol>"
+        listed = (f"<p><span id=contests>Your contests</span> "
+                  f"<small>{MARK}</small></p><ul aria-labelledby=contests>"
+                  + "".join(
+                      f"<li><p>{html.escape(f'Contest {n}: {_said(*c)}')} "
+                      f"<small>{MARK}</small></p></li>"
+                      for n, c in enumerate(contests, 1)) + "</ul>")
         return _page_html(head + rest).replace("</h1>", "</h1>" + listed, 1)
 
     def _shows(self, receipt, report_id, contests, when):
         """Her page says exactly `contests` — [(held, outcome)], in the
-        order filed — and nothing beyond its words; and the stored appeals
-        are those contests, in that order."""
+        order the door received them — and nothing beyond its words; and
+        the stored appeals are those contests, in that order."""
         self.assertEqual([(h, o) for _, h, o in self._stored(report_id)],
                          contests, f"fixture {when}: the stored contests are "
                                    "not the ones this test filed")
         r = self._her_page(receipt)
         texts = _page_texts(r.text)
-        if len(contests) == 1:
+        if not contests:
+            self.assertNotIn(UNHELD, r.text,
+                             f"her page {when} shows a contest")
+            self.assertNotIn("<ul", r.text)
+        elif len(contests) == 1:
             self.assertEqual(texts[2], f"{_said(*contests[0])} {MARK}",
                              f"her page {when} does not say her contest")
+            self.assertNotIn("<ul", r.text)
             self.assertNotIn("<ol", r.text)
         else:
             self.assertEqual(
                 self._entries(r.text),
                 [_entry(n, *c) for n, c in enumerate(contests, 1)],
                 f"her page {when} does not show every contest, each in its "
-                "own state, in the order she filed them")
-            self.assertEqual(texts[2:2 + len(contests)],
-                             [_entry(n, *c) for n, c in
-                              enumerate(contests, 1)],
+                "own state, in the order the door received them")
+            self.assertEqual(texts[2:3 + len(contests)],
+                             [f"Your contests {MARK}"]
+                             + [_entry(n, *c) for n, c in
+                                enumerate(contests, 1)],
                              f"her page {when} does not lead with her "
                              "contests")
         self.assertEqual(r.text, self._expected_page(contests),
@@ -555,6 +579,99 @@ class ReceiptEveryContest(unittest.TestCase):
                                    (True, "covered")],
                     "once all three were answered")
 
+    def test_a_RECORD_EXPIRED_answer_after_ANOTHER_cites_its_OWN_policy(
+            self):
+        """Each entry reads its own contest's answer, never another's on
+        the same card: two open contests on one receipt, the first answered
+        with an ordinary outcome and THEN the second answered record-expired,
+        which must cite the policy its own answer named (an answer read
+        from the card's first answer instead would cite none)."""
+        report, tag = self._report()
+        receipt, rid = report["receipt"], report["report_id"]
+        one = self._contest(
+            receipt, f"Nobody told me the fictional {tag} hall was shut.")
+        two = self._contest(
+            receipt, f"There is smoke in the fictional {tag} hall.")
+        self.assertNotEqual(one["appeal_id"], two["appeal_id"])
+        self._answer(one["appeal_id"], "covered")
+        self._shows(receipt, rid, [(True, "covered"), (True, None)],
+                    "after the seat answered her first contest")
+        self._answer(two["appeal_id"], "record_expired")
+        page = self._shows(receipt, rid, [(True, "covered"),
+                                          (True, "record_expired")],
+                           "after the seat answered her second contest "
+                           "record-expired").text
+        self.assertIn(html.escape(TOLD["record_expired"][0]), page,
+                      "the record-expired answer does not cite its own "
+                      "policy")
+        self.assertNotIn("under None", page)
+
+    def test_a_contest_QUEUED_past_the_cap_takes_the_place_she_SENT_it(self):
+        """The checker's case 6 (round one): an alarm contest from her page
+        queued past the web door's cap, then a calm contest filed after it
+        and taken at once, then the drain. The drain stamps the queued
+        appeal's row with its own time, so by `created_at` the contest she
+        sent first would read as "Contest 2"; her page numbers by the
+        moment the door received each, which the queued one's sealed
+        opening keeps through the drain. While it waits it has no entry
+        (main's behaviour: a queued contest is no appeal yet)."""
+        from packages.spine.api import receipt_door as door
+        from packages.spine.intake import worker
+        report, tag = self._report()
+        receipt, rid = report["receipt"], report["report_id"]
+        alarm = f"There is smoke in the fictional {tag} hall."
+        calm = f"Nobody told me the fictional {tag} hall was shut."
+        with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 0}):
+            reply = self.her.post(f"/r/{receipt}", data={"why": alarm})
+        self.assertEqual(reply.status_code, 200, reply.text)
+        self.assertIn(door.CONTEST_QUEUED, reply.text,
+                      "fixture: her alarm contest was not queued")
+        [(sent_first,)] = self._rows(
+            "SELECT (payload->'provenance'->>'time')::timestamptz FROM "
+            "spine.intake_overflow WHERE tenant_id = %s "
+            "AND payload->'appeal'->>'report_id' = %s", TENANT, rid)
+        self._shows(receipt, rid, [], "while her first contest waits")
+        filed = self.her.post(f"/r/{receipt}", data={"why": calm})
+        self.assertEqual(filed.status_code, 200, filed.text)
+        self._shows(receipt, rid, [(True, None)],
+                    "with her second contest taken, the first still queued")
+        out = worker.drain_tick(self.conn, tenant_id=TENANT)
+        self.assertEqual(len(self._rows(
+            "SELECT 1 FROM spine.intake_overflow WHERE tenant_id = %s "
+            "AND payload->'appeal'->>'report_id' = %s", TENANT, rid)), 0,
+            f"fixture: the drain did not open her first contest: {out}")
+        ids = {w: a for a, w in self._rows(
+            "SELECT appeal_id::text, concerns->>'description' FROM "
+            "spine.appeals WHERE tenant_id = %s "
+            "AND concerns->>'report_id' = %s", TENANT, rid)}
+        self.assertEqual([w for (w,) in self._rows(
+            "SELECT concerns->>'description' FROM spine.appeals WHERE "
+            "tenant_id = %s AND concerns->>'report_id' = %s "
+            "ORDER BY created_at, appeal_id", TENANT, rid)], [calm, alarm],
+            "fixture: the drain did not stamp the queued contest after the "
+            "one she sent second")
+        self.assertEqual([a for a, _, _ in self._stored(rid)],
+                         [ids[alarm], ids[calm]],
+                         "fixture: the sealed openings do not keep the order "
+                         "she sent them")
+        self.assertEqual(self._rows(
+            "SELECT (o.payload->'provenance'->>'time')::timestamptz FROM "
+            "spine.event_staging o WHERE o.tenant_id = %s "
+            "AND o.literal = 'appeal.opened' "
+            "AND o.payload->>'appeal_id' = %s", TENANT, ids[alarm]),
+            [(sent_first,)],
+            "fixture: the drain did not keep the moment the door received "
+            "her first contest")
+        self._shows(receipt, rid, [(True, None), (True, None)],
+                    "after the drain opened her first contest")
+        self._answer(ids[calm], "covered")
+        self._shows(receipt, rid, [(True, None), (True, "covered")],
+                    "after the seat answered the contest she sent second")
+        self._answer(ids[alarm], "should_have_been")
+        self._shows(receipt, rid, [(True, "should_have_been"),
+                                   (True, "covered")],
+                    "after the seat answered the contest she sent first")
+
     def test_a_contest_from_her_PAGE_is_answered_with_EVERY_entry(self):
         """The reply to a contest filed from her page (`POST /r/{receipt}`,
         ruling 261) is her page again: it reads the same contests, so it
@@ -703,9 +820,12 @@ class ReceiptEveryContest(unittest.TestCase):
     # ── the accessible route, shown by the served markup ─────────────────
     def test_the_MARKUP_is_a_real_LIST_in_order_each_STATE_as_TEXT(self):
         """By keyboard and by screen reader her contests are met in order,
-        each with its state: one ordered list, leading the page right after
-        its heading; each item one paragraph whose text holds the label,
-        the contest's own state and the mark; no attribute, style or
+        each with its state: one list with a name, leading the page right
+        after its heading; the name a paragraph whose one named span holds
+        "Your contests", its mark beside it; the list a bulleted one (no
+        number of its own beside each label's) whose one attribute points
+        at that span; each item one paragraph whose text holds the label,
+        the contest's own state and the mark; no other attribute, style or
         colour anywhere in it, so nothing is carried by position or colour
         alone. One contest stays today's paragraph, with no list."""
         report, tag = self._report()
@@ -728,11 +848,25 @@ class ReceiptEveryContest(unittest.TestCase):
                  if e[0] == "start" and e[1] in ("ol", "ul")]
         self.assertEqual(len(lists), 1, "her contests are not one list")
         start = lists[0]
-        self.assertEqual(events[start][1:], ("ol", []),
-                         "her contests are not an ordered list, bare")
-        self.assertEqual(events[start - 1][:2], ("end", "h1"),
+        self.assertEqual(events[start][1:],
+                         ("ul", [("aria-labelledby", "contests")]),
+                         "her contests are not one bulleted list named by "
+                         "its label (an ordered one numbers each entry "
+                         "twice)")
+        named = [i for i, e in enumerate(events) if e[0] == "start"
+                 and ("id", "contests") in e[2]]
+        self.assertEqual(len(named), 1, "the list's name is not one element")
+        self.assertEqual(events[named[0]:start], [
+            ("start", "span", [("id", "contests")]),
+            ("data", "Your contests", None), ("end", "span", None),
+            ("data", " ", None), ("start", "small", []),
+            ("data", MARK, None), ("end", "small", None),
+            ("end", "p", None)],
+            "the list's name is not the label alone, its mark beside it")
+        self.assertEqual(events[named[0] - 2:named[0]],
+                         [("end", "h1", None), ("start", "p", [])],
                          "her contests do not lead the page")
-        end = events.index(("end", "ol", None), start)
+        end = events.index(("end", "ul", None), start)
         inside = events[start + 1:end]
         self.assertEqual([e[2] for e in inside if e[0] == "start"],
                          [[]] * len([e for e in inside if e[0] == "start"]),
@@ -757,7 +891,7 @@ class ReceiptEveryContest(unittest.TestCase):
                     in enumerate(stored, 1)]
         self.assertEqual([" ".join(i.split()) for i in items], expected,
                          "an item does not say, as text, its own contest's "
-                         "state, in the order filed")
+                         "state, in the order the door received them")
         self.assertEqual(expected[0], _entry(1, True, "should_have_been"))
 
     # ── one contest: today's page, byte for byte ─────────────────────────

@@ -215,6 +215,7 @@ un-anchored.
 from __future__ import annotations
 
 import json
+from datetime import datetime
 
 from packages.spine.intake import damper
 from packages.spine.intake.damper import content_key
@@ -736,27 +737,59 @@ def receipt(cur, *, tenant_id: str, appeal_id: str) -> str | None:
 def contests(cur, *, tenant_id: str, report_id: str) -> tuple[str, ...]:
     """The words her receipt's page shows of EVERY contest anchored on her
     report (`receipt_door.status`, first on the page), one per stored
-    appeal, in the order they were filed (`created_at`, then `appeal_id`,
-    as the seat's list and the throttle order them); empty when there is
-    none. Each is `_said` of that appeal alone: held or not, and its own
-    answer once given — never another's (issue #624; the founder's decision
-    of 2026-11-21, "fix the page as its own issue"). It replaces the read
-    of the newest one only, which sealed an earlier contest's answer away
-    from her. An appeal's answer is its one `appeal.answered`
-    (`answer_appeal` refuses a second), read as the first staged, so no
-    appeal is ever shown twice."""
+    appeal, in the order the door received them; empty when there is none.
+    Each is `_said` of that appeal alone: held or not, and its own answer
+    once given — never another's (issue #624; the founder's decision of
+    2026-11-21, "fix the page as its own issue"). It replaces the read of
+    the newest one only, which sealed an earlier contest's answer away from
+    her. An appeal's answer is its one `appeal.answered` (`answer_appeal`
+    refuses a second), read as the first staged, so no appeal is ever shown
+    twice.
+
+    ORDER: the moment the door received each contest, as its sealed
+    `appeal.opened` carries it (`provenance.time`, the server's own,
+    `api/app.py::_server_provenance`). A contest queued past the web cap
+    keeps that moment through the drain (`damper._open_queued_appeal`), and
+    its row's `created_at` is the drain's, so the stored order alone would
+    put the contest she sent first after one she sent later. Where the
+    sealed act has no readable time (an appeal opened outside the doors),
+    its `created_at` stands in; ties keep `created_at`, then `appeal_id`.
+    A contest still in the queue has no appeal, so no entry, until the
+    drain opens it; it then takes its place by that moment, and each entry
+    after it is numbered one higher than before. The seat's list keeps
+    `created_at`."""
     cur.execute(
-        "SELECT a.routed_to, a.answer_class, s.payload "
+        "SELECT a.routed_to, a.answer_class, s.payload, o.sent, "
+        "a.created_at "
         "FROM spine.appeals a LEFT JOIN LATERAL ("
         "  SELECT s.payload FROM spine.event_staging s "
         "  WHERE s.tenant_id = a.tenant_id AND s.card_id = a.card_id "
         "  AND s.literal = 'appeal.answered' "
         "  AND s.payload->>'appeal_id' = a.appeal_id::text "
         "  ORDER BY s.created_at, s.staging_seq LIMIT 1) s ON true "
+        "LEFT JOIN LATERAL ("
+        "  SELECT o.payload->'provenance'->>'time' AS sent "
+        "  FROM spine.event_staging o "
+        "  WHERE o.tenant_id = a.tenant_id AND o.card_id = a.card_id "
+        "  AND o.literal = 'appeal.opened' "
+        "  AND o.payload->>'appeal_id' = a.appeal_id::text "
+        "  ORDER BY o.created_at, o.staging_seq LIMIT 1) o ON true "
         "WHERE a.tenant_id = %s AND a.concerns->>'report_id' = %s "
         "ORDER BY a.created_at, a.appeal_id",
         (tenant_id, str(report_id)))
-    return tuple(_said(*row) for row in cur.fetchall())
+    rows = cur.fetchall()   # stable: the sort below keeps this tie order
+    return tuple(_said(*row[:3]) for row in sorted(
+        rows, key=lambda row: _received(row[3], row[4])))
+
+
+def _received(sent, created_at):
+    """The moment the door received a contest: its sealed provenance time
+    when it reads as an instant, else the appeal row's `created_at`."""
+    try:
+        moment = datetime.fromisoformat(sent)
+    except (TypeError, ValueError):
+        return created_at
+    return created_at if moment.tzinfo is None else moment
 
 
 def _said(held_by, outcome, answer) -> str:
