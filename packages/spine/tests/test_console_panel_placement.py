@@ -148,6 +148,24 @@ class PanelPlacement(unittest.TestCase):
                                 dated=not screen.exists())
                 self.check_panel("repeats wording ruled for another surface")
 
+    def test_ledger_warning_in_a_cutoff_input_handler(self):
+        ledger = self.tree / CONSOLE / "Ledger.tsx"
+        original = ledger.read_text()
+        clear_error = "setDraft(event.target.value); setInputError(null)"
+        apply = "  function apply(event:"
+        warn = "setRefused('the read answered with no record')"
+        self.assertEqual(original.count(clear_error), 1)
+        self.assertEqual(original.count(apply), 1)
+        cases = {
+            "inline": original.replace(clear_error, f"{clear_error}; {warn}"),
+            "named": original.replace(apply, f"  function warn() {{ {warn} }}\n{apply}")
+                             .replace(clear_error, f"{clear_error}; warn()"),
+        }
+        for form, source in cases.items():
+            with self.subTest(handler=form):
+                ledger.write_text(source)
+                self.check_panel("repeats wording ruled for another surface")
+
     def test_an_additional_use_on_a_screen_that_already_shares_the_read(self):
         with (self.tree / CONSOLE / "Ledger.tsx").open("a") as ledger:
             ledger.write('\nexport const Example = () => <p>the read answered with no record</p>\n')
