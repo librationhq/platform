@@ -2336,6 +2336,8 @@ def coverage(cases: list[dict]) -> dict:
     the one artifact that must not.
 
     Secondary tags are kept and printed; they simply do not buy floor.
+    A ratified stratum credits at most its own allocation. Additional
+    cases still run and their raw count is reported alongside the credit.
     A case awaiting a ruling buys nothing at all, even where its primary
     judgment IS decidable — conservative on purpose: understating the
     distance to 824 is the safe direction, overstating it is not.
@@ -2345,9 +2347,14 @@ def coverage(cases: list[dict]) -> dict:
         if not countable(case):
             continue
         counts[case["classes"][0]] = counts.get(case["classes"][0], 0) + 1
-    authored = sum(counts.get(k, 0) for k in RATIFIED_STRATA)
+    raw_ratified = sum(n for k, n in counts.items() if k in RATIFIED_STRATA)
+    credited = {k: min(n, RATIFIED_STRATA[k]) for k, n in counts.items()
+                if k in RATIFIED_STRATA}
+    authored = sum(credited.values())
     return {
         "counts": counts,
+        "credited": credited,
+        "raw_ratified": raw_ratified,
         "covered": sorted(k for k in counts if counts[k]),
         "empty": sorted(k for k in RATIFIED_STRATA if not counts.get(k)),
         "authored_against_824": authored,
@@ -2363,14 +2370,18 @@ def coverage(cases: list[dict]) -> dict:
 def coverage_report(cases: list[dict]) -> str:
     cov = coverage(cases)
     lines = ["", "AC-6 CORPUS — authored against the ratified 824 floor",
-             f"  authored (countable): {cov['authored_against_824']}",
+             f"  raw countable cases: {cov['raw_ratified']}",
+             f"  credited floor slots: {cov['authored_against_824']}",
              f"  REMAINING OF 824:     {cov['remaining_of_824']}",
              f"  strata with ZERO cases: {len(cov['empty'])} of "
              f"{len(RATIFIED_STRATA)}"]
     for step, floor in STEP_FLOORS.items():
-        got = sum(n for k, n in cov["counts"].items()
-                  if k.startswith(f"{step}.") and k in RATIFIED_STRATA)
+        got = sum(n for k, n in cov["credited"].items() if k.startswith(f"{step}."))
         lines.append(f"    {step:<9} {got:>4} / {floor}")
+    for klass, credited in sorted(cov["credited"].items()):
+        actual = cov["counts"][klass]
+        if actual > credited:
+            lines.append(f"    {klass}: {actual} exercised / {credited} credited")
     lines.append("  derived strata (the §2 expansion rule, ≥12 each):")
     for klass, floor in DERIVED_STRATA.items():
         lines.append(f"    {klass:<28} "
