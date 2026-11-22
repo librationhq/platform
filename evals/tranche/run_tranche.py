@@ -516,6 +516,10 @@ def main() -> int:
         secs = round(time.monotonic() - t0, 1)
         claims = walked.get("claims", {})
         fields_by_step = {s: claim_fields(v) for s, v in claims.items()}
+        if "u1_emergency_like" in walked:
+            # The ordinary continue route carries the accepted Boolean without
+            # copying the provider's rationale into the stop record.
+            fields_by_step.setdefault("u1", {})["emergency_like"] = walked["u1_emergency_like"]
         disagreements, carried = grade_case_model(case, fields_by_step)
         exp = case.get("expect", {})
         if "route" in exp and str(walked.get("route")) != str(exp["route"]):

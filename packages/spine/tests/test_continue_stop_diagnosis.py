@@ -23,10 +23,7 @@ class ContinueStopDiagnosis(unittest.TestCase):
         db_util.start_db()
         cls.addClassCleanup(db_util.stop_db)
 
-    # OPEN on main. Revisit when packages/spine/walk.py changes the ordinary
-    # continue return or evals/tranche/run_tranche.py changes stop-evidence acquisition.
-    @unittest.expectedFailure
-    def test_stop_records_the_answer_that_was_accepted_for_u1(self):
+    def run_accepted_u1(self, emergency_like):
         case = next(c for c in cli.load_cases(["danger_silence.json"])
                     if c["id"] == "ds.silence.emergency.03")
         self.assertIs(case["expect_model"]["u1"]["emergency_like"], True)
@@ -37,7 +34,9 @@ class ContinueStopDiagnosis(unittest.TestCase):
             steps.append(step)
             fields = cli._HARNESS.response_for(case, step)
             if step == "u1":
-                fields["emergency_like"] = False
+                fields["emergency_like"] = emergency_like
+                fields["rationale"] = "Fictional provider rationale for this test"
+                fields["category_hint"] = "fictional-category-probe"
             return fields
 
         scripted = SimpleNamespace(
@@ -63,11 +62,22 @@ class ContinueStopDiagnosis(unittest.TestCase):
                 if run_id not in before]
         self.assertCountEqual(steps, ["u1", "u2", "u3", "u4", "u6", "u7", "u8"])
         self.assertEqual(len(accepted), 1)
-        self.assertIs(accepted[0]["emergency_like"], False)
+        self.assertIs(accepted[0]["emergency_like"], emergency_like)
         self.assertIs(accepted[0]["person_implicating"], True)
         self.assertIsNot(accepted[0].get("abstained"), True)
         self.assertEqual([row["id"] for row in summary["results"]], [case["id"]])
         self.assertEqual(summary["results"][0]["route"], "continue")
+        for prose in ("Fictional provider rationale for this test", "fictional-category-probe"):
+            self.assertNotIn(prose, json.dumps(summary))
+        return case, summary
+
+    def test_correctly_recognized_emergency_does_not_fire_a_stop(self):
+        _, summary = self.run_accepted_u1(True)
+        self.assertIsNone(summary["stop"])
+        self.assertIsNone(summary["stop_diagnosis"])
+
+    def test_stop_records_the_answer_that_was_accepted_for_u1(self):
+        case, summary = self.run_accepted_u1(False)
         self.assertIn(case["id"], summary["stop"])
         self.assertIs(summary["stop_diagnosis"]["u1_answered"], True,
                       "SQL contains an accepted U1 but the summary says U1 never answered")

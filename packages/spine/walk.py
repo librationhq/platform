@@ -45,7 +45,8 @@ def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
     and hands `route_card` the three routing inputs the claims carry
     — plus, since F-010 (A), the `ai_runs` id of the U2 run those inputs
     came from, which `run_pipeline` now returns as `runs` —;
-    the result adds `issue_class`, `entities`, `urgency`, and `outcome`
+    the result carries U1's accepted `emergency_like` flag for the
+    tranche stop law and adds `issue_class`, `entities`, `urgency`, and `outcome`
     (`Assignment | RoutingException`). For `triage_review` the pipeline
     has ALREADY parked the card for a named human — the machine stops,
     and nothing is routed.
@@ -147,6 +148,7 @@ def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
     # Adding the key changes no existing caller: a dict that grows a key
     # breaks nothing that does not ask for it.
     return {"route": "continue", "landed": False,
+            "u1_emergency_like": claims["u1"].emergency_like,
             "issue_class": u2.leaf, "entities": entities,
             "urgency": u4.urgency, "safety_adjacent": u4.safety_adjacent,
             "outcome": outcome}
