@@ -16,6 +16,7 @@ from evals.tranche import run_tranche as tranche
 from packages.spine.tests import db_util
 from packages.spine.understand.client import CallResult
 from packages.spine.understand.pipeline import ProviderHealth
+from packages.spine.understand import prompts
 from packages.spine.understand.prompts import prompts_for
 from packages.spine.understand.runs import prompt_hash
 
@@ -132,6 +133,38 @@ class TrancheSourceAcquisition(unittest.TestCase):
             return prompt
         row = self.run_case({FIELD: "member_web"}, builder=changed_header)
         self.assertEqual(row["u7_source_capture"], {"status": "unavailable", "reason": "ambiguous_header"})
+
+    def test_stale_identical_block_has_no_report_identity_but_fresh_native_build_does(self):
+        fields = {FIELD: "member_sms"}
+        first = self.run_case(fields)
+        old_prompt = self.prompts[-1]
+        self.case = {**self.case, "id": "fictional.same-words-second-card"}
+
+        def cached(conn, card, step, *args, **kwargs):
+            if step == "u7":
+                return old_prompt
+            return prompts_for(conn, card, step, *args, **kwargs)
+
+        cached_row = self.run_case(fields, builder=cached)
+        fresh = self.run_case(fields)
+        first_capture, second_capture = first["u7_source_capture"], fresh["u7_source_capture"]
+        self.assertEqual(first_capture["status"], "observed")
+        self.assertEqual(second_capture["status"], "observed")
+        self.assertNotEqual(first_capture["report_id"], second_capture["report_id"])
+        self.assertEqual(self.prompts[-2], self.prompts[-1])
+        self.assertIsNot(self.prompts[-2], self.prompts[-1])
+        self.assertEqual(cached_row["u7_source_capture"]["status"], "unavailable")
+        self.assertNotIn("report_id", cached_row["u7_source_capture"])
+
+    def test_native_builder_must_render_the_full_current_report(self):
+        self.run_case({FIELD: "member_sms"})
+        old_report = "REPORT\n" + self.prompts[-1].user.rsplit("\nREPORT\n", 1)[1]
+        self.case = {**self.case, "report": "Fictional queue in the covered walkway."}
+        with patch.object(prompts, "_reports", return_value=[old_report]):
+            row = self.run_case({FIELD: "member_sms"})
+        self.assertTrue(self.prompts[-1].user.endswith(old_report))
+        self.assertNotIn(self.case["report"], self.prompts[-1].user)
+        self.assertEqual(row["u7_source_capture"]["status"], "unavailable")
 
     def test_prior_case_with_no_capture_resumes_with_its_original_grade(self):
         original = self.run_case({FIELD: "member_sms"}, enrolled=False)

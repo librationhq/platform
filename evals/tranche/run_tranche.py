@@ -505,6 +505,7 @@ def main() -> int:
         # this runner and `corpus_harness.grade_live` call.
         seat_the_case(conn, case, tenant_id=tenant, card_id=card_id, received=received)
         capture = u7_capture.SourceCapture(und.call, _HARNESS.CHANNELS) if received is not None else None
+        builder = partial(capture.build_prompt, und.prompts_for, tenant) if capture else und.prompts_for
         # ONE READ OF THE GRAPH RELEASE PER CARD, handed to the builder
         # and to the pass — never re-read inside either (f89d4c7 F-1).
         graph_release = graph_release_in_force(conn)
@@ -513,7 +514,7 @@ def main() -> int:
         try:
             walked = understand_and_route(
                 conn, tenant_id=tenant, card_id=card_id, call=capture or und.call,
-                prompts=partial(und.prompts_for, conn, card_id,
+                prompts=partial(builder, conn, card_id,
                                 taxonomy_release=und.taxonomy_release,
                                 graph_release=graph_release),
                 input_refs=[f"report:{card_id}"], model_for=und.model_for,
