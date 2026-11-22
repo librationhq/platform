@@ -14,8 +14,10 @@
 // checkable, not asserted. It is: `test_console_lexicon.py` refuses a sentence
 // that carries no cite of either shape. **ONE ENTRY CARRIES A THIRD SHAPE
 // (EX1, 2026-11-22):** `reason:dispatch_expired`'s sentence is the one issue
-// #483 approves verbatim, cited `#483`; the guard pins that one entry, its
-// words and its cite, exactly, and admits the shape for no other key.
+// 483 (EX1) approves verbatim, cited `issue 483`; the guard pins that one
+// entry, its words and its cite, exactly, and admits the shape for no other
+// key. (Never spelled with its hash sign in this folder: the colour guard,
+// `test_console_design.py`, reads a hash and three hex digits as a colour.)
 //
 // **THE A35 SHEET RETURNED FULLY RULED — `A35-RAT 2026-08-14`, the fifth
 // council's sitting.** Sixteen candidates were ratified as drafted and are
@@ -68,12 +70,12 @@
 // it is `null`: he has drawn and ratified no sentence for it (a console
 // headline for it is drafted for his seating, not wired). ~~The map now
 // counts 118 keys · 26 with a sentence · 92 `null`.~~** **RE-COUNTED
-// 2026-11-22 (EX1, #483), from this file's bytes: 123 keys · 27 with a
+// 2026-11-22 (EX1, issue 483), from this file's bytes: 123 keys · 27 with a
 // sentence · 96 `null` — by axis, `event` 9 of 95, `notice_state` 9 of 10,
 // `reason` 4 of 5, `delivery` 2 of 8, `channel` 3 of 5. Since 2026-09-30,
 // 0136 minted `page.manual_fallback_recorded` (`null`), and 0141 minted
 // `notice_state:dispatch_expired` (`null`) and `reason:dispatch_expired`
-// (the sentence #483 approves).**
+// (the sentence issue 483 approves).**
 //
 // **~~"every word the four built slots can actually render now speaks in his
 // voice"~~ — RETIRED 2026-08-21 (the re-door's c9f0232 F4). It was false when
@@ -353,7 +355,7 @@ export const LEXICON: Record<string, string | null> = {
   'notice_state:approved': 'signed, not yet sent', // A35-RAT 2026-08-14
   // Avoids "sent" for the same reason his own delivery panel does.
   'notice_state:dispatching': 'going out now', // A35-RAT 2026-08-14
-  // EX1 (#483, 0141): a dispatch its own clock overtook before activation.
+  // EX1 (issue 483, 0141): a dispatch its own clock overtook before activation.
   // He has seated no operator sentence for the STATE, so it is null, renders
   // raw, and stands on §11-A35; the active expiry's words are not borrowed.
   'notice_state:dispatch_expired': null,
@@ -448,11 +450,11 @@ export const LEXICON: Record<string, string | null> = {
   'reason:outcome_unknown': null,
   // THE FIFTH REASON (0141, EX1): the notice expired before its dispatch
   // finished, and the record does not confirm reach for this person. The
-  // sentence is the one issue #483 approves, verbatim; the guard pins this
+  // sentence is the one issue 483 approves, verbatim; the guard pins this
   // entry's words and its cite exactly.
   'reason:dispatch_expired': 'The notice expired before dispatch finished. The record does '
     + 'not confirm reach for this person. A human must check the last inch.',
-    // #483 (EX1): approved verbatim
+    // issue 483 (EX1): approved verbatim
 }
 
 /** The founder's sentence for a wire word, or `null` when he drew none.

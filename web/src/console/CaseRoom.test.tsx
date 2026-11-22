@@ -320,7 +320,7 @@ describe('§5.3 — the kicker speaks his sentence for the state (R8)', () => {
 
   // `A35-RAT 2026-08-14` — the other EIGHT notice states, ratified as
   // drafted. At that sitting, every state this room could be handed spoke
-  // his sentence. EX1 (#483, 0141) later adds an unseated dispatch ending,
+  // his sentence. EX1 (issue 483, 0141) later adds an unseated dispatch ending,
   // rendered raw.
   // The earlier pair `notice_resolved`/`expired` carries his discrimination
   // onto the kicker (a named human's act vs the clock's), and the kicker is
