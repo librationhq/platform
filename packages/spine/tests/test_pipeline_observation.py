@@ -24,6 +24,8 @@ def pipeline_packet(mode="ordinary"):
         "u7": {"issue_description": "A latch sticks."},
         "u8": {"affected_entities": ["example-gallery-door"]},
     }
+    if mode == "no_match":
+        answers["u3"]["no_match"] = True
     called = []
 
     def call(step, prompt, on_progress):
@@ -172,3 +174,49 @@ class PipelineObservationTest(unittest.TestCase):
         partial = reconcile_observation(packet)
         self.assertIs(partial.status, None)
         self.assertIsNone(partial.required_route)
+
+
+    def test_observed_u3_evidence_can_require_triage_with_another_field_missing(self):
+        packet, _ = pipeline_packet("no_match")
+        observation = serialized(packet)
+        u3 = observation["claims"]["u3"]
+        del u3["no_match"]
+
+        partial = reconcile_observation(observation)
+        self.assertIs(partial.status, None)
+        self.assertIsNone(partial.required_route)
+
+        u3["no_match"] = True
+        del u3["candidates"]
+        partial = reconcile_observation(observation)
+        self.assertIs(partial.status, None)
+        self.assertEqual(partial.required_route, "triage_review")
+        observation["route"] = "continue"
+        self.assertIs(reconcile_observation(observation).status, False)
+
+    def test_u5_skip_kind_can_be_missing_without_a_recorded_outage(self):
+        packet, _ = pipeline_packet()
+        observation = serialized(packet)
+        skip = observation["claims"]["u5"]
+        del skip["failure_kind"]
+
+        partial = reconcile_observation(observation)
+        self.assertIs(partial.status, None)
+        self.assertIsNone(partial.required_route)
+
+        skip["failure_kind"] = None
+        self.assertIs(reconcile_observation(observation).status, False)
+
+    def test_run_ids_show_a_seal_without_proving_dispatch(self):
+        budget, called = pipeline_packet("budget")
+        self.assertEqual(called, [])
+        self.assertEqual(set(budget["runs"]), set(CLAIM_TYPES))
+        self.assertIs(reconcile_observation(budget).status, True)
+
+        partial = reconcile_observation({"runs": {"u2": budget["runs"]["u2"]}})
+        self.assertIs(partial.status, None)
+        self.assertIsNone(partial.path)
+
+        stopped, _ = pipeline_packet("noncampus")
+        stopped["runs"]["u2"] = None
+        self.assertIs(reconcile_observation(stopped).status, True)
