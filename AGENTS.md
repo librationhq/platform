@@ -50,7 +50,8 @@ Unsure whether a wall applies: it applies.
    framed decision with your recommendation first. When the verdict is posted, add a line that names it to the
    pull request's description: that edit makes the `road` check judge again.
 
-Fictional data only (`example.edu`, `555-01xx`). Never print a key. Write evidence, not assurances: the command
+Fictional data only (`example.edu`, `555-01xx`). Never print a key, and never a person's data: a finding about it names
+its class and its cure, never the value. Write evidence, not assurances: the command
 and its output. A count in a file that lands is generated, or names its source and its date; a generated file is
 cured in its generator. Delete only what your own record shows you made. For a workflow change, prepare it
 and follow the publication rule in section 3. A test that fails without a cause you can name is never
