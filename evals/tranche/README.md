@@ -56,3 +56,23 @@ records that acquisition supplied no readable attributed field, including
 digest-only captures. Its lists are empty and `invalid` is false. Recognition
 takes the retained field and the channel vocabulary as inputs. Each fresh
 case keeps its existing grade. A resumed run reads the original saved row.
+
+Set `TRANCHE_FRESH_U7=1` to measure the source claim on newly dispatched
+cases enrolled with `tranche_u7_received_at`. The separate `u7_fresh_source`
+result compares the recognized channels and UTC instants to the header
+actually shown to U7 on its attributed report and run. A known contradiction,
+an invalid claim or a fully understood receipt missing a required fact scores
+wrong. Fully understood matching claims score correct. Unread, ambiguous or
+unattributed evidence stays unavailable. A whole-packet abstention keeps its
+ordinary case outcome and contributes an unavailable source measurement.
+
+The `u7_fresh_source` summary counts correct and wrong receipts in `n` and
+lists unavailable cases separately. The tranche uses its ordinary field
+comparisons, case grades and strata in both modes. On resume, an enrolled
+row sealed without a source measurement stays unavailable for this metric.
+Each new result saves its enrollment in `u7_source_enrolled`. On older rows,
+a saved source capture or measurement establishes enrollment. If neither
+exists, the report lists the row under `enrollment_unknown`, outside both
+`n` and `unavailable`. A confirmed unenrolled row contributes to no count.
+Once a summary exists, subsequent checkpoints keep reporting the series
+even when fresh measurement is disabled or the selected corpus changes.
