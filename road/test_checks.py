@@ -949,6 +949,38 @@ class Fast(Tmp):
                         f"the merge group runs suite={plans['merge_group']['run_suite']}, the scan is clean; and a clone of "
                         f"the result reads at ROUTINE_OPERATIONS.md: {read!r} (this file system folds letter case: {folds})")
 
+    @unittest.expectedFailure
+    def test_a_folder_named_like_a_protected_file_in_another_letter_case_is_not_a_free_change(self):
+        """EXPECTED_FAILURE: The fast checks refuse, or the tier weighs, a changed path that runs through a folder whose name is a letter-case twin of a wall file's name; no owning issue yet.
+        EXPECTED_FAILURE_PATH: road/check-fast
+        EXPECTED_FAILURE_PATH: road/codeowners.py
+        EXPECTED_FAILURE_PATH: road/tier.py
+        EXPECTED_FAILURE_PATH: road/path_map.toml
+
+        OPEN: found in the attack on #699, and on main before it. The scan refuses the FILE `claude.md`; the path
+        `claude.md/notes.md` is PROSE and clean. Where a file system folds letter case git then puts that folder in
+        the entry file's place at checkout: the clone has no entry file to read."""
+        base = self.repo()  # it holds CLAUDE.md and AGENTS.md
+        m = tier.load_map()
+        for name in ("CLAUDE.md", "AGENTS.md", "OPERATIONS.md", "REVIEW.md", "3_Engineering.md", "GOAL.md", "1_Vision.md",
+                     "PRODUCT_RULINGS.md", "ROUTINE_OPERATIONS.md"):
+            through = name.lower() + "/notes.md"
+            with self.subTest(path=through):
+                self.assertNotIn(tier.classify(name, m)[0], tier.FREE_CLASSES)  # the file itself is weighed
+                answer = tier.compute([("A", through)], m)
+                refused = fast.check_scan(self.dir, (base, [("A", through)], []))[0] == "FAIL"
+                self.assertTrue(refused or answer["needs"]["attack"] or answer["needs"]["founder"],
+                                f"{through}: {answer['line']}; and the scan is clean")
+        blob = subprocess.run(["git", "-C", self.dir, "hash-object", "-w", "--stdin"], input="notes\n", capture_output=True,
+                              text=True, check=True, env=own_env()).stdout.strip()
+        git(self.dir, "-c", "core.ignorecase=false", "update-index", "--add", "--cacheinfo", "100644", blob, "claude.md/notes.md")
+        git(self.dir, "-c", "core.ignorecase=false", "commit", "-qm", "a later change: one new document")
+        clone = self.dir + "-clone"
+        self.addCleanup(shutil.rmtree, clone, True)
+        subprocess.run(["git", "clone", "-q", self.dir, clone], capture_output=True, check=True, env=own_env())
+        folds = os.path.exists(os.path.join(clone, "agents.MD"))  # no tracked name: only a folding file system has it
+        self.assertEqual(os.path.isdir(os.path.join(clone, "CLAUDE.md")), folds)  # what git does; no cure changes it
+
     def test_a_folder_name_does_not_switch_the_key_shape_scan_off(self):
         """Only a path the MAP classes WALL-FOUNDER is left unopened. A folder that merely carries one of his
         folders' names is nobody's wall (not the map's, the code-owner file's or the sparse list's): it is checked
