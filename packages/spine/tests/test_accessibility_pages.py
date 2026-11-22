@@ -402,7 +402,7 @@ class ServerAccessibilityPages(unittest.TestCase):
         # two-core hosted fast runner, while bounding both the process and CDP calls.
         try:
             run = subprocess.run(
-                [node, "src/a11y.chromium.mjs", "--server"],
+                [node, "src/a11y.chromium.mjs", "--server", "--member-report"],
                 input=json.dumps(self.pages), cwd=WEB, encoding="utf-8", capture_output=True,
                 timeout=150,
             )
@@ -410,15 +410,29 @@ class ServerAccessibilityPages(unittest.TestCase):
             with self.subTest(stage="native member audit", deadline_seconds=150):
                 self.fail("The complete native member audit exceeded its deadline")
             return
-        if run.returncode:
-            # Fast retains unittest's subtest headers, even when the traceback is elided.
-            with self.subTest(browser_error=run.stderr.strip().splitlines()[-1][:360] if run.stderr.strip()
-                              else f"exit {run.returncode}"):
-                self.fail("Native member audit failed")
-            return
-        result = json.loads(run.stdout)
-        if "unavailable" in result:
+        # The native reporter screens rule IDs, runtime failures and cleanup separately.
+        # Keep one subtest per finding; neither browser stderr nor DOM selectors belong here.
+        try:
+            result = json.loads(run.stdout)
+        except json.JSONDecodeError:
+            self.fail(f"Native member audit returned no readable report (exit {run.returncode})")
+        if "unavailable" in result and not run.returncode:
             self.skipTest(result["unavailable"])
+        if run.returncode:
+            for diagnostic in result.get("browserErrors") or [f"exit {run.returncode}"]:
+                with self.subTest(browser_error=diagnostic):
+                    self.fail("Native member audit failed")
+        for finding in result["failures"]:
+            surface, width = finding["surface"], finding["width"]
+            if surface not in self.responses or width not in (1280, 320):
+                with self.subTest(evidence="member finding belongs to a requested page and width"):
+                    self.fail("Unexpected member page or width")
+                continue
+            issue = f"{surface} at {width} {finding['kind']}: {finding['detail']}"
+            with self.subTest(member_accessibility=issue):
+                self.fail(issue)
+        if run.returncode:
+            return
         self.assertEqual(list(result["pages"]), list(self.responses))
         expected = [(name, width, hashlib.sha256(response.content).hexdigest())
                     for name, response in self.responses.items() for width in (1280, 320)]
@@ -426,9 +440,6 @@ class ServerAccessibilityPages(unittest.TestCase):
         with self.subTest(evidence="served body SHA-256 at each width"):
             self.assertEqual(observed, expected)
         print(result["diagnostics"])
-        for issue in result["failures"]:
-            with self.subTest(member_accessibility=issue):
-                self.fail(issue)
 
 
 if __name__ == "__main__":

@@ -2,12 +2,23 @@ import { createHash } from 'node:crypto'
 import { execFile, spawn, spawnSync } from 'node:child_process'
 import { readdirSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { constants as osConstants, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import { build } from 'vite'
+import axe from 'axe-core'
+
+// Only messages constructed from these driver-owned categories reach the member reporter.
+class BrowserDiagnostic extends Error {}
+
+function browserDiagnostics(error) {
+  if (error instanceof AggregateError) return [...new Set(error.errors.flatMap(browserDiagnostics))]
+  if (error instanceof BrowserDiagnostic) return [error.message]
+  if (error.cause) return browserDiagnostics(error.cause)
+  return ['Native Chromium audit failed.']
+}
 
 const execute = promisify(execFile)
 const scriptTag = '<script type="module" src="/src/main.tsx"></script>'
@@ -135,7 +146,7 @@ function chromiumPipe(child) {
   })
   child.once('error', error => {
     const code = ['ENOENT', 'EACCES', 'EPERM', 'ENOEXEC'].includes(error.code) ? error.code : 'unknown error'
-    stop(new Error(`Chromium could not launch (${code}).`))
+    stop(new BrowserDiagnostic(`Chromium could not launch (${code}).`))
   })
   // A pipe may close before Node delivers the child's stderr and status.
   // Report the result on child close, after its stdio streams have drained.
@@ -147,7 +158,7 @@ function chromiumPipe(child) {
     const status = signal ? `signal ${signal}` : `exit ${code}`
     const phase = answered ? 'audit' : 'startup'
     const category = answered ? 'DevTools connection closed' : startupClass(stderr)
-    stop(new Error(`Chromium ${phase} failed at ${lastMethod} (${status}): ${category}.`))
+    stop(new BrowserDiagnostic(`Chromium ${phase} failed at ${lastMethod} (${status}): ${category}.`))
   })
   child.stdio[4].setEncoding('utf8')
   child.stdio[4].on('data', (chunk) => {
@@ -184,7 +195,7 @@ function chromiumPipe(child) {
       pending.delete(id)
       const category = pipeClosed ? ' (DevTools pipe closed before the process exited)'
         : answered ? '' : ` (${startupClass(stderr)})`
-      reject(new Error(`Chromium did not answer ${method}${category}.`))
+      reject(new BrowserDiagnostic(`Chromium did not answer ${method}${category}.`))
     }, 8000)
     if (method === 'Browser.close') timer.unref()
     pending.set(id, { resolve, reject, timer })
@@ -205,7 +216,7 @@ async function closeChromium(child, closed, send) {
   if (await waitForClose()) return
   for (const stream of child.stdio) stream?.destroy()
   child.unref()
-  throw new Error('Chromium did not close before the shutdown deadline. Its profile was retained.')
+  throw new BrowserDiagnostic('Chromium did not close before the shutdown deadline. Its profile was retained.')
 }
 
 async function removeProfile(directory) {
@@ -216,7 +227,8 @@ async function removeProfile(directory) {
       return
     } catch (error) {
       if (error.code !== 'ENOTEMPTY' || attempt === 4) {
-        throw new Error(`Chromium profile removal failed (${error.code ?? 'unknown error'}).`, { cause: error })
+        const code = Object.hasOwn(osConstants.errno, error.code) ? error.code : 'unknown error'
+        throw new BrowserDiagnostic(`Chromium profile removal failed (${code}).`, { cause: error })
       }
       await delay(50 * attempt)
     }
@@ -295,23 +307,34 @@ export async function runChromium(command, html, width, dark = false) {
   })
 }
 
-function serverFindings(rows) {
+function serverFindings(rows, reportRules) {
+  const rule = value => {
+    if (!reportRules) return value
+    const id = value.split(':', 1)[0]
+    return reportRules.has(id) ? id : 'unclassified rule'
+  }
   return rows.flatMap(row => {
-    const page = `${row.surface} at ${row.width}`
+    const finding = (kind, detail) => reportRules
+      ? { surface: row.surface, width: row.width, kind, detail }
+      : `${row.surface} at ${row.width} ${kind}: ${detail}`
     return [
-      ...row.violations.map(issue => `${page} violation: ${issue}`),
-      ...row.incomplete.map(issue => `${page} incomplete: ${issue}`),
-      ...row.focus.failures.map(issue => `${page} obscured focus: ${issue}`),
-      ...(row.horizontalOverflow ? [`${page} horizontal overflow: ${row.horizontalOverflow}px`] : []),
+      ...row.violations.map(issue => finding('violation', rule(issue))),
+      ...row.incomplete.map(issue => finding('incomplete', rule(issue))),
+      ...row.focus.failures.map(target => finding('obscured focus', reportRules ? 'focus target' : target)),
+      ...(row.horizontalOverflow ? [finding('horizontal overflow',
+        reportRules ? 'viewport' : `${row.horizontalOverflow}px`)] : []),
     ]
   })
 }
 
-async function auditServer(pages) {
+async function auditServer(pages, reportRules) {
   const browser = findChromium()
   if (browser.error) {
-    if (browser.required) throw new Error(browser.error)
-    return { unavailable: browser.error }
+    if (browser.required) {
+      if (reportRules) throw new BrowserDiagnostic('Chromium unavailable in required mode.')
+      throw new Error(browser.error)
+    }
+    return { unavailable: reportRules ? 'Chromium unavailable.' : browser.error }
   }
   const { code } = await bundleFixture('./a11y.server.fixture.ts')
   const rows = []
@@ -337,6 +360,9 @@ async function auditServer(pages) {
           if (exceptionDetails || !result.value) {
             throw new Error(exceptionDetails?.exception?.description?.split('\n')[0] ?? 'no audit result')
           }
+          if (result.value.surface !== name || result.value.width !== width) {
+            throw new BrowserDiagnostic('The server page census returned an unexpected page or width.')
+          }
           rows.push({ ...result.value, sha256 })
         } catch (error) {
           throw new Error(`${name} at ${width}: ${error.message}`, { cause: error })
@@ -344,7 +370,11 @@ async function auditServer(pages) {
       }
     }
   }).catch(error => {
-    const findings = serverFindings(rows)
+    const findings = serverFindings(rows, reportRules)
+    if (reportRules) {
+      error.findings = findings
+      throw error
+    }
     if (!findings.length) throw error
     throw new Error([error.message, ...findings].join(' | '), { cause: error })
   })
@@ -352,8 +382,11 @@ async function auditServer(pages) {
   const expected = names.flatMap((name) => [1280, 320].map((width) => `${name} at ${width}`))
   const actual = rows.map((row) => `${row.surface} at ${row.width}`)
   if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error('The server page census is incomplete.')
-  const failures = serverFindings(rows)
-  const diagnostics = [browser.version, ...rows.map((row, i) =>
+  const failures = serverFindings(rows, reportRules)
+  const version = reportRules
+    ? browser.version.match(/(?:Google Chrome(?: for Testing)?|Chrome(?: for Testing)?|Chromium)\s+\d+(?:\.\d+){0,3}/)?.[0] ?? 'Chromium'
+    : browser.version
+  const diagnostics = [version, ...rows.map((row, i) =>
     `${actual[i]}: target-size ${row.targetSize}, ${row.focus.targets} focus targets, SHA-256 ${row.sha256}`)].join('\n')
   const observations = rows.map(({ surface, width, sha256 }) => ({ surface, width, sha256 }))
   return { pages: names, observations, failures, diagnostics }
@@ -363,10 +396,17 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.argv[2] === '--server') {
     let input = ''
     for await (const chunk of process.stdin) input += chunk
+    const reportRules = process.argv[3] === '--member-report'
+      ? new Set(axe.getRules(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
+        .map(rule => rule.ruleId)) : undefined
     try {
-      process.stdout.write(JSON.stringify(await auditServer(JSON.parse(input))))
+      process.stdout.write(JSON.stringify(await auditServer(JSON.parse(input), reportRules)))
     } catch (error) {
-      process.stderr.write(`${error.message}\n`)
+      if (reportRules) {
+        process.stdout.write(JSON.stringify({ browserErrors: browserDiagnostics(error), failures: error.findings ?? [] }))
+      } else {
+        process.stderr.write(`${error.message}\n`)
+      }
       process.exitCode = 1
     }
   } else {
