@@ -310,7 +310,8 @@ def _page_condition(bracket, final):
     # Their UUIDs may differ while the obligation remains present throughout.
     if before[0] == after[0] and before[0] in ("pending", final[0]):
         return before[0], None
-    if before[0] == "pending" and after[0] == final[0]:
+    if (before[0] == "pending" and after[0] == final[0]
+            or before[0] == "outage" and after[0] == "native_refusal"):
         return None, "source commit overlapped the public page observation"
     return None, "independent source records disagree"
 
@@ -343,7 +344,7 @@ def _waiting_rank(value, fixture, previous):
     return None, previous, "independent source records disagree", bracket
 
 
-def _disposition(row):
+def _disposition(row, *, visible):
     """The queue excludes these four committed card bases (0038)."""
     bounds = row.after_dispositions
     if not isinstance(bounds, (tuple, list)) or len(bounds) != 2:
@@ -353,9 +354,13 @@ def _disposition(row):
                 or not row.intake_card_id or tuple(fact[:2]) != (row.intake_id, row.intake_card_id)
                 or not all(isinstance(value, str) and value for value in fact[2:])):
             return None
-    if tuple(bounds[0]) != tuple(bounds[1]):
+    terminal = ("resolved", "closed_unverified", "closed_not_campus", "merged")
+    eligible = all(fact[2] not in terminal for fact in bounds)
+    # A visible receipt has independent evidence of its owed rank. A change
+    # between queue-eligible bases does not undo that public observation.
+    if tuple(bounds[0]) != tuple(bounds[1]) and not (visible and eligible):
         return "overlap"
-    return "terminal" if bounds[0][2] in ("resolved", "closed_unverified", "closed_not_campus", "merged") else "active"
+    return "active" if eligible else "terminal"
 
 
 def check_priority(run, reports):
@@ -448,7 +453,7 @@ def check_priority(run, reports):
             # receipt has yet to land; only earlier receipts have an actionable obligation.
             failures.extend(_grade_page(page, prefix, observed, compared, rank_pairs))
             if completed:
-                disposition = _disposition(row)
+                disposition = _disposition(row, visible=bool(own_ranks))
                 if disposition == "overlap":
                     failures.append(f"{prefix}: unknown order, card revision overlapped the post-pass page")
                 elif not own_ranks and not (earned and disposition == "terminal"):

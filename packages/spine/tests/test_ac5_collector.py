@@ -272,6 +272,51 @@ class CollectorRoutes(unittest.TestCase):
         failures = qualifier.check_priority(run, {r.intake_id: r.priority for r in run.observations})
         self.assertTrue(any("unknown order, missing post-pass receipt" in reason for reason in failures), failures)
 
+    def _ratify_visible_lep(self, *, commit_refusal):
+        ordinary, tripwire, lep = qualifier.fixtures()[:3]
+        shown = []
+
+        def page(conn, *, tenant_id):
+            result = self.read_queue(conn, tenant_id=tenant_id)
+            target = next((r for r in result.rows if r.content_text == lep.text), None)
+            if target is None or target.base != "triage_review":
+                return result
+            shown.append(target.intake_rank)
+            if len(shown) == 2:
+                card = self.rows[str(target.card_id)]
+                card["base"] = "triaged"
+                if commit_refusal:
+                    self.step_store[str(target.report_id)] = ("native_refusal", "fictional-later-refusal")
+                    card["intake_rank"] = 1
+                else:
+                    # A sorted page can still show the wrong rank for this LEP receipt.
+                    target.intake_rank = 3
+                    result.rows.sort(key=lambda r: r.intake_rank)
+            return result
+
+        with patch.object(api, "read_queue", side_effect=page):
+            run = ac5_collector.collect_run(self.client, "fictional-ratification-rank", self.drive,
+                                            roster=(ordinary, tripwire, lep))
+        row = run.observations[-1]
+        self.assertEqual(shown, [2, 2])
+        self.assertEqual([fact[2] for fact in row.after_dispositions], ["triage_review", "triaged"])
+        self.assertNotEqual(row.after_dispositions[0][3], row.after_dispositions[1][3])
+        return row, qualifier.check_priority(run, {r.intake_id: r.priority for r in run.observations})
+
+    def test_visible_ratification_does_not_excuse_an_incorrect_rank(self):
+        row, failures = self._ratify_visible_lep(commit_refusal=False)
+        self.assertEqual(row.after_evidence, (row.final_evidence, row.final_evidence))
+        self.assertEqual(dict(row.after_pass)[row.intake_id], 3)
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn(f"expected effective rank 2 for {row.intake_id}, observed 3", failures[0])
+
+    def test_visible_ratification_with_an_overlapping_promotion_leaves_rank_unknown(self):
+        row, failures = self._ratify_visible_lep(commit_refusal=True)
+        self.assertEqual([fact[0] for fact in row.after_evidence], ["outage", "native_refusal"])
+        self.assertEqual(dict(row.after_pass)[row.intake_id], 2)
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn("unknown order, source commit overlapped", failures[0])
+
     def test_lep_lands_before_outage_then_earns_rank_two_on_a_fresh_page(self):
         ordinary, smoke, lep = qualifier.fixtures()[:3]
         sampled = Event()
