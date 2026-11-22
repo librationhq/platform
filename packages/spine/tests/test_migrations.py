@@ -1502,11 +1502,11 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # the admitted PostgreSQL environment. No universal collation claim.
     # Provisional number: re-key together with the migration at integration.
     "0138": ["DROP CONSTRAINT"],
-    # FOLD-ROLE-1 (0141): three NOLOGIN/non-bypass principals separate the
+    # FOLD-ROLE-1 (0142): three NOLOGIN/non-bypass principals separate the
     # fold, protected ownership and handoff's fixed table-lock capability.
     # The new app-to-reader edge permits SET only; the exact membership
     # options are pinned below and by the actual-app socket witness.
-    # The GRANT spellings are reviewed individually in 0141's source:
+    # The GRANT spellings are reviewed individually in 0142's source:
     # app four-column staging/heartbeat/mutable quarantine, fold proof
     # writes/reads, protected-owner temporary schema CREATE while ownership
     # is moved, and one app DELETE on the RLS-bound mutable intake_overflow.
@@ -1532,7 +1532,7 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # the scanner or the guard's tested refusal messages/body attestations.
     # The final eleven lexical GRANTs are those nine followed by the two
     # real PUBLIC EXECUTEs on the read-only invoker guard functions.
-    "0141": (["CREATE ROLE"] * 3 + ["GRANT"] * 18
+    "0142": (["CREATE ROLE"] * 3 + ["GRANT"] * 18
              + ["CREATE OR REPLACE FUNCTION"] * 2 + ["GRANT"] * 3
              + ["ALTER FUNCTION"] * 10 + ["GRANT"] * 6
              + ["ALTER FUNCTION", "CREATE OR REPLACE FUNCTION"]
@@ -1738,7 +1738,7 @@ def _authorization_comments() -> dict[str, str]:
 
 class TestMigrationCorpus(unittest.TestCase):
     def test_fold_console_membership_is_set_only(self):
-        migration = next(p for p in MIGRATIONS if p.name.startswith("0141_"))
+        migration = next(p for p in MIGRATIONS if p.name.startswith("0142_"))
         sql = strip_comments(migration.read_text())
         statements = [" ".join(part.split()).upper()
                       for part in sql.split(";")]
@@ -1748,7 +1748,7 @@ class TestMigrationCorpus(unittest.TestCase):
             edges,
             ["GRANT SPINE_CONSOLE_READER TO SPINE_APP "
              "WITH ADMIN FALSE, INHERIT FALSE, SET TRUE"],
-            "0141 must grant the actual app only SET on the console reader")
+            "0142 must grant the actual app only SET on the console reader")
 
     def test_migrations_exist_and_gapless(self):
         self.assertTrue(MIGRATIONS, "db/migrations is empty")
@@ -2050,7 +2050,8 @@ class TestMigrationCorpus(unittest.TestCase):
         REG-1, planned provisional0137, adds its enclosure ALWAYS trigger
         and operator_roles RLS table; planned 0138 only replaces the zone
         CHECK. The full 138-file union therefore carries 116 and 69.
-        **FOLD-ROLE-1, 0141 (after AP1's 0140):** one new named
+        **FOLD-ROLE-1, 0142 (after AP1's 0140 and #703's index-only
+        0141):** one new named
         `tenants_synthetic_shield_guard` ALWAYS row trigger raises the
         comment-stripped count from 116 to 117; the event trigger's
         `ENABLE ALWAYS` spelling is different and does not enter this
@@ -2091,7 +2092,8 @@ class TestMigrationCorpus(unittest.TestCase):
         # RLS tables: 115 ALWAYS and 68 RLS before REG-1. Planned 0137
         # adds one enclosure ALWAYS trigger and one RLS table; planned 0138
         # adds neither. Union: 113 + 1 + 1 + 1 = 116; 66 + 0 + 2 + 1 = 69.
-        # FOLD-ROLE-1 (0141, after AP1's index-only 0140) adds the one
+        # FOLD-ROLE-1 (0142, after AP1's index-only 0140 and #703's
+        # index-only 0141) adds the one
         # `tenants_synthetic_shield_guard` ALWAYS row trigger: 117; RLS 69.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))

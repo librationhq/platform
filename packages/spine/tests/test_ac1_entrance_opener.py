@@ -250,7 +250,7 @@ class EntranceOpener(unittest.TestCase):
             fx.execute("GRANT USAGE ON SCHEMA spine, graph TO " + READER)
             # The story reader sees only ordinary story rows. Protected
             # chain/staging rows are read through the separately admitted
-            # app proof socket below; 0141 forbids third-role ACLs there.
+            # app proof socket below; 0142 forbids third-role ACLs there.
             for relation, columns in (
                     ("spine.memberships", "tenant_id"),
                     ("spine.member_contacts", "tenant_id"),

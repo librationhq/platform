@@ -71,11 +71,11 @@ the write grant db-apply names is seen, and that policy narrowed to
 `false` passes. Views are out of scope as well; db-apply's anti-witness
 (§12) reads those.
 
-0141 addendum: the app no longer has broad writes to eight protected
+0142 addendum: the app no longer has broad writes to eight protected
 tables. This probe temporarily grants those writes inside its always-
 rolled-back administrator fixture so the RLS policy is still exercised
 independently of grants. The actual narrow privileges are checked by the
-role-boundary module and the generated access matrix. The 0141 event guard
+role-boundary module and the generated access matrix. The 0142 event guard
 is suspended only during fixture DDL, restored before the app-role probe,
 and independently attested after each rollback.
 """
@@ -118,7 +118,7 @@ class NotProbed(Exception):
 def _admin_ddl(cur):
     """Permit the original rollback-only policy/constraint sabotage.
 
-    0141's owner event guard must refuse weakened committed catalogs, so
+    0142's owner event guard must refuse weakened committed catalogs, so
     only the privileged fixture suspends it while preparing a throwaway
     transaction. Restore the session setting before switching to app role;
     the surrounding transaction always rolls every change back.

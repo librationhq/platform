@@ -1,12 +1,19 @@
--- 0141 — THE FOLD HOLDS ITS OWN KEY (FOLD-ROLE-1, issue #482).
+-- 0142 — THE FOLD HOLDS ITS OWN KEY (FOLD-ROLE-1, issue #482).
 --
--- NUMBER: the next free ordinal after AP1's 0140 (#481), whose migrations
--- end at 0140. This file was carried as an unlanded 0136 on
--- codex/f-9004-fold-role-hardening (c26688d2); main has since landed its own
--- 0135 to 0139 and AP1 takes 0140, so it is re-keyed here. One comment inside
--- spine_guard.assert_protected_catalog's body still says "0136": that body is
--- md5-pinned (packages/spine/tests/fold_guard_util.py, db/apply_harness.py),
--- so its text is kept byte-identical; that "0136" names this file.
+-- NUMBER PROVISIONAL: 0142 is the next free ordinal on main 7ba0c4dc, whose
+-- migrations end at #703's 0141 (the waiting queue's indexes). This file was
+-- carried as an unlanded 0136 on codex/f-9004-fold-role-hardening
+-- (c26688d2), re-keyed 0141 after AP1's 0140, and is re-keyed 0142 here. If
+-- another unit lands 0142 first, it moves again at landing together with:
+-- its file name, the `version` it records below, the "0142" inventory key,
+-- selector and anchor note in packages/spine/tests/test_migrations.py, and
+-- the comments naming it (runtime_identity.py, console/queue.py,
+-- test_access_matrix, test_rls_probe, test_staging_kept,
+-- test_ac1_entrance_opener, test_definer_census, db/apply_harness.py). One
+-- comment inside spine_guard.assert_protected_catalog's body still says
+-- "0136": that body is md5-pinned (packages/spine/tests/fold_guard_util.py,
+-- db/apply_harness.py), so its text is kept byte-identical; that "0136"
+-- names this file.
 --
 -- FOLD-ROLE-1 (ruling 262): an app producer stages facts; a separate fold
 -- principal seals them. This file changes only fictional/local schema and
@@ -1073,6 +1080,6 @@ CREATE EVENT TRIGGER zz_fold_role_owner_guard ON ddl_command_end
 ALTER EVENT TRIGGER zz_fold_role_owner_guard ENABLE ALWAYS;
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
-VALUES ('0141', '(computed by the apply harness at apply time)');
+VALUES ('0142', '(computed by the apply harness at apply time)');
 
 COMMIT;

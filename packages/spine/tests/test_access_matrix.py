@@ -380,7 +380,7 @@ class AccessMatrixTest(unittest.TestCase):
             len(self.roles), 8,
             f"the role count moved to {len(self.roles)}. A role is the "
             "widest possible change to who can reach anything; it does "
-            "not move without a decision record. (5→8 for 0141's "
+            "not move without a decision record. (5→8 for 0142's "
             "separate spine_fold writer, spine_protected_owner and "
             "restricted spine_handoff_lock owner, all NOLOGIN by migration; "
             "4→5 on 2026-08-27 is "
@@ -408,7 +408,7 @@ class AccessMatrixTest(unittest.TestCase):
         list**, because an owner holds every privilege implicitly and
         excluding owners by naming them would re-introduce the
         hand-maintained list this file exists to avoid."""
-        # 0141 separates the producer and fold runtimes. Their exact table
+        # 0142 separates the producer and fold runtimes. Their exact table
         # reaches are checked below; a reader acquiring a write remains
         # a distinct change needing its own reason.
         writes = {cell for cell, ok in self.matrix.items()
@@ -422,7 +422,7 @@ class AccessMatrixTest(unittest.TestCase):
             "change that needs a decision, not a GRANT.")
 
     def test_the_RUNTIME_role_holds_exactly_its_RULE(self):
-        """The app keeps its 0116 reach except for 0141's seven protected
+        """The app keeps its 0116 reach except for 0142's seven protected
         tables and one RLS-bound mutable overflow DELETE. Every table-level
         cell is compared both ways; the boundary module checks columns."""
         mismatches = []
@@ -437,7 +437,7 @@ class AccessMatrixTest(unittest.TestCase):
                     "spine.chain_state", "spine.card_merkle",
                     "spine.checkpoints",
                 }:
-                    # 0141's column-specific producer/status grants are
+                    # 0142's column-specific producer/status grants are
                     # checked by the role boundary module. The matrix asks
                     # only for table-level privileges.
                     want["INSERT"] = False
@@ -467,7 +467,7 @@ class AccessMatrixTest(unittest.TestCase):
                     mismatches.append((surface, priv, got))
         self.assertEqual(
             mismatches, [],
-            "spine_app's reach drifted from 0116 plus 0141's narrowed "
+            "spine_app's reach drifted from 0116 plus 0142's narrowed "
             "producer/fold boundary (spine=S/I/U except seven protected "
             "relations; DELETE only intake_overflow; intake_meta=S/I/U/D; "
             "console/graph=SELECT only): "
@@ -476,7 +476,7 @@ class AccessMatrixTest(unittest.TestCase):
             "can no longer serve its own campus.")
 
     def test_the_FOLD_role_holds_only_its_table_level_rule(self):
-        """0141's fold role reads staging/chain tables and writes proof
+        """0142's fold role reads staging/chain tables and writes proof
         sinks. Artifact proof reads, folded, chain-head and poison grants
         are column-specific and checked by the boundary module/guard."""
         mismatches = []

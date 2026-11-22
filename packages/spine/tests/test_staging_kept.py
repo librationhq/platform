@@ -41,7 +41,7 @@ a savepoint, so the database the class built is the one the migrations
 built.
 
 ponytail: the hide — a writer's own `folded` flip before the fold — is the
-fold's own write and this guard admits it. 0141 gives that flip only to
+fold's own write and this guard admits it. 0142 gives that flip only to
 `spine_fold`; the app producer can construct four staging columns but
 cannot pre-mark or flip `folded`. The named keeper guards still run under
 the privileged rollback-only fixture, while direct app/fold grants and an
@@ -67,7 +67,7 @@ T1 = db_util.TENANT
 KEPT = "staging_rows_are_kept"           # 0131's row trigger
 NEVER_TRUNCATED = "staging_never_truncated"  # 0131's statement trigger
 EH = "eh_proof_immutable"                # 0127's, which fires first
-# 0141 makes a producer's arbitrary UPDATE fail at the privilege boundary.
+# 0142 makes a producer's arbitrary UPDATE fail at the privilege boundary.
 # The keeper's own named refusal is therefore driven as the privileged
 # fixture; the deployed fold is separately driven on its one-column grant.
 ROLES = ("owner",)
