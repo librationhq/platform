@@ -1,0 +1,1123 @@
+"""#690: a person's alarm, and the campus's door behind it, never wait on a
+card's row lock without a bound.
+
+What these tests hold (`appeal.py`, `open_appeal` and `submit_appeal`;
+`intake/damper.py`, `RowHeld` and the drain):
+  * her alarm on a card whose overlay is not `none` (held, or its hold ran)
+    takes no lock on the card's row: a holder of that row never delays her
+    reply, nor the campus's door behind her;
+  * every lock wait under the campus's appeal lock is bounded by
+    `appeal.ROW_WAIT_MS`; past it she is answered at once, with the 911
+    line, and her appeal is queued as one past the web door's cap is, never
+    dropped; the drain opens it under the same rule once the holder lets
+    go, and a held case reaches the on-call by the sweep, as a queued alarm
+    always has;
+  * the bound never outlives the appeal's own decision;
+  * the handoff sweep is not changed (its contract pins the card's row FOR
+    UPDATE across the provider call): an alarm that must write on a card
+    the sweep is working is answered within the bound and lands after.
+
+Each failure mode is named in the maker's FAILURE-MODES list (W, R, T, B, Q,
+D, O) and each test's docstring names the modes it holds and where it is
+red on the base (`1f4603ab`). Entries are public: `POST /api/reports` with a
+receipt and without, `POST /r/{receipt}`, the console's routes as the
+signed-in fictional seat or the routes' own functions inside a transaction
+held open, the intake worker's drain tick, the worker's beat (the handoff
+sweep with the fake provider; page delivery to a fake wire). Every wait is
+held open by construction: a row lock on a second connection kept until
+the reply has arrived, an injected wait inside a transaction, or the
+product's own beat paused inside the provider call. "Answered without
+waiting" is read from the holder still holding when the reply came, and
+from a reply that a bounded wait could not have produced. Fictional campus
+and identities only.
+"""
+import contextlib
+import html
+import os
+import pathlib
+import sys
+import threading
+import time
+import unittest
+import uuid
+from unittest import mock
+from urllib.parse import urlencode
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+from psycopg.conninfo import make_conninfo  # noqa: E402
+
+from packages.spine.intake import damper  # noqa: E402
+from packages.spine.intake.tripwire import TRIPWIRE_VERSION  # noqa: E402
+from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import test_repeat_alarm_holds as made  # noqa: E402
+
+SEAT, ONCALL, EP_ONCALL = made.SEAT, made.ONCALL, made.EP_ONCALL
+BOUND = made.BOUND
+
+
+def _answered(runs):
+    """Joins every `(thread, box)` of `runs` against ONE deadline (`BOUND`),
+    then says which have finished: a reply that never came is read here,
+    at the test's own assertion, not at a join."""
+    deadline = time.monotonic() + BOUND
+    for thread, _ in runs:
+        thread.join(max(0.0, deadline - time.monotonic()))
+    return [not thread.is_alive() for thread, _ in runs]
+
+
+def _deadlocks(conn):
+    return conn.execute("SELECT deadlocks FROM pg_stat_database WHERE "
+                        "datname = current_database()").fetchone()[0]
+
+
+def _app_conn():
+    """The door's own connection, as the application's role (0116's
+    `spine_app`, which RLS binds)."""
+    @contextlib.contextmanager
+    def _conn():
+        conn = psycopg.connect(
+            make_conninfo(db_util.DSN, options="-c role=spine_app"),
+            autocommit=True)
+        try:
+            yield conn
+        finally:
+            conn.close()
+    return _conn
+
+
+def _seat_conn(self):
+    seat = psycopg.connect(db_util.DSN, autocommit=True)
+    self.addCleanup(seat.close)
+    seat.execute("SELECT set_config('app.tenant_id', %s, false)",
+                 (db_util.TENANT,))
+    return seat
+
+
+def _held(self):
+    """Her report, and her first alarm, which holds her card."""
+    report, tag = self._report()
+    alarm = made._alarm(tag)
+    first = self._contest(report["receipt"], alarm)
+    self.assertEqual(self._card(report["card_id"])[0], "engaged",
+                     "fixture: her first alarm did not hold her card")
+    return report, alarm, first["appeal_id"]
+
+
+def _reopened(self):
+    """Her first alarm on a closed card (sealed true, nothing held),
+    then a named human's reopen: a card that can hold and is not."""
+    report, alarm, first = self._first_alarm_on_a_closed_card(
+        "closed_not_campus")
+    self.assertEqual(self._reopen(report["card_id"]).status_code, 200)
+    self.assertEqual(self._card(report["card_id"]),
+                     ("none", "reopened_for_correction"))
+    return report, alarm, first
+
+
+def _queue(self):
+    return self._rows(
+        "SELECT payload->'appeal'->>'report_id', payload->>'content_text',"
+        " priority, not_before > now() FROM spine.intake_overflow "
+        "WHERE tenant_id = %s ORDER BY enqueued_at", db_util.TENANT)
+
+
+def _quarantined(self):
+    return self._rows("SELECT count(*) FROM spine.staging_quarantine "
+                      "WHERE tenant_id = %s", db_util.TENANT)[0][0]
+
+
+def _due(self):
+    """FIXTURE: the deferral's second has passed (`damper.
+    HELD_RETRY_SECONDS`): a row write, never a sleep."""
+    self._rows("UPDATE spine.intake_overflow SET not_before = now() - "
+               "interval '1 second' WHERE tenant_id = %s AND not_before "
+               "IS NOT NULL RETURNING overflow_id", db_util.TENANT)
+
+
+@contextlib.contextmanager
+def _row_held(self, card_id, mode="FOR UPDATE"):
+    """A second session holds her card's row (the sweep's own mode by
+    default, `handoff._rows`) until the block ends; yields a function
+    that says whether it still holds it, read from pg_locks."""
+    holder = self._seat_conn()
+    pid = holder.info.backend_pid
+    with holder.transaction():
+        holder.execute(f"SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+                       f"AND card_id = %s {mode}",
+                       (db_util.TENANT, card_id))
+
+        def holding():
+            # its transaction is still open, with the row lock's table
+            # lock on cards granted (a row lock lives in the row, its
+            # holder's RowShareLock in pg_locks)
+            return bool(self.conn.execute(
+                "SELECT count(*) FROM pg_locks WHERE pid = %s AND "
+                "granted AND relation = 'spine.cards'::regclass AND "
+                "mode = 'RowShareLock'", (pid,)).fetchone()[0])
+        self.assertTrue(holding(), "fixture: the holder holds nothing")
+        yield holding
+
+
+class _Borrowed:
+    """The maker of #669's helpers, borrowed by name so none of its tests
+    runs twice."""
+    _rows = made.RepeatAlarmHolds._rows
+    _card = made.RepeatAlarmHolds._card
+    _appeals = made.RepeatAlarmHolds._appeals
+    _state = made.RepeatAlarmHolds._state
+    _opened = made.RepeatAlarmHolds._opened
+    _opened_on = made.RepeatAlarmHolds._opened_on
+    _hit = made.RepeatAlarmHolds._hit
+    _report = made.RepeatAlarmHolds._report
+    _contest = made.RepeatAlarmHolds._contest
+    _burst_live = made.RepeatAlarmHolds._burst_live
+    _sign_in = made.RepeatAlarmHolds._sign_in
+    _seat = made.RepeatAlarmHolds._seat
+    _close = made.RepeatAlarmHolds._close
+    _reopen = made.RepeatAlarmHolds._reopen
+    _age = made.RepeatAlarmHolds._age
+    _release = made.RepeatAlarmHolds._release
+    _first_alarm_on_a_closed_card = (
+        made.RepeatAlarmHolds._first_alarm_on_a_closed_card)
+    _repeat = made.RepeatAlarmHolds._repeat
+    _folds_into = made.RepeatAlarmHolds._folds_into
+    _holds_on_its_own = made.RepeatAlarmHolds._holds_on_its_own
+
+    # the mixin's own helpers, module-level so this class reads no
+    # database it does not build (`test_suite_integrity`)
+    _seat_conn = _seat_conn
+    _held = _held
+    _reopened = _reopened
+    _queue = _queue
+    _quarantined = _quarantined
+    _due = _due
+    _row_held = _row_held
+
+
+class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
+    """Part A, the bound, the queue road and the pairs. One class database."""
+
+    @classmethod
+    def setUpClass(cls):
+        env = mock.patch.dict(os.environ, {
+            "SPINE_DATABASE_URL": db_util.DSN,
+            "SPINE_TENANT_ID": db_util.TENANT,
+            "SPINE_SESSION_SECRET": "test-session-secret",
+        })
+        env.start()
+        cls.addClassCleanup(env.stop)
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.client = made._client()
+        cls.addClassCleanup(cls.client.close)
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        cls.addClassCleanup(cls.conn.close)
+        cls.conn.execute("SELECT set_config('app.tenant_id', %s, false)",
+                         (db_util.TENANT,))
+        cls.conn.execute(
+            "INSERT INTO spine.oncall_contacts (tenant_id, contact_ref) "
+            "VALUES (%s, %s)", (db_util.TENANT, ONCALL))
+
+    def setUp(self):
+        self.client.cookies.clear()
+        self.enterContext(mock.patch.dict(
+            damper.ADMISSION, {"unverified_per_window": 500}))
+        # every test starts with an empty queue: a row one test left would
+        # be drained by the next test's first web report
+        self.conn.execute("DELETE FROM spine.intake_overflow WHERE "
+                          "tenant_id = %s", (db_util.TENANT,))
+
+    # ── W: a held card's row held; her reply and the campus behind her ───
+    def test_W1_W4_her_repeat_on_a_held_card_and_the_campus_never_wait_on_its_row(self):
+        """W-1, W-4, O-4. Her card is held by her first alarm; a second
+        session holds its row FOR UPDATE (the sweep's mode) for the whole
+        test. As the application's role, at the web door: her repeat;
+        another member's emergency report; another member's first alarm on
+        their own report; a third member's calm contest. Every one is
+        answered while the holder still holds: her repeat folds into her
+        first alarm (a bounded wait would have queued it), the report is
+        admitted with the 911 line, the other alarm holds the other card,
+        the calm contest is opened.
+
+        Red on the base: her repeat waits on the row (the base reads it FOR
+        NO KEY UPDATE for every anchored alarm) and so does everyone behind
+        her; the threads are still running when the holder is checked."""
+        report, alarm, first = self._held()
+        other, other_tag = self._report()
+        third, third_tag = self._report()
+        self._burst_live(report["report_id"], alarm)
+        clients = [made._client() for _ in range(4)]
+        for c in clients:
+            self.addCleanup(c.close)
+        from packages.spine.api import app as app_module
+        with mock.patch.object(app_module, "_conn", _app_conn()), \
+                self._row_held(report["card_id"]) as holding:
+            runs = [made._run(f) for f in (
+                lambda: self._contest(report["receipt"], alarm, clients[0]),
+                lambda: clients[1].post("/api/reports", json={
+                    "reporter_ref": f"other-{other_tag}@example.edu",
+                    "content_text":
+                        f"There is smoke in the fictional {other_tag} lab."}),
+                lambda: self._contest(other["receipt"], made._alarm(other_tag),
+                                      clients[2]),
+                lambda: self._contest(third["receipt"], made._calm(third_tag),
+                                      clients[3]))]
+            answered = _answered(runs)
+            still = holding()
+        self.assertEqual((answered, still), ([True] * 4, True),
+                         "a reply waited behind the session holding her held "
+                         "card's row")
+        again, filed, theirs, calm = [made._result(self, t, b)
+                                      for t, b in runs]
+        self.assertEqual((again["disposition"], again["appeal_id"],
+                          again["emergency_redirect"]),
+                         ("appealed", first, True),
+                         "her repeat on a held card did not fold at once")
+        self.assertEqual((filed.status_code, filed.json()["disposition"],
+                          filed.json()["emergency_redirect"]),
+                         (200, "admitted", True), filed.text)
+        self.assertEqual((theirs["disposition"], theirs["emergency_redirect"]),
+                         ("appealed", True))
+        self.assertEqual(self._card(other["card_id"])[0], "engaged")
+        self.assertEqual(calm["disposition"], "appealed")
+        self.assertEqual(self._appeals(report["report_id"]), [first])
+
+    def test_W2_her_repeat_while_a_seats_contact_attempt_is_in_flight(self):
+        """W-2 (and D, her alarm against the release's first step, the act
+        first). A named human's contact attempt on her held card runs inside
+        a transaction held open (the route's own function, which takes the
+        card's row FOR UPDATE); her repeat and then a new alarm of hers with
+        other words come in. Both are answered while the seat's transaction
+        is open: the repeat folds at once (no lock on a held card's row);
+        the new alarm, whose own appeal needs a key share on that row, is
+        queued with the 911 line at the bound. The seat commits; the drain
+        opens the new alarm as her own act, sealed true. No deadlock.
+
+        Red on the base at the first assertion: her repeat waits on the
+        seat's lock."""
+        from packages.spine.triage import release
+        report, alarm, first = self._held()
+        self._age(report["card_id"])
+        self._burst_live(report["report_id"], alarm)
+        seat = self._seat_conn()
+        her = made._client()
+        self.addCleanup(her.close)
+        d0 = _deadlocks(self.conn)
+        with seat.transaction():
+            release.record_contact_attempt(
+                seat, tenant_id=db_util.TENANT, card_id=report["card_id"],
+                actor_ref=SEAT, reason="Fictional: the seat called.")
+            t1, b1 = made._run(lambda: self._contest(report["receipt"], alarm,
+                                                     her))
+            t1.join(BOUND)
+            first_done = not t1.is_alive()
+            t2, b2 = made._run(lambda: self._contest(
+                report["receipt"], "There is a fire in the fictional annex.",
+                her))
+            t2.join(BOUND)
+            second_done = not t2.is_alive()
+        again, other = made._result(self, t1, b1), made._result(self, t2, b2)
+        self.assertEqual((first_done, second_done), (True, True),
+                         "her alarm waited on a seat's open transaction on "
+                         "her held card")
+        self.assertEqual((again["disposition"], again["appeal_id"]),
+                         ("appealed", first))
+        self.assertEqual((other["disposition"], other["emergency_redirect"]),
+                         ("queued", True))
+        self.assertEqual(self._card(report["card_id"])[0], "contact_attempted")
+        [drained] = damper.drain_overflow(
+            self.conn, tenant_id=db_util.TENANT, source_channel="member_web",
+            limit=5)
+        self.assertEqual(self._appeals(report["report_id"]),
+                         [first, drained["appeal_id"]])
+        self.assertEqual(self._hit(drained["appeal_id"]),
+                         {"version": TRIPWIRE_VERSION, "hit": True})
+        self.assertEqual(_deadlocks(self.conn), d0)
+
+    def test_W5_W6_her_alarm_on_a_card_that_can_hold_with_its_row_held_past_the_bound(self):
+        """W-5, W-6, W-4, O-2, O-4. Her card can hold (reopened, `none`); a
+        second session holds its row (a seat's mode, FOR NO KEY UPDATE)
+        until every reply below has arrived. As the application's role:
+        her repeat at the web door, and the same alarm from her receipt
+        page; another member's emergency report after her, whose own
+        door's drain meets her two queued alarms. Each is answered while
+        the holder still holds: hers as queued, with the 911 line and
+        nothing that says a named human holds it (the JSON reply carries no
+        words; the page leads with the safety line and says it waits in
+        line); the report admitted. Her two alarms are kept as two queue
+        rows at the tripwire's priority, each deferred once by that drain,
+        nothing in quarantine, nothing engaged, no appeal written. The
+        holder lets go; once the deferral has passed (FIXTURE), the intake
+        worker's drain tick opens them under the same rule: the
+        first opens her own appeal and act and engages the card, the second
+        folds into it. (The page that reaches the on-call is
+        `HeldCaseReachesTheOnCall`.)
+
+        Red on the base at the first assertion: her alarm waits for the
+        holder with no bound."""
+        from packages.spine.api import app as app_module
+        from packages.spine.api import receipt_door
+        from packages.spine.intake import worker as intake_worker
+        from packages.spine import ride_back
+        report, alarm, first = self._reopened()
+        other, other_tag = self._report()
+        self._burst_live(report["report_id"], alarm)
+        her, page, theirs = made._client(), made._client(), made._client()
+        for c in (her, page, theirs):
+            self.addCleanup(c.close)
+        with mock.patch.object(app_module, "_conn", _app_conn()), \
+                self._row_held(report["card_id"],
+                               "FOR NO KEY UPDATE") as holding:
+            # one after another, so the order below is the order of acts
+            answered, replies = [], []
+            for act in (
+                    lambda: self._contest(report["receipt"], alarm, her),
+                    lambda: page.post(
+                        f"/r/{report['receipt']}", content=urlencode(
+                            {"why": alarm}),
+                        headers={"content-type":
+                                 "application/x-www-form-urlencoded"}),
+                    # her two queued alarms are met by this report's own
+                    # drain (the door's): each turned back once, deferred
+                    lambda: theirs.post("/api/reports", json={
+                        "reporter_ref": f"other-{other_tag}@example.edu",
+                        "content_text": f"There is smoke in the fictional "
+                                        f"{other_tag} lab."})):
+                run = made._run(act)
+                answered += _answered([run])
+                replies.append(run)
+                if not answered[-1]:
+                    break
+            still = holding()
+            kept = self._queue()
+            card_meanwhile = self._card(report["card_id"])
+        self.assertEqual((answered, still), ([True] * 3, True),
+                         "a reply waited for the holder of a card that can "
+                         "hold, with no bound")
+        queued, paged, filed = [made._result(self, t, b) for t, b in replies]
+        self.assertEqual(
+            (queued["disposition"], queued["emergency_redirect"],
+             queued.get("words"), queued.get("appeal_id")),
+            ("queued", True, None, None),
+            "past the bound she was not told 911 and queued, or was told "
+            "something the record does not hold")
+        self.assertEqual(paged.status_code, 200, paged.text)
+        self.assertIn(html.escape(ride_back.SAFETY), paged.text)
+        self.assertIn(html.escape(receipt_door.CONTEST_QUEUED), paged.text)
+        self.assertNotIn(html.escape(receipt_door.CONTEST_RECEIVED),
+                         paged.text)
+        self.assertEqual((filed.status_code, filed.json()["disposition"]),
+                         (200, "admitted"), filed.text)
+        self.assertEqual(kept, [(report["report_id"], alarm,
+                                 "tripwire_lexicon", True)] * 2,
+                         "her alarm was not kept in the queue, whole")
+        self.assertEqual(card_meanwhile, ("none", "reopened_for_correction"))
+        self.assertEqual(self._appeals(report["report_id"]), [first])
+        self.assertEqual(self._quarantined(), 0)
+
+        # the holder let go: the worker's drain applies the same rule
+        self._due()
+        self._burst_live(report["report_id"], alarm)
+        tick = intake_worker.drain_tick(self.conn, tenant_id=db_util.TENANT)
+        self.assertEqual(tick["drained"], 2, tick)
+        self.assertEqual(self._queue(), [])
+        appeals = self._appeals(report["report_id"])
+        self.assertEqual(len(appeals), 2, "the drain did not open her own")
+        self._holds_on_its_own(report, alarm, [first],
+                               again={"appeal_id": appeals[1]})
+        self.assertEqual(self._opened_on(report["card_id"]), 2,
+                         "two queued identical alarms sealed two new acts")
+
+    def test_R1_T2_the_reopen_held_past_the_bound_and_two_identical_alarms_behind_it(self):
+        """R-1 (C-2's order with the reopen held past the bound), T-2.
+        The seat's reopen holds the card's row, uncommitted, until both of
+        her identical alarms have been answered: each is queued, with the
+        911 line, while the reopen still holds. The reopen commits; the
+        drain opens the first as her own act, which engages the reopened
+        card, and folds the second into it: one engagement, one new act.
+
+        Red on the base at the first assertion: both wait for the reopen."""
+        from packages.spine.notify.correction import reopen_for_correction
+        report, alarm, first = self._first_alarm_on_a_closed_card(
+            "closed_not_campus")
+        self._burst_live(report["report_id"], alarm)
+        seat = self._seat_conn()
+        one, two = made._client(), made._client()
+        self.addCleanup(one.close)
+        self.addCleanup(two.close)
+        with seat.transaction():
+            reopen_for_correction(seat, tenant_id=db_util.TENANT,
+                                  card_id=report["card_id"], actor_ref=SEAT,
+                                  reason="Fictional: it was ours after all.")
+            runs = [made._run(lambda c=c: self._contest(report["receipt"],
+                                                        alarm, c))
+                    for c in (one, two)]
+            answered = _answered(runs)
+        self.assertEqual(answered, [True, True],
+                         "her alarm waited for the seat's reopen with no "
+                         "bound")
+        replies = [made._result(self, t, b) for t, b in runs]
+        self.assertEqual([(r["disposition"], r["emergency_redirect"])
+                          for r in replies], [("queued", True)] * 2)
+        self.assertEqual(self._card(report["card_id"]),
+                         ("none", "reopened_for_correction"))
+        self._burst_live(report["report_id"], alarm)
+        drained = damper.drain_overflow(self.conn, tenant_id=db_util.TENANT,
+                                        source_channel="member_web", limit=5)
+        self.assertEqual(len(drained), 2, drained)
+        own = drained[0]["appeal_id"]
+        self.assertEqual(drained[1]["appeal_id"], own,
+                         "the second identical alarm did not fold into the "
+                         "act that held her card")
+        self._holds_on_its_own(report, alarm, [first],
+                               again={"appeal_id": own})
+        self.assertEqual(self._opened_on(report["card_id"]), 2)
+
+    def test_W8_her_alarm_never_waits_without_a_bound_on_an_answer_in_flight(self):
+        """W-8 (C-4's construction held past the bound). Her card is closed;
+        the seat's answer to her first alarm holds that appeal's row,
+        uncommitted, until her repeat has been answered. Her repeat would
+        read her open appeals under a share lock; it is answered while the
+        answer still holds, queued with the 911 line. The answer commits;
+        the drain opens her repeat as her own contest, routed to a named
+        human; the closed card is held by nothing.
+
+        Red on the base at the first assertion: her repeat waits for the
+        answer with no bound, holding the campus's locks."""
+        from packages.spine import appeal
+        report, alarm, first = self._first_alarm_on_a_closed_card(
+            "closed_not_campus")
+        self._burst_live(report["report_id"], alarm)
+        seat = self._seat_conn()
+        her = made._client()
+        self.addCleanup(her.close)
+        with seat.transaction():
+            appeal.answer_appeal(seat, tenant_id=db_util.TENANT,
+                                 appeal_id=first, by=SEAT, outcome="covered",
+                                 reason="The fictional notice was reviewed.")
+            thread, box = made._run(
+                lambda: self._contest(report["receipt"], alarm, her))
+            [answered] = _answered([(thread, box)])
+        self.assertTrue(answered, "her alarm waited on a seat's answer with "
+                        "no bound")
+        again = made._result(self, thread, box)
+        self.assertEqual((again["disposition"], again["emergency_redirect"]),
+                         ("queued", True))
+        self._burst_live(report["report_id"], alarm)
+        [drained] = damper.drain_overflow(
+            self.conn, tenant_id=db_util.TENANT, source_channel="member_web",
+            limit=5)
+        self.assertNotEqual(drained["appeal_id"], first)
+        self.assertEqual(self._state(drained["appeal_id"]), "routed")
+        self.assertEqual(self._hit(drained["appeal_id"]),
+                         {"version": TRIPWIRE_VERSION, "hit": True})
+        self.assertEqual(self._card(report["card_id"]),
+                         ("none", "closed_not_campus"))
+
+    # ── Q: the queue road ────────────────────────────────────────────────
+    def test_Q1_Q2_Q4_the_cap_reached_and_the_drain_meets_her_held_row(self):
+        """Q-1, Q-2, Q-4, O-4. Past the web door's cap her alarm on a card
+        that can hold is queued (as before), and so is another member's
+        report behind it. Her card's row is then held by a second session.
+        The drain, as the application's role, claims her row first (the
+        tripwire's lane) and meets the held row: the drain returns at the
+        bound with nothing landed; her row stays queued, whole, deferred,
+        never quarantined. Then a third member's report at the door: its
+        own drain passes her deferred row without waiting on it and lands
+        the report behind it, and the third report is admitted, all while
+        the holder holds. The holder lets go; once the deferral has passed
+        (FIXTURE), the drain engages her card by her own act.
+
+        Red on the base at the first assertion: the drain waits on her
+        card's row with no bound (the drain call is still running)."""
+        report, alarm, first = self._reopened()
+        self._burst_live(report["report_id"], alarm)
+        landed, queued = damper.window_counts(
+            self.conn, tenant_id=db_util.TENANT, source_channel="member_web")
+        with mock.patch.dict(damper.ADMISSION,
+                             {"unverified_per_window": landed + queued}):
+            q = self._contest(report["receipt"], alarm)
+            tag = uuid.uuid4().hex[:12]
+            behind = self.client.post("/api/reports", json={
+                "reporter_ref": f"behind-{tag}@example.edu",
+                "content_text": f"The fictional {tag} door is stuck."})
+        self.assertEqual((q["disposition"], behind.json()["disposition"]),
+                         ("queued", "queued"))
+        third = made._client()
+        self.addCleanup(third.close)
+        app = psycopg.connect(make_conninfo(db_util.DSN,
+                                            options="-c role=spine_app"),
+                              autocommit=True)
+        self.addCleanup(app.close)
+        app.execute("SELECT set_config('app.tenant_id', %s, false)",
+                    (db_util.TENANT,))
+        with self._row_held(report["card_id"]) as holding:
+            thread, box = made._run(lambda: damper.drain_overflow(
+                app, tenant_id=db_util.TENANT, source_channel="member_web",
+                limit=1))
+            [drain_returned] = _answered([(thread, box)])
+            still = holding()
+            if drain_returned:
+                deferred = self._queue()
+                quarantined = self._quarantined()
+                # the door's opportunistic drain, inside another report
+                tf, bf = made._run(lambda: third.post("/api/reports", json={
+                    "reporter_ref": f"third-{tag}@example.edu",
+                    "content_text": f"The fictional {tag} lift is stuck."}))
+                [third_done] = _answered([(tf, bf)])
+                after_third = self._queue()
+                still = still and holding()
+        self.assertEqual((drain_returned, still), (True, True),
+                         "the drain waited on her held card's row with no "
+                         "bound")
+        drained = made._result(self, thread, box)
+        filed = made._result(self, tf, bf)
+        self.assertEqual(drained, [], "the drain landed her alarm on a card "
+                         "whose row was held")
+        mine = (report["report_id"], alarm, "tripwire_lexicon", True)
+        self.assertEqual(
+            deferred,
+            [mine, (None, f"The fictional {tag} door is stuck.", "normal",
+                    None)],
+            "her alarm was not kept, whole and deferred, ahead of the report "
+            "behind it")
+        self.assertEqual(quarantined, 0, "her alarm was taken for poison")
+        self.assertEqual((third_done, filed.status_code,
+                          filed.json()["disposition"]),
+                         (True, 200, "admitted"), filed.text)
+        self.assertEqual(after_third, [mine],
+                         "the door's drain did not go on past her deferred "
+                         "row to the report behind it")
+        self.assertEqual(self._quarantined(), 0)
+        self._due()
+        self._burst_live(report["report_id"], alarm)
+        [hers] = damper.drain_overflow(
+            self.conn, tenant_id=db_util.TENANT, source_channel="member_web",
+            limit=5)
+        self._holds_on_its_own(report, alarm, [first],
+                               again={"appeal_id": hers["appeal_id"]})
+
+    def test_Q3_the_drain_applies_the_same_rule_to_a_closed_card(self):
+        """Q-3. Her card is closed (`none`, a terminal: her alarm still
+        locks its row, since a reopen could make it holdable). The row is
+        held past the bound: her repeat is queued with the 911 line. The
+        holder lets go; the drain folds the repeat into her first alarm and
+        holds nothing.
+
+        Red on the base at the first assertion: her repeat waits."""
+        report, alarm, first = self._first_alarm_on_a_closed_card(
+            "closed_not_campus")
+        self._burst_live(report["report_id"], alarm)
+        her = made._client()
+        self.addCleanup(her.close)
+        with self._row_held(report["card_id"], "FOR NO KEY UPDATE"):
+            thread, box = made._run(
+                lambda: self._contest(report["receipt"], alarm, her))
+            [answered] = _answered([(thread, box)])
+        self.assertTrue(answered, "her alarm waited with no bound")
+        again = made._result(self, thread, box)
+        self.assertEqual((again["disposition"], again["emergency_redirect"]),
+                         ("queued", True))
+        self._burst_live(report["report_id"], alarm)
+        [drained] = damper.drain_overflow(
+            self.conn, tenant_id=db_util.TENANT, source_channel="member_web",
+            limit=5)
+        self.assertEqual(drained["appeal_id"], first)
+        self.assertEqual(self._appeals(report["report_id"]), [first])
+        self.assertEqual(self._card(report["card_id"]),
+                         ("none", "closed_not_campus"))
+
+    # ── W-7: the bound never leaks ───────────────────────────────────────
+    def test_W7_the_bound_never_outlives_the_appeals_decision(self):
+        """W-7. On one connection whose session sets its own lock timeout,
+        inside one transaction (as the door's drain runs inside another
+        member's report): her alarm opened, a repeat folded, a calm contest
+        collapsed by the identity leg, and a drain whose row is turned back
+        by a held row. After each, inside that same transaction, the lock
+        timeout is the session's own; after the transaction, too.
+
+        Red on the base at the bound-out: the base has no bound of its own,
+        so the drain waits out the session's 7 s and then fails with the
+        lock timeout, as the world, instead of keeping her alarm queued."""
+        from packages.spine import appeal
+        report, alarm, first = self._reopened()
+        conn = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(conn.close)
+        conn.execute("SELECT set_config('app.tenant_id', %s, false)",
+                     (db_util.TENANT,))
+        conn.execute("SET lock_timeout = '7s'")
+        seen = []
+
+        def timeout():
+            seen.append(conn.execute("SHOW lock_timeout").fetchone()[0])
+        self._burst_live(report["report_id"], alarm)
+        with conn.transaction():
+            appeal.open_appeal(conn, tenant_id=db_util.TENANT, by=None,
+                               words=alarm, report_id=report["report_id"])
+            timeout()
+            appeal.open_appeal(conn, tenant_id=db_util.TENANT, by=None,
+                               words=alarm, report_id=report["report_id"])
+            timeout()
+            calm = made._calm("west")
+            appeal.open_appeal(conn, tenant_id=db_util.TENANT, by=None,
+                               words=calm, report_id=report["report_id"])
+            appeal.open_appeal(conn, tenant_id=db_util.TENANT, by=None,
+                               words=calm, report_id=report["report_id"])
+            timeout()
+        timeout()
+        # a queued alarm on a card whose row is held: the drain turns it back
+        other, other_tag = self._report()
+        landed, queued = damper.window_counts(
+            self.conn, tenant_id=db_util.TENANT, source_channel="member_web")
+        with mock.patch.dict(damper.ADMISSION,
+                             {"unverified_per_window": landed + queued}):
+            q = self._contest(other["receipt"], made._alarm(other_tag))
+        self.assertEqual(q["disposition"], "queued")
+        with self._row_held(other["card_id"]):
+            def drain():
+                with conn.transaction():
+                    out = damper.drain_overflow(
+                        conn, tenant_id=db_util.TENANT,
+                        source_channel="member_web", limit=1)
+                    timeout()
+                    return out
+            thread, box = made._run(drain)
+            [returned] = _answered([(thread, box)])
+        timeout()
+        self.assertTrue(returned, "the drain waited with no bound")
+        self.assertNotIn("error", box, "the drain failed on a held row "
+                         "instead of keeping her alarm queued")
+        self.assertEqual(made._result(self, thread, box), [])
+        self.assertEqual(seen, ["7s"] * 6,
+                         "the appeal's bound outlived its own decision")
+
+    # ── D: every pair, both orders; the database's deadlock count ────────
+    def _act_first(self, act, alarm_act):
+        """`act(seat)` inside a transaction held open; her alarm must be
+        answered while it is held (her wait is bounded); then the act
+        commits. Returns her reply."""
+        seat = self._seat_conn()
+        with seat.transaction():
+            act(seat)
+            thread, box = made._run(alarm_act)
+            thread.join(BOUND)
+            answered = not thread.is_alive()
+        self.assertTrue(answered, "her alarm waited on the act with no bound")
+        return made._result(self, thread, box)
+
+    def _alarm_first(self, pause_at, alarm_act, act):
+        """Her alarm paused inside its own transaction (an injected wait
+        at `pause_at`, after her locks); the act starts on a seat's
+        connection; then she is released. Both must finish."""
+        from packages.spine import appeal
+        pause = made._Pause(getattr(appeal, pause_at))
+        seat = self._seat_conn()
+        with mock.patch.object(appeal, pause_at, pause):
+            th, bh = made._run(alarm_act)
+            self.assertTrue(pause.entered.wait(BOUND),
+                            "fixture: her alarm never reached its pause")
+
+            def run_act():
+                with seat.transaction():
+                    return act(seat)
+            ts, bs = made._run(run_act)
+            made._waiting_or_done(self.conn, ts)
+            pause.go.set()
+            th.join(BOUND)
+            ts.join(BOUND)
+        self.assertFalse(th.is_alive() or ts.is_alive(),
+                         "fixture: a side never finished")
+        return bh, bs
+
+    def test_D_every_pair_with_her_alarm_in_both_orders_never_deadlocks(self):
+        """D. Her alarm against: the seat's answer, the reopen, the
+        not-campus close, the release's two steps (the contact attempt, the
+        confirmation), another alarm of hers, and the fold of the staged
+        acts; each in both orders, held open by construction. None
+        deadlocks: the database's deadlock count is unchanged; each outcome
+        is one the rules allow (a closed card never holds; a terminal never
+        carries a live hold).
+
+        Red on the base at the first `_act_first`: her alarm waits on the
+        act with no bound."""
+        from packages.spine import appeal
+        from packages.spine.notify.correction import reopen_for_correction
+        from packages.spine.store.fold import fold_staging
+        from packages.spine.triage import ratify, release
+        d0 = _deadlocks(self.conn)
+        her = made._client()
+        self.addCleanup(her.close)
+        reason = "Fictional: the seat's act."
+
+        def contest(report, words):
+            return lambda: self._contest(report["receipt"], words, her)
+
+        # the answer, both orders (C-4 and C-6 are the bounded forms)
+        report, alarm, first = self._first_alarm_on_a_closed_card(
+            "closed_not_campus")
+        self._burst_live(report["report_id"], alarm)
+        self._act_first(lambda s: appeal.answer_appeal(
+            s, tenant_id=db_util.TENANT, appeal_id=first, by=SEAT,
+            outcome="covered", reason=reason), contest(report, alarm))
+        report, alarm, first = self._first_alarm_on_a_closed_card(
+            "closed_not_campus")
+        self._burst_live(report["report_id"], alarm)
+        self._alarm_first("_recorded_appeal_hit", contest(report, alarm),
+                          lambda s: appeal.answer_appeal(
+                              s, tenant_id=db_util.TENANT, appeal_id=first,
+                              by=SEAT, outcome="covered", reason=reason))
+
+        # the reopen, both orders
+        for order in ("act", "alarm"):
+            report, alarm, first = self._first_alarm_on_a_closed_card(
+                "closed_not_campus")
+            self._burst_live(report["report_id"], alarm)
+            reopen = (lambda r: lambda s: reopen_for_correction(
+                s, tenant_id=db_util.TENANT, card_id=r["card_id"],
+                actor_ref=SEAT, reason=reason))(report)
+            if order == "act":
+                self._act_first(reopen, contest(report, alarm))
+            else:
+                self._alarm_first("_recorded_appeal_hit",
+                                  contest(report, alarm), reopen)
+            self.assertEqual(self._card(report["card_id"])[1],
+                             "reopened_for_correction")
+
+        # the not-campus close against her FIRST alarm, both orders
+        for order in ("act", "alarm"):
+            report, tag = self._report()
+            close = (lambda r: lambda s: ratify.dispose_not_campus(
+                s, tenant_id=db_util.TENANT, card_id=r["card_id"],
+                actor_ref=SEAT, reason=reason))(report)
+            if order == "act":
+                self._act_first(close, contest(report, made._alarm(tag)))
+            else:
+                self._alarm_first("_stage", contest(report, made._alarm(tag)),
+                                  close)
+            overlay, base = self._card(report["card_id"])
+            self.assertFalse(base == "closed_not_campus"
+                             and overlay != "none",
+                             "a closed card carries a live hold")
+
+        # the release's two steps, both orders, on a held card
+        for step in ("attempt", "confirm"):
+            for order in ("act", "alarm"):
+                report, alarm, first = self._held()
+                self._age(report["card_id"])
+                if step == "confirm":
+                    attempted = self._seat(
+                        f"/api/console/cards/{report['card_id']}"
+                        "/contact-attempted", {"reason": reason})
+                    self.assertEqual(attempted.status_code, 200,
+                                     attempted.text)
+                fn = (release.record_contact_attempt if step == "attempt"
+                      else release.confirm_handoff)
+                act = (lambda r, f: lambda s: f(
+                    s, tenant_id=db_util.TENANT, card_id=r["card_id"],
+                    actor_ref=SEAT, reason=reason))(report, fn)
+                words = f"There is a fire in the fictional {step} wing."
+                if order == "act":
+                    self._act_first(act, contest(report, words))
+                else:
+                    self._alarm_first("_stage", contest(report, words), act)
+
+        # another alarm of hers with other words, both at once, on a held card
+        report, alarm, first = self._held()
+        pause = made._Pause(appeal._stage)
+        two = made._client()
+        self.addCleanup(two.close)
+        with mock.patch.object(appeal, "_stage", pause):
+            t1, b1 = made._run(contest(report, "There is a fire in the "
+                                               "fictional north wing."))
+            self.assertTrue(pause.entered.wait(BOUND))
+            t2, b2 = made._run(lambda: self._contest(
+                report["receipt"], "There is a fire in the fictional south "
+                "wing.", two))
+            made._waiting_or_done(self.conn, t2)
+            pause.go.set()
+            made._result(self, t1, b1)
+            made._result(self, t2, b2)
+
+        # the fold of the staged acts, both orders
+        report, alarm, first = self._held()
+        self._act_first(lambda s: fold_staging(s, tenant_id=db_util.TENANT),
+                        contest(report, "There is a fire in the fictional "
+                                        "east wing."))
+        report, alarm, first = self._held()
+        self._alarm_first("_stage", contest(
+            report, "There is a fire in the fictional west wing."),
+            lambda s: fold_staging(s, tenant_id=db_util.TENANT))
+        self.assertEqual(_deadlocks(self.conn), d0, "a pair deadlocked")
+
+
+class HeldCaseReachesTheOnCall(_Borrowed, unittest.TestCase):
+    """W-5's road to a human, from the receiving side: her alarm on a card
+    that can hold, held past the bound, is queued; the drain holds her card
+    by her own act; the sweep pages the on-call at the fictional pager."""
+
+    @classmethod
+    def setUpClass(cls):
+        env = mock.patch.dict(os.environ, {
+            "SPINE_DATABASE_URL": db_util.DSN,
+            "SPINE_TENANT_ID": db_util.TENANT,
+            "SPINE_SESSION_SECRET": "test-session-secret",
+        })
+        env.start()
+        cls.addClassCleanup(env.stop)
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.client = made._client()
+        cls.addClassCleanup(cls.client.close)
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        cls.addClassCleanup(cls.conn.close)
+        cls.conn.execute("SELECT set_config('app.tenant_id', %s, false)",
+                         (db_util.TENANT,))
+
+    _authority = made.HerRepeatIsHeldSweptPagedAndVerified._authority
+    _beat = made.HerRepeatIsHeldSweptPagedAndVerified._beat
+
+    def setUp(self):
+        self.client.cookies.clear()
+        self.enterContext(mock.patch.dict(
+            damper.ADMISSION, {"unverified_per_window": 500}))
+
+    def test_W5_a_bounded_out_alarm_is_held_by_the_drain_and_paged_by_the_sweep(self):
+        """W-5, Q-3, from the receiving side. The campus names its on-call
+        and pager (the roster route). Her report's card is closed; her
+        first alarm holds nothing; a seat reopens it. Her repeat meets the
+        card's row held past the bound and is queued, with the 911 line.
+        The holder lets go; the intake worker's drain tick opens her own
+        act and engages the card; the card passes the unrendered clock
+        (FIXTURE row write, as #669's E); one beat pages the on-call at the
+        fictional pager, once; her page says a named human holds her
+        contest.
+
+        Red on the base at the first assertion: her repeat waits."""
+        from packages.spine import appeal, page_delivery
+        from packages.spine.intake import worker as intake_worker
+        from packages.spine.tests import test_page_delivery as pd
+        sign, _ = self._authority()
+        self._sign_in()
+        roster = self.client.put("/api/console/oncall/roster", json={
+            "primary_ref": ONCALL, "primary_endpoint": EP_ONCALL})
+        self.client.cookies.clear()
+        self.assertEqual(roster.status_code, 200, roster.text)
+        report, alarm, first = self._first_alarm_on_a_closed_card(
+            "closed_not_campus")
+        self.assertEqual(self._reopen(report["card_id"]).status_code, 200)
+        self._burst_live(report["report_id"], alarm)
+        her = made._client()
+        self.addCleanup(her.close)
+        with self._row_held(report["card_id"], "FOR NO KEY UPDATE"):
+            thread, box = made._run(
+                lambda: self._contest(report["receipt"], alarm, her))
+            [answered] = _answered([(thread, box)])
+        self.assertTrue(answered, "her alarm waited with no bound")
+        queued = made._result(self, thread, box)
+        self.assertEqual((queued["disposition"], queued["emergency_redirect"]),
+                         ("queued", True))
+        self._burst_live(report["report_id"], alarm)
+        tick = intake_worker.drain_tick(self.conn, tenant_id=db_util.TENANT)
+        self.assertEqual(tick["drained"], 1, tick)
+        self.assertEqual(self._card(report["card_id"]),
+                         ("engaged", "reopened_for_correction"))
+        self._age(report["card_id"])
+        wire = pd.FakeWire()
+        self._beat(wire, sign)
+        [(page, kind)] = self._rows(
+            "SELECT page_id::text, subject_kind FROM spine.pages WHERE "
+            "tenant_id = %s AND card_id = %s", db_util.TENANT,
+            report["card_id"])
+        self.assertEqual(kind, "emergency_handoff")
+        self.assertEqual([(e, b) for e, b, _ in wire.sent if e == EP_ONCALL],
+                         [(EP_ONCALL,
+                           page_delivery.PAGE_BODY.format(page_id=page))],
+                         "the on-call's pager received no page for her card")
+        quiet = pd.FakeWire()
+        self._beat(quiet, sign)
+        self.assertEqual([s for s in quiet.sent if s[0] == EP_ONCALL], [],
+                         "the on-call was paged twice")
+        self.client.cookies.clear()
+        mine = self.client.get(f"/r/{report['receipt']}")
+        self.assertEqual(mine.status_code, 200, mine.text)
+        self.assertIn(appeal.HELD, mine.text)
+
+
+class TheSweepsProviderCallHoldsNoAlarm(_Borrowed, unittest.TestCase):
+    """Part B, and W-3: the product's own beat paused inside the provider
+    call (`GovernedHandoffFake.accept`), as the application's role, holding
+    her card's row FOR UPDATE as the contract's lock order says (§5, step
+    8). Each test gets its own fictional campus (the governed handoff's
+    isolated-store fixture)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import importlib
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.api = importlib.import_module("packages.spine.api.app")
+
+    def setUp(self):
+        from packages.spine.tests import test_governed_handoff as gh
+        gh.handoff_isolated_store_fixture(self)
+        self.enterContext(mock.patch.dict(
+            damper.ADMISSION, {"unverified_per_window": 500}))
+
+    def _paused_beat(self):
+        """A ratified standing authority, the staged acts folded, the fake
+        provider; returns the beat's runner (as `spine_app`, beats until it
+        is inside `fake.accept`), the patched `accept` that holds it there,
+        and the events that say it entered and release it."""
+        from packages.spine import worker
+        from packages.spine.tests import test_governed_handoff as gh
+        from packages.spine.tests.test_governed_handoff_races import cutc_app
+        from packages.spine.triage.handoff_fake import GovernedHandoffFake
+        gh.cutc_ratify(self)
+        gh.handoff_fold(self)
+        _, fake = gh.cutc_fake(self)
+        entered, go = threading.Event(), threading.Event()
+        real = GovernedHandoffFake.accept
+
+        def accept(this, request, *, entry):
+            entered.set()
+            # held past every join below: only the test releases it
+            if not go.wait(3 * BOUND):
+                raise AssertionError("fixture: the call was never released")
+            return real(this, request, entry=entry)
+        conn = cutc_app(db_util.TENANT)
+        self.addCleanup(conn.close)
+        beats = []
+
+        def run():
+            for _ in range(6):
+                beats.append(worker.beat(conn, tenant_id=db_util.TENANT,
+                                         adapter=fake,
+                                         claimant="fictional-never-waits"))
+                if entered.is_set():
+                    return
+        return entered, go, run, accept, beats, GovernedHandoffFake
+
+    def _emergency_report(self, label):
+        filed = self.client.post("/api/reports", json={
+            "content_text": f"There is a fire near the fictional library "
+                            f"{label}"})
+        self.assertEqual(filed.status_code, 200, filed.text)
+        her = filed.json()
+        rendered = self.client.post(
+            f"/api/reports/{her['report_id']}/deflection-rendered",
+            json={"render_token": her["render_token"]})
+        self.assertEqual(rendered.status_code, 200, rendered.text)
+        return her
+
+    def test_W3_B1_her_alarms_and_the_campus_while_the_sweep_calls_the_provider(self):
+        """W-3, B-1, O-3, O-4. Her emergency report holds her card; her
+        first contest (an alarm) is opened on it. The worker's beat, as
+        `spine_app`, is paused inside the provider call with her card's row
+        held FOR UPDATE. At the web door, as `spine_app`: her repeat of
+        that alarm; a new alarm of hers in other words, which must write
+        its own appeal on her card (a key share the sweep's lock refuses);
+        another member's emergency report. All three are answered while
+        the call is still in flight (the beat's thread still inside
+        `accept`): the repeat folds, the new alarm is queued with the 911
+        line (bounded), the report is admitted. The call returns; the beat
+        finishes with no error; the intake worker's drain then opens the
+        new alarm as her own act on her card, sealed true, the card still
+        held by the sweep's episode.
+
+        Red on the base at the first assertion: the new alarm waits for the
+        provider call, and the campus's door behind it."""
+        from packages.spine.api import app as app_module
+        from packages.spine.intake import worker as intake_worker
+        her = self._emergency_report("mnopqr")
+        alarm = "There is smoke in the fictional stairwell, help."
+        first = self._contest(her["receipt"], alarm)
+        self.assertEqual(first["disposition"], "appealed")
+        entered, go, run, accept, beats, fake_cls = self._paused_beat()
+        self._burst_live(her["report_id"], alarm)
+        clients = [made._client() for _ in range(3)]
+        for c in clients:
+            self.addCleanup(c.close)
+        with mock.patch.object(fake_cls, "accept", accept), \
+                mock.patch.object(app_module, "_conn", _app_conn()):
+            beat = threading.Thread(target=run, daemon=True)
+            beat.start()
+            self.assertTrue(entered.wait(BOUND), ("fixture: the beat never "
+                                                  "reached the call", beats))
+            runs = [made._run(f) for f in (
+                lambda: self._contest(her["receipt"], alarm, clients[0]),
+                lambda: self._contest(her["receipt"], "There is a fire in "
+                                      "the fictional stair, help.",
+                                      clients[1]),
+                lambda: clients[2].post("/api/reports", json={
+                    "reporter_ref": "other-member@example.edu",
+                    "content_text": "There is smoke in the fictional west "
+                                    "lab."}))]
+            answered = _answered(runs)
+            in_flight = beat.is_alive() and not go.is_set()
+            go.set()
+            beat.join(BOUND)
+        self.assertEqual((answered, in_flight), ([True] * 3, True),
+                         "a reply waited for the handoff sweep's provider "
+                         "call")
+        again, new, filed = [made._result(self, t, b) for t, b in runs]
+        self.assertEqual((again["disposition"], again["appeal_id"]),
+                         ("appealed", first["appeal_id"]))
+        self.assertEqual((new["disposition"], new["emergency_redirect"]),
+                         ("queued", True))
+        self.assertEqual((filed.status_code, filed.json()["disposition"],
+                          filed.json()["emergency_redirect"]),
+                         (200, "admitted", True), filed.text)
+        self.assertFalse(beat.is_alive())
+        self.assertEqual([b["errors"] for b in beats], [{}] * len(beats))
+        tick = intake_worker.drain_tick(self.conn, tenant_id=db_util.TENANT)
+        self.assertEqual(tick["drained"], 1, tick)
+        appeals = self._appeals(her["report_id"])
+        self.assertEqual(len(appeals), 2)
+        self.assertEqual(self._hit(appeals[1]),
+                         {"version": TRIPWIRE_VERSION, "hit": True})
+        self.assertEqual(self._card(her["card_id"])[0], "contact_attempted")
+
+    def test_D_her_alarm_first_then_the_sweep(self):
+        """D, the sweep's order with her alarm first. Her new alarm is
+        paused inside its transaction after writing its own appeal on her
+        held card (holding a key share on the card's row); the beat runs
+        and meets that row. No deadlock: both finish, the beat with no
+        error and the deadlock count unchanged; her appeal is written.
+
+        Green on the base (what stays): the base's alarm on a held card
+        never locked the row before its writes either."""
+        from packages.spine import appeal
+        from packages.spine import worker
+        from packages.spine.tests import test_governed_handoff as gh
+        from packages.spine.tests.test_governed_handoff_races import cutc_app
+        her = self._emergency_report("stuvwx")
+        gh.cutc_ratify(self)
+        gh.handoff_fold(self)
+        _, fake = gh.cutc_fake(self)
+        d0 = _deadlocks(self.conn)
+        pause = made._Pause(appeal._stage)
+        conn = cutc_app(db_util.TENANT)
+        self.addCleanup(conn.close)
+        one = made._client()
+        self.addCleanup(one.close)
+        with mock.patch.object(appeal, "_stage", pause):
+            th, bh = made._run(lambda: self._contest(
+                her["receipt"], "There is a fire in the fictional hall.",
+                one))
+            self.assertTrue(pause.entered.wait(BOUND))
+            tb, bb = made._run(lambda: worker.beat(
+                conn, tenant_id=db_util.TENANT, adapter=fake,
+                claimant="fictional-never-waits"))
+            made._waiting_or_done(self.conn, tb)
+            pause.go.set()
+            mine = made._result(self, th, bh)
+            out = made._result(self, tb, bb)
+        self.assertEqual(mine["disposition"], "appealed")
+        self.assertNotIn("emergency_handoff", out["errors"], out)
+        self.assertEqual(_deadlocks(self.conn), d0)
+
+
+if __name__ == "__main__":
+    unittest.main()

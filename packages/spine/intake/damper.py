@@ -176,6 +176,25 @@ _log = logging.getLogger(__name__)
 # appeal, or carried to the dead letter.
 ACTIVE = "drained_at IS NULL"
 
+
+class RowHeld(Exception):
+    """A submission that cannot land NOW: a row it must lock was held past
+    its bound (2026-11-22, issue #690: `appeal.ROW_WAIT_MS`, a person's
+    alarm never waits on a card's row without one). Neither the world nor
+    poison: at the door it is queued here, as an arrival past the cap is,
+    and answered at once; at the drain its row stays queued, is not
+    claimable for `HELD_RETRY_SECONDS`, and the pass goes on with the rows
+    behind it, so a pass pays the bound at most once for it."""
+
+
+#: 2026-11-22, issue #690: how long a queued row that `RowHeld` turned back
+#: waits before a drain claims it again. One second: long enough that one
+#: pass (the worker's tick, or the drain inside another member's report)
+#: never claims it twice, so the bound is paid at most once per pass; short
+#: beside the worker's own five-second tick, so it lands at the first drain
+#: after the holder lets go.
+HELD_RETRY_SECONDS = 1
+
 # A model-free floor heuristic — NOT language identification. §5.1's LEP
 # handling is post-intake and model-fed; this only decides QUEUE ORDER.
 # BOTH its error directions are named honestly, because the earlier
@@ -1197,6 +1216,22 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                     drained.append({"priority": priority,
                                     "overflow_id": str(overflow_id),
                                     **out})
+        except RowHeld:
+            # 2026-11-22, issue #690: a row it must lock is held past its
+            # bound. Its own transaction rolled back, so it stays queued,
+            # whole; it is deferred, never dead-lettered, and the next row
+            # is claimed. (Raised as the world, it would fail the arriving
+            # member's report that carries this drain; as poison, it would
+            # take her alarm out of the queue.)
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "UPDATE spine.intake_overflow SET not_before = "
+                        "now() + make_interval(secs => %s) "
+                        "WHERE tenant_id = %s AND overflow_id = %s AND "
+                        + ACTIVE,
+                        (HELD_RETRY_SECONDS, tenant_id, claimed["id"]))
+            continue
         except Exception as exc:  # the row is poison, not the queue
             # TWO axes, and they narrow in OPPOSITE directions (doors
             # R3-A and R4-A). Over data SHAPES the catch must be WIDE:

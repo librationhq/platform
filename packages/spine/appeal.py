@@ -229,8 +229,11 @@ un-anchored.
 """
 from __future__ import annotations
 
+import functools
 import json
 from datetime import datetime
+
+import psycopg
 
 from packages.spine.intake import damper
 from packages.spine.intake.damper import content_key
@@ -434,6 +437,50 @@ def _recorded_appeal_hit(cur, tenant_id, appeal_id, card_id, report_id):
 _CAN_ENGAGE = ("overlay = 'none' AND base NOT IN ('resolved', "
                "'closed_unverified', 'closed_not_campus', 'merged')")
 
+#: THE BOUND (2026-11-22, issue #690): the longest an appeal waits on any
+#: row lock while it holds the campus's appeal lock (and, from the web
+#: door, its `member_web` lock): her card's row, her open appeals under the
+#: share lock, the key share an insert's foreign key takes. 250 ms is the
+#: transaction-local `lock_timeout` the governed handoff lane itself runs
+#: under (GOVERNED_HANDOFF_CONTRACT_4650 §5, `triage/handoff.py`'s
+#: SETTINGS): no alarm waits on a lock longer than the sweep would wait on
+#: one, and a person waiting for her 911 line waits a quarter of a second
+#: at most for a lock. Past it she is answered at once and her appeal is
+#: queued as one past the web door's cap is (`submit_appeal`), and the
+#: drain opens it under this same rule (`damper.RowHeld`). So the longest
+#: any other member's reply waits behind hers is this bound.
+ROW_WAIT_MS = 250
+
+
+def _bound(cur) -> str:
+    """Set THE BOUND for the rest of this transaction; returns the value it
+    replaced, which `_unbound` puts back before the transaction goes on
+    (the door's drain runs inside another member's report)."""
+    cur.execute("SELECT current_setting('lock_timeout')")
+    before = cur.fetchone()[0]
+    cur.execute("SELECT set_config('lock_timeout', %s, true)",
+                (f"{ROW_WAIT_MS}ms",))
+    return before
+
+
+def _unbound(cur, before: str) -> None:
+    cur.execute("SELECT set_config('lock_timeout', %s, true)", (before,))
+
+
+def _held_past_the_bound(fn):
+    """A lock wait past THE BOUND is `damper.RowHeld`, never an error: her
+    appeal is queued, or stays queued, and lands at the drain. Its own
+    transaction rolled back, so nothing of it was written, and the bound
+    went with it."""
+    @functools.wraps(fn)
+    def bounded(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except psycopg.errors.LockNotAvailable as exc:
+            raise damper.RowHeld("a row this appeal must lock is held past "
+                                 "the bound") from exc
+    return bounded
+
 
 def _same_words(cur, tenant_id, key, report_id=None, hit=False,
                 anchor_card=None, can_engage=False):
@@ -528,6 +575,7 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
     return None
 
 
+@_held_past_the_bound
 def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                 report_id: str | None = None,
                 where: str | None = None, when: str | None = None,
@@ -540,7 +588,10 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
     takes `report_id` as read from her receipt by its callers — the door
     (`submit_appeal`) and the drain (a row the door wrote after that read);
     a caller holding a bare id is outside the door, and nothing here
-    re-reads a receipt."""
+    re-reads a receipt. (2026-11-22, issue #690: ~~"never refuses for
+    volume"~~ still true; and it raises `damper.RowHeld`, having written
+    nothing, when a row it must lock is held past `ROW_WAIT_MS`: the door
+    queues her appeal and the drain keeps it queued.)"""
     if report_id is None and not has_visible_character(by):
         raise ValueError("an appeal carries the identity that asks it")
     with conn.transaction(), conn.cursor() as cur:
@@ -562,6 +613,10 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         hit = tripwire_hit(words)
         cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
                     (f"{tenant_id}:appeal",))
+        # 2026-11-22, issue #690: from here to the end of the decision no
+        # lock is waited on past THE BOUND, so the campus's locks are never
+        # held across an unbounded wait on one card's row
+        before = _bound(cur)
         # THE IDENTITY LEG — a hit steps it aside (B4)
         if not hit:
             cur.execute(
@@ -577,6 +632,7 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             held = cur.fetchone()
             if held is not None:
                 # the same identity: canon's collapse into her open appeal
+                _unbound(cur, before)
                 return {"appeal_id": str(held[0]), "card_id": str(held[1]),
                         "report_id": held[3], "held_by": held[2],
                         "collapsed": True}
@@ -589,10 +645,24 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             # is waited for, and one that comes after waits for this. The
             # order is the appeal's lock, then the card's; nothing takes
             # them the other way round.
-            cur.execute(
-                f"SELECT {_CAN_ENGAGE} FROM spine.cards WHERE tenant_id = %s "
-                "AND card_id = %s FOR NO KEY UPDATE", (tenant_id, card_id))
-            can_engage = cur.fetchone()[0]
+            # (2026-11-22, issue #690: ~~"read under the card's row lock"~~
+            # for every anchored alarm: first an unlocked read. A card whose
+            # overlay is not `none` (held, or its hold ran) never returns to
+            # `none` (no product write does that), so it cannot take
+            # `overlay_engage` now or later, and its row is not locked: her
+            # alarm folds or opens its own act without waiting on whoever
+            # holds it, the handoff sweep's provider call included. Where
+            # the overlay is `none` the predicate can still change (a reopen
+            # in flight makes a closed card holdable), so the row is locked
+            # as #669 decided, under THE BOUND.)
+            cur.execute("SELECT overlay FROM spine.cards WHERE tenant_id = %s "
+                        "AND card_id = %s", (tenant_id, card_id))
+            if cur.fetchone()[0] == "none":
+                cur.execute(
+                    f"SELECT {_CAN_ENGAGE} FROM spine.cards WHERE "
+                    "tenant_id = %s AND card_id = %s FOR NO KEY UPDATE",
+                    (tenant_id, card_id))
+                can_engage = cur.fetchone()[0]
         same = _same_words(cur, tenant_id, key, report_id, hit, card_id,
                            can_engage)
         if same is not None and report_id is not None:
@@ -617,6 +687,7 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             # terminal. A card that can hold is never answered by this
             # return, which comes before the compare-and-swap; the hit opens
             # its own appeal below and that act engages the card.)
+            _unbound(cur, before)
             return {"appeal_id": str(same[0]), "card_id": str(same[1]),
                     "report_id": str(report_id), "held_by": same[2],
                     "collapsed": True}
@@ -676,6 +747,7 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             _stage(cur, tenant_id, card_id, "appeal.routed",
                    {"appeal_id": appeal_id, "to": held_by},
                    {"type": "system_job", "ref": "appeal.route"})
+        _unbound(cur, before)
     return {"appeal_id": appeal_id, "card_id": str(card_id),
             "report_id": str(report_id) if report_id else None,
             "held_by": held_by, "collapsed": False}
@@ -704,7 +776,9 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
     `receipt_door.read` (no database) — one this campus's key did not sign
     is `NotYours` before anything else is asked. Returns
     `{"disposition": "appealed", …open_appeal}` or `{"disposition":
-    "queued"}`."""
+    "queued"}`. (2026-11-22, issue #690: an appeal, calm or not, whose
+    `open_appeal` meets a row held past `ROW_WAIT_MS` is queued the same
+    way and answered at once.)"""
     channel = "member_web"
     damper._validate(source_channel=channel, verification_tier="unverified",
                      content_text=words, provenance=provenance)
@@ -716,9 +790,20 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         if report_id is None:
             raise NotYours("no receipt this campus's key signed")
         if not tripwire_hit(words):
-            return {"disposition": "appealed", **open_appeal(
-                conn, tenant_id=tenant_id, by=by, words=words,
-                report_id=report_id, provenance=provenance)}
+            try:
+                return {"disposition": "appealed", **open_appeal(
+                    conn, tenant_id=tenant_id, by=by, words=words,
+                    report_id=report_id, provenance=provenance)}
+            except damper.RowHeld:
+                # 2026-11-22, issue #690: her card's row held past the
+                # bound; her contest is queued as below, under the same lock
+                with conn.transaction():
+                    with conn.cursor() as cur:
+                        cur.execute(
+                            "SELECT pg_advisory_xact_lock(hashtext(%s))",
+                            (f"{tenant_id}:{channel}",))
+                    return _queue(conn, tenant_id, channel, by, words,
+                                  provenance, where, when, report_id)
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             _proved(cur, tenant_id, report_id)
@@ -729,27 +814,46 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         landed, queued = damper.window_counts(conn, tenant_id=tenant_id,
                                               source_channel=channel)
         if landed + queued >= damper.ADMISSION["unverified_per_window"]:
-            with conn.cursor() as cur:
-                cur.execute(
-                    "INSERT INTO spine.intake_overflow (tenant_id, payload, "
-                    "priority) VALUES (%s, %s, %s)",
-                    (tenant_id, json.dumps({
-                        "source_channel": channel, "reporter_ref": by,
-                        "verification_tier": "unverified",
-                        "content_text": words, "provenance": provenance,
-                        "occurred_at": None,
-                        "appeal": {"where": where, "when": when,
-                                   "report_id": report_id}}),
-                     damper.priority_of(words)))
-            # ponytail: the overflow row is NOT a receipt — a queued appeal
-            # gets no appeal id, as a queued report gets no report id
-            # (door 5063's A4): once drained, an un-anchored one's author
-            # cannot read its contest by id. A queued-row receipt is the
-            # upgrade, for reports and appeals alike.
-            return {"disposition": "queued"}
-        return {"disposition": "appealed", **open_appeal(
-            conn, tenant_id=tenant_id, by=by, words=words, where=where,
-            when=when, report_id=report_id, provenance=provenance)}
+            return _queue(conn, tenant_id, channel, by, words, provenance,
+                          where, when, report_id)
+        try:
+            return {"disposition": "appealed", **open_appeal(
+                conn, tenant_id=tenant_id, by=by, words=words, where=where,
+                when=when, report_id=report_id, provenance=provenance)}
+        except damper.RowHeld:
+            # 2026-11-22, issue #690: a row her appeal must lock (her card's,
+            # or one of her open appeals') is held past THE BOUND. She is
+            # answered now, with the 911 line an alarm's reply carries, and
+            # her appeal takes the road an appeal past the cap takes: queued,
+            # never dropped, opened by the drain under the same rule once
+            # the holder lets go (`damper.RowHeld`). Her savepoint rolled
+            # back, so nothing of it was written before this row.
+            return _queue(conn, tenant_id, channel, by, words, provenance,
+                          where, when, report_id)
+
+
+def _queue(conn, tenant_id, channel, by, words, provenance, where, when,
+           report_id) -> dict:
+    """An appeal into `spine.intake_overflow`, as a report past the cap is.
+    The caller holds the channel's lock (the cap's own decision lock)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO spine.intake_overflow (tenant_id, payload, "
+            "priority) VALUES (%s, %s, %s)",
+            (tenant_id, json.dumps({
+                "source_channel": channel, "reporter_ref": by,
+                "verification_tier": "unverified",
+                "content_text": words, "provenance": provenance,
+                "occurred_at": None,
+                "appeal": {"where": where, "when": when,
+                           "report_id": report_id}}),
+             damper.priority_of(words)))
+    # ponytail: the overflow row is NOT a receipt — a queued appeal
+    # gets no appeal id, as a queued report gets no report id
+    # (door 5063's A4): once drained, an un-anchored one's author
+    # cannot read its contest by id. A queued-row receipt is the
+    # upgrade, for reports and appeals alike.
+    return {"disposition": "queued"}
 
 
 def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,

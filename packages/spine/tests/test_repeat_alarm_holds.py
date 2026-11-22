@@ -489,7 +489,12 @@ class RepeatAlarmHolds(unittest.TestCase):
 
         Red on the base at `_holds_on_its_own`: the repeat reads the
         committed closed card, folds without waiting, and the reopen then
-        leaves the card unheld."""
+        leaves the card unheld.
+        (2026-11-22, issue #690: her wait on the card's row is bounded by
+        `appeal.ROW_WAIT_MS`; this test lifts that bound to its own `BOUND`
+        so the wait is held by construction, never by the machine's speed.
+        The reopen held past the bound is `test_alarm_never_waits`'s R-1.)"""
+        from packages.spine import appeal
         from packages.spine.notify.correction import reopen_for_correction
         report, alarm, first = self._first_alarm_on_a_closed_card(
             "closed_not_campus")
@@ -500,6 +505,8 @@ class RepeatAlarmHolds(unittest.TestCase):
                      (db_util.TENANT,))
         her = _client()
         self.addCleanup(her.close)
+        self.enterContext(mock.patch.object(appeal, "ROW_WAIT_MS",
+                                            BOUND * 1000))
         with seat.transaction():
             reopen_for_correction(seat, tenant_id=db_util.TENANT,
                                   card_id=report["card_id"], actor_ref=SEAT,
@@ -567,7 +574,12 @@ class RepeatAlarmHolds(unittest.TestCase):
 
         Red on the base at the first `assertNotEqual`: the repeat reads the
         committed unanswered row and folds into the contest being
-        answered."""
+        answered.
+        (2026-11-22, issue #690: her wait on that appeal's row is bounded by
+        `appeal.ROW_WAIT_MS`; this test lifts that bound to its own `BOUND`
+        so the wait is held by construction, never by the machine's speed.
+        The answer held past the bound is `test_alarm_never_waits`'s
+        W-8.)"""
         from packages.spine import appeal
         report, alarm, first = self._first_alarm_on_a_closed_card(
             "closed_not_campus")
@@ -578,6 +590,8 @@ class RepeatAlarmHolds(unittest.TestCase):
                      (db_util.TENANT,))
         her = _client()
         self.addCleanup(her.close)
+        self.enterContext(mock.patch.object(appeal, "ROW_WAIT_MS",
+                                            BOUND * 1000))
         with seat.transaction():
             appeal.answer_appeal(seat, tenant_id=db_util.TENANT,
                                  appeal_id=first, by=SEAT, outcome="covered",
