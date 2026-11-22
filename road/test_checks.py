@@ -957,6 +957,66 @@ class ProbeEnrollment(Tmp):
         self.decide_probe_change(first, edit, 0)
 
 
+class MigrationProbeDiscovery(Tmp):
+    def setUp(self):
+        super().setUp()
+        spec = importlib.util.spec_from_file_location("apply_harness", os.path.join(ROOT, "db", "apply_harness.py"))
+        self.harness = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.harness)
+
+    def test_runs_a_fresh_probe_in_order_and_reads_its_membership(self):
+        put(self.dir, "apply_probe_0002.py", textwrap.dedent("""\
+            INSERT_ONLY_TABLES = ("spine.example_events",)
+            def probe(query):
+                query("SELECT 'second fictional probe'")
+            """))
+        put(self.dir, "apply_probe_0001.py", textwrap.dedent("""\
+            def probe(query):
+                query("SELECT 'first fictional probe'")
+            """))
+        put(self.dir, "nested/apply_probe_hidden.py", "raise AssertionError('unexpected nested module')\n")
+        put(self.dir, "apply_probe_other.txt", "raise AssertionError('unexpected text file')\n")
+        received = []
+        self.harness.run_migration_probes(received.append, self.dir)
+        self.assertEqual(received, ["SELECT 'first fictional probe'", "SELECT 'second fictional probe'"])
+        self.assertEqual(self.harness.declared_insert_only_tables(self.dir), {"spine.example_events"})
+
+    def test_annotated_table_declaration_is_available_to_both_entries(self):
+        put(self.dir, "apply_probe_example.py",
+            'INSERT_ONLY_TABLES: tuple[str, ...] = ("spine.example_events",)\n')
+        self.assertEqual(self.harness.declared_insert_only_tables(self.dir), {"spine.example_events"})
+        self.harness.run_migration_probes(self.fail, self.dir)
+
+    def test_invalid_annotated_declarations_are_refused(self):
+        for source in (
+            'INSERT_ONLY_TABLES: tuple[str, ...] = ["spine.example_events"]',
+            'INSERT_ONLY_TABLES: tuple[str, ...] = ("example_events",)',
+            'INSERT_ONLY_TABLES: tuple[str, ...] = tuple()',
+            'INSERT_ONLY_TABLES = ()\nINSERT_ONLY_TABLES: tuple[str, ...] = ()',
+        ):
+            with self.subTest(declaration=source):
+                put(self.dir, "apply_probe_example.py", source + "\n")
+                with self.assertRaises(ValueError):
+                    self.harness.declared_insert_only_tables(self.dir)
+                with self.assertRaises(ValueError):
+                    self.harness.run_migration_probes(self.fail, self.dir)
+
+    def test_probe_assertions_and_empty_modules_fail_the_gate(self):
+        put(self.dir, "apply_probe_example.py", "def probe(query):\n    raise AssertionError('fictional refusal failed')\n")
+        with self.assertRaisesRegex(AssertionError, "fictional refusal failed"):
+            self.harness.run_migration_probes(lambda _query: None, self.dir)
+        put(self.dir, "apply_probe_example.py", "# a module with no declaration or probe\n")
+        with self.assertRaisesRegex(ValueError, "apply_probe_example.py"):
+            self.harness.run_migration_probes(lambda _query: None, self.dir)
+
+    def test_reading_membership_uses_the_literal_without_running_the_module(self):
+        put(self.dir, "apply_probe_example.py", textwrap.dedent("""\
+            INSERT_ONLY_TABLES = ("spine.example_events",)
+            raise AssertionError("membership reading ran the module")
+            """))
+        self.assertEqual(self.harness.declared_insert_only_tables(self.dir), {"spine.example_events"})
+
+
 class Fast(Tmp):
     def repo(self):
         git(self.dir, "init", "-q", "-b", "main")
