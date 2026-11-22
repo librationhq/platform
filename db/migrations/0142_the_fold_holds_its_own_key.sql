@@ -66,10 +66,14 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA spine
     REVOKE USAGE, SELECT ON SEQUENCES FROM spine_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA spine
     REVOKE EXECUTE ON FUNCTIONS FROM spine_app;
--- PostgreSQL's built-in PUBLIC EXECUTE default is GLOBAL: a per-schema
--- revoke does not cancel it. Prevent future installer-owned helpers from
--- inheriting that global default; existing functions retain their grants.
-ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+-- PUBLIC's built-in EXECUTE on new functions is NOT changed here (#482 D2,
+-- 2026-11-22). A schema-less default revoke would reach every function this
+-- installer ever creates, in every schema, its temporary schema and the
+-- extensions it installs. What matters is a SECURITY DEFINER function: the
+-- migration that creates one revokes PUBLIC on it by name (this file's one
+-- definer, spine_guard.lock_handoff_tenants, does so below), and
+-- packages/spine/tests/test_definer_census.py holds that no definer of the
+-- product is executable by PUBLIC.
 
 REVOKE INSERT, UPDATE ON spine.tenants FROM spine_app;
 GRANT UPDATE (last_beat_at) ON spine.tenants TO spine_app;

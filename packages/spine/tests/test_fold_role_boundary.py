@@ -606,7 +606,13 @@ class FoldRoleBoundary(unittest.TestCase):
                 "has_function_privilege('spine_app','spine.fold_9004_future()','EXECUTE'), "
                 "has_function_privilege('spine_fold','spine.fold_9004_future()','EXECUTE')"
             ).fetchone()
-            self.assertEqual(future, (False, False, False, False))
+            # #482 D2 (2026-11-22): 0142 no longer revokes PUBLIC's built-in
+            # EXECUTE on every future function (~~False, False~~ for the two
+            # EXECUTE cells). A new INVOKER function runs with the caller's
+            # own rights, so either runtime may call it and gains nothing; a
+            # new DEFINER must be revoked by name, which test_definer_census
+            # holds. Tables still reach neither runtime without a grant (D3).
+            self.assertEqual(future, (False, False, True, True))
 
     def test_fold_artifact_proof_reads_cannot_be_revoked_or_widened_to_writes(self):
         """The event shape CHECK needs tenant-scoped artifact proof reads."""
