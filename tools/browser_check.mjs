@@ -794,30 +794,153 @@ const fixture = (title, body, style = '') => `<!doctype html><html lang="en"><he
 <style>body{font:16px/1.5 sans-serif;margin:0;padding:16px;color:#1a1a1a;background:#fff}a{color:#0645ad}
 button,input{font:inherit;padding:8px 12px}.pad{display:inline-block;padding:6px 0}${style}</style></head>
 <body><main><h1>${title}</h1>${body}</main></body></html>`
+const FILLER = '<p>A paragraph of filler so that the page is long enough to scroll at every width the tool checks.</p>'.repeat(30)
 
+// name: { expect: ['command:rule', ...] (none: passes every command), html, commands (default: all of check), widths,
+//         check(runs, env) -> [ok, text] for what the rule names alone do not show }. {{O}} is another host ([::1]).
 const FIXTURES = {
-  clean: [null, fixture('A clean page', `<p>A paragraph that is easy to read.</p><p><a class="pad" href="#more">A link with room</a></p>
+  clean: { expect: [], html: fixture('A clean page', `<p>A paragraph that is easy to read.</p><p><a class="pad" href="#more">A link with room</a></p>
     <p><label for="n">Your name</label><br><input id="n" type="text"></p><p><button type="button">Send</button></p>
     <p><img src="${SQUARE}" alt="A grey square" width="40" height="40"></p>
-    <p style="max-width:15em">Before you send anything, please read the <a href="#guide">guide to reporting a campus issue</a> and come back.</p>`)],
-  contrast: [['axe', 'color-contrast'], fixture('Faint text', '<p style="color:#aaa">This grey text is too faint to read.</p>')],
-  'image-no-name': [['axe', 'image-alt'], fixture('An image with no name', `<p><img src="${SQUARE}" width="40" height="40"></p>`)],
-  'small-target': [['targets', 'target-size'], fixture('A small target', `<p><button type="button" aria-label="Close"
-    style="width:12px;height:12px;padding:0;border:1px solid #333;background:#fff;vertical-align:middle"></button><button type="button">Save</button></p>`)],
-  'overflow-320': [['reflow', 'horizontal-overflow'], fixture('A long line', '<p>Below is a rule drawn 470 pixels wide.</p><hr style="width:470px;margin-left:0">')],
-  'focus-obscured': [['keys', 'focus-obscured'], fixture('Under a bar', `<header style="position:fixed;top:0;left:0;right:0;height:44px;background:#fff;z-index:10;padding:8px 16px">Fixed bar</header>
+    <p style="max-width:15em">Before you send anything, please read the <a href="#guide">guide to reporting a campus issue</a> and come back.</p>`) },
+  contrast: { expect: ['axe:color-contrast'], html: fixture('Faint text', '<p style="color:#aaa">This grey text is too faint to read.</p>') },
+  'image-no-name': { expect: ['axe:image-alt'], html: fixture('An image with no name', `<p><img src="${SQUARE}" width="40" height="40"></p>`) },
+  'small-target': { expect: ['targets:target-size'], html: fixture('A small target', `<p><button type="button" aria-label="Close"
+    style="width:12px;height:12px;padding:0;border:1px solid #333;background:#fff;vertical-align:middle"></button><button type="button">Save</button></p>`) },
+  'overflow-320': { expect: ['reflow:horizontal-overflow'], html: fixture('A long line', '<p>Below is a rule drawn 470 pixels wide.</p><hr style="width:470px;margin-left:0">') },
+  'focus-obscured': { expect: ['keys:focus-obscured'], html: fixture('Under a bar', `<header style="position:fixed;top:0;left:0;right:0;height:44px;background:#fff;z-index:10;padding:8px 16px">Fixed bar</header>
     <a href="#settings" aria-label="Settings" style="position:absolute;top:16px;left:200px;display:block;padding:8px">
-    <svg aria-hidden="true" width="24" height="24"><circle cx="12" cy="12" r="10" fill="#333"/></svg></a>`, 'body{padding-top:60px}')],
-  'outline-removed': [['keys', 'focus-not-visible'], fixture('No focus outline', '<p><a class="pad nofocus" href="#more">Read more</a></p>', '.nofocus:focus{outline:none}')],
-  'pointer-only': [['keys', 'pointer-only'], fixture('A pointer-only control', `<p><a class="pad" href="#top">Back to top</a></p>
-    <div onclick="this.textContent='Opened'" style="cursor:pointer;display:inline-block;padding:12px;border:1px solid #333">Open details</div>`)],
-  'keyboard-trap': [['keys', 'keyboard-trap'], fixture('A keyboard trap', `<p><label for="c">Code</label><br><input id="c" type="text"></p>
-    <script>document.getElementById('c').addEventListener('keydown', e => { if (e.key === 'Tab') e.preventDefault() })</script>`)],
+    <svg aria-hidden="true" width="24" height="24"><circle cx="12" cy="12" r="10" fill="#333"/></svg></a>`, 'body{padding-top:60px}') },
+  'outline-removed': { expect: ['keys:focus-not-visible'], html: fixture('No focus outline', '<p><a class="pad nofocus" href="#more">Read more</a></p>', '.nofocus:focus{outline:none}') },
+  'pointer-only': { expect: ['keys:pointer-only'], html: fixture('A pointer-only control', `<p><a class="pad" href="#top">Back to top</a></p>
+    <div onclick="this.textContent='Opened'" style="cursor:pointer;display:inline-block;padding:12px;border:1px solid #333">Open details</div>`) },
+  'keyboard-trap': { expect: ['keys:keyboard-trap'], html: fixture('A keyboard trap', `<p><label for="c">Code</label><br><input id="c" type="text"></p>
+    <script>document.getElementById('c').addEventListener('keydown', e => { if (e.key === 'Tab') e.preventDefault() })</script>`) },
+
+  // F8 (M1): an incomplete axe result is a failure.
+  incomplete: {
+    expect: ['axe:color-contrast'], commands: ['axe'], widths: [1280],
+    html: fixture('Text over a picture', `<p style="background:#555 url(&quot;${SQUARE}&quot;) repeat;color:#fff;padding:8px">White text over a grey picture.</p>`),
+    check: runs => { const f = runs.flatMap(r => r.failures); return [f.length > 0 && f.every(x => x.kind === 'incomplete'), 'incomplete: color-contrast fails as incomplete (unknown is not a pass)'] },
+  },
+  // F1: a style the page adds on blur is not a focus indicator.
+  'blur-style': {
+    expect: ['keys:focus-not-visible'], commands: ['keys'],
+    html: fixture('Checked on blur', `<p><label for="v">Your name</label><br><input id="v" type="text" onblur="this.classList.add('touched')"></p>`,
+      'input{outline:none;border:2px solid #fff;padding:6px}input.touched{border-color:#c00}'),
+  },
+  // F1: a spinner next to a control is not its focus indicator.
+  spinner: {
+    expect: ['keys:focus-not-visible'], commands: ['keys'],
+    html: fixture('Next to a spinner', `<p><button id="spin" type="button">Loading next to a spinner</button><span class="spinner" aria-hidden="true"></span></p>`,
+      '#spin:focus{outline:none}#spin{border:1px solid #333;background:#fff}.spinner{display:inline-block;width:16px;height:16px;border:3px solid #333;border-top-color:transparent;border-radius:50%;animation:s .8s linear infinite;vertical-align:middle;margin-left:4px}@keyframes s{to{transform:rotate(360deg)}}'),
+  },
+  // F1: something a script keeps changing next to a control cannot be paused: unmeasured, not visible.
+  'script-anim': {
+    expect: ['keys:focus-indicator-unmeasured'], commands: ['keys'],
+    html: fixture('Next to a blinking box', `<p><button id="b" type="button">Next to a blinking box</button><span id="blink" aria-hidden="true"></span></p>
+      <script>let on = false; setInterval(() => { on = !on; document.getElementById('blink').style.background = on ? '#c00' : '#036' }, 40)</script>`,
+      '#b:focus{outline:none}#b{border:1px solid #333;background:#fff}#blink{display:inline-block;width:16px;height:16px;margin-left:4px;vertical-align:middle;background:#036}'),
+  },
+  // F2: clickable divs inside a keyboard-focusable scroller are not reached by focusing the scroller.
+  'chips-scroller': {
+    expect: ['keys:pointer-only'], commands: ['keys'],
+    html: fixture('Chips in a scroller', `<p><a href="#top">Back to top</a></p><div class="strip">${[1, 2, 3, 4, 5, 6].map(n => `<div class="chip" onclick="this.textContent='Picked'">Category ${n}</div>`).join('')}</div>`,
+      '.strip{overflow-x:auto;white-space:nowrap;width:260px;border:1px solid #333;padding:4px}.chip{display:inline-block;cursor:pointer;padding:12px;margin:2px;border:1px solid #333}'),
+  },
+  // F3: visually hidden text does not make a row of icon links "inline in text".
+  'icons-srlabel': {
+    expect: ['targets:target-size'], commands: ['targets'],
+    html: fixture('Share row', `<div class="ico"><span class="sr">Share on</span>${[1, 2, 3].map(n => `<a href="#n${n}" aria-label="Network ${n}"><svg width="12" height="12" aria-hidden="true"><rect width="12" height="12" fill="#333"/></svg></a>`).join('')}</div>`,
+      '.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.ico svg{vertical-align:middle}'),
+  },
+  // F3: a label before a row of touching links is not a sentence around each of them.
+  rating: {
+    expect: ['targets:target-size'], commands: ['targets'],
+    html: fixture('Rating row', `<p class="stars">Rate this: <a href="#1" aria-label="1 star">&#9733;</a><a href="#2" aria-label="2 stars">&#9733;</a><a href="#3" aria-label="3 stars">&#9733;</a></p>`,
+      'a{text-decoration:none}.stars a{font-size:12px}'),
+  },
+  // F4: content that arrives after the load event, from a slow local API, is what gets checked.
+  'late-data': {
+    expect: ['axe:color-contrast', 'axe:image-alt'], commands: ['axe'],
+    html: fixture('Data arrives late', `<div id="slot">Loading</div><script>fetch('/slow-api?ms=1500').then(r => r.json()).then(() => {
+      document.getElementById('slot').innerHTML = '<p style="color:#aaa">Your report was received.</p><img src="${SQUARE}" width="40" height="40">' })</script>`),
+  },
+  // F4: a request that never ends fails the run as still loading, naming it.
+  'never-idle': {
+    expect: ['axe:still-loading'], commands: ['axe'], widths: [1280],
+    html: fixture('Never idle', `<p>Waiting for an answer that never comes.</p><script>fetch('/hang').catch(() => {})</script>`),
+    check: runs => [runs.every(r => r.failures.some(f => f.rule === 'still-loading' && /\/hang/.test(f.detail) && /still loading after \d+ ms/.test(f.detail))), 'never-idle: the failure says "still loading after N ms" and names /hang'],
+  },
+  // F5: axe runs inside a same-origin frame.
+  frame: {
+    expect: ['axe:color-contrast', 'axe:image-alt', 'targets:frames-not-checked'], commands: ['axe', 'targets'], widths: [1280],
+    html: fixture('A frame', '<iframe title="Inner" src="/frame-inner" width="300" height="200"></iframe>'),
+  },
+  // F6: a WebSocket and new windows cannot reach another host; every attempt is listed and fails the run.
+  leak: {
+    expect: ['shots', 'axe', 'targets', 'keys', 'reflow'].flatMap(c => [`${c}:non-local-request`, `${c}:new-window`]), widths: [1280],
+    html: fixture('Other hosts', `<link rel="stylesheet" href="{{O}}/style.css"><img src="{{O}}/img.png" alt="Remote"><p><a href="#a">One</a></p><p id="r">results:</p>
+      <script>
+      const log = s => { document.getElementById('r').textContent += ' ' + s }
+      fetch('{{O}}/fetch').then(() => log('fetch-ok'), () => log('fetch-err'))
+      try { const ws = new WebSocket('{{O}}'.replace('http', 'ws') + '/ws'); ws.onopen = () => log('ws-open'); ws.onerror = () => log('ws-err') } catch (e) { log('ws-throw') }
+      try { log('beacon-' + navigator.sendBeacon('{{O}}/beacon', 'x')) } catch (e) { log('beacon-throw') }
+      window.open('{{O}}/popup-load')
+      let n = 0; document.addEventListener('keydown', () => { if (n++ < 1) window.open('{{O}}/popup-key') })
+      </script>`),
+    check: (runs, env) => {
+      const bad = runs.filter(r => !(r.failures.some(f => f.rule === 'non-local-request' && f.via === 'request' && /\/img\.png$/.test(f.url || ''))
+        && r.failures.some(f => f.rule === 'non-local-request' && f.via === 'connection' && (f.url || '').includes(env.otherHostPort))))
+      return [bad.length === 0 && env.otherHostLog.length === 0, `leak: each run lists the image as a failed request and the WebSocket as a refused connection${bad.length ? ` (missing in ${bad.map(r => r.command).join(', ')})` : ''}; the other host saw ${env.otherHostLog.length ? env.otherHostLog.slice(0, 4).join(', ') : 'nothing'}`]
+    },
+  },
+  // F9: one line of text that must be scrolled sideways inside a region at 320.
+  'scroll-text': {
+    expect: ['reflow:sideways-scroll'], commands: ['reflow'],
+    html: fixture('A scrolling notice', '<div class="sc" tabindex="0" role="region" aria-label="Notice"><p>This notice is one long line that a reader must scroll sideways to read at a narrow width, which reflow forbids.</p></div>',
+      '.sc{overflow-x:auto}.sc p{white-space:nowrap;margin:0}'),
+  },
+  // F9: a wide data table in a scrolling region is two-dimensional content: exempted, and said so.
+  'scroll-table': {
+    expect: [], commands: ['reflow'],
+    html: fixture('A wide table', `<div class="sc" tabindex="0" role="region" aria-label="Rota"><table><caption>Rota</caption><tr>${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map(d => `<th scope="col">${d}</th>`).join('')}</tr><tr>${'<td>Front desk, morning</td>'.repeat(6)}</tr></table></div>`,
+      '.sc{overflow-x:auto}td,th{white-space:nowrap;padding:4px 8px}'),
+    check: runs => [runs.every(r => (r.notes || []).some(n => /two-dimensional/.test(n))), 'scroll-table: the exemption is printed as a note'],
+  },
+  // F10: a correct native modal: the inert background is not pointer-only.
+  'modal-native': {
+    expect: [], commands: ['keys'],
+    html: fixture('Native modal', `<p><a href="#x">Background link one</a></p><p><a href="#y">Background link two</a></p>
+      <dialog id="d" aria-labelledby="dt"><h2 id="dt">Confirm</h2><button type="button">Cancel</button> <button type="button">Confirm</button></dialog>
+      <script>document.getElementById('d').showModal()</script>`),
+  },
+  // F10: a scripted modal with a full overlay: a pointer cannot reach the background either.
+  'modal-covered': {
+    expect: [], commands: ['keys'],
+    html: fixture('Scripted modal', `<p><a href="#x">Background link one</a></p><p><a href="#y">Background link two</a></p>
+      <div class="ov"></div><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dt"><h2 id="dt">Confirm</h2><button type="button" id="c1">Cancel</button> <button type="button" id="c2">Confirm</button></div>
+      <script>const items = [document.getElementById('c1'), document.getElementById('c2')]
+      document.addEventListener('keydown', e => { if (e.key !== 'Tab') return; e.preventDefault(); const i = items.indexOf(document.activeElement); items[i < 0 ? 0 : (i + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus() })
+      items[0].focus()</script>`,
+      '.ov{position:fixed;inset:0;background:rgba(0,0,0,.6)}.dlg{position:fixed;top:80px;left:16px;right:16px;background:#fff;padding:16px;border:1px solid #333}'),
+    check: runs => [runs.every(r => (r.notes || []).some(n => /a pointer cannot reach/.test(n))), 'modal-covered: the covered background is printed as a note, not passed in silence'],
+  },
+  // F18: a control partly under a fixed footer is not "entirely hidden" (WCAG 2.4.11 AA): a note, not a failure.
+  'partly-covered': {
+    expect: [], commands: ['keys'],
+    html: fixture('Partly covered', `<p><a href="#a">Top link</a></p>${FILLER}<button id="wide" type="button">Wide button at the end</button><div class="bar">Help line</div>`,
+      '.bar{position:fixed;left:0;right:0;bottom:0;height:70px;background:#222;color:#fff;padding:8px;box-sizing:border-box}#wide{display:block;width:280px;height:64px;margin:0;border:2px solid #333;background:#fff}#wide:focus{outline:3px solid #0645ad}'),
+    check: runs => [runs.some(r => (r.notes || []).some(n => /partly hidden/.test(n))), 'partly-covered: the partly hidden control is printed as a note'],
+  },
+}
+const SUBPAGES = {
+  'frame-inner': `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Inner</title><style>body{font:16px/1.5 sans-serif;margin:0;padding:16px;background:#fff;color:#1a1a1a}</style></head><body><p style="color:#aaa">Faint text in a frame.</p><img src="${SQUARE}" width="40" height="40"></body></html>`,
 }
 
 function selfTestGuards() {
   const lines = []
-  const roots = realRoots([REPO, tmpdir()])
+  const roots = realRoots([REPO])
   const expectRefused = ['https://example.com/', 'http://10.0.0.1:8080/', 'http://127.0.0.1.example.com:80/', 'http://127.0.0.1/', 'ftp://127.0.0.1:21/', '/etc/hosts']
   for (const t of expectRefused) {
     let refused = false
@@ -829,50 +952,153 @@ function selfTestGuards() {
     try { allowedTarget(t, roots) } catch { ok = false }
     lines.push([ok, `target ${t}: accepted`])
   }
-  const run = (args, env) => spawnSync(process.execPath, [THIS_FILE, ...args], { env: { ...process.env, ...env }, encoding: 'utf8', timeout: 30000 })
-  const missing = join(tmpdir(), 'no-such-engine', 'chrome-headless-shell')
-  const r2 = run(['axe', 'https://example.com/'], { LIBRATION_BROWSER_SHELL: missing })
-  lines.push([r2.status === 2, `a remote target exits 2 before any engine is looked for (exit ${r2.status})`])
-  const r3 = run(['axe', THIS_FILE], { LIBRATION_BROWSER_SHELL: missing })
-  lines.push([r3.status === 3 && /No browser engine/.test(r3.stderr), `no engine exits 3 with one sentence (exit ${r3.status}: ${r3.stderr.trim().split('\n')[0]})`])
-  const r4 = run(['axe', THIS_FILE], { LIBRATION_BROWSER_SHELL: '', PLAYWRIGHT_BROWSERS_PATH: join(tmpdir(), 'no-such-cache') })
-  lines.push([r4.status === 3 && r4.stderr.includes('no-such-cache'), `an empty cache exits 3 naming where it looked (exit ${r4.status})`])
+  return lines
+}
+
+/** Runs this tool as a child, as an agent would. -> { code, signal, out, err, ms, enginePid } */
+function runChild(args, { env = {}, onStderr = null, closeOutput = false, timeoutMs = 120000 } = {}) {
+  return new Promise(resolve => {
+    const t0 = Date.now()
+    const child = spawn(process.execPath, [THIS_FILE, ...args], { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
+    if (live.children) live.children.add(child)
+    let out = '', err = '', closed = false
+    const close = () => { if (closeOutput && !closed) { closed = true; child.stdout.destroy(); child.stderr.destroy() } }
+    child.stdout.on('data', d => { out += d; close() })
+    child.stderr.on('data', d => { err += d; close(); onStderr?.(err, child) })
+    child.stdout.on('error', () => {}); child.stderr.on('error', () => {})
+    const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs)
+    child.on('exit', (code, signal) => {
+      clearTimeout(timer)
+      if (live.children) live.children.delete(child)
+      const m = /engine started \(pid (\d+)\)/.exec(err)
+      resolve({ code, signal, out, err, ms: Date.now() - t0, enginePid: m ? Number(m[1]) : null })
+    })
+  })
+}
+
+function gone(pid) { try { process.kill(pid, 0); return false } catch (e) { return e.code === 'ESRCH' } }
+
+async function selfTestChildren(base, selfTmp) {
+  const lines = []
+  const missing = join(selfTmp, 'no-such-engine', 'chrome-headless-shell')
+  const fresh = name => { const d = join(selfTmp, name); mkdirSync(d, { recursive: true }); return d }
+  const leftIn = d => { try { return readdirSync(d) } catch { return [] } }
+
+  const r2 = await runChild(['axe', 'https://example.com/'], { env: { LIBRATION_BROWSER_SHELL: missing } })
+  lines.push([r2.code === 2, `a remote target exits 2 before any engine is looked for (exit ${r2.code})`])
+  const r3 = await runChild(['axe', THIS_FILE], { env: { LIBRATION_BROWSER_SHELL: missing } })
+  lines.push([r3.code === 3 && /No browser engine/.test(r3.err), `no engine exits 3 with one sentence (exit ${r3.code}: ${r3.err.trim().split('\n')[0]})`])
+  const r4 = await runChild(['axe', THIS_FILE], { env: { LIBRATION_BROWSER_SHELL: '', PLAYWRIGHT_BROWSERS_PATH: join(selfTmp, 'no-such-cache') } })
+  lines.push([r4.code === 3 && r4.err.includes('no-such-cache'), `an empty cache exits 3 naming where it looked (exit ${r4.code})`])
+  // F19: the temp folder is not a default root.
+  const inTmp = join(selfTmp, 'page.html')
+  writeFileSync(inTmp, fixture('In the temp folder', '<p>A page in the temp folder.</p>'))
+  const r5 = await runChild(['axe', inTmp], { env: { LIBRATION_BROWSER_SHELL: missing } })
+  lines.push([r5.code === 2 && /not under a root/.test(r5.err), `a file in the temp folder is refused without --root (exit ${r5.code}: ${r5.err.trim().split('\n')[0] || ''})`])
+
+  // F11, F12, M3: a whole check with no --out leaves nothing in the temp folder and prints its limits before the verdict.
+  const t1 = fresh('child-plain')
+  const c1 = await runChild(['check', `${base}/clean`, '--widths', '320'], { env: { TMPDIR: t1 + sep } })
+  const lines1 = c1.out.split('\n')
+  const blockAt = lines1.findIndex(l => /^what this result cannot tell you/i.test(l)), verdictAt = lines1.findIndex(l => /^(PASS|FAIL): /.test(l))
+  lines.push([c1.code === 0 && leftIn(t1).length === 0, `a check with no --out exits 0 and leaves nothing in the temp folder (exit ${c1.code}; left ${leftIn(t1).join(', ') || 'nothing'})`])
+  lines.push([blockAt >= 0 && verdictAt > blockAt && lines1.slice(blockAt + 1, verdictAt).filter(l => /^ {2}- /.test(l)).length >= 5, `the printed output carries "what this result cannot tell you" before the verdict line (block at line ${blockAt + 1}, verdict at ${verdictAt + 1})`])
+  lines.push([c1.enginePid !== null && gone(c1.enginePid), `the engine of a finished check is gone (pid ${c1.enginePid ?? 'not printed'})`])
+
+  // F7: a second interrupt during cleanup still leaves nothing.
+  const t2 = fresh('child-int2')
+  let sent = false
+  const c2 = await runChild(['check', `${base}/clean`], {
+    env: { TMPDIR: t2 + sep },
+    onStderr: (err, child) => { if (!sent && /^ {2}(pass|FAIL) /m.test(err)) { sent = true; child.kill('SIGINT'); setTimeout(() => { try { child.kill('SIGINT') } catch { /* gone */ } }, 2) } },
+  })
+  await sleep(300)
+  lines.push([sent && c2.code === 130 && leftIn(t2).length === 0 && c2.enginePid !== null && gone(c2.enginePid), `two interrupts 2 ms apart: exit 130, engine gone, nothing left (exit ${c2.code ?? c2.signal}; engine ${c2.enginePid ?? 'not printed'}; left ${leftIn(t2).join(', ') || 'nothing'})`])
+
+  // F7: a reader that goes away (| head) cannot skip cleanup. F16: a refused connection ends at once.
+  const closedPort = await new Promise(r => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)) }) })
+  const t3 = fresh('child-epipe')
+  const c3 = await runChild(['check', `http://127.0.0.1:${closedPort}/`, '--widths', '320'], { env: { TMPDIR: t3 + sep }, closeOutput: true })
+  await sleep(300)
+  lines.push([leftIn(t3).length === 0 && c3.enginePid !== null && gone(c3.enginePid), `output closed by its reader: engine gone, nothing left (exit ${c3.code ?? c3.signal}; engine ${c3.enginePid ?? 'not printed'}; left ${leftIn(t3).join(', ') || 'nothing'})`])
+  const t4 = fresh('child-refused')
+  const c4 = await runChild(['axe', `http://127.0.0.1:${closedPort}/`, '--widths', '1280'], { env: { TMPDIR: t4 + sep } })
+  lines.push([c4.code === 1 && c4.ms < 8000 && leftIn(t4).length === 0, `a refused connection fails and exits at once (exit ${c4.code} after ${c4.ms} ms)`])
   return lines
 }
 
 async function selfTest(engineShell, axeSource) {
   const checks = selfTestGuards()
+  const selfTmp = mkdtempSync(join(tmpdir(), 'libration-browser-selftest-'))
+  if (live.dirs) live.dirs.add(selfTmp)
+  const otherHostLog = []
+  const other = createServer((req, res) => { otherHostLog.push(`${req.method} ${req.url}`); res.writeHead(200, { 'content-type': 'text/html' }).end('<h1>OTHER HOST REACHED</h1>') })
+  other.on('connection', () => otherHostLog.push('TCP connection'))
+  other.on('upgrade', (req, sock) => { otherHostLog.push(`UPGRADE ${req.url}`); sock.destroy() })
+  const hanging = new Set()
   const server = createServer((req, res) => {
-    const name = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname.slice(1))
-    if (!FIXTURES[name]) { res.writeHead(404).end('no such fixture'); return }
-    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(FIXTURES[name][1])
+    const u = new URL(req.url, 'http://127.0.0.1')
+    const name = decodeURIComponent(u.pathname.slice(1))
+    if (name === 'slow-api') { setTimeout(() => res.writeHead(200, { 'content-type': 'application/json' }).end('{"ok":true}'), Number(u.searchParams.get('ms') || 1500)); return }
+    if (name === 'hang') { hanging.add(res); return }
+    const html = FIXTURES[name]?.html ?? SUBPAGES[name]
+    if (!html) { res.writeHead(404).end('no such fixture'); return }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(html.replaceAll('{{O}}', `http://[::1]:${other.address().port}`))
   })
-  live.server = server
+  if (live.servers) { live.servers.add(server); live.servers.add(other) }
   await new Promise(r => server.listen(0, '127.0.0.1', r))
+  await new Promise(r => other.listen(0, '::1', r))
   const port = server.address().port
+  const base = `http://127.0.0.1:${port}`
+  const env = { otherHostLog, otherHostPort: `[::1]:${other.address().port}` }
+
+  checks.push(...await selfTestChildren(base, selfTmp))
+
   const engine = await startEngine(engineShell)
-  const roots = realRoots([REPO, tmpdir()])
+  const roots = realRoots([REPO, selfTmp])
   const session = await openSession(engine, roots)
-  const out = mkdtempSync(join(live.profile, 'shots-'))
-  const names = Object.keys(FIXTURES)
-  const targetList = names.map(n => ({ raw: `http://127.0.0.1:${port}/${n}`, url: `http://127.0.0.1:${port}/${n}` }))
-  const results = await runAll(session, 'check', targetList, DEFAULT_WIDTHS, { out, axeSource })
-  for (const [i, name] of names.entries()) {
-    const expect = FIXTURES[name][0]
-    const mine = results.filter(r => r.target === targetList[i].raw)
-    const found = [...new Set(mine.flatMap(r => r.failures.map(f => `${r.command}:${f.rule}`)))].sort()
-    const allRan = mine.every(r => r.ran)
-    if (!expect) {
-      checks.push([allRan && found.length === 0, `${name}: passes every command at every width${found.length ? `; found ${found.join(', ')}` : ''}${allRan ? '' : '; a run did not run'}`])
-    } else {
-      const want = `${expect[0]}:${expect[1]}`
-      const everyWidth = mine.filter(r => r.command === expect[0]).every(r => r.failures.some(f => f.rule === expect[1]))
-      const ok = allRan && found.length === 1 && found[0] === want && everyWidth
-      checks.push([ok, `${name}: fails ${want} only${everyWidth ? '' : ' (not at every width)'}; found ${found.join(', ') || 'nothing'}`])
-    }
+  const out = mkdtempSync(join(selfTmp, 'shots-'))
+  const results = []
+  const all = ['shots', 'axe', 'targets', 'keys', 'reflow']
+  for (const [name, fx] of Object.entries(FIXTURES)) {
+    const target = { raw: `${base}/${name}`, url: `${base}/${name}` }
+    const runs = []
+    for (const c of fx.commands || all) runs.push(...await runAll(session, c, [target], fx.widths || DEFAULT_WIDTHS, { out, axeSource }))
+    results.push(...runs)
+    checks.push(judgeFixture(name, fx, runs, env))
   }
+  // M2: a file page's request for a file outside the roots is failed and listed.
+  const filePage = join(selfTmp, 'file-leak.html')
+  writeFileSync(filePage, fixture('A file page', '<p><img src="file:///etc/hosts" alt="Hosts"></p>'))
+  const fileTarget = { raw: filePage, url: pathToFileURL(realpathSync(filePage)).href }
+  const fileRuns = await runAll(session, 'axe', [fileTarget], [1280], { out, axeSource })
+  results.push(...fileRuns)
+  checks.push(judgeFixture('file-leak', {
+    expect: ['axe:non-local-request'],
+    check: runs => [runs.every(r => r.failures.some(f => f.rule === 'non-local-request' && f.via === 'request' && f.url === 'file:///etc/hosts')), 'file-leak: file:///etc/hosts, outside the roots, is a failed request'],
+  }, fileRuns, env))
+  for (const res of hanging) res.destroy()
+  for (const s of [server, other]) { s.closeAllConnections(); await new Promise(r => s.close(r)); if (live.servers) live.servers.delete(s) }
+  rmSync(selfTmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+  if (live.dirs && !existsSync(selfTmp)) live.dirs.delete(selfTmp)
   const engineText = `${engine.version}; widths ${DEFAULT_WIDTHS.join(', ')}; ${IS_NOT.join('; ')}`
   return { checks, engineText, results }
+}
+
+/** -> [ok, text]: the fixture's runs found exactly the expected command:rule pairs, each at every width of its command. */
+function judgeFixture(name, fx, runs, env) {
+  const found = [...new Set(runs.flatMap(r => r.failures.map(f => `${r.command}:${f.rule}`)))].sort()
+  const want = [...fx.expect].sort()
+  const notRunning = ['still-loading', 'did-not-run']
+  const allRan = runs.every(r => r.ran || r.failures.some(f => want.includes(`${r.command}:${f.rule}`) && notRunning.includes(f.rule)))
+  const everyWidth = want.every(w => runs.filter(r => r.command === w.split(':')[0]).every(r => r.failures.some(f => f.rule === w.split(':')[1])))
+  let ok = allRan && found.join() === want.join() && everyWidth
+  let text = want.length
+    ? `${name}: fails ${want.join(', ')} only${everyWidth ? '' : ' (not at every width)'}; found ${found.join(', ') || 'nothing'}`
+    : `${name}: passes ${[...new Set(runs.map(r => r.command))].join(', ')} at every width${found.length ? `; found ${found.join(', ')}` : ''}`
+  if (!allRan) text += '; a run did not run: ' + runs.filter(r => !r.ran).map(r => `${r.command} ${r.width}: ${r.error}`).join('; ').slice(0, 200)
+  if (fx.check) { const [ok2, text2] = fx.check(runs, env); ok = ok && ok2; text += ` | ${ok2 ? '' : 'NOT: '}${text2}` }
+  return [ok, text]
 }
 
 // ---------------------------------------------------------------- the command line
