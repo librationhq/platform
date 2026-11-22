@@ -140,6 +140,9 @@ rules = [
   { glob = "packages/spine/tests/test_workorder.py", class = "FLOOR" },
   { glob = "web/src/ReportPage.test.tsx", class = "FLOOR" },
 
+  # The exact routine procedure file needs the suite and independent review before merge.
+  { glob = "ROUTINE_OPERATIONS.md", class = "INSTRUMENT" },
+
   # INSTRUMENT: what exists to run, land and record the campaign, and its tests. The reform retires it. A change
   # at one of these names needs the suite and attack (twelve are names in the tests folder: a new module there
   # runs in the process that runs the other tests); trust never moves this class.
