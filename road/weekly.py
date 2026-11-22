@@ -236,6 +236,22 @@ def fetch_expected_failure_counts(stops):
     return {day: sum(marked[item] for item in files.items()) for day, files in snapshots.items()}
 
 
+def activation_instant(value):
+    """Compare UTC whole seconds, then fractional digits, without rounding across a slot boundary."""
+    match = re.fullmatch(r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:\d{2})",
+                         value, re.ASCII | re.IGNORECASE)
+    if not match:
+        raise ValueError("activation timestamp requires a date, time and UTC offset")
+    second, fraction, offset = match.groups()
+    moment = datetime.datetime.strptime(second.upper() + offset.upper(), "%Y-%m-%dT%H:%M:%S%z")
+    return moment.astimezone(datetime.timezone.utc), (fraction or "").rstrip("0")
+
+
+def activation_text(instant):
+    second, fraction = instant
+    return second.replace(tzinfo=None).isoformat() + ("." + fraction if fraction else "") + "Z"
+
+
 def functional_activation():
     """Read registration and the corresponding public path history on default main."""
     owner, repo = map(json.dumps, REPO.split("/"))
@@ -292,9 +308,7 @@ def functional_activation():
                       "daily functional workflow registration")
         if metadata["path"] != FUNCTIONAL_WORKFLOW or type(metadata["id"]) is not int or metadata["id"] < 1:
             raise ValueError("metadata does not identify the workflow")
-        registered = T(metadata["created_at"])
-        if registered is None:
-            raise ValueError("workflow registration time is absent")
+        registered = activation_instant(metadata["created_at"])
         facts.update(workflow_id=metadata["id"], workflow_created_at=metadata["created_at"],
                      workflow_state=metadata["state"])
         disabled = metadata["state"] in {"disabled_manually", "disabled_inactivity", "disabled_fork"}
@@ -311,21 +325,21 @@ def functional_activation():
         if len(landings) != 1:
             raise ValueError("path introduction needs one main landing")
         landing = landings[0]
-        merged = T(landing["mergedAt"])
+        merged = activation_instant(landing["mergedAt"])
         if (type(landing["number"]) is not int or landing["number"] < 1 or
                 not re.fullmatch("[0-9a-f]{40}", landing["mergeCommit"]["oid"])):
             raise ValueError("main landing is not identifiable")
         active = max(registered, merged)
         return {**facts, "state": "interrupted" if disabled else "active", "introduced_by": introduction["oid"],
                 "landing_pr": landing["number"], "landing_commit": landing["mergeCommit"]["oid"],
-                "landing_merged_at": landing["mergedAt"], "active_from": active.strftime("%Y-%m-%dT%H:%M:%SZ")}
-    except (RuntimeError, KeyError, TypeError, ValueError, AttributeError):
+                "landing_merged_at": landing["mergedAt"], "active_from": activation_text(active)}
+    except (RuntimeError, KeyError, TypeError, ValueError, AttributeError, OverflowError):
         return {**facts, "state": "unknown", "reason": stage}
 
 
 def functional_start(data, explicit_date):
     if explicit_date is not None:
-        return datetime.datetime.combine(explicit_date, FUNCTIONAL_UTC), None, False
+        return (datetime.datetime.combine(explicit_date, FUNCTIONAL_UTC), ""), None, False
     if "functional_activation" not in data:
         return None, "UNKNOWN (activation date unavailable in this reading)", False
     evidence = data["functional_activation"]
@@ -336,11 +350,12 @@ def functional_start(data, explicit_date):
             return None, "inactive on main", False
         if trusted_main and state in ("active", "interrupted"):
             try:
-                active = T(evidence.get("active_from"))
-                if active and active == max(T(evidence["workflow_created_at"]), T(evidence["landing_merged_at"])):
+                active = activation_instant(evidence["active_from"])
+                if active == max(activation_instant(evidence["workflow_created_at"]),
+                                 activation_instant(evidence["landing_merged_at"])):
                     explanation = "interrupted on main (Actions workflow disabled)" if state == "interrupted" else None
                     return active, explanation, False
-            except (KeyError, ValueError, TypeError):
+            except (KeyError, ValueError, TypeError, OverflowError):
                 pass
         reason = evidence.get("reason")
         if reason in ("default-branch workflow evidence unavailable", "Actions workflow registration unavailable",
@@ -420,7 +435,7 @@ def functional_week(data, start, end, explicit_date):
     priority = ("late pass", "error", "job evidence unavailable", "incomplete", "queued")
     while slot + ONE_DAY < end:
         deadline = slot + ONE_DAY
-        if slot >= active_from and start <= deadline:
+        if (slot, "") >= active_from and start <= deadline:
             scheduled += 1
             candidates = [run for at, run in runs if slot <= at < deadline and at <= observed]
             created += bool(candidates)
@@ -440,7 +455,7 @@ def functional_week(data, start, end, explicit_date):
         slot = deadline
     line = f"Daily functional checks: {scheduled} scheduled, {created} created, {started} started, {passed} passed on time"
     if explicit_date is None:
-        line += f" (active from {active_from.strftime('%Y-%m-%dT%H:%M:%SZ')})"
+        line += f" (active from {activation_text(active_from)})"
     if message:
         line += f" — {message}"
     if waiting:
