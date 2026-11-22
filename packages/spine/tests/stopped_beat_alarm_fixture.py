@@ -21,7 +21,7 @@ import psycopg  # noqa: E402
 
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.test_beat_watch import (  # noqa: E402
-    ENTRY, ProcessFixture, UNAVAILABLE_LOCAL_DSN, fixture_config)
+    ENTRY, RECEIVER, ProcessFixture, UNAVAILABLE_LOCAL_DSN, fixture_config)
 
 A = db_util.TENANT
 SEAT, PW = "dean-rivera", "meridian-sandbox"
@@ -208,6 +208,23 @@ def _long_lived_tsa(d, days, name="Alarm Fixture TSA"):
 
 
 class StoppedBeatAlarmFixture(AlarmFixture):
+    def spawn(self, module, *args):
+        if module == RECEIVER and args[:1] == ("serve",):
+            args = (*args, "--finish-file", self.directory / "receivers.finished")
+        return super().spawn(module, *args)
+
+    def close_children(self):
+        if not self.children:
+            return
+        finished = self.directory / "receivers.finished"
+        # No sender can make another request after every non-receiver has exited.
+        # If a test failed early, keep the receiver's original finite budget.
+        if all(cmd[2] == RECEIVER or proc.poll() is not None for proc, cmd in self.children):
+            finished.touch()
+        try:
+            super().close_children()
+        finally:
+            finished.unlink(missing_ok=True)
 
     def _frozen_leg(self, n, scope):
         from packages.spine.notify.freeze import set_freeze
