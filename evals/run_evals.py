@@ -130,10 +130,11 @@ GATE_CHECKS: list[tuple[str, str]] = [
 GATE_CHECK_WAIVERS: dict[str, str] = {
     "judgment-invariants":
         "WAIVED (founder, 2026-08-19, amendment 1 / vault f17bd89) — NOT REMOVED. "
-        "3_Engineering.md, section 7, records this check as owed before the "
-        "first feature that can judge a person. A judgment needs published "
-        "authority and bounds, a recorded reason and an appeal to a named human "
-        "under the Card, gate 1.",
+        "No adverse-judgment surface exists in this repo yet: no authority-citation "
+        "field, no bounds-check, no appeal path, and §18 still records the "
+        "Judge-Agent charter as owed before the first feature that can judge a "
+        "person. The waiver lifts in the act that builds that surface — a judgment "
+        "the machine can make is what Gate 1 exists for, and may not ship unguarded.",
     # "policy-floors" — WAIVER RETIRED 2026-08-29. HIS RULING (Eighth Council
     # ruling 6, re-affirmed with the §22 re-seal risk seen); THIS HAND EXECUTED
     # it under his 2026-08-29 exemption, on his live command — his word, not his
@@ -151,8 +152,8 @@ GATE_CHECK_WAIVERS: dict[str, str] = {
     "exit-drill":
         "WAIVED (founder, 2026-08-19, amendment 1 / vault f17bd89) — NOT REMOVED. "
         "There is no deployment, no infrastructure to rebuild and no restore "
-        "target. 3_Engineering.md, sections 7 and 8, require the export and "
-        "rebuild drill before going live. test_proof_export.py "
+        "target; DEPLOY_COUNCIL.md names IaC as what will make the drill's "
+        "'rebuild' a command, and it does not exist yet. test_proof_export.py "
         "round-trips a sealed proof through a file — the verifier half, carrying no "
         "freshness clock — so naming it here would report a quarterly operational "
         "drill as done by running a unit test. Lifts at the first environment; "
@@ -177,8 +178,8 @@ PASS_THRESHOLD = 1.0  # fraction of CASES that must pass (1.0 = all)
 # by the founder's written amendment of 2026-08-19: the two oracle sites under
 # FO-1 order 5, and `loop.sh` — which FO-1 expressly DEFERRED — ratified at
 # `1_Truth/decisions/2026-08-19-amendment-1-the-four-rulings-the-seal-act-needed.md`
-# (vault `f17bd89`). A hand that wants a different canon edits this line in the
-# embedded block and re-materializes, which the §22 seal then sees.
+# (vault `f17bd89`). The current law has one home in this repository
+# (3_Engineering.md, section 9).
 CANON = "3_Engineering.md"
 
 # ── Layer 0.5: the Card — covenant kernel, present and untampered ────────────

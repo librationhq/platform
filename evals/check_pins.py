@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """check_pins.py — the canon-pins gate (Build Phase 1's first testable unit; D-009/D-076).
 
-Check the Vision and ratified floor pins and the presence of the canonical
-files. The fast checks call this program on the road to main
+The fast checks verify the pins and the presence of the canonical files
 (3_Engineering.md, section 3).
 """
 from __future__ import annotations
@@ -13,8 +12,8 @@ import hashlib, os, sys
 VISION_SHA256 = "512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21"
 
 # The ratified AC floors of record (exchange/MERGED_FLOORS_PROPOSAL.md, D-058)
-# Its pin keeps the acceptance basis fixed. A change to a product promise
-# needs the founder's own word under 3_Engineering.md, section 9.
+# A lower floor needs the founder's approval and evidence for the change.
+# Update this pin in the same change (3_Engineering.md, sections 2 and 9).
 FLOORS_SHA256 = "a82123745586a55fa4476d06895274d45a9e3048bc6fc14615d603a45d513024"
 
 CANONICAL = [
@@ -44,7 +43,8 @@ def main() -> int:
     )
     ok = _pin(
         "exchange/MERGED_FLOORS_PROPOSAL.md", FLOORS_SHA256, "floors pin",
-        "restore the ratified floors, or obtain the founder's own approval under 3_Engineering.md, sections 2 and 9, and update the pin in that change",
+        "restore the ratified floors, or document the change and its evidence, obtain the founder's "
+        "approval under 3_Engineering.md, sections 2 and 9, and update the pin in the same change",
     ) and ok
     missing = [f for f in CANONICAL if not os.path.exists(f)]
     if missing:
