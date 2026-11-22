@@ -269,3 +269,21 @@ class TrancheSourceAcquisition(unittest.TestCase):
         del saved["u7_source_observation"]  # acquisition-only checkpoint
         self.output.write_text(json.dumps(checkpoint))
         self.assertEqual(self.run_case({}, resume=True), saved)
+
+    def test_field_names_bind_their_values_and_numeric_zone_ranges_hold_in_annotations(self):
+        for answer, channels, instants, invalid, coverage in (
+            (f'"channel"="member_sms", \'at\' {STAMP}', ["member_sms"], [STAMP], False, "complete"),
+            (f"'via' member_web, received {STAMP}", [], [STAMP], False, "partial"),
+            (f'member_web="member_sms", received {STAMP}', [], [STAMP], False, "partial"),
+            ('channel: "at"', [], [], True, "complete"),
+            (f'received "{STAMP}" (UTC−24:00)', [], [STAMP], True, "complete"),
+            (f'received "{STAMP} (UTC+0060)"', [], [STAMP], True, "complete"),
+            ("at 2026-08-14T02.25UTC−24", [], [], True, "complete"),
+            ("at 2026-08-14T02.25+23:59", [], ["2026-08-13T02:16:00Z"], False, "complete"),
+            ("at 2026-08-14T02.25+1:09", [], [], False, "partial"),
+            (f'"via": "2026-08-14T03:15:00+24:00", received {STAMP}', [], [STAMP], False, "partial"),
+        ):
+            with self.subTest(answer=answer):
+                row = self.run_case({FIELD: answer})
+                self.assertEqual(row["u7_source_observation"], {
+                    "channels": channels, "instants": instants, "invalid": invalid, "coverage": coverage})
