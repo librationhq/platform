@@ -1,9 +1,12 @@
 """Offline transfer qualification against ordinary Git objects in a fictional clone."""
+import json
+import os
 import subprocess
 import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from unittest.mock import patch
 
 from tools.workflow_transfer import (
     OwnerRequest,
@@ -160,6 +163,145 @@ class WorkflowTransferTest(unittest.TestCase):
         self.git("update-ref", "-d", self.branch, self.head)
         with self.assertRaisesRegex(TransferRefused, "destination"):
             self.verify()
+
+
+class FictionalWorkflowPublication(unittest.TestCase):
+    """Exercise the publisher's Git boundary inside two fresh bare fixtures."""
+
+    branch = "refs/heads/codex/fictional-review"
+    workflow = ".github/workflows/fictional-sweep.yml"
+    workflow_content = "name: Fictional transfer fixture\n"
+    receipt_ref = "refs/fictional/receipts/17"
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.publisher = Path(folder.name) / "publisher.git"
+        self.destination = Path(folder.name) / "destination.git"
+        self.env = {
+            "PATH": os.environ["PATH"],
+            "LC_ALL": "C",
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_NO_LAZY_FETCH": "1",
+            "GIT_ALLOW_PROTOCOL": "file",
+            "GIT_TERMINAL_PROMPT": "0",
+            "GIT_AUTHOR_DATE": "2026-06-01T00:00:00Z",
+            "GIT_COMMITTER_DATE": "2026-06-01T00:00:00Z",
+        }
+        for repo in (self.publisher, self.destination):
+            self.git(repo, "init", "--quiet", "--bare", "--template=", "--initial-branch=main")
+
+        readme = self.git(self.publisher, "hash-object", "-w", "--stdin", stdin="Fictional trial.\n")
+        base_entry = f"100644 blob {readme}\tREADME.md\n"
+        self.base_tree = self.git(self.publisher, "mktree", stdin=base_entry)
+        self.head = self.git(self.publisher, "commit-tree", self.base_tree, "-m", "Fictional prepared branch")
+        self.import_commit(self.head)
+        for ref in ("refs/heads/main", self.branch, "refs/heads/codex/fictional-neighbor"):
+            self.git(self.destination, "update-ref", ref, self.head)
+
+        workflow = self.git(self.publisher, "hash-object", "-w", "--stdin", stdin=self.workflow_content)
+        workflows = self.git(self.publisher, "mktree", stdin=f"100644 blob {workflow}\tfictional-sweep.yml\n")
+        github = self.git(self.publisher, "mktree", stdin=f"040000 tree {workflows}\tworkflows\n")
+        tree = self.git(self.publisher, "mktree", stdin=f"040000 tree {github}\t.github\n" + base_entry)
+        target = Transfer("example.edu/fictional", 17, self.branch, self.head, tree)
+        self.pr = PullRequest(target.repository, target.pull_request, self.branch, "fictional-owner", "fictional-maker")
+        self.request = OwnerRequest(self.pr.owner, target)
+        self.grant = ReviewGrant("fictional-reviewer", target)
+        self.registration = PathRegistration(
+            target.repository, self.workflow, "fictional-publisher", self.grant.reviewer, active=True,
+        )
+
+    def git(self, repo, *args, stdin=None):
+        return subprocess.run(
+            ["git", "--no-replace-objects", f"--git-dir={repo}",
+             "-c", "user.name=Fictional Publisher", "-c", "user.email=publisher@example.edu", *args],
+            env=self.env, input=stdin, check=True, capture_output=True, text=True,
+        ).stdout.strip()
+
+    def import_commit(self, oid):
+        self.git(self.destination, "fetch", "--quiet", "--no-tags", "--no-write-fetch-head",
+                 "--no-auto-maintenance", str(self.publisher), oid)
+
+    def refs(self, repo, *prefixes):
+        return self.git(repo, "for-each-ref", "--format=%(refname) %(objectname)", *prefixes)
+
+    def publish_fixture(self, registration, *, after_verification=None):
+        target = self.grant.transfer
+        commit = self.git(self.publisher, "commit-tree", target.tree, "-p", target.expected_head,
+                          "-m", "Fictional approved workflow transfer")
+        self.import_commit(commit)
+        with patch.dict(os.environ, self.env, clear=True):
+            paths = verify_transfer(
+                self.destination, pull_request=self.pr, request=self.request, grant=self.grant,
+                registrations=(registration,), publisher=self.registration.publisher, candidate_commit=commit,
+            )
+        if after_verification is not None:
+            after_verification()
+        try:
+            self.git(self.destination, "update-ref", "--no-deref", target.destination, commit, target.expected_head)
+        except subprocess.CalledProcessError as error:
+            raise TransferRefused("Git refused the conditional update of the fictional destination") from error
+
+        receipt = {"repository": target.repository, "pull_request": target.pull_request,
+                   "destination": target.destination, "expected_head": target.expected_head,
+                   "commit": commit, "tree": target.tree, "publisher": self.registration.publisher,
+                   "paths": paths}
+        receipt_id = self.git(self.publisher, "hash-object", "-w", "--stdin",
+                              stdin=json.dumps(receipt, sort_keys=True) + "\n")
+        self.git(self.publisher, "update-ref", "--no-deref", self.receipt_ref, receipt_id, "0" * len(receipt_id))
+        return receipt_id
+
+    def test_qualified_transfer_writes_one_commit_and_one_verifiable_receipt(self):
+        before = dict(line.split() for line in self.refs(self.destination).splitlines())
+        receipt_id = self.publish_fixture(self.registration)
+        actual = dict(line.split() for line in self.refs(self.destination).splitlines())
+        landed = actual[self.branch]
+        self.assertNotEqual(landed, self.head, "publishing must advance the approved destination")
+        self.assertEqual(actual, before | {self.branch: landed})
+        self.assertEqual(self.git(self.destination, "rev-list", "--count", f"{self.head}..{landed}"), "1")
+        tree, parents = self.git(self.destination, "show", "-s", "--format=%T%n%P", landed).splitlines()
+        self.assertEqual((tree, parents), (self.grant.transfer.tree, self.head))
+        self.assertEqual(self.git(self.destination, "show", f"{landed}:{self.workflow}"),
+                         self.workflow_content.rstrip("\n"))
+        self.assertEqual(self.git(self.publisher, "rev-parse", self.receipt_ref), receipt_id)
+        verified = json.loads(self.git(self.publisher, "cat-file", "blob", receipt_id))
+        self.assertEqual(verified, {
+            "repository": self.pr.repository, "pull_request": self.pr.number, "destination": self.branch,
+            "expected_head": self.head, "commit": landed, "tree": tree,
+            "publisher": self.registration.publisher, "paths": [self.workflow],
+        })
+        with self.assertRaisesRegex(TransferRefused, "expected head"):
+            self.publish_fixture(self.registration)
+        self.assertEqual(self.git(self.publisher, "rev-parse", self.receipt_ref), receipt_id)
+        self.assertEqual(self.git(self.destination, "rev-parse", self.branch), landed)
+
+    def test_head_moving_after_verification_refuses_the_update_and_leaves_no_receipt(self):
+        before = dict(line.split() for line in self.refs(self.destination).splitlines())
+        later = self.git(self.publisher, "commit-tree", self.base_tree, "-p", self.head,
+                         "-m", "Fictional concurrent branch advance")
+        self.import_commit(later)
+
+        def advance():
+            self.git(self.destination, "update-ref", self.branch, later, self.head)
+
+        with self.assertRaisesRegex(TransferRefused, "conditional update") as refused:
+            self.publish_fixture(self.registration, after_verification=advance)
+        self.assertIsInstance(refused.exception.__cause__, subprocess.CalledProcessError)
+        self.assertIn(f"is at {later} but expected {self.head}", refused.exception.__cause__.stderr)
+        actual = dict(line.split() for line in self.refs(self.destination).splitlines())
+        self.assertEqual(actual, before | {self.branch: later})
+        self.assertEqual(self.refs(self.publisher, self.receipt_ref), "")
+
+    def test_revoked_or_wrong_scope_leaves_the_destination_and_receipt_untouched(self):
+        refs = self.refs(self.destination)
+        for registration in (replace(self.registration, active=False),
+                             replace(self.registration, path=".github/workflows/fictional-neighbor.yml")):
+            with self.subTest(registration=registration):
+                with self.assertRaisesRegex(TransferRefused, "active registration"):
+                    self.publish_fixture(registration)
+                self.assertEqual(self.refs(self.destination), refs)
+                self.assertEqual(self.refs(self.publisher, self.receipt_ref), "")
 
 
 if __name__ == "__main__":
