@@ -197,8 +197,8 @@ class _Adapter:
 
 
 class PolicyFloors(unittest.TestCase):
-    """E5.3's four floors, each attacked from the configuration surface a
-    customer actually owns, and each refusing."""
+    """Each of the four floors in 3_Engineering.md, section 7, refuses a
+    configuration that a customer could otherwise use to disable it."""
 
     @classmethod
     def setUpClass(cls):
@@ -378,7 +378,7 @@ class PolicyFloors(unittest.TestCase):
             "w-e53-c")
         self.assertEqual(sent, ["+15550172"],
                          "a CRITICAL notice was disabled by the campus's "
-                         "own opt-out row — E5.3 floor 1: guidance to "
+                         "own opt-out row — floor 1 (3_Engineering.md, section 7): guidance to "
                          "affected people cannot be disabled")
         self.assertEqual(row[0], "gateway_accepted")
         return ("member_contacts.opted_out=TRUE stopped the routine notice "
@@ -428,7 +428,7 @@ class PolicyFloors(unittest.TestCase):
             got = self._as_role(role, "SELECT reporter_ref FROM spine.reports")
             self.assertIsInstance(
                 got, str,
-                f"{role} READ reporter identity — E5.3 floor 2: no "
+                f"{role} READ reporter identity — floor 2 (3_Engineering.md, section 7): no "
                 "configuration reaches it")
             # **THE REFUSAL IS TABLE-GRAIN, AND THAT IS THE STRONGER
             # ANSWER, MEASURED.** The first version of this line demanded
@@ -512,7 +512,7 @@ class PolicyFloors(unittest.TestCase):
                  "answer_class = 'the_dean_said_so', answered_by = 'nobody' "
                  "WHERE appeal_id = %s",
                  "an appeal was answered in a class nobody published — "
-                 "E5.3 floor 3: outside published authority")):
+                 "floor 3 (3_Engineering.md, section 7): outside published authority")):
             with self.assertRaises(psycopg.errors.CheckViolation, msg=why):
                 with self.conn.cursor() as cur:
                     cur.execute(sql, (appeal,))
@@ -583,7 +583,7 @@ class PolicyFloors(unittest.TestCase):
                     with self.assertRaises(
                             ValueError,
                             msg=f"the sweep ran anyway with {key} configured "
-                                "away — E5.3 floor 4: the quiet veto") as got:
+                                "away — floor 4 (3_Engineering.md, section 7): the quiet veto") as got:
                         derive_unreached(self.conn, tenant_id=T1,
                                          notice_id=notice)
                     self.assertIn(
@@ -627,13 +627,13 @@ class PolicyFloors(unittest.TestCase):
         have run, and then asserts the two things four separate tests can
         never assert: that the probes are EXACTLY the declared floors, and
         that every one of them actually REFUSED something. A floor added to
-        E5.3 with no probe fails here; a probe deleted fails here naming the
-        floor; a probe whose guard was removed — so the call now simply
+        section 7 of 3_Engineering.md with no probe fails here; a probe deleted
+        fails here naming the floor; a probe whose guard was removed — so the call now simply
         succeeds — cannot return a refusal, and fails here too.
         """
         declared = [key for key, _ in FLOORS]
         self.assertEqual(len(declared), 4,
-                         "E5.3 ratifies FOUR floors and the gate row claims "
+                         "3_Engineering.md, section 7, names four floors and the gate row claims "
                          "four; this declaration no longer carries four")
         probes = sorted(name[len("_floor_"):] for name in dir(self)
                         if name.startswith("_floor_"))
