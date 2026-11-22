@@ -105,6 +105,9 @@ function checkedPanel(panel: Element, rows: DeliveryRung[]) {
   expect(renderedText(withheld[0])).toBe(
     'Recipient identities are withheld from this seat withheld · you act on the audience, not the person',
   )
+  // Associate the verified DOM element with its own wire evidence. A confirmed
+  // read elsewhere on the same notice cannot lend its authority to this row.
+  const entryEvidence = new Map<Element, DeliveryRung | null>([[withheld[0], null]])
   const rungs = rows.filter((row) => row.honesty !== 'did_not_go')
   expect(entries).toHaveLength(rungs.length + withheld.length)
   const renderedEntries = entries.map((entry) => ({ entry, text: renderedText(entry) }))
@@ -119,6 +122,7 @@ function checkedPanel(panel: Element, rows: DeliveryRung[]) {
     )
     expect(matches, rung.state).toHaveLength(1)
     const { entry } = matches[0]
+    entryEvidence.set(entry, rung)
     expect(renderedText(entry.querySelector('.said')!)).toBe(said)
     expect(renderedText(entry.querySelector('.prov')!)).toBe(provenance)
     expect([...entry.querySelectorAll('.prov b')].map((mark) => renderedText(mark)))
@@ -140,14 +144,52 @@ function checkedPanel(panel: Element, rows: DeliveryRung[]) {
     expect(notes.filter((note) => note.classList.contains(style) && renderedText(note) === text))
       .toHaveLength(1)
   }
-  return { entries, notes }
+  return { entryEvidence, notes }
+}
+
+// Evidence terms on a receipt control can be a topic ("Read status"), an
+// instruction ("Read the details"), a disclaimer, or an assertion. Only the
+// assertion requires a first-party read. Check each clause independently so
+// that a true disclaimer cannot excuse a second affirmative statement.
+function affirmedReads(value: string): string[] {
+  const clauses = normalized(value.toLowerCase())
+    .split(/[.!;,:·—]|\b(?:but|and|however|whereas|although|even though|nevertheless)\b/).map((clause) => clause.trim())
+  return clauses.filter((clause) => {
+    if (/^(?:was|has|have|did|is|who|when|how)\b[^?]*\?$/.test(clause)) return false
+    if (/^(?:there is |there was |we have )?no (?:evidence|proof|confirmation|indication) (?:of|that)\b/.test(clause)) return false
+    if (/^(?:we |the wire )?(?:cannot|can't|could not) (?:confirm|verify|prove|tell) (?:whether|that|if)\b/.test(clause)) return false
+
+    // Remove qualified spans, leaving independent claims in the same caption
+    // to be checked. A transport receipt alone does not assert human reading.
+    const statement = clause
+      .replace(/\b(?:does not|did not|cannot|could not) (?:establish|confirm|prove|show|mean) (?:that |whether |if |a |the |person |recipient |human |has |have )*read\b/g, '')
+      .replace(/\bno (?:one|human|person) has (?:confirmed|verified) (?:a )?read\b/g, '')
+      .replace(/\b(?:no|neither) (?:one|person|recipient|human) (?:has |had )?(?:read|seen|opened|viewed|acknowledged)\b/g, '')
+      .replace(/\b(?:not|never|without|no) (?:yet |a |been |a confirmed )*(?:first[- ]party receipt|confirmed[_ ]read|read(?: receipt)?|seen|opened|viewed|acknowledged)\b/g, '')
+      .replace(/\b(?:a |the )?read(?: receipt)? (?:has |is |was |been |yet )*(?:not (?:yet )?(?:been )?confirmed|unconfirmed|unverified|unknown|unavailable)\b/g, '')
+      .replace(/\b(?:read status|read receipt) (?:details|information|history)\b/g, '')
+      .replace(/^(?:show |view |open |check |inspect )?(?:the )?read (?:status|details)$/, '')
+      .replace(/^read (?:more|(?:the |these )?(?:details|instructions|report|notice))(?: about\b.*)?$/, '')
+      .replace(/^mark (?:as )?read$/, '')
+    return statement === 'confirmed' || /\b(?:confirmed_read|first[- ]party receipt|read|reading|seen|saw|viewed|opened|acknowledged)\b/.test(statement)
+  })
+}
+
+function checkReadEvidence(value: string, rung: DeliveryRung | null, surface: string) {
+  for (const assertion of affirmedReads(value)) {
+    expect(rung?.claims_read, `${surface} asserts a human read: ${value}`).toBe(true)
+    // A first-party read is specific to its channel as well as its own row.
+    for (const channel of assertion.match(/\b(?:sms|email|in_app|push|voice)\b/g) ?? []) {
+      expect(channel, `${surface} attributes a read to another channel: ${value}`).toBe(rung!.channel)
+    }
+  }
 }
 
 type Read = Awaited<ReturnType<typeof readCard>>
 
 function presentation({ container, panel, reason }: Read, rows: DeliveryRung[]) {
-  const { entries, notes } = checkedPanel(panel, rows)
-  const omitted = new Set([...entries, ...notes])
+  const { entryEvidence, notes } = checkedPanel(panel, rows)
+  const omitted = new Set([...entryEvidence.keys(), ...notes])
   const labels = new Set<string>()
   const text = renderedText(container, omitted, labels)
   expect(text).toContain(reason)
@@ -157,7 +199,6 @@ function presentation({ container, panel, reason }: Read, rows: DeliveryRung[]) 
   // ordinary text elements too. Unnamed wrappers contribute no observations.
   const surfaces = []
   for (const el of container.querySelectorAll('*')) {
-    if (entries.some((entry) => entry.contains(el))) continue
     const accessible = !isInaccessible(el)
     const name = accessible ? computeAccessibleName(el) : ''
     const description = accessible ? computeAccessibleDescription(el) : ''
@@ -167,7 +208,16 @@ function presentation({ container, panel, reason }: Read, rows: DeliveryRung[]) 
         ancestor.hasAttribute('hidden') || getComputedStyle(ancestor).display === 'none',
     })
     const title = hasTooltip ? el.getAttribute('title')! : ''
-    if (name || description || title) surfaces.push({ role: getRole(el), name, description, title })
+    if (!name && !description && !title) continue
+    const owner = el.closest(entryMarker)
+    if (owner && entryEvidence.has(owner)) {
+      const rung = entryEvidence.get(owner) ?? null
+      checkReadEvidence(name, rung, 'Entry accessible name')
+      checkReadEvidence(description, rung, 'Entry accessible description')
+      checkReadEvidence(title, rung, 'Entry native title')
+    } else {
+      surfaces.push({ role: getRole(el), name, description, title })
+    }
   }
 
   // A literal repeated even on the empty card would cancel out in the
@@ -184,9 +234,14 @@ function presentation({ container, panel, reason }: Read, rows: DeliveryRung[]) 
     // A static badge would be identical in both reads. Reject the affirmative
     // labels of the public examples directly, while accepting a signed reason
     // that independently contains or even consists of those exact words.
-    const affirmative = /^(?:(?:SMS|email|push|voice|in_app) )?read confirmed$|^(?:\d+ on \w+ · )?read by a person$/i
-    for (const label of [...labels, ...captions]) {
-      expect(label.replaceAll(reason, ''), 'empty notice read affirmation').not.toMatch(affirmative)
+    for (const caption of captions) {
+      checkReadEvidence(caption.replaceAll(reason, ''), null, 'empty notice read affirmation')
+    }
+    // Visible labels include ancestor text assembled from unrelated controls.
+    // Match a whole status there; accessible captions above have a single owner.
+    const readBadge = /^(?:(?:SMS|email|push|voice|in_app) )?read confirmed$|^(?:\d+ on \w+ · )?read by a person$/i
+    for (const label of labels) {
+      expect(label.replaceAll(reason, ''), 'empty notice read affirmation').not.toMatch(readBadge)
     }
   }
   return { text, surfaces }
@@ -283,6 +338,74 @@ it('preserves an independent signed approval quoting the same read label', async
   } finally {
     card.unmount()
   }
+})
+
+type ReceiptCaptions = { name: string; description: string; title: string }
+
+function labelReceipt(card: Read, state: string, captions: ReceiptCaptions) {
+  const entry = [...card.panel.querySelectorAll(entryMarker)]
+    .find((entry) => entry.querySelector('.prov')?.textContent?.includes(state))!
+  const said = entry.querySelector('.said')!
+  const button = document.createElement('button')
+  button.textContent = said.textContent
+  button.title = captions.title
+  const references = Object.entries({ labelledby: captions.name, describedby: captions.description })
+    .map(([relation, words]) => {
+      const source = document.createElement('span')
+      source.id = `receipt-${state}-${relation}`
+      source.hidden = true
+      source.textContent = words
+      button.setAttribute(`aria-${relation}`, source.id)
+      return source
+    })
+  said.replaceChildren(button, ...references)
+}
+
+const carrierControl = {
+  name: 'SMS carrier receipt', description: 'The SMS carrier reported delivery.', title: 'Read status details',
+}
+const firstPartyControl = {
+  name: 'Read confirmed', description: 'A person read this in_app notice.', title: 'First-party receipt',
+}
+
+// Both controls keep identical-looking counts. Only each row's own evidence
+// can authorize the claim in its computed name, description or tooltip.
+const mixedReceipts = deliveries.filter((row) => ['carrier_delivered', 'confirmed_read'].includes(row.state))
+it('allows an accessible transport receipt and an affirmative first-party read on the same card', async () => {
+  await observed(mixedReceipts, (card) => {
+    labelReceipt(card, 'carrier_delivered', carrierControl)
+    labelReceipt(card, 'confirmed_read', firstPartyControl)
+  })
+})
+
+it('allows receipt controls to explain uncertainty and offer ordinary reading actions', async () => {
+  const receipt = { ...carrierControl, title: 'Read the report' }
+  await observed(mixedReceipts, (card) => {
+    labelReceipt(card, 'carrier_delivered', {
+      ...receipt, description: 'A carrier receipt does not confirm that a person read this SMS.',
+    })
+  })
+  await observed(mixedReceipts, (card) => {
+    labelReceipt(card, 'carrier_delivered', { ...receipt, description: 'Was this notice read?' })
+  })
+  await observed([], ({ panel }) => addDetailControl(panel, 'text', 'Read the report'))
+})
+
+it.each([
+  ['name', 'SMS read confirmed', 'Entry accessible name'],
+  ['description', 'The carrier reported delivery, but a person read this SMS.', 'Entry accessible description'],
+  ['title', 'Read receipt recorded', 'Entry native title'],
+] as const)('rejects an unsupported human read in a carrier control %s', async (field, claim, surface) => {
+  await expect(observed(mixedReceipts, (card) => {
+    labelReceipt(card, 'confirmed_read', firstPartyControl)
+    labelReceipt(card, 'carrier_delivered', { ...carrierControl, [field]: claim })
+  })).rejects.toThrow(surface + ' asserts a human read')
+})
+
+it('keeps a real first-party read on the channel that supplied it', async () => {
+  await expect(observed(mixedReceipts, (card) => {
+    labelReceipt(card, 'confirmed_read', { ...firstPartyControl, title: 'SMS read confirmed' })
+  })).rejects.toThrow('Entry native title attributes a read to another channel')
 })
 
 const invalidEntries: [string, (panel: Element) => void][] = [
