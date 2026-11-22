@@ -115,7 +115,7 @@ if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
 import psycopg  # noqa: E402
-from evals.tranche import u7_capture  # noqa: E402
+from evals.tranche import u7_capture, u7_fresh_score  # noqa: E402
 from packages.spine import worker  # noqa: E402
 from packages.spine.understand import spend  # noqa: E402
 from packages.spine.understand.prompts import (  # noqa: E402
@@ -462,6 +462,8 @@ def main() -> int:
     print(f"route: {route.provider} {route.model_id}", flush=True)
 
     cases = load_cases(files)
+    score_fresh = os.environ.get("TRANCHE_FRESH_U7") == "1"
+    score_ids = {packet["id"] for packet in cases if score_fresh and u7_fresh_score.enrolled(packet)}
     print(f"cases: {len(cases)} from {files}", flush=True)
 
     results, stop, stop_diag = [], None, None
@@ -482,14 +484,16 @@ def main() -> int:
     for i, case in enumerate(cases):
         if case["id"] in done_ids:
             continue
-        acquire_source = u7_capture.DECLARATION in case
+        score_source = score_fresh and u7_fresh_score.enrolled(case)
+        acquire_source = score_source or u7_capture.DECLARATION in case
         received = None
         if acquire_source:
             synthetic, = conn.execute("SELECT synthetic FROM spine.tenants WHERE tenant_id = %s", (tenant,)).fetchone()
             if not synthetic:
                 print("U7 source capture requires a fictional tenant.", flush=True)
                 return 2
-            received = u7_capture.fixture_time(case[u7_capture.DECLARATION])
+            declared = case.get(u7_capture.DECLARATION, u7_fresh_score.PACKET_RECEIPTS.get((case["id"], case.get("channel"))))
+            received = u7_capture.fixture_time(declared)
         wait_out_open_breaker(conn)
         und = worker.assemble_understanding(
             conn, window_at=lambda now: "business_hours")
@@ -544,9 +548,20 @@ def main() -> int:
         if acquire_source:
             row["u7_source_capture"] = (capture.attributed(conn, tenant, card_id) if capture is not None
                                         else u7_capture.unavailable("invalid_fixture_time"))
+        if score_source:
+            status = u7_fresh_score.grade(row["u7_source_capture"], case.get("channel"), received, _HARNESS.CHANNELS)
+            row["u7_fresh_source"] = status
+            if status == "wrong":
+                disagreements.append("u7.source_and_timestamp: the answer disagrees with the report header")
+                row["passed"] = False
+            elif status == "unavailable" and not disagreements:
+                row["passed"] = None
         results.append(row)
+        verdict = "PASS" if row["passed"] else f"DISAGREE({len(disagreements)})"
+        if row["passed"] is None:
+            verdict = "UNAVAILABLE"
         print(f"[{i+1}/{len(cases)}] {case['id']}: "
-              f"{'PASS' if row['passed'] else 'DISAGREE(' + str(len(disagreements)) + ')'} "
+              f"{verdict} "
               f"route={row['route']} {secs}s ${usd:.3f}", flush=True)
         pathlib.Path(out_path).write_text(
             json.dumps({"results": results, "stop": reason,
@@ -565,15 +580,27 @@ def main() -> int:
     for r in results:
         for k in r["classes"]:
             strata.setdefault(k, []).append(r["passed"])
-    summary = {s: {"n": len(v), "pass": sum(v),
-                   "wilson95": [round(x, 4) for x in wilson(sum(v), len(v))]}
-               for s, v in strata.items()}
+    summary = {}
+    for name, values in strata.items():
+        measured = [value for value in values if value is not None]
+        passes = sum(measured)
+        summary[name] = {"n": len(measured), "pass": passes,
+                         "wilson95": [round(x, 4) for x in wilson(passes, len(measured))] if measured else None}
+        if len(measured) < len(values):
+            summary[name]["unavailable"] = len(values) - len(measured)
     final = {"ran_at": datetime.now(timezone.utc).isoformat(), "files": files,
              "cases_run": len(results),
-             "passed": sum(r["passed"] for r in results),
+             "passed": sum(r["passed"] is True for r in results),
              "stop": stop, "stop_diagnosis": stop_diag,
              "strata": summary, "results": results,
              "spend_total_usd": results[-1]["spend_total_usd"] if results else 0}
+    if score_ids or any("u7_fresh_source" in row for row in results):
+        # A prior capture-only row cannot acquire a grade when resumed.
+        observations = [row.get("u7_fresh_source", "unavailable") for row in results
+                        if "u7_fresh_source" in row or row["id"] in score_ids]
+        correct, wrong = observations.count("correct"), observations.count("wrong")
+        final["u7_fresh_source"] = {"correct": correct, "wrong": wrong, "n": correct + wrong,
+                                    "unavailable": observations.count("unavailable")}
     pathlib.Path(out_path).write_text(
         json.dumps(final, indent=1, default=str), encoding="utf-8")
     print(json.dumps({k: v for k, v in final.items() if k != "results"},

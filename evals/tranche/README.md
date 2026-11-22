@@ -38,3 +38,25 @@ field without copying its prose. Missing fields, abstentions and ambiguous
 attribution have an unavailable reason. The existing case and stratum grades
 keep their original meaning. Previously checkpointed cases retain their
 original rows when resumed.
+
+Set `TRANCHE_FRESH_U7=1` to score newly dispatched fictional U7 receipts.
+With the usual `TRANCHE_FILES=packet_blanks.json`, this mode seats the two
+complete-packet cases at their declared fictional receipt times of 02:14 UTC
+(web) and 02:15 UTC (SMS) on 14 August 2026. The third packet keeps the
+ordinary evaluation. A case file with its own `tranche_u7_received_at` also
+works. The usual provider and spending approvals apply to a live evaluation.
+
+Each selected row gets a `u7_fresh_source` status. The summary gives the
+counts of correct, wrong and unavailable answers. Its denominator counts
+correct and wrong answers. A verified source mismatch adds a case
+disagreement. Other established disagreements keep their own effect.
+A digest, absent field, abstention, ambiguous attribution or unsupported
+receipt form supplies no source verdict. An observed explicit null lacks
+both required facts and counts as wrong. Quotations and equivalent explicit
+offsets can identify the displayed instant. Conflicting channels, instants
+or zone annotations disagree. Receipt accuracy alone cannot establish that
+every other packet field was correct.
+
+On resume a previously saved row that lacks a fresh verdict stays as
+published. If selected by fresh mode it contributes one unavailable
+observation. Use a new output path to measure a new run.
