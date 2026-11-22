@@ -228,7 +228,8 @@ def complete_protect(cur, *, tenant_id: str, card_id) -> bool:
 
 def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                 reason: str, act: str,
-                actor_type: str = "human", require_due: bool = False) -> dict:
+                actor_type: str = "human", require_due: bool = False,
+                due_before=None) -> dict:
     literal, from_states, to_state, rows_may_exist, supersedes_approval = \
         _ACTS[act]
     if not has_visible_character(actor_ref):
@@ -253,10 +254,20 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                 "UPDATE spine.notices SET state = %s "
                 "WHERE tenant_id = %s AND notice_id = %s "
                 "AND state = ANY(%s) "
-                + ("AND expiry IS NOT NULL AND expiry <= clock_timestamp() "
+                # THE SWEEPER'S CAS RE-CHECKS THE CLOCK IT SWEPT ON (#483):
+                # the worker's own clock for an active notice when one is
+                # passed (`due_before`, Q-35's rule, as before), and the
+                # database's clock, inclusively, for everything else — always
+                # for a dispatching notice, because the activation and the
+                # wire handoff it races read that clock too.
+                + (("AND expiry IS NOT NULL AND expiry < %s "
+                    if due_before is not None else
+                    "AND expiry IS NOT NULL AND expiry <= clock_timestamp() ")
                    if require_due else "")
                 + "RETURNING card_id, approval_id, expiry",
-                (to_state, tenant_id, notice_id, list(from_states)))
+                (to_state, tenant_id, notice_id, list(from_states))
+                + ((due_before,) if require_due and due_before is not None
+                   else ()))
             row = cur.fetchone()
             if row is None:
                 cur.execute("SELECT state, expiry FROM spine.notices WHERE "
@@ -274,7 +285,8 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                         f"no notice {notice_id!r} is readable in this tenant")
                 if require_due and got[0] in from_states:
                     raise ValueError(
-                        f"notice {notice_id!r} has no due expiry at the database clock")
+                        f"notice {notice_id!r} has no due expiry on the "
+                        "sweeper's clock")
                 raise ValueError(
                     f"notice {notice_id!r} cannot be {act}d: it is "
                     f"{got[0]!r} and {act} moves only "
@@ -518,34 +530,44 @@ def expire_due_notices(conn, *, tenant_id: str, now=None,
     ending act as a hand expiry (`expire_notice`'s machinery): the held rows
     end with the notice.
 
-    **TWO ENDINGS, ONE CLOCK (#483).** An active notice ends `expired`
-    (served); a `dispatching` notice whose clock passes before activation
-    ends `dispatch_expired` (unserved, every person it did not reach owed a
-    human's last inch). The DATABASE's clock decides, inclusively: each end
-    re-checks `expiry <= clock_timestamp()` in its CAS under the notice's
-    parent lock, so the sweep, the activation and a wire handoff cannot both
-    win. `now` is kept for old callers and has no authority over that clock.
-    Each failure is logged and appended to `errors` when supplied, so a bad
-    notice cannot starve later ones or read as an unqualified clean sweep.
+    **TWO ENDINGS, EACH ON THE CLOCK IT RACES (#483).** An active notice
+    ends `expired` (served) when its expiry is before `now`, the worker's
+    own wall clock (`worker._expire` passes it; Q-35's rule, unchanged; with
+    no `now`, the database's clock decides, inclusively). A `dispatching`
+    notice whose expiry reaches the DATABASE's clock, inclusively
+    (`expiry <= clock_timestamp()`), ends `dispatch_expired` (unserved, every
+    person it did not reach owed a human's last inch) whatever `now` says:
+    the activation and the wire handoff it races read that clock
+    (`dispatch.NOTICE_UNEXPIRED`), so under the notice's parent lock the
+    sweep, the activation and a handoff cannot both win. Each end re-checks
+    its own clock in its CAS. Each failure is logged and appended to
+    `errors` when supplied, so a bad notice cannot starve later ones or read
+    as an unqualified clean sweep.
     """
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            "SELECT notice_id, state FROM spine.notices "
-            "WHERE tenant_id = %s "
-            "  AND state IN ('notice_active','dispatching') "
-            "  AND expiry IS NOT NULL AND expiry <= clock_timestamp() "
-            "ORDER BY expiry, notice_id", (tenant_id,))
+            "SELECT notice_id, state, expiry FROM spine.notices "
+            "WHERE tenant_id = %(t)s AND expiry IS NOT NULL AND ("
+            "  (state = 'notice_active' AND CASE WHEN %(now)s::timestamptz "
+            "     IS NULL THEN expiry <= clock_timestamp() "
+            "     ELSE expiry < %(now)s::timestamptz END) "
+            "  OR (state = 'dispatching' AND expiry <= clock_timestamp())) "
+            "ORDER BY expiry, notice_id", {"t": tenant_id, "now": now})
         due = cur.fetchall()
     expired = []
-    for notice_id, state in due:
+    for notice_id, state, expiry in due:
+        dispatching = state == "dispatching"
         try:
             expired.append(_end_notice(
                 conn, tenant_id=tenant_id, notice_id=str(notice_id),
                 actor_ref="notify.expiry_sweeper",
-                reason="the notice's signed expiry reached the database clock",
-                act="dispatch_expire" if state == "dispatching" else "expire",
-                actor_type="system_job", require_due=True))
+                reason=(f"the notice's own expiry {expiry.isoformat()} passed "
+                        "— a human set this clock at dispatch and the sweeper "
+                        "enforces it"),
+                act="dispatch_expire" if dispatching else "expire",
+                actor_type="system_job", require_due=True,
+                due_before=None if dispatching else now))
         except Exception as exc:
             # A second sweeper may have read the same due row before this
             # one's parent lock was acquired. Once the winner commits, the

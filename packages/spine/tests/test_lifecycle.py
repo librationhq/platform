@@ -1686,7 +1686,12 @@ class Lifecycle(unittest.TestCase):
                         "expiry = clock_timestamp() + interval '60 seconds' "
                         "WHERE tenant_id = %s AND notice_id = %s",
                         (T1, notice))
-        caller_future = datetime.now(timezone.utc) + timedelta(days=365)
+        # A caller clock past this dispatch's database expiry (60 s ahead)
+        # has no authority over it. Five minutes, not a year: an ACTIVE
+        # notice still ends on the worker's clock (Q-35, `worker._expire`;
+        # main's `test_confession_told_first` w11b), and this campus's other
+        # active notices carry clocks days away, so this sweep ends nothing.
+        caller_future = datetime.now(timezone.utc) + timedelta(minutes=5)
         self.assertEqual(expire_due_notices(self.conn, tenant_id=T1,
                                             now=caller_future), [])
         with self.conn.cursor() as cur:

@@ -32,9 +32,9 @@ What stays off the send clock, by design, and why:
       clock) and its seal's `created_at` (chain clock) may now differ;
   (c) writers off the walked paths: `record_dlr`, the endpoint
       suppression record, `notify/lifecycle.py`, `ride_back.send_due`;
-  (d) the lifecycle sweeper (~~the process clock~~ the database's clock
-      since EX1, #483, as `worker._expire` documents) and `_mark_beat` (the
-      database's clock).
+  (d) the lifecycle sweeper (the process clock for an active notice, and
+      since EX1, #483, the database's clock for a dispatching one, as
+      `worker._expire` documents) and `_mark_beat` (the database's clock).
 
 The invariant parses `send.py` and `worker.py` with `ast` and never
 imports them for it. Fixtures are fictional (555-01xx, example.edu).
@@ -332,13 +332,6 @@ class SendClock(unittest.TestCase):
     def setUp(self):
         # A reconcile and a release read the whole campus: earlier notices
         # are ended on their own clocks first, so every count is this leg's.
-        # Since EX1 (#483) the sweeper's `now` has no authority over the
-        # database's clock, so the earlier active notices' clocks are brought
-        # to it first (`test_ac10_crash_replay`'s own setUp, the same cure).
-        with self.conn.cursor() as cur:
-            cur.execute("UPDATE spine.notices SET expiry = clock_timestamp() "
-                        "WHERE tenant_id = %s AND state = 'notice_active'",
-                        (T1,))
         expire_due_notices(self.conn, tenant_id=T1,
                            now=datetime.now(timezone.utc) + timedelta(days=8))
 

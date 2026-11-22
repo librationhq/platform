@@ -715,16 +715,19 @@ def _expire(conn, *, tenant_id: str) -> dict:
     as `dispatch_expired`, only when non-zero, so every exact
     `{"expired": n}` this organ answered before still reads the same.
 
-    **IT USES THE DATABASE'S CLOCK, NEVER THE BEAT'S `now`, AND THAT IS NOT
-    A DETAIL.** The beat's `now` is a DOMAIN input — `assess_and_draft`'s
+    **IT USES THE WALL CLOCK, NOT THE BEAT'S `now`, AND THAT IS NOT A
+    DETAIL.** The beat's `now` is a DOMAIN input — `assess_and_draft`'s
     impact window brackets it, and a witness or a replay legitimately walks
     a fixture date. Enforcing a human's real-world deadline against a
     fixture clock would expire live notices on a rehearsal's calendar.
-    ~~So the sweeper reads the process clock and the fence reads the
-    database's.~~ Since #483 the sweeper, the activation and the wire
-    handoff all read the database's clock (`expiry <= clock_timestamp()`,
-    inclusive) under the notice's parent lock, so the three cannot disagree
-    about one instant.
+    So the sweeper reads the process clock for an ACTIVE notice and the
+    fence reads the database's; both are wall clocks, and a skew between
+    them only decides WHICH of the two refuses first — the notice is refused
+    either way. **A `dispatching` notice is the exception (#483):** its end
+    races the activation and the wire handoff, which read the database's
+    clock, so its end reads that clock too (`expiry <= clock_timestamp()`,
+    inclusive), under the notice's parent lock, and the three cannot
+    disagree about one instant.
 
     **AND THE RIDE-BACK ASK'S HOUSEKEEPING RUNS FIRST, IN ITS OWN CATCH
     (2026-09-30; PR-135 A1; plan v3 §1.5b).** This organ is ungated, so an
@@ -739,7 +742,8 @@ def _expire(conn, *, tenant_id: str) -> dict:
         asks = {"errors": [{"code": "housekeeping",
                             "error": type(exc).__name__}]}
     failures = []
-    ended = expire_due_notices(conn, tenant_id=tenant_id, errors=failures)
+    ended = expire_due_notices(conn, tenant_id=tenant_id,
+                               now=datetime.now(timezone.utc), errors=failures)
     # COUNT ONLY: each entry names a notice and its ending, and the record
     # already carries every one (`notice.expired`, sealed). γ-D2's
     # log-shape question is RULED and this is its answer (C3-4).
