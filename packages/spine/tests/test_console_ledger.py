@@ -627,7 +627,7 @@ class ConsoleLedgerTest(unittest.TestCase):
         their own contact (written by `intake.py` as `_actor {type: human,
         ref: reporter_ref}`, popped into `spine.events.actor_ref` by `fold.py`,
         served by `ledger.py`). Two hops from the open queue, no cookie, a
-        person's phone number — a breach of E5.3 floor 2 (reporter identity is
+        person's phone number — a breach of floor 2 (3_Engineering.md, section 7; reporter identity is
         never exposed to accused parties, vendors, or recipients).
 
         The founder ruled the ledger GATED, extending the C2-3 / R3 gate from

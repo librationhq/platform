@@ -1818,11 +1818,11 @@ class TestMigrationCorpus(unittest.TestCase):
             self.assertEqual(
                 found, allowed,
                 f"{p.name}: L6 — weakening shape(s) not enumerated in "
-                f"ALLOWED_WEAKENINGS: {found} vs {allowed}. Under v1.20 a "
-                "weakening is a campaign P0 unless it is a REVIEWED law "
-                "change: add it here with its reason, and re-witness the "
-                "law it weakens in db/apply_harness.py with a named= "
-                "probe, or do not land it.")
+                f"ALLOWED_WEAKENINGS: {found} vs {allowed}. Restore the guard "
+                "or obtain the founder's approval under 3_Engineering.md, "
+                "sections 2 and 9. An approved weakening needs its reason "
+                "here and a named= probe in db/apply_harness.py for the "
+                "promise it affects.")
 
     def test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING(self):
         """**THE FOUNDER'S C5-10 RULING, HALF ONE:** *"`ENABLE REPLICA
