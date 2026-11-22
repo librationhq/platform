@@ -360,6 +360,53 @@ _CLOSED = ("(d.state = 'failed' OR " + _EXHAUSTED + " "
 #: with no arm here. This arm releases nobody either way.
 #: `sending` is neither: the wire may yet answer, and `mark_ambiguous` moves it.
 #: Over alias `cn`, the notice each row belongs to (0006's foreign key).
+#: **REACH ON A DISPATCH THAT EXPIRED IS THE REACH ITS END PROVED (#483).**
+#: Over aliases `d` (a delivery row) and `cn` (its notice): a row at the bar
+#: counts as reach unless its notice is `dispatch_expired` and the end's own
+#: seal (`notice.expired`, `to_state` `dispatch_expired`, `lifecycle.py`)
+#: does not list the row in `reached_at_end`. So an answer recorded AFTER
+#: the end — the wire's answer to bytes in flight at the end, a carrier's
+#: delivery report, an ESP's delivery event — is kept as the fact it is and
+#: establishes no reach: the person stays owed a human's last inch, and the
+#: acceptance's sentence holds (*"a late callback preserves expiry and cannot
+#: establish confirmed reach"*). A row that fell below the bar after the end
+#: (a late bounce) is not reach either, because the row must ALSO be at the
+#: bar now. Read in both homes of the chain, as `_RESEND_SEALED` reads them;
+#: a seal the record cannot read proves nothing, the safe side.
+_PROVEN_AT_END = ("EXISTS (SELECT 1 FROM {home} x "
+                  "  WHERE x.tenant_id = d.tenant_id "
+                  "  AND x.card_id = cn.card_id "
+                  "  AND x.literal = 'notice.expired' "
+                  "  AND x.payload->>'notice_id' = d.notice_id::text "
+                  "  AND x.payload->>'to_state' = 'dispatch_expired' "
+                  "  AND x.payload->'reached_at_end' @> "
+                  "      jsonb_build_array(d.delivery_id::text))")
+_REACH_PROVEN = ("(d.state = ANY(%(reached)s) AND (cn.state <> 'dispatch_expired' "
+                 "OR " + _PROVEN_AT_END.format(home="spine.event_staging")
+                 + " OR " + _PROVEN_AT_END.format(home="spine.events") + "))")
+
+
+def reached_only_after_end(conn, *, tenant_id: str, notice_id: str) -> set[str]:
+    """The people of a `dispatch_expired` notice who are at the bar NOW only
+    through an answer recorded after its end (`_REACH_PROVEN`): reach the
+    record holds and the end did not prove. Empty for any other notice.
+    `confession.py::confession_told_first` reads it, so a late callback tells
+    no harmed person first either."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT d.recipient_ref FROM spine.delivery_projections d "
+            "JOIN spine.notices cn ON cn.tenant_id = d.tenant_id "
+            "  AND cn.notice_id = d.notice_id "
+            "WHERE d.tenant_id = %(t)s AND d.notice_id = %(n)s "
+            "  AND cn.state = 'dispatch_expired' "
+            "GROUP BY d.recipient_ref "
+            "HAVING bool_or(d.state = ANY(%(reached)s)) "
+            f"  AND NOT bool_or({_REACH_PROVEN})",
+            {"t": tenant_id, "n": notice_id, "reached": list(_REACHED)})
+        return {r for (r,) in cur.fetchall()}
+
+
 _CONFESSION_ENDED = ("(cn.harm_correction "
                      "AND cn.state NOT IN ('dispatching', 'notice_active'))")
 #: `coalesce`: these sit under `bool_and`, which skips a NULL, and a NULL
@@ -566,8 +613,9 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
         timeouts = _policy(cur)
         cur.execute(
             "SELECT d.notice_id, d.recipient_ref, "
-            # the bar, asked of the PERSON
-            "  bool_or(d.state = ANY(%(reached)s)), "
+            # the bar, asked of the PERSON — on an expired dispatch, the
+            # bar its end proved (#483, `_REACH_PROVEN`)
+            f"  bool_or({_REACH_PROVEN}), "
             # R5's two clocks, both computed, one chosen per person once
             # the need is known: ANY channel closed (the high-need leg)
             # and EVERY channel closed (the ordinary leg).

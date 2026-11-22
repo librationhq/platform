@@ -233,6 +233,14 @@ RETURN_HOLDS = ("reopen_not_sealed", "correction_not_sealed",
 #: A notice DISPATCHED to its audience: every state the model reaches only
 #: through `notice_dispatch` (including a non-serving expiry before
 #: activation). This means dispatch began, never that reach was proven.
+#: **A CONFESSION THAT EXPIRED BEFORE ITS DISPATCH FINISHED HAS ENDED
+#: (#483).** `dispatch_expired` seals `notice.expired` on the clock a human
+#: set, so `correction_holds` below counts it as an end like any other: its
+#: correction is confessed (`confession.py` refuses a second confession of
+#: it), and the return holds on each harmed PERSON through
+#: `confession_told_first` until they are reached or a named human walks
+#: their last inch. Reading only `notice_resolved`/`expired` as an end would
+#: hold the correction `awaiting_confession` with no confession possible.
 DISPATCHED = sorted(n.value for n in (
     Notice.DISPATCHING, Notice.NOTICE_ACTIVE, Notice.NOTICE_RESOLVED,
     Notice.EXPIRED, Notice.DISPATCH_EXPIRED))
@@ -373,7 +381,6 @@ def correction_holds(conn, *, tenant_id: str,
             "  AND e.literal IN ('notice.resolved', 'notice.expired') "
             "  AND e.payload->>'notice_id' = n.notice_id::text "
             "WHERE n.tenant_id = %s AND n.card_id = %s AND n.harm_correction "
-            "AND n.state IN ('notice_resolved','expired') "
             "ORDER BY e.seq", (tenant_id, tenant_id, card_id))
         ended = cur.fetchall()
         # every harm correction on the card with no confession whose honest
@@ -401,8 +408,7 @@ def correction_holds(conn, *, tenant_id: str,
             "  AND x.literal IN ('notice.resolved', 'notice.expired') "
             "  AND x.payload->>'notice_id' = n.notice_id::text "
             "  WHERE n.tenant_id = %s AND n.card_id = e.card_id "
-            "  AND n.harm_correction AND n.correction_event_id = e.event_id "
-            "  AND n.state IN ('notice_resolved','expired')) "
+            "  AND n.harm_correction AND n.correction_event_id = e.event_id) "
             "ORDER BY e.seq",
             (tenant_id, tenant_id, card_id, tenant_id, tenant_id))
         named = cur.fetchall()

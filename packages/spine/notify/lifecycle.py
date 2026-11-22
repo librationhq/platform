@@ -409,6 +409,23 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                                 "to_state": to_state,
                                 "expiry": original_expiry.isoformat(),
                                 "served": to_state in _SERVES})
+            if to_state == "dispatch_expired":
+                # **THE REACH THIS END PROVES, SEALED WITH THE END (#483).**
+                # Read under the parent lock this act holds, which every
+                # wire answer and provider callback also takes (`send._move`
+                # with its notice), so no answer lands between this read and
+                # the end. Only the rows at the bar NOW are proof of reach;
+                # an answer that lands after this end is recorded as the fact
+                # it is and proves nothing about it (`restore_reach.py`,
+                # `_REACH_PROVEN`). Delivery ids, never people.
+                from packages.spine.notify.restore_reach import _REACHED
+                cur.execute(
+                    "SELECT delivery_id::text FROM "
+                    "spine.delivery_projections WHERE tenant_id = %s "
+                    "AND notice_id = %s AND state = ANY(%s) "
+                    "ORDER BY delivery_id",
+                    (tenant_id, notice_id, list(_REACHED)))
+                payload["reached_at_end"] = [r[0] for r in cur.fetchall()]
             if supersedes_approval:
                 # THE WITHDRAWAL POINTS BACK (founder ruling 2026-08-12): the
                 # record reads "approved (via this approval_id), then withdrawn

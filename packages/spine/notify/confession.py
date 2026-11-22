@@ -75,7 +75,8 @@ from packages.spine.notify.compose import (
     URGENCY_FLOOR, compose_notice, record_approval)
 from packages.spine.notify.freeze import _refuse_under_freeze
 from packages.spine.notify.restore_reach import (_ENDING_MARKS,
-                                                 _OBLIGATION_ENDED)
+                                                 _OBLIGATION_ENDED,
+                                                 reached_only_after_end)
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.apply import ActionRefused, commit_action
 from packages.spine.statespec.model import TERMINALS, Base, Protect
@@ -1677,8 +1678,13 @@ def confession_told_first(conn, *, tenant_id: str, notice_id: str) -> dict:
         harmed = {}
     if not harmed:
         return {"told_first": False, "holding": {"reach_unreadable": 0}}
+    # #483: on a confession whose dispatch expired, reach recorded only
+    # after its end is a fact and tells nobody first (`restore_reach.py`,
+    # `_REACH_PROVEN`): that person stays held until reached or walked.
+    late = reached_only_after_end(conn, tenant_id=tenant_id,
+                                  notice_id=notice_id)
     unreached = sorted(m for m, v in harmed.items()
-                       if v["outcome"] != "reached")
+                       if v["outcome"] != "reached" or m in late)
     if not unreached:
         return {"told_first": True, "holding": {}}
     with conn.cursor() as cur:
