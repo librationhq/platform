@@ -2768,6 +2768,59 @@ class TheStructuralMode(unittest.TestCase):
             P.STEPS_WITHOUT_AN_INPUT = was
 
 
+def _test_qualification_plan(*languages):
+    return {"languages": list(languages), "revision": "fixture-v1",
+            "rationale": "Fictional audiences for this scoring witness."}
+
+
+def _assert_language_qualification(test, score):
+    at_floor = {"es": 30, "fr": 30, "zh-hans": 30}
+    for case, counts, declaration, verdict, failure in [
+        ("sparse fourth", {**at_floor, "de": 1}, {}, "pass", None),
+        ("plentiful fourth", {**at_floor, "zh-hans": 29, "de": 45}, {},
+         "fail", "has 29 cases"),
+        ("absent declared language", {"es": 30, "fr": 30, "de": 45}, {},
+         "fail", "has 0 cases"),
+        ("no declaration", at_floor, None, "fail", "qualification plan"),
+        ("malformed tag", at_floor, {"languages": ["es", "fr", "bad tag"]},
+         "fail", "qualification plan"),
+        ("equivalent tags", at_floor, {"languages": ["ES", "fr", "es-x-test"]},
+         "fail", "qualification plan"),
+        ("too many languages", at_floor, {"languages": ["es", "fr", "zh-Hans", "de"]},
+         "fail", "qualification plan"),
+        ("missing revision", at_floor, {"revision": ""}, "fail", "revision"),
+        ("missing rationale", at_floor, {"rationale": ""}, "fail", "rationale"),
+    ]:
+        with test.subTest(case=case):
+            options = {} if declaration is None else {"qualification_plan": {
+                **_test_qualification_plan("ES", "fr", "zh-Hans"),
+                **declaration,
+            }}
+            rows = [
+                {"id": f"qualification.{lane}.{i}", "language": lane,
+                 "classes": ["u1.not_campus"], "passed": True, "adversarial": True}
+                for lane, count in counts.items() for i in range(count)
+            ]
+            report = score(rows, **options)
+            test.assertEqual(report["languages"], counts)
+            test.assertEqual(report["total"], len(rows))
+            test.assertEqual(report["confusion"], {
+                "u1.not_campus": {"passed": len(rows), "failed": 0},
+            })
+            test.assertEqual(report["verdict"], verdict)
+            if case in ("sparse fourth", "plentiful fourth", "absent declared language"):
+                test.assertEqual(report["qualification_plan"]["languages"],
+                                 ["es", "fr", "zh-hans"])
+                test.assertEqual(report["qualification_plan"]["revision"], "fixture-v1")
+            else:
+                test.assertIsNone(report["qualification_plan"])
+            if failure:
+                test.assertEqual(len(report["failures"]), 1)
+                test.assertIn(failure, report["failures"][0])
+            else:
+                test.assertEqual(report["failures"], [])
+
+
 class TheGradingLaw(unittest.TestCase):
     """**MODE TWO's SCORING, REAL TODAY.** AC-6's law is implemented and
     witnessed against synthetic results, so the day a wire and a ratified
@@ -2783,6 +2836,9 @@ class TheGradingLaw(unittest.TestCase):
                             "language": "en"})
         return out
 
+    def test_a_qualification_uses_only_the_predeclared_roster(self):
+        _assert_language_qualification(self, H.grade)
+
     def test_three_languages_must_each_reach_thirty_cases(self):
         for counts, verdict in [
             ((90,), "fail"),
@@ -2797,7 +2853,8 @@ class TheGradingLaw(unittest.TestCase):
                 languages = [lang for lang, n in lanes.items() for _ in range(n)]
                 for row, language in zip(results, languages):
                     row["language"] = language
-                report = H.grade(results)
+                report = H.grade(
+                    results, qualification_plan=_test_qualification_plan("en", "es", "fr"))
                 self.assertEqual(report["languages"], lanes)
                 self.assertEqual(report["verdict"], verdict)
                 self.assertTrue(all("language" in error
@@ -2809,8 +2866,11 @@ class TheGradingLaw(unittest.TestCase):
                 rows = self._results(**{"u6.nothing_missing": (90, 90)})
                 for row, tag in zip(rows, ["en", "es", third_label] * 30):
                     row["language"] = tag
-                report = H.grade(rows)
-                self.assertEqual(report["verdict"], "fail", report["languages"])
+                report = H.grade(
+                    rows, qualification_plan=_test_qualification_plan("en", "es", "fr"))
+                self.assertEqual(report["verdict"], "fail")
+                self.assertEqual(report["languages"],
+                                 {"en": 60 if third_label else 30, "es": 30})
 
     def test_language_counts_keep_script_subtags_and_the_missing_field_default(self):
         rows = self._results(**{"u6.nothing_missing": (90, 90)})
@@ -2821,7 +2881,8 @@ class TheGradingLaw(unittest.TestCase):
             else:
                 row["language"] = tag
 
-        report = H.grade(rows)
+        plan = _test_qualification_plan("en", "zh-Hans", "zh-Hant")
+        report = H.grade(rows, qualification_plan=plan)
         self.assertEqual(report["languages"], {"en": 30, "zh-hans": 30,
                                                "zh-hant": 30})
         self.assertEqual(report["verdict"], "pass")
@@ -2829,7 +2890,7 @@ class TheGradingLaw(unittest.TestCase):
         for row in rows:
             if "language" not in row:
                 row["language"] = "  "
-        report = H.grade(rows)
+        report = H.grade(rows, qualification_plan=plan)
         self.assertEqual(report["total"], 90)
         self.assertEqual(report["languages"], {"en": 15, "zh-hans": 30,
                                                "zh-hant": 30})
@@ -2849,7 +2910,8 @@ class TheGradingLaw(unittest.TestCase):
                 rows = self._results(**{"u6.nothing_missing": (90, 90)})
                 for row, label in zip(rows, ["en", "fr", tag] * 30):
                     row["language"] = label
-                report = H.grade(rows)
+                report = H.grade(
+                    rows, qualification_plan=_test_qualification_plan("en", "fr", lane or "it"))
                 expected = {"en": 30, "fr": 30}
                 if lane is not None:
                     expected[lane] = 30
@@ -2865,8 +2927,11 @@ class TheGradingLaw(unittest.TestCase):
                 rows = self._results(**{"u6.nothing_missing": (90, 90)})
                 for row, label in zip(rows, ["en", "es", tag] * 30):
                     row["language"] = label
-                report = H.grade(rows)
-                self.assertEqual(report["verdict"], "fail", report["languages"])
+                report = H.grade(
+                    rows, qualification_plan=_test_qualification_plan("en", "es", "fr"))
+                self.assertEqual(report["verdict"], "fail")
+                self.assertEqual(report["languages"],
+                                 {"en": 60 if tag.startswith("en-") else 30, "es": 30})
 
     def test_language_counts_preserve_the_public_parts_of_local_use_tags(self):
         samples = [
@@ -2971,9 +3036,51 @@ class TheGradingLaw(unittest.TestCase):
                                    "u6.nothing_missing": (98, 100)})
         for i, result in enumerate(results):
             result["language"] = ("en", "es", "fr")[i % 3]
-        report = H.grade(results)
+        report = H.grade(
+            results, qualification_plan=_test_qualification_plan("en", "es", "fr"))
         self.assertEqual(report["failures"], [])
         self.assertEqual(report["verdict"], "pass")
+
+
+class LiveLanguageQualification(unittest.TestCase):
+    def test_a_live_qualification_uses_only_the_predeclared_roster(self):
+        db_util.start_db()
+        self.addCleanup(db_util.stop_db)
+        conn = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(conn.close)
+        conn.execute("SELECT set_config('app.tenant_id', %s, false)", (T,))
+
+        def new_card():
+            return str(conn.execute(
+                "INSERT INTO spine.cards (tenant_id) VALUES (%s) RETURNING card_id",
+                (T,),
+            ).fetchone()[0])
+
+        def score(rows, **options):
+            cases = [_case(
+                id=row["id"], language=row["language"], classes=row["classes"],
+                adversarial=True, report="Rain fell at a fictional off-campus park.",
+                expect_model={"u1": {"campus_relevant": False,
+                                     "emergency_like": False,
+                                     "person_implicating": False}},
+                expect={"route": "triage_review", "degraded": []},
+            ) for row in rows]
+            scripted = H.scripted(cases[0])
+
+            def call(*args):
+                # A mutable declaration stays fixed for the whole run.
+                plan = options.get("qualification_plan")
+                if plan and plan["languages"] == ["ES", "fr", "zh-Hans"]:
+                    plan["languages"][2] = "de"
+                    plan["revision"] = "changed-during-run"
+                return scripted(*args)
+
+            return H.grade_live(
+                cases, conn, call=call, tenant_id=T,
+                new_card=new_card, **options,
+            )
+
+        _assert_language_qualification(self, score)
 
 
 class TheLiveSeamRefusesHonestly(unittest.TestCase):

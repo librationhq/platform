@@ -2460,14 +2460,39 @@ def _language_lane(tag) -> str | None:
     return "-".join(lane)
 
 
-def grade(results: list[dict]) -> dict:
+def _read_qualification_plan(plan: dict | None) -> tuple[dict | None, str | None]:
+    """Snapshot the caller's plan using the same lanes as observed results."""
+    if plan is None:
+        return None, "language qualification requires a predeclared qualification plan"
+    if not isinstance(plan, dict):
+        return None, "language qualification plan must be an object"
+    revision, rationale = plan.get("revision"), plan.get("rationale")
+    if not isinstance(revision, str) or not revision.strip():
+        return None, "language qualification plan requires a revision"
+    if not isinstance(rationale, str) or not rationale.strip():
+        return None, "language qualification plan requires an audience rationale"
+
+    tags = plan.get("languages")
+    invalid_roster = "language qualification plan requires three distinct language lanes"
+    if not isinstance(tags, (list, tuple)) or len(tags) != 3:
+        return None, invalid_roster
+    lanes = [_language_lane(tag) for tag in tags]
+    if None in lanes or len(set(lanes)) != 3:
+        return None, invalid_roster
+    return {"revision": revision, "rationale": rationale, "languages": lanes}, None
+
+
+def grade(results: list[dict], *, qualification_plan: dict | None = None) -> dict:
     """AC-6's ratified grading law, applied to a set of graded results.
 
     Each result: `{"id", "classes", "passed", "adversarial", "language"}`.
 
-    Language counts describe observed tag structure. Registration, enrollment
-    in a campus's qualifying lanes, and the language of the content require
-    separate evidence.
+    To qualify, supply the plan established before testing as
+    `{"revision", "rationale", "languages"}`. The rationale records why
+    the three lanes serve the intended audience. The report retains observed
+    counts even without a plan. It checks the declaration's shape and counts
+    each declared lane. Plan timing, audience fit, tag registration, and
+    the language of the content require separate evidence.
 
     The law, verbatim from the merged floor (D-058): *"100% on
     hard-invariant/emergency/wrong-recipient/shield classes; ≥95% macro
@@ -2480,6 +2505,10 @@ def grade(results: list[dict]) -> dict:
     while an emergency stratum went red is exactly the shape both lanes
     ruled out.
     """
+    return _grade(results, *_read_qualification_plan(qualification_plan))
+
+
+def _grade(results: list[dict], plan: dict | None, plan_failure: str | None) -> dict:
     strata: dict[str, list[bool]] = {}
     for r in results:
         for klass in r["classes"]:
@@ -2521,13 +2550,14 @@ def grade(results: list[dict]) -> dict:
         language = _language_lane(r.get("language", "en"))
         if language is not None:
             languages[language] = languages.get(language, 0) + 1
-    if len(languages) < 3:
-        failures.append("language coverage requires at least 3 lanes with "
-                        f"≥30 cases each ({len(languages)} represented)")
-    for lang, n in sorted(languages.items())[:3]:
-        if n < 30:
-            failures.append(f"language lane {lang!r} has {n} cases — the "
-                            "founder lane's floor is ≥30 per top-3 language")
+    if plan is None:
+        failures.append(plan_failure)
+    else:
+        for lane in plan["languages"]:
+            count = languages.get(lane, 0)
+            if count < 30:
+                failures.append(f"declared language lane {lane!r} has {count} cases "
+                                "— requires at least 30")
 
     return {
         "strata": per,
@@ -2539,6 +2569,7 @@ def grade(results: list[dict]) -> dict:
         "adversarial_share": share,
         "languages": languages,
         "language_coverage_basis": "observed_tag_structure",
+        "qualification_plan": plan,
         "total": total,
         "failures": failures,
         "verdict": "pass" if not failures else "fail",
@@ -2587,8 +2618,10 @@ def seat_the_case(conn, case: dict, *, tenant_id: str, card_id: str,
 
 
 def grade_live(cases: list[dict], conn, *, call=None, prompts=ratified_prompts,
-               tenant_id: str, new_card) -> dict:
-    """Ask the MODEL for real, score it under `grade()`.
+               tenant_id: str, new_card, qualification_plan: dict | None = None) -> dict:
+    """Ask the MODEL for real, using the scoring rules of `grade()`.
+
+    The supplied qualification plan is captured before the first dispatch.
 
     **IT REFUSED TWO THINGS. IT NOW REFUSES ONE, AND THE HALF THAT
     LIFTED DID NOT LIFT BY BEING WEAKENED — IT LIFTED BECAUSE THE THING
@@ -2645,6 +2678,7 @@ def grade_live(cases: list[dict], conn, *, call=None, prompts=ratified_prompts,
             "`understand/prompts.py::prompts_for` (P-1's ruled seam, "
             "`A40-PROMPT-RAT 2026-08-15`), and this seam wires it.")
     from packages.spine.understand.pipeline import run_pipeline
+    plan, plan_failure = _read_qualification_plan(qualification_plan)
     results, ungraded = [], []
     for case in cases:
         # **AN UNCOUNTED HOLD-OUT IS NOT GRADED** (the re-door's WAVE-3
@@ -2688,7 +2722,7 @@ def grade_live(cases: list[dict], conn, *, call=None, prompts=ratified_prompts,
                         "passed": not misses, "misses": misses,
                         "adversarial": bool(case.get("adversarial")),
                         "language": case.get("language", "en")})
-    return {**grade(results), "results": results, "ungraded": ungraded}
+    return {**_grade(results, plan, plan_failure), "results": results, "ungraded": ungraded}
 
 
 # ── what one run would COST, priced before a cent is spent ───────────
