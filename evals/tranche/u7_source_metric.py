@@ -3,6 +3,7 @@ from evals.tranche import u7_capture
 
 
 FIELD = "u7_fresh_source"
+ENROLLED = "u7_source_enrolled"
 
 
 def measure(capture, observation):
@@ -24,10 +25,31 @@ def measure(capture, observation):
     return "correct" if channels and instants else "wrong"
 
 
-def summarize(rows, enrolled_ids):
-    results = [row.get(FIELD) for row in rows if row["id"] in enrolled_ids or FIELD in row]
-    if not results:
-        return None
-    correct, wrong = results.count("correct"), results.count("wrong")
-    measured = correct + wrong
-    return {"n": measured, "correct": correct, "wrong": wrong, "unavailable": len(results) - measured}
+def _enrolled(row):
+    marker = row.get(ENROLLED)
+    if isinstance(marker, bool):
+        return marker
+    # Before the marker, only enrolled rows received a capture or a measurement.
+    # Their absence on an older row does not establish when that row was written.
+    capture = row.get("u7_source_capture")
+    if isinstance(capture, dict) and capture.get("status") in ("observed", "unavailable"):
+        return True
+    if row.get(FIELD) in ("correct", "wrong", "unavailable"):
+        return True
+    return None
+
+
+def add_summary(checkpoint):
+    counts = {"correct": 0, "wrong": 0, "unavailable": 0}
+    unknown = 0
+    for row in checkpoint["results"]:
+        enrolled = _enrolled(row)
+        if enrolled is None:
+            unknown += 1
+        elif enrolled:
+            result = row.get(FIELD)
+            counts[result if result in ("correct", "wrong") else "unavailable"] += 1
+    if unknown:
+        counts["enrollment_unknown"] = unknown
+    if any(counts.values()):
+        checkpoint[FIELD] = {"n": counts["correct"] + counts["wrong"], **counts}

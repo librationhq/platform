@@ -242,6 +242,62 @@ class TrancheSourceMetric(unittest.TestCase):
             self.assertEqual(replay["strata"], measured["strata"])
             self.assertEqual(replay["u7_fresh_source"], measured["u7_fresh_source"])
 
+    def test_old_captures_and_unknown_enrollment_survive_a_changed_corpus(self):
+        case = self.packets[1]
+        answer = {"source_and_timestamp": "member_sms received " + self.stamp}
+        observed = dict(case, id="fictional.earlier.observed", tranche_u7_received_at=self.stamp)
+        unavailable = dict(case, id="fictional.earlier.invalid", tranche_u7_received_at="yesterday")
+        unknown = dict(case, id="fictional.earlier.unknown")
+        outside = dict(case, id="fictional.current.outside")
+        cases = [observed, unavailable, unknown, outside]
+        original, _ = self.invoke([(item, answer) for item in cases], fresh=False)
+        rows = original["results"]
+        self.assertEqual([r.get("u7_source_enrolled") for r in rows], [True, True, False, False])
+        self.assertEqual([r["u7_source_capture"]["status"] for r in rows[:2]], ["observed", "unavailable"])
+        # The first three rows predate the enrollment marker. Their stored
+        # fields are exactly what acquisition and the earlier runner wrote.
+        for row in rows[:3]:
+            del row["u7_source_enrolled"]
+        self.output.write_text(json.dumps({"results": rows}))
+        selected = [(dict(unknown, tranche_u7_received_at=self.stamp), answer),
+                    (dict(outside, tranche_u7_received_at=self.stamp), answer)]
+        for mode, selection in [(True, selected), (False, []), (True, [])]:
+            replay, calls = self.invoke(selection, fresh=mode, standalone=True)
+            self.assertEqual(calls, [])
+            self.assertEqual(replay["results"], rows)
+            self.assertEqual(replay["strata"], original["strata"])
+            self.assertEqual(replay["u7_fresh_source"],
+                             dict(n=0, correct=0, wrong=0, unavailable=2, enrollment_unknown=1))
+
+    def test_report_survives_a_mode_change_and_an_intermediate_checkpoint(self):
+        base = self.packets[1]
+        enrolled = dict(base, id="fictional.unmeasured", tranche_u7_received_at=self.stamp)
+        outside = dict(base, id="fictional.new.outside")
+        final = dict(base, id="fictional.new.enrolled", tranche_u7_received_at=self.stamp)
+        reply = {"source_and_timestamp": "member_sms received " + self.stamp}
+        self.invoke([(enrolled, reply)], fresh=False)
+        summary, steps = self.invoke([(enrolled, reply)])
+        self.assertEqual(steps, [])
+        self.assertEqual(summary["u7_fresh_source"], dict(n=0, correct=0, wrong=0, unavailable=1))
+        seat = tranche.seat_the_case
+
+        def interrupt(conn, case, **kwargs):
+            if case["id"] == final["id"]:
+                raise RuntimeError("fictional interruption after checkpoint")
+            return seat(conn, case, **kwargs)
+
+        with (patch.object(tranche, "seat_the_case", interrupt),
+              self.assertRaisesRegex(RuntimeError, "after checkpoint")):
+            self.invoke([(outside, reply), (final, reply)], fresh=False)
+        partial = json.loads(self.output.read_text())
+        self.assertNotIn("strata", partial)
+        self.assertEqual([r["id"] for r in partial["results"]], [enrolled["id"], outside["id"]])
+        resumed, steps = self.invoke([(final, reply)], fresh=False, standalone=True)
+        self.assertEqual(len(steps), 7)
+        self.assertEqual(resumed["results"][:2], partial["results"])
+        self.assertNotIn("u7_fresh_source", resumed["results"][-1])
+        self.assertEqual(resumed["u7_fresh_source"], dict(n=0, correct=0, wrong=0, unavailable=2))
+
     def test_measurement_uses_the_sql_bound_header_and_abstains_for_a_substitute_builder(self):
         case = dict(self.packets[1], tranche_u7_received_at=self.stamp)
         seat = tranche.seat_the_case

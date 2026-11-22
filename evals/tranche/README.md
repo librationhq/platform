@@ -70,3 +70,9 @@ The `u7_fresh_source` summary counts correct and wrong receipts in `n` and
 lists unavailable cases separately. The tranche uses its ordinary field
 comparisons, case grades and strata in both modes. On resume, an enrolled
 row sealed without a source measurement stays unavailable for this metric.
+Each new result saves its enrollment in `u7_source_enrolled`. On older rows,
+a saved source capture or measurement establishes enrollment. If neither
+exists, the report lists the row under `enrollment_unknown`, outside both
+`n` and `unavailable`. A confirmed unenrolled row contributes to no count.
+Once a summary exists, subsequent checkpoints keep reporting the series
+even when fresh measurement is disabled or the selected corpus changes.

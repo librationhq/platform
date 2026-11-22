@@ -463,6 +463,7 @@ def main() -> int:
 
     cases = load_cases(files)
     measure_source = os.environ.get("TRANCHE_FRESH_U7") == "1"
+    report_source = measure_source
     print(f"cases: {len(cases)} from {files}", flush=True)
 
     results, stop, stop_diag = [], None, None
@@ -475,6 +476,10 @@ def main() -> int:
             prev = json.loads(pathlib.Path(out_path).read_text(encoding="utf-8"))
             results = prev.get("results", [])
             done_ids = {r["id"] for r in results}
+            # Keep reporting an existing series, even if this invocation does
+            # not measure new cases. Older partial checkpoints carry only rows.
+            report_source = report_source or u7_source_metric.FIELD in prev or any(
+                u7_source_metric.FIELD in r for r in results)
             print(f"resume: {len(done_ids)} case(s) already sealed in {out_path}",
                   flush=True)
         except Exception as e:                     # noqa: BLE001 — reported
@@ -541,7 +546,7 @@ def main() -> int:
                "passed": not disagreements, "disagreements": disagreements,
                "carried": carried,
                "route": str(walked.get("route")), "secs": secs,
-               "spend_total_usd": usd}
+               "spend_total_usd": usd, u7_source_metric.ENROLLED: acquire_source}
         if acquire_source:
             evidence = (capture.attributed(conn, tenant, card_id) if capture is not None
                         else u7_capture.unavailable("invalid_fixture_time"))
@@ -553,10 +558,11 @@ def main() -> int:
         print(f"[{i+1}/{len(cases)}] {case['id']}: "
               f"{'PASS' if row['passed'] else 'DISAGREE(' + str(len(disagreements)) + ')'} "
               f"route={row['route']} {secs}s ${usd:.3f}", flush=True)
-        pathlib.Path(out_path).write_text(
-            json.dumps({"results": results, "stop": reason,
-                        "stop_diagnosis": stop_diagnosis(case, fields_by_step)},
-                       indent=1, default=str), encoding="utf-8")
+        checkpoint = {"results": results, "stop": reason,
+                      "stop_diagnosis": stop_diagnosis(case, fields_by_step)}
+        if report_source:
+            u7_source_metric.add_summary(checkpoint)
+        pathlib.Path(out_path).write_text(json.dumps(checkpoint, indent=1, default=str), encoding="utf-8")
         if reason:
             stop = reason
             # the record AT REST carries the shape, not only the
@@ -579,11 +585,8 @@ def main() -> int:
              "stop": stop, "stop_diagnosis": stop_diag,
              "strata": summary, "results": results,
              "spend_total_usd": results[-1]["spend_total_usd"] if results else 0}
-    if measure_source or any(u7_source_metric.FIELD in row for row in results):
-        enrolled_ids = {case["id"] for case in cases if u7_capture.DECLARATION in case}
-        source_summary = u7_source_metric.summarize(results, enrolled_ids)
-        if source_summary is not None:
-            final[u7_source_metric.FIELD] = source_summary
+    if report_source:
+        u7_source_metric.add_summary(final)
     pathlib.Path(out_path).write_text(
         json.dumps(final, indent=1, default=str), encoding="utf-8")
     print(json.dumps({k: v for k, v in final.items() if k != "results"},
