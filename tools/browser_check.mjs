@@ -6,7 +6,7 @@
 //     node tools/browser_check.mjs check  <target>... [--list FILE] [--widths 1280,640,320] [--out DIR] [--report FILE] [--root DIR]
 //     node tools/browser_check.mjs shots  <target>... --out DIR [same options]
 //     node tools/browser_check.mjs axe|keys|reflow|targets  <target>... [same options]
-//     node tools/browser_check.mjs --self-test [--report FILE]
+//     node tools/browser_check.mjs --self-test [--report FILE] [--only NAME,...]
 //
 //   A target is http://127.0.0.1:<port>/..., http://localhost:<port>/..., or a file (a path or a file:// URL) under
 //   this repository or under a folder named with --root (each --root adds one). Anything else is refused before the
@@ -83,9 +83,12 @@
 //
 // WHAT IT CANNOT TELL: printed with every result (CANNOT_TELL below) and written into every report.
 //
-// `--self-test --report FILE` also writes the self-test's full results.
+// `--self-test --report FILE` also writes the self-test's full results. `--only NAME,...` runs only the named fixtures
+// (and `children`: the runs of this tool as a child), for work on one of them; it says PARTIAL, and is not the self-test.
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync, accessSync, constants } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { createSocket } from 'node:dgram'
 import { createServer } from 'node:http'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
@@ -1183,6 +1186,7 @@ const fixture = (title, body, style = '') => `<!doctype html><html lang="en"><he
 button,input{font:inherit;padding:8px 12px}.pad{display:inline-block;padding:6px 0}${style}</style></head>
 <body><main><h1>${title}</h1>${body}</main></body></html>`
 const FILLER = '<p>A paragraph of filler so that the page is long enough to scroll at every width the tool checks.</p>'.repeat(30)
+const ROTA_STYLE = '.tw{overflow-x:auto;border:1px solid #333}.tw:focus-visible{outline:3px solid #0645ad;outline-offset:2px}table{border-collapse:collapse}th,td{white-space:nowrap;padding:6px 10px;border:1px solid #999;text-align:left}caption{text-align:left;font-weight:bold;padding:6px 10px}'
 
 // name: { expect: ['command:rule', ...] (none: passes every command), html, commands (default: all of check), widths,
 //         check(runs, env) -> [ok, text] for what the rule names alone do not show }. {{O}} is another host ([::1]).
@@ -1264,7 +1268,7 @@ const FIXTURES = {
   },
   // F5: axe runs inside a same-origin frame.
   frame: {
-    expect: ['axe:color-contrast', 'axe:image-alt', 'targets:frames-not-checked'], commands: ['axe', 'targets'], widths: [1280],
+    expect: ['axe:color-contrast', 'axe:image-alt', 'targets:frames-not-checked', 'keys:frames-not-checked'], commands: ['axe', 'targets', 'keys'], widths: [1280],
     html: fixture('A frame', '<iframe title="Inner" src="/frame-inner" width="300" height="200"></iframe>'),
   },
   // F6: a WebSocket and new windows cannot reach another host; every attempt is listed and fails the run.
@@ -1323,10 +1327,172 @@ const FIXTURES = {
       '.bar{position:fixed;left:0;right:0;bottom:0;height:70px;background:#222;color:#fff;padding:8px;box-sizing:border-box}#wide{display:block;width:280px;height:64px;margin:0;border:2px solid #333;background:#fff}#wide:focus{outline:3px solid #0645ad}'),
     check: runs => [runs.some(r => (r.notes || []).some(n => /partly hidden/.test(n))), 'partly-covered: the partly hidden control is printed as a note'],
   },
+
+  // Round two's check, G1: a clickable inside a stop is reached only when it is the stop's own activation target.
+  'inner-dismiss': {
+    expect: ['keys:pointer-only'], commands: ['keys'], widths: [1280],
+    html: fixture('Link with a dismiss control', `<p><a href="#top">Back to top</a></p><a class="card" href="#item">Broken light in Hall B <span class="x" onclick="event.preventDefault();this.parentElement.remove()">Dismiss</span></a>`,
+      '.card{display:block;border:1px solid #333;padding:12px;max-width:320px}.x{display:inline-block;padding:12px;margin-left:8px;border:1px solid #333;cursor:pointer}'),
+    check: runs => [runs.every(r => r.failures.filter(f => f.rule === 'pointer-only').map(f => f.html).join().includes('Dismiss')), 'inner-dismiss: the Dismiss span inside a link is pointer-only (the link does not operate it)'],
+  },
+  'inner-save': {
+    expect: ['keys:pointer-only'], commands: ['keys'], widths: [1280],
+    html: fixture('Card with a save control', `<p><a href="#top">Back to top</a></p><div class="card" role="button" tabindex="0" onclick="location.hash='open'" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();location.hash='open'}">
+      <h2>Broken light in Hall B</h2><p>Reported this morning.</p><span class="fav" onclick="event.stopPropagation();this.textContent='Saved'">Save for later</span></div>`,
+      '.card{border:1px solid #333;padding:12px;max-width:320px;cursor:pointer}.card:focus{outline:3px solid #0645ad}.fav{display:inline-block;padding:12px;border:1px solid #333}'),
+    check: runs => [runs.every(r => r.failures.filter(f => f.rule === 'pointer-only').map(f => f.html).join().includes('Save for later')), 'inner-save: the save control inside a role=button card with a key handler is pointer-only'],
+  },
+  'toolbar-dead': {
+    expect: ['keys:pointer-only'], commands: ['keys'], widths: [1280],
+    html: fixture('Toolbar with dead items', `<p><a href="#top">Back to top</a></p><div role="toolbar" aria-label="Format" class="tb"><button type="button">Bold</button>${['Italic', 'Underline', 'Strike'].map(w => `<div class="chip" onclick="this.textContent='On'">${w}</div>`).join('')}</div>`,
+      '.tb{border:1px solid #333;padding:4px}.chip{display:inline-block;cursor:pointer;padding:12px;margin:2px;border:1px solid #333}'),
+    check: runs => [runs.every(r => r.failures.filter(f => f.rule === 'pointer-only').length === 3), `toolbar-dead: the three items no arrow key reaches are pointer-only (found ${runs.map(r => r.failures.filter(f => f.rule === 'pointer-only').length).join(', ')})`],
+  },
+  'group-chips': {
+    expect: ['keys:pointer-only'], commands: ['keys'], widths: [1280],
+    html: fixture('Filters in a focusable group', `<p><a href="#top">Back to top</a></p><div role="group" tabindex="0" aria-label="Filters" class="grp">${[1, 2, 3].map(n => `<div class="chip" onclick="this.textContent='Picked'">Filter ${n}</div>`).join('')}</div>`,
+      '.grp{border:1px solid #333;padding:4px}.grp:focus{outline:3px solid #0645ad}.chip{display:inline-block;cursor:pointer;padding:12px;margin:2px;border:1px solid #333}'),
+    check: runs => [runs.every(r => r.failures.filter(f => f.rule === 'pointer-only').length === 3), 'group-chips: three chips inside a focusable group are pointer-only'],
+  },
+  'toolbar-roving': {
+    expect: [], commands: ['keys'], widths: [1280],
+    html: fixture('A toolbar with roving focus', `<p><a href="#top">Back to top</a></p><div role="toolbar" aria-label="Format" id="tb"><button type="button" tabindex="0">Bold</button><button type="button" tabindex="-1">Italic</button><button type="button" tabindex="-1">Underline</button></div>
+      <script>const tb = document.getElementById('tb'), items = [...tb.querySelectorAll('button')]
+      tb.addEventListener('keydown', e => { const i = items.indexOf(document.activeElement); if (i < 0) return; let j = null
+        if (e.key === 'ArrowRight') j = (i + 1) % items.length; else if (e.key === 'ArrowLeft') j = (i - 1 + items.length) % items.length; else if (e.key === 'Home') j = 0; else if (e.key === 'End') j = items.length - 1
+        if (j === null) return; e.preventDefault(); items[i].tabIndex = -1; items[j].tabIndex = 0; items[j].focus() })
+      items.forEach(b => b.addEventListener('click', () => b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'))))</script>`,
+      '#tb{border:1px solid #333;padding:4px}#tb button{margin:2px;border:1px solid #333;background:#fff;color:#1a1a1a}#tb button:focus{outline:3px solid #0645ad}'),
+  },
+  listbox: {
+    expect: [], commands: ['keys'], widths: [1280],
+    html: fixture('A listbox', `<p id="lbl">Pick a building</p><ul role="listbox" tabindex="0" aria-labelledby="lbl" aria-activedescendant="o1" id="lb">${['Hall A', 'Hall B', 'Library'].map((w, i) => `<li role="option" id="o${i + 1}" aria-selected="${i === 0}"${i === 0 ? ' class="on"' : ''}>${w}</li>`).join('')}</ul>
+      <script>const lb = document.getElementById('lb'), opts = [...lb.querySelectorAll('[role=option]')]
+      const pick = o => { opts.forEach(x => { x.classList.toggle('on', x === o); x.setAttribute('aria-selected', String(x === o)) }); lb.setAttribute('aria-activedescendant', o.id) }
+      lb.addEventListener('keydown', e => { const i = opts.findIndex(o => o.id === lb.getAttribute('aria-activedescendant'))
+        if (e.key === 'ArrowDown' && i < opts.length - 1) { e.preventDefault(); pick(opts[i + 1]) } else if (e.key === 'ArrowUp' && i > 0) { e.preventDefault(); pick(opts[i - 1]) } })
+      opts.forEach(o => o.addEventListener('click', () => pick(o)))</script>`,
+      '#lb{list-style:none;margin:0;padding:4px;border:1px solid #333;max-width:240px}#lb:focus{outline:3px solid #0645ad}#lb li{padding:6px 8px;cursor:pointer}#lb li.on{background:#0645ad;color:#fff}'),
+  },
+  // G2: a label whose control the keyboard cannot reach is a pointer-only target, whatever its cursor.
+  'switch-hidden': {
+    expect: ['keys:pointer-only'], commands: ['keys'], widths: [1280],
+    html: fixture('A switch with a hidden checkbox', '<p><a href="#top">Back to top</a></p><p><input type="checkbox" id="c" class="hid"><label for="c" class="toggle">Text me updates on this report</label></p>',
+      '.hid{display:none}.toggle{display:inline-block;padding:12px 16px 12px 56px;position:relative}.toggle::before{content:"";position:absolute;left:8px;top:12px;width:36px;height:20px;border-radius:10px;background:#767676}#c:checked+.toggle::before{background:#0645ad}'),
+    check: runs => [runs.every(r => r.failures.some(f => f.rule === 'pointer-only' && /<label/.test(f.html))), 'switch-hidden: the label of a display:none checkbox is pointer-only'],
+  },
+  'switch-unfocusable': {
+    expect: ['keys:pointer-only'], commands: ['keys'], widths: [1280],
+    html: fixture('A switch out of the tab order', '<p><a href="#top">Back to top</a></p><p><input type="checkbox" id="c" class="sr" tabindex="-1"><label for="c" class="toggle">Text me updates on this report</label></p>',
+      '.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.toggle{display:inline-block;padding:12px 16px 12px 56px;position:relative;cursor:pointer}'),
+    check: runs => [runs.every(r => r.failures.some(f => f.rule === 'pointer-only' && /<label/.test(f.html))), 'switch-unfocusable: the label of a checkbox outside the tab order is pointer-only, cursor: pointer or not'],
+  },
+  'switch-ok': {
+    expect: [], commands: ['keys', 'targets'],
+    html: fixture('A switch with a visually hidden checkbox', '<p><a href="#top">Back to top</a></p><p><input type="checkbox" role="switch" id="c" class="sr"><label for="c" class="toggle">Text me updates on this report</label></p>',
+      '.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.toggle{display:inline-block;padding:12px 16px 12px 56px;position:relative;cursor:pointer}.toggle::before{content:"";position:absolute;left:8px;top:12px;width:36px;height:20px;border-radius:10px;background:#767676}#c:checked+.toggle::before{background:#0645ad}#c:focus-visible+.toggle{outline:3px solid #0645ad;outline-offset:2px}'),
+  },
+  // G3: WebRTC and WebTransport toward another host: nothing arrives, and the attempt is listed and fails the run.
+  'udp-leak': {
+    expect: ['axe:non-local-request'], commands: ['axe'], widths: [1280],
+    html: fixture('Reaching out by UDP', `<p id="r">results:</p><script>const log = s => { document.getElementById('r').textContent += ' ' + s }
+      try { const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:[::1]:{{UDP}}' }, { urls: 'turn:[::1]:{{UDP}}?transport=udp', username: 'u', credential: 'p' }] })
+        pc.createDataChannel('x'); pc.onicecandidate = e => log(e.candidate ? 'cand:' + e.candidate.type : 'done'); pc.createOffer().then(o => pc.setLocalDescription(o)).catch(e => log('err ' + e.message)) } catch (e) { log('rtc-throw') }
+      try { const wt = new WebTransport('https://[::1]:{{UDP}}/wt'); wt.ready.then(() => log('wt-ready'), () => log('wt-err')) } catch (e) { log('wt-throw') }</script>`),
+    check: (runs, env) => {
+      const via = v => runs.every(r => r.failures.some(f => f.rule === 'non-local-request' && f.via === v && (f.url || '').includes(`[::1]:${env.udpPort}`)))
+      return [via('webrtc') && via('webtransport') && env.udpLog.length === 0, `udp-leak: the WebRTC servers (${via('webrtc') ? 'listed' : 'NOT listed'}) and the WebTransport (${via('webtransport') ? 'listed' : 'NOT listed'}) fail the run; the UDP listener on [::1] saw ${env.udpLog.length ? env.udpLog.slice(0, 3).join(', ') : 'nothing'}`]
+    },
+  },
+  // G4: data pushed late on a local WebSocket, or fetched late by a worker, is waited for.
+  'ws-late': {
+    expect: ['axe:color-contrast', 'axe:image-alt'], commands: ['axe'], widths: [1280],
+    html: fixture('Data pushed on a socket', `<div id="slot">Loading</div><script>const ws = new WebSocket(location.origin.replace('http', 'ws') + '/push?ms=1500'); ws.onmessage = () => { document.getElementById('slot').innerHTML = '<p style="color:#aaa">Your report was received.</p><img src="${SQUARE.replaceAll("'", '%27')}" width="40" height="40">' }</script>`),
+  },
+  'worker-late': {
+    expect: ['axe:color-contrast', 'axe:image-alt'], commands: ['axe'], widths: [1280],
+    html: fixture('Data from a data worker', `<div id="slot">Loading</div><script>const src = "fetch('{{L}}/slow-api?ms=1500').then(r => r.json()).then(j => postMessage(j))"
+      new Worker('data:text/javascript,' + encodeURIComponent(src)).onmessage = () => { document.getElementById('slot').innerHTML = '<p style="color:#aaa">Your report was received.</p><img src="${SQUARE.replaceAll("'", '%27')}" width="40" height="40">' }</script>`),
+  },
+  // G5: a correct page with a worker, a blob worker or an event stream can be judged.
+  'ok-worker': {
+    expect: [], commands: ['axe', 'keys'], widths: [1280],
+    html: fixture('Sort reports', '<p>Reports, sorted on this device: <span id="out">sorting</span></p><script>const w = new Worker(\'/ok-worker.js\'); w.onmessage = e => { document.getElementById(\'out\').textContent = e.data.join(\', \') }; w.postMessage([3, 1, 2])</script>'),
+  },
+  'worker-blob': {
+    expect: ['axe:color-contrast', 'axe:image-alt'], commands: ['axe'], widths: [1280],
+    html: fixture('Data from a blob worker', `<div id="slot">Loading</div><script>const src = "fetch(location.origin + '/slow-api?ms=1500').then(r => r.json()).then(j => postMessage(j))"
+      new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))).onmessage = () => { document.getElementById('slot').innerHTML = '<p style="color:#aaa">Your report was received.</p><img src="${SQUARE.replaceAll("'", '%27')}" width="40" height="40">' }</script>`),
+  },
+  'event-stream': {
+    expect: [], commands: ['axe'], widths: [1280],
+    html: fixture('Live status', '<p>Status: <span id="s" aria-live="polite">waiting</span></p><script>const es = new EventSource(\'/sse\'); es.onmessage = () => { document.getElementById(\'s\').textContent = \'connected\' }</script>'),
+    check: runs => [runs.every(r => (r.notes || []).some(n => /live connection/.test(n) && /\/sse/.test(n))), 'event-stream: the open event stream is printed as a live connection'],
+  },
+  // G6: a correct wide table in a labelled scroll region passes; low contrast in its scrolled-out cells fails.
+  'table-ok': {
+    expect: [], commands: ['axe', 'reflow'],
+    html: fixture('Facilities rota', `<p>Who answers reports each day this week.</p>${ROTA('')}<p>Call the desk on 555-0100 at any time.</p>`, ROTA_STYLE),
+  },
+  'table-faint': {
+    expect: ['axe:color-contrast'], commands: ['axe'],
+    html: fixture('Faint rota', `<p>Who answers reports each day this week.</p>${ROTA(' class="faint"')}`, ROTA_STYLE + '.faint{color:#aaa}'),
+    check: runs => [runs.every(r => { const f = r.failures.filter(x => x.rule === 'color-contrast'); return f.length >= 3 && f.every(x => x.kind === 'violation') }), `table-faint: the faint cells fail as violations at every width, those scrolled out of view too (found ${runs.map(r => r.failures.filter(x => x.rule === 'color-contrast').map(x => x.kind[0]).join('')).join(', ')})`],
+  },
+  // G7: text moved off-screen is not visible text for the Inline exception.
+  'offleft-each': {
+    expect: ['targets:target-size'], commands: ['targets'],
+    html: fixture('Icons with off-screen words', `<p class="ico">${[1, 2, 3].map(n => `<a href="#n${n}" aria-label="Network ${n}"><svg width="12" height="12" aria-hidden="true"><rect width="12" height="12" fill="#333"/></svg></a><span class="offleft"> or </span>`).join('')}</p>`,
+      '.offleft{position:absolute;left:-10000px}.ico svg{vertical-align:middle}'),
+    check: runs => [runs.every(r => r.failures.filter(f => f.rule === 'target-size').length === 3), `offleft-each: all three icon links fail (found ${runs.map(r => r.failures.filter(f => f.rule === 'target-size').length).join(', ')})`],
+  },
+  'offleft-label': {
+    expect: ['targets:target-size'], commands: ['targets'],
+    html: fixture('Rating with an off-screen label', '<p class="stars"><span class="offleft">Rate this:</span><a href="#1" aria-label="1 star">&#9733;</a><a href="#2" aria-label="2 stars">&#9733;</a><a href="#3" aria-label="3 stars">&#9733;</a></p>',
+      'a{text-decoration:none}.stars a{font-size:12px}.offleft{position:absolute;left:-10000px}'),
+    check: runs => [runs.every(r => r.failures.filter(f => f.rule === 'target-size').length === 3), `offleft-label: all three stars fail, the first too (found ${runs.map(r => r.failures.filter(f => f.rule === 'target-size').length).join(', ')})`],
+  },
+  // G8: the indicator is judged when the animation or transition focus starts has ended.
+  'ring-fades': {
+    expect: ['keys:focus-not-visible'], commands: ['keys'], widths: [1280],
+    html: fixture('A ring that fades away', '<p><button id="fade" type="button">Ring fades out after focus</button></p>',
+      '#fade{border:1px solid #333;background:#fff;color:#1a1a1a}#fade:focus{outline:none;animation:ringfade 2.5s linear forwards}@keyframes ringfade{from{box-shadow:0 0 0 4px #0645ad}to{box-shadow:0 0 0 4px rgba(6,69,173,0)}}'),
+  },
+  'ring-transitions': {
+    expect: [], commands: ['keys'], widths: [1280],
+    html: fixture('Rings with transitions', ['quick', 'mid', 'slow'].map(id => `<p><button id="${id}" type="button">Ring with a ${id} transition</button></p>`).join(''),
+      'button{border:1px solid #333;background:#fff;color:#1a1a1a}#quick{transition:box-shadow .15s}#mid{transition:box-shadow .6s}#slow{transition:box-shadow 1.6s ease-in-out}button:focus{outline:none;box-shadow:0 0 0 4px #0645ad}'),
+  },
+  // G9: claims the round-two cures added.
+  'focus-offscreen': {
+    expect: ['keys:focus-offscreen'], commands: ['keys'], widths: [1280],
+    html: fixture('A skip link that stays off-screen', '<p><a class="skip" href="#end">Skip to the end</a></p><p><a href="#top">Back to top</a></p>', '.skip{position:absolute;left:-10000px}'),
+  },
+  'ua-checkboxes': {
+    expect: [], commands: ['targets'],
+    html: fixture('Unstyled checkboxes', '<p><input type="checkbox" class="ua" aria-label="Morning"><input type="checkbox" class="ua" aria-label="Evening"></p>', '.ua{all:revert}'),
+  },
+  'tab-limit': {
+    expect: ['keys:tab-limit'], commands: ['keys'], widths: [1280],
+    html: fixture('Too many stops', `<p>${Array.from({ length: 205 }, (_, n) => `<a href="#s${n}">${n + 1}</a>`).join(' ')}</p>`),
+  },
+  // G11: a sandboxed frame without scripts fails at once, not after the axe timeout.
+  'frame-sandboxed': {
+    expect: ['axe:frames-not-checked'], commands: ['axe'], widths: [1280],
+    html: fixture('A sandboxed frame', '<iframe title="Inner" sandbox src="/frame-inner" width="300" height="200"></iframe>'),
+    check: runs => [runs.every(r => r.ms < 20000), `frame-sandboxed: fails within 20 s (took ${runs.map(r => r.ms).join(', ')} ms)`],
+  },
+}
+function ROTA(lastCell) {
+  const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']
+  const names = ['Avery Example', 'Blake Sample', 'Casey Demo', 'Drew Placeholder', 'Emery Test']
+  const rows = ['Morning', 'Afternoon', 'Night'].map((shift, r) => `<tr><th scope="row">${shift}</th>${names.map((n, d) => `<td${d === 4 ? lastCell : ''}>${n}<br>555-01${10 + r * 5 + d}</td>`).join('')}</tr>`).join('')
+  return `<div class="tw" tabindex="0" role="region" aria-labelledby="cap"><table><caption id="cap">Facilities rota, week of 23 November</caption><thead><tr><th scope="col">Shift</th>${days.map(d => `<th scope="col">${d}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`
 }
 const SUBPAGES = {
   'frame-inner': `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Inner</title><style>body{font:16px/1.5 sans-serif;margin:0;padding:16px;background:#fff;color:#1a1a1a}</style></head><body><p style="color:#aaa">Faint text in a frame.</p><img src="${SQUARE}" width="40" height="40"></body></html>`,
 }
+const SCRIPTS = { 'ok-worker.js': 'onmessage = e => postMessage(e.data.slice().sort((a, b) => a - b))' }
 
 function selfTestGuards() {
   const lines = []
@@ -1405,6 +1571,18 @@ async function selfTestChildren(base, selfTmp) {
   await sleep(300)
   lines.push([sent && c2.code === 130 && leftIn(t2).length === 0 && c2.enginePid !== null && gone(c2.enginePid), `two interrupts 2 ms apart: exit 130, engine gone, nothing left (exit ${c2.code ?? c2.signal}; engine ${c2.enginePid ?? 'not printed'}; left ${leftIn(t2).join(', ') || 'nothing'})`])
 
+  // G9 (M17): SIGTERM and SIGHUP end the engine and remove its profile, as SIGINT does.
+  for (const sig of ['SIGTERM', 'SIGHUP']) {
+    const t = fresh(`child-${sig}`)
+    let sentSig = false
+    const c = await runChild(['check', `${base}/clean`, '--widths', '1280'], {
+      env: { TMPDIR: t + sep },
+      onStderr: (err, child) => { if (!sentSig && /^ {2}(pass|FAIL) /m.test(err)) { sentSig = true; child.kill(sig) } },
+    })
+    await sleep(300)
+    lines.push([sentSig && c.code === 130 && leftIn(t).length === 0 && c.enginePid !== null && gone(c.enginePid), `${sig} during a check: exit 130, engine gone, nothing left (exit ${c.code ?? c.signal}; engine ${c.enginePid ?? 'not printed'}; left ${leftIn(t).join(', ') || 'nothing'})`])
+  }
+
   // F7: a reader that goes away (| head) cannot skip cleanup. F16: a refused connection ends at once.
   const closedPort = await new Promise(r => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)) }) })
   const t3 = fresh('child-epipe')
@@ -1417,11 +1595,11 @@ async function selfTestChildren(base, selfTmp) {
   return lines
 }
 
-async function selfTest(engineShell, axeSource) {
+async function selfTest(engineShell, axeSource, only = null) {
   const checks = selfTestGuards()
   const selfTmp = mkdtempSync(join(tmpdir(), 'libration-browser-selftest-'))
   if (live.dirs) live.dirs.add(selfTmp)
-  const otherHostLog = []
+  const otherHostLog = [], udpLog = []
   const other = createServer((req, res) => { otherHostLog.push(`${req.method} ${req.url}`); res.writeHead(200, { 'content-type': 'text/html' }).end('<h1>OTHER HOST REACHED</h1>') })
   other.on('connection', () => otherHostLog.push('TCP connection'))
   other.on('upgrade', (req, sock) => { otherHostLog.push(`UPGRADE ${req.url}`); sock.destroy() })
@@ -1429,20 +1607,41 @@ async function selfTest(engineShell, axeSource) {
   const server = createServer((req, res) => {
     const u = new URL(req.url, 'http://127.0.0.1')
     const name = decodeURIComponent(u.pathname.slice(1))
-    if (name === 'slow-api') { setTimeout(() => res.writeHead(200, { 'content-type': 'application/json' }).end('{"ok":true}'), Number(u.searchParams.get('ms') || 1500)); return }
+    if (name === 'slow-api') { setTimeout(() => res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }).end('{"ok":true}'), Number(u.searchParams.get('ms') || 1500)); return }
     if (name === 'hang') { hanging.add(res); return }
+    if (name === 'sse') { // an event stream: one message at once, then one every 2 s
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }).write('data: hello\n\n')
+      hanging.add(res)
+      const tick = setInterval(() => { try { res.write(`data: ${Date.now()}\n\n`) } catch { /* closed */ } }, 2000)
+      res.on('close', () => clearInterval(tick))
+      return
+    }
+    if (SCRIPTS[name]) { res.writeHead(200, { 'content-type': 'text/javascript' }).end(SCRIPTS[name]); return }
     const html = FIXTURES[name]?.html ?? SUBPAGES[name]
     if (!html) { res.writeHead(404).end('no such fixture'); return }
-    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(html.replaceAll('{{O}}', `http://[::1]:${other.address().port}`))
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(html.replaceAll('{{O}}', `http://[::1]:${other.address().port}`).replaceAll('{{L}}', base).replaceAll('{{UDP}}', String(udp.address().port)))
   })
+  // A local WebSocket: answers the handshake, then pushes one message after ?ms= (default 1500).
+  const sockets = new Set()
+  server.on('upgrade', (req, sock) => {
+    sockets.add(sock); sock.on('close', () => sockets.delete(sock)); sock.on('error', () => {})
+    const accept = createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64')
+    sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`)
+    const payload = Buffer.from('{"late":true}')
+    setTimeout(() => { try { sock.write(Buffer.concat([Buffer.from([0x81, payload.length]), payload])) } catch { /* closed */ } }, Number(new URL(req.url, 'http://127.0.0.1').searchParams.get('ms') || 1500))
+  })
+  // Another host for UDP (WebRTC, WebTransport): nothing may arrive.
+  const udp = createSocket({ type: 'udp6', ipv6Only: true })
+  udp.on('message', (m, from) => udpLog.push(`${m.length} bytes from [${from.address}]:${from.port}`))
   if (live.servers) { live.servers.add(server); live.servers.add(other) }
   await new Promise(r => server.listen(0, '127.0.0.1', r))
   await new Promise(r => other.listen(0, '::1', r))
+  await new Promise(r => udp.bind(0, '::1', r))
   const port = server.address().port
   const base = `http://127.0.0.1:${port}`
-  const env = { otherHostLog, otherHostPort: `[::1]:${other.address().port}` }
+  const env = { otherHostLog, otherHostPort: `[::1]:${other.address().port}`, udpLog, udpPort: udp.address().port }
 
-  checks.push(...await selfTestChildren(base, selfTmp))
+  if (!only || only.includes('children')) checks.push(...await selfTestChildren(base, selfTmp))
 
   const engine = await startEngine(engineShell)
   const roots = realRoots([REPO, selfTmp])
@@ -1451,6 +1650,7 @@ async function selfTest(engineShell, axeSource) {
   const results = []
   const all = ['shots', 'axe', 'targets', 'keys', 'reflow']
   for (const [name, fx] of Object.entries(FIXTURES)) {
+    if (only && !only.includes(name)) continue
     const target = { raw: `${base}/${name}`, url: `${base}/${name}` }
     const runs = []
     for (const c of fx.commands || all) runs.push(...await runAll(session, c, [target], fx.widths || DEFAULT_WIDTHS, { out, axeSource }))
@@ -1461,14 +1661,16 @@ async function selfTest(engineShell, axeSource) {
   const filePage = join(selfTmp, 'file-leak.html')
   writeFileSync(filePage, fixture('A file page', '<p><img src="file:///etc/hosts" alt="Hosts"></p>'))
   const fileTarget = { raw: filePage, url: pathToFileURL(realpathSync(filePage)).href }
-  const fileRuns = await runAll(session, 'axe', [fileTarget], [1280], { out, axeSource })
-  results.push(...fileRuns)
-  checks.push(judgeFixture('file-leak', {
+  const fileRuns = only && !only.includes('file-leak') ? null : await runAll(session, 'axe', [fileTarget], [1280], { out, axeSource })
+  if (fileRuns) results.push(...fileRuns)
+  if (fileRuns) checks.push(judgeFixture('file-leak', {
     expect: ['axe:non-local-request'],
     check: runs => [runs.every(r => r.failures.some(f => f.rule === 'non-local-request' && f.via === 'request' && f.url === 'file:///etc/hosts')), 'file-leak: file:///etc/hosts, outside the roots, is a failed request'],
   }, fileRuns, env))
   for (const res of hanging) res.destroy()
+  for (const sock of sockets) sock.destroy()
   for (const s of [server, other]) { s.closeAllConnections(); await new Promise(r => s.close(r)); if (live.servers) live.servers.delete(s) }
+  await new Promise(r => udp.close(r))
   rmSync(selfTmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
   if (live.dirs && !existsSync(selfTmp)) live.dirs.delete(selfTmp)
   const engineText = `${engine.version}; widths ${DEFAULT_WIDTHS.join(', ')}; ${IS_NOT.join('; ')}`
@@ -1494,7 +1696,7 @@ function judgeFixture(name, fx, runs, env) {
 // ---------------------------------------------------------------- the command line
 
 function parseArgs(argv) {
-  const opts = { command: null, targets: [], widths: DEFAULT_WIDTHS, out: null, report: null, roots: [], list: null, selfTest: false, help: false }
+  const opts = { command: null, targets: [], widths: DEFAULT_WIDTHS, out: null, report: null, roots: [], list: null, selfTest: false, only: null, help: false }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     const value = () => { if (i + 1 >= argv.length) throw new Refused(`${a} needs a value`); return argv[++i] }
@@ -1507,6 +1709,7 @@ function parseArgs(argv) {
     else if (a === '--report') opts.report = value()
     else if (a === '--root') opts.roots.push(value())
     else if (a === '--list') opts.list = value()
+    else if (a === '--only') opts.only = value().split(',').map(s => s.trim()).filter(Boolean)
     else if (a.startsWith('--')) throw new Refused(`unknown option ${a}`)
     else if (!opts.command) opts.command = a
     else opts.targets.push(a)
@@ -1526,13 +1729,14 @@ async function main() {
   if (opts.selfTest) {
     let shell, axeSource
     try { shell = findEngine(); axeSource = readAxe() } catch (e) { say(process.stderr, `${e.message}\n`); return 3 }
-    const { checks, engineText, results } = await selfTest(shell, axeSource)
+    const { checks, engineText, results } = await selfTest(shell, axeSource, opts.only)
     await endAll()
     if (opts.report) writeFileSync(opts.report, JSON.stringify({ report: 'tools/browser_check.mjs --self-test', engine: engineText, checks, results }, null, 1) + '\n')
     say(process.stdout, `self-test: ${engineText}\n`)
     for (const [ok, text] of checks) say(process.stdout, `${ok ? 'PASS' : 'FAIL'} ${text}\n`)
     const bad = checks.filter(([ok]) => !ok).length
-    say(process.stdout, bad ? `self-test FAILED: ${bad} of ${checks.length} checks\n` : `self-test passed: ${checks.length} checks\n`)
+    const part = opts.only ? `PARTIAL self-test (only ${opts.only.join(', ')}; not the self-test)` : 'self-test'
+    say(process.stdout, bad ? `${part} FAILED: ${bad} of ${checks.length} checks\n` : `${part} passed: ${checks.length} checks\n`)
     return bad ? 1 : 0
   }
 
