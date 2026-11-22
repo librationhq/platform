@@ -5,7 +5,9 @@ import argparse
 from contextlib import contextmanager
 import os
 from pathlib import Path
+import re
 import secrets
+import shlex
 import shutil
 import signal
 import subprocess
@@ -169,14 +171,65 @@ def local_docker_host():
     return host
 
 
+def cleanup_failure(directory, reason, command):
+    # Keep the recovery command apart from the authority and database credentials.
+    command = shlex.join(command)
+    message = f"{reason}. Run: {command}"
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", dir=directory.parent, delete=False,
+                                         prefix="libration-stop-", suffix=".txt") as record:
+            record.write(command + "\n")
+        message += f"\nRecovery command saved in {record.name}"
+    except OSError:
+        pass  # The terminal still has the exact command if the file cannot be saved.
+    return RuntimeError(message)
+
+
+def stop_database(directory, docker, docker_host, label):
+    try:
+        container = (directory / "container-id").read_text().strip()
+    except OSError:
+        container = ""
+    public_docker = ["docker", "--host", docker_host]
+    if not re.fullmatch(r"[0-9a-f]{64}", container):
+        # Docker may have created our container before its client wrote the ID.
+        lookup = ["ps", "--all", "--quiet", "--no-trunc", "--filter", f"label={label}"]
+        try:
+            found = subprocess.run([*docker, *lookup], capture_output=True, text=True, timeout=30)
+            if found.returncode == 0:
+                container = found.stdout.strip()
+                if not container:
+                    return
+            else:
+                container = ""
+        except (OSError, subprocess.TimeoutExpired, KeyboardInterrupt):
+            container = ""
+        if not re.fullmatch(r"[0-9a-f]{64}", container):
+            raise cleanup_failure(directory, "Could not identify the fictional database container",
+                                  [*public_docker, *lookup])
+
+    try:
+        stopped = subprocess.run(
+            [*docker, "stop", container], capture_output=True, text=True, timeout=30,
+        )
+        if stopped.returncode == 0 or f"No such container: {container}" in stopped.stderr:
+            return
+    except (OSError, subprocess.TimeoutExpired, KeyboardInterrupt):
+        pass
+    raise cleanup_failure(directory, "Could not confirm that the fictional database stopped",
+                          [*public_docker, "stop", container])
+
+
+
 @contextmanager
 def scratch_database(directory, docker_host):
     docker = ["docker", "--config", str(directory), "--host", docker_host]
     cidfile = directory / "container-id"
     password = secrets.token_urlsafe(24)
+    label = "libration.fictional-journey=" + secrets.token_hex(16)
     try:
         subprocess.run(
-            [*docker, "run", "--detach", "--rm", "--cidfile", str(cidfile),
+            [*docker, "run", "--detach", "--rm", "--cidfile", str(cidfile), "--label", label,
              "--publish", "127.0.0.1::5432", "--env", f"POSTGRES_PASSWORD={password}",
              db_util.IMAGE], check=True, stdout=subprocess.DEVNULL, timeout=600,
         )
@@ -200,19 +253,23 @@ def scratch_database(directory, docker_host):
         apply_migrations(docker, container)
         yield dsn
     finally:
-        if cidfile.exists() and (container := cidfile.read_text().strip()):
-            stopped = subprocess.run(
-                [*docker, "stop", container], capture_output=True, text=True, timeout=30,
-            )
-            if stopped.returncode and "No such container" not in stopped.stderr:
-                print("could not clean up the fictional database container", file=sys.stderr)
+        stop_database(directory, docker, docker_host, label)
 
 
 def serve(campus):
     os.environ.update(campus.api_environment)
     from packages.spine.api.app import app
 
-    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=8000, access_log=False))
+    class RehearsalServer(uvicorn.Server):
+        async def main_loop(self):
+            # Uvicorn enters the loop only after startup and binding have succeeded.
+            thread.start()
+            print(f"Member {ORIGIN}/   Console {ORIGIN}/console", flush=True)
+            print(f"Report to try: {REPORT}", flush=True)
+            print(f"Test authority CA: {campus.ca_path}", flush=True)
+            await super().main_loop()
+
+    server = RehearsalServer(uvicorn.Config(app, host="127.0.0.1", port=8000, access_log=False))
     stopping = threading.Event()
     failures = []
 
@@ -230,15 +287,12 @@ def serve(campus):
             server.should_exit = True
 
     thread = threading.Thread(target=carry)
-    thread.start()
     try:
-        print(f"Member {ORIGIN}/   Console {ORIGIN}/console", flush=True)
-        print(f"Report to try: {REPORT}", flush=True)
-        print(f"Test authority CA: {campus.ca_path}", flush=True)
         server.run()
     finally:
         stopping.set()
-        thread.join()
+        if thread.ident is not None:
+            thread.join()
     if failures:
         raise failures[0]
 

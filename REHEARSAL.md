@@ -18,7 +18,13 @@ on a fresh copy of the migration-seeded Meridian Ridge campus. The browser
 and database ports bind to loopback. The model uses a scripted answer for the
 report below. The SMS adapter records the one fictional recipient's message
 in the terminal. The proof signer uses a temporary local test authority.
-Stopping with Ctrl+C discards this run's database and authority.
+Wait for the terminal to print the member and console links before opening them.
+Ctrl+C stops the server and workers and discards the temporary authority. If Docker
+cannot confirm it stopped the database, the command exits with an error and prints
+the stop command for this run’s exact container. It also saves that command in a
+private recovery file when possible. Run the saved command once Docker is available.
+If startup stopped before Docker provided a container ID, the recovery command lists
+only containers labeled for this run. Use the returned ID to stop its database.
 
 1. Open [the member form](http://127.0.0.1:8000/) and submit
    `Aspen elevator 3 is out of service. The doors stay closed.` Open the

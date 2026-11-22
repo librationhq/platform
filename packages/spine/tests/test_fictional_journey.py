@@ -1,10 +1,14 @@
 """One report through the fictional campus served by the development harness."""
+from contextlib import redirect_stdout
+import io
 import os
 from pathlib import Path
+import shlex
 import socket
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 from urllib.parse import urlsplit
@@ -59,7 +63,10 @@ class JourneyDockerSelection(unittest.TestCase):
                 return run(command, **kwargs)
             if command[0] == "npm":
                 return subprocess.CompletedProcess(command, 0)
-            starts.append(command[:6])
+            if command[5] == "ps":
+                self.assertEqual(command[-1], "label=" + starts[0][1])
+                return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+            starts.append((command[:6], command[command.index("--label") + 1]))
             self.assertEqual(Path(command[2]).stat().st_mode & 0o777, 0o700)
             self.assertNotIn("DOCKER_HOST", os.environ)
             self.assertNotIn("DOCKER_CONFIG", os.environ)
@@ -70,7 +77,7 @@ class JourneyDockerSelection(unittest.TestCase):
                 patch.object(subprocess, "run", side_effect=observe_start), \
                 patch.object(sys, "argv", ["fictional_journey"]), patch("signal.signal"):
             self.assertEqual(journey.main(), 1)
-        [start] = starts
+        [(start, _label)] = starts
         config = Path(start[2])
         self.assertEqual(start, ["docker", "--config", str(config), "--host", host, "run"])
         self.assertNotEqual(config, self.config)
@@ -98,6 +105,107 @@ class JourneyDockerSelection(unittest.TestCase):
                     patch.object(subprocess, "run", side_effect=metadata_only), \
                     patch.object(sys, "argv", ["fictional_journey"]), patch("signal.signal"):
                 self.assertEqual(journey.main(), 1)
+
+
+class JourneyShutdown(unittest.TestCase):
+    def test_a_failed_start_still_stops_only_the_container_it_created(self):
+        from tools import fictional_journey as journey
+
+        with tempfile.TemporaryDirectory() as root:
+            directory = Path(root)
+            cid = "a" * 64
+            host = "unix:///fictional-engine.sock"
+            calls = []
+
+            def partial_start(args, **kwargs):
+                calls.append(args)
+                if "run" in args:
+                    (directory / "container-id").write_text(cid)
+                    raise subprocess.CalledProcessError(1, "docker run")
+                return subprocess.CompletedProcess(args, 0, stdout="", stderr="")
+
+            with patch.object(subprocess, "run", side_effect=partial_start), \
+                    self.assertRaises(subprocess.CalledProcessError), \
+                    journey.scratch_database(directory, host):
+                self.fail("the failed database startup yielded a campus")
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(calls[-1], ["docker", "--config", root, "--host", host, "stop", cid])
+
+    def test_interrupted_creation_before_cidfile_recovers_only_its_labeled_container(self):
+        from tools import fictional_journey as journey
+
+        with tempfile.TemporaryDirectory() as root:
+            directory = Path(root)
+            cid = "c" * 64
+            label = None
+            stopped = []
+
+            def interrupt_before_id(args, **kwargs):
+                nonlocal label
+                if "run" in args:
+                    label = args[args.index("--label") + 1]
+                    self.assertRegex(label, r"^libration\.fictional-journey=[0-9a-f]{32}$")
+                    raise KeyboardInterrupt
+                if "ps" in args:
+                    self.assertEqual(args[-2:], ["--filter", "label=" + label])
+                    self.assertIn("--no-trunc", args)
+                    return subprocess.CompletedProcess(args, 0, stdout=cid + "\n", stderr="")
+                stopped.append(args[-2:])
+                return subprocess.CompletedProcess(args, 0, stdout="", stderr="")
+
+            with patch.object(subprocess, "run", side_effect=interrupt_before_id), \
+                    self.assertRaises(KeyboardInterrupt), \
+                    journey.scratch_database(directory, "unix:///fictional-engine.sock"):
+                self.fail("the interrupted database startup yielded a campus")
+            self.assertEqual(stopped, [["stop", cid]])
+
+    def test_refused_or_timed_out_stop_leaves_a_private_recovery_command(self):
+        from tools import fictional_journey as journey
+
+        cid = "b" * 64
+        host = "unix:///fictional engine.sock"
+        for timed_out in (False, True):
+            with self.subTest(timed_out=timed_out), tempfile.TemporaryDirectory() as root:
+                with tempfile.TemporaryDirectory(dir=root) as scratch:
+                    directory = Path(scratch)
+
+                    def interrupt_then_refuse(args, **kwargs):
+                        if "run" in args:
+                            (directory / "container-id").write_text(cid)
+                            (directory / "private-fixture").write_text("ephemeral")
+                            raise KeyboardInterrupt
+                        self.assertEqual(args[-2:], ["stop", cid])
+                        if timed_out:
+                            raise subprocess.TimeoutExpired("docker stop", 30)
+                        return subprocess.CompletedProcess(args, 1, stdout="", stderr="refused")
+
+                    with patch.object(subprocess, "run", side_effect=interrupt_then_refuse), \
+                            self.assertRaisesRegex(RuntimeError, cid) as failure, \
+                            journey.scratch_database(directory, host):
+                        self.fail("the interrupted database startup yielded a campus")
+                [record] = Path(root).iterdir()
+                self.assertIn(str(record), str(failure.exception))
+                self.assertEqual(record.stat().st_mode & 0o777, 0o600)
+                self.assertEqual(shlex.split(record.read_text()), ["docker", "--host", host, "stop", cid])
+
+    def test_an_occupied_address_never_announces_a_member_or_console_link(self):
+        from tools import fictional_journey as journey
+
+        with socket.create_server(("127.0.0.1", 0)) as occupied:
+            port = occupied.getsockname()[1]
+            config = journey.uvicorn.Config
+
+            def use_occupied(app, **kwargs):
+                return config(app, **{**kwargs, "port": port})
+
+            campus = SimpleNamespace(api_environment={}, beat=lambda: None,
+                                     sms=SimpleNamespace(messages=[]), ca_path=Path("fictional-ca"))
+            out = io.StringIO()
+            with patch.object(journey.uvicorn, "Config", side_effect=use_occupied), \
+                    redirect_stdout(out), self.assertRaises(SystemExit):
+                journey.serve(campus)
+            self.assertNotIn("Member http", out.getvalue())
+            self.assertNotIn("Console http", out.getvalue())
 
 
 class FictionalJourney(unittest.TestCase):
