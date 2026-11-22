@@ -285,13 +285,14 @@ def grade_case_model(case, fields_by_step, *, fresh_source=False):
         got_f = fields_by_step.get(step, {})
         if step in declared:
             continue  # graded above, by the harness's own loop
-        if fresh_source and step == "u7":
-            fields = {name: want for name, want in fields.items() if name != u7_capture.FIELD}
         d = abstention_disagreement(step, fields, got_f)
         if d:
             disagreements.append(d)
             continue
         for fname, want in fields.items():
+            # Fresh scoring replaces this field comparison after checking whether the step answered.
+            if fresh_source and step == "u7" and fname == u7_capture.FIELD:
+                continue
             ok, note = compare(fname, want, got_f.get(fname))
             if not ok:
                 disagreements.append(f"{step}.{fname}: {note}")
