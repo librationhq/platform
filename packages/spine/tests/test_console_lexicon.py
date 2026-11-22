@@ -35,7 +35,7 @@
 #      the sitting that ratified it, `A35-RAT <date>`, **and that sitting's
 #      result is really recorded in his register**, item 4 reads the row. A
 #      cite nobody checks is decoration whichever authority it names. **ONE
-#      ENTRY, AND ONLY ONE, CARRIES A THIRD SHAPE (EX1, 0141):**
+#      ENTRY, AND ONLY ONE, CARRIES A THIRD SHAPE (EX1, and its migration):**
 #      `reason:dispatch_expired`'s sentence is the one issue 483 approves
 #      verbatim, cited `issue 483`. The issue is not a file this test can
 #      read, so the entry is pinned instead, its words and its cite byte for
@@ -379,7 +379,7 @@ _COMMENT_INDENT = re.compile(r"^( *)//", re.M)
 _CITE = re.compile(r"L\d{2,3}|A35-RAT \d{4}-\d{2}-\d{2}")
 _RAT_CITE = re.compile(r"A35-RAT \d{4}-\d{2}-\d{2}")
 
-#: **THE ONE ENTRY WHOSE AUTHORITY IS ISSUE 483 (EX1, 0141), PINNED BYTE
+#: **THE ONE ENTRY WHOSE AUTHORITY IS ISSUE 483 (EX1, its migration), PINNED BYTE
 #: FOR BYTE.** The fifth last-inch reason's operator sentence is the one the
 #: issue approves verbatim: *"The notice expired before dispatch finished.
 #: The record does not confirm reach for this person. A human must check the
