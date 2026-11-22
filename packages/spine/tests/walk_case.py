@@ -97,6 +97,185 @@ DRAFT_HELD = "You said this was wrong. A named human holds that."
 #: The first word of an answer on her page (`appeal.py` ANSWERED, "Answered:
 #: {outcome}."), the walk's copy.
 DRAFT_ANSWERED_LEAD = "Answered:"
+#: The three answers that speak of a notice (`appeal.py` WHY_NOT's
+#: "covered", "should_have_been", "correctly_not_covered"), the walk's copies
+#: of today's drafts: step 4c's promise is that her answer holds none.
+DRAFT_ABOUT_A_NOTICE = (
+    "The person who checked found that our notice did reach you.",
+    "The person who checked found that you should have been told, and that "
+    "we did not tell you.",
+    "The person who checked found the problem was not where you were, so no "
+    "notice went to you.")
+#: The ride-back page's whole-page mark (`ride_back.py` DRAFT_MARK), the
+#: walk's copy, read off served pages for the result's DRAFT list.
+RIDE_BACK_MARK = "DRAFT, not locked"
+
+# ── names the walk holds for what it tests (never the product's constants) ──
+#: The console's reduced reader (`db/migrations/0015_console_read_path.sql`
+#: line 78, `CREATE ROLE spine_console_reader`), the role the queue's read
+#: must be made AS (0015 line 82, `SET LOCAL ROLE spine_console_reader`).
+READER_ROLE = "spine_console_reader"
+#: The queue's view (0015 line 102, `CREATE VIEW console.queue`).
+QUEUE_VIEW = "console.queue"
+
+
+# ── what a screen calls, parsed (never a substring of its text) ─────────────
+_LEADS_AN_EXPRESSION = set("(,=:?[{!&|+;")
+
+
+def _scan(text):
+    """The source with every comment blanked, and every string and template
+    literal: (start, end, value), a template's `${...}` parts replaced by
+    `{}`. A quote opens a literal only where an expression may start (after
+    one of `(,=:?[{!&|+;`, or `return`), so an apostrophe in JSX text is
+    text."""
+    code, lits = list(text), []
+    i, n = 0, len(text)
+
+    def lead(at):
+        j = at - 1
+        while j >= 0 and text[j] in " \t\r\n":
+            j -= 1
+        return j < 0 or text[j] in _LEADS_AN_EXPRESSION or \
+            text[max(0, j - 5):j + 1] == "return"
+
+    def blank(a, b):
+        for k in range(a, b):
+            if code[k] not in "\r\n":
+                code[k] = " "
+
+    while i < n:
+        c = text[i]
+        if c == "/" and text[i:i + 2] == "//":
+            j = text.find("\n", i)
+            j = n if j < 0 else j
+            blank(i, j)
+            i = j
+        elif c == "/" and text[i:i + 2] == "/*":
+            j = text.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            blank(i, j)
+            i = j
+        elif c in "'\"" and lead(i):
+            j = i + 1
+            while j < n and text[j] != c and text[j] != "\n":
+                j += 2 if text[j] == "\\" else 1
+            lits.append((i, j + 1, text[i + 1:j]))
+            i = j + 1
+        elif c == "`" and lead(i):
+            j, out, depth = i + 1, [], 0
+            while j < n:
+                if text[j] == "\\":
+                    out.append(text[j:j + 2])
+                    j += 2
+                elif text[j] == "`" and depth == 0:
+                    break
+                elif text[j:j + 2] == "${" and depth == 0:
+                    depth, j = 1, j + 2
+                    out.append("{}")
+                elif depth:
+                    depth += {"{": 1, "}": -1}.get(text[j], 0)
+                    j += 1
+                else:
+                    out.append(text[j])
+                    j += 1
+            lits.append((i, j + 1, "".join(out)))
+            i = j + 1
+        else:
+            i += 1
+    return "".join(code), lits
+
+
+def screen_calls(text):
+    """What a screen's source CALLS: [(method, url template)], read from its
+    code with comments removed. A literal is a call only where it is one:
+    the first argument of `fetch(`, `fetch(\\n` or of a function of the file
+    that itself fetches its `url` parameter (its method read from that
+    fetch); a `url={...}` prop passed to such a function's caller; an
+    `href={...}` link (GET); or a literal assigned to a name the file then
+    fetches. A fetch's method is its options' `method: '...'`, else GET.
+    Anything else (a literal in a comment, a constant never fetched) is no
+    call."""
+    code, lits = _scan(text)
+
+    def method_after(at):
+        """The method of the fetch whose first argument ends at `at`."""
+        depth, j = 0, at
+        while j < len(code):
+            ch = code[j]
+            if ch in "([{":
+                depth += 1
+            elif ch in ")]}":
+                if depth == 0:
+                    break
+                depth -= 1
+            j += 1
+        m = re.search(r"method\s*:\s*['\"]([A-Z]+)['\"]", code[at:j])
+        return m.group(1) if m else "GET"
+
+    # functions of the file that fetch their own `url` parameter
+    helpers = {}
+    for m in re.finditer(r"function\s+(\w+)\s*\(\s*url\b", code):
+        body = code[m.end():m.end() + 1500]
+        f = re.search(r"fetch\(\s*url\s*,", body)
+        if f:
+            helpers[m.group(1)] = method_after(m.end() + f.end())
+        elif re.search(r"fetch\(\s*url\s*\)", body):
+            helpers[m.group(1)] = "GET"
+    prop_method = None
+    for name, method in helpers.items():
+        if re.search(rf"\b{name}\(\s*url\b", code):
+            prop_method = method
+    fetched_names = {}
+    for m in re.finditer(r"\bfetch\(\s*([A-Za-z_]\w*)\s*([,)])", code):
+        fetched_names[m.group(1)] = (method_after(m.end() - 1)
+                                     if m.group(2) == "," else "GET")
+    calls = []
+    for start, end, value in lits:
+        if not value.startswith("/"):
+            continue
+        before = code[:start].rstrip()
+        method = None
+        if before.endswith("fetch("):
+            method = method_after(end)
+        elif m := re.search(r"\b(\w+)\($", before):
+            method = helpers.get(m.group(1))
+        elif before.endswith("url={") and prop_method:
+            method = prop_method
+        elif before.endswith("href={"):
+            method = "GET"
+        else:
+            # the nearest assignment before it, within the same statement
+            found = list(re.finditer(r"\b(?:const|let|var)\s+(\w+)\s*=",
+                                     before))
+            if found and len(before) - found[-1].end() < 300 and \
+                    found[-1].group(1) in fetched_names:
+                method = fetched_names[found[-1].group(1)]
+        if method:
+            calls.append((method, value.split("?")[0]))
+    return calls
+
+
+def route_of(method, template, app):
+    """Whether the running app itself routes `method template`: the call is
+    put to the app's own route table (`Route.matches`, the matching the app
+    does for a real request; a `{}` in the template stands for one path
+    segment, given as a uuid). "routed" when a route takes that path and
+    method; "wrong method" when a route takes the path and not the method;
+    None when no route takes the path."""
+    from starlette.routing import Match
+    path = template.replace("{}", "00000000-0000-4000-8000-0000000000aa")
+    scope = {"type": "http", "path": path, "method": method,
+             "root_path": "", "headers": [], "query_string": b""}
+    seen = None
+    for r in app.routes:
+        got, _child = r.matches(scope)
+        if got == Match.FULL:
+            return "routed"
+        if got == Match.PARTIAL:
+            seen = "wrong method"
+    return seen
+
 
 #: What stood in for the real thing, each said where it changes what a row
 #: may claim.

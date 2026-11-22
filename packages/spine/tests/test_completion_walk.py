@@ -103,15 +103,15 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 
 import psycopg
 from psycopg.conninfo import conninfo_to_dict
 
-from packages.spine import appeal, ride_back, worker
+from packages.spine import worker
 from packages.spine.api import receipt_door as door
-from packages.spine.console import queue as console_queue
 from packages.spine.tests import db_util
 from packages.spine.tests import test_living_loop as living
 from packages.spine.tests import walk_case as case
@@ -254,6 +254,52 @@ class _Texts(HTMLParser):
             self._open = None
 
 
+def statements_refused(exc):
+    """Every database error in an error's chain, with the statement the
+    product sent that drew it (the query on psycopg's own `execute` frame):
+    [(query, error)], the first refused first."""
+    out = []
+    for e in reversed(_chain(exc)):
+        if not isinstance(e, psycopg.Error):
+            continue
+        query, tb = None, e.__traceback__
+        while tb is not None:
+            f = tb.tb_frame
+            if f.f_code.co_name == "execute" and "query" in f.f_locals:
+                query = str(f.f_locals["query"])
+            tb = tb.tb_next
+        out.append((query or "?", e))
+    return out
+
+
+class RolesSeen:
+    """While it is open: for every statement the product sends that names
+    `view`, the role the database says the session is acting as right
+    after it (`SELECT current_user` in that same session)."""
+
+    def __init__(self, view):
+        self.view, self.roles = view, []
+
+    def __enter__(self):
+        real = psycopg.Cursor.execute
+        roles, view = self.roles, self.view
+
+        def execute(cur, query, *args, **kwargs):
+            out = real(cur, query, *args, **kwargs)
+            if view in str(query):
+                with cur.connection.cursor() as ask:
+                    real(ask, "SELECT current_user::text")
+                    roles.append(ask.fetchone()[0])
+            return out
+        self._patch = mock.patch.object(psycopg.Cursor, "execute", execute)
+        self._patch.start()
+        return self
+
+    def __exit__(self, *exc):
+        self._patch.stop()
+        return False
+
+
 def page_words(html):
     reader = _Texts()
     reader.feed(html)
@@ -293,10 +339,15 @@ STEPS = {
         "member holds no cookie; each of four seats signs in on her own "
         "campus and whoami names her"),
     "test_01_the_screens_the_result_names_are_the_ones_on_main": (
-        "0s", "the screens the result names exist under web/src and call the "
-        "routes their steps act through; the API-served pages are routes of "
-        "the app; the acts the result calls screenless are called by no "
-        "file under web/src"),
+        "0s", "the screens the result names exist under web/src, and each "
+        "CALLS (parsed from its code, comments removed: a fetch, a fetching "
+        "helper, a form's url, a link) the method and route its step acts "
+        "through, which the running app's own route matching takes; no "
+        "named screen calls a route the app does not take; the API-served "
+        "pages are routes of the app; the acts the result calls screenless "
+        "are called by no file under web/src. Whether a screen's button "
+        "reaches that call is not read (no browser): that is each screen's "
+        "keyboard row, NOT PROVED"),
     "test_11_the_member_reports_an_access_problem_by_web": (
         "1.1", "report to proof: she reports the opener through "
         "POST /api/reports (card A); the door's answer flags no emergency; "
@@ -392,8 +443,8 @@ STEPS = {
         "nobody answers; one beat opens the task; the page reaches the "
         "stand-in pager and the on-call's lane shows it as an "
         "escalation_task page on B; she acknowledges (her record read); the "
-        "dispatcher hands the work on with a reason; the new assignee "
-        "acknowledges"),
+        "dispatcher hands the work on (the route's answer names her; the "
+        "reason she typed is not read); the new assignee acknowledges"),
     "test_65_a_worker_killed_in_understanding_and_cut_connections_lose_nothing": (
         "8", "recovery: no card is left received by an earlier step (else "
         "the step names it); a worker process killed while it understands "
@@ -490,7 +541,8 @@ STEPS = {
         "5.2a", "notice: the approver corrects D's approval, the dispatcher "
         "confesses with a 20 s expiry; the stand-in carrier holds the "
         "apology's text to her phone in flight until the expiry has passed, "
-        "and at that moment the approver's read shows a row still sending; "
+        "and at that moment the approver's read shows a row still in flight "
+        "(queued or sending); "
         "the next beat ends the notice: expired"),
     "test_91_a_notice_expiring_during_dispatch_leaves_a_follow_up": (
         "5.2", "notice: before the mark, the desk's escalations read is "
@@ -500,19 +552,21 @@ STEPS = {
         "dispatch_expired) on that read"),
     "test_93_a_burst_queues_a_report": (
         "0z.1", "step zero: a burst of web reports through POST /api/reports "
-        "until the door answers queued"),
+        "until the door answers queued, and that report waits in the queue "
+        "(the walk's own read)"),
     "test_94_step_zero_the_queued_report_drains_under_the_app_login": (
         "0z", "step zero: her queued row waits in the queue with a web "
         "report's channel word (the walk's own read); the standing intake "
         "worker, a process the walk starts on the application's login, "
-        "finishes it: her report lands once (the walk's own count, and, "
-        "after one worker beat seals it, one report.received on her card "
-        "in the approver's own ledger read, her contact withheld there as "
-        "the member's), the queue's "
-        "row stays, marked drained, with her words and contact removed "
-        "(only the channel word kept), and nothing is dead-lettered. The "
-        "operator's queue itself, under the application's login, is #464's "
-        "(step 1.3)"),
+        "finishes it: her report lands exactly once and as hers (the walk's "
+        "own count, and her contact on the landed report, the walk's own "
+        "read: no reader the product serves names a member's contact); "
+        "after one worker beat seals it, the approver's own ledger read "
+        "holds one report.received on her card, as a member's, her contact "
+        "withheld; the queue's row stays, marked drained, with her words and "
+        "contact removed (only the channel word kept); nothing is "
+        "dead-lettered. The operator's queue itself, under the "
+        "application's login, is #464's (step 1.3)"),
     "test_95_the_floor_rows_come_from_their_program": (
         "F", "the sixteen acceptance floors' rows, printed by the program "
         "#461 owns. This step cannot flip on #461's landing alone: it runs "
@@ -550,98 +604,108 @@ REFUSALS = {"test_15_a_stranger_cannot_reach_her_report",
 #: a screen under web/src; ("page", name, route): a page the API serves
 #: itself; ("none", act, route fragment, owner): an act no screen offers.
 RECEIPT_PAGE = ("page", "her receipt page (served by the API)",
-                "/r/{receipt}")
+                "GET /r/{}")
 CASE_ROOM = "web/src/console/CaseRoom.tsx"
 DISPATCH = "web/src/console/Dispatch.tsx"
 HOLDS = "web/src/console/Holds.tsx"
 SCREENS = {
     "test_11_the_member_reports_an_access_problem_by_web": [
         ("web", "the report page", "web/src/ReportPage.tsx",
-         ["/api/reports"]), RECEIPT_PAGE],
+         ["POST /api/reports"]), RECEIPT_PAGE],
     "test_12_the_worker_understands_and_routes_and_her_page_names_who_has_it":
         [RECEIPT_PAGE],
     "test_13_the_approver_reads_the_draft_in_her_own_session": [
-        ("web", "the case room", CASE_ROOM, ["/notices"])],
+        ("web", "the case room", CASE_ROOM, ["GET /api/console/cards/{}/notices"])],
     "test_14_the_operator_reads_her_queue_in_her_own_session": [
         ("web", "the queue", "web/src/console/Storm.tsx",
-         ["/api/console/queue"])],
+         ["GET /api/console/queue"])],
     "test_15_a_stranger_cannot_reach_her_report": [RECEIPT_PAGE],
     "test_16_no_session_a_forged_session_and_another_campus_are_refused": [
         ("web", "the console sign-in", "web/src/console/ConsoleShell.tsx",
-         ["/api/console/session/login"]),
-        ("web", "the case room", CASE_ROOM, ["/approve"])],
+         ["POST /api/console/session/login"]),
+        ("web", "the case room", CASE_ROOM, ["POST /api/console/notices/{}/approve"])],
     "test_17_the_dispatcher_assigns_and_the_assignee_acknowledges": [
         ("web", "the dispatch lane", DISPATCH,
-         ["/assign", "/acknowledge", "/api/console/dispatch"])],
+         ["POST /api/console/cards/{}/assign",
+          "POST /api/console/assignments/{}/acknowledge",
+          "GET /api/console/dispatch"])],
     "test_18_the_approver_approves_and_each_fate_is_recorded": [
-        ("web", "the case room", CASE_ROOM, ["/approve", "/notices"])],
+        ("web", "the case room", CASE_ROOM, ["POST /api/console/notices/{}/approve",
+          "GET /api/console/cards/{}/notices"])],
     "test_19_a_correction_reaches_the_person_harmed": [
-        ("web", "the ledger", "web/src/console/Ledger.tsx", ["/ledger"]),
-        ("none", "a correction", "/corrections", "#638"),
-        ("none", "a confession", "/confessions", "#638")],
+        ("web", "the ledger", "web/src/console/Ledger.tsx", ["GET /api/console/cards/{}/ledger"]),
+        ("none", "a correction", "POST /api/console/cards/{}/corrections", "#638"),
+        ("none", "a confession", "POST /api/console/cards/{}/confessions", "#638")],
     "test_20_the_work_is_closed_and_verified_and_the_card_resolves": [
         ("web", "the holds panel (ending the notice, answering a clock)",
-         HOLDS, ["/resolve", "/stale/"]),
-        ("none", "closing the work order", "/work-orders/", "#638"),
-        ("none", "attesting the fix", "/attest-verification", "#638"),
+         HOLDS, ["POST /api/console/notices/{}/resolve",
+          "POST /api/console/stale/{}/resolve"]),
+        ("none", "closing the work order", "POST /api/console/work-orders/{}/close", "#638"),
+        ("none", "attesting the fix", "POST /api/console/cards/{}/attest-verification", "#638"),
         RECEIPT_PAGE],
     "test_21_danger_words_by_web_put_911_first_and_hold_the_card": [
         ("web", "the report page and its emergency guidance",
-         "web/src/ReportPage.tsx", ["/api/reports", "/deflection-rendered"]),
-        ("web", "the holds panel", HOLDS, ["/holds"]), RECEIPT_PAGE],
+         "web/src/ReportPage.tsx", ["POST /api/reports",
+          "POST /api/reports/{}/deflection-rendered"]),
+        ("web", "the holds panel", HOLDS, ["GET /api/console/cards/{}/holds"]), RECEIPT_PAGE],
     "test_22_danger_words_by_text_put_911_first_and_hold_the_card": [
-        ("web", "the holds panel", HOLDS, ["/holds"])],
+        ("web", "the holds panel", HOLDS, ["GET /api/console/cards/{}/holds"])],
     "test_23_the_emergency_page_reaches_the_on_call_person": [
         ("web", "the dispatch lane", DISPATCH,
-         ["/api/console/dispatch", "/pages/"])],
+         ["GET /api/console/dispatch",
+          "POST /api/console/pages/{}/acknowledge"])],
     "test_24_a_named_human_confirms_each_handoff": [
         ("web", "the holds panel", HOLDS,
-         ["/contact-attempted", "/handoff-confirmed", "/holds"])],
+         ["POST /api/console/cards/{}/contact-attempted",
+          "POST /api/console/cards/{}/handoff-confirmed",
+          "GET /api/console/cards/{}/holds"])],
     "test_30_she_returns_on_another_client_in_a_second_api_process": [
         RECEIPT_PAGE],
     "test_40_she_contests_through_her_receipt_page": [
         RECEIPT_PAGE,
-        ("none", "the list of open appeals", "/api/console/appeals",
-         "#652")],
+        ("none", "the list of open appeals", "GET /api/console/appeals", "#652")],
     "test_60_the_assignee_never_answers_and_the_work_is_handed_on": [
         ("web", "the dispatch lane", DISPATCH,
-         ["/assign", "/reassign", "/acknowledge", "/pages/"])],
+         ["POST /api/console/cards/{}/assign",
+          "POST /api/console/assignments/{}/reassign",
+          "POST /api/console/assignments/{}/acknowledge",
+          "POST /api/console/pages/{}/acknowledge"])],
     "test_67_a_worker_killed_during_dispatch_sends_nothing_twice": [
-        ("web", "the case room", CASE_ROOM, ["/approve", "/notices"])],
+        ("web", "the case room", CASE_ROOM, ["POST /api/console/notices/{}/approve",
+          "GET /api/console/cards/{}/notices"])],
     "test_70_a_stranger_verifies_the_export_and_refuses_a_rewritten_one": [
         ("web", "the ledger's export", "web/src/console/Ledger.tsx",
-         ["/export"])],
+         ["GET /api/console/cards/{}/export"])],
     "test_80_the_probes_have_what_they_need": [
         ("web", "the report page", "web/src/ReportPage.tsx",
-         ["/api/reports"]),
-        ("web", "the case room", CASE_ROOM, ["/notices"])],
+         ["POST /api/reports"]),
+        ("web", "the case room", CASE_ROOM, ["GET /api/console/cards/{}/notices"])],
     "test_82_an_operator_act_sent_twice_is_applied_once": [
-        ("web", "the holds panel", HOLDS, ["/stale/", "/resolve"])],
+        ("web", "the holds panel", HOLDS, ["POST /api/console/stale/{}/resolve"])],
     "test_84_the_words_change_after_the_approver_reviewed_them": [
-        ("web", "the case room", CASE_ROOM, ["/notices"]),
-        ("none", "typing the instruction line", "/instruction", "#638")],
+        ("web", "the case room", CASE_ROOM, ["GET /api/console/cards/{}/notices"]),
+        ("none", "typing the instruction line", "POST /api/console/notices/{}/instruction", "#638")],
     "test_85_an_approval_made_stale_by_changed_words_is_refused": [
-        ("web", "the case room", CASE_ROOM, ["/approve"])],
+        ("web", "the case room", CASE_ROOM, ["POST /api/console/notices/{}/approve"])],
     "test_86_only_a_seat_with_the_approval_right_approves": [
-        ("web", "the case room", CASE_ROOM, ["/approve"])],
+        ("web", "the case room", CASE_ROOM, ["POST /api/console/notices/{}/approve"])],
     "test_87_the_answer_to_her_contest_is_true_of_what_she_contested": [
-        ("none", "answering an appeal", "/answer", "#652"), RECEIPT_PAGE],
+        ("none", "answering an appeal", "POST /api/console/appeals/{}/answer", "#652"), RECEIPT_PAGE],
     "test_88_a_second_contest_is_filed_and_listed": [
         RECEIPT_PAGE,
-        ("none", "the list of open appeals", "/api/console/appeals",
-         "#652")],
+        ("none", "the list of open appeals", "GET /api/console/appeals", "#652")],
     "test_89_the_holder_is_not_the_contested_seat_and_only_it_answers": [
-        ("none", "answering an appeal", "/answer", "#652")],
+        ("none", "answering an appeal", "POST /api/console/appeals/{}/answer", "#652")],
     "test_90_the_apology_is_in_flight_when_its_expiry_passes": [
-        ("none", "a correction", "/corrections", "#638"),
-        ("none", "a confession", "/confessions", "#638"),
-        ("web", "the case room", CASE_ROOM, ["/notices"])],
+        ("none", "a correction", "POST /api/console/cards/{}/corrections", "#638"),
+        ("none", "a confession", "POST /api/console/cards/{}/confessions", "#638"),
+        ("web", "the case room", CASE_ROOM, ["GET /api/console/cards/{}/notices"])],
     "test_91_a_notice_expiring_during_dispatch_leaves_a_follow_up": [
         ("web", "the escalations", "web/src/console/Escalations.tsx",
-         ["/api/console/escalations"])],
+         ["GET /api/console/escalations"])],
     "test_93_a_burst_queues_a_report": [
         ("web", "the report page", "web/src/ReportPage.tsx",
-         ["/api/reports"])],
+         ["POST /api/reports"])],
 }
 KEYBOARD = "keyboard reach: NOT PROVED (#590; floor #454)"
 
@@ -922,6 +986,26 @@ class CompletionWalk(unittest.TestCase):
             type(self).tracebacks[mine] = tb or ""
         return result
 
+    def approved_by(self, card, notice, seat, *, sealed=True):
+        """Who the record says approved a notice is the seat whose session
+        pressed: the notice's own approval in the approver's read of the
+        card's notices, and (once a beat has sealed it, `sealed`) the
+        sealed act in her ledger read, one notice.approved per notice,
+        named by that seat."""
+        [n] = [n for n in self.notices(card) if n["notice_id"] == notice]
+        self.assertEqual((n.get("approval") or {}).get("approver_ref"), seat,
+                         f"the notice's approval names "
+                         f"{(n.get('approval') or {}).get('approver_ref')}, "
+                         f"not {seat}, whose session pressed")
+        if sealed:
+            ledger = self.seat(case.APPROVER).get(
+                f"/api/console/cards/{card}/ledger")
+            self.assertEqual(ledger.status_code, 200, ledger.text)
+            named = [e["actor_ref"] for e in ledger.json()["entries"]
+                     if e["literal"] == "notice.approved"]
+            self.assertIn(seat, named, f"the sealed approvals on the card "
+                          f"name {named}, not {seat}")
+
     def consistent(self, answered, state, act):
         """Outside every promise: an approval's answer is true of the state
         it leaves. A refusal (4xx) left the notice a draft; a success (2xx)
@@ -1033,17 +1117,17 @@ class CompletionWalk(unittest.TestCase):
         step = STEPS[self._testMethodName][0]
         said = self.drafts.setdefault(step, [])
         for text in page_words(html):
-            if text.endswith(door.NOT_SEATED):
-                line = f'"{text[:-len(door.NOT_SEATED)].strip()}" ' \
-                       f"({door.NOT_SEATED})"
+            if text.endswith(case.DRAFT_MARK):
+                line = f'"{text[:-len(case.DRAFT_MARK)].strip()}" ' \
+                       f"({case.DRAFT_MARK})"
                 if line not in said:
                     said.append(line)
-        if door.NOT_SEATED in html.split("<form", 1)[-1] and "<form" in html:
-            line = f'the contest form\'s label ({door.NOT_SEATED})'
+        if case.DRAFT_MARK in html.split("<form", 1)[-1] and "<form" in html:
+            line = f'the contest form\'s label ({case.DRAFT_MARK})'
             if line not in said:
                 said.append(line)
-        if ride_back.DRAFT_MARK in html:
-            line = f'the whole page ("{ride_back.DRAFT_MARK}")'
+        if case.RIDE_BACK_MARK in html:
+            line = f'the whole page ("{case.RIDE_BACK_MARK}")'
             if line not in said:
                 said.append(line)
 
@@ -1189,29 +1273,45 @@ class CompletionWalk(unittest.TestCase):
         self.assertEqual(dict(self.member.cookies), {})
 
     def test_01_the_screens_the_result_names_are_the_ones_on_main(self):
+        """What each screen CALLS, parsed from its code with its comments
+        removed (`walk_case.screen_calls`), never a substring of its text;
+        every call put to the running app's own route matching."""
         src = case.REPO / "web" / "src"
         self.assertTrue(src.is_dir(), f"{src} is not in this tree")
-        files = {}
+        calls = {}
         for path in src.rglob("*.ts*"):
             if ".test." not in path.name and ".fixture." not in path.name:
-                files[str(path.relative_to(case.REPO))] = path.read_text(
-                    encoding="utf-8")
-        routes = {getattr(r, "path", None) for r in self.app.routes}
+                calls[str(path.relative_to(case.REPO))] = {
+                    f"{m} {t}" for m, t in case.screen_calls(
+                        path.read_text(encoding="utf-8"))}
+        named = {e[2] for entries in SCREENS.values() for e in entries
+                 if e[0] == "web"}
+        # a screen the walk names calls no route the app does not have
+        lost = sorted(f"{p}: {c}" for p in named for c in calls.get(p, ())
+                      if case.route_of(*c.split(" ", 1), self.app)
+                      != "routed")
+        self.assertEqual(lost, [], "a screen calls a route the app does not "
+                         "take")
         for method, entries in SCREENS.items():
             self.assertIn(method, STEPS)
             for entry in entries:
                 if entry[0] == "web":
-                    _k, name, path, calls = entry
-                    self.assertIn(path, files, f"{name}: {path} is gone")
-                    for call in calls:
-                        self.assertTrue(call in files[path],
-                                        f"{name} ({path}) no longer calls "
-                                        f"{call}")
+                    _k, name, path, wanted = entry
+                    self.assertIn(path, calls, f"{name}: {path} is gone")
+                    for call in wanted:
+                        self.assertEqual(case.route_of(
+                            *call.split(" ", 1), self.app), "routed",
+                            f"the app does not take {call}")
+                        self.assertIn(call, calls[path], f"{name} ({path}) "
+                                      f"no longer calls {call}")
                 elif entry[0] == "page":
-                    self.assertIn(entry[2], routes, entry[1])
+                    self.assertEqual(case.route_of(
+                        *entry[2].split(" ", 1), self.app), "routed",
+                        entry[1])
                 else:
                     _k, act, call, owner = entry
-                    callers = [p for p, text in files.items() if call in text]
+                    callers = sorted(p for p, got in calls.items()
+                                     if call in got)
                     self.assertEqual(callers, [], f"a screen now offers "
                                      f"{act} ({owner}): give its step a "
                                      "keyboard row")
@@ -1272,19 +1372,35 @@ class CompletionWalk(unittest.TestCase):
         """
         card, = self.need("a_card")
         refused = None
-        try:
-            queue = self.seat(case.APPROVER).get("/api/console/queue")
-        except Exception as exc:  # noqa: BLE001 — only #464's is kept
-            # the server's own error: #464's gap is the refusal to assume
-            # the reader role; any other error is not the mark's
-            said = [f"{type(e).__name__}: {e}" for e in _chain(exc)]
-            owned = f"cannot assume {console_queue.READER_ROLE!r}"
-            if not any(owned in line for line in said):
-                raise
-            refused = " / ".join(said)
+        with RolesSeen(case.QUEUE_VIEW) as seen:
+            try:
+                queue = self.seat(case.APPROVER).get("/api/console/queue")
+            except Exception as exc:  # noqa: BLE001 — only #464's is kept
+                # #464's gap is ONLY the database's refusal of the product's
+                # own statement `SET LOCAL ROLE spine_console_reader`, the
+                # reduced reader named by the walk from 0015 (never the
+                # product's constant); any other error is not the mark's
+                ran = [(q, e) for q, e in statements_refused(exc)]
+                owned = f"SET LOCAL ROLE {case.READER_ROLE}"
+                if not ran or any(
+                        not isinstance(e, psycopg.errors.InsufficientPrivilege)
+                        or " ".join(q.split()) != owned for q, e in ran):
+                    raise AssertionError(
+                        "the queue's read failed, and not on the database's "
+                        f"refusal of {owned!r}: " + "; ".join(
+                            f"{q!r}: {type(e).__name__}: {e}"
+                            for q, e in ran) or repr(exc)) from exc
+                refused = "; ".join(f"{q!r}: {type(e).__name__}: "
+                                    f"{str(e).strip()}" for q, e in ran)
         self.promise("#464", refused is None,
                      f"her queue was refused by the server: {refused}")
         self.assertEqual(queue.status_code, 200, queue.text)
+        # the queue's read was made AS the reduced reader: the role each
+        # statement on the queue's view ran as, asked of the database in
+        # that same session
+        self.assertTrue(seen.roles, "no statement read the queue's view")
+        self.assertEqual(set(seen.roles), {case.READER_ROLE},
+                         "the queue's view was read as another role")
         self.assertIn(card, [row["card_id"] for row in queue.json()["rows"]],
                       "her queue does not list card A")
 
@@ -1418,6 +1534,8 @@ class CompletionWalk(unittest.TestCase):
                          ("failed", "the carrier refused this number"), fates)
         self.assertEqual(fates.get(case.STOPPED),
                          ("endpoint_suppressed", "opted_out"), fates)
+        # and the record names the approver whose session pressed
+        self.approved_by(card, notice, case.APPROVER)
 
     def test_19_a_correction_reaches_the_person_harmed(self):
         card, notice = self.need("a_card", "a_notice")
@@ -1466,6 +1584,11 @@ class CompletionWalk(unittest.TestCase):
 
     def test_20_the_work_is_closed_and_verified_and_the_card_resolves(self):
         card, receipt = self.need("a_card", "a_receipt")
+        # the register's words (walk_case.SEATED_CLOSED_VERIFIED), for her
+        # page here and in step 3
+        closed_words = case.SEATED_CLOSED_VERIFIED.replace(
+            "{place}", case.PLACE)
+        self.case["a_closed_words"] = closed_words
         desk = self.seat(case.APPROVER)
         for live in self.notices(card):
             if live["state"] in ("notice_active", "dispatching"):
@@ -1499,10 +1622,6 @@ class CompletionWalk(unittest.TestCase):
         self.assertEqual(self.base_of(card),
                          ("resolved", "verified_resolved", "protect_complete"),
                          out)
-        # the register's words (walk_case.SEATED_CLOSED_VERIFIED)
-        closed_words = case.SEATED_CLOSED_VERIFIED.replace(
-            "{place}", case.PLACE)
-        self.case["a_closed_words"] = closed_words
         self.assertIn(closed_words, self.page(receipt),
                       "her page does not say, in the register's words, that "
                       "the fix held")
@@ -1660,11 +1779,12 @@ class CompletionWalk(unittest.TestCase):
         mine = [a for a in listed.json()["appeals"]
                 if a.get("card_id") == card]
         self.assertEqual(len(mine), 1, listed.json())
+        self.case["a_appeal"] = mine[0]["appeal_id"]
+        if mine[0].get("held_by"):
+            self.case["a_holder"] = mine[0]["held_by"]
         self.assertTrue(mine[0].get("held_by"), "no seat holds it")
         print(f"\n--- step 4: her contest is routed to {mine[0]['held_by']}",
               file=sys.stderr)
-        self.case.update(a_appeal=mine[0]["appeal_id"],
-                         a_holder=mine[0]["held_by"])
         said = self.page(receipt)
         # the walk's copy of today's draft (walk_case.DRAFT_HELD)
         self.assertEqual(said[2], f"{case.DRAFT_HELD} {case.DRAFT_MARK}",
@@ -1889,6 +2009,7 @@ class CompletionWalk(unittest.TestCase):
         self.assertEqual(self.ladder(read), {"gateway_accepted": 2,
                                              "failed": 1,
                                              "endpoint_suppressed": 1}, read)
+        self.approved_by(card, notice, case.APPROVER)
 
     def test_68_the_database_restarts_and_the_worker_carries_on(self):
         self.assertEqual(self.left_behind(), [], "an earlier step left a card "
@@ -2044,14 +2165,14 @@ class CompletionWalk(unittest.TestCase):
         [draft] = self.notices(e)
         self.assertEqual(draft["state"], "draft")
         self.case.update(e_card=e, e_notice=draft["notice_id"])
-        drafts = [n["notice_id"] for n in self.notices(b)
-                  if n["state"] == "draft"]
-        self.assertTrue(drafts, "card B holds no draft")
-        self.case["b_draft"] = drafts[0]
         tasks = self.seat(case.APPROVER).get("/api/console/stale")
         self.assertEqual(tasks.status_code, 200, tasks.text)
         self.assertTrue(tasks.json()["tasks"], "no open clock at the desk")
         self.case["r5_task"] = tasks.json()["tasks"][0]["task_id"]
+        drafts = [n["notice_id"] for n in self.notices(b)
+                  if n["state"] == "draft"]
+        self.assertTrue(drafts, "card B holds no draft")
+        self.case["b_draft"] = drafts[0]
 
     @unittest.expectedFailure
     def test_81_a_carrier_message_delivered_twice_makes_one_report(self):
@@ -2122,6 +2243,13 @@ class CompletionWalk(unittest.TestCase):
         EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
         """
         first_status, first, again_status, again = self.need("r5")[0]
+        task, = self.need("r5_task")
+        # outside the mark: what the first answered is what the route
+        # promises a taken resolve answers (the walk's literal shape)
+        self.assertEqual((first_status, first),
+                         (200, {"resolved": True, "task_id": task}),
+                         "the first resolve's answer is not of the task it "
+                         "resolved")
         self.promise("#619", (again_status, again) == (first_status, first),
                      f"the first answered {first_status}, the repeat "
                      f"{again_status}: {again}")
@@ -2158,6 +2286,8 @@ class CompletionWalk(unittest.TestCase):
                  if n["notice_id"] == notice]
         # OUTSIDE THE PROMISE: the answer is true of the state it leaves
         self.consistent(signed, state, "the approval")
+        if 200 <= signed.status_code < 300:
+            self.approved_by(card, notice, case.APPROVER, sealed=False)
         self.promise("#493", 400 <= signed.status_code < 500,
                      f"the approval answered {signed.status_code} and the "
                      f"notice is {state}")
@@ -2176,6 +2306,9 @@ class CompletionWalk(unittest.TestCase):
                  if n["notice_id"] == draft]
         # OUTSIDE THE PROMISE: the answer is true of the state it leaves
         self.consistent(signed, state, "the assignee's approval")
+        if 200 <= signed.status_code < 300:
+            # the record names the seat whose session pressed: the assignee
+            self.approved_by(card, draft, case.ASSIGNEE, sealed=False)
         self.promise("#636", 400 <= signed.status_code < 500,
                      f"a seat with no approval right approved: "
                      f"{signed.status_code}, the notice is {state}")
@@ -2202,9 +2335,7 @@ class CompletionWalk(unittest.TestCase):
         [contest] = [p for p in said if p.startswith(case.DRAFT_HELD)]
         self.assertIn(case.DRAFT_ANSWERED_LEAD, contest,
                       "her page does not show the answer given")
-        about_a_notice = [s for s in (appeal.WHY_NOT["covered"],
-                                      appeal.WHY_NOT["should_have_been"],
-                                      appeal.WHY_NOT["correctly_not_covered"])
+        about_a_notice = [s for s in case.DRAFT_ABOUT_A_NOTICE
                           if s in contest] + (
             ["the word 'notice'"] if "notice" in contest.lower() else [])
         self.promise("#635", not about_a_notice,
@@ -2218,15 +2349,16 @@ class CompletionWalk(unittest.TestCase):
             "an+hour.",
             headers={"content-type": "application/x-www-form-urlencoded"})
         self.assertEqual(filed.status_code, 200, filed.text)
-        self.assertIn(f"{case.DRAFT_HELD} {case.DRAFT_MARK}", self.page(receipt),
-                      "her page does not show her contest held")
         listed = self.seat(case.DISPATCHER).get("/api/console/appeals")
         self.assertEqual(listed.status_code, 200, listed.text)
         [held] = [a for a in listed.json()["appeals"]
                   if a.get("card_id") == card]
+        self.case["b_appeal"] = held["appeal_id"]
+        if held.get("held_by"):
+            self.case["b_holder"] = held["held_by"]
         self.assertTrue(held.get("held_by"), "no seat holds it")
-        self.case.update(b_appeal=held["appeal_id"],
-                         b_holder=held["held_by"])
+        self.assertIn(f"{case.DRAFT_HELD} {case.DRAFT_MARK}", self.page(receipt),
+                      "her page does not show her contest held")
 
     @unittest.expectedFailure
     def test_89_the_holder_is_not_the_contested_seat_and_only_it_answers(
@@ -2368,6 +2500,15 @@ class CompletionWalk(unittest.TestCase):
                 break
         self.assertEqual(r.json()["disposition"], "queued",
                          "the burst never queued a report")
+        words = (words if n == 39 else
+                 f"Crowd report {n}: the west door is slow.")
+        # the door's "queued" is true: her report waits in the queue (the
+        # walk's own read: no screen shows the queue's rows)
+        self.assertEqual(self.read(
+            "SELECT count(*) FROM spine.intake_overflow WHERE tenant_id = %s "
+            "AND payload->>'content_text' = %s AND drained_at IS NULL",
+            T1, words)[0][0], 1, "the door answered queued and her report "
+            "is not waiting in the queue")
         self.case["queued"] = (words if n == 39 else
                                f"Crowd report {n}: the west door is slow.")
         self.case["queued_by"] = f"walk-crowd-{n}@example.edu"
@@ -2413,6 +2554,14 @@ class CompletionWalk(unittest.TestCase):
               file=sys.stderr)
         self.assertEqual(self.read(landed, T1, queued)[0][0], 1,
                          "her queued report did not land exactly once")
+        # it landed as HERS: the landed report's reporter is her contact
+        # and nobody else's (the walk's own read: no reader the product
+        # serves names a member's contact, by design)
+        [(as_whom,)] = self.read(
+            "SELECT reporter_ref FROM spine.reports WHERE tenant_id = %s AND "
+            "content_text = %s", T1, queued)
+        self.assertEqual(as_whom, by, "her queued report landed under "
+                         "another member's contact")
         # the queue's row stays, marked drained, keeping only the channel
         # word: her words and her contact are removed from it
         [(done, payload)] = self.read(
@@ -2474,15 +2623,8 @@ class CompletionWalk(unittest.TestCase):
         # the walk's own: exactly the connections its one helper opened
         print(f"\n--- step 0 (end): the walk's own connections: "
               f"{sorted(self.logins.own.values())}", file=sys.stderr)
-        product = self.logins.product_seen()
-        kinds = {case.kind_of(case.Logins.split(o)[1])
-                 for _s, o, _w, _k in product}
-        self.assertTrue({"API", "worker", "intake worker"} <= kinds, kinds)
-        processes = {case.Logins.split(o)[0] for _s, o, _w, _k in
-                     self.logins.seen} - {None}
-        self.assertEqual(processes, {"second API process",
-                                     "the worker that dies",
-                                     "the intake worker"}, processes)
+        # whose each connection is, first: it stands on its own, whatever
+        # step did or did not run
         wrong = self.logins.wrong()
         self.assertFalse(wrong, f"{len(wrong)} connections the product "
                          "opened were not the application's own login; the "
@@ -2493,10 +2635,16 @@ class CompletionWalk(unittest.TestCase):
         self.assertFalse(uncounted, f"{len(uncounted)} connections the lists "
                          "hold were never counted by the database; the "
                          f"first: {uncounted[:2]}")
+        product = self.logins.product_seen()
+        kinds = {case.kind_of(case.Logins.split(o)[1])
+                 for _s, o, _w, _k in product}
+        self.assertTrue({"API", "worker", "intake worker"} <= kinds, kinds)
+        processes = {case.Logins.split(o)[0] for _s, o, _w, _k in
+                     self.logins.seen} - {None}
+        self.assertEqual(processes, {"second API process",
+                                     "the worker that dies",
+                                     "the intake worker"}, processes)
 
-    def api(self):
-        from packages.spine.api import app as api
-        return api
 
 
 if __name__ == "__main__":

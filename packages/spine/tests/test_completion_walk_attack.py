@@ -29,6 +29,14 @@ in that run's `SPREAD` with the reason. The breaks of one run cannot mask
 each other: no step a break names is a step another break of the same run
 spreads into.
 
+**THE REVIEWER'S ROUND TWO** (`TheCureAttackedRoundTwo`) is his four breaks,
+unchanged. **PART FOUR** (`EveryStepAnotherBreak*`) is the maker's own
+adversary pass: one NEW break per step, a different way to falsify a claim
+the step's row makes, in three runs, with the same checks. A marked step a
+break does not break on its promise is named in `MARKED` and must print
+"FAILED (inside the mark of #n, not its promise)". Every temporary folder a
+run makes is removed by that run.
+
 The walk itself is imported as a module and subclassed inside a function, so
 the loader collects these classes and never a second copy of the walk.
 """
@@ -162,10 +170,17 @@ class Breaks(ReadsTheResult):
         "R1": "REFUSED AS EXPECTED", "R2": "REFUSED AS EXPECTED",
         "R5a": "REFUSED AS EXPECTED"}
 
+    #: The marked steps this run breaks NOT on their promise: each must
+    #: print "FAILED (inside the mark of #n, not its promise)".
+    MARKED: set = set()
+
     def assertBroke(self, step):
         state, tb = self.run_.states.get(step, ""), self.run_.tb.get(step, "")
         self.assertTrue(state.startswith("FAILED"),
                         f"step {step} printed {state!r} under its break")
+        if step in self.MARKED:
+            self.assertTrue(state.startswith("FAILED (inside the mark of"),
+                            f"step {step} printed {state!r}")
         self.assertNotIn("an earlier step did not leave", tb,
                          f"step {step} failed for want of an earlier step, "
                          "not for its own break")
@@ -446,7 +461,7 @@ class TheWalkWhenTheAppLoginHoldsTheOwnerRole(ReadsTheResult,
 
 
 # ── the maker's breaks: every step the reviewer did not reach ──────────────
-def _swap_words(table):
+def _swap_words(table, after=None):
     """Her receipt page, with one sentence the product holds swapped for
     wrong words while the walk runs the named step: {step: [(module, name,
     key or None, words)]}. The walk compares her page with words IT holds,
@@ -464,7 +479,11 @@ def _swap_words(table):
                     else:
                         stack.enter_context(mock.patch.dict(
                             getattr(module, name), {key: words}))
-                return real(*args, **kwargs)
+                out = real(*args, **kwargs)
+            fix = (after or {}).get(walk.RUNNING["step"])
+            if fix is not None and real is real_render:
+                out = fix(out)
+            return out
         return call
     return [mock.patch.object(door, "status", swapped(real_status)),
             mock.patch.object(door, "render", swapped(real_render))]
@@ -619,6 +638,10 @@ def in_child(names):
             _finished_without_removing_her_words()
         elif name == "0z-another":
             _landed_under_another_members_contact()
+        elif name == "3-unavailable":
+            _status_unavailable_in_a_second_process()
+        elif name == "0z-contact":
+            _finished_keeping_her_contact()
         else:
             raise AssertionError(f"no break named {name!r} for a child "
                                  "process")
@@ -630,7 +653,7 @@ class EveryStepItsBreakFirstRun(Breaks, unittest.TestCase):
     own process, which only step 0z starts)."""
 
     BREAKS = {
-        "0s": "no longer calls /handoff-confirmed",
+        "0s": "a screen calls a route the app does not take",
         "1.1": "her page does not say her report was received",
         "1.2": "her page does not say who has her report",
         "1.3a": "the draft she reads does not name the place",
@@ -662,6 +685,8 @@ class EveryStepItsBreakFirstRun(Breaks, unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         consent = during(("1.2", "1.5 / 5.1"), _stop_not_heard, _consent)
+        green = _always_green()
+        cls.addClassCleanup(shutil.rmtree, os.path.dirname(green), True)
         cls.run_ = walk_under(_swap_words({
             "1.1": [(door, "DRAFTS", "received", "We could not find your "
                      "report. Make a new report.")],
@@ -691,7 +716,7 @@ class EveryStepItsBreakFirstRun(Breaks, unittest.TestCase):
             mock.patch.object(console_api, "render_body", during(
                 "R3a", _typed_line_undone, _render_body)),
         ], attrs={"child_env": {"WALK_BREAK": "3,0z"},
-                  "verifier": _always_green()})
+                  "verifier": green})
 
     def test_0s_a_screen_that_no_longer_calls_its_route(self):
         self.assertBroke("0s")
@@ -927,11 +952,12 @@ def _signature_not_checked(token):
     return payload if isinstance(payload, dict) else None
 
 
-def _page_to_nobody():
+def _page_to_nobody(step="2.4"):
+    """A page sent, during `step`, to a number no one holds."""
     real = page_delivery._attempt
 
     def attempt(conn, out, **kwargs):
-        if walk.RUNNING["step"] == "2.4":
+        if walk.RUNNING["step"] == step:
             kwargs["endpoint"] = "+15550179"      # a number no one holds
         return real(conn, out, **kwargs)
     return attempt
@@ -981,10 +1007,8 @@ class EveryStepItsBreakThirdRun(Breaks, unittest.TestCase):
         "5.3": "R2's break, through 1.5: no first text to correct",
         "1.6": "R2's break, through 5.3: the notice was never ended as "
                "walked",
-        "3": "R2's break, through 1.6: no closed words to read again",
+        "3": "R2's break, through 1.6: her page never says the fix held",
         "7": "R2's break, through 5.3: no correction on card A",
-        "0 (end)": "R2's break, through 3: the second API process never "
-                   "started",
         # 8's break: card D was left in understanding
         "8b": "8's break: card D has no notice",
         "8c": "8's break: card D was left behind",
@@ -993,6 +1017,7 @@ class EveryStepItsBreakThirdRun(Breaks, unittest.TestCase):
         # 8x's break: no open clock
         "R5a": "8x's break: no open clock to resolve",
         "R5": "8x's break, through R5a",
+        "1.5b": "8x's break: it stops before card B's draft is recorded",
         # 4b.1's break
         "4b": "4b.1's break: her contest was never listed",
     }
@@ -1136,6 +1161,642 @@ class TheCureAttackedRoundTwo(unittest.TestCase):
         self.assertRed("1.5b", "the route answered approved_by the assignee "
                        "while the record names the approver: an answer "
                        "untrue of the state it leaves, not #636's gap")
+
+
+# ── part four: the maker's own adversary pass, one NEW break per step ──────
+# Each is a different way to falsify a claim the step's row makes (r6's
+# CLAIMS.md names the claim), never the break part two or the reviewer
+# uses for that step.
+def _create_on_spine(owner):
+    """0: the app login may CREATE in the spine schema."""
+    owner.execute(f"GRANT CREATE ON SCHEMA spine TO {case.APP_ROLE}")
+
+
+def _approve_posts_as_put(self, *args, **kwargs):
+    """0s: the case room's approve call is sent as PUT, which the app's
+    route does not take."""
+    text = _read_text(self, *args, **kwargs)
+    if walk.RUNNING["step"] == "0s" and self.name == "CaseRoom.tsx":
+        text = text.replace("/approve`, {\n        method: 'POST'",
+                            "/approve`, {\n        method: 'PUT'")
+    return text
+
+
+_seen_reports: list = []
+
+
+def _receipt_opens_nothing_then_hers(receipt, tenant_id, domain=door._DOMAIN):
+    """1.1: her receipt opens nothing; R1: another report's receipt opens
+    HER report (the first report any receipt opened in the walk)."""
+    got = _door_read(receipt, tenant_id, domain)
+    step = walk.RUNNING["step"]
+    if step == "1.1" and domain == door._DOMAIN:
+        return None
+    if got and not _seen_reports and domain == door._DOMAIN:
+        _seen_reports.append(got)
+    if step == "R1" and got and _seen_reports and got != _seen_reports[0]:
+        return _seen_reports[0]
+    return got
+
+
+_role = door._role
+
+
+def _another_role(conn, owner_ref):
+    """1.2: her page names a role that does not have her report."""
+    return "Grounds crew"
+
+
+def _draft_to_three(conn, **kwargs):
+    """1.3a: the draft she reads is addressed to three people, not four."""
+    out = _read_notices(conn, **kwargs)
+    for n in out.notices:
+        n.recipient_count = 3
+    return out
+
+
+_assume = console_queue._assume_reader
+
+
+def _queue_as_the_app_login(cur):
+    """1.3: the queue reads its view as the application's login itself,
+    not as the reduced reader (and so is not refused at all)."""
+    cur.execute(f"SET LOCAL ROLE {case.APP_ROLE}")
+
+
+_open_dispatch = console_api.open_dispatch
+
+
+def _lane_names_another_assignee(conn, **kwargs):
+    """1.4: the dispatcher's lane lists the waiting assignment under a seat
+    it was not given to."""
+    out = _open_dispatch(conn, **kwargs)
+    for a in out.assignments:
+        a.assignee_ref = "walk-someone-else"
+    return out
+
+
+def _refused_read_as_accepted(conn, **kwargs):
+    """1.5: the approver's read shows the refused send as accepted."""
+    out = _read_notices(conn, **kwargs)
+    for n in out.notices:
+        for d in n.deliveries:
+            if d.state == "failed":
+                d.state = "gateway_accepted"
+    return out
+
+
+def _apology_to_the_stopped(conn, **kwargs):
+    """5.3: the apology is addressed to the resident who said STOP, not to
+    the person harmed."""
+    kwargs["harmed_recipients"] = [case.STOPPED]
+    return _issue_correction(conn, **kwargs)
+
+
+_read_holds = console_api.read_holds
+
+
+def _holds_read_calm(conn, **kwargs):
+    """2.1: the approver's holds read shows the card not held."""
+    out = _read_holds(conn, **kwargs)
+    out.overlay = "none"
+    return out
+
+
+#: 2.2: the texter's reply leads with "received", the 911 line after it.
+RECEIVED_FIRST = ("Your report was received. If this is an emergency, call "
+                  "911 or campus safety now.")
+
+
+def _status_unavailable_in_a_second_process():
+    """3 (in the second API process): her status cannot be read there."""
+    def unavailable(*args, **kwargs):
+        raise psycopg.OperationalError("the walk's break: no status here")
+    door.status = unavailable
+
+
+def _contest_held_by_no_one(conn, **kwargs):
+    """4: the dispatcher's list shows her contest held by no seat."""
+    out = _open_appeals(conn, **kwargs)
+    return [{**a, "held_by": None} for a in out]
+
+
+_export_card = console_api.export_card
+
+
+def _export_without_her_contest(conn, **kwargs):
+    """7: the export the stranger is handed lacks her contest."""
+    out = _export_card(conn, **kwargs)
+    out["events"] = [e for e in out["events"]
+                     if e.get("literal") != "appeal.opened"]
+    return out
+
+
+def _answer_left_off_her_page(html):
+    """4c: her page, as served, leaves the answer off."""
+    return html.replace("Answered:", "")
+
+
+def _filed_with_other_words(conn, **kwargs):
+    """R4: the first delivery files the text with other words than hers."""
+    kwargs["content_text"] = kwargs["content_text"] + " (filed)"
+    return _submit(conn, **kwargs)
+
+
+def _approval_recorded_as_the_dispatcher(conn, *, approver_ref, **kwargs):
+    """R3: the approval is recorded under the dispatcher, whoever pressed."""
+    return _approve(conn, approver_ref=case.DISPATCHER, **kwargs)
+
+
+def _approval_not_written(conn, **kwargs):
+    """1.5b: the approval is answered and never written."""
+    return str(uuid.uuid4())
+
+
+def _answer_not_written(conn, **kwargs):
+    """4b: the non-holder's answer is answered and never written."""
+    return {"answered": True}
+
+
+def _in_flight_read_as_done(conn, **kwargs):
+    """5.2a: the approver's read shows nothing in flight at the expiry."""
+    out = _read_notices(conn, **kwargs)
+    for n in out.notices:
+        for d in n.deliveries:
+            if d.state in ("queued", "sending"):
+                d.state = "gateway_accepted"
+    return out
+
+
+def _follow_ups_under_another_member(conn, *, tenant_id):
+    """5.2: the desk's read names the follow-ups under another member."""
+    out = _read_escalations(conn, tenant_id=tenant_id)
+    for e in out.escalations:
+        e.member_ref = "walk-someone-else"
+    return out
+
+
+def _finished_keeping_her_contact():
+    """0z (in the standing intake worker): the drain marks her row done
+    and removes her words, but keeps her contact."""
+    damper._FINISH_SQL = (
+        "UPDATE spine.intake_overflow SET drained_at = now(), "
+        "payload = jsonb_build_object('source_channel', source_channel, "
+        "'reporter_ref', payload->'reporter_ref') "
+        "WHERE tenant_id = %s AND overflow_id = %s AND " + damper.ACTIVE
+        + " RETURNING overflow_id")
+
+
+_dispatch = worker._dispatch
+
+
+def _old_text_sent_again(conn, *, adapter, **kwargs):
+    """8c: after the restart, the worker sends the person in harm's way an
+    old text again."""
+    adapter.send(endpoint=case.PHONE[case.HARMED],
+                 body="(a text sent again after the restart)",
+                 client_ref="walk-again-after-the-restart")
+    return _dispatch(conn, adapter=adapter, **kwargs)
+
+
+def _a_floor_dropped():
+    """F: the floors' file the walk reads holds fifteen rows."""
+    folder = tempfile.mkdtemp(prefix="libration-walk-attack-")
+    path = os.path.join(folder, "floors.md")
+    with open(case.REPO / case.FLOORS, encoding="utf-8") as f:
+        lines = f.readlines()
+    dropped = [i for i, ln in enumerate(lines) if ln.startswith("| **AC-")]
+    del lines[dropped[-1]]
+    with open(path, "w", encoding="utf-8") as f:
+        f.writelines(lines)
+    return path
+
+
+class EveryStepAnotherBreakFirstRun(Breaks, unittest.TestCase):
+    """Part four, run one: a new break for each step whose failure spreads
+    into no other step this run breaks (marked steps broken NOT on their
+    promise, each printing FAILED inside its mark)."""
+
+    BREAKS = {
+        "0": "schemas it can create in",
+        "0s": "a screen calls a route the app does not take",
+        "1.1": "404 != 200",
+        "1.2": "her page does not say who has her report",
+        "1.3a": "the draft is not addressed to the people who use",
+        "1.3": "the queue's view was read as another role",
+        "R1": "another report's receipt opened her report",
+        "1.5 / 5.1": "!= {'gateway_accepted': 2, 'failed': 1",
+        "5.3": "the apology did not reach the person harmed",
+        "2.1": "the card is not held",
+        "2.2": "the reply's first sentence does not name 911",
+        "3": "her page in a second process is not the page the first serves",
+        # the published verifier itself refuses an export missing an event
+        "7": "RED [chain]",
+        "R4": "did not make exactly one report",
+        "R3": "the notice's approval names",
+        "1.5b": "and the notice is still a draft: nothing was written",
+        "4c": "her page does not show the answer given",
+        "4b.1": "her page does not show her contest held",
+        "4b": "and her contest is still open: nothing was written",
+        "5.2a": "no row was still in flight",
+        "5.2": "does not list the follow-ups the walk caused",
+        "0z": "her queue row still holds her words or her contact",
+        "F": "the floors' file names",
+        "8c": "the restart sent to a phone of the case",
+    }
+    MARKED = {"1.3", "R4", "R3", "1.5b", "4c", "4b", "5.2", "F"}
+    SPREAD: dict = {}
+
+    @classmethod
+    def setUpClass(cls):
+        _seen_reports.clear()
+        floors = _a_floor_dropped()
+        cls.addClassCleanup(shutil.rmtree, os.path.dirname(floors), True)
+        cls.run_ = walk_under(_swap_words({
+            "4b.1": [(appeal, "HELD", None, "You said this was wrong.")],
+        }, after={"4c": _answer_left_off_her_page}) + [
+            mock.patch.object(pathlib.Path, "read_text", _approve_posts_as_put),
+            mock.patch.object(door, "read", _receipt_opens_nothing_then_hers),
+            mock.patch.object(door, "_role", during("1.2", _another_role,
+                                                    _role)),
+            mock.patch.object(console_api, "read_notices", during(
+                ("1.3a",), _draft_to_three, during(
+                    ("1.5 / 5.1",), _refused_read_as_accepted, during(
+                        ("5.2a",), _in_flight_read_as_done,
+                        _read_notices)))),
+            mock.patch.object(console_queue, "_assume_reader", during(
+                "1.3", _queue_as_the_app_login, _assume)),
+            mock.patch.object(console_api, "issue_correction", during(
+                "5.3", _apology_to_the_stopped, _issue_correction)),
+            mock.patch.object(console_api, "read_holds", during(
+                "2.1", _holds_read_calm, _read_holds)),
+            mock.patch.object(api, "SMS_EMERGENCY_REDIRECT", RECEIVED_FIRST),
+            mock.patch.object(console_api, "export_card", during(
+                "7", _export_without_her_contest, _export_card)),
+            mock.patch.object(api, "submit_report", during(
+                "R4", _filed_with_other_words, _submit)),
+            mock.patch.object(console_api, "record_approval", during(
+                "R3", _approval_recorded_as_the_dispatcher, during(
+                    "1.5b", _approval_not_written, _approve))),
+            mock.patch.object(console_api, "answer_appeal", during(
+                "4b", _answer_not_written, _answer)),
+            mock.patch.object(console_api, "read_escalations", during(
+                "5.2", _follow_ups_under_another_member, _read_escalations)),
+            mock.patch.object(worker, "_dispatch", during(
+                "8c", _old_text_sent_again, _dispatch)),
+            mock.patch.object(case, "FLOORS", floors),
+        ], seed=_create_on_spine,
+            attrs={"child_env": {"WALK_BREAK": "3-unavailable,0z-contact"}})
+
+    def test_0_the_app_login_may_create_in_spine(self):
+        self.assertBroke("0")
+
+    def test_0s_a_call_sent_with_a_method_the_route_does_not_take(self):
+        self.assertBroke("0s")
+
+    def test_1_1_her_receipt_opens_nothing(self):
+        self.assertBroke("1.1")
+
+    def test_1_2_her_page_names_a_role_that_does_not_have_it(self):
+        self.assertBroke("1.2")
+
+    def test_1_3a_the_draft_addressed_to_three(self):
+        self.assertBroke("1.3a")
+
+    def test_1_3_the_queue_read_as_the_app_login(self):
+        self.assertBroke("1.3")
+
+    def test_R1_another_reports_receipt_opens_hers(self):
+        self.assertBroke("R1")
+
+    def test_1_5_a_refused_send_read_as_accepted(self):
+        self.assertBroke("1.5 / 5.1")
+
+    def test_5_3_the_apology_addressed_to_the_stopped(self):
+        self.assertBroke("5.3")
+
+    def test_2_1_the_holds_read_calm(self):
+        self.assertBroke("2.1")
+
+    def test_2_2_received_before_911(self):
+        self.assertBroke("2.2")
+
+    def test_3_her_status_unavailable_in_a_second_process(self):
+        self.assertBroke("3")
+
+    def test_7_the_export_without_her_contest(self):
+        self.assertBroke("7")
+
+    def test_R4_filed_with_other_words(self):
+        self.assertBroke("R4")
+
+    def test_R3_approval_recorded_as_the_dispatcher(self):
+        self.assertBroke("R3")
+
+    def test_1_5b_approval_answered_never_written(self):
+        self.assertBroke("1.5b")
+
+    def test_4c_her_page_drops_the_answer(self):
+        self.assertBroke("4c")
+
+    def test_4b_1_her_page_shows_her_contest_held_by_no_one(self):
+        self.assertBroke("4b.1")
+
+    def test_4b_an_answer_answered_never_written(self):
+        self.assertBroke("4b")
+
+    def test_5_2a_nothing_read_in_flight(self):
+        self.assertBroke("5.2a")
+
+    def test_5_2_follow_ups_under_another_member(self):
+        self.assertBroke("5.2")
+
+    def test_0z_her_contact_kept_on_the_done_row(self):
+        self.assertBroke("0z")
+
+    def test_F_a_floor_dropped(self):
+        self.assertBroke("F")
+
+    def test_8c_an_old_text_sent_again_after_the_restart(self):
+        self.assertBroke("8c")
+
+
+_terminal = worker._terminal
+
+
+def _no_terminal(conn, **kwargs):
+    """1.6: the terminal never resolves the verified card."""
+    return {}
+
+
+_confirm_calls: list = []
+
+
+def _first_confirm_not_written(conn, **kwargs):
+    """2.3: the first handoff confirmation (card B's) is answered and never
+    written."""
+    _confirm_calls.append(kwargs.get("card_id"))
+    if len(_confirm_calls) == 1:
+        return None
+    return _confirm(conn, **kwargs)
+
+
+class _FoundTreatedAsLost:
+    """8b: the carrier's list is asked, and every answer is dropped."""
+
+    def __init__(self, seam):
+        self._seam = seam
+
+    def __getattr__(self, name):
+        return getattr(self._seam, name)
+
+    def lookup(self, *, client_ref):
+        self._seam.lookup(client_ref=client_ref)
+        return None
+
+
+def _reconcile_dropping_answers(conn, *, adapter=None, **kwargs):
+    return _reconcile(conn, adapter=adapter and _FoundTreatedAsLost(adapter),
+                      **kwargs)
+
+
+_read_in_8x: list = []
+
+
+def _b_draft_read_as_approved(conn, **kwargs):
+    """8x: card B's draft is read as approved (8x reads card E first, then
+    card B)."""
+    out = _read_notices(conn, **kwargs)
+    _read_in_8x.append(kwargs.get("card_id"))
+    if kwargs.get("card_id") != _read_in_8x[0]:
+        for n in out.notices:
+            if n.state == "draft":
+                n.state = "approved"
+    return out
+
+
+_resolve_calls: list = []
+
+
+def _repeat_applied_again(conn, **kwargs):
+    """R5a: the repeat of one resolve answers as if taken."""
+    _resolve_calls.append(kwargs.get("task_id"))
+    if len(_resolve_calls) > 1:
+        return None
+    return _resolve(conn, **kwargs)
+
+
+def _typed_line_read_away(conn, **kwargs):
+    """R3a: her read of the draft lacks the typed line."""
+    out = _read_notices(conn, **kwargs)
+    for n in out.notices:
+        if n.words and n.words.body:
+            n.words.body = n.words.body.replace(
+                "Use the east entrance until the opener is fixed.", "")
+    return out
+
+
+def _queued_with_other_words(conn, **kwargs):
+    """0z.1: what the door queues is not what she wrote."""
+    kwargs["content_text"] = kwargs["content_text"] + " (queued)"
+    return _submit(conn, **kwargs)
+
+
+_beat = worker.beat
+
+
+def _beat_beside_a_reader_connection(conn, **kwargs):
+    """0 (end): the worker opens a connection of its own on the walk's
+    reader login."""
+    psycopg.connect(walk.READ_DSN, autocommit=True).close()
+    return _beat(conn, **kwargs)
+
+
+class EveryStepAnotherBreakSecondRun(Breaks, unittest.TestCase):
+    """Part four, run two: the new breaks whose failure spreads into later
+    steps, kept apart from run one's steps and run three's."""
+
+    BREAKS = {
+        "1.6": "('resolved', 'verified_resolved', 'protect_complete')",
+        "2.3": "!= 'handoff_confirmed'",
+        "6": "the on-call was not paged once",
+        "8b": "found and not found did not part",
+        "8x": "card B holds no draft",
+        "R5a": "a repeat of one act was applied again",
+        "R3a": "the typed line is not in the words she would approve",
+        "0z.1": "is not waiting in the queue",
+        "0 (end)": "were not the application's own login",
+        # (in this run because, with her contest held by no seat, 4c has no
+        # seat to answer as: a spread run one cannot have)
+        "4": "no seat holds it",
+    }
+    #: R5's non-promise break is R5a's: its observations are R5a's, and
+    #: with none left it must print FAILED inside its mark, never NOT BUILT
+    MARKED = {"R5"}
+    SPREAD = {
+        "R5": "R5a's break: R5a left nothing (R5's own non-promise break, "
+              "asserted to print FAILED inside its mark)",
+        "R3": "R3a's break: R3a left no changed words",
+        "1.5b": "8x's break: card B's draft was never recorded",
+        "0z": "0z.1's break: her report was queued under other words",
+        "4c": "4's break: her contest is held by no seat, so no seat "
+              "answers it",
+    }
+
+    @classmethod
+    def setUpClass(cls):
+        _confirm_calls.clear()
+        _resolve_calls.clear()
+        _read_in_8x.clear()
+        cls.run_ = walk_under([
+            mock.patch.object(worker, "_terminal", during(
+                "1.6", _no_terminal, _terminal)),
+            mock.patch.object(console_api, "confirm_handoff", during(
+                "2.3", _first_confirm_not_written, _confirm)),
+            mock.patch.object(page_delivery, "_attempt", _page_to_nobody(
+                "6")),
+            mock.patch.object(worker, "beat", during(
+                "6", _beat_beside_a_reader_connection, _beat)),
+            mock.patch.object(worker, "reconcile_ambiguous", during(
+                "8b", _reconcile_dropping_answers, _reconcile)),
+            mock.patch.object(console_api, "read_notices", during(
+                "8x", _b_draft_read_as_approved, during(
+                    "R3a", _typed_line_read_away, _read_notices))),
+            mock.patch.object(console_api, "resolve_stale_task", during(
+                "R5a", _repeat_applied_again, _resolve)),
+            mock.patch.object(api, "submit_report", during(
+                "0z.1", _queued_with_other_words, _submit)),
+            mock.patch.object(console_api, "open_appeals", during(
+                "4", _contest_held_by_no_one, _open_appeals)),
+        ])
+
+    def test_1_6_the_terminal_never_resolves(self):
+        self.assertBroke("1.6")
+
+    def test_2_3_a_confirmation_never_written(self):
+        self.assertBroke("2.3")
+
+    def test_6_the_page_to_nobody(self):
+        self.assertBroke("6")
+
+    def test_8b_the_found_send_treated_as_lost(self):
+        self.assertBroke("8b")
+
+    def test_8x_card_b_draft_read_as_approved(self):
+        self.assertBroke("8x")
+
+    def test_R5a_the_repeat_answered_as_taken(self):
+        self.assertBroke("R5a")
+
+    def test_R5_without_R5a_prints_failed_inside_its_mark(self):
+        state = self.run_.states.get("R5", "")
+        self.assertTrue(state.startswith("FAILED (inside the mark of #619"),
+                        f"R5 printed {state!r}")
+
+    def test_R3a_the_typed_line_read_away(self):
+        self.assertBroke("R3a")
+
+    def test_0z_1_queued_with_other_words(self):
+        self.assertBroke("0z.1")
+
+    def test_0_end_a_reader_connection_the_worker_opened(self):
+        self.assertBroke("0 (end)")
+
+    def test_4_her_contest_held_by_no_one(self):
+        self.assertBroke("4")
+
+
+_resolve_operator = session._resolve_operator
+
+
+def _a_seat_of_another_campus_taken(operator_id, token_tenant):
+    """R2: a seat of another campus is taken as a seat of this one."""
+    here = os.environ["SPINE_TENANT_ID"]
+    if token_tenant == here:
+        return _resolve_operator(operator_id, token_tenant)
+    os.environ["SPINE_TENANT_ID"] = token_tenant
+    try:
+        return _resolve_operator(operator_id, token_tenant)
+    finally:
+        os.environ["SPINE_TENANT_ID"] = here
+
+
+def _ack_not_written(conn, **kwargs):
+    """2.4: the on-call's answer to a page is answered and never written."""
+    return None
+
+
+def _beat_hiding_a_dead_connection(conn, **kwargs):
+    """8: the worker's beat on a cut connection says nothing of it."""
+    try:
+        return _beat(conn, **kwargs)
+    except psycopg.OperationalError as exc:
+        return {"errors": {"world": type(exc).__name__}}
+
+
+class EveryStepAnotherBreakThirdRun(Breaks, unittest.TestCase):
+    """Part four, run three: the new breaks whose failure spreads widest."""
+
+    BREAKS = {
+        "R2": "!= 401",
+        # (in this run because it fails before the acknowledgment, so 1.6
+        # cannot attest: a spread run three already has from R2)
+        "1.4": "!= 'r-okafor'",
+        "2.4": "the lane still waits on an answered page",
+        "8": "OperationalError not raised",
+    }
+    SPREAD = {
+        # R2's break: a seat of another campus approved card A's notice
+        # before its approver, and what follows on card A cannot run as
+        # walked
+        "1.5 / 5.1": "R2's break: card A's notice was already approved",
+        "5.3": "R2's break, through 1.5: no first text to correct",
+        "3": "R2's break, through 1.5 and 1.6: her page never says the fix "
+             "held",
+        # 1.4's break: the step fails before the assignee acknowledges
+        "1.6": "1.4's break: card A's work was never acknowledged, so the "
+               "fix cannot be attested",
+        # 8's break: the worker's connection is left cut and never
+        # reconnected, so every later beat fails
+        "8b": "8's break: card D was never carried on, so it has no notice",
+        "8c": "8's break: card D was left behind",
+        "7": "8's break: the beat before the export fails on the cut "
+             "connection",
+        "8x": "8's break: its beat fails on the cut connection",
+        "R5a": "8's break, through 8x: no open clock recorded",
+        "R5": "8's break, through 8x and R5a",
+        "R3a": "8's break, through 8x: card E never drafted",
+        "R3": "8's break, through 8x and R3a",
+        "1.5b": "8's break, through 8x: card B's draft never recorded",
+        "5.2a": "8's break, through 8b: D has no notice",
+        "5.2": "8's break, through 8b and 5.2a",
+        "0z": "8's break: its beat fails on the cut connection",
+    }
+
+    @classmethod
+    def setUpClass(cls):
+        cls.run_ = walk_under([
+            mock.patch.object(session, "_resolve_operator", during(
+                "R2", _a_seat_of_another_campus_taken, _resolve_operator)),
+            mock.patch.object(console_api, "open_dispatch", during(
+                "1.4", _lane_names_another_assignee, _open_dispatch)),
+            mock.patch.object(console_api, "acknowledge_page", during(
+                "2.4", _ack_not_written, _ack_page)),
+            mock.patch.object(worker, "beat", during(
+                "8", _beat_hiding_a_dead_connection, _beat)),
+        ])
+
+    def test_R2_a_seat_of_another_campus_taken(self):
+        self.assertBroke("R2")
+
+    def test_1_4_the_lane_names_another_assignee(self):
+        self.assertBroke("1.4")
+
+    def test_2_4_an_answer_to_a_page_never_written(self):
+        self.assertBroke("2.4")
+
+    def test_8_a_beat_hiding_a_dead_connection(self):
+        self.assertBroke("8")
 
 
 if __name__ == "__main__":
