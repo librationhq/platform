@@ -148,6 +148,7 @@ SPLIT_ACT_LITERALS = {
 #: migrations', including those a machine may also seal (a machine's line is
 #: `machine`, by its actor type).
 SEAT_ACT_LITERALS = frozenset({
+    "access.export_generated", "access.member_view",
     "appeal.answered", "assign.acknowledged", "assign.acknowledged_on_behalf",
     "assign.assigned", "assign.reassigned", "card.reopened",
     "claim.ratified", "claim.reratified", "correction.issued",

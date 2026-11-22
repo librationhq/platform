@@ -405,6 +405,23 @@ class AccessLogging(unittest.TestCase):
                 capture_output=True, text=True, timeout=30)
             self.assertEqual(result.returncode, 0, result.stdout)
 
+        ledger = self.client.get(f"/api/console/cards/{card}/ledger")
+        self.assertEqual(ledger.status_code, 200)
+        [export] = [e for e in ledger.json()["entries"] if e["literal"] == access.EXPORT]
+        self.assertEqual((export["actor_kind"], export["actor_ref"]), ("seat", SEAT))
+
+    def test_the_receipt_holder_reads_her_status_after_filing_a_contest(self):
+        report = self._report()
+        before = self._access_ids()
+        response = self.client.post(f"/r/{report['receipt']}", data={"why": "The fix did not hold."})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("You said this was wrong.", response.text)
+        [(_sid, literal, card, payload)] = self._new_access(before)
+        self.assertEqual((literal, card), (access.MEMBER_VIEW, None))
+        self.assertEqual(payload["route"], "POST /r/{receipt}")
+        self.assertEqual(payload["purpose"], "serve the reporter's status after a contest form submission")
+        self.assertEqual(payload["subjects"], {"report": [report["report_id"]]})
+        self.assertEqual(payload["count"], 1)
 
     def test_W6b_W8_every_PERSON_DATA_route_SEALS_once_with_REFS_only(self):
         """W6's driven census and W8's refs-only check share one drive: the

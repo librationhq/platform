@@ -33,7 +33,8 @@ committed before the body leaves; a staging failure raises, the route answers
 the framework's 500 (the same answer a database outage gives those routes) and
 serves nothing. A member page is never withheld for its seal: `seal_page`
 logs the failure by exception class and route template only, the receipt
-door's posture (`api/app.py`). A refused request seals nothing.
+door's posture (`api/app.py`). A refusal that serves no person's data seals
+nothing. Redisplaying the holder's existing status still records that read.
 
 **REFS ONLY (D8).** The payload is `scope`, `route`, `purpose`, `seat`,
 `subjects`, `count`, `at` (the export adds `tenant`, `events`, `as_of`), and
@@ -120,7 +121,7 @@ _SEAL = {
     "GET /r/{receipt}": (
         MEMBER_VIEW, "receipt_door", "the reporter reads her own status"),
     "POST /r/{receipt}": (
-        MEMBER_VIEW, "receipt_door", "the reporter contests from her page"),
+        MEMBER_VIEW, "receipt_door", "serve the reporter's status after a contest form submission"),
 }
 _OWN = {
     "GET /n/{token}": (

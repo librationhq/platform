@@ -599,6 +599,14 @@ def _seal_deflection(tenant_id: str, report_id: uuid.UUID) -> DeflectionSealOut:
     return DeflectionSealOut(sealed=True)
 
 
+def _served_receipt_page(html: str, *, route: str, tenant_id: str,
+                         subjects: dict, status_code: int = 200) -> HTMLResponse:
+    """Account for the status actually served, separately from the form result."""
+    page = HTMLResponse(html, status_code=status_code, headers=dict(_PAGE_HEADERS))
+    access.seal_page(route, tenant_id=tenant_id, subjects=subjects)
+    return page
+
+
 @app.get("/r/{receipt}", response_class=HTMLResponse, include_in_schema=False)
 def report_read(receipt: str) -> HTMLResponse:
     """THE RECEIPT'S DOOR — the reporter's read (ruling 144): her receipt
@@ -644,17 +652,13 @@ def report_read(receipt: str) -> HTMLResponse:
     if report_id is None:
         if said is None:
             return refused
-        page = HTMLResponse(receipt_door.render_appeal(said),
-                            headers=dict(_PAGE_HEADERS))
-        access.seal_page("GET /r/{receipt}", tenant_id=tenant_id,
-                         subjects={"appeal": [appeal_id]})
-        return page
+        return _served_receipt_page(receipt_door.render_appeal(said),
+                                    route="GET /r/{receipt}", tenant_id=tenant_id,
+                                    subjects={"appeal": [appeal_id]})
     if st is None:
         return refused
-    page = HTMLResponse(receipt_door.render(st), headers=dict(_PAGE_HEADERS))
-    access.seal_page("GET /r/{receipt}", tenant_id=tenant_id,
-                     subjects={"report": [report_id]})
-    return page
+    return _served_receipt_page(receipt_door.render(st), route="GET /r/{receipt}",
+                                tenant_id=tenant_id, subjects={"report": [report_id]})
 
 
 @app.post("/r/{receipt}", response_class=HTMLResponse, include_in_schema=False)
@@ -669,8 +673,9 @@ async def report_contest(receipt: str, request: Request) -> HTMLResponse:
     refusal byte for byte (a receipt no key signed is refused before any
     connection opens; one over no report here, or on a campus that is not
     fictional, after asking); or the outage page. Words the report door
-    would refuse (`ReportIn`) leave her page unchanged with status 422,
-    nothing written. Out of the OpenAPI document, as the read is.
+    would refuse (`ReportIn`) leave her page unchanged with status 422.
+    Her contest is not filed. Serving her existing status records its read.
+    Out of the OpenAPI document, as the read is.
 
     **An emergency** (round 8; doors 5063 and 5064, B1): when the contest's
     words trip the wire, the answer is the §5.8 deflection page
@@ -749,13 +754,9 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
                     "receipt door: the seal failed (%s) on card %s",
                     type(exc).__name__, st.card_id)
         return HTMLResponse(page, headers=dict(_PAGE_HEADERS))
-    page = HTMLResponse(receipt_door.render(st),
-                        status_code=200 if body is not None else 422,
-                        headers=dict(_PAGE_HEADERS))
-    if body is not None:
-        access.seal_page("POST /r/{receipt}", tenant_id=tenant_id,
-                         subjects={"report": [report_id]})
-    return page
+    return _served_receipt_page(receipt_door.render(st), route="POST /r/{receipt}",
+                                tenant_id=tenant_id, subjects={"report": [report_id]},
+                                status_code=200 if out is not None else 422)
 
 
 @app.get("/api/console/queue", response_model=QueuePage)
