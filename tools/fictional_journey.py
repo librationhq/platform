@@ -185,40 +185,56 @@ def cleanup_failure(directory, reason, command):
     return RuntimeError(message)
 
 
-def stop_database(directory, docker, docker_host, label):
+def stop_database(directory, docker, docker_host, label, *, interrupted_start=False):
+    public_docker = ["docker", "--host", docker_host]
+
+    def lookup(selector, *, expected=None, creation_pending=False):
+        args = ["ps", "--all", "--quiet", "--no-trunc", "--filter", selector]
+        try:
+            result = subprocess.run([*docker, *args], capture_output=True, text=True, timeout=30)
+            if result.returncode == 0:
+                match = result.stdout.strip()
+                if not match and not creation_pending:
+                    return None
+                if re.fullmatch(r"[0-9a-f]{64}", match) and (expected is None or match == expected):
+                    return match
+        except (OSError, subprocess.TimeoutExpired, KeyboardInterrupt):
+            pass
+        raise cleanup_failure(directory, "Could not confirm the fictional database container's state",
+                              [*public_docker, *args])
+
     try:
         container = (directory / "container-id").read_text().strip()
     except OSError:
         container = ""
-    public_docker = ["docker", "--host", docker_host]
     if not re.fullmatch(r"[0-9a-f]{64}", container):
-        # Docker may have created our container before its client wrote the ID.
-        lookup = ["ps", "--all", "--quiet", "--no-trunc", "--filter", f"label={label}"]
-        try:
-            found = subprocess.run([*docker, *lookup], capture_output=True, text=True, timeout=30)
-            if found.returncode == 0:
-                container = found.stdout.strip()
-                if not container:
-                    return
-            else:
-                container = ""
-        except (OSError, subprocess.TimeoutExpired, KeyboardInterrupt):
-            container = ""
-        if not re.fullmatch(r"[0-9a-f]{64}", container):
-            raise cleanup_failure(directory, "Could not identify the fictional database container",
-                                  [*public_docker, *lookup])
-
-    try:
-        stopped = subprocess.run(
-            [*docker, "stop", container], capture_output=True, text=True, timeout=30,
-        )
-        if stopped.returncode == 0 or f"No such container: {container}" in stopped.stderr:
+        # An empty snapshot during an interrupted create may precede the object.
+        container = lookup(f"label={label}", creation_pending=interrupted_start)
+        if container is None:
             return
+
+    stop = ["stop", container]
+    try:
+        stopped = subprocess.run([*docker, *stop], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired, KeyboardInterrupt):
+        stopped = None
+    if stopped is None or (stopped.returncode and f"No such container: {container}" not in stopped.stderr):
+        raise cleanup_failure(directory, "Could not confirm that the fictional database stopped",
+                              [*public_docker, *stop])
+
+    selector = f"id={container}"
+    if lookup(selector, expected=container) is None:
+        return
+    # Docker acknowledges stop for a never-started object and leaves its
+    # anonymous volumes behind. A non-forced removal also refuses a live process.
+    remove = ["rm", "-v", container]
+    try:
+        subprocess.run([*docker, *remove], capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired, KeyboardInterrupt):
         pass
-    raise cleanup_failure(directory, "Could not confirm that the fictional database stopped",
-                          [*public_docker, "stop", container])
-
+    if lookup(selector, expected=container) is not None:
+        raise cleanup_failure(directory, "The fictional database container still exists",
+                              [*public_docker, *remove])
 
 
 @contextmanager
@@ -227,12 +243,15 @@ def scratch_database(directory, docker_host):
     cidfile = directory / "container-id"
     password = secrets.token_urlsafe(24)
     label = "libration.fictional-journey=" + secrets.token_hex(16)
+    created = False
+    interrupted_start = False
     try:
         subprocess.run(
             [*docker, "run", "--detach", "--rm", "--cidfile", str(cidfile), "--label", label,
              "--publish", "127.0.0.1::5432", "--env", f"POSTGRES_PASSWORD={password}",
              db_util.IMAGE], check=True, stdout=subprocess.DEVNULL, timeout=600,
         )
+        created = True
         container = cidfile.read_text().strip()
         binding = subprocess.check_output(
             [*docker, "port", container, "5432/tcp"], text=True, timeout=30,
@@ -252,8 +271,11 @@ def scratch_database(directory, docker_host):
                 time.sleep(0.25)
         apply_migrations(docker, container)
         yield dsn
+    except (KeyboardInterrupt, subprocess.TimeoutExpired):
+        interrupted_start = not created
+        raise
     finally:
-        stop_database(directory, docker, docker_host, label)
+        stop_database(directory, docker, docker_host, label, interrupted_start=interrupted_start)
 
 
 def serve(campus):

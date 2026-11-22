@@ -19,12 +19,18 @@ and database ports bind to loopback. The model uses a scripted answer for the
 report below. The SMS adapter records the one fictional recipient's message
 in the terminal. The proof signer uses a temporary local test authority.
 Wait for the terminal to print the member and console links before opening them.
-Ctrl+C stops the server and workers and discards the temporary authority. If Docker
-cannot confirm it stopped the database, the command exits with an error and prints
-the stop command for this run’s exact container. It also saves that command in a
-private recovery file when possible. Run the saved command once Docker is available.
-If startup stopped before Docker provided a container ID, the recovery command lists
-only containers labeled for this run. Use the returned ID to stop its database.
+Ctrl+C stops the server and workers and discards the temporary authority. The
+launcher checks that its database container is gone. If cleanup cannot be
+confirmed, it exits with an error and prints a recovery command for the selected
+Docker engine. It also saves the command in a private file when possible.
+
+Run the recovery command when Docker is available. A `stop` command retries a
+refused stop. An `rm -v` command removes the stopped object and its anonymous
+volumes. A `ps` command reads only the run's label or exact container ID. If
+creation was interrupted, repeat the label lookup after Docker settles. If a
+single full ID remains, use the same engine and ID with `stop`, then `rm -v`
+if the object still exists. Multiple matching IDs require identifying the
+rehearsal container before acting.
 
 1. Open [the member form](http://127.0.0.1:8000/) and submit
    `Aspen elevator 3 is out of service. The doors stay closed.` Open the

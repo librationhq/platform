@@ -128,8 +128,11 @@ class JourneyShutdown(unittest.TestCase):
                     self.assertRaises(subprocess.CalledProcessError), \
                     journey.scratch_database(directory, host):
                 self.fail("the failed database startup yielded a campus")
-            self.assertEqual(len(calls), 2)
-            self.assertEqual(calls[-1], ["docker", "--config", root, "--host", host, "stop", cid])
+            docker = ["docker", "--config", root, "--host", host]
+            self.assertEqual(calls[1:], [
+                [*docker, "stop", cid],
+                [*docker, "ps", "--all", "--quiet", "--no-trunc", "--filter", "id=" + cid],
+            ])
 
     def test_interrupted_creation_before_cidfile_recovers_only_its_labeled_container(self):
         from tools import fictional_journey as journey
@@ -147,9 +150,10 @@ class JourneyShutdown(unittest.TestCase):
                     self.assertRegex(label, r"^libration\.fictional-journey=[0-9a-f]{32}$")
                     raise KeyboardInterrupt
                 if "ps" in args:
-                    self.assertEqual(args[-2:], ["--filter", "label=" + label])
                     self.assertIn("--no-trunc", args)
-                    return subprocess.CompletedProcess(args, 0, stdout=cid + "\n", stderr="")
+                    selector = "id=" + cid if stopped else "label=" + label
+                    self.assertEqual(args[-2:], ["--filter", selector])
+                    return subprocess.CompletedProcess(args, 0, stdout="" if stopped else cid + "\n", stderr="")
                 stopped.append(args[-2:])
                 return subprocess.CompletedProcess(args, 0, stdout="", stderr="")
 
@@ -187,6 +191,105 @@ class JourneyShutdown(unittest.TestCase):
                 self.assertIn(str(record), str(failure.exception))
                 self.assertEqual(record.stat().st_mode & 0o777, 0o600)
                 self.assertEqual(shlex.split(record.read_text()), ["docker", "--host", host, "stop", cid])
+
+    def test_cleanup_checks_the_owned_id_after_stop_and_after_volume_removal(self):
+        from tools import fictional_journey as journey
+
+        cid = "e" * 64
+        host = "unix:///fictional-engine.sock"
+        for remains in (False, True):
+            with self.subTest(after_removal=remains), tempfile.TemporaryDirectory() as root:
+                directory = Path(root) / "scratch"
+                directory.mkdir()
+                (directory / "container-id").write_text(cid)
+                docker = ["docker", "--config", str(directory), "--host", host]
+                steps = []
+                lookup = ["ps", "--all", "--quiet", "--no-trunc", "--filter", "id=" + cid]
+
+                def engine(args, **kwargs):
+                    act = args[len(docker):]
+                    steps.append(act)
+                    output = cid if act == lookup and (len(steps) == 2 or remains) else ""
+                    return subprocess.CompletedProcess(args, 0, stdout=output, stderr="")
+
+                with patch.object(subprocess, "run", side_effect=engine):
+                    if remains:
+                        with self.assertRaisesRegex(RuntimeError, cid):
+                            journey.stop_database(directory, docker, host, "unused")
+                        [record] = Path(root).glob("libration-stop-*.txt")
+                        self.assertEqual(shlex.split(record.read_text()),
+                                         ["docker", "--host", host, "rm", "-v", cid])
+                    else:
+                        journey.stop_database(directory, docker, host, "unused")
+                self.assertEqual(steps, [["stop", cid], lookup, ["rm", "-v", cid], lookup])
+
+    def test_an_ambiguous_or_unreadable_label_lookup_never_removes_a_container(self):
+        from tools import fictional_journey as journey
+
+        label = "libration.fictional-journey=" + "1" * 32
+        host = "unix:///fictional-engine.sock"
+        for output, status in (("a" * 64 + "\n" + "b" * 64, 0), ("", 1), ("short", 0)):
+            with self.subTest(status=status, matches=len(output.splitlines())), \
+                    tempfile.TemporaryDirectory() as root:
+                directory = Path(root) / "scratch"
+                directory.mkdir()
+                docker = ["docker", "--config", str(directory), "--host", host]
+                lookup = ["ps", "--all", "--quiet", "--no-trunc", "--filter", "label=" + label]
+                with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess(
+                        [], status, stdout=output, stderr="")) as called, self.assertRaises(RuntimeError):
+                    journey.stop_database(directory, docker, host, label)
+                self.assertEqual([c.args[0] for c in called.call_args_list], [docker + lookup])
+                [record] = Path(root).glob("libration-stop-*.txt")
+                self.assertEqual(shlex.split(record.read_text()), ["docker", "--host", host, *lookup])
+
+    def test_interrupt_before_creation_is_visible_keeps_a_run_scoped_lookup(self):
+        from tools import fictional_journey as journey
+
+        with tempfile.TemporaryDirectory() as root:
+            directory = Path(root) / "scratch"
+            directory.mkdir()
+            host = "unix:///fictional-engine.sock"
+            label = None
+
+            def delayed_create(args, **kwargs):
+                nonlocal label
+                if "run" in args:
+                    label = args[args.index("--label") + 1]
+                    raise KeyboardInterrupt
+                self.assertEqual(args[-2:], ["--filter", "label=" + label])
+                return subprocess.CompletedProcess(args, 0, stdout="", stderr="")
+
+            with patch.object(subprocess, "run", side_effect=delayed_create), \
+                    self.assertRaises(RuntimeError), journey.scratch_database(directory, host):
+                self.fail("the interrupted create yielded a database")
+            [record] = Path(root).glob("libration-stop-*.txt")
+            self.assertEqual(shlex.split(record.read_text()), [
+                "docker", "--host", host, "ps", "--all", "--quiet", "--no-trunc", "--filter",
+                "label=" + label,
+            ])
+
+    def test_after_stop_an_unreadable_or_inconsistent_listing_cannot_confirm_removal(self):
+        from tools import fictional_journey as journey
+
+        cid = "a" * 64
+        host = "unix:///fictional-engine.sock"
+        for output, status in (("b" * 64, 0), (cid + "\n" + "b" * 64, 0), ("", 1)):
+            with self.subTest(status=status, matches=len(output.splitlines())), \
+                    tempfile.TemporaryDirectory() as root:
+                directory = Path(root) / "scratch"
+                directory.mkdir()
+                (directory / "container-id").write_text(cid)
+                docker = ["docker", "--config", str(directory), "--host", host]
+                lookup = ["ps", "--all", "--quiet", "--no-trunc", "--filter", "id=" + cid]
+                answers = [subprocess.CompletedProcess([], 0, stdout=cid, stderr=""),
+                           subprocess.CompletedProcess([], status, stdout=output, stderr="")]
+                with patch.object(subprocess, "run", side_effect=answers) as called, \
+                        self.assertRaises(RuntimeError):
+                    journey.stop_database(directory, docker, host, "unused")
+                self.assertEqual([c.args[0] for c in called.call_args_list],
+                                 [docker + ["stop", cid], docker + lookup])
+                [record] = Path(root).glob("libration-stop-*.txt")
+                self.assertEqual(shlex.split(record.read_text()), ["docker", "--host", host, *lookup])
 
     def test_an_occupied_address_never_announces_a_member_or_console_link(self):
         from tools import fictional_journey as journey
