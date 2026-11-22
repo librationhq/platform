@@ -13,6 +13,7 @@ O-numbers below).
 Every identity, campus, seat and endpoint here is fictional (the fictional
 campus registry's seats; `example.edu`; `555-01xx`).
 """
+import itertools
 import json
 import os
 import pathlib
@@ -968,36 +969,133 @@ class Races(_Campus):
         self.assertEqual(again.status_code, 409, again.text)
         self.assertEqual(len(self._staged(aid, "appeal.answered")), 1)
 
-    def test_G2_two_seats_taking_at_once_leave_one_holder_and_both_acts(self):
-        mine, aid = self._held_by(OKAFOR, "g2-two")
-        a, b = _client(), _client()
-        self.addCleanup(a.close)
-        self.addCleanup(b.close)
+    def _gate_the_first(self):
+        """FIXTURE: the first act to reach the appeal's lock read
+        (`appeal._locked`, after its transaction has begun) waits there
+        until released; every later one goes straight on. Returns
+        (arrived, release). It holds the ORDER of arrival, never a speed."""
+        from packages.spine import appeal
+        real, arrivals = appeal._locked, itertools.count()
+        arrived, release = threading.Event(), threading.Event()
 
-        def take(client, handle):
-            client.post("/api/console/session/login",
-                        json={"handle": handle, "password": PW})
-            return client.post(f"/api/console/appeals/{aid}/take-over",
-                               json={"reason": f"Fictional: {handle} has it."})
+        def gated(cur, tenant_id, appeal_id):
+            if next(arrivals) == 0:
+                arrived.set()
+                release.wait(BOUND)
+            return real(cur, tenant_id, appeal_id)
+        self.enterContext(mock.patch.object(appeal, "_locked", gated))
+        return arrived, release
+
+    def _two_at_once(self, aid, first, second, *, first_locks_first):
+        """`first` and `second` (each a request in its own thread): `first`
+        BEGINS its transaction before `second` does, by construction, and
+        which of them reaches the appeal's row lock first is
+        `first_locks_first`. The row is held by a lock of the test's own
+        until both wait on it (counted in `pg_stat_activity`); a row lock's
+        waiters are granted it in the order they queued. Returns both
+        responses."""
         lock = self._connection(autocommit=False)
         lock.execute("SELECT 1 FROM spine.appeals WHERE tenant_id = %s "
                      "AND appeal_id = %s FOR UPDATE", (T1, aid))
-        ta, ba = _run(lambda: take(a, OPS))
-        tb, bb = _run(lambda: take(b, DEAN))
-        _waiters(self.conn, 2)
+        if first_locks_first:
+            t1, b1 = _run(first)
+            _waiters(self.conn, 1)
+            t2, b2 = _run(second)
+            _waiters(self.conn, 2)
+        else:
+            arrived, release = self._gate_the_first()
+            t1, b1 = _run(first)
+            self.assertTrue(arrived.wait(BOUND), "fixture: never began")
+            t2, b2 = _run(second)
+            _waiters(self.conn, 1)
+            release.set()
+            _waiters(self.conn, 2)
         lock.commit()
-        ra, rb = _result(self, ta, ba), _result(self, tb, bb)
-        self.assertEqual((ra.status_code, rb.status_code), (200, 200),
-                         ra.text + rb.text)
-        acts = [(p["from"], p["to"], p["_actor"]["ref"])
-                for (p,) in self._staged(aid, "appeal.routed")
-                if p["_actor"]["type"] == "human"]
-        self.assertEqual(len(acts), 2, acts)
-        (f1, t1, by1), (f2, t2, by2) = acts
-        self.assertEqual((f1, t1 == by1, f2, t2 == by2, {t1, t2}),
-                         (OKAFOR, True, t1, True, {OPS, DEAN}),
-                         "the record of the two take-overs is not true")
-        self.assertEqual(self._row(aid)[1], t2, "two holders, or the wrong one")
+        return _result(self, t1, b1), _result(self, t2, b2)
+
+    def _sealed_order(self, aid):
+        """The appeal's routes and answer as the export will seal them:
+        staged in the fold's order (`created_at, staging_seq`), and then,
+        folded, in the chain's `seq`. Both must read the same."""
+        story = "literal, payload->>'from', payload->>'to', {actor}"
+        staged = self._q(
+            "SELECT " + story.format(actor="payload->'_actor'->>'ref'")
+            + " FROM spine.event_staging WHERE tenant_id = %s AND literal IN "
+            "('appeal.routed', 'appeal.answered') AND payload->>'appeal_id' "
+            "= %s ORDER BY created_at, staging_seq", T1, aid)
+        self._fold()
+        sealed = self._q(
+            "SELECT " + story.format(actor="actor_ref")
+            + " FROM spine.events WHERE tenant_id = %s AND literal IN "
+            "('appeal.routed', 'appeal.answered') AND payload->>'appeal_id' "
+            "= %s ORDER BY seq", T1, aid)
+        self.assertEqual(staged, sealed, "the fold sealed another order")
+        return sealed
+
+    def _request(self, kind, handle, aid):
+        client = _client()
+        self.addCleanup(client.close)
+        body = ({"reason": f"Fictional: {handle} has it."} if kind == "take"
+                else {"outcome": "covered", "reason": REASON})
+        path = "take-over" if kind == "take" else "answer"
+
+        def request():
+            r = client.post("/api/console/session/login",
+                            json={"handle": handle, "password": PW})
+            self.assertEqual(r.status_code, 200, r.text)
+            return client.post(f"/api/console/appeals/{aid}/{path}",
+                               json=body)
+        return request
+
+    def test_G2_two_seats_taking_at_once_are_sealed_in_the_order_they_took_the_lock(self):  # noqa: E501
+        """O5, R5, round two's D2 (the check's F2). Two take-overs at once:
+        one holder, each act true, AND the sealed order of the appeal's acts
+        is the order in which they took its lock, whichever transaction
+        began first, so the export never shows a take-over from a seat that
+        did not yet hold. Held by construction in both orders: the first to
+        begin is the first to the lock; and the check's case, A (ops-lead)
+        begins first and B (dean-rivera) reaches the lock first."""
+        for first_locks_first in (True, False):
+            with self.subTest(first_locks_first=first_locks_first):
+                mine, aid = self._held_by(OKAFOR, f"g2-{first_locks_first}")
+                ra, rb = self._two_at_once(
+                    aid, self._request("take", OPS, aid),
+                    self._request("take", DEAN, aid),
+                    first_locks_first=first_locks_first)
+                self.assertEqual((ra.status_code, rb.status_code),
+                                 (200, 200), ra.text + rb.text)
+                one, two = (OPS, DEAN) if first_locks_first else (DEAN, OPS)
+                self.assertEqual(
+                    {ra.json()["held_by"]: ra.json()["taken_from"],
+                     rb.json()["held_by"]: rb.json()["taken_from"]},
+                    {one: OKAFOR, two: one})
+                self.assertEqual(self._sealed_order(aid), [
+                    ("appeal.routed", None, OKAFOR, "appeal.route"),
+                    ("appeal.routed", OKAFOR, one, one),
+                    ("appeal.routed", one, two, two)],
+                    "the sealed order is not the order of the lock")
+                self.assertEqual(self._row(aid)[1], two,
+                                 "two holders, or the wrong one")
+
+    def test_G2b_an_answer_begun_before_its_seat_s_take_over_is_sealed_after_it(self):  # noqa: E501
+        """Round two's D2: the answer is ordered by the lock too. A seat's
+        answer begins first and waits; the same seat's take-over reaches
+        the lock first and makes the appeal its own; the answer then holds
+        it and is sealed. The chain reads route, take-over, answer, never an
+        answer that follows a route to another seat."""
+        mine, aid = self._held_by(OKAFOR, "g2b-answer-begun-first")
+        answered, taken = self._two_at_once(
+            aid, self._request("answer", OPS, aid),
+            self._request("take", OPS, aid), first_locks_first=False)
+        self.assertEqual((taken.status_code, answered.status_code),
+                         (200, 200), taken.text + answered.text)
+        self.assertEqual(self._sealed_order(aid), [
+            ("appeal.routed", None, OKAFOR, "appeal.route"),
+            ("appeal.routed", OKAFOR, OPS, OPS),
+            ("appeal.answered", None, None, OPS)],
+            "an answer is sealed before the take-over that made it the "
+            "holder's")
+        self.assertEqual(self._row(aid), ("answered", OPS, "covered", OPS))
 
     def test_G3_an_answer_racing_a_take_over_is_settled_by_the_lock(self):
         from packages.spine import appeal
@@ -1051,7 +1149,9 @@ class Races(_Campus):
         seat = self._connection()
         mine, aid = self._held_by(OPS, "g4-stopped")
         before = self._written()
-        stopped = mock.patch.object(appeal, "_stage",
+        # (round two's D2: ~~`_stage`~~ the take-over and the answer stage
+        # through `_stage_under_the_lock`, so the stop is injected there)
+        stopped = mock.patch.object(appeal, "_stage_under_the_lock",
                                     side_effect=RuntimeError("stopped"))
         for act in (lambda: appeal.take_over_appeal(
                         seat, tenant_id=T1, appeal_id=aid, by=OKAFOR,

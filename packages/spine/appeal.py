@@ -354,6 +354,46 @@ def _stage(cur, tenant_id, card_id, literal, payload, actor) -> None:
                                                   "_actor": actor})))
 
 
+def _stage_under_the_lock(cur, tenant_id, card_id, literal, payload,
+                          actor) -> None:
+    """An act on one appeal, staged with the moment it took effect: called
+    only while the appeal's row lock is held (`_locked`), by the take-over
+    and the answer (issue #651, round two's D2; the check's F2).
+
+    WHY. The fold seals a tenant's staged rows in `created_at, staging_seq`
+    order (`store/fold.py`; 0096), and `created_at` DEFAULTs to `now()`, the
+    TRANSACTION's start. Two acts on one appeal queue on its lock in an
+    order their starts do not fix: a take-over whose transaction began first
+    but reached the lock second was sealed BEFORE the one it took the appeal
+    from, and an answer begun before its seat's own take-over was sealed
+    before it. The row was true; the export's order was not.
+
+    THE CURE: this act's `created_at` is the later of the clock read now,
+    under the lock (`clock_timestamp()`), and the newest moment already
+    staged for this appeal (its open, its routes, its escalation): every
+    act of this appeal that took the lock before this one committed before
+    this one's lock was granted, so this INSERT's statement sees it. So the
+    moment never runs backwards along the lock's order, even if the
+    database's clock steps back. An EQUAL moment is broken by
+    `staging_seq`, the fold's second key: a sequence drawn by this INSERT,
+    under the lock, after every earlier holder's INSERT drew its own, so it
+    is greater. The table's own guards admit it: 0131's
+    `staging_rows_are_kept` guards UPDATE, DELETE and TRUNCATE, never the
+    INSERT's columns (it names a backdated INSERT as a ceiling it does not
+    close), and 0127's `eh_staging_guard` reads only its own literals. No
+    other act's moment changes: every other writer keeps `now()`. Read by
+    0140's index on `(tenant_id, payload->>'appeal_id')`."""
+    cur.execute(
+        "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+        "payload, created_at) SELECT %(t)s, %(c)s, %(l)s, %(p)s, "
+        "GREATEST(clock_timestamp(), (SELECT max(s.created_at) "
+        "  FROM spine.event_staging s WHERE s.tenant_id = %(t)s "
+        "  AND s.payload->>'appeal_id' = %(a)s))",
+        {"t": tenant_id, "c": card_id, "l": literal,
+         "a": str(payload["appeal_id"]),
+         "p": json.dumps({**payload, "_actor": actor})})
+
+
 #: The member's own acts on a card (issue #651): their named human is the
 #: person who reported, contested or answered the ride-back ask, never a
 #: seat, and on a web report the ref is self-asserted, so her words could
@@ -1057,11 +1097,12 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
             "answered_by = %s WHERE tenant_id = %s AND appeal_id = %s "
             "RETURNING card_id", (outcome, by, tenant_id, appeal_id))
         card_id = cur.fetchone()[0]
-        _stage(cur, tenant_id, card_id, "appeal.answered",
-               {"appeal_id": appeal_id, "outcome": outcome, "reason": reason,
-                **({"policy": policy} if policy is not None else {}),
-                **({"checked_cards": cards} if cards is not None else {})},
-               {"type": "human", "ref": by})
+        _stage_under_the_lock(
+            cur, tenant_id, card_id, "appeal.answered",
+            {"appeal_id": appeal_id, "outcome": outcome, "reason": reason,
+             **({"policy": policy} if policy is not None else {}),
+             **({"checked_cards": cards} if cards is not None else {})},
+            {"type": "human", "ref": by})
     return {"appeal_id": appeal_id, "outcome": outcome, "answered_by": by}
 
 
@@ -1075,7 +1116,8 @@ def take_over_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
     on-behalf acknowledgment's do (`assign/store.py::acknowledge_on_behalf`).
     The row and its seal are one transaction, under the appeal's row lock,
     so neither lands without the other, and two takers queue on it: each
-    takes it from whoever held it when its turn came, truly recorded.
+    takes it from whoever held it when its turn came, truly recorded, and
+    sealed in the order they took the lock (`_stage_under_the_lock`).
     Refused, writing nothing: no such appeal (LookupError); an answered one
     (ValueError); the seat that holds it already, and a seat she contests
     (`NotThisSeat`). Her clock (#634) is not touched: only an answer ends
@@ -1098,10 +1140,11 @@ def take_over_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
             "UPDATE spine.appeals SET routed_to = %s, state = 'routed' "
             "WHERE tenant_id = %s AND appeal_id = %s",
             (by, tenant_id, appeal_id))
-        _stage(cur, tenant_id, card_id, "appeal.routed",
-               {"appeal_id": appeal_id, "to": by, "from": held_by,
-                "reason": reason},
-               {"type": "human", "ref": by})
+        _stage_under_the_lock(
+            cur, tenant_id, card_id, "appeal.routed",
+            {"appeal_id": appeal_id, "to": by, "from": held_by,
+             "reason": reason},
+            {"type": "human", "ref": by})
     return {"appeal_id": appeal_id, "held_by": by, "taken_from": held_by}
 
 
