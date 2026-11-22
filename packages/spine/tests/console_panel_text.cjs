@@ -117,6 +117,8 @@ function scan(file, text) {
         }
       }
     }
+    // An inline event handler can supply the same refusal as a named one.
+    visit(props)
     const chunks = children.flatMap(collectChild)
     if (display === 'inline' || (ts.isIdentifier(tag) && tag.text === fragment)) return chunks
     record(chunks)
