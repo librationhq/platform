@@ -313,6 +313,47 @@ class TheTerminalHolds(unittest.TestCase):
                 "now() + interval '2 days')",
                 (tenant, card, state, cur.fetchone()[0]))
 
+    def test_a_busy_card_entering_proof_is_named_and_its_neighbor_can_seal(self):
+        tenant = "00000000-0000-4000-8000-000000007142"
+        conn = self._campus(tenant, "terminal-entering-proof")
+        conn.execute("SET ROLE spine_app")
+        busy = self._card(conn, tenant, base="active")
+        ready = self._card(conn, tenant, base="resolved_pending_proof")
+        dsn = psycopg.conninfo.make_conninfo(
+            db_util.DSN, options="-c role=spine_app -c lock_timeout=200ms")
+
+        def beat():
+            proc = subprocess.run(
+                [sys.executable, "-m", "packages.spine.worker", "--once"],
+                cwd=db_util.REPO, check=True, text=True, capture_output=True,
+                timeout=30, env={"PATH": os.environ["PATH"], "SPINE_DATABASE_URL": dsn,
+                                 "SPINE_TENANT_ID": tenant, "SPINE_LOCAL_TSA_DIR": self.tsa})
+            line, = [s for s in proc.stderr.splitlines() if s.startswith("beat: {")]
+            return json.loads(line.removeprefix("beat: "))
+
+        def finalized():
+            return dict(conn.execute(
+                "SELECT card_id::text, count(*) FROM spine.events WHERE tenant_id = %s "
+                "AND literal = 'card.proof_finalized' GROUP BY card_id", (tenant,)))
+
+        with conn.transaction():
+            conn.execute("SELECT card_id FROM spine.cards WHERE tenant_id = %s "
+                         "AND card_id = %s FOR NO KEY UPDATE", (tenant, busy))
+            first = beat()
+            first_seals = finalized()
+            self.assertEqual(self._base(conn, tenant, busy), "active")
+        retry = beat()
+        idle = beat()
+        self.assertEqual(finalized(), {busy: 1, ready: 1})
+        self.assertEqual(idle["terminal"]["resolved"], 0)
+        self.assertIsNotNone(first.get("terminal"), first.get("errors"))
+        self.assertEqual(first["terminal"]["resolved"], 1)
+        self.assertEqual(first_seals, {ready: 1})
+        held, = first["terminal"]["held"]
+        self.assertEqual((held["card_id"], held["layer"]), (busy, "contention"))
+        self.assertIn("LockNotAvailable", held["detail"])
+        self.assertEqual(retry["terminal"]["resolved"], 1)
+
     def test_the_worker_log_distinguishes_a_busy_card_from_missing_proof(self):
         tenant = "00000000-0000-4000-8000-000000000704"
         conn = self._campus(tenant, "terminal-lock-log")
