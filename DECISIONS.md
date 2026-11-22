@@ -704,10 +704,9 @@ confidence-calibration eval is a named suite member from day one.**
   first migration; a single synthetic tenant seeded — RLS is never a retrofit.
 - **Spine classification completed:** the criteria engine and the delivery/
   dispatch machinery are **spine** (ARCHITECTURE §3 updated).
-- **WCAG floor sentence (per E14.2):** 2.1 AA is the committed procurement
-  floor because it is the DOJ rule's standard and the current buying bar;
-  2.2 AA is tracked as differentiation once the floor is green — a deliberate
-  floor-first sequencing, not ignorance of 2.2.
+- [Ruling 347](PRODUCT_RULINGS.md#347--the-accessibility-floor-rises-to-wcag-22-aa)
+  sets WCAG 2.2 AA as the accessibility floor on every member and operator
+  surface. E14.2 records the earlier procurement rationale for WCAG 2.1 AA.
 - **Channel-timeout ownership:** the per-channel unreached timeout is a §18
   Registry value, founder-ratified with the SLOs (D-013).
 - **Plan-pattern library (§18 stub):** first patterns ratify during Build

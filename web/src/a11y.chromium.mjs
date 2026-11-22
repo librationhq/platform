@@ -1,0 +1,444 @@
+import { createHash } from 'node:crypto'
+import { execFile, spawn, spawnSync } from 'node:child_process'
+import { readdirSync } from 'node:fs'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { constants as osConstants, tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { setTimeout as delay } from 'node:timers/promises'
+import { promisify } from 'node:util'
+import { build } from 'vite'
+import axe from 'axe-core'
+
+// Only messages constructed from these driver-owned categories reach the member reporter.
+class BrowserDiagnostic extends Error {}
+
+class PageAuditError extends Error {
+  constructor(name, pageIndex, width, cause) {
+    super(`${name} at ${width}: ${cause.message}`, { cause })
+    this.pageIndex = pageIndex
+    this.width = width
+  }
+}
+
+function browserDiagnostics(error) {
+  if (error instanceof AggregateError) return [...new Set(error.errors.flatMap(browserDiagnostics))]
+  if (error instanceof PageAuditError) {
+    return browserDiagnostics(error.cause).map(message => ({ pageIndex: error.pageIndex, width: error.width, message }))
+  }
+  if (error instanceof BrowserDiagnostic) return [error.message]
+  if (error.cause) return browserDiagnostics(error.cause)
+  return ['Native Chromium audit failed.']
+}
+
+const execute = promisify(execFile)
+const scriptTag = '<script type="module" src="/src/main.tsx"></script>'
+const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; frame-src 'self' about:">`
+const outputTag = '<output id="browser-audit" hidden></output>'
+
+function cacheEntries(directory) {
+  try {
+    return readdirSync(directory, { withFileTypes: true })
+  } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return []
+    throw error
+  }
+}
+
+function installedShells(cache, depth = 0) {
+  return cacheEntries(cache).flatMap((entry) => {
+    const path = join(cache, entry.name)
+    if (entry.isFile() && entry.name === 'chrome-headless-shell') return [path]
+    if (entry.isDirectory() && depth < 2) return installedShells(path, depth + 1)
+    return []
+  })
+}
+
+export function findChromium(env = process.env) {
+  const required = Boolean(env.CI || env.LIBRATION_REQUIRE_BROWSER === '1')
+  const configured = env.LIBRATION_BROWSER_SHELL || env.CHROME_BIN
+  const cache = env.PLAYWRIGHT_BROWSERS_PATH
+  const cached = cache && !configured
+    ? cacheEntries(cache)
+      .filter(entry => entry.isDirectory() && /^chromium_headless_shell-\d+$/.test(entry.name))
+      .sort((a, b) => Number(b.name.split('-')[1]) - Number(a.name.split('-')[1]))
+      .flatMap(entry => installedShells(join(cache, entry.name)))
+    : []
+  const commands = configured ? [configured] : [...cached, 'google-chrome', 'chromium', 'chromium-browser']
+  for (const command of commands) {
+    const result = spawnSync(command, ['--version'], { encoding: 'utf8', timeout: 5000, env: { PATH: env.PATH } })
+    if (result.status === 0 && /(?:Chrome(?: for Testing)?|Chromium)\s+\d/.test(result.stdout)) {
+      return { required, command, version: result.stdout.trim() }
+    }
+  }
+  const search = cache && !configured ? ` under ${cache} and on PATH` : ''
+  return { required, error: `Chromium unavailable${search} (tried ${commands.join(', ')})` }
+}
+
+async function bundleFixture(entryName) {
+  const entry = fileURLToPath(new URL(entryName, import.meta.url))
+  const { output: files } = await build({
+    configFile: fileURLToPath(new URL('../vite.config.ts', import.meta.url)),
+    logLevel: 'error',
+    build: {
+      write: false,
+      cssCodeSplit: false,
+      modulePreload: false,
+      rolldownOptions: { input: entry, output: { format: 'iife', codeSplitting: false } },
+    },
+  })
+  const script = files.find((file) => file.type === 'chunk' && file.isEntry)
+  const css = files.find((file) => file.type === 'asset' && file.fileName.endsWith('.css'))
+  if (!script) throw new Error(`No browser script was bundled for ${entryName}.`)
+  return { code: script.code, css: css?.source }
+}
+
+async function compileBrowserDocument() {
+  const template = await readFile(new URL('../index.html', import.meta.url), 'utf8')
+  const { code, css } = await bundleFixture('./a11y.browser.fixture.ts')
+  const script = `<script>${code.replace(/<\/script/gi, '<\\/script')}</script>`
+  if (!template.includes(scriptTag) || !css) throw new Error('The served SPA shell or its styles are missing.')
+  // All resources are in this one document. It needs no server or listener.
+  return template.replace('<head>', () => `<head>${csp}<style>${css}</style>`)
+    .replace(scriptTag, () => outputTag + script)
+}
+
+export async function browserDocument() {
+  // A fresh process lets Vite select its regular application build defaults.
+  const { stdout } = await execute(process.execPath, [fileURLToPath(import.meta.url)], {
+    cwd: fileURLToPath(new URL('../', import.meta.url)),
+    env: { PATH: process.env.PATH },
+    timeout: 15000,
+    maxBuffer: 4 * 1024 * 1024,
+  })
+  return stdout
+}
+
+export function chromiumPlatformArguments(platform = process.platform) {
+  // The installed macOS headless shell runs inside the agent's OS sandbox.
+  // Use Chrome's normal process model and browser sandbox on Linux.
+  return platform === 'darwin' ? ['--single-process', '--no-zygote', '--no-sandbox'] : []
+}
+
+function startupClass(stderr) {
+  if (/No usable sandbox|Failed to move to new namespace|SUID sandbox helper binary/i.test(stderr)) {
+    return 'sandbox unavailable'
+  }
+  if (/Remote debugging pipe file descriptors are not open/i.test(stderr)) {
+    return 'DevTools pipe unavailable'
+  }
+  if (/error while loading shared libraries|Library not loaded:/i.test(stderr)) {
+    return 'browser library unavailable'
+  }
+  return 'unclassified startup failure'
+}
+
+// The headless shell does not apply --force-dark-mode to the media query.
+// Its private CDP pipe also sets the exact CSS viewport without an iframe.
+function chromiumPipe(child) {
+  const pending = new Map()
+  let input = ''
+  let stderr = ''
+  let sequence = 0
+  let lastMethod = 'launch'
+  let answered = false
+  let pipeClosed = false
+  let failure
+  function stop(error) {
+    failure ??= error
+    for (const { reject, timer } of pending.values()) {
+      clearTimeout(timer)
+      reject(failure)
+    }
+    pending.clear()
+  }
+  child.stderr.setEncoding('utf8').on('data', chunk => {
+    stderr = (stderr + chunk).slice(-8192)
+  })
+  child.once('error', error => {
+    const code = ['ENOENT', 'EACCES', 'EPERM', 'ENOEXEC'].includes(error.code) ? error.code : 'unknown error'
+    stop(new BrowserDiagnostic(`Chromium could not launch (${code}).`))
+  })
+  // A pipe may close before Node delivers the child's stderr and status.
+  // Report the result on child close, after its stdio streams have drained.
+  const notePipeClosure = () => { pipeClosed = true }
+  child.stdio[3].on('error', notePipeClosure)
+  child.stdio[4].on('error', notePipeClosure)
+  child.stdio[4].once('close', notePipeClosure)
+  child.once('close', (code, signal) => {
+    const status = signal ? `signal ${signal}` : `exit ${code}`
+    const phase = answered ? 'audit' : 'startup'
+    const category = answered ? 'DevTools connection closed' : startupClass(stderr)
+    stop(new BrowserDiagnostic(`Chromium ${phase} failed at ${lastMethod} (${status}): ${category}.`))
+  })
+  child.stdio[4].setEncoding('utf8')
+  child.stdio[4].on('data', (chunk) => {
+    if (failure) return
+    input += chunk
+    let end
+    while ((end = input.indexOf('\0')) !== -1) {
+      let message
+      try {
+        message = JSON.parse(input.slice(0, end))
+      } catch {
+        stop(new Error('Chromium returned an unreadable DevTools message.'))
+        return
+      }
+      input = input.slice(end + 1)
+      const { id, error, result } = message
+      const call = pending.get(id)
+      if (!call) continue
+      answered = true
+      pending.delete(id)
+      clearTimeout(call.timer)
+      if (error) call.reject(new Error(error.message))
+      else call.resolve(result)
+    }
+  })
+  return (method, params, sessionId) => new Promise((resolve, reject) => {
+    if (failure) {
+      reject(failure)
+      return
+    }
+    lastMethod = method
+    const id = ++sequence
+    const timer = setTimeout(() => {
+      pending.delete(id)
+      const category = pipeClosed ? ' (DevTools pipe closed before the process exited)'
+        : answered ? '' : ` (${startupClass(stderr)})`
+      reject(new BrowserDiagnostic(`Chromium did not answer ${method}${category}.`))
+    }, 8000)
+    if (method === 'Browser.close') timer.unref()
+    pending.set(id, { resolve, reject, timer })
+    child.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0')
+  })
+}
+
+async function closeChromium(child, closed, send) {
+  const running = () => child.pid && child.exitCode === null && child.signalCode === null
+  const waitForClose = () => Promise.race([closed, delay(1000, false, { ref: false })])
+  // Chromium can close its DevTools pipe before replying to Browser.close.
+  // Wait for the process and its inherited stdio, then escalate if necessary.
+  if (running()) void send('Browser.close').catch(() => {})
+  for (const signal of ['SIGTERM', 'SIGKILL']) {
+    if (await waitForClose()) return
+    if (running()) child.kill(signal)
+  }
+  if (await waitForClose()) return
+  for (const stream of child.stdio) stream?.destroy()
+  child.unref()
+  throw new BrowserDiagnostic('Chromium did not close before the shutdown deadline. Its profile was retained.')
+}
+
+async function removeProfile(directory) {
+  // A Chromium helper can finish writing after the browser closes its pipes.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await rm(directory, { force: true, recursive: true })
+      return
+    } catch (error) {
+      if (error.code !== 'ENOTEMPTY' || attempt === 4) {
+        const code = Object.hasOwn(osConstants.errno, error.code) ? error.code : 'unknown error'
+        throw new BrowserDiagnostic(`Chromium profile removal failed (${code}).`, { cause: error })
+      }
+      await delay(50 * attempt)
+    }
+  }
+}
+
+async function withChromium(command, audit) {
+  const directory = await mkdtemp(join(tmpdir(), 'libration-wcag-'))
+  let shutdown
+  let auditError
+  try {
+    const child = spawn(command, [
+      '--headless', ...chromiumPlatformArguments(), '--disable-gpu',
+      '--remote-debugging-pipe', '--no-first-run', '--disable-background-networking',
+      '--disable-component-update', '--disable-sync', '--disable-background-timer-throttling',
+      '--host-resolver-rules=MAP * ~NOTFOUND',
+      `--user-data-dir=${join(directory, 'profile')}`, 'about:blank',
+    ], {
+      env: { PATH: process.env.PATH, HOME: directory, TMPDIR: directory, MAC_CHROMIUM_TMPDIR: directory },
+      stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'],
+    })
+    const closed = new Promise(resolve => child.once('close', () => resolve(true)))
+    const send = chromiumPipe(child)
+    shutdown = () => closeChromium(child, closed, send)
+    const { targetId } = await send('Target.createTarget', { url: 'about:blank' })
+    const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true })
+    const session = (method, params) => send(method, params, sessionId)
+    await session('Network.enable')
+    await session('Network.setBlockedURLs', { urls: ['http://*', 'https://*', 'ws://*', 'wss://*'] })
+    return await audit(directory, session)
+  } catch (error) {
+    auditError = error
+    throw error
+  } finally {
+    try {
+      await shutdown?.()
+      await removeProfile(directory)
+    } catch (cleanupError) {
+      if (!auditError) throw cleanupError
+      throw new AggregateError([auditError, cleanupError],
+        `${auditError.message} ${cleanupError.message}`, { cause: auditError })
+    }
+  }
+}
+
+async function loadAuditPage(session, file, html, width, dark) {
+  await writeFile(file, html)
+  await session('Emulation.setDeviceMetricsOverride', {
+    width, height: 900, deviceScaleFactor: 1, mobile: false,
+  })
+  await session('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }],
+  })
+  const url = pathToFileURL(file).href
+  const { errorText, frameId } = await session('Page.navigate', { url })
+  if (errorText) throw new Error(errorText)
+  await pollPage(session, `location.href === ${JSON.stringify(url)} && document.readyState === "complete"`)
+  return frameId
+}
+
+async function pollPage(session, expression) {
+  const deadline = Date.now() + 25000
+  while (Date.now() < deadline) {
+    const { result } = await session('Runtime.evaluate', { expression, returnByValue: true })
+    if (result.value) return result.value
+    await delay(50)
+  }
+  throw new BrowserDiagnostic('Chromium did not return a completed accessibility audit.')
+}
+
+export async function runChromium(command, html, width, dark = false) {
+  return withChromium(command, async (directory, session) => {
+    await loadAuditPage(session, join(directory, 'spa.html'), html, width, dark)
+    const output = await pollPage(session, 'document.querySelector("#browser-audit")?.textContent')
+    return JSON.parse(decodeURIComponent(output))
+  })
+}
+
+function serverFindings(rows, reportRules) {
+  const rule = value => {
+    if (!reportRules) return value
+    const id = value.split(':', 1)[0]
+    return reportRules.has(id) ? id : 'unclassified rule'
+  }
+  return rows.flatMap(row => {
+    const finding = (kind, detail) => reportRules
+      ? { surface: row.surface, width: row.width, kind, detail }
+      : `${row.surface} at ${row.width} ${kind}: ${detail}`
+    return [
+      ...row.violations.map(issue => finding('violation', rule(issue))),
+      ...row.incomplete.map(issue => finding('incomplete', rule(issue))),
+      ...row.focus.failures.map(target => finding('obscured focus', reportRules ? 'focus target' : target)),
+      ...(row.horizontalOverflow ? [finding('horizontal overflow',
+        reportRules ? 'viewport' : `${row.horizontalOverflow}px`)] : []),
+    ]
+  })
+}
+
+// The isolated renderer returns typed failures from auditDocument. An unrelated
+// page or DevTools exception never supplies text to the member reporter.
+function rendererFailure(result, reportRules) {
+  switch (result.auditFailure) {
+    case 'page-not-rendered': return new BrowserDiagnostic('The server page did not render at the requested width.')
+    case 'missing-focus-targets': return new BrowserDiagnostic('No rendered focus targets were found.')
+    case 'missing-target-size': return new BrowserDiagnostic('Axe did not run target-size.')
+    case 'missing-rules': {
+      const allowed = reportRules ?? new Set(axe.getRules().map(rule => rule.ruleId))
+      const missing = Array.isArray(result.rules) ? [...allowed].filter(id => result.rules.includes(id)) : []
+      return new BrowserDiagnostic(missing.length ? `Missing axe rules: ${missing.join(', ')}.` : 'Expected axe rules were missing.')
+    }
+    default: return new Error('Unclassified renderer failure.')
+  }
+}
+
+async function auditServer(pages, reportRules) {
+  const browser = findChromium()
+  if (browser.error) {
+    if (browser.required) {
+      if (reportRules) throw new BrowserDiagnostic('Chromium unavailable in required mode.')
+      throw new Error(browser.error)
+    }
+    return { unavailable: reportRules ? 'Chromium unavailable.' : browser.error }
+  }
+  const { code } = await bundleFixture('./a11y.server.fixture.ts')
+  const rows = []
+  const names = Object.keys(pages)
+  await withChromium(browser.command, async (directory, session) => {
+    // Install the bundled tester once for this session's isolated world. Each
+    // navigation still creates a fresh document and runs its own complete audit.
+    const worldName = 'libration-fixture-audit'
+    await session('Page.enable')
+    await session('Page.addScriptToEvaluateOnNewDocument', { source: code, worldName })
+    for (const [name, html] of Object.entries(pages)) {
+      for (const width of [1280, 320]) {
+        try {
+          const file = join(directory, `page-${rows.length}.html`)
+          const frameId = await loadAuditPage(session, file, html, width, false)
+          const resource = await session('Page.getResourceContent', { frameId, url: pathToFileURL(file).href })
+          const bytes = Buffer.from(resource.content, resource.base64Encoded ? 'base64' : 'utf8')
+          const sha256 = createHash('sha256').update(bytes).digest('hex')
+          const { executionContextId } = await session('Page.createIsolatedWorld', { frameId, worldName })
+          const { result, exceptionDetails } = await session('Runtime.evaluate', {
+            expression: `window.auditServerPage(${JSON.stringify(name)}, ${width})`,
+            contextId: executionContextId, returnByValue: true, awaitPromise: true,
+          })
+          if (exceptionDetails) {
+            throw new Error(exceptionDetails.exception?.description?.split('\n')[0] ?? 'Unknown renderer error.')
+          }
+          if (!result.value) throw new BrowserDiagnostic('Chromium returned no audit result.')
+          if (result.value.auditFailure) throw rendererFailure(result.value, reportRules)
+          if (result.value.surface !== name || result.value.width !== width) {
+            throw new BrowserDiagnostic('The server page census returned an unexpected page or width.')
+          }
+          rows.push({ ...result.value, sha256 })
+        } catch (error) {
+          throw new PageAuditError(name, names.indexOf(name), width, error)
+        }
+      }
+    }
+  }).catch(error => {
+    const findings = serverFindings(rows, reportRules)
+    if (reportRules) {
+      error.findings = findings
+      throw error
+    }
+    if (!findings.length) throw error
+    throw new Error([error.message, ...findings].join(' | '), { cause: error })
+  })
+  const expected = names.flatMap((name) => [1280, 320].map((width) => `${name} at ${width}`))
+  const actual = rows.map((row) => `${row.surface} at ${row.width}`)
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error('The server page census is incomplete.')
+  const failures = serverFindings(rows, reportRules)
+  const version = reportRules
+    ? browser.version.match(/(?:Google Chrome(?: for Testing)?|Chrome(?: for Testing)?|Chromium)\s+\d+(?:\.\d+){0,3}/)?.[0] ?? 'Chromium'
+    : browser.version
+  const diagnostics = [version, ...rows.map((row, i) =>
+    `${actual[i]}: target-size ${row.targetSize}, ${row.focus.targets} focus targets, SHA-256 ${row.sha256}`)].join('\n')
+  const observations = rows.map(({ surface, width, sha256 }) => ({ surface, width, sha256 }))
+  return { pages: names, observations, failures, diagnostics }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  if (process.argv[2] === '--server') {
+    let input = ''
+    for await (const chunk of process.stdin) input += chunk
+    const reportRules = process.argv[3] === '--member-report'
+      ? new Set(axe.getRules(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
+        .map(rule => rule.ruleId)) : undefined
+    try {
+      process.stdout.write(JSON.stringify(await auditServer(JSON.parse(input), reportRules)))
+    } catch (error) {
+      if (reportRules) {
+        process.stdout.write(JSON.stringify({ browserErrors: browserDiagnostics(error), failures: error.findings ?? [] }))
+      } else {
+        process.stderr.write(`${error.message}\n`)
+      }
+      process.exitCode = 1
+    }
+  } else {
+    process.stdout.write(await compileBrowserDocument())
+  }
+}
