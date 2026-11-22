@@ -46,6 +46,8 @@ packages.spine.tests.test_health_seam -v`. It is auto-discovered by
 with no edit to `evals/`.
 """
 import inspect
+from importlib import metadata
+import json
 import os
 import pathlib
 import re
@@ -787,11 +789,21 @@ class HealthSeam(unittest.TestCase):
 class DockerfileDeclaration(unittest.TestCase):
     """Hold the runtime install and its lock to the dependency declaration."""
 
+    def runtime_command(self, image):
+        commands = re.findall(r"^CMD[ \t]+(.+)$", image, re.M | re.I)
+        self.assertTrue(commands, "the runtime image must declare an exec-form CMD")
+        argv = json.loads(commands[-1])
+        self.assertIsInstance(argv, list)
+        self.assertGreaterEqual(len(argv), 2)
+        return argv
+
     def test_the_Dockerfiles_pins_MATCH_the_declared_dependencies(self):
         project_path = REPO / "packages/spine/pyproject.toml"
         project = tomllib.loads(project_path.read_text(encoding="utf-8"))["project"]
         declared = set(project["dependencies"])
-        self.assertTrue(declared)
+        self.assertEqual({pin.partition("==")[0] for pin in declared},
+                         {"psycopg[binary]", "fastapi", "uvicorn", "procrastinate"},
+                         "the direct dependencies must provide the DB driver, API, server and worker")
         contents = (REPO / "packages/spine/requirements-runtime.txt").read_text(encoding="utf-8")
         pins = set(re.findall(r"^(\S+==\S+)\s", contents, re.M))
         self.assertLessEqual(declared, pins)
@@ -800,6 +812,14 @@ class DockerfileDeclaration(unittest.TestCase):
         commands = re.findall(r"^RUN\b[^\n]*", image.replace("\\\n", " "), re.M)
         installs = [line for line in commands if re.search(r"\bpip[0-9.]*\b[\s,\x22']+install\b", line)]
         self.assertEqual(installs, ["RUN pip install --no-cache-dir --require-hashes -r /tmp/spine-requirements.txt"])
+
+        # The installed distribution must provide the executable used by the effective CMD.
+        command = self.runtime_command(image)
+        server = metadata.distribution("uvicorn")
+        self.assertIn(f"uvicorn=={server.version}", declared)
+        entry_points = server.entry_points.select(group="console_scripts", name=command[0])
+        self.assertEqual(len(entry_points), 1, f"uvicorn does not install the runtime command {command[0]!r}")
+        self.assertTrue(callable(entry_points[command[0]].load()))
 
     def test_the_test_only_dep_is_NOT_INSTALLED_in_the_image(self):
         """The lock used by the single runtime pip install omits the test extra."""
@@ -854,12 +874,11 @@ class DockerfileDeclaration(unittest.TestCase):
         assertions imply three identical-strength checks.
         """
         image = (REPO / "Dockerfile").read_text(encoding="utf-8")
-        cmd = re.search(r"(?m)^CMD .*$", image)
-        self.assertIsNotNone(cmd, "the image declares no CMD")
-        self.assertIn(
-            '"uvicorn", "packages.spine.api.app:app"', cmd.group(0),
-            "the DEFAULT command is not the API — the three services no "
-            "longer differ by argv alone")
+        command = self.runtime_command(image)
+        self.assertEqual(command[:2], ["uvicorn", "packages.spine.api.app:app"],
+                         "the image's default command must start the spine API")
+        from uvicorn.importer import import_from_string
+        self.assertTrue(callable(import_from_string(command[1])))
         # Documented overrides, and only documented: `docker run … <cmd>`.
         # The door's B1: the CMD-line read above is the teeth; the header's
         # documented commands stay asserted too, ALL THREE — the re-grade
