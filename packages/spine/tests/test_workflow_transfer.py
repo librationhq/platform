@@ -171,7 +171,6 @@ class FictionalWorkflowPublication(unittest.TestCase):
     branch = "refs/heads/codex/fictional-review"
     workflow = ".github/workflows/fictional-sweep.yml"
     workflow_content = "name: Fictional transfer fixture\n"
-    receipt_ref = "refs/fictional/receipts/17"
 
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -196,7 +195,7 @@ class FictionalWorkflowPublication(unittest.TestCase):
         base_entry = f"100644 blob {readme}\tREADME.md\n"
         self.base_tree = self.git(self.publisher, "mktree", stdin=base_entry)
         self.head = self.git(self.publisher, "commit-tree", self.base_tree, "-m", "Fictional prepared branch")
-        self.import_commit(self.head)
+        self.import_objects(self.head)
         for ref in ("refs/heads/main", self.branch, "refs/heads/codex/fictional-neighbor"):
             self.git(self.destination, "update-ref", ref, self.head)
 
@@ -219,9 +218,13 @@ class FictionalWorkflowPublication(unittest.TestCase):
             env=self.env, input=stdin, check=True, capture_output=True, text=True,
         ).stdout.strip()
 
-    def import_commit(self, oid):
+    @property
+    def receipt_ref(self):
+        return f"refs/fictional/receipts/{self.pr.number}"
+
+    def import_objects(self, *oids):
         self.git(self.destination, "fetch", "--quiet", "--no-tags", "--no-write-fetch-head",
-                 "--no-auto-maintenance", str(self.publisher), oid)
+                 "--no-auto-maintenance", str(self.publisher), *oids)
 
     def refs(self, repo, *prefixes):
         return self.git(repo, "for-each-ref", "--format=%(refname) %(objectname)", *prefixes)
@@ -241,21 +244,23 @@ class FictionalWorkflowPublication(unittest.TestCase):
                 self.publisher, pull_request=self.pr, request=self.request, grant=self.grant,
                 registrations=(registration,), publisher=self.registration.publisher, candidate_commit=commit,
             )
-        self.import_commit(commit)
-        if after_verification is not None:
-            after_verification()
-        try:
-            self.git(self.destination, "update-ref", "--no-deref", target.destination, commit, target.expected_head)
-        except subprocess.CalledProcessError as error:
-            raise TransferRefused("Git refused the conditional update of the fictional destination") from error
-
         receipt = {"repository": target.repository, "pull_request": target.pull_request,
                    "destination": target.destination, "expected_head": target.expected_head,
                    "commit": commit, "tree": target.tree, "publisher": self.registration.publisher,
                    "paths": paths}
         receipt_id = self.git(self.publisher, "hash-object", "-w", "--stdin",
                               stdin=json.dumps(receipt, sort_keys=True) + "\n")
-        self.git(self.publisher, "update-ref", "--no-deref", self.receipt_ref, receipt_id, "0" * len(receipt_id))
+        self.import_objects(commit, receipt_id)
+        if after_verification is not None:
+            after_verification()
+        # Both refs belong to this fictional destination. Git commits the branch
+        # advance and its immutable PR receipt together or leaves both untouched.
+        transaction = (f"update {target.destination} {commit} {target.expected_head}\n"
+                       f"create {self.receipt_ref}/{commit} {receipt_id}\n")
+        try:
+            self.git(self.destination, "update-ref", "--no-deref", "--stdin", stdin=transaction)
+        except subprocess.CalledProcessError as error:
+            raise TransferRefused("Git refused the conditional update of the fictional destination") from error
         return receipt_id
 
     def test_qualified_transfer_writes_one_commit_and_one_verifiable_receipt(self):
@@ -264,14 +269,15 @@ class FictionalWorkflowPublication(unittest.TestCase):
         actual = dict(line.split() for line in self.refs(self.destination).splitlines())
         landed = actual[self.branch]
         self.assertNotEqual(landed, self.head, "publishing must advance the approved destination")
-        self.assertEqual(actual, before | {self.branch: landed})
+        receipt_ref = f"{self.receipt_ref}/{landed}"
+        self.assertEqual(actual, before | {self.branch: landed, receipt_ref: receipt_id})
         self.assertEqual(self.git(self.destination, "rev-list", "--count", f"{self.head}..{landed}"), "1")
         tree, parents = self.git(self.destination, "show", "-s", "--format=%T%n%P", landed).splitlines()
         self.assertEqual((tree, parents), (self.grant.transfer.tree, self.head))
         self.assertEqual(self.git(self.destination, "show", f"{landed}:{self.workflow}"),
                          self.workflow_content.rstrip("\n"))
-        self.assertEqual(self.git(self.publisher, "rev-parse", self.receipt_ref), receipt_id)
-        verified = json.loads(self.git(self.publisher, "cat-file", "blob", receipt_id))
+        self.assertEqual(self.git(self.destination, "rev-parse", receipt_ref), receipt_id)
+        verified = json.loads(self.git(self.destination, "cat-file", "blob", receipt_ref))
         self.assertEqual(verified, {
             "repository": self.pr.repository, "pull_request": self.pr.number, "destination": self.branch,
             "expected_head": self.head, "commit": landed, "tree": tree,
@@ -279,14 +285,63 @@ class FictionalWorkflowPublication(unittest.TestCase):
         })
         with self.assertRaisesRegex(TransferRefused, "expected head"):
             self.publish_fixture(self.registration)
-        self.assertEqual(self.git(self.publisher, "rev-parse", self.receipt_ref), receipt_id)
+        self.assertEqual(self.git(self.destination, "rev-parse", receipt_ref), receipt_id)
         self.assertEqual(self.git(self.destination, "rev-parse", self.branch), landed)
+
+    def test_second_approved_revision_on_one_pr_records_the_new_destination(self):
+        first_request, first_grant = self.request, self.grant
+        first_receipt = self.publish_fixture(self.registration)
+        first_commit = self.git(self.destination, "rev-parse", self.branch)
+        revised_blob = self.git(self.publisher, "hash-object", "-w", "--stdin",
+                                stdin="name: Revised fictional transfer fixture\n")
+        workflows = self.git(self.publisher, "mktree",
+                             stdin=f"100644 blob {revised_blob}\tfictional-sweep.yml\n")
+        github = self.git(self.publisher, "mktree", stdin=f"040000 tree {workflows}\tworkflows\n")
+        readme = self.git(self.publisher, "ls-tree", first_commit, "README.md")
+        revised_tree = self.git(self.publisher, "mktree", stdin=f"040000 tree {github}\t.github\n{readme}\n")
+        target = replace(self.request.transfer, expected_head=first_commit, tree=revised_tree)
+        self.request = replace(self.request, transfer=target)
+        self.grant = replace(self.grant, transfer=target)
+
+        second_receipt = self.publish_fixture(self.registration)
+        second_commit = self.git(self.destination, "rev-parse", self.branch)
+        history = dict(line.split() for line in self.refs(self.destination, self.receipt_ref).splitlines())
+        self.assertEqual(history, {
+            f"{self.receipt_ref}/{first_commit}": first_receipt,
+            f"{self.receipt_ref}/{second_commit}": second_receipt,
+        })
+        for commit, approval in ((first_commit, first_request.transfer), (second_commit, target)):
+            with self.subTest(commit=commit):
+                ref = f"{self.receipt_ref}/{commit}"
+                stored = json.loads(self.git(self.destination, "cat-file", "blob", ref))
+                self.assertEqual((stored["commit"], stored["expected_head"], stored["tree"]),
+                                 (commit, approval.expected_head, approval.tree))
+                self.assertEqual(self.git(self.destination, "rev-parse", f"{commit}^{{tree}}"), approval.tree)
+
+        accepted = self.refs(self.destination)
+        for request, grant in ((self.request, self.grant), (first_request, first_grant)):
+            self.request, self.grant = request, grant
+            with self.subTest(expected_head=request.transfer.expected_head):
+                with self.assertRaisesRegex(TransferRefused, "expected head"):
+                    self.publish_fixture(self.registration)
+                self.assertEqual(self.refs(self.destination), accepted)
+
+    def test_preexisting_receipt_prevents_the_branch_update(self):
+        commit = self.candidate()
+        ref = f"{self.receipt_ref}/{commit}"
+        existing = self.git(self.destination, "hash-object", "-w", "--stdin",
+                            stdin="Previously recorded fictional receipt")
+        self.git(self.destination, "update-ref", ref, existing)
+        before = self.refs(self.destination)
+        with self.assertRaisesRegex(TransferRefused, "conditional update"):
+            self.publish_fixture(self.registration)
+        self.assertEqual(self.refs(self.destination), before)
 
     def test_head_moving_after_verification_refuses_the_update_and_leaves_no_receipt(self):
         before = dict(line.split() for line in self.refs(self.destination).splitlines())
         later = self.git(self.publisher, "commit-tree", self.base_tree, "-p", self.head,
                          "-m", "Fictional concurrent branch advance")
-        self.import_commit(later)
+        self.import_objects(later)
 
         def advance():
             self.git(self.destination, "update-ref", self.branch, later, self.head)
@@ -297,7 +352,7 @@ class FictionalWorkflowPublication(unittest.TestCase):
         self.assertIn(f"is at {later} but expected {self.head}", refused.exception.__cause__.stderr)
         actual = dict(line.split() for line in self.refs(self.destination).splitlines())
         self.assertEqual(actual, before | {self.branch: later})
-        self.assertEqual(self.refs(self.publisher, self.receipt_ref), "")
+        self.assertEqual(self.refs(self.destination, self.receipt_ref), "")
 
     def test_revoked_or_wrong_scope_leaves_the_destination_and_receipt_untouched(self):
         refs = self.refs(self.destination)
@@ -307,7 +362,7 @@ class FictionalWorkflowPublication(unittest.TestCase):
                 with self.assertRaisesRegex(TransferRefused, "active registration"):
                     self.publish_fixture(registration)
                 self.assertEqual(self.refs(self.destination), refs)
-                self.assertEqual(self.refs(self.publisher, self.receipt_ref), "")
+                self.assertEqual(self.refs(self.destination, self.receipt_ref), "")
                 with self.assertRaises(subprocess.CalledProcessError):
                     self.git(self.destination, "cat-file", "-t", self.candidate())
 
