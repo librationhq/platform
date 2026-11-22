@@ -25,7 +25,7 @@ from packages.spine.understand.contracts import Abstained
 from packages.spine.understand.pipeline import BREAKER, ProviderHealth, run_pipeline
 from packages.spine.understand.prompts import graph_release_in_force, prompts_for
 from packages.spine.understand.provider import _anthropic_refused
-from tools.ac5_qualification import Fixture, Observation, Run, fixtures
+from tools.ac5_qualification import Fixture, Observation, ProviderActivity, Run, fixtures
 
 QUEUE = "/api/console/queue"
 INTAKE = "/api/reports"
@@ -64,15 +64,36 @@ class Fault:
         self.group = group
         self.started = Event()
         self.release = Event()
-        self.calls = 0
+        self.calls = self.progress = self.returned = self.raised = 0
         self._lock = Lock()
         self.native_refusal = False
         self.http_status = None
+
+    def activity(self):
+        with self._lock:
+            return ProviderActivity(self.calls, self.progress, self.returned, self.raised)
 
     def __call__(self, step, prompt, on_progress):
         with self._lock:
             self.calls += 1
         self.started.set()
+
+        def progress():
+            with self._lock:
+                self.progress += 1
+            on_progress()
+
+        try:
+            result = self._respond(step, prompt, progress)
+        except BaseException:
+            with self._lock:
+                self.raised += 1
+            raise
+        with self._lock:
+            self.returned += 1
+        return result
+
+    def _respond(self, step, prompt, on_progress):
         if self.group in {"first_failure", "failed_probe"}:
             # No callback or result until the production pipeline budget
             # resolves the silent request. Release its threads after the pass.
@@ -112,12 +133,12 @@ class ObservedHealth(ProviderHealth):
         return decision
 
 
-def _condition(health, fault, causes):
+def _condition(health, fault, causes, activity):
     if not health.decisions:
         return "unknown", "unobserved", "no_breaker_decision"
     allowed, probe = health.decisions[0]
     if not allowed:
-        why = "no_provider_call" if not fault.calls and "breaker_open" in causes else "blocked_mismatch"
+        why = "no_provider_call" if not activity.calls and "breaker_open" in causes else "blocked_mismatch"
         return "open", "blocked", why
     timed_out = bool({"first_progress", "hard_timeout"}.intersection(causes))
     if probe:
@@ -125,10 +146,10 @@ def _condition(health, fault, causes):
                      and health.initial_opened_at is not None
                      and health.opened_at > health.initial_opened_at
                      and not health.probing)
-        if fault.calls == 1 and timed_out and retripped:
+        if activity.calls == 1 and activity.silent and timed_out and retripped:
             return "half_open", "admitted", "recovery_probe_failed"
         return "half_open", "admitted", "probe_mismatch"
-    if fault.calls and timed_out:
+    if activity.silent and timed_out:
         return "closed", "admitted", "healthy_to_blackhole"
     if fault.native_refusal and "refusal" in causes:
         return "closed", "admitted", "native_refusal"
@@ -154,7 +175,10 @@ def _operator_landing(client, receipt, deadline, poll_seconds):
 
 def _exercise(drive, receipt, fault, health):
     try:
-        return drive(receipt, fault, health)
+        facts = drive(receipt, fault, health)
+        # Cleanup wakes blocked fake calls and makes them raise. Read the
+        # provider boundary before releasing them, after the pass resolves.
+        return facts, fault.activity()
     finally:
         fault.release.set()
 
@@ -194,17 +218,20 @@ def collect_run(
                 receipt = Receipt(data["card_id"], data["report_id"])
                 pipeline = worker.submit(_exercise, drive, receipt, fault, health)
                 visible, row = _operator_landing(client, receipt, deadline, poll_seconds)
+                activity = causes = None
                 try:
-                    facts = pipeline.result()
+                    facts, activity = pipeline.result()
                 except Exception as error:
                     breaker, disposition = "unknown", "unobserved"
                     outcome = f"pipeline_error:{type(error).__name__}"
                 else:
-                    breaker, disposition, outcome = _condition(health, fault, facts["causes"])
+                    causes = tuple(sorted(facts["causes"]))
+                    breaker, disposition, outcome = _condition(health, fault, causes, activity)
                 observations.append(Observation(
                     fixture.key, receipt.report_id, row.get("report_id"),
                     arrival, visible, fixture.text, row.get("content_text"),
                     breaker, disposition, outcome, fault.http_status,
+                    provider_activity=activity, pipeline_causes=causes,
                 ))
             # The caller selects pacing for its fictional intake budget.
             if pace_seconds:
