@@ -24,9 +24,10 @@ below).
 THE CLOCK RUNS OUT ON THE DATABASE'S CLOCK, BY CONSTRUCTION, never by
 sleeping for minutes:
   * the first witness (red first) shortens the clock through its own
-    policy row (a new version, as his number will be), and waits on the
-    database until the appeal is older than it — a bounded poll of a named
-    condition, under two seconds;
+    policy row (a new version, as his number will be) to the shortest the
+    schema admits, one whole minute, and moves her start two minutes
+    earlier (round one of the attack: a clock under a minute is refused,
+    so it no longer waits on the database's clock);
   * the rest place her clock's START EARLIER through the test's owner
     connection, which the guard allows (a start may only move earlier) and
     which is what a queued contest's start already is: the sweep measures
@@ -270,18 +271,18 @@ class RedFirst(_Clock):
                 "'300 minutes' WHERE tenant_id = %s AND card_id = %s", T1,
                 card)
         # HER CLOCK, run out on the database's clock: a new version of its
-        # own policy row (on main the key does not exist and this touches
-        # nothing), then a bounded wait until the database says her appeal
-        # is older than it.
-        self._q("UPDATE spine.send_policy SET value = '{\"minutes\": 0.01}' "
+        # own policy row, the shortest the schema admits (one whole minute;
+        # on main the key does not exist and this touches nothing), and her
+        # clock's start moved two minutes earlier, the one direction the
+        # guard allows (on main there is no clock to move, and this moves
+        # nothing). (Round one of the attack, D3: a clock under one minute
+        # is refused, so this no longer waits on a 0.01-minute clock.)
+        self._q("UPDATE spine.send_policy SET value = '{\"minutes\": 1}' "
                 "WHERE policy_key = 'appeal_answer_escalation'")
-        deadline = time.monotonic() + 30
-        while not self._q("SELECT now() - created_at >= interval '0.6 s' "
-                          "FROM spine.appeals WHERE tenant_id = %s "
-                          "AND appeal_id = %s", T1, appeal_id)[0][0]:
-            self.assertLess(time.monotonic(), deadline,
-                            "the database clock never passed her clock")
-            time.sleep(0.05)
+        if self._q("SELECT to_regclass('spine.appeal_clocks')")[0][0]:
+            self._q("UPDATE spine.appeal_clocks SET started_at = started_at "
+                    "- interval '2 minutes' WHERE tenant_id = %s "
+                    "AND appeal_id = %s", T1, appeal_id)
         wire = FakeWire()
         b1 = self._beat(wire, sign)
         self.assertEqual(b1["errors"], {}, b1)
@@ -316,8 +317,10 @@ class RedFirst(_Clock):
         self.assertEqual(sealed_on, card)
         self.assertEqual(
             {k: v for k, v in seal.items() if k != "_actor"},
-            {"kind": KIND, "appeal_id": appeal_id, "clock_minutes": 0.01,
+            {"kind": KIND, "appeal_id": appeal_id, "clock_minutes": 1,
              "clock_version": 2, "routed_to": ONCALL})
+        self.assertIs(type(seal["clock_minutes"]), int,
+                      "the seal's clock passed through a float")
         self.assertEqual(seal["_actor"],
                          {"type": "system_job", "ref": "escalation.sweep"})
 
@@ -860,6 +863,12 @@ class AppealClock(_Walks):
             out = self._beat()
         self.assertIn("could not be escalated", out["errors"]["appeal_clock"])
         self.assertEqual(out["appeal_clock"]["failed"], {"RuntimeError": 1})
+        # D4 (round one of the attack): the beat NAMES the appeal it could
+        # not escalate (an appeal id is a reference, never her data), so a
+        # seat can find her; a count alone names nobody.
+        self.assertEqual(out["appeal_clock"]["failed_appeals"], [bad])
+        self.assertIn(bad, out["errors"]["appeal_clock"])
+        self.assertNotIn(good, out["errors"]["appeal_clock"])
         self.assertGreaterEqual(out["appeal_clock"]["escalated"], 1)
         self.assertNotIn("stale", out["errors"])
         self.assertIn("page", out)
@@ -1435,6 +1444,366 @@ class AppealClock(_Walks):
             self.assertEqual(len(self._seals(appeal_id_)), 1)
             [row] = self._mine(appeal_id_)
             self.assertGreaterEqual(row["age_minutes"], 0)
+
+
+#: The floor no clock instant goes below (0142; the 0048 to 0054 form):
+#: no contest predates the product, and every reader holds it.
+FLOOR = "2000-01-01 00:00:00+00"
+IN_RANGE = "appeal_clock_instants_in_range"
+IN_BOUNDS = "appeal_clock_minutes_in_bounds"
+TYPED = "send_policy_value_is_typed"
+FUTURE_START = "does not start after the database's clock"
+FUTURE_ESCALATION = "after the database's clock"
+BEFORE_START = "before her clock started"
+
+
+class _Edges(_Walks):
+    """Round one of the attack on #634 (BLOCKING x3, OPEN x1): the schema
+    admitted values its own readers could not hold. THE CLASS, witnessed
+    edge by edge (`ADMITTED-VALUES.md` of the cure lists each column and
+    field, its admitted range and its readers): every write here is made
+    by a real login of the application's role, and either the schema
+    refuses it, by its constraint or the guard's sentence, or the beat,
+    the seat's read and the page lane hold it and every appeal is
+    escalated, listed and paged."""
+
+    _app_login = AppealClock._app_login
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        _open_campus(cls)
+
+    def _refused(self, conn, sql, *params, constraint=None, says=None,
+                 error=psycopg.errors.CheckViolation):
+        """The write, in a transaction always rolled back (so an admitted
+        one never moves the next edge's row): refused by `error`, named by
+        its constraint or the guard's sentence."""
+        class _Admitted(Exception):
+            pass
+        try:
+            with conn.transaction():
+                conn.execute(sql, params)
+                raise _Admitted
+        except _Admitted:
+            self.fail(f"admitted: {sql[:120]!r} {str(params)[:80]}")
+        except error as no:
+            if constraint is not None:
+                self.assertEqual(no.diag.constraint_name, constraint, str(no))
+            if says is not None:
+                self.assertIn(says, str(no))
+
+    def _bare(self, who, created="now()", conn=None):
+        """An appeal with no clock row (the shape before 0142, or one a
+        writer put in without the door), opened at `created`."""
+        conn = conn or self.conn
+        [(card,)] = conn.execute(
+            "INSERT INTO spine.cards (tenant_id) VALUES (%s) "
+            "RETURNING card_id::text", (T1,)).fetchall()
+        [(appeal_id,)] = conn.execute(
+            "INSERT INTO spine.appeals (tenant_id, card_id, opened_by, "
+            "concerns, state, created_at) VALUES (%s, %s, %s, %s, 'opened', "
+            + created + ") RETURNING appeal_id::text",
+            (T1, card, f"{who}@example.edu",
+             json.dumps({"uncovered_claim": {"description": "Fictional.",
+                                             "where": None, "when": None}}))
+        ).fetchall()
+        return appeal_id
+
+    def _held_everywhere(self, *appeal_ids):
+        """After a beat after hours: none silent, each listed once and
+        paged once."""
+        self.assertEqual(self._silent(), [])
+        listed = self._listed()
+        for appeal_id in appeal_ids:
+            with self.subTest(appeal_id=appeal_id):
+                self.assertEqual(len(self._mine(appeal_id, listed)), 1)
+                self.assertEqual(len(self._pages(appeal_id)), 1)
+        return listed
+
+
+class TheSchemaAdmitsOnlyWhatEveryReaderHolds(_Edges):
+    # ── started_at, escalated_at: D1 (the floor) and D2 (no future start)
+    def test_an_INSTANT_before_2000_or_after_2100_or_a_START_in_the_FUTURE_is_REFUSED_and_every_admitted_one_is_ESCALATED_LISTED_and_PAGED(self):  # noqa: E501
+        app = self._app_login()
+        moved = self._contest(self._report("edge-moved"),
+                              "Fictionally, an edge.")["appeal_id"]
+        move = ("UPDATE spine.appeal_clocks SET started_at = %s::timestamptz "
+                "WHERE tenant_id = %s AND appeal_id = %s")
+        for at in ("0044-03-15 00:00:00+00 BC", "0001-01-01 00:00:00+00",
+                   "-infinity", "1999-12-31 23:59:59.999999+00"):
+            with self.subTest(start_moved_to=at):
+                self._refused(app, move, at, T1, moved, constraint=IN_RANGE)
+        for at, constraint, says in (
+                ("now() + interval '2 seconds'", None, FUTURE_START),
+                ("now() + interval '100 years'", None, FUTURE_START),
+                ("'infinity'", None, FUTURE_START),
+                ("'9999-12-31 00:00:00+00'", None, FUTURE_START),
+                ("'10000-01-01 00:00:00+00'", None, FUTURE_START),
+                ("'294276-01-01 00:00:00+00'", None, FUTURE_START),
+                ("'0044-03-15 00:00:00+00 BC'", IN_RANGE, None),
+                ("'1999-12-31 23:59:59+00'", IN_RANGE, None),
+                ("'-infinity'", IN_RANGE, None)):
+            with self.subTest(inserted_start=at):
+                self._refused(
+                    app, "INSERT INTO spine.appeal_clocks (tenant_id, "
+                         "appeal_id, started_at) VALUES (%s, %s, ("
+                         + at + ")::timestamptz)",
+                    T1, self._bare("edge-inserted"), constraint=constraint,
+                    says=says)
+        # ADMITTED: a start at the floor itself, which only makes her due
+        # sooner; an escalation equal to its start; a start inserted now
+        self.assertEqual(app.execute(move, (FLOOR, T1, moved)).rowcount, 1)
+        equal = self._contest(self._report("edge-equal"),
+                              "Fictionally, equal.")["appeal_id"]
+        self.assertEqual(app.execute(move, (FLOOR, T1, equal)).rowcount, 1)
+        first = ("UPDATE spine.appeal_clocks SET escalated_at = {}, "
+                 "clock_minutes = 240, clock_version = 1 "
+                 "WHERE tenant_id = %s AND appeal_id = %s")
+        for at, says in (
+                ("'0044-03-15 00:00:00+00 BC'", BEFORE_START),
+                ("'1999-12-31 23:59:59+00'", BEFORE_START),
+                ("'-infinity'", BEFORE_START),
+                ("'infinity'", FUTURE_ESCALATION),
+                ("'10000-01-01 00:00:00+00'", FUTURE_ESCALATION)):
+            with self.subTest(escalated_at=at):
+                self._refused(app, first.format("(" + at + ")::timestamptz"),
+                              T1, equal, says=says)
+        self.assertEqual(app.execute(first.format("started_at"),
+                                     (T1, equal)).rowcount, 1)
+        now = self._bare("edge-now")
+        app.execute("INSERT INTO spine.appeal_clocks (tenant_id, appeal_id, "
+                    "started_at) VALUES (%s, %s, now())", (T1, now))
+        self._age(now, minutes=300)
+        out = self._beat()
+        self.assertEqual(out["errors"], {}, out)
+        listed = self._held_everywhere(moved, equal, now)
+        [row] = self._mine(equal, listed)
+        self.assertTrue(row["opened_at"].startswith("2000-01-01T00:00:00"),
+                        row)
+        self.assertGreater(row["age_minutes"], 0)
+        [(started, escalated, _, _)] = self._clock(moved)
+        self.assertEqual(started, datetime(2000, 1, 1, tzinfo=timezone.utc))
+        self.assertGreaterEqual(escalated, started)
+
+    # ── the policy value: D3 (whole minutes, 1 to 1440, no float) ────────
+    def test_a_CLOCK_other_than_WHOLE_minutes_from_1_to_1440_is_REFUSED_and_every_admitted_one_RUNS_and_is_SEALED_as_itself(self):  # noqa: E501
+        from decimal import Decimal
+        app = self._app_login()
+        [row] = self._q("SELECT policy_key, value::text, version, "
+                        "ratified_by, ratified_at FROM spine.send_policy "
+                        "WHERE policy_key = 'appeal_answer_escalation'")
+
+        def back():
+            with self.conn.transaction():
+                self._q("DELETE FROM spine.send_policy WHERE policy_key = "
+                        "'appeal_answer_escalation'")
+                self._q("INSERT INTO spine.send_policy (policy_key, value, "
+                        "version, ratified_by, ratified_at) VALUES "
+                        "(%s, %s::jsonb, %s, %s, %s)", *row)
+        self.addCleanup(back)
+        write = ("UPDATE spine.send_policy SET value = %s::jsonb "
+                 "WHERE policy_key = 'appeal_answer_escalation'")
+        for value in ('{"minutes": 1e-400}', '{"minutes": 1e+400}',
+                      '{"minutes": 1.' + '0' * 300 + '1}',
+                      '{"minutes": ' + '9' * 400 + '}',
+                      '{"minutes": -0}', '{"minutes": 0}',
+                      '{"minutes": 0.5}', '{"minutes": 0.999}',
+                      '{"minutes": 240.0}', '{"minutes": 1440.5}',
+                      '{"minutes": 1441}', '{"minutes": "240"}',
+                      '{"minutes": null}', '{"minutes": true}',
+                      '{"minutes": [240]}', '{"minutes": 240, "extra": 1}'):
+            with self.subTest(value=value[:40]):
+                self._refused(app, write, value, constraint=TYPED)
+        for value in ('{"minutes": NaN}', '{"minutes": Infinity}',
+                      '{"minutes": -Infinity}'):
+            with self.subTest(value=value):
+                self._refused(app, write, value,
+                              error=psycopg.errors.InvalidTextRepresentation)
+        # ADMITTED: the edges, each at a version at its type's edge (the
+        # row's version is main's column and has no bound: the owner writes
+        # it whole, as a new row would carry it)
+        for value, minutes, version in (
+                ('{"minutes": 1440}', 1440, 2147483647),
+                ('{"minutes": 2.4e2}', 240, -2147483648),
+                ('{"minutes": 1}', 1, 0)):
+            with self.subTest(value=value):
+                with self.conn.transaction():
+                    self._q("DELETE FROM spine.send_policy WHERE policy_key "
+                            "= 'appeal_answer_escalation'")
+                    self._q("INSERT INTO spine.send_policy (policy_key, "
+                            "value, version, ratified_by, ratified_at) "
+                            "VALUES ('appeal_answer_escalation', %s::jsonb, "
+                            "%s, 'fictional test row', '2026-11-22')",
+                            value, version)
+                due = self._contest(self._report(f"edge-due-{minutes}"),
+                                    "Fictionally, due.")["appeal_id"]
+                left = self._contest(self._report(f"edge-left-{minutes}"),
+                                     "Fictionally, not yet.")["appeal_id"]
+                self._age(due, minutes=minutes + 5)
+                self._age(left, minutes=minutes - 1)
+                out = self._beat()
+                self.assertEqual(out["errors"], {}, out)
+                self._held_everywhere(due)
+                [(seal, _)] = self._seals(due)
+                self.assertEqual(
+                    (seal["clock_minutes"], seal["clock_version"]),
+                    (minutes, version))
+                self.assertIs(type(seal["clock_minutes"]), int)
+                [(_, _, kept, kept_version)] = self._clock(due)
+                self.assertEqual((kept, kept_version),
+                                 (Decimal(minutes), version))
+                self.assertEqual(self._mine(left), [], "time left on it")
+                self.assertEqual(self._seals(left), [])
+
+    # ── clock_minutes and clock_version as recorded: D3 ─────────────────
+    def test_the_RECORDED_clock_admits_only_what_the_policy_admits_and_any_VERSION_and_each_is_LISTED_and_PAGED(self):  # noqa: E501
+        app = self._app_login()
+        target = self._contest(self._report("edge-recorded"),
+                               "Fictionally, recorded.")["appeal_id"]
+        first = ("UPDATE spine.appeal_clocks SET escalated_at = now(), "
+                 "clock_minutes = {}::numeric, clock_version = {} "
+                 "WHERE tenant_id = %s AND appeal_id = %s")
+        for minutes in ("'NaN'", "'Infinity'", "'-Infinity'", "1e-400",
+                        "1e+400", "1." + "0" * 300 + "1", "-0", "0", "0.5",
+                        "240.0", "1441"):
+            with self.subTest(clock_minutes=minutes[:30]):
+                self._refused(app, first.format(minutes, 1), T1, target,
+                              constraint=IN_BOUNDS)
+        self._refused(app, first.format(240, 2147483648), T1, target,
+                      error=psycopg.errors.NumericValueOutOfRange)
+        self._refused(app, first.format(240, "NULL"), T1, target,
+                      constraint="appeal_clock_escalation_is_whole")
+        admitted = []
+        for minutes, version in ((1, -2147483648), (1440, 2147483647),
+                                 (240, 0)):
+            with self.subTest(minutes=minutes, version=version):
+                appeal_id = self._contest(
+                    self._report(f"edge-recorded-{minutes}"),
+                    "Fictionally, recorded too.")["appeal_id"]
+                self.assertEqual(app.execute(
+                    first.format(minutes, version),
+                    (T1, appeal_id)).rowcount, 1)
+                admitted.append(appeal_id)
+        out = self._beat()
+        self.assertEqual(out["errors"], {}, out)
+        self._held_everywhere(*admitted)
+
+    # ── the door: D2's other half ────────────────────────────────────────
+    def test_the_DOOR_never_refuses_her_contest_for_a_TIME_ahead_of_the_database_or_before_the_floor(self):  # noqa: E501
+        from datetime import timedelta
+
+        from packages.spine import appeal
+        app = self._app_login()
+        opened = {}
+        for tag, moment in (
+                ("ahead", datetime.now(timezone.utc) + timedelta(hours=1)),
+                ("before-floor", datetime(1, 1, 1, tzinfo=timezone.utc))):
+            with self.subTest(door=tag):
+                mine = self._report(f"edge-door-{tag}")
+                opened[tag] = appeal.open_appeal(
+                    app, tenant_id=T1, by=None,
+                    words=f"Fictionally, the door said {tag}.",
+                    report_id=mine["report_id"],
+                    provenance={"source": "member_web", "chain": "direct",
+                                "time": moment.isoformat()})["appeal_id"]
+        [(started, created, db_now)] = self._q(
+            "SELECT k.started_at, a.created_at, now() FROM "
+            "spine.appeal_clocks k JOIN spine.appeals a USING (tenant_id, "
+            "appeal_id) WHERE a.appeal_id = %s", opened["ahead"])
+        self.assertEqual(started, created,
+                         "a door time ahead of the database's clock is not "
+                         "the clock's start: the database's clock is")
+        self.assertLessEqual(started, db_now)
+        [(started, _, _, _)] = self._clock(opened["before-floor"])
+        self.assertEqual(started, datetime(2000, 1, 1, tzinfo=timezone.utc))
+        out = self._beat()
+        self.assertEqual(out["errors"], {}, out)
+        self._held_everywhere(opened["before-floor"])
+        self.assertEqual(self._mine(opened["ahead"]), [])
+
+
+class ReadersStandEachAppealAlone(_Edges):
+    """D4: even with the schema's bounds, no one row makes the sweep or the
+    seat's read fail whole, and the beat names what it could not escalate
+    (`AppealClock`'s one-bad-appeal witness names the id)."""
+
+    def test_an_APPEAL_dated_before_year_one_by_the_app_role_never_SILENCES_the_campus(self):  # noqa: E501
+        # 0004's created_at has no bound and 0112 keeps it; the sweep read
+        # it through LEAST into Python before this cure
+        app = self._app_login()
+        honest = self._contest(self._report("year-one-campus"),
+                               "Fictionally, nobody answered.")["appeal_id"]
+        self._age(honest)
+        ancient = self._bare("year-one-ancient",
+                             "'0044-03-15 00:00:00+00 BC'", conn=app)
+        endless = self._bare("year-one-endless", "'-infinity'", conn=app)
+        out = self._beat()
+        self.assertNotIn("appeal_clock", out["errors"], out)
+        self._held_everywhere(honest, ancient, endless)
+        for appeal_id in (ancient, endless):
+            [(started, escalated, _, _)] = self._clock(appeal_id)
+            self.assertEqual(started,
+                             datetime(2000, 1, 1, tzinfo=timezone.utc))
+            self.assertGreaterEqual(escalated, started)
+
+    def test_ONE_row_NO_schema_admits_never_fails_the_SWEEP_or_the_SEAT_s_READ_WHOLE(self):  # noqa: E501
+        # the breach: the owner drops the clock's bounds on this class's own
+        # database and writes what no role could, the guard bypassed only
+        # for those writes; each reader then meets rows it cannot hold
+        mine = self._report("breach-card")
+        self._q("UPDATE spine.cards SET created_at = now() - interval "
+                "'300 minutes' WHERE tenant_id = %s AND card_id = %s", T1,
+                mine["card_id"])
+        honest = self._contest(mine, "Fictionally, honest.")["appeal_id"]
+        self._age(honest)
+        poisoned = {
+            tag: self._contest(self._report(f"breach-{tag}"),
+                               f"Fictionally, {tag}.")["appeal_id"]
+            for tag in ("start-bc", "escalated-bc", "escalated-10000",
+                        "escalated-infinity")}
+        for (name,) in self._q(
+                "SELECT conname FROM pg_constraint WHERE conrelid = "
+                "'spine.appeal_clocks'::regclass AND contype = 'c' "
+                "AND conname <> 'appeal_clock_escalation_is_whole'"):
+            self._q(f"ALTER TABLE spine.appeal_clocks DROP CONSTRAINT {name}")
+        self._q("ALTER TABLE spine.appeal_clocks DISABLE TRIGGER "
+                "an_appeal_clock_runs_toward_her")
+        try:
+            self._q("UPDATE spine.appeal_clocks SET started_at = "
+                    "'0044-03-15 00:00:00+00 BC' WHERE appeal_id = %s",
+                    poisoned["start-bc"])
+            for tag, at in (("escalated-bc", "0044-03-15 00:00:00+00 BC"),
+                            ("escalated-10000", "10000-01-01 00:00:00+00"),
+                            ("escalated-infinity", "infinity")):
+                self._q("UPDATE spine.appeal_clocks SET started_at = "
+                        "'-infinity', escalated_at = %s::timestamptz, "
+                        "clock_minutes = 240, clock_version = 1 "
+                        "WHERE appeal_id = %s", at, poisoned[tag])
+        finally:
+            self._q("ALTER TABLE spine.appeal_clocks ENABLE ALWAYS TRIGGER "
+                    "an_appeal_clock_runs_toward_her")
+        out = self._beat()
+        self.assertNotIn("appeal_clock", out["errors"], out)
+        self.assertNotIn("page", out["errors"], out)
+        [(silent,)] = self._q(
+            "SELECT count(*) FROM spine.appeals a LEFT JOIN "
+            "spine.appeal_clocks k USING (tenant_id, appeal_id) WHERE "
+            "a.tenant_id = %s AND a.state <> 'answered' AND "
+            "k.escalated_at IS NULL AND a.appeal_id::text = ANY(%s)", T1,
+            [honest, *poisoned.values()])
+        self.assertEqual(silent, 0)
+        listed = self._listed()
+        self.assertIn(("card_waiting_received", mine["card_id"]),
+                      {(t["kind"], t["card_id"]) for t in listed})
+        for appeal_id in (honest, *poisoned.values()):
+            with self.subTest(appeal_id=appeal_id):
+                self.assertEqual(len(self._mine(appeal_id, listed)), 1)
+                self.assertEqual(len(self._pages(appeal_id)), 1)
+        for tag in ("escalated-bc", "escalated-10000", "escalated-infinity"):
+            [row] = self._mine(poisoned[tag], listed)
+            self.assertEqual((row["opened_at"], row["age_minutes"]),
+                             (None, None), row)
 
 
 class ClosedCaseExport(_Walks):
