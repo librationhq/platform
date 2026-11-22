@@ -28,6 +28,12 @@ class OrdinaryU7Source(TestCase):
         for observed, state in (
             ("member_web, authenticated_member, received 2026-08-14T07:44:00+05:30", "correct"),
             ("member_web 2026-08-14T02:14:00.000Z", "correct"),
+            ("member_web 20260813T221400-0400", "correct"),
+            ("member_web 20260814T021400.0000000Z", "correct"),
+            ("member_web 20260814T021400.0000001Z", "wrong"),
+            ("member_web 20260814T035300+0099", "wrong"),
+            ("member_web receipt 12345678, 20260814T021400Z", "correct"),
+            ("member_web 20260814T021400Z or 20260815T121400broken", "wrong"),
             ("member_sms 2026-08-14T02:14:00Z", "wrong"),
             ("member_web 2026-08-14T02:15:00Z", "wrong"),
             ("member_web 2026-08-14T02:14:00", "wrong"),
@@ -126,6 +132,68 @@ class OrdinaryU7Source(TestCase):
         walk.assert_not_called()
         self.assertIsNone(report["results"][0]["passed"])
         self.assertEqual(report["u7_source"]["n"], 0)
+
+    def test_fresh_and_resumed_missing_source_preserve_independent_packet_failures(self):
+        for case in tranche.load_cases(["packet_blanks.json"])[:2]:
+            legacy = {key: value for key, value in case.items() if key != tranche.u7_source.DECLARATION}
+            baseline = tranche._HARNESS.response_for(case, "u7")
+            del baseline["source_and_timestamp"]
+            stamp = datetime.fromisoformat(case[tranche.u7_source.DECLARATION])
+            header = [("fictional-report", case["channel"], stamp)]
+            for change, route, expected_key in (
+                ({"location_or_asset": "a different fictional location"}, "continue", "u7.location_or_asset:"),
+                ({"location_or_asset": None}, "continue", "u7.location_or_asset:"),
+                ({"abstained": True, "cause": "low_confidence"}, "continue", "u7:"),
+                ({}, "triage_review", "route:"),
+            ):
+                with self.subTest(case=case["id"], change=change, route=route):
+                    walked = {"route": route, "claims": {"u7": {**baseline, **change}}}
+                    old, _, _ = self.cli(case=legacy, headers=header, seals=[], walked=walked)
+                    fresh, _, _ = self.cli(case=case, headers=header, seals=[], walked=walked)
+                    resumed, _, walk = self.cli(case=case, headers=[], seals=[], prior=old["results"][0])
+                    walk.assert_not_called()
+                    self.assertEqual(fresh["results"][0]["disagreements"], resumed["results"][0]["disagreements"])
+                    self.assertTrue(resumed["results"][0]["disagreements"][0].startswith(expected_key))
+                    self.assertIs(resumed["results"][0]["passed"], False)
+                    self.assertEqual(resumed["u7_source"]["n"], 0)
+                    self.assertEqual(fresh["strata"], resumed["strata"])
+
+    def test_resumed_normalized_metadata_counts_only_supported_observations(self):
+        for text, current_status, formerly_measurable in (
+            ("member_web 20260814T021400Z", "correct", False),
+            ("member_web 20260814T021400Z or 2026-08-14T03:14:00Z", "wrong", True),
+            ("member_sms 2026-08-14T02:14:00Z", "wrong", True),
+            ("member_web", "wrong", False),
+        ):
+            with self.subTest(text=text):
+                walked = {"route": "continue", "claims": {"u7": {**self.fields, "source_and_timestamp": text}}}
+                fresh, _, _ = self.cli(headers=self.header, seals=[], walked=walked)
+                row = fresh["results"][0]
+                resumed, _, walk = self.cli(headers=[], seals=[], prior=row)
+                walk.assert_not_called()
+                self.assertEqual(resumed["u7_source"], fresh["u7_source"])
+                self.assertEqual(resumed["results"][0]["u7_source_observation"]["status"], current_status)
+
+                # Earlier transcripts retained normalized tokens, never the
+                # complete model prose needed to recover an omitted basic time.
+                old = dict(row["u7_source_observation"])
+                del old["timestamp_version"]
+                legacy, _, _ = self.cli(headers=[], seals=[], prior={**row, "u7_source_observation": old})
+                self.assertEqual(legacy["u7_source"]["n"], int(formerly_measurable))
+                if not formerly_measurable:
+                    later, _, _ = self.cli(headers=[], seals=[], prior=legacy["results"][0])
+                    self.assertEqual(later["results"], legacy["results"])
+                    self.assertIsNone(later["results"][0]["passed"])
+
+    def test_only_explicit_packet_values_can_fail_a_partial_observation(self):
+        for fields, failed in ((None, False), ({}, False), ({"location_or_asset": None}, True)):
+            with self.subTest(fields=fields):
+                report, _, _ = self.cli(headers=self.header, seals=[],
+                                        walked={"route": "continue", "claims": {"u7": fields}})
+                row = report["results"][0]
+                self.assertIs(row["passed"], False if failed else None)
+                self.assertEqual(len(row["disagreements"]), int(failed))
+                self.assertEqual(report["u7_source"]["n"], 0)
 
     def test_undeclared_ordinary_case_retains_its_existing_grade(self):
         ordinary = {**self.case}

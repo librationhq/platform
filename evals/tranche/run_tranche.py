@@ -304,7 +304,7 @@ def grade_case_model(case, fields_by_step, *, source_observation=None):
             continue
         for fname, want in fields.items():
             if (step == "u7" and source_observation and fname not in got_f
-                    and fname in got_f.get("_prose_withheld", [])):
+                    and (source_observation["status"] == "unavailable" or fname in got_f.get("_prose_withheld", []))):
                 carried.append(f"u7.{fname}: unavailable in the retained claim")
                 continue
             ok, note = compare(fname, want, got_f.get(fname))
@@ -497,16 +497,47 @@ def _retained_u7(conn, tenant, card_id, report_id):
 
 
 def _mark_unmeasured_resumed_sources(results, source_cases):
+    legacy_reason = "no retained header comparison on resume"
     for row in results:
-        if row["id"] not in source_cases:
+        case = source_cases.get(row["id"])
+        if case is None:
             continue
         observation = row.get("u7_source_observation")
-        if isinstance(observation, dict) and observation.get("status") in ("correct", "wrong", "unavailable"):
-            continue
-        row["u7_source_observation"] = {"status": "unavailable",
-                                        "reason": "no retained header comparison on resume"}
-        if row.get("passed") or all(d.startswith("u7.source_and_timestamp:") for d in row.get("disagreements", [])):
-            row["passed"] = None
+        if isinstance(observation, dict):
+            if observation.get("status") == "unavailable" and observation.get("reason") != legacy_reason:
+                row["passed"] = False if row.get("disagreements") else None
+                continue
+            if observation.get("status") in ("correct", "wrong"):
+                if u7_source.retained_grade(case, observation, _HARNESS.CHANNELS):
+                    if observation["status"] == "wrong" or row.get("disagreements"):
+                        row["passed"] = False
+                    continue
+                row["legacy_u7_source_observation"] = observation
+        row["u7_source_observation"] = {"status": "unavailable", "reason": legacy_reason}
+        notes = row.get("disagreements", [])
+        packet_notes = [note for note in notes if note.startswith(("u7.", "u7:"))]
+        # The old grader compared every expected field to its empty default
+        # when the routed walk omitted the claim. Reproduce that exact result
+        # for this case. An isolated null, an abstention or a different answer
+        # is independent evidence and stays in the grade.
+        missing, _ = grade_case_model({"expect_model": {"u7": case["expect_model"]["u7"]}}, {})
+        old_source = row.get("legacy_u7_source_observation", {})
+        captured_claim = isinstance(old_source, dict) and "observed_channels" in old_source and "observed_instants" in old_source
+        if (not captured_claim and sorted(packet_notes) == sorted(missing)
+                and not any(note.startswith("u7.") for note in row.get("carried", []))):
+            unmeasured = packet_notes
+        else:
+            unmeasured = [note for note in packet_notes if note.startswith("u7.source_and_timestamp:")]
+        if unmeasured:
+            row.setdefault("legacy_unmeasured_disagreements", []).extend(unmeasured)
+        independent = [note for note in notes if note not in unmeasured]
+        expected = case.get("expect", {})
+        if "route" in expected and "route" in row and str(row["route"]) != str(expected["route"]):
+            route_note = f"route: {expected['route']!r} != {row['route']!r}"
+            if route_note not in independent:
+                independent.append(route_note)
+        row["disagreements"] = independent
+        row["passed"] = False if independent else None
 
 
 def main() -> int:
@@ -539,7 +570,7 @@ def main() -> int:
         except Exception as e:                     # noqa: BLE001 — reported
             print(f"resume: OUT unreadable ({e!r}) — starting fresh", flush=True)
 
-    source_cases = {case["id"] for case in cases if u7_source.DECLARATION in case}
+    source_cases = {case["id"]: case for case in cases if u7_source.DECLARATION in case}
     _mark_unmeasured_resumed_sources(results, source_cases)
 
     for i, case in enumerate(cases):
@@ -588,7 +619,7 @@ def main() -> int:
         fields_by_step = {s: claim_fields(v) for s, v in claims.items()}
         source = None
         if reports is not None:
-            if "u7" not in fields_by_step and len(reports) == 1:
+            if not fields_by_step.get("u7") and len(reports) == 1:
                 retained = _retained_u7(conn, tenant, card_id, reports[0][0])
                 if retained is not None:
                     fields_by_step["u7"] = retained
