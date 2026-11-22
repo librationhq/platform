@@ -16,8 +16,8 @@ _SPACE = r"[^\S\r\n]"
 _TAIL = r"(?:[^\s.,;!?()\[\]{}/]|[.,](?=\d)(?!\d{4}-\d{2}-\d{2}|\d{8}[Tt]))*"
 _SPACE_CLOCK = rf"(?:\d{{2}}:|\d{{4}}(?:\d{{2}})?(?![\w:+−-])|{_TIME}{_SPACE}*(?:Z|UTC|[+−-]))"
 _STAMP = re.compile(
-    rf"(?<!\w)(?P<date>\d{{4}}-\d{{2}}-\d{{2}}|\d{{8}}(?=[Tt]|{_SPACE}(?!\d{{4}}-\d{{2}}-\d{{2}}){_SPACE_CLOCK}))"
-    rf"(?:[Tt ](?P<body>{_TIME}{_TAIL}(?:{_SPACE}+(?:UTC|Z){_TAIL})?"
+    rf"(?<!\w)(?P<date>\d{{4}}-\d{{2}}-\d{{2}}|\d{{8}}(?=[Tt]|{_SPACE}+(?!\d{{4}}-\d{{2}}-\d{{2}}){_SPACE_CLOCK}))"
+    rf"(?:(?:T|{_SPACE}+)(?P<body>{_TIME}{_TAIL}(?:{_SPACE}+(?:UTC|Z)\b{_TAIL})?"
     rf"(?:{_SPACE}+(?=[+−-]\S|[^\w\s.,;!?()\[\]{{}}/]+{_SPACE}*\d){_TAIL})?))?", re.I)
 # Recognition is separate from interpretation. Only a complete time and
 # one supported zone can establish an instant. Never accept a prefix here.
