@@ -115,7 +115,7 @@ if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
 import psycopg  # noqa: E402
-from evals.tranche import u7_source  # noqa: E402
+from evals.tranche import u7_legacy, u7_source  # noqa: E402
 from packages.spine import worker  # noqa: E402
 from packages.spine.understand import spend  # noqa: E402
 from packages.spine.understand.prompts import (  # noqa: E402
@@ -515,20 +515,24 @@ def main() -> int:
     # re-spend a case. A tranche costs real money and a crash halfway
     # through must not buy the first half twice.
     done_ids = set()
+    checkpoint = None
     if os.path.exists(out_path):
         try:
-            prev = json.loads(pathlib.Path(out_path).read_text(encoding="utf-8"))
-            results = prev.get("results", [])
+            checkpoint = pathlib.Path(out_path).read_bytes()
+            prev = json.loads(checkpoint)
+            results = prev["results"]
+            if not isinstance(results, list):
+                raise ValueError("checkpoint results must be a list")
             done_ids = {r["id"] for r in results}
             print(f"resume: {len(done_ids)} case(s) already sealed in {out_path}",
                   flush=True)
         except Exception as e:                     # noqa: BLE001 — reported
-            print(f"resume: OUT unreadable ({e!r}) — starting fresh", flush=True)
+            print(f"resume: OUT unreadable ({e!r}). Original file preserved.", flush=True)
+            return 2
 
     source_cases = {case["id"]: case for case in cases if u7_source.DECLARATION in case}
-    if any(row["id"] in source_cases and row.get("u7_evidence", {}).get("version") != 1 for row in results):
-        print("This checkpoint predates fresh packet measurements. Its original grades are preserved.", flush=True)
-        return 2
+    if checkpoint is not None:
+        u7_legacy.reconcile(out_path, checkpoint, results, source_cases, compare, _HARNESS.CHANNELS)
 
     for i, case in enumerate(cases):
         if case["id"] in done_ids:

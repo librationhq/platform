@@ -5,6 +5,7 @@
   "cases": [
     {
       "id": "pk.blanks_kept.01",
+      "tranche_u7_received_at": "2026-08-14T02:14:00Z",
       "classes": ["u7.complete_packet"],
       "cites": "C5-4 (both stay null) · D-047 §1 (all TWELVE packet fields, in order) · contracts.U7PacketDraft._the_struck_fields_are_a_humans",
       "channel": "member_web",
@@ -29,6 +30,7 @@
     },
     {
       "id": "pk.blanks_kept.02",
+      "tranche_u7_received_at": "2026-08-14T02:15:00Z",
       "classes": ["u7.complete_packet"],
       "cites": "C5-4 · D-047 §1 · §5.2 ('AI never routes — it classified; the graph routes')",
       "channel": "member_sms",

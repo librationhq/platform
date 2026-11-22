@@ -59,12 +59,15 @@ class OrdinaryU7Source(TestCase):
                 result = tranche.u7_source.observe(self.case, fields, header, tranche._HARNESS.CHANNELS)
                 self.assertEqual(result["status"], "unavailable")
 
-    def cli(self, *, headers, seals, walked=None, case=None, prior=None):
+    def cli(self, *, headers, seals, walked=None, case=None, prior=None, checkpoint=None, snapshots=None,
+            expected_code=0):
         case = self.case if case is None else case
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "fictional.json"
             if prior is not None:
                 path.write_text(json.dumps({"results": [prior]}))
+            if checkpoint is not None:
+                path.write_bytes(checkpoint)
             conn = MagicMock()
             cursor = conn.cursor.return_value.__enter__.return_value
             cursor.fetchone.side_effect = [("tenant",), ("card",)]
@@ -80,7 +83,9 @@ class OrdinaryU7Source(TestCase):
                   patch.object(tranche, "graph_release_in_force", return_value="fictional-graph"),
                   patch.object(tranche, "understand_and_route", return_value=walked or {"route": "continue"}) as walk,
                   patch.object(tranche.spend, "spend_this_month_usd", return_value=0)):
-                self.assertEqual(tranche.main(), 0)
+                self.assertEqual(tranche.main(), expected_code)
+            if snapshots is not None:
+                snapshots.update({item.name: item.read_bytes() for item in path.parent.iterdir() if item != path})
             return json.loads(path.read_text()), seat, walk
 
     def test_cli_grades_the_seated_header_and_the_routed_cards_retained_u7(self):
