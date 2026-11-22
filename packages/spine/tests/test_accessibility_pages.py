@@ -19,9 +19,10 @@ from urllib.parse import parse_qs, unquote, urlsplit
 import psycopg
 from fastapi import APIRouter, FastAPI
 from fastapi.datastructures import DefaultPlaceholder
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.routing import APIRoute, RouteContext, iter_route_contexts
 from fastapi.testclient import TestClient
+from starlette.routing import get_route_path
 
 from packages.spine import ride_back
 from packages.spine.api import app as api
@@ -125,6 +126,39 @@ def html_route_inventory(app: FastAPI) -> tuple[set[tuple[str, str]], set[tuple[
 
 
 class ResolvedAccessibilityRoutes(unittest.TestCase):
+    def test_redirect_to_a_mounted_member_app_enrolls_the_app_that_served_the_form(self):
+        reviewed, other, host = FastAPI(), FastAPI(), FastAPI()
+        router = APIRouter()
+
+        @router.get("/directions", response_class=HTMLResponse)
+        def directions():
+            return "<title>Member directions</title>"
+
+        @host.post("/start/{campus}")
+        def start(campus: str):
+            return RedirectResponse(f"/{campus}/directions", status_code=303)
+
+        for campus, app in (("east", reviewed), ("west", other)):
+            app.include_router(router)
+            host.mount(f"/{campus}", app)
+
+        with MemberRouteClient(host, base_url="http://example.edu") as client:
+            for campus in ("east", "west"):
+                with self.subTest(campus=campus):
+                    response = client.post(f"/start/{campus}")
+                    self.assertEqual([hop.status_code for hop in response.history], [303])
+
+                    class MountedForm(ServerAccessibilityPages):
+                        def collect(self):
+                            self.capture("directions", response, 200, "Member directions")
+                            self.require_enrollment(set())
+
+                    case = MountedForm("test_member_routes_serve_the_html_used_in_the_accessibility_audit")
+                    with patch.object(api, "app", reviewed):
+                        result = case.run()
+                    self.assertEqual(result.errors, [])
+                    self.assertEqual(result.wasSuccessful(), campus == "east", result.failures)
+
     def test_published_local_references_resolve_for_the_live_path_and_method(self):
         app = FastAPI()
         router = APIRouter()
@@ -392,27 +426,29 @@ commands.on("data", chunk => {
 
 
 class MemberRouteClient(TestClient):
-    """Keep the handler that actually served the final response alongside its bytes."""
+    """Keep the serving application and route alongside the final response's bytes."""
 
     def __init__(self, app, **options):
-        self.handled = ContextVar("member_audit_handlers")
+        self.handled = ContextVar("member_audit_routes")
 
         async def record(scope, receive, send):
             await app(scope, receive, send)
             if scope["type"] == "http":
-                self.handled.get().append(scope.get("route"))
+                # A mount can dispatch to a different app with its own route paths.
+                self.handled.get().append((scope.get("app"), scope.get("route"), get_route_path(scope)))
 
         super().__init__(record, **options)
 
     def send(self, request, **options):
-        handlers = []
-        token = self.handled.set(handlers)
+        routes = []
+        token = self.handled.set(routes)
         try:
             response = super().send(request, **options)
         finally:
             self.handled.reset(token)
         # A redirect may have produced earlier responses in the same call.
-        response.extensions["member_audit_handler"] = handlers[-1] if handlers else None
+        if routes:
+            response.extensions["member_audit_route"] = routes[-1]
         return response
 
 
@@ -585,8 +621,9 @@ class ServerAccessibilityPages(unittest.TestCase):
         contexts = list(iter_route_contexts(api.app.routes))
         captured = set()
         for name, response in self.responses.items():
-            method, path = response.request.method, response.request.url.path
-            handler = response.extensions.get("member_audit_handler")
+            method = response.request.method
+            app, handler, path = response.extensions.get("member_audit_route", (None, None, None))
+            self.assertIs(app, api.app, f"{name}: body was not served by the reviewed application")
             route = next((entry for entry in contexts
                           if isinstance(handler, APIRoute) and entry.original_route is handler
                           and method in (entry.methods or ()) and entry.path_regex.fullmatch(path)), None)
