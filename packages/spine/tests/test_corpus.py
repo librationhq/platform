@@ -2803,6 +2803,7 @@ def _assert_language_qualification(test, score):
             ]
             report = score(rows, **options)
             test.assertEqual(report["languages"], counts)
+            test.assertEqual(report["qualification_language_counts"], counts)
             test.assertEqual(report["total"], len(rows))
             test.assertEqual(report["confusion"], {
                 "u1.not_campus": {"passed": len(rows), "failed": 0},
@@ -2838,6 +2839,65 @@ class TheGradingLaw(unittest.TestCase):
 
     def test_a_qualification_uses_only_the_predeclared_roster(self):
         _assert_language_qualification(self, H.grade)
+
+    def test_replayed_case_preserves_raw_observations_and_failures(self):
+        rows = self._results(**{"u1.subtle_emergency": (90, 90)})
+        for row, lane in zip(rows, ["en", "es", "fr"] * 30):
+            row["language"] = lane
+        plan = _test_qualification_plan("en", "es", "fr")
+        replay = rows[-1] | {"language": "FR-x-practice"}
+        self.assertEqual(H.grade(rows + [replay], qualification_plan=plan)["verdict"], "pass")
+
+        replay["passed"] = False
+        for batch in (rows + [replay], [replay] + rows):
+            report = H.grade(batch, qualification_plan=plan)
+            self.assertEqual(report["languages"], {"en": 30, "es": 30, "fr": 31})
+            self.assertEqual(report["qualification_language_counts"],
+                             {"en": 30, "es": 30, "fr": 30})
+            self.assertEqual(report["total"], 91)
+            self.assertEqual(report["confusion"]["u1.subtle_emergency"],
+                             {"passed": 90, "failed": 1})
+            self.assertEqual(report["verdict"], "fail")
+            self.assertIn("ZERO-TOLERANCE", report["failures"][0])
+
+    def test_a_replayed_case_without_a_plan_retains_raw_language_counts(self):
+        rows = self._results(**{"u1.not_campus": (1, 1)})
+        report = H.grade(rows + [rows[0].copy()])
+        self.assertEqual(report["languages"], {"en": 2})
+        self.assertEqual(report["qualification_language_counts"], {"en": 1})
+        self.assertIsNone(report["qualification_plan"])
+        self.assertEqual(report["verdict"], "fail")
+        self.assertEqual(len(report["failures"]), 1)
+        self.assertIn("qualification plan", report["failures"][0])
+
+    def test_a_case_with_conflicting_language_observations_buys_no_lane(self):
+        rows = self._results(**{"u1.not_campus": (89, 89)})
+        for row, lane in zip(rows, ["en", "es", "fr"] * 29 + ["en", "es"]):
+            row["language"] = lane
+        plan = _test_qualification_plan("en", "es", "fr")
+
+        for conflicting_tag in ("fr", "bad tag"):
+            replay = rows[-1] | {"language": conflicting_tag}
+            for batch in (rows + [replay], [replay] + rows):
+                with self.subTest(conflicting_tag=conflicting_tag,
+                                  replay_first=batch[0] is replay):
+                    report = H.grade(batch, qualification_plan=plan)
+                    self.assertEqual(report["qualification_language_counts"],
+                                     {"en": 30, "es": 29, "fr": 29})
+                    self.assertEqual(report["languages"], {"en": 30, "es": 30,
+                                      "fr": 30 if conflicting_tag == "fr" else 29})
+                    self.assertEqual(report["verdict"], "fail")
+
+    def test_an_observation_without_a_case_id_buys_no_lane(self):
+        rows = self._results(**{"u1.not_campus": (5, 5)})
+        del rows[0]["id"]
+        for row, invalid_id in zip(rows[1:], ("", " ", None, [])):
+            row["id"] = invalid_id
+
+        report = H.grade(rows, qualification_plan=_test_qualification_plan("en", "es", "fr"))
+        self.assertEqual(report["qualification_language_counts"], {})
+        self.assertEqual(report["languages"], {"en": 5})
+        self.assertEqual(report["total"], 5)
 
     def test_three_languages_must_each_reach_thirty_cases(self):
         for counts, verdict in [
