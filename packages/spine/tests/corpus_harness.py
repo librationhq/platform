@@ -979,8 +979,8 @@ TURN_ANCHORS: dict[str, tuple[tuple[str, str], ...]] = {
 #:    Those 126 constructed specimens are the whole live guard on the
 #:    moved-OUT direction.
 #: 3. **THAT REACH IS AN ALARM THAT CANNOT MISS AND CANNOT DISCRIMINATE
-#:    — MEASURED ACROSS THE ONE REAL BUMP AVAILABLE.** 15.0.0 (CI's
-#:    3.12) → 16.0.0 (this 3.14), alphabetic sets dumped from both
+#:    — MEASURED ACROSS THE ONE REAL BUMP AVAILABLE.** 15.0.0 (Python
+#:    3.12) → 16.0.0 (Python 3.14), alphabetic sets dumped from both
 #:    interpreters and differenced: **4,924 code points moved INTO
 #:    letter, 0 moved OUT — and all 4,924 were UNASSIGNED (`Cn`) at
 #:    15.0.0.** Assigned-non-letter → letter, the transition the pin's
@@ -1808,7 +1808,7 @@ def turn_contradictions(case: dict, *,
             # ON WHICHEVER INTERPRETER RAN IT** (⟢ 2026-08-30, the
             # unicode-pin door's m2; the header copy above already
             # carried both and this one did not): at 15.0.0 — the
-            # table CI's pinned 3.12 ships — the same sweep finds
+            # table Python 3.12 ships — the same sweep finds
             # **`Nl` 236 · `No` 915 · `So` 6,634 — 7,785**. The
             # direction that matters runs the other way and is why the
             # leg is still lawful: ~~the **26 Han ideographic numerals**

@@ -1186,7 +1186,7 @@ class ProofVerify(unittest.TestCase):
     def test_a_DEEPLY_NESTED_bundle_is_ONE_UNUSABLE_line_never_a_raise(self):
         """Door 4624's A1, in-tree: a value nested deep enough RAISED —
         `RecursionError` at the parse (`read_export`'s `json.load`, past
-        about 10,000 under Python 3.12, CI's) or inside `verify_export`
+        about 10,000 under Python 3.12) or inside `verify_export`
         (its CANONICAL `json.dumps`, a checkpoint name's `str()`, the seq
         sort, from about 104,589 under 3.14). Now a bundle nested more than
         100 arrays and objects deep is `unusable` — the CLI's exit 2 — on

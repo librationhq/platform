@@ -52,8 +52,8 @@ Unsure whether a wall applies: it applies.
 
 Fictional data only (`example.edu`, `555-01xx`). Never print a key. Write evidence, not assurances: the command
 and its output. A count in a file that lands is generated, or names its source and its date; a generated file is
-cured in its generator. Delete only what your own record shows you made. You cannot push a workflow file:
-prepare the change, say so, and the founder pushes it. A test that fails without a cause you can name is never
+cured in its generator. Delete only what your own record shows you made. For a workflow change, prepare it
+and follow the publication rule in section 3. A test that fails without a cause you can name is never
 retried, slept past or skipped: find the cause, or remove the test in its own pull request and say why (a test
 that keeps a promise is a wall, and is not removed that way).
 

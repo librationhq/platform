@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""prog/weekly.py: the road, measured for one week from GitHub alone. One page, under 60 lines; exit 1 if a
+"""road/weekly.py: the road, measured for one week from GitHub alone. One page, under 60 lines; exit 1 if a
 tripwire fired (2 if GitHub could not be read).
 
     weekly.py                          the last whole week (Monday to Sunday, UTC)
@@ -11,7 +11,8 @@ tripwire fired (2 if GitHub could not be read).
 
 WHAT IS READ (reads only; `gh api`): merged pull requests and their commits and reviews (a GraphQL query);
 workflow runs by creation date (REST list); the jobs and commit statuses of the runs' commits (GraphQL queries,
-40 commits a call). No call per pull request and none per run.
+40 commits a call); the test source on main as each week ended (distinct blobs in batches). No call per pull
+request and none per run.
 
 DEFINITIONS
   landing            a pull request merged into main inside the week (by its merge time)
@@ -38,8 +39,10 @@ DEFINITIONS
                      an attempt above 1 was red once, even if it reads green now); "reverted" if a revert merged
                      within the limit after it ended (for a re-run: at any time from its start to the limit after)
   slowest job        per successful run of a suite workflow, its longest job; the page shows the median and the worst
+  expected failures  documented marks on main at the end of the week, counted once per defining test method
 
-Standard library only; Python 3.9 or newer."""
+Standard library only. A fresh reading uses the road's Python 3.12 toolchain.
+Saved input and --self-test also run on Python 3.9 or newer."""
 import argparse, datetime, hashlib, json, os, re, statistics, subprocess, sys
 
 # ---- THE TRIPWIRES (root's first values). A tripwire fires when its number is OVER its limit. ----
@@ -58,6 +61,9 @@ LEAD_DAYS = 14                                  # runs older than this before th
 
 REPO = os.environ.get("ENACT_REPO", "librationhq/platform")
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import expected_failures  # noqa: E402
+
 CALLS = 0
 T = lambda s: datetime.datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc) if s else None
 
@@ -171,6 +177,48 @@ def fetch(start, end):
             "runs_from": str(lo), "prs": prs, "runs": runs, "commits": commits, "calls": CALLS}
 
 
+def fetch_expected_failure_counts(stops):
+    """Read each week's last main revision, fetching a shared test blob only once."""
+    import tier
+
+    owner, repo = REPO.split("/")
+    prefix = f'query{{repository(owner:{json.dumps(owner)},name:{json.dumps(repo)}){{'
+    path_map = tier.load_map()
+    snapshots = {}
+    for stop in stops:
+        until = (stop - datetime.timedelta(seconds=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        revisions = gh([f"repos/{REPO}/commits?sha=main&until={until}&per_page=1"], f"main through {until}")
+        files = {}
+        if revisions:
+            sha = revisions[0]["sha"]
+            expression = json.dumps(f"{sha}:{expected_failures.TESTS}")
+            listing = graphql(prefix + f"object(expression:{expression}){{... on Tree{{entries{{name mode oid}}}}}}}}}}",
+                              f"test source tree at {sha}")["repository"]["object"]
+            for entry in listing["entries"] if listing else ():
+                path = f"{expected_failures.TESTS}/{entry['name']}"
+                if (entry["mode"] in (0o100644, 0o100755) and expected_failures.is_test_source(path)
+                        and tier.classify(path, path_map)[0] != "WALL-FOUNDER"):
+                    files[path] = entry["oid"]
+        snapshots[stop.date().isoformat()] = files
+
+    oids = sorted({oid for files in snapshots.values() for oid in files.values()})
+    source = {}
+    for i in range(0, len(oids), 40):
+        batch = oids[i:i + 40]
+        fields = " ".join(f'b{n}:object(oid:{json.dumps(oid)}){{... on Blob{{text isTruncated}}}}'
+                          for n, oid in enumerate(batch))
+        blobs = graphql(prefix + fields + "}}", f"test blobs {i + 1} to {i + len(batch)}")["repository"]
+        for n, oid in enumerate(batch):
+            blob = blobs.get(f"b{n}")
+            if not blob or blob["isTruncated"] or blob["text"] is None:
+                raise RuntimeError(f"could not read complete test source blob {oid}")
+            source[oid] = blob["text"]
+
+    marked = {(path, oid): len(expected_failures.read_marks(source[oid], path))
+              for path, oid in {item for files in snapshots.values() for item in files.items()}}
+    return {day: sum(marked[item] for item in files.items()) for day, files in snapshots.items()}
+
+
 # ---------------------------------------------------------------- computing
 
 def minutes(a, b):
@@ -259,8 +307,9 @@ def week(data, start, end):
     stray_min = sum(m for r in in_week if owner[r["id"]] is None for _, m in cost[r["id"]])
     n = len(rows)
     num = lambda x, d=1: "n/a" if x is None else f"{x:,.{d}f}"
+    deferred = data.get("expected_failure_counts", {}).get(end.date().isoformat(), "unavailable in saved data")
     L = [f"THE ROAD, WEEK {start.date()} to {(end - datetime.timedelta(days=1)).date()} (Monday to Sunday, UTC)   {data['repo']}",
-         f"from GitHub alone, read {data['read_at']}; definitions: prog/weekly.py, first lines", "",
+         f"from GitHub alone, read {data['read_at']}; definitions: road/weekly.py, first lines", "",
          f"landings (pull requests merged into main)      {n}",
          f"hours from opened to merged                    median {num(med([r['hours'] for r in rows]))}   p90 {num(p90([r['hours'] for r in rows]))}",
          f"commits after opening, per landing             median {num(med([r['commits_after'] for r in rows]), 0)}   most {num(max([r['commits_after'] for r in rows], default=None), 0)}",
@@ -270,6 +319,7 @@ def week(data, start, end):
          f"reverted later                                 {sum(r['reverted'] for r in rows)}",
          f"needed him (a person's approving review)       {sum(r['founder'] for r in rows)}",
          f"needed attack (the new road's statuses)        {sum(r['attack'] for r in rows)}" + ("" if any(r["attack"] for r in rows) else "   (no landing carried them)"),
+         f"test methods marked expected failure at week end  {deferred}",
          "", "BY WORKFLOW (runs started this week)        runs  runner-min  run's own clock, median min  slowest job, median min"]
     names = sorted({r["workflow"] for r in in_week}, key=lambda w: -sum(m for r in in_week if r["workflow"] == w for _, m in cost[r["id"]]))
     for w in names[:6]:
@@ -327,6 +377,7 @@ def self_test():
     run = lambda i, w, e, b, s, c, t, concl="success", attempt=1: {"id": i, "workflow": w, "event": e, "branch": b, "sha": s, "conclusion": concl,
                                                                   "created": c, "started": c, "updated": t, "attempt": attempt}
     data = {"repo": "made/up", "read_at": z(20), "runs_from": "2026-01-01", "calls": 0,
+            "expected_failure_counts": {"2026-01-12": 2},
             "prs": [pr(1, z(5, 0), z(5, 2)),
                     pr(2, z(6, 0), z(6, 10), commits=[("h2a", z(5, 23)), ("h2", z(6, 5))], reviews=[("APPROVED", "User", None), ("APPROVED", "Bot", "x[bot]")]),
                     pr(3, z(7, 0), z(7, 8)),
@@ -373,6 +424,7 @@ def self_test():
           # later; m4 timed out, not reverted. Three count against the tripwire.
           any("(4 red, 1 of them re-run): 3 (limit 0): FIRED" in l for l in lines),
           any("7 on no landing" in l for l in lines),
+          any(l.split() == ["test", "methods", "marked", "expected", "failure", "at", "week", "end", "2"] for l in lines),
           # fired: attack hours (10, 8, 9, 10 -> 9.5) > 6; red mains; the slowest job's median (4, 11, 12, 13 -> 11.5)
           # > 10; three landings without their attack. Quiet: verdicts (2, 1, 0, 1 -> 1), approvals 1.
           fired == 4, sum("FIRED" in l for l in lines) == 4, len(lines) < 60]
@@ -402,10 +454,13 @@ def main(argv=None):
                 data = json.load(fh)
         else:
             data = fetch(end - a.weeks * span, end)
+            data["expected_failure_counts"] = fetch_expected_failure_counts(
+                end - i * span for i in range(a.weeks - 1, -1, -1))
+            data["calls"] = CALLS
             if a.data:
                 with open(a.data, "w", encoding="utf-8") as fh:
                     json.dump(data, fh, indent=0, sort_keys=True)
-    except RuntimeError as e:
+    except (RuntimeError, ValueError) as e:
         print(f"weekly.py: {e}", file=sys.stderr)
         return 2
     any_fired = 0

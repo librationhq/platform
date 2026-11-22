@@ -396,15 +396,14 @@ class IntakeSliceTest(unittest.TestCase):
         and the decorated keyword slips past on exactly the interpreters
         that do not know the mark.
 
-        **DRIVEN END TO END ON BOTH TABLES THIS REPO RUNS**, decorating
+        **DRIVEN END TO END ON BOTH MEASURED TABLES**, decorating
         each of the 64 lexicon terms that hit undecorated with each of six
         marks assigned between 15.0.0 and 16.0.0 (384 pairs):
 
-            16.0.0 — production's image and the local gate — 0 of 384
+            16.0.0 — Python 3.14 — 0 of 384
                      evade; every decorated body still returns
                      `priority_of == "tripwire_lexicon"`.
-            15.0.0 — CI, and the floor `requires-python = ">=3.12"`
-                     PROMISES — **372 of 384 evade**, and the body lands
+            15.0.0 — Python 3.12 — **372 of 384 evade**, and the body lands
                      in `lep_low_confidence` instead of the emergency
                      lane.
 
@@ -427,12 +426,8 @@ class IntakeSliceTest(unittest.TestCase):
         **THIS IS NOT A PRODUCTION INCIDENT FOR `_fold` AND MUST NOT BE
         READ AS ONE.** `Dockerfile`'s runtime stage is
         `FROM python:3.14-slim`, so on THIS leg the shipping interpreter
-        has the intended behaviour. What is broken is the DECLARED
-        FLOOR: `packages/spine/pyproject.toml` promises `>=3.12` and this
-        function does not keep that promise. Whether CI and the floor
-        rise to 3.14 or the code must genuinely support 3.12 is a FORK
-        for the founder — `ai-code-gates.yml` is sealed and
-        `requires-python` is a published promise; neither is edited here.
+        has the intended behaviour. #450 aligns the required product checks
+        and package floor to Python 3.14.
 
         **AND THAT SCOPING IS LOAD-BEARING: THE SAME LANE HAS A LEG THAT
         RUNS THE OTHER WAY** (⟢ the same door's B1). `tripwire._PATTERN`
