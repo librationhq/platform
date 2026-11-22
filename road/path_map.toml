@@ -74,6 +74,7 @@ rules = [
   # (evals/check_pins.py pins it), and his own acts at activation (a test reads it).
   { glob = "exchange/SEATED_SENTENCES_2026-09-24.md", class = "WALL-WORDS" },
   { glob = "exchange/MERGED_FLOORS_PROPOSAL.md", class = "WALL-WORDS" },
+  { glob = "exchange/FLOOR-ENUMERATIONS.md", class = "WALL-WORDS" },
   { glob = "exchange/ACTIVATION_SHEET.md", class = "WALL-WORDS" },
   # Two more of that kind: his one-sitting checklist on the way from the sandbox to a real phone (the same test
   # reads it), and the ratified contracts of the build's start (no test names it).
