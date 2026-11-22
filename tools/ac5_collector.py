@@ -208,11 +208,14 @@ def _sample_page(client, receipts, evidence_window):
 def _operator_landing(client, receipt, deadline, poll_seconds, evidence_window, receipts, polls):
     while True:
         at, rows, page, evidence, prior = _sample_page(client, receipts, evidence_window)
+        current = None
         for row in rows:
-            if (row["card_id"] == receipt.card_id and row["report_id"] == receipt.report_id
-                    and row["base"] in _RATIFY_BASES):
-                return at, row, page, evidence, prior
-        polls.append(PollPage(at, page, evidence, prior))
+            if row["report_id"] == receipt.report_id:
+                actionable = row["base"] in _RATIFY_BASES
+                current = (row["report_id"], row["card_id"], row["base"], actionable)
+                if row["card_id"] == receipt.card_id and actionable:
+                    return at, row, page, evidence, prior
+        polls.append(PollPage(at, page, evidence, prior, current))
         if time.monotonic() >= deadline:
             return None, {}, (), None, {}
         time.sleep(poll_seconds)

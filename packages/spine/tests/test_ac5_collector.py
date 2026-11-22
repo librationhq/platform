@@ -34,8 +34,8 @@ class FictionalCard(dict):
             self.revision += 1
         super().__setitem__(key, value)
 
-    def update(self, **values):
-        for key, value in values.items():
+    def update(self, *args, **values):
+        for key, value in dict(*args, **values).items():
             self[key] = value
 
 

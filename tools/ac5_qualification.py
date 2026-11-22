@@ -182,6 +182,7 @@ class PollPage:
     page: tuple | None
     evidence: tuple
     prior_sources: dict
+    current: tuple | None = None
 
 
 @dataclass(frozen=True)
@@ -398,7 +399,7 @@ def check_priority(run, reports):
         elif not _bind_events([final], source_owners, row.intake_id):
             failures.append(f"{prefix}: independent source record reused for different receipts")
 
-        def grade_sample(page, bracket, prior_sources, *, polling=False, completed=False, earned=False):
+        def grade_sample(page, bracket, prior_sources, *, poll=None, completed=False, earned=False):
             if (not isinstance(page, (tuple, list))
                     or not all(isinstance(entry, (tuple, list)) and len(entry) == 2 for entry in page)):
                 failures.append(f"{prefix}: unknown order, missing or invalid public queue page")
@@ -425,7 +426,13 @@ def check_priority(run, reports):
                 settled[report_id] = (earlier, latest)
             own_ranks = [rank for report_id, rank in page if report_id == row.intake_id]
             verified_effective = False
-            if (own_ranks and not polling) or completed:
+            if poll is not None and (own_ranks or poll.current is not None):
+                current = poll.current
+                if (not own_ranks or not isinstance(current, (tuple, list)) or len(current) != 4
+                        or tuple(current[:2]) != (row.intake_id, row.intake_card_id)
+                        or not isinstance(current[2], str) or not current[2] or current[3] is not False):
+                    failures.append(f"{prefix}: unknown order, earlier poll lacks a matching nonactionable receipt")
+            if (own_ranks and poll is None) or completed:
                 if isinstance(bracket, (tuple, list)) and not _bind_events(bracket, source_owners, row.intake_id):
                     failures.append(f"{prefix}: independent source record reused for different receipts")
                 relation, reason = _page_condition(bracket, final)
@@ -460,7 +467,7 @@ def check_priority(run, reports):
                     or not last_at <= sample.at_ns <= end):
                 failures.append(f"{prefix}: unknown order, polling time outside its observation window")
             last_at = sample.at_ns
-            grade_sample(sample.page, sample.evidence, sample.prior_sources, polling=True)
+            grade_sample(sample.page, sample.evidence, sample.prior_sources, poll=sample)
         effective_at_landing = False
         if has_landing:
             effective_at_landing = grade_sample(tuple(zip(order, ranks)), row.landing_evidence, row.prior_sources)
