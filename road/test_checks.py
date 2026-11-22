@@ -1019,6 +1019,19 @@ class Fast(Tmp):
         checks = {m.group(2): m.group(1) for m in (re.match(r"(ok|note|FAIL) +[0-9.]+s  ([^:]+):", line) for line in lines) if m}
         return code, checks, lines[-1]
 
+    def test_fast_accepts_an_earlier_named_stage_but_still_requires_external_pins(self):
+        tree = self.made_tree()
+        pinned = "FROM --platform=linux/amd64 python:3.14-slim@sha256:" + "a" * 64 + " AS Installed\n"
+        for stages, expected in ((pinned + "FROM installed AS Run\nFROM run\n", "ok"),
+                                 ("FROM scratch AS empty\nFROM empty\n", "ok"),
+                                 (pinned + "FROM python:3.14-slim AS loose\nFROM loose\n", "FAIL"),
+                                 ("FROM later\n" + pinned + "FROM installed AS later\n", "FAIL")):
+            with self.subTest(stages=stages):
+                put(tree, "Dockerfile", stages)
+                code, checks, _ = self.run_fast(tree)
+                self.assertEqual(checks["dependency locks"], expected)
+                self.assertEqual(code, 0 if expected == "ok" else 1)
+
     def test_fast_check_rejects_a_database_image_without_a_digest(self):
         tree = self.made_tree()
         for source in ('IMAGE = "pgvector/pgvector:pg18"\n', 'IMAGE = "scratch"\n', ''):
