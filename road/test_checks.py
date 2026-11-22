@@ -201,7 +201,13 @@ class Suite(Tmp):
             self.assertTrue(all(len(j) == workers for j in jobs))
 
     def test_the_database_image_is_read_from_the_test_helper(self):
-        self.assertRegex(suite.image(ROOT), r"^[a-z0-9./-]+:[a-z0-9.-]+$")
+        actual = suite.image(ROOT)
+        self.assertRegex(actual, r"^pgvector/pgvector:pg18@sha256:[0-9a-f]{64}$")
+        migration_image = subprocess.check_output(
+            [sys.executable, "-c", "from db.apply_harness import IMAGE; print(IMAGE)"],
+            cwd=ROOT, text=True,
+        ).strip()
+        self.assertEqual(actual, migration_image)
         tree = self.make(db_util='import os\nOTHER = "x"\nIMAGE = "example/pg:9"\n\ndef f():\n    IMAGE = "inner"\n')
         self.assertEqual(suite.image(tree), "example/pg:9")
         with contextlib.redirect_stdout(io.StringIO()) as out:
@@ -215,7 +221,9 @@ class Suite(Tmp):
         oracle = ("GATES = [('canon-pins', 'false'), ('spine-statespec', 'false'), ('db-apply', {cmd!r})]\n"
                   "GATE_CHECKS = [('one', 'python3 -m unittest packages.spine.tests.{mod}'), ('waived', '<owed>')]\n"
                   "GATE_CHECK_WAIVERS = {{'waived': 'dated'}}\n")
-        for cmd, mod, want in (("true", "test_a", 0), ("false", "test_a", 1), ("true", "test_gone", 1)):
+        for cmd, mod, image_exit, want in (("true", "test_a", 0, 0), ("false", "test_a", 0, 1),
+                                           ("true", "test_gone", 0, 1), ("true", "test_a", 1, 1)):
+            put(tree, "road/shipping_image.py", f"raise SystemExit({image_exit})\n")
             put(tree, "evals/run_evals.py", oracle.format(cmd=cmd, mod=mod))
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(suite.cmd_fixed(tree), want, (cmd, mod))
@@ -814,6 +822,62 @@ class Decide(Tmp):
         self.assertEqual(verdict, "FAIL"); self.assertNotIn("\n", words); self.assertIn(".GitHub/a\\x0a::b.yml", words)
 
 
+class DependencyLocks(Tmp):
+    pin = "example==1.0 --hash=sha256:" + "a" * 64 + "\n"
+    options = "--require-hashes\n--only-binary=:all:\n"
+
+    service = 'IMAGE = "pgvector/pgvector:pg18@sha256:' + "c" * 64 + '"\n'
+
+    def setUp(self):
+        super().setUp()
+        put(self.dir, f"{suite.TESTS}/db_util.py", self.service)
+        import dependencies
+        self.dependencies = dependencies
+        for name in dependencies.LOCKS:
+            put(self.dir, name, self.options + self.pin)
+        self.images = "FROM node:26-slim@sha256:" + "a" * 64 + " AS console\nFROM python:3.14-slim@sha256:" + "b" * 64 + "\n"
+        put(self.dir, "Dockerfile", self.images)
+
+    def test_every_python_pin_requires_a_hash(self):
+        self.assertEqual(self.dependencies.check_locks(self.dir)[0], "ok")
+        for path in self.dependencies.LOCKS:
+            with self.subTest(path=path):
+                put(self.dir, path, self.options + self.pin + "another-example==2.0\n")
+                verdict, message = self.dependencies.check_locks(self.dir)
+                put(self.dir, path, self.options + self.pin)
+                self.assertEqual(verdict, "FAIL")
+                self.assertIn(path, message)
+                self.assertIn("hash", message)
+
+    def test_actual_image_inventory_must_match_the_runtime_lock(self):
+        import shipping_image
+        expected = {"example": "1.0", "test-pkg": "2"}
+        installed = [["Example", "1.0"], ["Test_Pkg", "2"], ["pip", "26"]]
+        shipping_image.check_inventory(expected, installed)
+        for wrong in (installed[1:], installed + [["httpx", "1"]], [["Example", "9"], *installed[1:]],
+                      [*installed, ["example", "1.0"]]):
+            with self.subTest(wrong=wrong), self.assertRaises(shipping_image.PackageMismatch):
+                shipping_image.check_inventory(expected, wrong)
+
+    def test_image_wheel_receipts_require_each_exact_locked_artifact(self):
+        import shipping_image
+        wheel = "a" * 64
+        expected = {"example": ("1", {wheel})}
+        shipping_image.check_receipt(expected, [["Example", "1", wheel]])
+        for receipt in (None, [], [["example", "2", wheel]], [["example", "1", "b" * 64]],
+                        [["example", "1", wheel], ["example", "1", wheel]]):
+            with self.subTest(receipt=receipt), self.assertRaises(ValueError):
+                shipping_image.check_receipt(expected, receipt)
+
+    def test_each_base_image_needs_a_digest(self):
+        for digest in ("a" * 64, "b" * 64):
+            with self.subTest(digest=digest):
+                put(self.dir, "Dockerfile", self.images.replace("@sha256:" + digest, ""))
+                verdict, message = self.dependencies.check_locks(self.dir)
+                self.assertEqual(verdict, "FAIL")
+                self.assertIn("digest", message)
+
+
 class Fast(Tmp):
     def repo(self):
         git(self.dir, "init", "-q", "-b", "main")
@@ -936,6 +1000,11 @@ class Fast(Tmp):
         with open(os.path.join(HERE, "path_map.toml"), encoding="utf-8") as fh:
             put(tree, "road/path_map.toml", fh.read())
         put(tree, ".github/CODEOWNERS", codeowners.render(tier.load_map()))
+        for path in ("road/requirements.txt", "packages/spine/requirements-runtime.txt"):
+            put(tree, path, DependencyLocks.options + DependencyLocks.pin)
+        put(tree, f"{suite.TESTS}/db_util.py", DependencyLocks.service)
+        put(tree, "Dockerfile", "FROM node:26-slim@sha256:" + "a" * 64 + "\n"
+            + "FROM python:3.14-slim@sha256:" + "b" * 64 + "\n")
         put(tree, "AGENTS.md", "x\n"); put(tree, "CLAUDE.md", "x\n")
         git(tree, "init", "-q", "-b", "main"); git(tree, "add", "-A"); git(tree, "commit", "-qm", "the tree")
         git(tree, "update-ref", "refs/remotes/origin/main", "HEAD")
@@ -950,10 +1019,50 @@ class Fast(Tmp):
         checks = {m.group(2): m.group(1) for m in (re.match(r"(ok|note|FAIL) +[0-9.]+s  ([^:]+):", line) for line in lines) if m}
         return code, checks, lines[-1]
 
+    def test_fast_accepts_an_earlier_named_stage_but_still_requires_external_pins(self):
+        tree = self.made_tree()
+        pinned = "FROM --platform=linux/amd64 python:3.14-slim@sha256:" + "a" * 64 + " AS Installed\n"
+        for stages, expected in ((pinned + "FROM installed AS Run\nFROM run\n", "ok"),
+                                 ("FROM scratch AS empty\nFROM empty\n", "ok"),
+                                 (pinned + "FROM python:3.14-slim AS loose\nFROM loose\n", "FAIL"),
+                                 ("FROM later\n" + pinned + "FROM installed AS later\n", "FAIL")):
+            with self.subTest(stages=stages):
+                put(tree, "Dockerfile", stages)
+                code, checks, _ = self.run_fast(tree)
+                self.assertEqual(checks["dependency locks"], expected)
+                self.assertEqual(code, 0 if expected == "ok" else 1)
+
+    def test_pinned_stage_alias_on_a_continuation_line(self):
+        tree = self.made_tree()
+        base = "FROM python:3.14-slim@sha256:" + "a" * 64
+        for separator in (" ", " \\\n    "):
+            with self.subTest(separator=separator):
+                put(tree, "Dockerfile", base + separator + "AS build\nFROM build\n")
+                code, checks, _ = self.run_fast(tree)
+                self.assertEqual((code, checks["dependency locks"]), (0, "ok"))
+
+    def test_hash_required_wheel_accepts_an_inline_dependency_comment(self):
+        tree = self.made_tree()
+        pin = DependencyLocks.pin.rstrip()
+        for comment in ("", "  # required by example-app"):
+            with self.subTest(comment=comment):
+                put(tree, "road/requirements.txt", DependencyLocks.options + pin + comment + "\n")
+                code, checks, _ = self.run_fast(tree)
+                self.assertEqual((code, checks["dependency locks"]), (0, "ok"))
+
+    def test_fast_check_rejects_a_database_image_without_a_digest(self):
+        tree = self.made_tree()
+        for source in ('IMAGE = "pgvector/pgvector:pg18"\n', 'IMAGE = "scratch"\n', ''):
+            with self.subTest(source=source):
+                put(tree, f"{suite.TESTS}/db_util.py", source)
+                code, checks, _ = self.run_fast(tree)
+                self.assertEqual(checks["dependency locks"], "FAIL")
+                self.assertEqual(code, 1)
+
     def test_check_fast_itself_exits_1_when_a_line_fails_or_a_check_cannot_run(self):
         tree = self.made_tree()
         every = ["tier", "scan", "expected failures", "road/test_road.py", "road/test_checks.py", "card", "pins", "pii-lint", "entry files",
-                 "size caps", "code owners", "tests"]
+                 "size caps", "code owners", "dependency locks", "tests"]
         code, checks, last = self.run_fast(tree)
         self.assertEqual((code, list(checks)), (0, every))        # every line is run, the scan among them
         self.assertEqual(sorted(set(checks.values())), ["note", "ok"]); self.assertIn("check-fast: PASS", last)
@@ -1407,11 +1516,13 @@ class Workflows(Tmp):
         self.assertNotIn("GIT_NO_LAZY_FETCH", own_env())
 
     def test_the_toolchains_pins_have_one_home(self):
+        with open(os.path.join(ROOT, "packages", "spine", "pyproject.toml"), "rb") as fh:
+            project = tomllib.load(fh)["project"]
+        declared = set(project["dependencies"] + project["optional-dependencies"]["test"])
+        self.assertTrue(declared)
         with open(os.path.join(HERE, "requirements.txt"), encoding="utf-8") as fh:
-            pins = [line.strip() for line in fh if line.strip() and not line.startswith("#")]
-        self.assertEqual(len(pins), 5)
-        for pin in pins:
-            self.assertTrue(re.fullmatch(r"[a-z0-9]+(\[[a-z]+\])?==\d+\.\d+\.\d+", pin), pin)
+            pins = set(re.findall(r"^(\S+==\S+)\s", fh.read(), re.M))
+        self.assertLessEqual(declared, pins)
         text = workflow("checks.yml")
         installs = [run_of(step) for step in steps(text) if step[0].strip() == "- name: Install toolchain"]
         self.assertEqual(installs, ["python -m pip install --quiet -r road/requirements.txt"] * 3)
