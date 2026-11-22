@@ -15,10 +15,11 @@ _SPACE = r"[^\S\r\n]"
 # still belongs to the clock, even if its glyph or value is invalid.
 _TAIL = r"(?:[^\s.,;!?()\[\]{}/]|[.,](?=\d)(?!\d{4}-\d{2}-\d{2}|\d{8}[Tt]))*"
 _SPACE_CLOCK = rf"(?:\d{{2}}:|\d{{4}}(?:\d{{2}})?(?![\w:+−-])|{_TIME}{_SPACE}*(?:Z|UTC|[+−-]))"
+_SIGN_AHEAD = rf"(?=[+−-]\S|[^\w\s.,;!?()\[\]{{}}/]+{_SPACE}*\d)"
+_SUFFIX = rf"(?:{_SPACE}+(?:(?:UTC|Z)\b|{_SIGN_AHEAD}){_TAIL}|{_SPACE}*[(\[]{_SPACE}*{_SIGN_AHEAD}{_TAIL}[)\]])"
 _STAMP = re.compile(
     rf"(?<!\w)(?P<date>\d{{4}}-\d{{2}}-\d{{2}}|\d{{8}}(?=[Tt]|{_SPACE}+(?!\d{{4}}-\d{{2}}-\d{{2}}){_SPACE_CLOCK}))"
-    rf"(?:(?:T|{_SPACE}+)(?P<body>{_TIME}{_TAIL}(?:{_SPACE}+(?:UTC|Z)\b{_TAIL})?"
-    rf"(?:{_SPACE}+(?=[+−-]\S|[^\w\s.,;!?()\[\]{{}}/]+{_SPACE}*\d){_TAIL})?))?", re.I)
+    rf"(?:(?:T|{_SPACE}+)(?P<body>{_TIME}{_TAIL}{_SUFFIX}*))?", re.I)
 # Recognition is separate from interpretation. Only a complete time and
 # one supported zone can establish an instant. Never accept a prefix here.
 _ZONED_CLOCK = re.compile(
