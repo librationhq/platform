@@ -1136,8 +1136,8 @@ class CompletionWalk(unittest.TestCase):
               f"{dict(zip(case.BECOME_NAMES, can))}", file=sys.stderr)
         more = {name: got for name, got, want in zip(
             case.BECOME_NAMES, can, case.BECOME_EXPECTED) if got != want}
-        self.assertEqual(more, {}, "the application's login holds or can "
-                         "become more than 0116 gives it")
+        self.assertFalse(more, "the application's login holds or can "
+                         f"become more than 0116 gives it: {more}")
         self.assertEqual(self.machine.execute(
             "SELECT array_agg(tenant_id::text) FROM spine.tenants"
         ).fetchone()[0], [T1], "the worker sees another campus")
