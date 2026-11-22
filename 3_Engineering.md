@@ -76,7 +76,7 @@ records.
 | 6 | The founder's own paths: his sheets, his lanes, dossiers, answer files, his marks | they are absent from an agent's work tree (`road/clone-for-agents`) and from the trees in which the road's own workflow runs a change's code; a change to one needs his approval (code-owner review); the same name in other letter case fails the fast checks. Not held: a git command that asks the server for them gets them; and the old test workflow, while it stays to watch, checks out the whole tree. OWED (the founder): move them and their history out of the repository agents can read | the founder |
 | 7 | Hold-close material never enters the repository or GitHub | it is not where agents run, or is closed to them there (the accounts; the sandbox's deny list); for paraphrase, this sentence. Each session pushes only its own branches (the founder's ruling of 20 November 2026); where hold-close material is open to an agent, only its orchestrator pushes, after its scan. OWED: a check against hold-close terms, from a list no agent can read, that refuses a push before it enters GitHub (a check on pull requests keeps them out of main only, and sees no branch without one) | the founder |
 | 8 | The product's promises (the Card; section 7; `PRODUCT_RULINGS.md`) | their tests run on every change that can alter them; the floors' own probes are a wall path; every change to one of the other promise tests is attacked before the merge, whatever trust says: held by the reviewer, and by the orchestrator alone while any agent's token may post the verdict (section 4) | the founder |
-| 9 | The checks and the law themselves: the two workflows, the path map, the code-owner file, the programs the checks run, the reviewer's charge; this file and the entry files, with any file a harness reads in their place | the deciding workflow is read from main and never runs the change's code; a change to one of these paths needs the founder's approval (code-owner review), and a change to a check is attacked first (the file that names the reviewer excepted: it is his alone); agents cannot push a workflow file. OWED where the plan has it: the organisation rule that requires the two workflow files from main | the founder |
+| 9 | The checks and the law themselves: the two workflows, the path map, the code-owner file, the programs the checks run, the reviewer's charge; this file and the entry files, with any file a harness reads in their place | the deciding workflow is read from main and never runs the change's code; a change to one of these paths needs the founder's approval (code-owner review), and a change to a check is attacked first (the file that names the reviewer excepted: it is his alone). Workflow publication follows section 3. OWED where the plan has it: the organisation rule that requires the two workflow files from main | the founder |
 | 10 | The machine outside an agent's own work folder: other folders, other processes, global settings | the harness's sandbox, set where a session cannot switch it off, keeps a session to its work folder where that boundary has been verified. Check the shell, file tools and connectors for each harness (the accounts, below). An agent ends only a process it started itself | the founder |
 | 11 | Other people's and other projects' private material, another orchestrator's session records | the sandbox's deny list and the connector restrictions (the accounts, below). Both roles run under one account, so any separation of their session records depends on the harness. Each orchestrator reads the other's work only on GitHub | its owner |
 | 12 | The Vision | its own amendment clause; code-owner review; a hash test | its keepers |
@@ -121,8 +121,19 @@ manifest, no signing, no second record.
 
 - **A change cannot alter the check that judges it.** The tier and the walls are decided by main's own copy of
   the road, which never runs the change's code. The checks that run code are main's own too, unless the change
-  touches a check path, and that is a wall. No agent can push a workflow file: the founder pushes one, and an
-  agent opens its pull request.
+  touches a check path, and that is a wall.
+- **Workflow publication.** The founder publishes workflow changes. He may also register for this repository
+  a separately held publisher and a transfer reviewer for each eligible exact workflow path. The reviewer is
+  independent of the maker and publisher. At the branch owner's request, the reviewer records on the pull
+  request the approved source tree, destination branch and expected current head. The publisher verifies
+  the approval and the active registration. It adds one commit with the approved tree and the expected head
+  as its sole parent, only while that branch still has that head and every changed path is registered.
+  Wall 7 and its scan requirement apply. The publisher records the commit and tree on the pull request.
+  The founder controls registration, installation, credentials and revocation. The publisher is held apart
+  from makers, reviewers and pull-request code. Routine transfers begin after the reviewed mechanism passes
+  a fictional qualification that the founder registers. The final candidate still needs the required checks,
+  independent verdict and keeper approval. The founder retains authority over the law, promises, deciding
+  CI, ownership and reviewer identity, repository settings, spending and going live.
 - **The full suite runs on the pull request, merged with main as main stood when the run began, and again on
   main after the merge.** If main moved in between, the second run is the one that tells, and a red main is
   reverted (below). Where the repository has a merge queue the first run is of the exact candidate; the run on
