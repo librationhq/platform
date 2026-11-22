@@ -4,8 +4,10 @@
 
 From the repository root, with the development dependencies installed
 (`.venv/bin/pip install -r road/requirements.txt` and `npm --prefix web ci`),
-run this command. It needs Docker on the local Unix socket
-`/var/run/docker.sock`, Node and OpenSSL.
+run this command. It needs Node, OpenSSL 3.x on `PATH` for the verifier,
+and a local Docker engine. The launcher uses the Unix socket selected by
+your Docker context or
+`DOCKER_HOST`, including the default `/var/run/docker.sock`.
 
 ```bash
 .venv/bin/python -m tools.fictional_journey

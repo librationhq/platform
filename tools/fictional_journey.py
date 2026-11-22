@@ -153,10 +153,25 @@ def apply_migrations(docker, container):
         bridge.committed_receipt(applied.stdout)
 
 
+def local_docker_host():
+    # Context inspection reads CLI metadata without connecting to the engine.
+    selectors = ("PATH", "HOME", "DOCKER_CONFIG", "DOCKER_CONTEXT", "DOCKER_HOST")
+    inspected = subprocess.run(
+        ["docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"],
+        env={key: os.environ[key] for key in selectors if key in os.environ},
+        capture_output=True, text=True, timeout=10,
+    )
+    if inspected.returncode:
+        raise RuntimeError("could not resolve the selected Docker context")
+    host = inspected.stdout.strip()
+    if not host.startswith("unix:///") or not Path(host.removeprefix("unix://")).is_socket():
+        raise RuntimeError("select a Docker context or DOCKER_HOST with an existing local Unix socket")
+    return host
+
+
 @contextmanager
-def scratch_database(directory):
-    # Select the local Docker socket and use an empty CLI config.
-    docker = ["docker", "--config", str(directory), "--host", "unix:///var/run/docker.sock"]
+def scratch_database(directory, docker_host):
+    docker = ["docker", "--config", str(directory), "--host", docker_host]
     cidfile = directory / "container-id"
     password = secrets.token_urlsafe(24)
     try:
@@ -244,12 +259,13 @@ def main():
 
     signal.signal(signal.SIGTERM, terminate)
     try:
+        host = local_docker_host()
         with tempfile.TemporaryDirectory(prefix="libration-fictional-") as scratch:
             directory = Path(scratch)
             os.environ.clear()
             os.environ.update(PATH=path, HOME=str(directory))
             subprocess.run(["npm", "--prefix", "web", "run", "build"], cwd=ROOT, check=True)
-            with scratch_database(directory) as dsn:
+            with scratch_database(directory, host) as dsn:
                 serve(FictionalCampus(dsn, directory))
     except KeyboardInterrupt:
         return 0

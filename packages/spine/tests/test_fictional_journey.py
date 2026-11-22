@@ -1,6 +1,7 @@
 """One report through the fictional campus served by the development harness."""
 import os
 from pathlib import Path
+import socket
 import subprocess
 import sys
 import tempfile
@@ -11,6 +12,92 @@ from urllib.parse import urlsplit
 from fastapi.testclient import TestClient
 
 from packages.spine.tests import db_util
+
+
+class JourneyDockerSelection(unittest.TestCase):
+    def setUp(self):
+        self.config = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.dict(os.environ, {
+            "PATH": os.environ["PATH"], "DOCKER_CONFIG": str(self.config),
+        }, clear=True))
+
+    def test_selected_context_and_explicit_host_choose_the_same_local_socket(self):
+        from tools import fictional_journey as journey
+
+        path = self.config / "engine.sock"
+        sock = self.enterContext(socket.socket(socket.AF_UNIX))
+        sock.bind(str(path))
+        host = "unix://" + str(path)
+        subprocess.run(["docker", "context", "create", "fictional", "--docker", "host=" + host],
+                       check=True, capture_output=True)
+        subprocess.run(["docker", "context", "use", "fictional"], check=True, capture_output=True)
+        self.assertEqual(journey.local_docker_host(), host)
+        with patch.dict(os.environ, {"DOCKER_CONTEXT": "fictional"}):
+            self.assertEqual(journey.local_docker_host(), host)
+        with patch.dict(os.environ, {"DOCKER_HOST": host}):
+            self.assertEqual(journey.local_docker_host(), host)
+
+    def test_default_context_keeps_the_standard_socket_when_present(self):
+        from tools import fictional_journey as journey
+
+        with patch.object(Path, "is_socket", autospec=True, return_value=True) as present:
+            self.assertEqual(journey.local_docker_host(), "unix:///var/run/docker.sock")
+        present.assert_called_once_with(Path("/var/run/docker.sock"))
+
+    def test_launcher_starts_docker_with_only_the_selected_socket_and_a_private_config(self):
+        from tools import fictional_journey as journey
+
+        sock = self.enterContext(socket.socket(socket.AF_UNIX))
+        path = self.config / "engine.sock"
+        sock.bind(str(path))
+        host = "unix://" + str(path)
+        run = subprocess.run
+        starts = []
+
+        def observe_start(command, **kwargs):
+            if command[:3] == ["docker", "context", "inspect"]:
+                return run(command, **kwargs)
+            if command[0] == "npm":
+                return subprocess.CompletedProcess(command, 0)
+            starts.append(command[:6])
+            self.assertEqual(Path(command[2]).stat().st_mode & 0o777, 0o700)
+            self.assertNotIn("DOCKER_HOST", os.environ)
+            self.assertNotIn("DOCKER_CONFIG", os.environ)
+            # Stop at the observed daemon boundary without touching an engine.
+            raise subprocess.CalledProcessError(1, "docker run")
+
+        with patch.dict(os.environ, {"DOCKER_HOST": host}), \
+                patch.object(subprocess, "run", side_effect=observe_start), \
+                patch.object(sys, "argv", ["fictional_journey"]), patch("signal.signal"):
+            self.assertEqual(journey.main(), 1)
+        [start] = starts
+        config = Path(start[2])
+        self.assertEqual(start, ["docker", "--config", str(config), "--host", host, "run"])
+        self.assertNotEqual(config, self.config)
+        self.assertFalse(config.exists())
+
+    def test_unavailable_or_non_unix_selections_stop_before_build_or_daemon_commands(self):
+        from tools import fictional_journey as journey
+
+        # Docker context operations use only the temporary CLI metadata. The
+        # test refuses every build and daemon command before it can execute.
+        run = subprocess.run
+
+        def metadata_only(command, **kwargs):
+            self.assertEqual(command[:3], ["docker", "context", "inspect"])
+            return run(command, **kwargs)
+
+        missing = self.config / "missing.sock"
+        run(["docker", "context", "create", "fictional-tcp", "--docker",
+             "host=tcp://127.0.0.1:1"], capture_output=True, check=True)
+        for selection in ({"DOCKER_HOST": "tcp://127.0.0.1:1"},
+                          {"DOCKER_HOST": "unix://" + str(missing)},
+                          {"DOCKER_CONTEXT": "fictional-tcp"},
+                          {"DOCKER_CONTEXT": "fictional-missing"}):
+            with self.subTest(selection=selection), patch.dict(os.environ, selection), \
+                    patch.object(subprocess, "run", side_effect=metadata_only), \
+                    patch.object(sys, "argv", ["fictional_journey"]), patch("signal.signal"):
+                self.assertEqual(journey.main(), 1)
 
 
 class FictionalJourney(unittest.TestCase):
