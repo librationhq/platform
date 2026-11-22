@@ -115,6 +115,7 @@ if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
 import psycopg  # noqa: E402
+from evals.tranche import u7_source  # noqa: E402
 from packages.spine import worker  # noqa: E402
 from packages.spine.understand import spend  # noqa: E402
 from packages.spine.understand.prompts import (  # noqa: E402
@@ -257,7 +258,7 @@ def declared_abstention_disagreements(step, want, got_f):
     return out
 
 
-def grade_case_model(case, fields_by_step):
+def grade_case_model(case, fields_by_step, *, source_observation=None):
     """The expect_model grader, extracted pure so witnesses can drive it.
 
     ⟢ CURE ROUND 2 (the door's limb, 2026-08-23): the first cure landed
@@ -280,7 +281,20 @@ def grade_case_model(case, fields_by_step):
         disagreements.extend(
             declared_abstention_disagreements(
                 step, want, fields_by_step.get(step, {})))
+    if u7_source.DECLARATION in case:
+        if source_observation is None:
+            # A direct fixture grader can compare against its declared header.
+            # The live runner supplies the independently read, seated header.
+            header = [(None, case["channel"], case[u7_source.DECLARATION])]
+            source_observation = u7_source.observe(case, fields_by_step.get("u7"), header, _HARNESS.CHANNELS)
+        if source_observation["status"] == "wrong":
+            disagreements.append("u7.source_and_timestamp: the observed channel or instant "
+                                 "disagrees with the REPORT header")
+        elif source_observation["status"] == "unavailable":
+            carried.append(f"u7.source_and_timestamp: unavailable — {source_observation['reason']}")
     for step, fields in case.get("expect_model", {}).items():
+        if step == "u7" and source_observation and step not in fields_by_step:
+            continue
         got_f = fields_by_step.get(step, {})
         if step in declared:
             continue  # graded above, by the harness's own loop
@@ -289,6 +303,9 @@ def grade_case_model(case, fields_by_step):
             disagreements.append(d)
             continue
         for fname, want in fields.items():
+            if step == "u7" and source_observation and fname not in got_f:
+                carried.append(f"u7.{fname}: unavailable in the retained claim")
+                continue
             ok, note = compare(fname, want, got_f.get(fname))
             if not ok:
                 disagreements.append(f"{step}.{fname}: {note}")
@@ -448,6 +465,36 @@ def load_cases(files):
     return cases
 
 
+def _seated_reports(conn, tenant, card_id):
+    with conn.cursor() as cur:
+        cur.execute("SELECT report_id, source_channel, received_at FROM spine.reports "
+                    "WHERE tenant_id = %s AND card_id = %s ORDER BY received_at, report_id",
+                    (tenant, card_id))
+        return cur.fetchall()
+
+
+def _retained_u7(conn, tenant, card_id, report_id):
+    # A normally routed walk omits in-process claims. Read only this synthetic
+    # card's U7 seal with the actual report ancestry and its retained fields.
+    with conn.cursor() as cur:
+        cur.execute("SELECT a.run_id, a.output, p.prose FROM spine.ai_runs a "
+                    "JOIN spine.tenants t ON t.tenant_id = a.tenant_id AND t.synthetic "
+                    "LEFT JOIN spine.ai_prose p ON p.tenant_id = a.tenant_id "
+                    "AND p.card_id = a.card_id AND p.run_id = a.run_id "
+                    "WHERE a.tenant_id = %s AND a.card_id = %s AND a.step = 'u7' "
+                    "AND a.input_refs @> jsonb_build_array('report:' || %s::text)",
+                    (tenant, card_id, str(report_id)))
+        rows = cur.fetchall()
+    if len(rows) == 1:
+        run_id, sealed, retained = rows[0]
+        restored = {**sealed, **(retained or {})}
+        key = u7_source.FIELD
+        if retained and key in sealed and key in retained and sealed[key] != retained[key]:
+            restored.pop(u7_source.FIELD)
+        return str(run_id), restored
+    return None
+
+
 def main() -> int:
     out_path = os.environ["TRANCHE_OUT"]
     files = os.environ["TRANCHE_FILES"].split(",")
@@ -478,6 +525,11 @@ def main() -> int:
         except Exception as e:                     # noqa: BLE001 — reported
             print(f"resume: OUT unreadable ({e!r}) — starting fresh", flush=True)
 
+    source_cases = {case["id"]: case for case in cases if u7_source.DECLARATION in case}
+    if any(row["id"] in source_cases and row.get("u7_evidence", {}).get("version") != 1 for row in results):
+        print("This checkpoint predates fresh packet measurements. Its original grades are preserved.", flush=True)
+        return 2
+
     for i, case in enumerate(cases):
         if case["id"] in done_ids:
             continue
@@ -494,7 +546,13 @@ def main() -> int:
             card_id = str(cur.fetchone()[0])
         # THE ROW THE PROMPT IS BUILT FROM — through the one home both
         # this runner and `corpus_harness.grade_live` call.
-        seat_the_case(conn, case, tenant_id=tenant, card_id=card_id)
+        seat_the_case(conn, case, tenant_id=tenant, card_id=card_id,
+                      received=case.get(u7_source.DECLARATION))
+        reports = None
+        input_refs = [f"report:{card_id}"]
+        if case["id"] in source_cases:
+            reports = _seated_reports(conn, tenant, card_id)
+            input_refs = [f"report:{report_id}" for report_id, _, _ in reports]
         # ONE READ OF THE GRAPH RELEASE PER CARD, handed to the builder
         # and to the pass — never re-read inside either (f89d4c7 F-1).
         graph_release = graph_release_in_force(conn)
@@ -506,7 +564,7 @@ def main() -> int:
                 prompts=partial(und.prompts_for, conn, card_id,
                                 taxonomy_release=und.taxonomy_release,
                                 graph_release=graph_release),
-                input_refs=[f"report:{card_id}"], model_for=und.model_for,
+                input_refs=input_refs, model_for=und.model_for,
                 taxonomy_release=und.taxonomy_release,
                 graph_release=graph_release,
                 calendar_window=und.window_at(now), now=now,
@@ -516,7 +574,17 @@ def main() -> int:
         secs = round(time.monotonic() - t0, 1)
         claims = walked.get("claims", {})
         fields_by_step = {s: claim_fields(v) for s, v in claims.items()}
-        disagreements, carried = grade_case_model(case, fields_by_step)
+        source = None
+        if reports is not None:
+            origin = "walk" if fields_by_step.get("u7") else None
+            run_id = None
+            if not fields_by_step.get("u7") and len(reports) == 1:
+                retained = _retained_u7(conn, tenant, card_id, reports[0][0])
+                if retained is not None:
+                    run_id, fields_by_step["u7"] = retained
+                    origin = "sealed_run"
+            source = u7_source.observe(case, fields_by_step.get("u7"), reports, _HARNESS.CHANNELS)
+        disagreements, carried = grade_case_model(case, fields_by_step, source_observation=source)
         exp = case.get("expect", {})
         if "route" in exp and str(walked.get("route")) != str(exp["route"]):
             disagreements.append(f"route: {exp['route']!r} != {walked.get('route')!r}")
@@ -530,9 +598,25 @@ def main() -> int:
                "carried": carried,
                "route": str(walked.get("route")), "secs": secs,
                "spend_total_usd": usd}
+        if source is not None:
+            row["u7_source_observation"] = source
+            fields = fields_by_step.get("u7", {})
+            expected_fields = case["expect_model"]["u7"]
+            observed_fields = sorted(expected_fields.keys() & fields.keys())
+            row["u7_observed_fields"] = observed_fields
+            row["u7_evidence"] = {
+                "version": 1, "tenant_id": tenant, "card_id": card_id,
+                "report_ids": [str(report_id) for report_id, _, _ in reports],
+                "claim_origin": origin, "run_id": run_id,
+            }
+            if not disagreements and (source["status"] == "unavailable" or len(observed_fields) < len(expected_fields)):
+                row["passed"] = None
         results.append(row)
+        verdict = "PASS" if row["passed"] else f"DISAGREE({len(disagreements)})"
+        if row["passed"] is None:
+            verdict = "UNAVAILABLE"
         print(f"[{i+1}/{len(cases)}] {case['id']}: "
-              f"{'PASS' if row['passed'] else 'DISAGREE(' + str(len(disagreements)) + ')'} "
+              f"{verdict} "
               f"route={row['route']} {secs}s ${usd:.3f}", flush=True)
         pathlib.Path(out_path).write_text(
             json.dumps({"results": results, "stop": reason,
@@ -551,15 +635,24 @@ def main() -> int:
     for r in results:
         for k in r["classes"]:
             strata.setdefault(k, []).append(r["passed"])
-    summary = {s: {"n": len(v), "pass": sum(v),
-                   "wilson95": [round(x, 4) for x in wilson(sum(v), len(v))]}
-               for s, v in strata.items()}
+    summary = {}
+    for name, values in strata.items():
+        scored = [value for value in values if value is not None]
+        summary[name] = {"n": len(scored), "pass": sum(scored),
+                         "wilson95": [round(x, 4) for x in wilson(sum(scored), len(scored))] if scored else None}
+        if len(scored) < len(values):
+            summary[name]["unavailable"] = len(values) - len(scored)
     final = {"ran_at": datetime.now(timezone.utc).isoformat(), "files": files,
              "cases_run": len(results),
-             "passed": sum(r["passed"] for r in results),
+             "passed": sum(r["passed"] is True for r in results),
              "stop": stop, "stop_diagnosis": stop_diag,
              "strata": summary, "results": results,
              "spend_total_usd": results[-1]["spend_total_usd"] if results else 0}
+    if source_cases:
+        observations = [row["u7_source_observation"]["status"] for row in results if row["id"] in source_cases]
+        correct, wrong = observations.count("correct"), observations.count("wrong")
+        final["u7_source"] = {"correct": correct, "wrong": wrong, "n": correct + wrong,
+                              "unavailable": observations.count("unavailable")}
     pathlib.Path(out_path).write_text(
         json.dumps(final, indent=1, default=str), encoding="utf-8")
     print(json.dumps({k: v for k, v in final.items() if k != "results"},
