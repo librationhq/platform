@@ -1,6 +1,10 @@
 """Reconcile historical U7 scores from information the saved checkpoint actually retained."""
+import fcntl
 import hashlib
+import os
+from contextlib import contextmanager
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from evals.tranche import u7_source
 
@@ -76,6 +80,39 @@ def _score(case, row, compare_field, channels):
         row["passed"] = None
 
 
+@contextmanager
+def existing_checkpoint_lock():
+    # The tranche updates its checkpoint in place. Serialize readers of an
+    # existing file through the final write so they cannot both buy its tail.
+    try:
+        checkpoint = open(os.environ["TRANCHE_OUT"], "rb")
+    except FileNotFoundError:
+        yield
+        return
+    with checkpoint:
+        fcntl.flock(checkpoint, fcntl.LOCK_EX)
+        yield
+
+
+def _save_original(archive, original):
+    if not archive.exists():
+        # Keep an incomplete write private. Linking the finished file
+        # publishes the archive atomically without replacing another copy.
+        with NamedTemporaryFile(dir=archive.parent) as staged:
+            if staged.write(original) != len(original):
+                raise OSError("incomplete checkpoint archive write")
+            staged.flush()
+            os.fsync(staged.fileno())
+            try:
+                os.link(staged.name, archive)
+            except FileExistsError:
+                pass  # another caller published first; verify its bytes below
+            else:
+                return
+    if archive.read_bytes() != original:
+        raise ValueError("the existing checkpoint archive differs from its digest")
+
+
 def reconcile(path, original, rows, cases, compare_field, channels):
     legacy = [row for row in rows if row["id"] in cases and "u7_legacy_checkpoint_sha256" not in row
               and row.get("u7_evidence", {}).get("version") != 1]
@@ -83,14 +120,7 @@ def reconcile(path, original, rows, cases, compare_field, channels):
         return
     digest = hashlib.sha256(original).hexdigest()
     archive = Path(f"{path}.legacy-{digest}")
-    # Save the exact input, including rows of other kinds, before any regrade
-    # can overwrite it. On a retry only a byte-identical archive may be reused.
-    try:
-        with archive.open("xb") as stream:
-            stream.write(original)
-    except FileExistsError:
-        if archive.read_bytes() != original:
-            raise ValueError("the existing checkpoint archive differs from its digest")
+    _save_original(archive, original)
     for row in legacy:
         _score(cases[row["id"]], row, compare_field, channels)
         row["u7_legacy_checkpoint_sha256"] = digest

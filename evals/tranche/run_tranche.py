@@ -495,6 +495,7 @@ def _retained_u7(conn, tenant, card_id, report_id):
     return None
 
 
+@u7_legacy.existing_checkpoint_lock()
 def main() -> int:
     out_path = os.environ["TRANCHE_OUT"]
     files = os.environ["TRANCHE_FILES"].split(",")
