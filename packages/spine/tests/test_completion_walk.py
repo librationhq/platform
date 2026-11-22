@@ -953,8 +953,9 @@ class CompletionWalk(unittest.TestCase):
                     _k, name, path, calls = entry
                     self.assertIn(path, files, f"{name}: {path} is gone")
                     for call in calls:
-                        self.assertIn(call, files[path],
-                                      f"{name} no longer calls {call}")
+                        self.assertTrue(call in files[path],
+                                        f"{name} ({path}) no longer calls "
+                                        f"{call}")
                 elif entry[0] == "page":
                     self.assertIn(entry[2], routes, entry[1])
                 else:
@@ -1468,6 +1469,12 @@ class CompletionWalk(unittest.TestCase):
         print(f"\n--- step 8b: the recovery beats reported {seen}; "
               f"her read: {read['state']} {read['deliveries']}",
               file=sys.stderr)
+        # nothing sent twice: each phone holds the notice once, or not at all
+        now = {ref: len(self.carrier.phone(p)) - phones[ref]
+               for ref, p in case.PHONE.items()}
+        self.assertEqual(now, {case.HARMED: 1, case.REFUSED: 0,
+                               case.STOPPED: 0},
+                         "a phone holds the notice twice, or not at all")
         self.assertEqual(seen, {"resumed": 1, "swept": 1, "reconciled": 1},
                          "the in-flight send was not recovered by the path "
                          "the product names")
@@ -1475,12 +1482,6 @@ class CompletionWalk(unittest.TestCase):
         self.assertEqual(self.ladder(read), {"gateway_accepted": 1,
                                              "failed": 1,
                                              "endpoint_suppressed": 1}, read)
-        # nothing sent twice: each phone holds the notice once, or not at all
-        now = {ref: len(self.carrier.phone(p)) - phones[ref]
-               for ref, p in case.PHONE.items()}
-        self.assertEqual(now, {case.HARMED: 1, case.REFUSED: 0,
-                               case.STOPPED: 0},
-                         "a phone holds the notice twice, or not at all")
         self.case["d_notice"] = notice
 
     # ── 7 · PROOF ─────────────────────────────────────────────────────────
@@ -1852,9 +1853,10 @@ class CompletionWalk(unittest.TestCase):
                      self.logins.seen} - {None}
         self.assertEqual(processes, {"second API process",
                                      "the worker that dies"}, processes)
-        self.assertEqual(self.logins.wrong(), [],
-                         "the product connected as something other than "
-                         "the application's own login")
+        wrong = self.logins.wrong()
+        self.assertFalse(wrong, f"{len(wrong)} connections the product "
+                         "opened were not the application's own login; the "
+                         f"first: {wrong[:2]}")
 
     def api(self):
         from packages.spine.api import app as api
