@@ -861,8 +861,10 @@ class OverflowMarkAndScrubTest(_Fixture):
 
         THE CONTEST DOOR (`appeal.submit_appeal`) and the receipt page's
         contest run no drain of their own (`_drain_locked` has one caller,
-        `submit_report`; its callers are the web report door and the text
-        door), so this cure has nothing to confine there."""
+        `submit_report`; its callers are the web report door ~~and the text
+        door~~, the text door and the console's re-admission from
+        quarantine, `damper.readmit_quarantined` — 2026-11-22, #510 round
+        three), so this cure has nothing to confine there."""
         for disposition in ("admitted", "queued"):
             with self.subTest(disposition):
                 try:
