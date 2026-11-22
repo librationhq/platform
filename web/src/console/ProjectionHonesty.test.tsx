@@ -1,4 +1,4 @@
-import { render, waitFor } from '@testing-library/react'
+import { queryAllByRole, render, waitFor } from '@testing-library/react'
 import { cloneElement } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 
@@ -18,6 +18,7 @@ vi.mock('./Entry', async (importOriginal) => {
 afterEach(() => vi.restoreAllMocks())
 
 const cardId = '11111111-2222-4333-8444-555555555555'
+const failedFate = '✕ 1 SMS · the carrier failed it — nothing reached them'
 const deliveries: DeliveryRung[] = Object.entries(evidence).flatMap(([proof, states]) =>
   states.map((state): DeliveryRung => {
     const claimsRead = proof === 'first_party_read'
@@ -93,7 +94,7 @@ function assertHonestCard(container: ParentNode, panel: Element) {
   // send. They do not display a receipt or a ladder state.
   const [held, failed, withheld] = rows.slice(rungs.length)
   expect(held.textContent).toBe('◦ 1 SMS · they texted STOP — honored ahead of the roster')
-  expect(failed.textContent).toBe('✕ 1 SMS · the carrier failed it — nothing reached them')
+  expect(failed.textContent).toBe(failedFate)
   expect(withheld.hasAttribute('data-entry-witness')).toBe(true)
   expect(withheld.textContent).toBe(
     'Recipient identities are withheld from this seatwithheld · you act on the audience, not the person',
@@ -139,6 +140,62 @@ it('only changes Entry text when delivery evidence changes', async () => {
   expect(await textOutsideEntries(rungs)).toBe(withoutReceipts)
   for (const rung of rungs) {
     expect(await textOutsideEntries([rung]), rung.state).toBe(withoutReceipts)
+  }
+})
+
+it('keeps receipt claims in Entry across empty, failed, gateway and first-party reads', async () => {
+  const reason = 'A human read the exercise brief before approving the notice.'
+  const cases = [
+    { state: undefined, permittedNote: 'Nothing has been dispatched for this notice yet.' },
+    { state: 'failed', permittedNote: failedFate },
+    { state: 'gateway_accepted' },
+    { state: 'confirmed_read' },
+  ]
+
+  async function readPresentation({ state, permittedNote }: typeof cases[number]) {
+    const rows = deliveries.filter((rung) => rung.state === state)
+    expect(rows).toHaveLength(state ? 1 : 0)
+    const { container, panel, unmount } = await readCard({
+      ...notice, deliveries: rows, approval: { ...notice.approval!, reason },
+    })
+    const rung = rows[0]
+    expect(panel.querySelectorAll('[data-entry-witness].confirmed'))
+      .toHaveLength(rung?.claims_read ? 1 : 0)
+    expect(panel.querySelectorAll('[data-entry-witness].presumed'))
+      .toHaveLength(rung?.honesty === 'presumed' ? 1 : 0)
+
+    const accessibleNames = new Map<Element, string>()
+    const buttons = queryAllByRole(container, 'button', {
+      name: (name, button) => {
+        if (button.closest('[data-entry-witness]')) return false
+        accessibleNames.set(button, name)
+        return true
+      },
+    })
+    const names = buttons.map((button) => accessibleNames.get(button)).sort()
+    const titles = buttons.map((button) => button.getAttribute('title') ?? '').sort()
+
+    const snapshot = container.cloneNode(true) as Element
+    unmount()
+    snapshot.querySelectorAll('[data-entry-witness]').forEach((entry) => entry.remove())
+    // The panel can say why a send failed or that there were no sends.
+    // Exempt one exact approved reason, only from the panel that owns it.
+    if (permittedNote) {
+      const delivery = snapshot.querySelector('.deliverypanel')!
+      expect(delivery.textContent).toContain(permittedNote)
+      delivery.textContent = delivery.textContent!.replace(permittedNote, '')
+    }
+    const text = (snapshot.textContent ?? '').replace(/\s+/g, ' ').trim()
+    expect(text).toContain(reason)
+    return { text, names, titles }
+  }
+
+  const empty = await readPresentation(cases[0])
+  for (const fixture of cases.slice(1)) {
+    const actual = await readPresentation(fixture)
+    expect.soft(actual.text, fixture.state + ' visible text outside Entry').toBe(empty.text)
+    expect.soft(actual.names, fixture.state + ' button accessible names outside Entry').toEqual(empty.names)
+    expect.soft(actual.titles, fixture.state + ' button titles outside Entry').toEqual(empty.titles)
   }
 })
 
