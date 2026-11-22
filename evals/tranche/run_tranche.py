@@ -115,6 +115,7 @@ if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
 import psycopg  # noqa: E402
+from evals.tranche import u7_capture  # noqa: E402
 from packages.spine import worker  # noqa: E402
 from packages.spine.understand import spend  # noqa: E402
 from packages.spine.understand.prompts import (  # noqa: E402
@@ -481,6 +482,14 @@ def main() -> int:
     for i, case in enumerate(cases):
         if case["id"] in done_ids:
             continue
+        acquire_source = u7_capture.DECLARATION in case
+        received = None
+        if acquire_source:
+            synthetic, = conn.execute("SELECT synthetic FROM spine.tenants WHERE tenant_id = %s", (tenant,)).fetchone()
+            if not synthetic:
+                print("U7 source capture requires a fictional tenant.", flush=True)
+                return 2
+            received = u7_capture.fixture_time(case[u7_capture.DECLARATION])
         wait_out_open_breaker(conn)
         und = worker.assemble_understanding(
             conn, window_at=lambda now: "business_hours")
@@ -494,7 +503,8 @@ def main() -> int:
             card_id = str(cur.fetchone()[0])
         # THE ROW THE PROMPT IS BUILT FROM — through the one home both
         # this runner and `corpus_harness.grade_live` call.
-        seat_the_case(conn, case, tenant_id=tenant, card_id=card_id)
+        seat_the_case(conn, case, tenant_id=tenant, card_id=card_id, received=received)
+        capture = u7_capture.SourceCapture(und.call, _HARNESS.CHANNELS) if received is not None else None
         # ONE READ OF THE GRAPH RELEASE PER CARD, handed to the builder
         # and to the pass — never re-read inside either (f89d4c7 F-1).
         graph_release = graph_release_in_force(conn)
@@ -502,7 +512,7 @@ def main() -> int:
         t0 = time.monotonic()
         try:
             walked = understand_and_route(
-                conn, tenant_id=tenant, card_id=card_id, call=und.call,
+                conn, tenant_id=tenant, card_id=card_id, call=capture or und.call,
                 prompts=partial(und.prompts_for, conn, card_id,
                                 taxonomy_release=und.taxonomy_release,
                                 graph_release=graph_release),
@@ -530,6 +540,9 @@ def main() -> int:
                "carried": carried,
                "route": str(walked.get("route")), "secs": secs,
                "spend_total_usd": usd}
+        if acquire_source:
+            row["u7_source_capture"] = (capture.attributed(conn, tenant, card_id) if capture is not None
+                                        else u7_capture.unavailable("invalid_fixture_time"))
         results.append(row)
         print(f"[{i+1}/{len(cases)}] {case['id']}: "
               f"{'PASS' if row['passed'] else 'DISAGREE(' + str(len(disagreements)) + ')'} "
