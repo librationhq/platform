@@ -20,17 +20,20 @@ import pathlib
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from http import HTTPStatus
 from typing import Literal
 from urllib.parse import parse_qs
 
 import psycopg
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import (BaseModel, ConfigDict, Field, ValidationError,
                       field_validator, model_validator)
 from starlette.concurrency import run_in_threadpool
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from packages.spine import appeal, ride_back
 from packages.spine.api import receipt_door, session
@@ -87,6 +90,55 @@ async def validation_refused(request: Request, exc: RequestValidationError):
         {"type": e["type"], "loc": e["loc"][:1],
          "msg": e["msg"] if e["type"] == "value_error" else "Invalid input."}
         for e in exc.errors()]})
+
+
+def _wants_member_error_page(request: Request) -> bool:
+    path = request.scope["path"]
+    root = request.scope.get("root_path", "").rstrip("/")
+    if root and (path == root or path.startswith(f"{root}/")):
+        path = path[len(root):]
+    segment = next((piece.casefold() for piece in path.split("/") if piece), "")
+    if segment in (*_MACHINE_PREFIXES, "assets", "console", "docs", "redoc",
+                   "openapi.json", "healthz"):
+        return False
+    for item in request.headers.get("accept", "").split(","):
+        media, *parameters = item.lower().split(";")
+        if media.strip() != "text/html":
+            continue
+        quality = next((value.strip() for field in parameters
+                        for name, _, value in (field.partition("="),)
+                        if name.strip() == "q"), "1")
+        try:
+            if 0 < float(quality) <= 1:
+                return True
+        except ValueError:
+            continue
+    return False
+
+
+@app.exception_handler(StarletteHTTPException)
+async def browser_http_error(request: Request, exc: StarletteHTTPException):
+    headlines = {
+        HTTPStatus.NOT_FOUND: "That page does not exist",
+        HTTPStatus.METHOD_NOT_ALLOWED: "This page does not support that action",
+    }
+    if (exc.status_code in headlines and exc.detail == HTTPStatus(exc.status_code).phrase
+            and _wants_member_error_page(request)):
+        return HTMLResponse(
+            receipt_door.browser_error_page(headlines[exc.status_code]),
+            status_code=exc.status_code, headers={**_PAGE_HEADERS, **(exc.headers or {})},
+        )
+    return await http_exception_handler(request, exc)
+
+
+@app.exception_handler(Exception)
+async def browser_server_error(request: Request, _exc: Exception):
+    if _wants_member_error_page(request):
+        return HTMLResponse(
+            receipt_door.browser_error_page("Something went wrong here", unavailable=True),
+            status_code=500, headers=_PAGE_HEADERS,
+        )
+    return PlainTextResponse(HTTPStatus.INTERNAL_SERVER_ERROR.phrase, status_code=500)
 
 
 def _openapi() -> dict:

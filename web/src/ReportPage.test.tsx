@@ -30,6 +30,63 @@ const macrotask = () => new Promise<void>((done) => { setTimeout(done, 0) })
 afterEach(() => vi.restoreAllMocks())
 
 describe('the receipt offers the contest', () => {
+
+  it('shows the seated request-for-review words after a lost reply and keeps the receipt and retry', async () => {
+    const contest = 'The fictional ramp is still blocked.'
+    const received: unknown[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      if (url === '/api/intake/safety-posture') {
+        return Response.json({ elevate_safety_line: false })
+      }
+      expect(url).toBe('/api/reports')
+      const body = JSON.parse(String(init?.body))
+      if (!body.appeal) return Response.json({
+        disposition: 'admitted', card_id: 'c-1', report_id: 'r-1',
+        receipt: RECEIPT, emergency_redirect: false,
+      })
+      received.push(body)
+      if (received.length === 1) {
+        throw new TypeError('Fictional connection closed before the review reply')
+      }
+      return Response.json({ words: HELD, mark: 'DRAFT, not locked',
+        emergency_redirect: false })
+    })
+
+    const testRouter = createRouter({ routeTree: router.routeTree,
+      history: createMemoryHistory({ initialEntries: ['/'] }) })
+    render(<RouterProvider router={testRouter} />)
+    fireEvent.change(await screen.findByLabelText('What is happening, and where?'),
+      { target: { value: 'The fictional ramp is blocked.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
+    const link = await screen.findByRole('link', { name: "Your report's status" })
+    expect(link.getAttribute('href')).toBe(`/r/${RECEIPT}`)
+
+    fireEvent.change(screen.getByLabelText('What is wrong with how this was handled?'),
+      { target: { value: contest } })
+    fireEvent.click(screen.getByRole('button', { name: 'Say this is wrong' }))
+    const status = screen.getByRole('status')
+    await waitFor(() => {
+      // Founder seating on issue #445, 21 November 2026, for the lost reply.
+      const failure = status.querySelector('.banner--pending')
+      expect(failure?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        'We could not confirm that we received your request for review. Please try again.',
+      )
+    })
+    expect(status.textContent).toContain('Received. Your report is on the record.')
+    expect(status.textContent).not.toContain(HELD)
+    expect(screen.getByRole('link', { name: "Your report's status" })).toBe(link)
+    expect((screen.getByLabelText('What is wrong with how this was handled?') as HTMLTextAreaElement)
+      .value).toBe(contest)
+
+    const request = { content_text: contest, appeal: { receipt: RECEIPT } }
+    expect(received).toEqual([request])
+    fireEvent.click(screen.getByRole('button', { name: 'Say this is wrong' }))
+    await screen.findByText(HELD, { exact: false })
+    expect(status.textContent).toContain(`${HELD} DRAFT — not seated`)
+    expect(status.querySelector('.banner--pending')).toBeNull()
+    expect(screen.getByRole('link', { name: "Your report's status" })).toBe(link)
+    expect(received).toEqual([request, request])
+  })
   it('keeps the receipt in state and sends it only in the contest body', async () => {
     const calls: { url: string; body: unknown }[] = []
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -172,7 +229,13 @@ describe('the rendered emergency guidance confirmation', () => {
     const seal = vi.fn().mockImplementationOnce(failure)
       .mockImplementationOnce(() => new Promise<Response>((resolve) => { resolveRetry = resolve }))
     const view = await send(seal)
-    await screen.findByText(unconfirmed, { exact: false })
+    const unconfirmedMessage = await screen.findByText(unconfirmed, { exact: false })
+    expect(unconfirmedMessage.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'We could not confirm that this guidance was recorded. Do not wait for confirmation — call the numbers above.',
+    )
+    const guidanceStatus = unconfirmedMessage.closest('[role="status"]')!
+    expect(guidanceStatus.textContent).not.toContain('DRAFT — not seated')
+    expect(guidanceStatus.querySelector('button')?.textContent).toBe(retryName)
     expect(screen.getByRole('main').textContent).toContain('Call 911')
     expect(screen.getByRole('main').textContent).toContain('555-0199')
     expect(screen.queryByText('This guidance was recorded.')).toBeNull()
@@ -182,7 +245,8 @@ describe('the rendered emergency guidance confirmation', () => {
     expect((screen.getByRole('button', { name: retryName }) as HTMLButtonElement).disabled).toBe(true)
     expect(view.seals()).toHaveLength(2)
     await act(async () => { resolveRetry(json({ sealed: true, already_sealed: true })) })
-    await screen.findByText('This guidance was recorded.')
+    const confirmed = await screen.findByText('This guidance was recorded.')
+    expect(confirmed.closest('[role="status"]')?.textContent).toBe('This guidance was recorded.')
     expect(screen.queryByText(unconfirmed, { exact: false })).toBeNull()
     expect(screen.queryByRole('button', { name: retryName })).toBeNull()
     view.renderAgain()
@@ -368,7 +432,7 @@ describe('the rendered emergency guidance confirmation', () => {
       expect(first?.aborted).toBe(true)
       expect(retryButton().disabled).toBe(false)
       expect(screen.getByText(unconfirmed, { exact: false }).closest('[role="status"]')
-        ?.textContent).toContain('DRAFT — not seated')
+        ?.textContent).not.toContain('DRAFT — not seated')
       expect(screen.queryByText(recorded)).toBeNull()
       expect(screen.getByRole('main').textContent).not.toContain(recordStep)
       realTimeouts()
