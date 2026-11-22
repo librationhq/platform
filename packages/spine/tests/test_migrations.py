@@ -23,6 +23,7 @@ The laws it holds today:
 """
 from __future__ import annotations
 
+from collections import Counter
 import contextlib
 import io
 import pathlib
@@ -1701,6 +1702,24 @@ def _authorization_comments() -> dict[str, str]:
     return blocks
 
 
+def _allowance_guidance(found: list[str], allowed: list[str]) -> str:
+    if found == allowed:
+        return ""
+    observed, recorded = Counter(found), Counter(allowed)
+    steps = []
+    if unused := recorded - observed:
+        steps.append(f"Remove unused occurrences {list(unused.elements())} "
+                     "from the draft's ALLOWED_WEAKENINGS entry.")
+    if unlisted := observed - recorded:
+        steps.append(f"Review unlisted SQL occurrences {list(unlisted.elements())}. "
+                     "Undo an unintended draft change. For an intended change, "
+                     "record the shape and its reason in ALLOWED_WEAKENINGS and "
+                     "cover it with a named= probe in db/apply_harness.py. "
+                     "A weakening of a product promise requires the founder's "
+                     "approval under 3_Engineering.md, sections 2 and 9.")
+    return " ".join(steps) or "List the approved occurrences in SQL order."
+
+
 class TestMigrationCorpus(unittest.TestCase):
     def test_migrations_exist_and_gapless(self):
         self.assertTrue(MIGRATIONS, "db/migrations is empty")
@@ -1817,12 +1836,9 @@ class TestMigrationCorpus(unittest.TestCase):
                        for a in ALLOWED_WEAKENINGS.get(version, [])]
             self.assertEqual(
                 found, allowed,
-                f"{p.name}: L6 — weakening shape(s) not enumerated in "
-                f"ALLOWED_WEAKENINGS: {found} vs {allowed}. Restore the guard "
-                "or obtain the founder's approval under 3_Engineering.md, "
-                "sections 2 and 9. An approved weakening needs its reason "
-                "here and a named= probe in db/apply_harness.py for the "
-                "promise it affects.")
+                f"{p.name}: L6 — SQL contains {found}. "
+                f"ALLOWED_WEAKENINGS records {allowed}. "
+                f"{_allowance_guidance(found, allowed)}")
 
     def test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING(self):
         """**THE FOUNDER'S C5-10 RULING, HALF ONE:** *"`ENABLE REPLICA
