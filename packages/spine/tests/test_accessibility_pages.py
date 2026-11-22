@@ -3,6 +3,7 @@ import html
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import tempfile
@@ -72,32 +73,42 @@ def schema_objects(schema: dict, node: object) -> Iterator[dict]:
             node = node.get(part.replace("~1", "/").replace("~0", "~"))
 
 
-def schema_declares_html(schema: dict, path: str | None, method: str) -> bool:
+def schema_html_statuses(schema: dict, path: str | None, method: str) -> set[str]:
     path_item = schema.get("paths", {}).get(path)
+    statuses = set()
     for item in schema_objects(schema, path_item):
         operation = item.get(method.lower()) or {}
-        for response in (operation.get("responses") or {}).values():
+        for status, response in (operation.get("responses") or {}).items():
             for resolved in schema_objects(schema, response):
                 if any(is_html(media_type) for media_type in (resolved.get("content") or {})):
-                    return True
-    return False
+                    statuses.add(str(status))
+    return statuses
 
 
-def declared_html_routes(app: FastAPI) -> set[tuple[str, str]]:
+def html_route_inventory(app: FastAPI) -> tuple[set[tuple[str, str]], set[tuple[str, str, int]]]:
     # Use the same effective document the openapi.json handler publishes,
     # including the app's own schema augmentation. Keep live declarations
     # as well so hidden-from-schema routes retain their coverage.
     schema = app.openapi()
-    return {
-        (method, route.path)
-        for route in iter_route_contexts(app.routes)
-        if isinstance(route.original_route, APIRoute)
-        if route.path is not None and route.methods
-        for method in route.methods
-        # OpenAPI uses paths without converter types and lower-case verbs.
-        # Keep the actual registered path in the served-response census.
-        if declares_html(route) or schema_declares_html(schema, route.path_format, method)
-    }
+    routes = set()
+    responses = set()
+    for route in iter_route_contexts(app.routes):
+        if not isinstance(route.original_route, APIRoute) or route.path is None:
+            continue
+        for method in route.methods or ():
+            # OpenAPI paths omit converter types and use lower-case verbs.
+            # Keep the actual registered path in the fixture census.
+            statuses = schema_html_statuses(schema, route.path_format, method)
+            if declares_html(route) or statuses:
+                routes.add((method, route.path))
+            # A range or default still enrolls the route, but only an
+            # explicit HTTP status names one concrete response to capture.
+            responses.update(
+                (method, route.path, int(status))
+                for status in statuses
+                if re.fullmatch(r"[1-5][0-9]{2}", status)
+            )
+    return routes, responses
 
 
 class ResolvedAccessibilityRoutes(unittest.TestCase):
@@ -147,7 +158,75 @@ class ResolvedAccessibilityRoutes(unittest.TestCase):
             self.assertEqual(reply.status_code, 406)
             self.assertTrue(is_html(reply.headers["content-type"]))
             self.assertEqual(client.post(path).json(), {"card": 7})
-        self.assertEqual(declared_html_routes(app), {("GET", "/fictional/directions/{card:int}")})
+        registered = "/fictional/directions/{card:int}"
+        self.assertEqual(
+            html_route_inventory(app), ({("GET", registered)}, {("GET", registered, 406)})
+        )
+
+    def test_existing_receipt_needs_a_fixture_for_a_new_published_html_status(self):
+        app = FastAPI()
+        path = "/r/{receipt}"
+        alternative = {"description": "Fictional directions help", "content": {"text/html": {}}}
+
+        @app.get(path, response_class=HTMLResponse, responses={406: alternative})
+        def receipt(receipt: str, need_help: bool = False):
+            if need_help:
+                return HTMLResponse(
+                    '<title>Directions help</title><label for="note">Directions note</label><input id="note">',
+                    status_code=406,
+                )
+            return api.report_read(receipt)
+
+        # The normal receipt declaration is hidden from OpenAPI. Register
+        # this fictional case first so its extra state is served at the
+        # same already-enrolled path while the usual receipt fixtures run.
+        app.router.routes.extend(api.app.routes)
+        with TestClient(app, base_url="http://example.edu") as client:
+            operation = client.get("/openapi.json").json()["paths"][path]["get"]
+            self.assertIn("text/html", operation["responses"]["200"]["content"])
+            self.assertIn("text/html", operation["responses"]["406"]["content"])
+            extra = client.get(f"/r/{RECEIPT}", params={"need_help": True})
+            self.assertEqual(extra.status_code, 406)
+            self.assertTrue(is_html(extra.headers["content-type"]))
+
+        check = "test_member_routes_serve_the_html_used_in_the_accessibility_audit"
+        original = ServerAccessibilityPages(check)
+
+        class WithDirectionsHelp(ServerAccessibilityPages):
+            def receipt_pages(self):
+                super().receipt_pages()
+                self.capture("receipt directions help", self.client.get(
+                    f"/r/{RECEIPT}", params={"need_help": True}
+                ), 406, '<label for="note">Directions note</label>')
+
+        complete = WithDirectionsHelp(check)
+        with patch.object(api, "app", app):
+            missing = original.run()
+            covered = complete.run()
+        self.assertEqual(missing.errors, [])
+        self.assertEqual(len(missing.failures), 1, "The old 200 fixture credited the new 406 page")
+        self.assertIn("('GET', '/r/{receipt}', 406)", missing.failures[0][1])
+        self.assertTrue(covered.wasSuccessful(), covered.failures + covered.errors)
+        self.assertEqual(set(complete.pages) - set(original.pages), {"receipt directions help"})
+
+    def test_published_status_ranges_enroll_the_route_without_naming_a_fixture_status(self):
+        app = FastAPI()
+        path = "/fictional/directions"
+        help_content = {"description": "Fictional help", "content": {"text/html": {}}}
+
+        @app.get(path, openapi_extra={"responses": {"4XX": help_content, "default": help_content}})
+        def directions(need_help: bool = False):
+            if need_help:
+                return HTMLResponse("<title>Directions help</title>", status_code=406)
+            return {"state": "ready"}
+
+        with TestClient(app, base_url="http://example.edu") as client:
+            code_map = client.get("/openapi.json").json()["paths"][path]["get"]["responses"]
+            self.assertIn("text/html", code_map["4XX"]["content"])
+            self.assertIn("text/html", code_map["default"]["content"])
+            self.assertEqual(client.get(path).json(), {"state": "ready"})
+            self.assertEqual(client.get(path, params={"need_help": True}).status_code, 406)
+        self.assertEqual(html_route_inventory(app), ({("GET", path)}, set()))
 
     def test_nested_prefixes_and_alternative_html_responses(self):
         app = FastAPI(openapi_url=None)
@@ -187,7 +266,10 @@ class ResolvedAccessibilityRoutes(unittest.TestCase):
                 self.assertEqual(client.post(f"{base}/choice").json(), {"state": "ready"})
                 self.assertEqual(client.get(f"{base}/status").json(), {"state": "ready"})
                 expected.update({("GET", f"{base}/directions"), ("POST", f"{base}/choice")})
-        self.assertEqual(declared_html_routes(app), expected)
+        self.assertEqual(
+            html_route_inventory(app),
+            (expected, {(method, path, 404) for method, path in expected if method == "POST"}),
+        )
 
     def test_four_live_includes_resolve_to_their_public_json_entries(self):
         witnesses = {
@@ -305,7 +387,7 @@ class ServerAccessibilityPages(unittest.TestCase):
         self.cursor = self.conn.cursor.return_value.__enter__.return_value
         self.connect = self.enterContext(patch.object(api, "_conn", return_value=self.conn))
         self.pages = {}
-        self.html_routes = set()
+        self.html_responses = set()
 
     def capture(self, name, response, status, *markers):
         self.assertEqual(response.status_code, status, name)
@@ -318,7 +400,7 @@ class ServerAccessibilityPages(unittest.TestCase):
                 .replace(STOP, "{token}").replace(FIXTURE_ID, "{token}"))
         if path == "/n/{token}/no":
             path = "/n/{token}/{word}"
-        self.html_routes.add((response.request.method, path))
+        self.html_responses.add((response.request.method, path, response.status_code))
 
     def receipt_pages(self):
         state = receipt_door.Status("received", FIXTURE_ID, PLACE, None)
@@ -455,7 +537,11 @@ class ServerAccessibilityPages(unittest.TestCase):
         self.receipt_pages()
         self.notice_pages()
         self.email_pages()
-        self.assertSetEqual(self.html_routes, declared_html_routes(api.app) | MIXED_HTML_ROUTES)
+        routes, responses = html_route_inventory(api.app)
+        captured_routes = {(method, path) for method, path, _ in self.html_responses}
+        self.assertSetEqual(captured_routes, routes | MIXED_HTML_ROUTES)
+        missing = responses - self.html_responses
+        self.assertFalse(missing, f"Published HTML responses need fixtures: {sorted(missing)}")
 
     def test_server_mount_serves_the_same_shell_for_every_spa_entry(self):
         shell = (WEB / "index.html").read_bytes()
