@@ -889,6 +889,54 @@ class Fast(Tmp):
         verdict, words = fast.check_scan(self.dir, (base, [("A", "agents.override.md")], []))  # a twin in another case
         self.assertEqual(verdict, "FAIL"); self.assertIn("cannot see (letter case): 'agents.override.md'", words)
 
+    def test_home_directory_paths_fail_the_fast_scan_without_showing_the_value(self):
+        base = self.repo()
+        account = "fictional-home" + "-case-475"
+        windows_separator = chr(92)
+        mac_path = "/".join(("", "Users", account, "example.txt"))
+        linux_path = "/".join(("", "home", account, "example.txt"))
+        cases = {
+            "macOS": mac_path,
+            "Linux": linux_path,
+            "Windows": windows_separator.join(("D:", "Users", account + " With Space", "example.txt")),
+            "Windows JSON": (windows_separator * 2).join(("d:", "users", account, "example.txt")),
+            "local file URI": "file://localhost" + mac_path,
+            "Windows file URI": "/".join(("file://", "D:", "Users", account, "example.txt")),
+        }
+        cure = " (use a relative path or an environment variable)"
+        for kind, home_path in cases.items():
+            with self.subTest(kind=kind):
+                put(self.dir, "kept.md", f'plain text\npath = "{home_path}"\n')
+                verdict, words = fast.check_scan(self.dir, (base, [("M", "kept.md")], [f"path: {home_path}"]))
+                self.assertFalse(account in words, "the finding exposed the account value")
+                self.assertEqual((verdict, words), ("FAIL", f"home-directory path at kept.md:2{cure}; "
+                                                           f"home-directory path at commit message 1:1{cure}"))
+
+    def test_home_directory_parents_and_relative_paths_pass_the_fast_scan(self):
+        base = self.repo()
+        roots = ("/" + "Users/", "/" + "home/")
+        account = "fictional-home" + "-case-475"
+        near_neighbors = (
+            *roots, roots[1] + "../etc", roots[0] + "./", '$HOME/example.txt', '~/example.txt',
+            'docs' + roots[0] + account + '/example.txt', 'https://example.edu' + roots[1] + account,
+            'https://[2001:db8::1]' + roots[1] + account, 'D:' + roots[0],
+        )
+        put(self.dir, "kept.md", "\n".join(near_neighbors))
+        self.assertEqual(fast.check_scan(self.dir, (base, [("M", "kept.md")], [])),
+                         ("ok", "1 changed paths, 0 messages: clean"))
+
+    def test_a_home_directory_path_in_a_changed_name_is_never_shown(self):
+        base = self.repo()
+        account = "fictional-home" + "-case-475"
+        name = "/".join(("Road", "path=", "Users", account, "example.txt"))
+        put(self.dir, name, KEY)
+        verdict, words = fast.check_scan(self.dir, (base, [("A", name)], []))
+        self.assertFalse(account in words, "a finding exposed the account value")
+        self.assertEqual((verdict, words), (
+            "FAIL", "home-directory path at the name of changed path 1 of 1:1 (use a relative path or an environment variable); "
+                    "key shape at changed path 1 of 1:1; "
+                    "a wall path the code-owner file cannot see (letter case): '[redacted home-directory path]'"))
+
     def test_a_folder_name_does_not_switch_the_key_shape_scan_off(self):
         """Only a path the MAP classes WALL-FOUNDER is left unopened. A folder that merely carries one of his
         folders' names is nobody's wall (not the map's, the code-owner file's or the sparse list's): it is checked
