@@ -3,72 +3,88 @@
 //
 // HOW TO RUN (Node 22 or later; nothing to install beyond `npm ci` in web/, which brings the axe-core this uses):
 //
-//     node tools/browser_check.mjs check  <target>... [--list FILE] [--widths 1280,640,320] [--out DIR] [--report FILE]
-//     node tools/browser_check.mjs shots|axe|keys|reflow|targets  <target>... [same options]
-//     node tools/browser_check.mjs --self-test
+//     node tools/browser_check.mjs check  <target>... [--list FILE] [--widths 1280,640,320] [--out DIR] [--report FILE] [--root DIR]
+//     node tools/browser_check.mjs shots  <target>... --out DIR [same options]
+//     node tools/browser_check.mjs axe|keys|reflow|targets  <target>... [same options]
+//     node tools/browser_check.mjs --self-test [--report FILE]
 //
 //   A target is http://127.0.0.1:<port>/..., http://localhost:<port>/..., or a file (a path or a file:// URL) under
-//   one of the roots given with --root (default: this repository and the temp folder). Anything else is refused
-//   before the engine starts. --list FILE reads targets one per line (blank lines and lines starting with # skipped).
+//   this repository or under a folder named with --root (each --root adds one). Anything else is refused before the
+//   engine starts. --list FILE reads targets one per line (blank lines and lines starting with # skipped).
 //   Serve a build first, for example:  python3 -m http.server 4173 --bind 127.0.0.1 --directory web/dist
 //
 //   The engine is Playwright's headless shell: the path in LIBRATION_BROWSER_SHELL, else the newest
 //   chromium_headless_shell-*/**/chrome-headless-shell under PLAYWRIGHT_BROWSERS_PATH, else under Playwright's
 //   default cache for this platform. It is started in one process (--single-process: the only form a sandboxed agent
-//   session can start), in a fresh profile under the temp folder, and ended, with its profile removed, on success,
-//   failure and interruption. While a page loads, every request that is not local (127.0.0.1, localhost, or a file
-//   under the roots) is failed by the tool and listed in the report.
+//   session can start), in a fresh profile under the temp folder, and driven over a pipe (--remote-debugging-pipe:
+//   no port is opened, and the engine ends when this tool ends, even when the tool is killed). It is ended, and its
+//   profile removed, on success, failure, an interruption (a second one waits for the first cleanup), and when the
+//   reader of the output goes away. Its pid is printed on stderr ("engine started (pid N)").
+//
+// THE NETWORK FENCE. Every request the engine makes, for the page, its frames and any window it opens, is
+//   intercepted: one to a host other than 127.0.0.1 or localhost, or for a file outside the roots, is failed. What
+//   that interception does not see (a WebSocket, a preconnect, any other connection) must go through a proxy this
+//   tool runs on 127.0.0.1, which refuses everything; only 127.0.0.1 and localhost bypass it. Each refused request
+//   or connection FAILS the run (non-local-request) and is listed, because the page was judged without it. A new
+//   window the page opens is closed at once, listed, and FAILS the run (new-window): it is not checked.
+//
+// WAITING. After the load event the tool waits until no request has been in flight for 500 ms (counted through the
+//   engine's Network domain) and the DOM has been quiet for 200 ms, at most 10 s in all. A page with a request
+//   still in flight then FAILS the run (still-loading), naming what was in flight. A page whose DOM keeps changing
+//   is checked as it stood after 4 s, with a note. A change a timer makes later than the wait is not seen.
 //
 // COMMANDS (each per target, and per width unless said):
-//   shots    a full-page PNG into --out. A width under 500 is emulated as a phone (mobile viewport, touch).
-//   axe      axe-core with the WCAG 2.0, 2.1 and 2.2 A and AA tags. Violations AND incomplete results fail.
-//            Its rule target-size is off: the `targets` command owns 2.5.8 and states its exceptions.
+//   shots    a full-page PNG into --out (required). A width under 500 is emulated as a phone (mobile viewport, touch).
+//   axe      axe-core with the WCAG 2.0, 2.1 and 2.2 A and AA tags, in the top document and in every frame (each in
+//            an isolated world). Violations AND incomplete results fail. A frame it cannot enter fails the run as
+//            frames-not-checked. Its rule target-size is off: the `targets` command owns 2.5.8 and states its exceptions.
 //   keys     Tab from the top until focus comes back to the first stop (or leaves the page twice), at most 200 stops.
 //            Per stop: the element, its role and name from the engine's Accessibility domain, its box, whether a
-//            focus indicator is visible, whether it is hidden behind another element (at the centre of the visible
-//            part of each box it draws), whether it is outside the viewport. Fails: no visible indicator (focus-not-visible), obscured
-//            (focus-obscured), outside the viewport (focus-offscreen), focus that does not move on or cycles without
-//            the first stop (keyboard-trap), more than 200 stops (tab-limit), and an element a pointer can click
-//            that Tab never reached (pointer-only).
+//            focus indicator is visible (below), whether it is hidden behind other elements, whether it is outside
+//            the viewport. Fails: no visible indicator (focus-not-visible), an indicator it could not measure
+//            (focus-indicator-unmeasured), entirely hidden (focus-obscured: WCAG 2.4.11 AA; partly hidden is a note),
+//            outside the viewport (focus-offscreen), focus that does not move on or cycles without the first stop
+//            (keyboard-trap), more than 200 stops (tab-limit), an element a pointer can click that Tab never reached
+//            (pointer-only), and frames on the page (frames-not-checked: their contents are not walked).
+//            An element counts as reached only when it is a stop, holds a stop, or sits inside a stop that operates
+//            it (a native control, or an element with an interactive role and a key handler), never because it
+//            sits inside a focusable scroller. Inert elements (behind a modal dialog, or [inert]) are left out and
+//            counted in a note; one that a pointer cannot reach either (hit-tested at nine points of each box it
+//            draws) is left out and listed in a note.
 //   reflow   once per target, at 320 CSS pixels as a desktop window (what 400% zoom of 1280 gives, WCAG 1.4.10):
-//            horizontal overflow of the document, and the outermost elements that cause it (horizontal-overflow).
+//            horizontal overflow of the document (horizontal-overflow), and a region that must be scrolled
+//            sideways to read its text (sideways-scroll). A region whose content beyond its edge is only tables,
+//            pre, images, svg, canvas, video, maps or frames is exempted as two-dimensional and listed in a note.
 //   targets  pointer targets under 24 by 24 CSS pixels that no implemented exception of WCAG 2.2 SC 2.5.8 excuses
 //            (target-size). Implemented: Spacing (a 24 px circle on the target's centre meets no other target and
-//            no other undersized target's circle), Inline (an inline element whose block also holds text outside
-//            targets), User agent control (an <input> whose size equals an unstyled <input> of its type).
-//            NOT implemented, so never used to excuse: Equivalent, Essential.
-//   check    all of the above. With --report, one JSON report. Exit 1 if anything failed or could not run.
+//            no other undersized target's circle), Inline (an inline target next to visible text that is not a
+//            target, on the same line, and no taller than that line; visually hidden text never counts), User agent
+//            control (an <input> whose size equals an unstyled <input> of its type).
+//            NOT implemented, so never used to excuse: Equivalent, Essential. A target a pointer cannot reach (every
+//            one of nine points per box hits something else) is left out and listed in a note. Frames fail as
+//            frames-not-checked.
+//   check    all of the above. Without --out its screenshots are not kept (written into the profile, removed at exit).
+//            With --report, one JSON report. Exit 1 if anything failed or could not run.
 //
 // EXIT: 0 everything ran and nothing failed; 1 something failed or could not run; 2 a usage error or a refused
 // target (the engine is not started); 3 no engine, or no axe-core, found; 130 interrupted.
 //
-// HOW THE FOCUS INDICATOR IS JUDGED: a pixel difference. The tool screenshots the element's box grown by 8 px on every
-// side while it has focus from Tab, then calls blur() and screenshots the same box again; the indicator counts as
-// visible when at least 4 pixels differ by 16 or more in a colour channel. Text carets are made transparent first.
-// The computed outline is reported beside it, as information only.
+// HOW THE FOCUS INDICATOR IS JUDGED: as the pixels that focus changes and blur takes away. Per stop, in the
+// element's box grown by 8 px on every side: a capture while it has focus from Tab, and one after blur(). Then the
+// page is loaded again, nothing is focused, each stop's scroll position is restored, and the same place is captured
+// twice: the look before any focus. A pixel differs when a colour channel differs by 16 or more. The indicator is
+// visible when at least 4 pixels differ between focused and before-focus and are the same again after blur. Focus
+// that changes nothing against before-focus is focus-not-visible. The stop is focus-indicator-unmeasured when the
+// place changes on its own with nothing focused (the two before-focus captures differ, or the page's script changes
+// an element there meanwhile), when focus changes pixels that blur does not take away, or when blur() does not move
+// focus. Endless CSS and Web animations are paused at their first frame during the walk (the indicator is not such
+// an animation), and smooth scrolling and text carets are turned off; animation by script, video and animated
+// images cannot be paused. The computed outline is reported beside it, as information only.
 //
-// WHAT IT CANNOT TELL (also written into every report):
-//   - It is one Chromium engine in one process: not how a member's browser runs. WebKit and Gecko are not checked.
-//   - The pixel test sees that something changed on focus, not that the change meets 3:1 contrast or the area of
-//     WCAG 2.4.13; an indicator drawn more than 8 px outside the box, or animated elsewhere, is missed or miscounted;
-//     a page whose focus or blur handlers move focus cannot be measured (focus-indicator-unmeasured).
-//   - "Obscured" is a hit test at the centre of the visible part of each box the element draws (one per line for
-//     a wrapped link); it fails when every such point hits something else. A cover with pointer-events: none is
-//     not seen; partial covering away from those points is not seen.
-//   - "Clickable" is: native controls, an onclick attribute or property, an interactive ARIA role, cursor: pointer,
-//     or a click/pointer/touch listener added with addEventListener on the element itself (the tool wraps
-//     addEventListener before the page's scripts run). A handler delegated to an ancestor (React's onClick is
-//     one) is seen only through cursor: pointer.
-//   - Contents of cross-origin iframes are not walked; same-origin iframes are seen as one stop.
-//   - Reflow content clipped by overflow: hidden is not reported; the 2-D content exception (maps, tables) is not
-//     applied: such content is reported and needs a human to judge.
-//   - axe-core's incomplete results are reported as failures because they are unknown, not because they are wrong.
-//   - Disabled controls are left out of targets and pointer-only: a button disabled until a box is filled is
-//     never checked, because nothing is typed or clicked.
-//   - Screen readers, zoom of text alone, motion, timing, and anything after a click or a form submission.
+// WHAT IT CANNOT TELL: printed with every result (CANNOT_TELL below) and written into every report.
 //
 // `--self-test --report FILE` also writes the self-test's full results.
-import { spawn, spawnSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync, accessSync, constants } from 'node:fs'
 import { createServer } from 'node:http'
 import { homedir, tmpdir } from 'node:os'
@@ -89,56 +105,88 @@ const MAX_STOPS = 200
 const RING_MARGIN = 8 // CSS px around the focused element that the indicator screenshots cover
 const PIXEL_DELTA = 16 // a channel difference at least this large counts a pixel as changed
 const MIN_CHANGED = 4 // at least this many changed pixels count as a visible indicator
+const LOAD_TIMEOUT_MS = 20000 // for the load event
+const SETTLE_CAP_MS = 10000 // after the load event: network idle and DOM quiet within this, or still-loading
+const NET_QUIET_MS = 500 // no request in flight for this long
+const DOM_QUIET_MS = 200 // no DOM change for this long
+const DOM_CAP_MS = 4000 // a DOM that keeps changing is checked as it stands after this, with a note
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa']
 const IS_NOT = ["one process: not how a member's browser runs", 'WebKit not checked']
 const CANNOT_TELL = [
-  'one Chromium engine in one process: not how a member\'s browser runs; WebKit and Gecko are not checked',
-  'focus indicator: a pixel difference in the box grown by 8 px; it does not judge contrast (3:1) or area (WCAG 2.4.13)',
-  'obscured focus: a hit test at the centre of the visible part of each box the element draws; a cover with pointer-events: none is not seen',
-  'clickable: native controls, onclick, interactive roles, cursor: pointer, listeners added on the element; delegated handlers only through cursor: pointer',
-  'target size: Equivalent and Essential exceptions are not implemented and never excuse a target',
-  'reflow: the 2-D content exception is not applied; content clipped by overflow: hidden is not reported',
-  'axe-core incomplete results count as failures: unknown, not proven wrong',
-  'disabled controls are left out of targets and pointer-only; a control disabled until input is never checked',
-  'nothing after a click, a form submission, or a timer; no screen reader; no text-only zoom',
+  'PASS means only that these checks found nothing in the one state the page reached once no request had been in flight for 500 ms and its DOM had been quiet for 200 ms after the load event (at most 10 s); a change a timer makes later, and anything after a click, typing or a submission, is not seen; a disabled control is never checked.',
+  'The focus indicator is the change that focus causes and blur takes away, in the element\'s box grown by 8 px, against the same place before anything was focused (the page loaded again); its contrast (3:1) and area (WCAG 2.4.13) are not judged, a ring drawn further out than 8 px is missed, and a change made by script, video or an animated image in step with the captures can still be mistaken for one.',
+  'Target size, pointer-only and obscured focus are heuristics: a click handler delegated to an ancestor is seen only through cursor: pointer; obscured is a hit test at 25 points of each box the element draws, so a cover with pointer-events: none is not seen; the Inline exception excuses a target next to visible text on its line (so the first link after a short label is excused).',
+  'Reflow at 320 sees the document\'s sideways overflow and text that must be scrolled sideways inside a region; text clipped by overflow: hidden or clip is not seen; tables, pre, images, svg, canvas, video, maps and frames are exempted as two-dimensional and listed.',
+  'This is one Chromium engine in one process at emulated widths: not Safari, Firefox, a real phone, a screen reader, text-only zoom or a person; axe runs in the top document and in every frame it can enter (any other fails as frames-not-checked), and its incomplete results count as failures.',
+  'Requests and connections to hosts other than 127.0.0.1 and localhost are refused, listed and failed; host-name lookups the engine makes on its own, and anything outside this engine, are not watched.',
 ]
-const ENGINE_FLAGS = ['--headless', '--disable-gpu', '--no-sandbox', '--single-process', '--no-zygote', '--remote-debugging-port=0']
+const ENGINE_FLAGS = ['--headless', '--disable-gpu', '--no-sandbox', '--single-process', '--no-zygote', '--remote-debugging-pipe',
+  '--no-first-run', '--disable-background-networking', '--disable-component-update', '--disable-domain-reliability',
+  '--force-webrtc-ip-handling-policy=disable_non_proxied_udp']
+// Only these bypass the fence's proxy: `<-loopback>` removes the engine's own bypass for every loopback address ([::1] too).
+const PROXY_BYPASS = '<-loopback>;127.0.0.1;localhost'
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost'])
 
 class Refused extends Error {}
 class Missing extends Error {}
+class StillLoading extends Error { rule = 'still-loading' }
 
 // ---------------------------------------------------------------- the things this run started, ended on any exit
 
-const live = { child: null, profile: null, server: null }
+// Each entry leaves its set only once it is gone: a child that exited, a folder that no longer exists.
+const live = { children: new Set(), dirs: new Set(), servers: new Set() }
+let ending = null
 
-async function endAll() {
-  const { child, profile, server } = live
-  live.child = live.profile = live.server = null
-  if (server) { server.closeAllConnections?.(); await new Promise(r => server.close(r)) }
-  if (child && child.exitCode === null && child.signalCode === null) {
-    const exited = new Promise(r => child.once('exit', r))
-    child.kill('SIGTERM')
-    if (await Promise.race([exited.then(() => true), sleep(3000).then(() => false)]) === false) {
-      child.kill('SIGKILL')
-      await Promise.race([exited, sleep(2000)])
-    }
+/** Ends everything this run started. Idempotent: a call while one is running waits for that one. */
+function endAll() {
+  if (!ending) ending = endAllOnce().finally(() => { ending = null })
+  return ending
+}
+
+async function endAllOnce() {
+  for (const s of [...live.servers]) {
+    try { s.closeAllConnections?.(); await Promise.race([new Promise(r => s.close(() => r())), sleep(2000)]) } catch { /* closed already */ }
+    live.servers.delete(s)
   }
-  if (profile) rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+  for (const c of [...live.children]) if (await stopChild(c)) live.children.delete(c)
+  for (const d of [...live.dirs]) {
+    try { rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }) } catch { /* checked below */ }
+    if (!existsSync(d)) live.dirs.delete(d)
+  }
+}
+
+async function stopChild(c) {
+  const done = () => c.exitCode !== null || c.signalCode !== null
+  if (done()) return true
+  const exited = new Promise(r => c.once('exit', () => r(true)))
+  try { c.stdio?.[3]?.end?.() } catch { /* the engine reads its end of the pipe as "close" */ }
+  try { c.kill('SIGTERM') } catch { /* gone */ }
+  if (await Promise.race([exited, sleep(3000).then(() => done())])) return true
+  try { c.kill('SIGKILL') } catch { /* gone */ }
+  return Promise.race([exited, sleep(2000).then(() => done())])
 }
 
 function endAllNow() { // the last resort, on process exit: synchronous
-  if (live.child && live.child.exitCode === null) { try { live.child.kill('SIGKILL') } catch { /* already gone */ } }
-  if (live.profile) { try { rmSync(live.profile, { recursive: true, force: true, maxRetries: 5 }) } catch { /* best effort */ } }
+  let killed = false
+  for (const c of live.children) if (c.exitCode === null && c.signalCode === null) { try { c.kill('SIGKILL'); killed = true } catch { /* gone */ } }
+  if (killed) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300) // let the kernel end them before their files go
+  for (const d of live.dirs) { try { rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }) } catch { /* best effort */ } }
 }
 
-process.on('exit', endAllNow)
-for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
-  process.on(signal, () => {
-    process.stderr.write(`\ninterrupted (${signal}): ending the engine and removing its profile\n`)
-    endAll().finally(() => process.exit(130))
-  })
+/** Writes and never throws: a reader that went away must not stop the cleanup. */
+function say(stream, text) { try { stream.write(text) } catch { /* the reader is gone */ } }
+process.stdout.on('error', () => {})
+process.stderr.on('error', () => {})
+
+let stopping = null
+function stopWith(code, message) {
+  if (!stopping) { say(process.stderr, message); stopping = endAll().finally(() => process.exit(code)) }
+  return stopping
 }
+process.on('exit', endAllNow)
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => stopWith(130, `\ninterrupted (${signal}): ending the engine and removing its profile\n`))
+process.on('uncaughtException', e => stopWith(1, `browser_check stopped: ${e?.stack || e}\n`))
+process.on('unhandledRejection', e => stopWith(1, `browser_check stopped: ${e?.stack || e}\n`))
 
 // ---------------------------------------------------------------- finding the engine and the axe source
 
@@ -212,13 +260,13 @@ function allowedTarget(raw, roots) {
     if (u.host && u.host !== 'localhost') throw new Refused(`refused ${raw}: a file URL names no host`)
     const path = fileURLToPath(u)
     if (!existsSync(path)) throw new Refused(`refused ${raw}: no such file`)
-    if (!underRoots(path, roots)) throw new Refused(`refused ${raw}: not under a root (${roots.join(', ')})`)
+    if (!underRoots(path, roots)) throw new Refused(`refused ${raw}: not under a root (${roots.join(', ')}); name its folder with --root`)
     return pathToFileURL(realpathSync(path)).href + u.search + u.hash
   }
   throw new Refused(`refused ${raw}: only http://127.0.0.1:<port>/, http://localhost:<port>/ and files under the roots are opened`)
 }
 
-/** A request the page makes while it loads: local or failed. */
+/** A request the engine makes: local, or failed. */
 function requestAllowed(url, roots) {
   let u
   try { u = new URL(url) } catch { return false }
@@ -228,100 +276,167 @@ function requestAllowed(url, roots) {
   return false
 }
 
+// ---------------------------------------------------------------- the fence: a proxy that refuses everything
+
+async function startFence() {
+  const attempts = []
+  const refuse = what => attempts.push({ at: Date.now(), url: what })
+  const server = createServer((req, res) => {
+    refuse(req.url)
+    res.writeHead(403, { 'content-type': 'text/plain', connection: 'close' }).end('refused by tools/browser_check.mjs: not a local host\n')
+  })
+  const refuseSocket = (req, sock, kind) => { refuse(`${kind} ${req.url}`); sock.on('error', () => {}); sock.end('HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n') }
+  server.on('connect', (req, sock) => refuseSocket(req, sock, 'CONNECT'))
+  server.on('upgrade', (req, sock) => refuseSocket(req, sock, 'UPGRADE'))
+  server.on('clientError', (e, sock) => sock.destroy())
+  live.servers.add(server)
+  await new Promise(r => server.listen(0, '127.0.0.1', r))
+  return { port: server.address().port, attempts }
+}
+
 // ---------------------------------------------------------------- starting the engine and talking to it
+
+/** The DevTools protocol over the engine's pipe (fd 3 to it, fd 4 from it; each message ends with a NUL byte). */
+function pipeConnection(child) {
+  const toEngine = child.stdio[3], fromEngine = child.stdio[4]
+  let next = 0, closed = null, chunks = []
+  const pending = new Map(), listeners = new Map()
+  const fail = why => {
+    if (closed) return
+    closed = why
+    for (const p of pending.values()) { clearTimeout(p.timer); p.reject(new Error(`${p.method}: ${why}`)) }
+    pending.clear()
+  }
+  toEngine.on('error', () => fail('the DevTools pipe closed'))
+  fromEngine.on('error', () => fail('the DevTools pipe closed'))
+  fromEngine.on('close', () => fail('the engine closed its DevTools pipe'))
+  child.on('exit', () => fail('the engine exited'))
+  const dispatch = m => {
+    if (m.id !== undefined) {
+      const p = pending.get(m.id)
+      if (!p) return
+      pending.delete(m.id); clearTimeout(p.timer)
+      if (m.error) p.reject(new Error(`${p.method}: ${m.error.message}`)); else p.resolve(m.result)
+    } else {
+      for (const fn of [...(listeners.get(`${m.sessionId || ''}|${m.method}`) || [])]) fn(m.params)
+    }
+  }
+  fromEngine.on('data', d => {
+    let start = 0
+    for (let i = d.indexOf(0); i >= 0; i = d.indexOf(0, start)) {
+      chunks.push(d.subarray(start, i))
+      const text = Buffer.concat(chunks).toString('utf8')
+      chunks = []; start = i + 1
+      try { dispatch(JSON.parse(text)) } catch (e) { fail(`an unreadable DevTools message (${e.message})`) }
+    }
+    if (start < d.length) chunks.push(d.subarray(start))
+  })
+  const make = sessionId => {
+    const send = (method, params = {}, ms = 30000) => new Promise((resolve, reject) => {
+      if (closed) { reject(new Error(`${method}: ${closed}`)); return }
+      const id = ++next
+      const timer = setTimeout(() => { pending.delete(id); reject(new Error(`${method}: no answer in ${ms} ms`)) }, ms)
+      pending.set(id, { resolve, reject, method, timer })
+      toEngine.write(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }) + '\0')
+    })
+    const on = (method, fn) => {
+      const key = `${sessionId || ''}|${method}`
+      if (!listeners.has(key)) listeners.set(key, new Set())
+      listeners.get(key).add(fn)
+      return () => listeners.get(key).delete(fn)
+    }
+    /** -> a promise of the event's params, with .cancel() that clears its timer and listener. */
+    const once = (method, ms) => {
+      let cancel
+      const p = new Promise((resolve, reject) => {
+        const timer = setTimeout(() => { off(); reject(new Error(`${method} did not come in ${ms} ms`)) }, ms)
+        const off = on(method, x => { clearTimeout(timer); off(); resolve(x) })
+        cancel = () => { clearTimeout(timer); off() }
+      })
+      p.catch(() => {})
+      p.cancel = cancel
+      return p
+    }
+    return { send, on, once, session: id => make(id) }
+  }
+  return make(null)
+}
 
 async function startEngine(shell) {
   const profile = mkdtempSync(join(tmpdir(), 'libration-browser-check-'))
-  live.profile = profile
-  const child = spawn(shell, [...ENGINE_FLAGS, `--user-data-dir=${profile}`, 'about:blank'],
-    { env: { ...process.env, MAC_CHROMIUM_TMPDIR: tmpdir() }, stdio: ['ignore', 'ignore', 'pipe'] })
-  live.child = child
-  let stderr = ''
-  let spawnError = null
+  live.dirs.add(profile)
+  const fence = await startFence()
+  const child = spawn(shell, [...ENGINE_FLAGS, `--proxy-server=http://127.0.0.1:${fence.port}`, `--proxy-bypass-list=${PROXY_BYPASS}`, `--user-data-dir=${profile}`, 'about:blank'],
+    { env: { ...process.env, MAC_CHROMIUM_TMPDIR: tmpdir() }, stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] })
+  live.children.add(child)
+  let stderr = '', spawnError = null
   child.stderr.on('data', d => { stderr = (stderr + d).slice(-2000) })
   child.on('error', e => { spawnError = e })
-  const portFile = join(profile, 'DevToolsActivePort')
-  for (let i = 0; i < 150; i++) {
-    if (spawnError || child.exitCode !== null) break
-    if (existsSync(portFile)) {
-      const port = readFileSync(portFile, 'utf8').split('\n')[0].trim()
-      if (/^[1-9]\d*$/.test(port)) {
-        const version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json()
-        return { port, version: version.Browser, userAgent: version['User-Agent'] }
-      }
-    }
-    await sleep(100)
+  const cdp = pipeConnection(child)
+  let version
+  try { version = await cdp.send('Browser.getVersion', {}, 15000) } catch (e) {
+    throw new Missing(`The engine at ${shell} did not answer on its DevTools pipe in 15 s (${spawnError ? spawnError.message : e.message}): ${stderr.trim().split('\n').slice(-3).join(' | ')}`)
   }
-  throw new Missing(`The engine at ${shell} did not open its DevTools port in 15 s${spawnError ? ` (${spawnError.message})` : ''}: ${stderr.trim().split('\n').slice(-3).join(' | ')}`)
+  say(process.stderr, `  engine started (pid ${child.pid})\n`)
+  return { cdp, child, profile, fence, version: version.product, userAgent: version.userAgent }
 }
 
-async function connect(port) {
-  const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()
-  const page = list.find(t => t.type === 'page')
-  if (!page) throw new Error('the engine has no page to drive')
-  const ws = new WebSocket(page.webSocketDebuggerUrl)
-  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error('could not open the DevTools socket')) })
-  let next = 0
-  const pending = new Map()
-  const listeners = new Map()
-  ws.onmessage = m => {
-    const d = JSON.parse(m.data)
-    if (d.id) {
-      const p = pending.get(d.id)
-      if (!p) return
-      pending.delete(d.id); clearTimeout(p.timer)
-      if (d.error) p.reject(new Error(`${p.method}: ${d.error.message}`)); else p.resolve(d.result)
-    } else {
-      for (const fn of listeners.get(d.method) || []) fn(d.params)
-    }
-  }
-  ws.onclose = () => { for (const p of pending.values()) { clearTimeout(p.timer); p.reject(new Error('the engine closed its DevTools socket')) } pending.clear() }
-  const send = (method, params = {}, ms = 30000) => new Promise((resolve, reject) => {
-    const id = ++next
-    const timer = setTimeout(() => { pending.delete(id); reject(new Error(`${method}: no answer in ${ms} ms`)) }, ms)
-    pending.set(id, { resolve, reject, method, timer })
-    ws.send(JSON.stringify({ id, method, params }))
-  })
-  const on = (method, fn) => {
-    if (!listeners.has(method)) listeners.set(method, new Set())
-    listeners.get(method).add(fn)
-    return () => listeners.get(method).delete(fn)
-  }
-  const once = (method, ms) => new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { off(); reject(new Error(`${method} did not come in ${ms} ms`)) }, ms)
-    const off = on(method, p => { clearTimeout(timer); off(); resolve(p) })
-  })
-  return { send, on, once, close: () => ws.close() }
-}
-
-/** Runs before any of the page's own scripts: records elements that get a click-like listener. */
+/** Runs before any of the page's own scripts: records elements that get a click-like or a key listener. */
 const RECORD_LISTENERS = `(() => {
-  const seen = new WeakSet(), kinds = new Set(['click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend'])
+  const clicks = new WeakSet(), keys = new WeakSet()
+  const clickKinds = new Set(['click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend']), keyKinds = new Set(['keydown', 'keyup', 'keypress'])
   const add = EventTarget.prototype.addEventListener
-  Object.defineProperty(window, '__lbcClickables', { value: seen })
+  Object.defineProperty(window, '__lbcClickables', { value: clicks })
+  Object.defineProperty(window, '__lbcKeyed', { value: keys })
   EventTarget.prototype.addEventListener = function (type, ...rest) {
-    if (kinds.has(type) && this instanceof Element) seen.add(this)
+    if (this instanceof Element) { if (clickKinds.has(type)) clicks.add(this); if (keyKinds.has(type)) keys.add(this) }
     return add.call(this, type, ...rest)
   }
 })()`
 
 async function openSession(engine, roots) {
-  const cdp = await connect(engine.port)
-  const blocked = []
-  cdp.on('Fetch.requestPaused', p => {
-    if (requestAllowed(p.request.url, roots)) cdp.send('Fetch.continueRequest', { requestId: p.requestId }).catch(() => {})
-    else { blocked.push(p.request.url); cdp.send('Fetch.failRequest', { requestId: p.requestId, errorReason: 'BlockedByClient' }).catch(() => {}) }
+  const browser = engine.cdp
+  // What each run is charged with: every entry carries the time it happened.
+  const log = { requests: [], connections: engine.fence.attempts, windows: [] }
+  browser.on('Fetch.requestPaused', p => {
+    if (requestAllowed(p.request.url, roots)) browser.send('Fetch.continueRequest', { requestId: p.requestId }).catch(() => {})
+    else { log.requests.push({ at: Date.now(), url: p.request.url }); browser.send('Fetch.failRequest', { requestId: p.requestId, errorReason: 'BlockedByClient' }).catch(() => {}) }
   })
-  cdp.on('Page.javascriptDialogOpening', () => { cdp.send('Page.handleJavaScriptDialog', { accept: false }).catch(() => {}) })
+  await browser.send('Fetch.enable', { patterns: [{ urlPattern: '*' }] }) // on the browser: every target's requests
+  const { targetInfos } = await browser.send('Target.getTargets')
+  const pageInfo = targetInfos.find(t => t.type === 'page')
+  if (!pageInfo) throw new Error('the engine has no page to drive')
+  browser.on('Target.targetCreated', ({ targetInfo: t }) => {
+    if (t.type !== 'page' || t.targetId === pageInfo.targetId) return
+    if (t.url && t.url !== 'about:blank') log.windows.push({ at: Date.now(), url: t.url })
+    browser.send('Target.closeTarget', { targetId: t.targetId }).catch(() => {})
+  })
+  await browser.send('Target.setDiscoverTargets', { discover: true })
+  const { sessionId } = await browser.send('Target.attachToTarget', { targetId: pageInfo.targetId, flatten: true })
+  const cdp = browser.session(sessionId)
+  const session = { cdp, browser, engine, roots, log, inflight: new Map(), recent: [], netChangedAt: 0 }
+  cdp.on('Page.windowOpen', p => log.windows.push({ at: Date.now(), url: p.url || '(no address)' }))
+  cdp.on('Page.javascriptDialogOpening', p => { cdp.send('Page.handleJavaScriptDialog', { accept: p.type === 'beforeunload' }).catch(() => {}) })
+  cdp.on('Network.requestWillBeSent', p => {
+    if (/^data:/.test(p.request.url)) return
+    session.inflight.set(p.requestId, p.request.url)
+    session.recent = [p.request.url, ...session.recent].slice(0, 5)
+    session.netChangedAt = Date.now()
+  })
+  const finished = p => { if (session.inflight.delete(p.requestId)) session.netChangedAt = Date.now() }
+  cdp.on('Network.loadingFinished', finished)
+  cdp.on('Network.loadingFailed', finished)
   await cdp.send('Page.enable')
-  await cdp.send('Fetch.enable', { patterns: [{ urlPattern: '*' }] })
+  await cdp.send('Network.enable')
   await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true })
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: RECORD_LISTENERS })
-  return { cdp, blocked, engine, roots }
+  session.mark = () => ({ requests: log.requests.length, connections: log.connections.length, windows: log.windows.length })
+  session.since = m => ({ requests: log.requests.slice(m.requests), connections: log.connections.slice(m.connections), windows: log.windows.slice(m.windows) })
+  return session
 }
 
-async function evaluate(cdp, expression, ms = 30000) {
-  const r = await cdp.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, ms)
+async function evaluate(cdp, expression, ms = 30000, contextId = undefined) {
+  const r = await cdp.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, ...(contextId ? { contextId } : {}) }, ms)
   if (r.exceptionDetails) throw new Error(`in the page: ${r.exceptionDetails.exception?.description || r.exceptionDetails.text}`.slice(0, 400))
   return r.result.value
 }
@@ -334,22 +449,51 @@ function emulation(width, mode) {
   return { width, height: phone ? 640 : 800, deviceScaleFactor: 1, mobile: phone }
 }
 
-/** Opens url at width in a fresh document and waits until it is quiet. -> notes (blocked requests). */
+async function blank(session) {
+  const loaded = session.cdp.once('Page.loadEventFired', 10000)
+  try { await session.cdp.send('Page.navigate', { url: 'about:blank' }); await loaded } finally { loaded.cancel() }
+}
+
+/** Opens url at width in a fresh document and waits until it is quiet. -> notes */
 async function load(session, url, width, mode) {
   const { cdp } = session
   await cdp.send('Emulation.setDeviceMetricsOverride', emulation(width, mode))
   await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: mode === 'phone', maxTouchPoints: mode === 'phone' ? 5 : 1 })
-  let loaded = cdp.once('Page.loadEventFired', 10000)
-  await cdp.send('Page.navigate', { url: 'about:blank' })
-  await loaded
-  session.blocked.length = 0
-  loaded = cdp.once('Page.loadEventFired', 20000)
-  const nav = await cdp.send('Page.navigate', { url })
-  if (nav.errorText) { loaded.catch(() => {}); throw new Error(`could not load ${url}: ${nav.errorText}`) }
-  await loaded
-  const status = await page(cdp, 'settle')
-  if (url.startsWith('http') && status >= 400) throw new Error(`could not load ${url}: HTTP ${status}`)
-  return session.blocked.length ? { blocked: [...new Set(session.blocked)] } : {}
+  await blank(session)
+  session.inflight.clear()
+  session.netChangedAt = Date.now()
+  const loaded = cdp.once('Page.loadEventFired', LOAD_TIMEOUT_MS)
+  try {
+    const nav = await cdp.send('Page.navigate', { url })
+    if (nav.errorText) throw new Error(`could not load ${url}: ${nav.errorText}`)
+    await loaded
+  } finally { loaded.cancel() }
+  const settled = await waitForQuiet(session)
+  if (url.startsWith('http') && settled.status >= 400) throw new Error(`could not load ${url}: HTTP ${settled.status}`)
+  return settled.notes
+}
+
+/** After the load event: no request in flight for NET_QUIET_MS and the DOM quiet, within SETTLE_CAP_MS. */
+async function waitForQuiet(session) {
+  const { cdp } = session
+  const t0 = Date.now(), notes = []
+  const over = () => Date.now() - t0 > SETTLE_CAP_MS
+  const stillLoading = () => new StillLoading(`still loading after ${SETTLE_CAP_MS} ms: ${session.inflight.size
+    ? `in flight ${[...new Set(session.inflight.values())].slice(0, 5).join(', ')}`
+    : `requests kept starting, the last ${session.recent.join(', ')}`}`)
+  for (;;) {
+    while (session.inflight.size || Date.now() - session.netChangedAt < NET_QUIET_MS) {
+      if (over()) throw stillLoading()
+      await sleep(50)
+    }
+    const mark = session.netChangedAt
+    const r = await page(cdp, 'settle', { quietMs: DOM_QUIET_MS, capMs: Math.min(DOM_CAP_MS, Math.max(300, SETTLE_CAP_MS - (Date.now() - t0))) })
+    if (session.inflight.size === 0 && session.netChangedAt === mark) {
+      if (r.capped) notes.push(`the DOM kept changing for ${r.ms} ms; the page was checked as it stood then`)
+      return { status: r.status, notes }
+    }
+    if (over()) throw stillLoading()
+  }
 }
 
 // ---------------------------------------------------------------- the in-page half (serialized into the page)
@@ -358,12 +502,16 @@ function inPage(task, arg) {
   const NATIVE = 'a[href],area[href],button,input:not([type=hidden]),select,textarea,summary,audio[controls],video[controls]'
   const ROLES = new Set(['button', 'link', 'checkbox', 'radio', 'switch', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'option', 'combobox', 'slider', 'spinbutton', 'treeitem', 'gridcell'])
   const COMPOSITE = '[role=tablist],[role=menu],[role=menubar],[role=listbox],[role=radiogroup],[role=grid],[role=tree],[role=treegrid],[role=toolbar]'
+  const TWO_D = 'table,pre,img,picture,svg,canvas,video,map,iframe,frame,object,embed,math,[role=table],[role=grid],[role=treegrid],[role=img],[role=application]'
   if (!window.__lbcState) Object.defineProperty(window, '__lbcState', { value: { stops: new Map(), order: [] } })
   const state = window.__lbcState
 
   const frames = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 30))))
+  const endless = a => { try { return a.effect && a.effect.getComputedTiming().endTime === Infinity } catch { return false } }
+  /** Endless CSS and Web animations (spinners, pulses) stop at their first frame: they are not focus indicators. */
+  function freeze() { for (const a of document.getAnimations()) if (endless(a)) { a.pause(); a.currentTime = 0 } }
   const animationsDone = () => Promise.race([
-    Promise.all(document.getAnimations().map(a => a.finished.catch(() => null))),
+    Promise.all(document.getAnimations().filter(a => !endless(a)).map(a => a.finished.catch(() => null))),
     new Promise(r => setTimeout(r, 1000)),
   ])
   function cssPath(el) {
@@ -381,6 +529,16 @@ function inPage(task, arg) {
     }
     return parts.join(' > ')
   }
+  /** Child indices from <html>, or null inside a shadow tree: finds the same element after a reload. */
+  function nodePath(el) {
+    const path = []
+    for (let n = el; n !== document.documentElement; n = n.parentElement) {
+      if (!n || !n.parentElement) return null
+      path.unshift([...n.parentElement.children].indexOf(n))
+    }
+    return path
+  }
+  function nodeAt(path) { let n = document.documentElement; for (const i of path) { n = n && n.children[i] } return n || null }
   function snippet(el) { const h = el.outerHTML || ''; return h.length > 240 ? h.slice(0, 237) + '...' : h }
   function box(r) { return { x: Math.round(r.left * 10) / 10, y: Math.round(r.top * 10) / 10, width: Math.round(r.width * 10) / 10, height: Math.round(r.height * 10) / 10 } }
   function deepActive() {
@@ -393,13 +551,27 @@ function inPage(task, arg) {
     if (r.width <= 1 || r.height <= 1) return false
     return el.checkVisibility({ visibilityProperty: true, opacityProperty: true })
   }
-  /** Elements a pointer can click, outermost of each control: [{ el, why }]. */
+  /** Points spread over each box el draws, inside the viewport: n by n per box. */
+  function points(el, n) {
+    const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight
+    const out = []
+    for (const b of el.getClientRects()) {
+      const l = Math.max(b.left, 0), t = Math.max(b.top, 0), r = Math.min(b.right, vw), bt = Math.min(b.bottom, vh)
+      if (r - l < 1 || bt - t < 1) continue
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) out.push({ x: l + (r - l) * (i + 0.5) / n, y: t + (bt - t) * (j + 0.5) / n })
+    }
+    return out
+  }
+  const modal = () => document.querySelector(':modal')
+  const inertHere = el => !!el.closest('[inert]') || (modal() && !modal().contains(el))
+  /** Elements a pointer can click, outermost of each control: [{ el, why }]; inert ones are counted, not listed. */
   function clickables() {
     const out = []
     const rec = window.__lbcClickables
+    let inert = 0
     for (const el of document.body ? document.body.querySelectorAll('*') : []) {
       if (out.length >= 5000) break
-      if (el.closest('[inert]') || el.matches(':disabled') || !visible(el)) continue
+      if (el.matches(':disabled') || !visible(el)) continue
       let why = null
       if (el.matches(NATIVE)) why = 'native control'
       else if (el.closest(NATIVE)) continue // part of a native control
@@ -407,36 +579,46 @@ function inPage(task, arg) {
       else if (ROLES.has(el.getAttribute('role'))) why = `role=${el.getAttribute('role')}`
       else if (rec && rec.has(el)) why = 'click listener'
       else if (getComputedStyle(el).cursor === 'pointer' && !(el.parentElement && getComputedStyle(el.parentElement).cursor === 'pointer')) why = 'cursor: pointer'
-      if (why) out.push({ el, why })
+      if (!why) continue
+      if (inertHere(el)) { inert++; continue }
+      out.push({ el, why })
     }
-    return out.filter(({ el }) => !out.some(o => o.el !== el && o.el.contains(el) && o.why === 'native control'))
+    const list = out.filter(({ el }) => !out.some(o => o.el !== el && o.el.contains(el) && o.why === 'native control'))
+    list.inert = inert
+    return list
   }
+  const hasKeyHandler = el => ['onkeydown', 'onkeyup', 'onkeypress'].some(h => el.hasAttribute(h) || typeof el[h] === 'function') || !!(window.__lbcKeyed && window.__lbcKeyed.has(el))
+  /** A stop that operates what it contains: a native control, or an interactive role with a key handler. */
+  const operates = s => s.matches(NATIVE) || (ROLES.has(s.getAttribute('role')) && hasKeyHandler(s))
+  const visibleFrames = () => [...document.querySelectorAll('iframe,frame')].filter(f => visible(f))
 
   const tasks = {
-    async settle() {
-      await new Promise(resolve => {
+    async settle({ quietMs, capMs }) {
+      const t0 = performance.now()
+      const capped = await new Promise(resolve => {
         let quiet
-        const done = () => { mo.disconnect(); clearTimeout(quiet); clearTimeout(cap); resolve() }
-        const mo = new MutationObserver(() => { clearTimeout(quiet); quiet = setTimeout(done, 200) })
+        const done = v => { mo.disconnect(); clearTimeout(quiet); clearTimeout(cap); resolve(v) }
+        const mo = new MutationObserver(() => { clearTimeout(quiet); quiet = setTimeout(() => done(false), quietMs) })
         mo.observe(document, { subtree: true, childList: true, attributes: true, characterData: true })
-        quiet = setTimeout(done, 200)
-        const cap = setTimeout(done, 4000)
+        quiet = setTimeout(() => done(false), quietMs)
+        const cap = setTimeout(() => done(true), capMs)
       })
       await document.fonts.ready
       await frames()
       const nav = performance.getEntriesByType('navigation')[0]
-      return nav ? nav.responseStatus : 0
+      return { status: nav ? nav.responseStatus : 0, capped, ms: Math.round(performance.now() - t0) }
     },
     startWalk() {
       const s = document.createElement('style')
-      s.textContent = '*{caret-color:transparent !important}'
+      s.textContent = '*{caret-color:transparent !important;scroll-behavior:auto !important}'
       document.head.append(s)
+      freeze()
       if (deepActive() && deepActive() !== document.body) deepActive().blur()
       window.scrollTo(0, 0)
       state.stops.clear(); state.order.length = 0
       return frames()
     },
-    async quiet() { await frames(); await animationsDone(); await frames() },
+    async quiet() { freeze(); await frames(); await animationsDone(); freeze(); await frames() },
     stop() {
       const el = deepActive()
       if (!el || el === document.body || el === document.documentElement) return { atStart: true }
@@ -446,44 +628,86 @@ function inPage(task, arg) {
       const r = el.getBoundingClientRect()
       const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight
       const outside = r.right <= 0 || r.bottom <= 0 || r.left >= vw || r.top >= vh
-      let obscuredBy = null, clip = null
+      let obscuredBy = null, partly = null, clip = null
       if (!outside) {
-        // One point per box the element draws (an inline element wrapped over two lines draws two; the centre of
-        // their joint bounding box can lie on text that is not the element): the centre of the box's visible part.
-        // Obscured when every such point hits something that is not the element, its content, or its label.
+        // 25 points over the visible part of each box the element draws (a wrapped link draws one per line).
+        // Entirely hidden (WCAG 2.4.11 AA) when every point hits something that is not the element, its content or
+        // its label; partly hidden when some do.
         const root = el.getRootNode()
         const hitAt = (x, y) => (root.elementFromPoint ? root : document).elementFromPoint(x, y)
         const own = hit => hit && (hit === el || el.contains(hit) || (el.labels && [...el.labels].includes(hit)))
-        const boxes = [...el.getClientRects()].filter(b => b.width > 0 && b.height > 0 && b.right > 0 && b.bottom > 0 && b.left < vw && b.top < vh)
-        const hits = (boxes.length ? boxes : [r]).map(b => {
-          const l = Math.max(b.left, 0), t = Math.max(b.top, 0), rr = Math.min(b.right, vw), bb = Math.min(b.bottom, vh)
-          return hitAt((l + rr) / 2, (t + bb) / 2)
-        })
-        if (!hits.some(own)) obscuredBy = hits[0] ? `${cssPath(hits[0])}  ${snippet(hits[0]).slice(0, 120)}` : 'nothing is hit at its centre'
+        const pts = points(el, 5)
+        const hits = (pts.length ? pts : [{ x: Math.min(Math.max((r.left + r.right) / 2, 0), vw - 1), y: Math.min(Math.max((r.top + r.bottom) / 2, 0), vh - 1) }]).map(p => hitAt(p.x, p.y))
+        const mine = hits.filter(own).length
+        const other = hits.find(h => !own(h))
+        const describe = h => h ? `${cssPath(h)}  ${snippet(h).slice(0, 120)}` : 'nothing is hit there'
+        if (mine === 0) obscuredBy = describe(other)
+        else if (mine < hits.length) partly = { hidden: hits.length - mine, of: hits.length, by: describe(other) }
         const x0 = Math.max(0, r.left - 8), y0 = Math.max(0, r.top - 8)
         const x1 = Math.min(vw, r.right + 8), y1 = Math.min(vh, r.bottom + 8)
         if (x1 - x0 >= 1 && y1 - y0 >= 1) clip = { x: x0 + scrollX, y: y0 + scrollY, width: x1 - x0, height: y1 - y0, scale: 1 }
+      }
+      const scrolled = []
+      let restorable = true
+      for (let a = el.parentElement; a && a !== document.documentElement && a !== document.body; a = a.parentElement) {
+        if (a.scrollLeft || a.scrollTop) { const path = nodePath(a); if (!path) restorable = false; else scrolled.push({ path, left: a.scrollLeft, top: a.scrollTop }) }
       }
       const cs = getComputedStyle(el)
       return {
         index, seenBefore, isFrame: el.localName === 'iframe' || el.localName === 'frame',
         tag: el.localName, selector: cssPath(el), html: snippet(el), box: box(r), scroll: { x: scrollX, y: scrollY },
-        outsideViewport: outside, obscuredBy, clip,
+        place: { scroll: { x: scrollX, y: scrollY }, scrolled, restorable },
+        outsideViewport: outside, obscuredBy, partly, clip,
         outline: `${cs.outlineStyle} ${cs.outlineWidth} ${cs.outlineColor}`, boxShadow: cs.boxShadow,
       }
     },
-    async unfocus(i) { const el = state.order[i]; el.blur(); await frames(); await animationsDone(); await frames(); return deepActive() !== el },
+    async unfocus(i) { const el = state.order[i]; el.blur(); await tasks.quiet(); return deepActive() !== el },
     async refocus(i) { const el = state.order[i]; el.focus({ preventScroll: true }); await frames(); return deepActive() === el },
+    /** In the reloaded page: back to a stop's scroll position, then watch for script changes at its place. */
+    async restore({ place, clip }) {
+      window.scrollTo(place.scroll.x, place.scroll.y)
+      let ok = place.restorable
+      for (const s of place.scrolled) { const a = nodeAt(s.path); if (!a) { ok = false; continue } a.scrollLeft = s.left; a.scrollTop = s.top }
+      await tasks.quiet()
+      ok = ok && Math.abs(scrollX - place.scroll.x) < 1 && Math.abs(scrollY - place.scroll.y) < 1
+        && place.scrolled.every(s => { const a = nodeAt(s.path); return a && Math.abs(a.scrollLeft - s.left) < 1 && Math.abs(a.scrollTop - s.top) < 1 })
+      if (state.mo) state.mo.disconnect()
+      state.moved = []
+      state.mo = new MutationObserver(records => {
+        for (const rec of records) {
+          const t = rec.target.nodeType === 1 ? rec.target : rec.target.parentElement
+          if (!t || !t.getBoundingClientRect) continue
+          const b = t.getBoundingClientRect(), x = b.left + scrollX, y = b.top + scrollY
+          if (x < clip.x + clip.width && x + b.width > clip.x && y < clip.y + clip.height && y + b.height > clip.y) state.moved.push(cssPath(t))
+        }
+      })
+      state.mo.observe(document, { subtree: true, childList: true, attributes: true, characterData: true })
+      return { ok }
+    },
+    async watched() { await frames(); if (state.mo) state.mo.disconnect(); state.mo = null; return [...new Set(state.moved || [])] },
     unreached() {
       const reached = state.order
-      const isReached = el => reached.some(s => s === el || el.contains(s) || s.contains(el))
+      const isReached = el => reached.some(s => s === el || el.contains(s) || (s.contains(el) && operates(s)))
         || (el.localName === 'input' && el.type === 'radio' && el.name && reached.some(s => s.localName === 'input' && s.type === 'radio' && s.name === el.name && s.form === el.form))
         || (el.closest(COMPOSITE) && reached.some(s => el.closest(COMPOSITE).contains(s)))
         || (el.localName === 'label' && el.control && reached.includes(el.control))
-      return clickables().filter(({ el }) => !isReached(el)).map(({ el, why }) => ({ selector: cssPath(el), html: snippet(el), why, box: box(el.getBoundingClientRect()) }))
+      const all = clickables()
+      const pointerOnly = [], covered = []
+      for (const { el, why } of all) {
+        if (isReached(el)) continue
+        // A pointer cannot reach it either when every one of nine points per box hits something else.
+        el.scrollIntoView({ block: 'center', inline: 'center' })
+        const pts = points(el, 3)
+        const reachable = !pts.length || pts.some(p => { const h = document.elementFromPoint(p.x, p.y); return h && (h === el || el.contains(h)) })
+        const item = { selector: cssPath(el), html: snippet(el), why, box: box(el.getBoundingClientRect()) }
+        if (reachable) pointerOnly.push(item); else covered.push(item)
+      }
+      window.scrollTo(0, 0)
+      return { pointerOnly, covered, inert: all.inert }
     },
     targets() {
       const all = clickables().map(c => ({ ...c, r: c.el.getBoundingClientRect() }))
+      const targetSet = new Set(all.map(t => t.el))
       const small = t => t.r.width < 24 - 1e-3 || t.r.height < 24 - 1e-3
       const centre = t => ({ x: t.r.left + t.r.width / 2, y: t.r.top + t.r.height / 2 })
       const distToRect = (p, r) => Math.hypot(Math.max(r.left - p.x, 0, p.x - r.right), Math.max(r.top - p.y, 0, p.y - r.bottom))
@@ -499,41 +723,120 @@ function inPage(task, arg) {
         host.remove()
         return { width: r.width, height: r.height }
       }
-      function inlineInText(el) {
-        if (getComputedStyle(el).display !== 'inline') return false
-        let block = el.parentElement
+      /** The boxes of a text node a person can see: not clipped away, not transparent, not visually hidden. */
+      function seenTextRects(node) {
+        const owner = node.parentElement
+        if (!owner || !owner.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return []
+        const cs = getComputedStyle(owner)
+        if (parseFloat(cs.fontSize) < 1 || cs.color === 'transparent' || /^rgba\(.*,\s*0\)$/.test(cs.color)) return []
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        let rects = [...range.getClientRects()].map(r => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom })).filter(r => r.right - r.left >= 1 && r.bottom - r.top >= 1)
+        for (let a = owner; a && a !== document.documentElement; a = a.parentElement) {
+          const s = getComputedStyle(a)
+          if ((s.clip && s.clip !== 'auto') || (s.clipPath && s.clipPath !== 'none')) return [] // the sr-only patterns
+          if (s.overflowX !== 'visible' || s.overflowY !== 'visible') {
+            const b = a.getBoundingClientRect()
+            rects = rects.map(r => ({ left: Math.max(r.left, b.left), top: Math.max(r.top, b.top), right: Math.min(r.right, b.right), bottom: Math.min(r.bottom, b.bottom) }))
+              .filter(r => r.right - r.left >= 2 && r.bottom - r.top >= 2)
+          }
+        }
+        return rects
+      }
+      const lineHeight = el => { const s = getComputedStyle(el); const lh = parseFloat(s.lineHeight); return Number.isFinite(lh) ? lh : 1.2 * parseFloat(s.fontSize) }
+      /** Inline exception: an inline target whose neighbour in its block is visible non-target text on its line, and no taller than that line. */
+      function inlineExcused(t) {
+        if (getComputedStyle(t.el).display !== 'inline') return false
+        let block = t.el.parentElement
         while (block && getComputedStyle(block).display.startsWith('inline')) block = block.parentElement
         if (!block) return false
-        const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT)
-        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-          if (!n.data.trim()) continue
-          const owner = n.parentElement
-          if (all.some(t => t.el.contains(owner))) continue
-          return true
+        const items = []
+        ;(function walk(n) {
+          for (const c of n.childNodes) {
+            if (c.nodeType === 1) { if (targetSet.has(c)) items.push({ target: c }); else walk(c) }
+            else if (c.nodeType === 3 && c.data.trim()) items.push({ text: c })
+          }
+        })(block)
+        const i = items.findIndex(x => x.target === t.el)
+        const mine = [...t.el.getClientRects()].filter(r => r.width > 0 && r.height > 0)
+        const sameLine = (a, b) => Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5 * Math.min(a.bottom - a.top, b.bottom - b.top)
+        for (const n of [items[i - 1], items[i + 1]]) {
+          if (!n || !n.text) continue
+          const line = Math.max(lineHeight(n.text.parentElement), ...seenTextRects(n.text).map(r => r.bottom - r.top))
+          if (seenTextRects(n.text).some(tr => mine.some(m => sameLine(m, tr))) && t.r.height <= line + 0.5) return true
         }
         return false
       }
-      const failures = []
+      // A target a pointer cannot reach (every one of nine points per box hits something else) is no target: it is
+      // left out, as a target and as a neighbour, and listed in a note.
+      const reach = new Map()
+      const reachable = t => {
+        if (!reach.has(t)) {
+          t.el.scrollIntoView({ block: 'center', inline: 'center' })
+          const pts = points(t.el, 3)
+          reach.set(t, !pts.length || pts.some(p => { const h = document.elementFromPoint(p.x, p.y); return h && (h === t.el || t.el.contains(h)) }))
+        }
+        return reach.get(t)
+      }
+      const failures = [], covered = []
       for (const t of all.filter(small)) {
-        if (inlineInText(t.el)) continue
+        if (inlineExcused(t)) continue
         const ua = uaDefault(t.el)
         if (ua && Math.abs(ua.width - t.r.width) < 0.5 && Math.abs(ua.height - t.r.height) < 0.5) continue
+        if (!reachable(t)) { covered.push(cssPath(t.el)); continue }
         const c = centre(t)
         const near = all.filter(o => o !== t && !o.el.contains(t.el) && !t.el.contains(o.el))
           .filter(o => distToRect(c, o.r) < 12 || (small(o) && Math.hypot(centre(o).x - c.x, centre(o).y - c.y) < 24))
+          .filter(o => reachable(o))
         if (!near.length) continue
         failures.push({
           selector: cssPath(t.el), html: snippet(t.el), why: t.why, box: box(t.r),
           detail: `${Math.round(t.r.width * 10) / 10} x ${Math.round(t.r.height * 10) / 10} CSS px; its 24 px circle meets ${near.slice(0, 3).map(o => cssPath(o.el)).join(', ')}`,
         })
       }
-      return { targets: all.length, failures }
+      window.scrollTo(0, 0)
+      return { targets: all.length, failures, covered, inert: all.inert, frames: visibleFrames().map(f => ({ selector: cssPath(f), html: snippet(f) })) }
     },
+    frameCount() { return visibleFrames().map(f => ({ selector: cssPath(f), html: snippet(f) })) },
     reflow() {
       const doc = document.documentElement
       const vw = doc.clientWidth
       const scrollWidth = Math.max(doc.scrollWidth, document.body ? document.body.scrollWidth : 0)
-      if (scrollWidth <= vw) return { viewport: vw, scrollWidth, culprits: [] }
+      // Regions that scroll sideways: what lies beyond their edge. Text (or a control) there must be scrolled to be
+      // read: sideways-scroll. Only two-dimensional content there (TWO_D): exempted, and said so.
+      const regions = [], exempted = []
+      for (const el of document.body ? document.body.querySelectorAll('*') : []) {
+        if (el.matches('textarea,select,input') || !['auto', 'scroll'].includes(getComputedStyle(el).overflowX)) continue
+        if (el.scrollWidth <= el.clientWidth + 1 || !visible(el)) continue
+        const b = el.getBoundingClientRect()
+        const left = b.left + el.clientLeft, right = left + el.clientWidth
+        const beyond = rs => [...rs].some(r => r.width > 0 && (r.right > right + 1 || r.left < left - 1))
+        let text = null, twoD = null, other = null
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT)
+        for (let n = walker.nextNode(); n && !text; n = walker.nextNode()) {
+          if (n.nodeType === 3) {
+            if (!n.data.trim() || !n.parentElement.checkVisibility({ visibilityProperty: true })) continue
+            const range = document.createRange(); range.selectNodeContents(n)
+            if (!beyond(range.getClientRects())) continue
+            const in2d = n.parentElement.closest(TWO_D)
+            if (in2d && el.contains(in2d)) twoD = twoD || in2d
+            else text = n
+          } else if (n.matches('img,svg,canvas,video,iframe,object,embed,button,input,select,textarea') && n.checkVisibility() && beyond([n.getBoundingClientRect()])) {
+            const in2d = n.closest(TWO_D)
+            if (in2d && el.contains(in2d)) twoD = twoD || in2d
+            else other = other || n
+          }
+        }
+        if (text || other) {
+          const what = text ? `text "${text.data.trim().slice(0, 80)}"` : `${(other).localName} ${cssPath(other)}`
+          regions.push({ selector: cssPath(el), html: snippet(el), box: box(b), detail: `scrolls sideways at ${vw} px (${el.scrollWidth} px of content in ${el.clientWidth} px); ${what} lies beyond its edge and must be scrolled to be read` })
+        } else if (twoD) {
+          exempted.push(`${cssPath(el)} scrolls sideways (${el.scrollWidth} px in ${el.clientWidth} px) with only two-dimensional content beyond its edge (${twoD.localName}${twoD.getAttribute('role') ? ` role=${twoD.getAttribute('role')}` : ''}): exempted under 1.4.10, judge it yourself`)
+        } else {
+          regions.push({ selector: cssPath(el), html: snippet(el), box: box(b), detail: `scrolls sideways at ${vw} px (${el.scrollWidth} px of content in ${el.clientWidth} px) and the tool found no text or two-dimensional content beyond its edge: not judged, so failed` })
+        }
+      }
+      if (scrollWidth <= vw) return { viewport: vw, scrollWidth, culprits: [], regions, exempted }
       const clipped = el => { for (let a = el.parentElement; a && a !== doc && a !== document.body; a = a.parentElement) { if (getComputedStyle(a).overflowX !== 'visible') return true } return false }
       // An element whose box sticks out while its parent's does not; or one whose own box fits while its content
       // sticks out. Of nested candidates the deepest is kept: an ancestor only overflows through it.
@@ -549,7 +852,7 @@ function inPage(task, arg) {
       }
       culprits = culprits.filter(c => !culprits.some(d => d !== c && c.contains(d)))
       return {
-        viewport: vw, scrollWidth,
+        viewport: vw, scrollWidth, regions, exempted,
         culprits: culprits.slice(0, 20).map(el => ({ selector: cssPath(el), html: snippet(el), box: box(el.getBoundingClientRect()), reaches: Math.round(Math.max(el.getBoundingClientRect().right, el.getBoundingClientRect().left + el.scrollWidth)) })),
       }
     },
@@ -587,19 +890,42 @@ function decodePng(buf) {
   return { width, height, bpp, data: out }
 }
 
-function changedPixels(pngA, pngB) {
-  const a = decodePng(pngA), b = decodePng(pngB)
-  if (a.width !== b.width || a.height !== b.height) return a.width * a.height
-  let n = 0
-  for (let i = 0, j = 0; i < a.data.length; i += a.bpp, j += b.bpp) {
-    if (Math.max(Math.abs(a.data[i] - b.data[j]), Math.abs(a.data[i + 1] - b.data[j + 1]), Math.abs(a.data[i + 2] - b.data[j + 2])) >= PIXEL_DELTA) n++
+/** -> per pixel, whether it differs between a and b (decoded PNGs of one size). */
+function differs(a, b) {
+  const n = a.width * a.height, out = new Uint8Array(n)
+  for (let p = 0, i = 0, j = 0; p < n; p++, i += a.bpp, j += b.bpp) {
+    out[p] = Math.max(Math.abs(a.data[i] - b.data[j]), Math.abs(a.data[i + 1] - b.data[j + 1]), Math.abs(a.data[i + 2] - b.data[j + 2])) >= PIXEL_DELTA ? 1 : 0
   }
-  return n
+  return out
+}
+const count = mask => mask.reduce((s, v) => s + v, 0)
+
+/**
+ * The indicator: pixels that differ between focused and before-focus and are the same again after blur.
+ * before1, before2: the place with nothing ever focused (reloaded page), twice; moved: script changes seen there meanwhile.
+ */
+function judgeIndicator({ before1, before2, focused, blurred, moved }) {
+  const [b1, b2, f, u] = [before1, before2, focused, blurred].map(decodePng)
+  if (![b2, f, u].every(x => x.width === b1.width && x.height === b1.height)) return { visible: null, method: 'not measured: the captures differ in size' }
+  const self = count(differs(b1, b2))
+  if (self >= MIN_CHANGED || moved.length) {
+    return { visible: null, selfChange: self, method: `not measured: with nothing focused this place changes on its own (${self} px between two captures${moved.length ? `; the page's script changed ${moved.slice(0, 2).join(', ')}` : ''}), and the tool cannot pause it` }
+  }
+  const caused = differs(b1, f), stays = differs(b1, u)
+  const causedN = count(caused)
+  const blurChange = count(stays)
+  if (causedN < MIN_CHANGED) {
+    return { visible: false, changedPixels: causedN, blurChange, method: `focused vs before any focus, box + ${RING_MARGIN} px: focus changes ${causedN} px${blurChange >= MIN_CHANGED ? `; blur changes ${blurChange} px (a style added on blur is not a focus indicator)` : ''}` }
+  }
+  let indicator = 0
+  for (let p = 0; p < caused.length; p++) if (caused[p] && !stays[p]) indicator++
+  if (indicator >= MIN_CHANGED) return { visible: true, changedPixels: indicator, blurChange, method: `focused vs before any focus, gone again after blur, box + ${RING_MARGIN} px` }
+  return { visible: null, changedPixels: causedN, blurChange, method: `not measured: focus changes ${causedN} px, but blur does not take them away (a blur handler, or a change that stays)` }
 }
 
 // ---------------------------------------------------------------- the commands, each on one loaded page
 
-async function shots(session, target, width, mode, out, index) {
+async function shots(session, target, width, mode, out, index, kept) {
   const { cdp } = session
   const m = await cdp.send('Page.getLayoutMetrics')
   const w = Math.ceil(Math.max(m.cssContentSize.width, width)), h = Math.min(Math.ceil(m.cssContentSize.height), 20000)
@@ -608,32 +934,52 @@ async function shots(session, target, width, mode, out, index) {
   const file = join(out, `${String(index + 1).padStart(2, '0')}-${slug}-${width}${mode === 'phone' ? '-phone' : ''}.png`)
   const bytes = Buffer.from(shot.data, 'base64')
   writeFileSync(file, bytes)
-  return { failures: [], data: { file, bytes: bytes.length, size: `${w} x ${h}` } }
+  const notes = Math.ceil(m.cssContentSize.height) > 20000 ? [`the page is ${Math.ceil(m.cssContentSize.height)} px tall; the screenshot stops at 20000 px`] : []
+  return { failures: [], notes, data: { file: kept ? file : null, kept, bytes: bytes.length, size: `${w} x ${h}` } }
 }
 
 async function axe(session, axeSource) {
   const { cdp } = session
-  await evaluate(cdp, `${axeSource}\n;0`)
-  const options = { runOnly: { type: 'tag', values: AXE_TAGS }, rules: { 'target-size': { enabled: false } }, resultTypes: ['violations', 'incomplete'] }
-  const r = await evaluate(cdp, `axe.run(document, ${JSON.stringify(options)}).then(r => ({
-    engine: r.testEngine.name + ' ' + r.testEngine.version,
-    violations: r.violations, incomplete: r.incomplete,
-  }))`, 120000)
-  const failures = []
-  for (const [kind, list] of [['violation', r.violations], ['incomplete', r.incomplete]]) {
-    for (const rule of list) {
-      for (const node of rule.nodes) {
-        const why = [...(node.any || []), ...(node.all || []), ...(node.none || [])].map(c => c.message).filter(Boolean)[0] || ''
-        failures.push({ rule: rule.id, kind, impact: node.impact || rule.impact, help: rule.help, selector: node.target.flat(Infinity).join(' '), html: node.html, detail: why.slice(0, 300) })
+  const options = { runOnly: { type: 'tag', values: AXE_TAGS }, rules: { 'target-size': { enabled: false } }, resultTypes: ['violations', 'incomplete'], iframes: false }
+  const { frameTree } = await cdp.send('Page.getFrameTree')
+  const frameList = []
+  ;(function walk(node, depth) { frameList.push({ id: node.frame.id, url: node.frame.url, depth }); for (const c of node.childFrames || []) walk(c, depth + 1) })(frameTree, 0)
+  const failures = [], unchecked = []
+  let engine = null
+  for (const fr of frameList) {
+    let contextId
+    try { ({ executionContextId: contextId } = await cdp.send('Page.createIsolatedWorld', { frameId: fr.id, worldName: 'browser-check-axe' })) } catch (e) { unchecked.push(`${fr.url} (${e.message})`); continue }
+    let r
+    try {
+      await evaluate(cdp, `${axeSource}\n;0`, 30000, contextId)
+      r = await evaluate(cdp, `axe.run(document, ${JSON.stringify(options)}).then(r => ({
+        engine: r.testEngine.name + ' ' + r.testEngine.version, violations: r.violations, incomplete: r.incomplete,
+      }))`, 120000, contextId)
+    } catch (e) { unchecked.push(`${fr.url} (${e.message.slice(0, 120)})`); continue }
+    engine = r.engine
+    const where = fr.depth ? `frame ${fr.url} >>> ` : ''
+    for (const [kind, list] of [['violation', r.violations], ['incomplete', r.incomplete]]) {
+      for (const rule of list) {
+        for (const node of rule.nodes) {
+          const why = [...(node.any || []), ...(node.all || []), ...(node.none || [])].map(c => c.message).filter(Boolean)[0] || ''
+          failures.push({ rule: rule.id, kind, impact: node.impact || rule.impact, help: rule.help, selector: where + node.target.flat(Infinity).join(' '), html: node.html, detail: why.slice(0, 300) })
+        }
       }
     }
   }
-  return { failures, data: { engine: r.engine, tags: AXE_TAGS, off: ['target-size (the targets command owns 2.5.8)'] } }
+  if (unchecked.length) failures.push({ rule: 'frames-not-checked', selector: '', html: '', detail: `frames not checked: ${unchecked.length}: axe could not run in ${unchecked.slice(0, 3).join('; ')}` })
+  return { failures, data: { engine, tags: AXE_TAGS, frames: frameList.length, off: ['target-size (the targets command owns 2.5.8)'] } }
+}
+
+function framesFailure(frames, what) {
+  return frames.length ? [{ rule: 'frames-not-checked', selector: frames.map(f => f.selector).join(', '), html: frames[0].html, detail: `frames not checked: ${frames.length}: ${what} does not look inside frames` }] : []
 }
 
 async function targets(session) {
   const r = await page(session.cdp, 'targets')
-  return { failures: r.failures.map(f => ({ rule: 'target-size', ...f })), data: { targets: r.targets } }
+  const notes = r.inert ? [`${r.inert} clickable element(s) are inert (behind a modal dialog, or [inert]) and were left out`] : []
+  if (r.covered.length) notes.push(`${r.covered.length} small target(s) that a pointer cannot reach (covered at every point tried) were left out: ${r.covered.slice(0, 3).join(', ')}`)
+  return { failures: [...r.failures.map(f => ({ rule: 'target-size', ...f })), ...framesFailure(r.frames, 'the target-size check')], notes, data: { targets: r.targets } }
 }
 
 async function reflow(session) {
@@ -642,7 +988,8 @@ async function reflow(session) {
     ? (r.culprits.length ? r.culprits : [{ selector: '(not found)', html: '', detail: 'the document overflows and no single element was found as its cause' }])
       .map(c => ({ rule: 'horizontal-overflow', ...c, detail: c.detail || `reaches ${c.reaches} px in a ${r.viewport} px viewport` }))
     : []
-  return { failures, data: { viewport: r.viewport, scrollWidth: r.scrollWidth } }
+  for (const g of r.regions) failures.push({ rule: 'sideways-scroll', ...g })
+  return { failures, notes: r.exempted, data: { viewport: r.viewport, scrollWidth: r.scrollWidth } }
 }
 
 async function axName(cdp, index) {
@@ -656,10 +1003,10 @@ async function axName(cdp, index) {
   }
 }
 
-async function keys(session) {
+async function keys(session, url, width, mode) {
   const { cdp } = session
   await page(cdp, 'startWalk')
-  const stops = [], failures = []
+  const stops = [], failures = [], notes = [], places = []
   let leftPage = 0, previous = -1, ended = null
   const shoot = async clip => Buffer.from((await cdp.send('Page.captureScreenshot', { format: 'png', clip })).data, 'base64')
   for (let press = 0; !ended; press++) {
@@ -678,22 +1025,17 @@ async function keys(session) {
       ended = 'trap'
       break
     }
-    const stop = { stop: s.index + 1, selector: s.selector, html: s.html, ...(await axName(cdp, s.index)), box: s.box, scroll: s.scroll, outsideViewport: s.outsideViewport, obscuredBy: s.obscuredBy, outline: s.outline }
+    const stop = { stop: s.index + 1, selector: s.selector, html: s.html, ...(await axName(cdp, s.index)), box: s.box, scroll: s.scroll, outsideViewport: s.outsideViewport, obscuredBy: s.obscuredBy, partlyHidden: s.partly, outline: s.outline }
     if (s.clip) {
       const focused = await shoot(s.clip)
       const left = await page(cdp, 'unfocus', s.index)
-      const unfocused = await shoot(s.clip)
+      const blurred = left ? await shoot(s.clip) : null
       await page(cdp, 'refocus', s.index)
-      if (!left) stop.indicator = { visible: null, method: 'blur() did not take focus away: not measured' }
-      else { const n = changedPixels(focused, unfocused); stop.indicator = { visible: n >= MIN_CHANGED, changedPixels: n, method: `pixel difference, focused vs blurred, box + ${RING_MARGIN} px` } }
+      places[s.index] = { clip: s.clip, place: s.place, focused, blurred }
+      if (!left) stop.indicator = { visible: null, method: 'not measured: blur() did not take focus away' }
     } else {
       stop.indicator = { visible: null, method: 'not measured: outside the viewport' }
     }
-    const f = (rule, detail) => failures.push({ rule, selector: s.selector, html: s.html, detail: `stop ${s.index + 1}${stop.name ? ` "${stop.name}"` : ''}: ${detail}` })
-    if (s.outsideViewport) f('focus-offscreen', `box ${JSON.stringify(s.box)} is outside the viewport after the engine scrolled to it`)
-    else if (stop.indicator.visible === null) f('focus-indicator-unmeasured', stop.indicator.method)
-    else if (!stop.indicator.visible) f('focus-not-visible', `${stop.indicator.changedPixels} pixels change on focus (outline: ${s.outline})`)
-    if (s.obscuredBy) f('focus-obscured', `at the centre of every box it draws the engine hits something else, first ${s.obscuredBy}`)
     stops.push(stop)
     previous = s.index
   }
@@ -701,32 +1043,71 @@ async function keys(session) {
   if (ended === 'limit') failures.push({ rule: 'tab-limit', selector: '', html: '', detail: `${MAX_STOPS} stops without coming back to the first: a trap or a page too long for this check` })
   const complete = ended !== 'trap' && ended !== 'limit'
   if (complete) {
-    for (const u of await page(cdp, 'unreached')) failures.push({ rule: 'pointer-only', selector: u.selector, html: u.html, detail: `clickable (${u.why}) and never reached by Tab` })
+    const u = await page(cdp, 'unreached')
+    for (const p of u.pointerOnly) failures.push({ rule: 'pointer-only', selector: p.selector, html: p.html, detail: `clickable (${p.why}) and never reached by Tab` })
+    if (u.covered.length) notes.push(`${u.covered.length} clickable element(s) were never reached by Tab, and a pointer cannot reach them either (covered at every point tried), so they were not judged: ${u.covered.slice(0, 3).map(c => c.selector).join(', ')}`)
+    if (u.inert) notes.push(`${u.inert} clickable element(s) are inert (behind a modal dialog, or [inert]) and were left out`)
   }
-  return { failures, data: { ended, stops, pointerOnlyChecked: complete ? true : 'no: the walk did not finish' } }
+  failures.push(...framesFailure(await page(cdp, 'frameCount'), 'the keyboard walk'))
+
+  // The look of each stop's place before anything was focused: the page loaded again, scrolled to each place.
+  const toMeasure = stops.filter(st => places[st.stop - 1] && !st.indicator)
+  if (toMeasure.length) {
+    notes.push(...await load(session, url, width, mode))
+    await page(cdp, 'startWalk')
+    for (const st of toMeasure) {
+      const p = places[st.stop - 1]
+      const back = await page(cdp, 'restore', { place: p.place, clip: p.clip })
+      if (!back.ok) { st.indicator = { visible: null, method: 'not measured: the reloaded page could not be scrolled back to where this stop was focused' }; continue }
+      const before1 = await shoot(p.clip)
+      await sleep(120)
+      await page(cdp, 'quiet')
+      const before2 = await shoot(p.clip)
+      const moved = await page(cdp, 'watched')
+      st.indicator = judgeIndicator({ before1, before2, focused: p.focused, blurred: p.blurred, moved })
+    }
+  }
+  for (const st of stops) {
+    const f = (rule, detail) => failures.push({ rule, selector: st.selector, html: st.html, detail: `stop ${st.stop}${st.name ? ` "${st.name}"` : ''}: ${detail}` })
+    if (st.outsideViewport) f('focus-offscreen', `box ${JSON.stringify(st.box)} is outside the viewport after the engine scrolled to it`)
+    else if (st.indicator.visible === null) f('focus-indicator-unmeasured', st.indicator.method)
+    else if (!st.indicator.visible) f('focus-not-visible', `${st.indicator.method} (outline: ${st.outline})`)
+    if (st.obscuredBy) f('focus-obscured', `entirely hidden: at all 25 points of every box it draws the engine hits something else, first ${st.obscuredBy}`)
+    else if (st.partlyHidden) notes.push(`stop ${st.stop} ${st.selector}: partly hidden (${st.partlyHidden.hidden} of ${st.partlyHidden.of} points hit ${st.partlyHidden.by.slice(0, 80)}); WCAG 2.4.11 AA fails only an entirely hidden one, 2.4.12 AAA fails this`)
+  }
+  return { failures, notes, data: { ended, stops, pointerOnlyChecked: complete ? true : 'no: the walk did not finish' } }
 }
 
 // ---------------------------------------------------------------- running a command over targets and widths
 
 async function runOne(session, command, target, url, width, ctx, index) {
   const mode = command === 'reflow' ? 'desktop' : width < PHONE_BELOW ? 'phone' : 'desktop'
-  const result = { target, command, width, mode, ran: false, failures: [] }
+  const result = { target, command, width, mode, ran: false, failures: [], notes: [] }
+  const mark = session.mark(), t0 = Date.now()
   try {
-    const notes = await load(session, url, width, mode)
-    Object.assign(result, notes)
+    result.notes.push(...await load(session, url, width, mode))
     let r
-    if (command === 'shots') r = await shots(session, target, width, mode, ctx.out, index)
+    if (command === 'shots') r = await shots(session, target, width, mode, ctx.out, index, ctx.kept !== false)
     else if (command === 'axe') r = await axe(session, ctx.axeSource)
     else if (command === 'targets') r = await targets(session)
-    else if (command === 'keys') r = await keys(session)
+    else if (command === 'keys') r = await keys(session, url, width, mode)
     else if (command === 'reflow') r = await reflow(session)
     result.ran = true
     result.failures = r.failures
+    result.notes.push(...(r.notes || []))
     result.data = r.data
   } catch (e) {
     result.error = e.message
-    result.failures = [{ rule: 'did-not-run', selector: '', html: '', detail: e.message }]
+    result.failures = [{ rule: e.rule || 'did-not-run', selector: '', html: '', detail: e.message }]
   }
+  // Leave the page, so that what it sends as it unloads is charged to this run, then list what the fence refused.
+  try { await blank(session); await sleep(100) } catch { /* the next load says so */ }
+  const seen = session.since(mark)
+  const uniq = list => [...new Set(list.map(a => a.url))]
+  for (const u of uniq(seen.requests)) result.failures.push({ rule: 'non-local-request', via: 'request', url: u, selector: '', html: '', detail: `${u}: failed by the tool (not 127.0.0.1 or localhost, or a file outside the roots); the page was judged without it` })
+  for (const u of uniq(seen.connections)) result.failures.push({ rule: 'non-local-request', via: 'connection', url: u, selector: '', html: '', detail: `${u}: refused by the tool's proxy (a WebSocket, a new window or another connection to a host that is not local); the page was judged without it` })
+  for (const u of uniq(seen.windows)) result.failures.push({ rule: 'new-window', url: u, selector: '', html: '', detail: `the page opened a new window (${u}); the tool closed it and did not check it` })
+  result.ms = Date.now() - t0
   return result
 }
 
@@ -745,7 +1126,7 @@ async function runAll(session, command, targetList, widths, ctx) {
   return results
 }
 
-function header(command, engine, widths, targetList) {
+function header(command, engine, widths, targetList, out) {
   return {
     report: `tools/browser_check.mjs ${command}`,
     engine: engine.version,
@@ -754,6 +1135,7 @@ function header(command, engine, widths, targetList) {
     targets: targetList.map(t => t.raw),
     phone_below: PHONE_BELOW,
     reflow_width: REFLOW_WIDTH,
+    screenshots: out,
     cannot_tell: CANNOT_TELL,
   }
 }
@@ -773,14 +1155,20 @@ function humanText(report) {
     `  widths: ${h.widths.join(', ')} (under ${h.phone_below}: a phone; reflow at ${h.reflow_width} as a desktop window)`,
     `  targets: ${h.targets.join(', ')}`,
   ]
+  if (h.screenshots) lines.push(`  screenshots: ${h.screenshots}`)
   for (const r of h.results) {
     const where = `${r.command} ${r.width}${r.mode === 'phone' ? ' phone' : ''} ${r.target}`
-    const extra = r.command === 'shots' && r.data ? `  ${r.data.file}` : r.command === 'keys' && r.data ? `  (${r.data.stops.length} stops; ${r.data.ended})` : ''
+    const extra = r.command === 'shots' && r.data ? `  ${r.data.file || '(not kept: give --out DIR to keep screenshots)'}` : r.command === 'keys' && r.data ? `  (${r.data.stops.length} stops; ${r.data.ended})` : ''
     lines.push(`${r.failures.length ? 'FAIL' : 'pass'} ${where}${extra}`)
-    for (const f of r.failures.slice(0, 25)) lines.push(`     ${f.rule}${f.kind === 'incomplete' ? ' (incomplete)' : ''}  ${f.selector}  ${f.detail || ''}\n       ${(f.html || '').replace(/\s+/g, ' ').slice(0, 160)}`)
+    for (const f of r.failures.slice(0, 25)) {
+      lines.push(`     ${f.rule}${f.kind === 'incomplete' ? ' (incomplete)' : ''}  ${f.selector ? `${f.selector}  ` : ''}${f.detail || ''}`)
+      if (f.html) lines.push(`       ${f.html.replace(/\s+/g, ' ').slice(0, 160)}`)
+    }
     if (r.failures.length > 25) lines.push(`     ... ${r.failures.length - 25} more in the report`)
-    if (r.blocked) lines.push(`     note: ${r.blocked.length} non-local request(s) were failed while it loaded: ${r.blocked.slice(0, 3).join(', ')}`)
+    for (const n of r.notes || []) lines.push(`     note: ${n}`)
   }
+  lines.push('what this result cannot tell you:')
+  for (const c of h.cannot_tell) lines.push(`  - ${c}`)
   const s = h.summary
   lines.push(`${s.ok ? 'PASS' : 'FAIL'}: ${s.ran} of ${s.runs} runs ran; ${s.runs_failed} failed${Object.keys(s.failures).length ? ': ' + Object.entries(s.failures).map(([k, v]) => `${k} x${v}`).join(', ') : ''}`)
   return lines.join('\n')
@@ -864,7 +1252,7 @@ const FIXTURES = {
   'late-data': {
     expect: ['axe:color-contrast', 'axe:image-alt'], commands: ['axe'],
     html: fixture('Data arrives late', `<div id="slot">Loading</div><script>fetch('/slow-api?ms=1500').then(r => r.json()).then(() => {
-      document.getElementById('slot').innerHTML = '<p style="color:#aaa">Your report was received.</p><img src="${SQUARE}" width="40" height="40">' })</script>`),
+      document.getElementById('slot').innerHTML = '<p style="color:#aaa">Your report was received.</p><img src="${SQUARE.replaceAll("'", '%27')}" width="40" height="40">' })</script>`),
   },
   // F4: a request that never ends fails the run as still loading, naming it.
   'never-idle': {
@@ -917,14 +1305,14 @@ const FIXTURES = {
   },
   // F10: a scripted modal with a full overlay: a pointer cannot reach the background either.
   'modal-covered': {
-    expect: [], commands: ['keys'],
+    expect: [], commands: ['keys', 'targets'],
     html: fixture('Scripted modal', `<p><a href="#x">Background link one</a></p><p><a href="#y">Background link two</a></p>
       <div class="ov"></div><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dt"><h2 id="dt">Confirm</h2><button type="button" id="c1">Cancel</button> <button type="button" id="c2">Confirm</button></div>
       <script>const items = [document.getElementById('c1'), document.getElementById('c2')]
       document.addEventListener('keydown', e => { if (e.key !== 'Tab') return; e.preventDefault(); const i = items.indexOf(document.activeElement); items[i < 0 ? 0 : (i + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus() })
       items[0].focus()</script>`,
       '.ov{position:fixed;inset:0;background:rgba(0,0,0,.6)}.dlg{position:fixed;top:80px;left:16px;right:16px;background:#fff;padding:16px;border:1px solid #333}'),
-    check: runs => [runs.every(r => (r.notes || []).some(n => /a pointer cannot reach/.test(n))), 'modal-covered: the covered background is printed as a note, not passed in silence'],
+    check: runs => [runs.every(r => (r.notes || []).some(n => /a pointer cannot reach/.test(n))), 'modal-covered: the covered background is left out of pointer-only and target-size and printed as a note, not passed in silence'],
   },
   // F18: a control partly under a fixed footer is not "entirely hidden" (WCAG 2.4.11 AA): a note, not a failure.
   'partly-covered': {
@@ -1126,68 +1514,67 @@ function parseArgs(argv) {
 
 async function main() {
   let opts
-  try { opts = parseArgs(process.argv.slice(2)) } catch (e) { process.stderr.write(`${e.message}\n`); return 2 }
+  try { opts = parseArgs(process.argv.slice(2)) } catch (e) { say(process.stderr, `${e.message}\n`); return 2 }
   if (opts.help || (!opts.selfTest && !opts.command)) {
     const lines = readFileSync(THIS_FILE, 'utf8').split('\n').slice(1)
-    process.stdout.write(lines.slice(0, lines.findIndex(l => !l.startsWith('//'))).map(l => l.slice(3)).join('\n') + '\n')
+    say(process.stdout, lines.slice(0, lines.findIndex(l => !l.startsWith('//'))).map(l => l.slice(3)).join('\n') + '\n')
     return opts.help ? 0 : 2
   }
-  if (typeof WebSocket !== 'function') { process.stderr.write(`Node ${process.version} has no WebSocket: use Node 22 or later.\n`); return 2 }
 
   if (opts.selfTest) {
     let shell, axeSource
-    try { shell = findEngine(); axeSource = readAxe() } catch (e) { process.stderr.write(`${e.message}\n`); return 3 }
+    try { shell = findEngine(); axeSource = readAxe() } catch (e) { say(process.stderr, `${e.message}\n`); return 3 }
     const { checks, engineText, results } = await selfTest(shell, axeSource)
     await endAll()
     if (opts.report) writeFileSync(opts.report, JSON.stringify({ report: 'tools/browser_check.mjs --self-test', engine: engineText, checks, results }, null, 1) + '\n')
-    process.stdout.write(`self-test: ${engineText}\n`)
-    for (const [ok, text] of checks) process.stdout.write(`${ok ? 'PASS' : 'FAIL'} ${text}\n`)
+    say(process.stdout, `self-test: ${engineText}\n`)
+    for (const [ok, text] of checks) say(process.stdout, `${ok ? 'PASS' : 'FAIL'} ${text}\n`)
     const bad = checks.filter(([ok]) => !ok).length
-    process.stdout.write(bad ? `self-test FAILED: ${bad} of ${checks.length} checks\n` : `self-test passed: ${checks.length} checks\n`)
+    say(process.stdout, bad ? `self-test FAILED: ${bad} of ${checks.length} checks\n` : `self-test passed: ${checks.length} checks\n`)
     return bad ? 1 : 0
   }
 
-  if (!COMMANDS.includes(opts.command)) { process.stderr.write(`unknown command ${opts.command}: one of ${COMMANDS.join(', ')}, or --self-test\n`); return 2 }
+  if (!COMMANDS.includes(opts.command)) { say(process.stderr, `unknown command ${opts.command}: one of ${COMMANDS.join(', ')}, or --self-test\n`); return 2 }
+  if (opts.command === 'shots' && !opts.out) { say(process.stderr, 'shots writes PNG files: name their folder with --out DIR\n'); return 2 }
   let targetList
   try {
-    const roots = realRoots(opts.roots.length ? opts.roots : [REPO, tmpdir()])
+    const roots = realRoots([REPO, ...opts.roots])
     const raws = [...opts.targets]
     if (opts.list) raws.push(...readFileSync(opts.list, 'utf8').split('\n').map(s => s.trim()).filter(s => s && !s.startsWith('#')))
     if (!raws.length) throw new Refused('no targets: name one or more, or --list FILE')
     targetList = raws.map(raw => ({ raw, url: allowedTarget(raw, roots) }))
     opts.roots = roots
   } catch (e) {
-    process.stderr.write(`${e.message}\n`)
+    say(process.stderr, `${e.message}\n`)
     return 2
   }
   let shell, axeSource = null
   try {
     shell = findEngine()
     if (opts.command === 'axe' || opts.command === 'check') axeSource = readAxe()
-  } catch (e) { process.stderr.write(`${e.message}\n`); return 3 }
-  const out = resolve(opts.out || join(tmpdir(), `browser-check-shots-${process.pid}`))
-  if (opts.command === 'shots' || opts.command === 'check') mkdirSync(out, { recursive: true })
+  } catch (e) { say(process.stderr, `${e.message}\n`); return 3 }
+  const out = opts.out ? resolve(opts.out) : null
+  if (out) mkdirSync(out, { recursive: true })
 
   let engine
-  try { engine = await startEngine(shell) } catch (e) { process.stderr.write(`${e.message}\n`); await endAll(); return 3 }
+  try { engine = await startEngine(shell) } catch (e) { say(process.stderr, `${e.message}\n`); await endAll(); return 3 }
   let results
   try {
     const session = await openSession(engine, opts.roots)
+    const shotsDir = out || join(engine.profile, 'shots') // without --out: removed with the profile
+    mkdirSync(shotsDir, { recursive: true })
     results = await runAll(session, opts.command, targetList, opts.widths, {
-      out, axeSource, progress: r => process.stderr.write(`  ${r.failures.length ? 'FAIL' : 'pass'} ${r.command} ${r.width} ${r.target}\n`),
+      out: shotsDir, kept: !!out, axeSource, progress: r => say(process.stderr, `  ${r.failures.length ? 'FAIL' : 'pass'} ${r.command} ${r.width} ${r.target}\n`),
     })
   } finally {
     await endAll()
   }
-  const report = { ...header(opts.command, engine, opts.widths, targetList), results, summary: summarise(results) }
+  const shotsLine = ['shots', 'check'].includes(opts.command) ? (out || 'not kept (they were written into the engine profile, removed at exit); give --out DIR to keep them') : null
+  const report = { ...header(opts.command, engine, opts.widths, targetList, shotsLine), results, summary: summarise(results) }
   if (opts.report) { mkdirSync(dirname(resolve(opts.report)), { recursive: true }); writeFileSync(opts.report, JSON.stringify(report, null, 1) + '\n') }
-  process.stdout.write(humanText(report) + '\n')
-  if (opts.report) process.stdout.write(`report: ${resolve(opts.report)}\n`)
+  say(process.stdout, humanText(report) + '\n')
+  if (opts.report) say(process.stdout, `report: ${resolve(opts.report)}\n`)
   return report.summary.ok ? 0 : 1
 }
 
-main().then(code => { process.exitCode = code }, async e => {
-  process.stderr.write(`browser_check stopped: ${e.stack || e.message}\n`)
-  await endAll()
-  process.exitCode = 1
-})
+main().then(code => { if (!stopping) process.exitCode = code }, e => stopWith(1, `browser_check stopped: ${e?.stack || e?.message || e}\n`))
