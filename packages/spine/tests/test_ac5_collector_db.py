@@ -17,8 +17,8 @@ class CollectorDatabase(unittest.TestCase):
     def test_both_public_routes_see_all_five_fictional_provider_conditions(self):
         cases = {fixture.key: fixture for fixture in qualifier.fixtures()}
         roster = tuple(cases[key] for key in (
-            "first_failure-001", "breaker_blocked-002", "model_refusal-003",
-            "http_failure-001", "failed_probe-001",
+            "first_failure-001", "breaker_blocked-002", "model_refusal-001",
+            "http_failure-003", "failed_probe-001",
         ))
         with patch.dict(os.environ, {
             "SPINE_DATABASE_URL": db_util.DSN,

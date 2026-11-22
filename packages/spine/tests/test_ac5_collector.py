@@ -45,24 +45,25 @@ class CollectorRoutes(unittest.TestCase):
         card_id = str(uuid.UUID(int=len(self.rows) + 1))
         report_id = str(uuid.UUID(int=len(self.rows) + 501))
         self.submitted.append(content_text)
+        tier = priority_of(content_text)
         self.rows[card_id] = {"card_id": card_id, "report_id": report_id,
                               "content_text": content_text,
-                              "intake_priority": priority_of(content_text),
+                              "intake_priority": tier, "intake_rank": 1 if tier == "tripwire_lexicon" else 3,
+                              "floored": False,
                               "base": "received"}
         return {"disposition": "admitted", "card_id": card_id, "report_id": report_id}
 
     def read_queue(self, conn, *, tenant_id):
-        rank = {"tripwire_lexicon": 0, "lep_low_confidence": 1, "normal": 2}
-        rows = sorted(self.rows.values(), key=lambda row: rank[row["intake_priority"]])
+        rows = sorted(self.rows.values(), key=lambda row: row["intake_rank"])
         visible = [row for row in rows if row["card_id"] not in self.drop]
         page = visible[:self.queue_limit]
         return QueuePage(rows=[
             dict(row, resolve="unassigned", protect="unassessed", overlay="quiet",
                  stale_pending=False, source_channel="member_web",
-                 verification_tier="unverified", intake_rank=rank[row["intake_priority"]],
+                 verification_tier="unverified",
                  received_at="2026-11-22T00:00:00Z", occurred_at=None,
                  content_withheld=False, content_shredded=False, assist_state="raw_degraded",
-                 report_count=1, floored=True, card_created_at="2026-11-22T00:00:00Z")
+                 report_count=1, card_created_at="2026-11-22T00:00:00Z")
             for row in page
         ], total=len(visible), backlog={"waiting": 0, "waiting_tripwire": 0,
                                        "waiting_deferred": 0, "oldest_enqueued_at": None})
@@ -96,7 +97,10 @@ class CollectorRoutes(unittest.TestCase):
             except ProviderHTTPError:
                 health.record(False)
                 causes = {"transport_error"}
-        self.rows[receipt.card_id]["base"] = "triage_review"
+        row = self.rows[receipt.card_id]
+        outage_rank = {"tripwire_lexicon": 1, "lep_low_confidence": 2, "normal": 3}
+        row.update(base="triage_review", floored=True,
+                   intake_rank=1 if "refusal" in causes else outage_rank[row["intake_priority"]])
         return {"causes": causes}
 
     def test_full_roster_passes_through_intake_and_real_queue_route(self):
@@ -136,6 +140,43 @@ class CollectorRoutes(unittest.TestCase):
         failures = qualifier.check_priority(run, reports)
         for row in run.observations[:2]:
             self.assertTrue(any(row.intake_id in problem for problem in failures))
+
+    def test_lep_lands_before_outage_then_earns_rank_two_on_a_fresh_page(self):
+        ordinary, smoke, lep = qualifier.fixtures()[:3]
+        sampled = Event()
+        original = ac5_collector._operator_landing
+        def observe(*args):
+            result = original(*args)
+            if result[1].get("intake_priority") == "lep_low_confidence":
+                sampled.set()
+            return result
+        def after_deadline(receipt, call, health):
+            if self.rows[receipt.card_id]["intake_priority"] == "lep_low_confidence":
+                self.rows[receipt.card_id].update(base="triage_review", intake_rank=3, floored=False)
+                self.assertTrue(sampled.wait(3))
+            return self.drive(receipt, call, health)
+        with patch.object(ac5_collector, "_operator_landing", side_effect=observe):
+            run = ac5_collector.collect_run(self.client, "fictional-two-phase", after_deadline,
+                                             roster=(ordinary, smoke, lep))
+        row = run.observations[-1]
+        self.assertEqual(dict(zip(row.observed_queue, row.observed_ranks))[row.intake_id], 3)
+        self.assertEqual(dict(row.after_pass)[row.intake_id], 2)
+        self.assertEqual(qualifier.check_priority(run, {r.intake_id: r.priority for r in run.observations}), [])
+
+    def test_correctly_sorted_but_unpromoted_native_refusal_is_reported(self):
+        fixture = next(f for f in qualifier.fixtures() if f.group == "model_refusal")
+        def serve_ordinary_rank(conn, *, tenant_id):
+            page = self.read_queue(conn, tenant_id=tenant_id)
+            for row in page.rows:
+                row.intake_rank = 3
+            return page
+        with patch.object(api, "read_queue", side_effect=serve_ordinary_rank):
+            run = ac5_collector.collect_run(self.client, "fictional-no-promotion",
+                                             self.drive, roster=[fixture])
+        row = run.observations[0]
+        self.assertEqual(row.outcome, "native_refusal")
+        failures = qualifier.check_priority(run, {row.intake_id: row.priority})
+        self.assertTrue(any("expected effective rank 1" in reason for reason in failures))
 
     def test_native_refusal_fixture_cannot_credit_an_http_failure(self):
         fixture = next(item for item in qualifier.fixtures() if item.group == "model_refusal")

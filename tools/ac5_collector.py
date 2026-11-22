@@ -124,6 +124,10 @@ def _condition(health, fault, causes):
     return "closed", "admitted", "provider_outcome_mismatch"
 
 
+def _ranked_page(rows):
+    return tuple((row["report_id"], row["intake_rank"]) for row in rows)
+
+
 def _operator_landing(client, receipt, deadline, poll_seconds):
     while True:
         response = client.get(QUEUE)
@@ -133,7 +137,7 @@ def _operator_landing(client, receipt, deadline, poll_seconds):
             if (row["card_id"] == receipt.card_id
                     and row["report_id"] == receipt.report_id
                     and row["base"] in _RATIFY_BASES):
-                return at, row, tuple(item["report_id"] for item in rows)
+                return at, row, _ranked_page(rows)
         if time.monotonic() >= deadline:
             return None, {}, ()
         time.sleep(poll_seconds)
@@ -181,7 +185,8 @@ def collect_run(
             else:
                 receipt = Receipt(data["card_id"], data["report_id"])
                 pipeline = worker.submit(_exercise, drive, receipt, fault, health)
-                visible, row, order = _operator_landing(client, receipt, deadline, poll_seconds)
+                visible, row, landing = _operator_landing(client, receipt, deadline, poll_seconds)
+                order = tuple(report_id for report_id, rank in landing)
                 try:
                     facts = pipeline.result()
                 except Exception as error:
@@ -190,16 +195,24 @@ def collect_run(
                 else:
                     breaker, disposition, outcome = _condition(health, fault, facts["causes"])
                 lane = LANES.get(row.get("intake_priority"), "unobserved")
+                after_pass = None
+                if row and not row["floored"] and fixture.effective_rank != fixture.rank_before_floor:
+                    # Keep the original visibility clock. Only this second
+                    # public read can show a promotion owed after the pass.
+                    reply = client.get(QUEUE)
+                    after_pass = _ranked_page(reply.json()["rows"]) if reply.is_success else ()
                 observations.append(Observation(
                     fixture.key, receipt.report_id, row.get("report_id"),
                     arrival, visible, fixture.text, row.get("content_text"),
                     breaker, disposition, outcome, fault.http_status, lane,
                     order if visible is not None else None,
+                    tuple(rank for report_id, rank in landing) if visible is not None else None,
+                    row.get("floored"), after_pass,
                 ))
                 if lane == "ordinary":
                     ordinary_ids.add(receipt.report_id)
                 elif lane in {"tripwire", "lep"}:
-                    ordinary = next((item for item in order if item in ordinary_ids), None)
+                    ordinary = next((item for item, rank in landing if rank == 3 and item in ordinary_ids), None)
                     if ordinary is not None:
                         priority.append(Priority(lane, receipt.report_id, ordinary, order))
             # The caller selects pacing for its fictional intake budget.

@@ -27,7 +27,7 @@ def rehearsal(run_id):
                "failed_probe": ("half_open" if half_open else "open", probe)}
     rows = []
     ordinary_ids = []
-    priority_ids = []
+    effective_ranks = {}
     comparisons = []
     first_at = 30_000_000_000
     for index, fixture in enumerate(ac5.fixtures()):
@@ -38,9 +38,9 @@ def rehearsal(run_id):
         arrival = first_at + index * 1_000_000
         if fixture.priority == "ordinary":
             ordinary_ids.append(accepted_id)
-        else:
-            priority_ids.append(accepted_id)
-        page = tuple(priority_ids + ordinary_ids)
+        tier = {"tripwire": 1, "lep": 2, "ordinary": 3}[fixture.priority]
+        effective_ranks[accepted_id] = 1 if fixture.group == "model_refusal" else tier
+        page = tuple(sorted(effective_ranks, key=effective_ranks.__getitem__))
         if fixture.priority != "ordinary" and ordinary_ids:
             comparisons.append(ac5.Priority(fixture.priority, accepted_id, ordinary_ids[0], page))
         rows.append(ac5.Observation(
@@ -50,6 +50,8 @@ def rehearsal(run_id):
             disposition="admitted" if admitted else "blocked", outcome=outcome,
             http_status=503 if fixture.group == "http_failure" else None,
             priority=fixture.priority, observed_queue=page,
+            observed_ranks=tuple(effective_ranks[report_id] for report_id in page),
+            floored_at_landing=True,
         ))
     return ac5.Run(run_id, tuple(rows), tuple(comparisons))
 
@@ -102,11 +104,11 @@ class AC5Qualification(unittest.TestCase):
         self.replace_last_report(operator_raw=None)
         run = self.runs[-1]
         ordinary, smoke, *rest = run.observations
-        inverted = replace(smoke, observed_queue=(ordinary.intake_id, smoke.intake_id))
+        inverted = replace(smoke, observed_queue=(ordinary.intake_id, smoke.intake_id), observed_ranks=(3, 1))
         self.runs[-1] = replace(run, observations=(ordinary, inverted, *rest))
         _, failures = ac5.check_campaign(self.runs)
         self.assertTrue(any("operator evidence does not retain" in item for item in failures))
-        self.assertTrue(any("tripwire priority inversion" in item for item in failures))
+        self.assertTrue(any("priority inversion" in item for item in failures))
 
     def test_missing_first_landing_page_cannot_certify_order(self):
         self.replace_last_report(observed_queue=None)

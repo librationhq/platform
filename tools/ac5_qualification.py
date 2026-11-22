@@ -42,6 +42,18 @@ class Fixture:
     text: str
     priority: str = "ordinary"
 
+    @property
+    def rank_before_floor(self):
+        return 1 if self.priority == "tripwire" else 3
+
+    @property
+    def effective_rank(self):
+        # Each non-refusal AC-5 group represents a U1 outage. A native
+        # refusal shares the first lane with tripwire input under §5.1a.
+        if self.group == "model_refusal":
+            return 1
+        return {"tripwire": 1, "lep": 2, "ordinary": 3}[self.priority]
+
 
 def fixtures():
     """Stable fictional identifiers for each of the public report counts."""
@@ -77,7 +89,10 @@ class Observation:
     outcome: str
     http_status: int | None = None
     priority: str = "ordinary"
-    observed_queue: tuple[str | None, ...] | None = None
+    observed_queue: tuple[str, ...] | None = None
+    observed_ranks: tuple[int, ...] | None = None
+    floored_at_landing: bool | None = None
+    after_pass: tuple[tuple[str, int], ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -120,33 +135,76 @@ def check_case(fixture, observation):
     return None
 
 
+def _grade_page(page, prefix, expected, compared, rank_pairs):
+    """Read ranks in the order actually returned, including unrelated backlog.
+    Check the fixture-specific rank only for the campaign receipts on this page.
+    """
+    failures = []
+    seen = {}
+    lowest = 0
+    for report_id, rank in page:
+        if (not isinstance(report_id, str) or not report_id or report_id in seen
+                or type(rank) is not int or rank not in (1, 2, 3)):
+            failures.append(f"{prefix}: invalid effective queue rank or receipt")
+            continue
+        seen[report_id] = rank
+        if report_id in expected and rank != expected[report_id]:
+            failures.append(f"{prefix}: expected effective rank {expected[report_id]} "
+                            f"for {report_id}, observed {rank}")
+        if rank < lowest:
+            failures.append(f"{prefix}: priority inversion for {report_id} "
+                            f"at rank {rank} behind rank {lowest}")
+        lowest = max(lowest, rank)
+
+    campaign = {key: rank for key, rank in seen.items()
+                if key in expected and rank == expected[key]}
+    ranks = set(campaign.values())
+    if 3 in ranks:
+        compared.update(key for key, rank in campaign.items() if rank < 3)
+    rank_pairs.update((a, b) for a in ranks for b in ranks if a < b)
+    return failures
+
+
 def check_priority(run, reports):
     failures = []
     compared = set()
+    rank_pairs = set()
     pages = {}
+    ranks_by_receipt = {}
+    planned = {fixture.key: fixture for fixture in fixtures()}
+    # Submissions are serial. Prior passes have finished by the next receipt.
+    expected = {}
     for row in run.observations:
+        prefix = f"{run.run_id}/{row.fixture_key}"
+        fixture = planned.get(row.fixture_key)
+        if fixture is None:
+            failures.append(f"{prefix}: unknown fixture for queue ranking")
+            continue
+        expected[row.intake_id] = fixture.effective_rank
         order = row.observed_queue
-        if (not isinstance(order, (list, tuple))
-                or any(item is not None and not isinstance(item, str) for item in order)
-                or order.count(row.intake_id) != 1):
-            failures.append(f"{run.run_id}/{row.fixture_key}: missing or invalid first actionable queue page")
+        ranks = row.observed_ranks
+        if (not isinstance(order, (list, tuple)) or not isinstance(ranks, (list, tuple))
+                or len(order) != len(ranks) or order.count(row.intake_id) != 1
+                or type(row.floored_at_landing) is not bool):
+            failures.append(f"{prefix}: missing or invalid first actionable queue page or ranks")
             continue
         pages[row.intake_id] = order
-        # Only the campaign receipts actually present on this one page can
-        # establish a relative order. Either kind of report can arrive last.
-        ordinary_seen = None
-        on_page = []
-        for report_id in order:
-            lane = reports.get(report_id)
-            if lane == "ordinary":
-                ordinary_seen = report_id
-            elif lane in {"tripwire", "lep"}:
-                on_page.append(report_id)
-                if ordinary_seen is not None:
-                    failures.append(f"{run.run_id}/{row.fixture_key}: {lane} priority inversion "
-                                    f"for {report_id} behind {ordinary_seen}")
-        if ordinary_seen is not None:
-            compared.update(on_page)
+        # A deadline can land a report before its provider condition is
+        # recorded. On that page only the unconditional tripwire floor applies.
+        promotion_pending = not row.floored_at_landing and fixture.rank_before_floor != fixture.effective_rank
+        landing = {**expected, row.intake_id: fixture.rank_before_floor} if promotion_pending else expected
+        failures.extend(_grade_page(zip(order, ranks), prefix, landing, compared, rank_pairs))
+        ranks_by_receipt[row.intake_id] = ranks
+        if row.after_pass is not None:
+            page = row.after_pass
+            if (not isinstance(page, (tuple, list)) or
+                    not all(isinstance(entry, (tuple, list)) and len(entry) == 2 for entry in page)
+                    or sum(entry[0] == row.intake_id for entry in page) != 1):
+                failures.append(f"{prefix}: missing receipt on the post-pass queue page")
+            else:
+                failures.extend(_grade_page(page, prefix, expected, compared, rank_pairs))
+        elif promotion_pending:
+            failures.append(f"{prefix}: missing post-pass evidence for effective rank {fixture.effective_rank}")
 
     # The separate priority comparisons in existing transcripts quote the
     # priority report's first landing. Bind each quote to the same page.
@@ -155,12 +213,14 @@ def check_priority(run, reports):
         if (pair.kind not in {"tripwire", "lep"} or reports.get(pair.priority_id) != pair.kind
                 or reports.get(pair.ordinary_id) != "ordinary" or order is None
                 or not isinstance(pair.observed_queue, (list, tuple))
-                or tuple(order) != tuple(pair.observed_queue) or order.count(pair.ordinary_id) != 1):
+                or tuple(order) != tuple(pair.observed_queue) or order.count(pair.ordinary_id) != 1
+                or ranks_by_receipt[pair.priority_id][order.index(pair.ordinary_id)] != 3):
             failures.append(f"{run.run_id}: invalid {pair.kind} priority comparison for {pair.priority_id}")
-    if {reports[item] for item in compared} != {"tripwire", "lep"}:
-        failures.append(f"{run.run_id}: missing tripwire or LEP priority evidence")
-    for report_id, priority in reports.items():
-        if priority in {"tripwire", "lep"} and report_id not in compared:
+    for pair in ((1, 2), (1, 3), (2, 3)):
+        if pair not in rank_pairs:
+            failures.append(f"{run.run_id}: no joint queue observation for ranks {pair}")
+    for report_id, rank in expected.items():
+        if rank < 3 and report_id not in compared:
             failures.append(f"{run.run_id}: missing priority comparison for {report_id}")
     return failures
 
