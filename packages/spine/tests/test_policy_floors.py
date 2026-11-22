@@ -197,8 +197,8 @@ class _Adapter:
 
 
 class PolicyFloors(unittest.TestCase):
-    """The four floors in 3_Engineering.md, section 7, each attacked from the configuration surface a
-    customer actually owns, and each refusing."""
+    """Each of the four floors in 3_Engineering.md, section 7, refuses a
+    configuration that a customer could otherwise use to disable it."""
 
     @classmethod
     def setUpClass(cls):
@@ -627,8 +627,8 @@ class PolicyFloors(unittest.TestCase):
         have run, and then asserts the two things four separate tests can
         never assert: that the probes are EXACTLY the declared floors, and
         that every one of them actually REFUSED something. A floor added to
-        section 7 of 3_Engineering.md with no probe fails here; a probe deleted fails here naming the
-        floor; a probe whose guard was removed — so the call now simply
+        section 7 of 3_Engineering.md with no probe fails here; a probe deleted
+        fails here naming the floor; a probe whose guard was removed — so the call now simply
         succeeds — cannot return a refusal, and fails here too.
         """
         declared = [key for key, _ in FLOORS]

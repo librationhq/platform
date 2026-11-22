@@ -1,0 +1,39 @@
+name: Daily functional checks
+
+on:
+  schedule:
+    - cron: '37 3 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  functional:
+    name: functional-checks
+    if: github.event_name == 'schedule' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out scheduled main
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: |
+            /*
+            !/sheets/
+            !/exchange/founder-lane/
+            !/exchange/sealed-lane/
+            !*DOSSIER*
+            !/crucible/ANSWERS*
+            !.env*
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '26'
+      - name: Install the locked front-end toolchain
+        working-directory: web
+        run: npm ci --no-audit --no-fund
+      - name: Check fictional front-door guidance and member report flows
+        working-directory: web
+        run: npm test -- src/FrontDoor.test.tsx src/ReportPage.test.tsx

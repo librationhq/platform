@@ -23,7 +23,7 @@ of any saved output (a job log) and rewrites the file, so the file is always a p
 (`test_migration_release`) only inspects the image and fails when no earlier module of its job has pulled it.
 
 The programs are main's; the tree under check is data to `list` and code only to the test processes `run` and
-`fixed` start. Standard library only; runs on Python 3.12."""
+`fixed` start. Standard library only. The required suite and fixed jobs use the shipping runtimes."""
 import argparse, ast, concurrent.futures, json, os, re, shlex, statistics, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
