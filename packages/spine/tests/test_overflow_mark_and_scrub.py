@@ -74,7 +74,9 @@ COLUMNS = {
 }
 
 
-class OverflowMarkAndScrubTest(unittest.TestCase):
+class _Fixture(unittest.TestCase):
+    """The class fixture and readers; it holds no test, so it runs none."""
+
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
@@ -218,6 +220,8 @@ class OverflowMarkAndScrubTest(unittest.TestCase):
         self._own(revoke)
         self.addCleanup(self._own, grant)
 
+
+class OverflowMarkAndScrubTest(_Fixture):
     # ── the witnesses ───────────────────────────────────────────────────
     def test_the_product_really_runs_as_the_restricted_role(self):
         """The precondition every other witness stands on: the worker's
@@ -695,6 +699,149 @@ class OverflowMarkAndScrubTest(unittest.TestCase):
         self.assertIsNotNone(row["drained_at"])
         self.assertEqual(row["payload"], {"source_channel": "member_web"})
 
+    def test_a_tick_takes_no_turn_on_a_channel_holding_only_done_rows(self):
+        """`worker._queued_channels` reads `ACTIVE` (F9's M5 had one
+        witness). One channel holds only a done row; another holds one
+        waiting report. The tick drains the waiting channel and asks
+        nothing of the done one: a done row names no channel to drain, so
+        the tick takes no arrival lock and spends no claim on it."""
+        tag = uuid.uuid4().hex[:10]
+        self._fill_the_window(tag)
+        self._queue_one(f"The fictional {tag} east bench is cracked.",
+                        f"ola.{tag}@example.edu")
+        self._roll_the_window()
+        self.assertEqual(len(damper.drain_overflow(
+            self.app, tenant_id=T, source_channel="member_web")), 1)
+        mail = f"Fictional {tag} mail: the north lot gate is broken."
+        for i, (ref, words) in enumerate((
+                (f"mail-filler-{tag}@example.edu",
+                 f"Fictional {tag} mail filler: a bin is full."),
+                (f"mail-filler2-{tag}@example.edu",
+                 f"Fictional {tag} mail filler: a sign is down."),
+                (f"mail-filler3-{tag}@example.edu",
+                 f"Fictional {tag} mail filler: a tap drips."),
+                (f"jax.{tag}@example.edu", mail))):
+            out = damper.submit_report(
+                self.app, tenant_id=T, source_channel="campus_email",
+                reporter_ref=ref, verification_tier="unverified",
+                content_text=words,
+                provenance={"source": "campus_email", "chain": "direct"})
+            self.assertEqual(out["disposition"],
+                             "overflowed" if i == CAP else "admitted", out)
+        self._roll_the_window()
+        with mock.patch.object(worker.damper, "drain_overflow",
+                               wraps=damper.drain_overflow) as drain:
+            out = worker.drain_tick(self.app, tenant_id=T)
+        self.assertEqual(out["drained"], 1, out)
+        self.assertEqual(
+            sorted({c.kwargs["source_channel"] for c in drain.call_args_list}),
+            ["campus_email"],
+            "the tick took a turn on a channel holding only a done row")
+        self.assertEqual(self._reports_saying(mail), 1)
+
+    def test_a_tick_that_dead_letters_a_row_does_not_spin_on_it(self):
+        """`worker._still_queued` reads `ACTIVE` (F9's M6 had one
+        witness). The tick's drain carries a poison row to the dead
+        letter and so returns nothing; the tick then asks whether anything
+        still waits on that channel. The row it just finished is done, so
+        the answer is no and the tick moves on after ONE claim, instead of
+        retrying its whole budget (`worker.MAX_ROWS_PER_CHANNEL`) under
+        the arrival lock."""
+        tag = uuid.uuid4().hex[:10]
+        poison = f"Fictional poison {tag}: the boiler room hums."
+        self._own(
+            "INSERT INTO spine.intake_overflow (tenant_id, payload) VALUES "
+            "(%s, %s)", T, json.dumps({
+                "source_channel": "member_web",
+                "reporter_ref": f"max.{tag}@example.edu",
+                "verification_tier": "unverified",
+                "content_text": poison, "provenance": {}}))
+        with mock.patch.object(worker.damper, "drain_overflow",
+                               wraps=damper.drain_overflow) as drain:
+            out = worker.drain_tick(self.app, tenant_id=T)
+        self.assertEqual(out["drained"], 0, out)
+        self.assertEqual(len(self._dead_letters()), 1)
+        self.assertEqual(drain.call_count, 1,
+                         "the tick read the row it had just dead-lettered "
+                         "as still waiting and spun its budget")
+
+    def test_a_second_drainer_finds_nothing_while_the_landing_is_open(self):
+        """THE ONE TRANSACTION, from a second drainer's side (F7: one
+        subtest caught the split before this). Worker A has written her
+        report and is at the mark; at that moment worker B drains the same
+        channel. The landing and the mark commit together, so A still
+        holds the row: B takes nothing, and the report exists once. Were
+        the mark its own later transaction, the row would be free and
+        unmarked between the two, and B would land her report again."""
+        tag = uuid.uuid4().hex[:10]
+        words = f"The fictional {tag} lift stops between floors."
+        self._sign_in()
+        self._fill_the_window(tag)
+        oid = self._queue_one(words, f"cy.{tag}@example.edu")
+        self._roll_the_window()
+        a, b = self._app_conn(T), self._app_conn(T)
+        self.addCleanup(a.close)
+        self.addCleanup(b.close)
+        real_finish = damper._finish_queued_row
+        b_took = []
+
+        def b_drains_at_the_mark(cur, **kw):
+            if cur.connection is a and not b_took:
+                b_took.append(damper.drain_overflow(
+                    b, tenant_id=T, source_channel="member_web"))
+            return real_finish(cur, **kw)
+
+        with mock.patch.object(damper, "_finish_queued_row",
+                               b_drains_at_the_mark):
+            a_took = damper.drain_overflow(a, tenant_id=T,
+                                           source_channel="member_web")
+        self.assertEqual(len(a_took), 1)
+        self.assertEqual(b_took, [[]], "B landed a row A had not finished")
+        self.assertEqual(self._reports_saying(words), 1)
+        self.assertEqual(len(self._cards_saying(self._operator_queue(),
+                                                words)), 1)
+        self.assertEqual(self._row(oid)["payload"],
+                         {"source_channel": "member_web"})
+
+    def test_a_queued_text_arrives_once_and_its_row_keeps_none_of_it(self):
+        """A TEXTED report (`/webhooks/sms/inbound`, `member_sms`) queued by
+        a flood of texts and drained by the standing worker as
+        `spine_app`: she is told it is queued, it lands once on the
+        operator's queue, and the done row keeps only `member_sms`, never
+        her words or her number. Numbers are fictional (555-01xx)."""
+        tag = uuid.uuid4().hex[:10]
+        for i in range(CAP):
+            r = self.client.post("/webhooks/sms/inbound", json={
+                "from_number": f"+1555014{i + 2}",
+                "body": f"The fictional {tag} bus shelter {i} light is out"})
+            self.assertEqual((r.status_code, r.json()["disposition"]),
+                             (200, "admitted"), r.text)
+        words = f"The fictional {tag} crosswalk signal is stuck on red"
+        number = "+15550146"
+        r = self.client.post("/webhooks/sms/inbound", json={
+            "from_number": number, "body": words})
+        self.assertEqual((r.status_code, r.json()["disposition"]),
+                         (200, "queued"), r.text)
+        [(oid,)] = self._own("SELECT overflow_id::text FROM "
+                             "spine.intake_overflow WHERE payload->>"
+                             "'content_text' = %s", words)
+        self._sign_in()
+        self._roll_the_window()
+        self.assertEqual(worker.drain_tick(self.app, tenant_id=T)["drained"],
+                         1)
+        self.assertEqual(self._own(
+            "SELECT source_channel, reporter_ref FROM spine.reports WHERE "
+            "content_text = %s", words), [("member_sms", number)])
+        self.assertEqual(len(self._cards_saying(self._operator_queue(),
+                                                words)), 1)
+        row = self._row(oid)
+        self.assertIsNotNone(row["drained_at"])
+        self.assertEqual(row["payload"], {"source_channel": "member_sms"})
+        self.assertEqual(row["source_channel"], "member_sms")
+        text = json.dumps(row)
+        for hers in (tag, number, "5550146", "relay"):
+            self.assertNotIn(hers, text, "the done row still holds it")
+
     def test_an_arrival_is_not_lost_when_the_drain_beside_it_lacks_a_right(
             self):
         """F4, under the founder's standing delegation of 22 November 2026.
@@ -861,6 +1008,48 @@ class OverflowMarkAndScrubTest(unittest.TestCase):
                           " 'spine' AND indexname = %s", index)[0][0],
                 r"WHERE \(drained_at IS NULL\)$", index)
 
+
+
+class QueuedContestTest(_Fixture):
+    """A contest opens a PERMANENT appeal (0112), and every appeal in the
+    window counts as landed against `member_web`'s cap, so it would hold
+    the next test's window; its own class gets its own database."""
+
+    def test_a_queued_contest_arrives_once_and_its_row_keeps_none_of_it(self):
+        """A CONTEST through the report door ("this is wrong", ruling 252),
+        queued by the flood, drained by the standing worker as
+        `spine_app`. It opens once; the done row keeps only the door's
+        word: none of her words, her contact, her where or her when (the
+        checker's c2, driven here)."""
+        tag = uuid.uuid4().hex[:10]
+        words = f"The fictional {tag} card about my report is wrong."
+        contact = f"hana.{tag}@example.edu"
+        where = f"Fictional {tag} Hall room 2"
+        self._sign_in()
+        self._fill_the_window(tag)
+        r = self.client.post("/api/reports", json={
+            "reporter_ref": contact, "content_text": words,
+            "appeal": {"where": where, "when": "2026-07-30 evening"}})
+        self.assertEqual((r.status_code, r.json()["disposition"]),
+                         (200, "queued"), r.text)
+        [(oid,)] = self._own("SELECT overflow_id::text FROM "
+                             "spine.intake_overflow WHERE payload->>"
+                             "'content_text' = %s", words)
+        self._roll_the_window()
+        self.assertEqual(worker.drain_tick(self.app, tenant_id=T)["drained"],
+                         1)
+        opened = "SELECT count(*) FROM spine.appeals WHERE opened_by = %s"
+        self.assertEqual(self._own(opened, contact)[0][0], 1)
+        row = self._row(oid)
+        self.assertIsNotNone(row["drained_at"])
+        self.assertEqual(row["payload"], {"source_channel": "member_web"})
+        text = json.dumps(row)
+        for hers in (tag, contact, "2026-07-30", "evening", "appeal"):
+            self.assertNotIn(hers, text, "the done row still holds it")
+        self.assertEqual(self._operator_queue()["backlog"]["waiting"], 0)
+        worker.drain_tick(self.app, tenant_id=T)
+        self.assertEqual(self._own(opened, contact)[0][0], 1,
+                         "a done contest row was opened again")
 
 
 if __name__ == "__main__":
