@@ -121,6 +121,12 @@
 import pathlib
 import re
 import unittest
+from functools import cache
+from json import loads
+from subprocess import run
+
+# The #447 docket has standard-library Python dependencies. Escaped JSX
+# string literals also use the same installed TypeScript scanner as the web build.
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
 CONSOLE = REPO / "web" / "src" / "console"
@@ -939,6 +945,31 @@ def human_strings(text: str) -> list[str]:
     return out
 
 
+# Complete single- or double-quoted TypeScript strings. In particular, an
+# escaped delimiter belongs to the string and cannot terminate this slot.
+_ROUTINE_STRING = re.compile(r"""(?:'(?:[^'\\\r\n]|\\(?:\r\n|[\s\S]))*'|"(?:[^"\\\r\n]|\\(?:\r\n|[\s\S]))*")""")
+
+
+@cache
+def _routine_literal_value(literal: str) -> str:
+    if "\\" not in literal:
+        return literal[1:-1]
+    # Compare the actual string value with the held words. The same locked
+    # TypeScript package that builds the console reads the escape syntax.
+    scanner = """
+        const ts = require('typescript');
+        const source = require('node:fs').readFileSync(0, 'utf8');
+        const lex = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard,
+            source, () => { throw new Error('Invalid quoted console wording'); });
+        if (lex.scan() !== ts.SyntaxKind.StringLiteral || lex.getTokenText() !== source)
+            throw new Error('Expected one quoted console string');
+        process.stdout.write(JSON.stringify(lex.getTokenValue()));
+    """
+    read = run(["node", "-e", scanner], input=literal, text=True, capture_output=True,
+               cwd=REPO / "web", check=True)
+    return loads(read.stdout)
+
+
 def routine_docket_view(name: str, text: str) -> str:
     """Name only the editable positions from #447's ruling on #575.
 
@@ -958,14 +989,17 @@ def routine_docket_view(name: str, text: str) -> str:
             registered.add(entry)
     held = {flat(words).casefold() for words in registered}
 
-    def slot(pattern: str, value: str, *, condition: bool = False) -> None:
+    def slot(pattern: str, value: str, *, condition: bool = False, strings: bool = False) -> None:
         nonlocal text
         # Replace only the named capture. Keep both pieces of context,
         # including their JSX, for the next slot and the wording scan.
         def substitute(match: re.Match) -> str:
             supplied = match["slot"]
             if not condition and flat(supplied) != value:
-                words = [supplied, *(m.group(2) for m in _PROP_LITERAL.finditer(supplied))]
+                if strings:
+                    words = [_routine_literal_value(m[0]) for m in _ROUTINE_STRING.finditer(supplied)]
+                else:
+                    words = [supplied, *(m.group(2) for m in _PROP_LITERAL.finditer(supplied))]
                 if any(flat(word).casefold() in held for word in words):
                     raise AssertionError(f"{name}: a routine position repeats held or seated wording")
             start, end = match.span("slot")
@@ -983,7 +1017,8 @@ def routine_docket_view(name: str, text: str) -> str:
             slot(fr'<label htmlFor="op-{field}">(?P<slot>[^<>{{}}]+)</label>',
                  f"routine sign-in {field}")
         slot(r'<button\s+type="submit"[^>]*>\s*\{state === \'sending\'\s*\?\s*'
-             r"(?P<slot>'[^'\n]*'\s*:\s*'[^'\n]*')\s*\}", "'routine sending' : 'routine submit'")
+             rf"(?P<slot>{_ROUTINE_STRING.pattern}\s*:\s*{_ROUTINE_STRING.pattern})\s*\}}",
+             "'routine sending' : 'routine submit'", strings=True)
         # The two status paragraphs belong to distinct branches in SignIn.
         # The status in the retired branch is the server's own readout.
         for label, next_arm in (("refusal", r"&&\s*\(\s*<p"), ("error", r"\?\s*\(\s*<>")):
@@ -1025,8 +1060,8 @@ def routine_docket_view(name: str, text: str) -> str:
              "routine {d.count} deliveries")
         slot(r'\{w\.created_at\}</span>(?P<slot>[^<>{}]+)<span className="mono">\{w\.local_close_causes',
              "routine close causes")
-        slot(r"\{w\.local_close_causes\.join\(', '\)\s*\|\|\s*(?P<slot>'[^'\n]*')\}",
-             "'routine missing causes'")
+        slot(r"\{w\.local_close_causes\.join\(', '\)\s*\|\|\s*"
+             rf"(?P<slot>{_ROUTINE_STRING.pattern})\}}", "'routine missing causes'", strings=True)
         # L14/47/72, L16/49/74: conditions alone, up to the opening tag.
         for first_words, label in (("Final update still needed;", "final_update"),
                                    ("This audience is still owed.", "unserved")):
@@ -1035,7 +1070,7 @@ def routine_docket_view(name: str, text: str) -> str:
         # L03: the legacy JSX splitter includes ordinary statements between
         # two returned sections. Recognize the early-return/read binding,
         # retaining any rendered JSX and all error text in the real source.
-        slot(r'</section>\s*(?P<slot>if\s*\([^{}<>;\n]+\)\s*return null;?\s*'
+        slot(r'</section>\s*(?P<slot>if\s*\([^{}<>;]+\)\s*return null;?\s*'
              r'const\s+(?:data\s*=\s*read\.data|\{\s*data\s*\}\s*=\s*read);?)\s*'
              r'return <section className="holds" aria-label="routine disposition region">',
              "routine_read_context", condition=True)
@@ -1434,6 +1469,38 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
                 self.assertEqual(routine_docket_view(name, edited), expected)
                 self.assertIn(retained[0], expected)
                 self.assertNotEqual(routine_docket_view(name, edited.replace(*retained)), expected)
+
+    def test_released_quoted_labels_keep_their_rendered_value_and_scope(self):
+        button = """<button type="submit">{{state === 'sending' ? {} : {}}}</button>"""
+        fallback = """<span>{{w.local_close_causes.join(', ') || {}}}</span>"""
+        examples = (
+            (r"'Open my team\'s console'", "Open my team's console"),
+            ('''"A reason wasn't recorded"''', "A reason wasn't recorded"),
+            (r'"Use the \"A\\B\" roster"', 'Use the "A\\B" roster'),
+        )
+        for literal, rendered_words in examples:
+            with self.subTest(literal=literal):
+                self.assertEqual(_routine_literal_value(literal), rendered_words)
+                self.assertEqual(routine_docket_view(SHELL, button.format("'Opening…'", literal)),
+                                 routine_docket_view(SHELL, button.format("'Opening…'", "'Continue'")))
+                self.assertEqual(routine_docket_view("LateDisposition.tsx", fallback.format(literal)),
+                                 routine_docket_view("LateDisposition.tsx", fallback.format("'Unknown'")))
+        with self.assertRaisesRegex(AssertionError, "wording"):
+            routine_docket_view(SHELL, button.format(examples[0][0], '"Hold to stop every send"'))
+        with self.assertRaisesRegex(AssertionError, "wording"):
+            routine_docket_view("LateDisposition.tsx", fallback.format('"Sign in with your campus account"'))
+
+    def test_wrapping_the_read_condition_keeps_the_next_render_visible(self):
+        start = "</section>\nif (!read || read.card !== cardId"
+        end = """return null
+        const data = read.data
+        return <section className="holds" aria-label="Card records">"""
+        single = start + " || read.identity !== identity) " + end
+        wrapped = start + "\n    || read.identity !== identity) " + end
+        self.assertEqual(routine_docket_view("LateDisposition.tsx", single),
+                         routine_docket_view("LateDisposition.tsx", wrapped))
+        extra = wrapped.replace("return null", "return <p>A new operator sentence</p>")
+        self.assertIn("<p>A new operator sentence</p>", routine_docket_view("LateDisposition.tsx", extra))
 
     def test_a_released_label_cannot_repeat_seated_or_held_words(self):
         examples = (
