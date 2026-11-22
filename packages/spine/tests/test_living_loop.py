@@ -1319,6 +1319,10 @@ class LivingLoop(unittest.TestCase):
              # of the card-moving organs, because it measures what the
              # beat's own organs left waiting.
              "stale",
+             # the appeal's own clock (2026-11-22, issue #634): after the
+             # stale organ, before the page lane that pages what it
+             # escalates; it honours a stop like every sibling.
+             "appeal_clock",
              # organ 8 (2026-08-28): the page lane — it only READS what
              # organ 7 left, and it honours a stop like every sibling.
              "page",
