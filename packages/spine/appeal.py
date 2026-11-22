@@ -533,6 +533,16 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             # THE SAME RECEIPT, the same words, inside the burst (doors 5063
             # and 5064, B1): a hit steps the identity leg aside, never this
             # one — the receipt's identical alarms are its one appeal
+            # (2026-11-22, AP1, issue #481; the sentence above stands as
+            # written but for this: ~~"never this one — the receipt's
+            # identical alarms are its one appeal"~~: a hit steps this leg
+            # aside too where the earlier appeal's own `appeal.opened`
+            # recorded a false verdict, or one that cannot be established.
+            # A hit collapses here only into an open appeal of this receipt,
+            # on its card and opened by its holder, whose recorded verdict
+            # is a true hit (`_same_words`, `_recorded_appeal_hit`); with
+            # none, it opens its own appeal and act. Calm words collapse as
+            # before.)
             return {"appeal_id": str(same[0]), "card_id": str(same[1]),
                     "report_id": str(report_id), "held_by": same[2],
                     "collapsed": True}

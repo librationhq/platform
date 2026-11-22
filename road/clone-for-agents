@@ -61,7 +61,7 @@ git checkout --quiet "$branch"
 cat <<DONE
 clone-for-agents: $top is on $branch; the founder's walled paths are not in the work tree.
 Install the toolchain, from inside it:
-  python3.12 -m venv .venv
+  python3.14 -m venv .venv
   .venv/bin/pip install -r road/requirements.txt
   (cd web && npm ci)
 Then the fast checks, with .venv/bin first on PATH:
