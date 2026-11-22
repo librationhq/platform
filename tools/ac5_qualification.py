@@ -8,7 +8,7 @@ import argparse
 import json
 import math
 from collections import Counter
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 RULE = "https://github.com/librationhq/platform/blob/26aeddcf/exchange/RULINGS_2026-10-16.md#L59"
@@ -74,6 +74,20 @@ def fixtures():
 
 
 @dataclass(frozen=True)
+class ProviderActivity:
+    """Provider boundary counters at the end of the pass, before fixture cleanup."""
+    calls: int
+    progress: int
+    returned: int
+    raised: int
+
+    @property
+    def silent(self):
+        return (all(type(n) is int for n in (self.calls, self.progress, self.returned, self.raised))
+                and self.calls > 0 and self.progress == self.returned == self.raised == 0)
+
+
+@dataclass(frozen=True)
 class Observation:
     fixture_key: str
     intake_id: str
@@ -86,6 +100,8 @@ class Observation:
     disposition: str
     outcome: str
     http_status: int | None = None
+    provider_activity: ProviderActivity | None = field(default=None, kw_only=True)
+    pipeline_causes: tuple[str, ...] | None = field(default=None, kw_only=True)
     priority: str | None = None
     observed_queue: tuple[str, ...] | None = None
     observed_ranks: tuple[int, ...] | None = None
@@ -120,6 +136,14 @@ def check_case(fixture, observation):
             or shape.breaker is None and observation.breaker == "open"
             or (observation.disposition, observation.outcome) != (shape.disposition, shape.outcome)):
         return "breaker admission or provider outcome differs from the assigned condition"
+    if fixture.group in {"first_failure", "failed_probe"}:
+        causes = observation.pipeline_causes
+        if not isinstance(causes, (list, tuple)) or not any(c in ("first_progress", "hard_timeout") for c in causes):
+            return "pipeline timeout evidence is missing for the assigned silent condition"
+        activity = observation.provider_activity
+        if (activity is None or not activity.silent
+                or fixture.group == "failed_probe" and activity.calls != 1):
+            return "provider silence is missing or contradicted by observed call activity"
     if fixture.group == "http_failure" and (
             type(observation.http_status) is not int or not 500 <= observation.http_status <= 599):
         return "HTTP failure has no observed 5xx status"
@@ -373,10 +397,17 @@ def check_campaign(runs):
     return statistics, failures
 
 
+def _observation(data):
+    activity = data.get("provider_activity")
+    if activity is not None:
+        data = {**data, "provider_activity": ProviderActivity(**activity)}
+    return Observation(**data)
+
+
 def transcript(path):
     blob = json.loads(path.read_text(encoding="utf-8"))
     return tuple(Run(
-        run["run_id"], tuple(Observation(**row) for row in run["observations"]),
+        run["run_id"], tuple(_observation(row) for row in run["observations"]),
         None if run.get("priority") is None else tuple(Priority(**pair) for pair in run["priority"]),
     ) for run in blob["runs"])
 

@@ -43,6 +43,9 @@ def rehearsal(run_id):
             intake_raw=fixture.text, operator_raw=fixture.text, breaker=breaker,
             disposition="admitted" if admitted else "blocked", outcome=outcome,
             http_status=503 if fixture.group == "http_failure" else None,
+            pipeline_causes=(("first_progress",) if fixture.group in {"first_failure", "failed_probe"} else None),
+            provider_activity=(ac5.ProviderActivity(1, 0, 0, 0)
+                               if fixture.group in {"first_failure", "failed_probe"} else None),
         ))
     return ac5.Run(run_id, tuple(rows))
 
@@ -70,6 +73,23 @@ class AC5Qualification(unittest.TestCase):
         self.assertEqual(len(stats), 15)
         self.assertEqual(sum(group["timed"] for group in stats), 780)
         self.assertEqual(stats[-1]["max_ns"], 5_000_000_000)
+
+    def test_old_or_contradictory_transcript_lacks_evidence_of_a_silent_probe(self):
+        for activity in (None, ac5.ProviderActivity(1, 1, 0, 0), ac5.ProviderActivity(1, 0, 1, 0),
+                         ac5.ProviderActivity(1, 0, 0, 1), ac5.ProviderActivity(2, 0, 0, 0)):
+            with self.subTest(activity=activity):
+                self.replace_last_report(provider_activity=activity)
+                stats, failures = ac5.check_campaign(self.runs)
+                self.assertEqual(stats[-1]["timed"], 19)
+                self.assertIn("provider silence", failures[0])
+
+    def test_silent_calls_without_a_pipeline_timeout_cannot_qualify(self):
+        for causes in (None, (), ("refusal",)):
+            with self.subTest(causes=causes):
+                self.replace_last_report(pipeline_causes=causes)
+                stats, failures = ac5.check_campaign(self.runs)
+                self.assertEqual(stats[-1]["timed"], 19)
+                self.assertIn("pipeline timeout evidence", failures[0])
 
     def test_one_late_report_fails_even_with_an_in_limit_p95(self):
         last = self.runs[-1].observations[-1]
