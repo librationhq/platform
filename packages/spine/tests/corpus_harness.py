@@ -2461,6 +2461,9 @@ def grade(results: list[dict]) -> dict:
     for r in results:
         languages[r.get("language", "en")] = 1 + languages.get(
             r.get("language", "en"), 0)
+    if len(languages) < 3:
+        failures.append("language coverage requires at least 3 lanes with "
+                        f"≥30 cases each ({len(languages)} represented)")
     for lang, n in sorted(languages.items())[:3]:
         if n < 30:
             failures.append(f"language lane {lang!r} has {n} cases — the "

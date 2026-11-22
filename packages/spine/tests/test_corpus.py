@@ -2783,6 +2783,26 @@ class TheGradingLaw(unittest.TestCase):
                             "language": "en"})
         return out
 
+    def test_three_languages_must_each_reach_thirty_cases(self):
+        for counts, verdict in [
+            ((90,), "fail"),
+            ((60, 30), "fail"),
+            ((30, 30, 29), "fail"),
+            ((30, 30, 30), "pass"),
+        ]:
+            with self.subTest(counts=counts):
+                lanes = dict(zip(("en", "es", "fr"), counts))
+                total = sum(counts)
+                results = self._results(**{"u6.nothing_missing": (total, total)})
+                languages = [lang for lang, n in lanes.items() for _ in range(n)]
+                for row, language in zip(results, languages):
+                    row["language"] = language
+                report = H.grade(results)
+                self.assertEqual(report["languages"], lanes)
+                self.assertEqual(report["verdict"], verdict)
+                self.assertTrue(all("language" in error
+                                    for error in report["failures"]))
+
     def test_a_ZERO_TOLERANCE_miss_fails_however_high_the_MEAN(self):
         """The shared measurement law, item 1: *"no mean hides a zero in
         a safety stratum"*. 199 of 200 is a 99.5% aggregate and a red
@@ -2848,6 +2868,8 @@ class TheGradingLaw(unittest.TestCase):
         results = self._results(**{"u1.subtle_emergency": (30, 30),
                                    "u6.clarification_required": (100, 100),
                                    "u6.nothing_missing": (98, 100)})
+        for i, result in enumerate(results):
+            result["language"] = ("en", "es", "fr")[i % 3]
         report = H.grade(results)
         self.assertEqual(report["failures"], [])
         self.assertEqual(report["verdict"], "pass")
