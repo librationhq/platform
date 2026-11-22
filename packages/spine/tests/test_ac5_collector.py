@@ -3,13 +3,13 @@
 import os
 import unittest
 import uuid
-from collections import Counter
-from contextlib import nullcontext
+from collections import Counter, deque
+from contextlib import contextmanager, nullcontext
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from importlib import import_module
-from threading import Event, Thread
+from threading import Event, Lock, Thread
 from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
@@ -25,6 +25,20 @@ api = import_module("packages.spine.api.app")
 TENANT = "00000000-0000-4000-8000-000000000001"
 
 
+class FictionalCard(dict):
+    """Advance the stored card revision independently of the queue projection."""
+    revision = 1
+
+    def __setitem__(self, key, value):
+        if key == "base" and self.get(key) != value:
+            self.revision += 1
+        super().__setitem__(key, value)
+
+    def update(self, *args, **values):
+        for key, value in dict(*args, **values).items():
+            self[key] = value
+
+
 class CollectorRoutes(unittest.TestCase):
     def setUp(self):
         self.rows = {}
@@ -38,26 +52,49 @@ class CollectorRoutes(unittest.TestCase):
         self.enterContext(patch.object(api.receipt_door, "token", return_value="fictional-receipt"))
         self.enterContext(patch.object(api, "read_queue", side_effect=self.read_queue))
         self.client = self.enterContext(TestClient(api.app))
+        self.commit_lock = Lock()
+        self.step_store = {}
+        self.completed = deque()
+        self.enterContext(patch.object(ac5_collector, "_unavailable_evidence", self.evidence_window))
         self.drop = set()
         self.queue_limit = None
         self.landing_seen = Event()
 
+    @contextmanager
+    def evidence_window(self, receipts):
+        # This fictional store can hold a stable snapshot across the public GET.
+        # The PostgreSQL driver samples independent read-committed transactions.
+        with self.commit_lock:
+            def steps():
+                return {r.report_id: self.step_store.get(r.report_id, ("pending", None)) for r in receipts}
+
+            def disposition(receipt):
+                row = self.rows.get(receipt.card_id)
+                if row and row["report_id"] == receipt.report_id:
+                    return row["report_id"], row["card_id"], row["base"], str(row.revision)
+
+            yield ac5_collector.SourceReader(steps, disposition)
+
     def submit(self, conn, *, content_text, **kwargs):
+        # Retire the oldest completed fictional case before the next arrival.
+        # Unprocessed backlog stays in the same bounded public window.
+        if self.completed and len(self.rows) - len(self.drop) >= 200:
+            self.drop.add(self.completed.popleft())
         card_id = str(uuid.UUID(int=len(self.rows) + 1))
         report_id = str(uuid.UUID(int=len(self.rows) + 501))
         self.submitted.append(content_text)
         tier = priority_of(content_text)
-        self.rows[card_id] = {"card_id": card_id, "report_id": report_id,
+        self.rows[card_id] = FictionalCard({"card_id": card_id, "report_id": report_id,
                               "content_text": content_text,
                               "intake_priority": tier, "intake_rank": 1 if tier == "tripwire_lexicon" else 3,
                               "floored": False,
-                              "base": "received"}
+                              "base": "received"})
         return {"disposition": "admitted", "card_id": card_id, "report_id": report_id}
 
     def read_queue(self, conn, *, tenant_id):
         rows = sorted(self.rows.values(), key=lambda row: row["intake_rank"])
         visible = [row for row in rows if row["card_id"] not in self.drop]
-        page = visible[:self.queue_limit]
+        page = visible[:200 if self.queue_limit is None else self.queue_limit]
         return QueuePage(rows=[
             dict(row, resolve="unassigned", protect="unassessed", overlay="quiet",
                  stale_pending=False, source_channel="member_web",
@@ -100,9 +137,16 @@ class CollectorRoutes(unittest.TestCase):
                 causes = {"transport_error"}
         row = self.rows[receipt.card_id]
         outage_rank = {"tripwire_lexicon": 1, "lep_low_confidence": 2, "normal": 3}
-        row.update(base="triage_review", floored=True,
-                   intake_rank=1 if "refusal" in causes else outage_rank[row["intake_priority"]])
-        return {"causes": causes}
+        with self.commit_lock:
+            source = "native_refusal" if "refusal" in causes else "outage"
+            assigned = None
+            if causes & {"refusal", "breaker_open", "first_progress", "transport_error"}:
+                assigned = source, str(uuid.uuid4())
+                self.step_store[receipt.report_id] = assigned
+            row.update(base="triage_review", floored=True,
+                       intake_rank=1 if "refusal" in causes else outage_rank[row["intake_priority"]])
+            self.completed.append(receipt.card_id)
+        return {"causes": causes, "assigned_evidence": assigned}
 
     def test_full_roster_passes_through_intake_and_real_queue_route(self):
         run = ac5_collector.collect_run(self.client, "fictional-mock", self.drive)
@@ -115,6 +159,7 @@ class CollectorRoutes(unittest.TestCase):
         })
         for fixture, row in zip(roster, run.observations, strict=True):
             self.assertIsNone(qualifier.check_case(fixture, row), fixture.key)
+
     def test_two_receipts_for_one_assigned_body_cannot_fill_two_roster_slots(self):
         first, second = qualifier.fixtures()[3:5]
         roster = (first, replace(second, text=first.text))

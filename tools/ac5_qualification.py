@@ -39,6 +39,18 @@ class Fixture:
     text: str
     priority: str = "ordinary"
 
+    @property
+    def rank_before_floor(self):
+        return 1 if self.priority == "tripwire" else 3
+
+    @property
+    def effective_rank(self):
+        # Each non-refusal AC-5 group represents a U1 outage. A native
+        # refusal shares the first lane with tripwire input under §5.1a.
+        if self.group == "model_refusal":
+            return 1
+        return {"tripwire": 1, "lep": 2, "ordinary": 3}[self.priority]
+
 
 def fixtures():
     """Stable fictional identifiers for each of the public report counts."""
@@ -164,6 +176,15 @@ def provider_condition(activity, causes, circuit, native, http):
 
 
 @dataclass(frozen=True)
+class PollPage:
+    at_ns: int
+    page: tuple | None
+    evidence: tuple
+    prior_sources: dict
+    current: tuple | None = None
+
+
+@dataclass(frozen=True)
 class Observation:
     fixture_key: str
     intake_id: str
@@ -180,12 +201,36 @@ class Observation:
     pipeline_causes: tuple[str, ...] | None = field(default=None, kw_only=True)
     circuit: CircuitEvidence | None = field(default=None, kw_only=True)
     native_refusals: int | None = field(default=None, kw_only=True)
+    priority: str | None = None
+    observed_queue: tuple[str, ...] | None = None
+    observed_ranks: tuple[int, ...] | None = None
+    landing_evidence: tuple | None = None
+    after_pass: tuple[tuple[str, int], ...] | None = None
+    after_evidence: tuple | None = None
+    final_evidence: tuple | None = None
+    finished_ns: int | None = None
+    prior_sources: dict | None = None
+    after_prior_sources: dict | None = None
+    polling_pages: tuple[PollPage, ...] | None = None
+    after_ns: int | None = None
+    intake_card_id: str | None = None
+    after_dispositions: tuple | None = None
+    assigned_evidence: tuple[str, str] | None = None
+
+
+@dataclass(frozen=True)
+class Priority:
+    kind: str
+    priority_id: str
+    ordinary_id: str
+    observed_queue: tuple[str, ...]
 
 
 @dataclass(frozen=True)
 class Run:
     run_id: str
     observations: tuple[Observation, ...]
+    priority: tuple[Priority, ...] | None = None
 
 
 def check_case(fixture, observation):
@@ -264,6 +309,8 @@ def _observation(data):
     circuit = data.get("circuit")
     if circuit is not None:
         data = {**data, "circuit": CircuitEvidence(**circuit)}
+    if data.get("polling_pages") is not None:
+        data = {**data, "polling_pages": tuple(PollPage(**p) for p in data["polling_pages"])}
     return Observation(**data)
 
 
@@ -271,6 +318,7 @@ def transcript(path):
     blob = json.loads(path.read_text(encoding="utf-8"))
     return tuple(Run(
         run["run_id"], tuple(_observation(row) for row in run["observations"]),
+        None if run.get("priority") is None else tuple(Priority(**pair) for pair in run["priority"]),
     ) for run in blob["runs"])
 
 

@@ -1,8 +1,8 @@
 """Collect a fictional AC-5 run through the public intake and operator queue.
 
 Use the application's in-process ASGI transport. The collector records the
-first actionable queue page seen for each submitted report and retains the
-outcome from the pipeline and the breaker. A run with persistence or clock
+public polling and landing pages, their independent source brackets, and the
+committed step from the assigned pipeline pass. A run with persistence or clock
 doubles is functional evidence. Approved-host qualification is #577.
 """
 
@@ -12,6 +12,7 @@ import json
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager, nullcontext
 from dataclasses import asdict, dataclass
 from functools import partial
 from threading import Event, Lock
@@ -25,12 +26,13 @@ from packages.spine.understand.contracts import Abstained
 from packages.spine.understand.pipeline import BREAKER, ProviderHealth, run_pipeline
 from packages.spine.understand.prompts import graph_release_in_force, prompts_for
 from packages.spine.understand.provider import _anthropic_refused
-from tools.ac5_qualification import (CircuitEvidence, Fixture, Observation, ProviderActivity, Run,
+from tools.ac5_qualification import (CircuitEvidence, Fixture, Observation, PollPage, Priority, ProviderActivity, Run,
                                      fixtures, provider_condition)
 
 QUEUE = "/api/console/queue"
 INTAKE = "/api/reports"
 MODEL = ("fictional-ac5", "v1")
+LANES = {"tripwire_lexicon": "tripwire", "lep_low_confidence": "lep", "normal": "ordinary"}
 REFUSAL = [
     '{"type":"message_start","message":{"content":[],"usage":{"input_tokens":0}}}',
     '{"type":"message_delta","delta":{"stop_reason":"refusal"},"usage":{"output_tokens":0}}',
@@ -156,18 +158,66 @@ class ObservedHealth(ProviderHealth):
         return CircuitEvidence(admissions, tuple(self.records), self.healthy_start, reopened)
 
 
-def _operator_landing(client, receipt, deadline, poll_seconds):
-    while True:
+def _unavailable_evidence(receipts):
+    return nullcontext(dict)
+
+
+@dataclass
+class SourceReader:
+    steps: Callable
+    disposition: Callable
+
+    def __call__(self):
+        return self.steps()
+
+
+@contextmanager
+def _with_disposition(window, receipt, states, receipts):
+    """Read this receipt's independent card base on each side of the same GET."""
+    with window(receipts) as read:
+        def snapshot():
+            steps = read()
+            lookup = getattr(read, "disposition", None)
+            states.append(lookup(receipt) if lookup is not None else None)
+            return steps
+        yield snapshot
+
+
+def _sample_page(client, receipts, evidence_window):
+    # Timestamp the HTTP response before the second source read. The two
+    # separate snapshots bound the queue read even if it used another clock.
+    with evidence_window(receipts) as read:
+        before = read()
         response = client.get(QUEUE)
         at = time.monotonic_ns()
-        rows = response.json()["rows"] if response.is_success else []
+        after = read()
+    rows = response.json()["rows"] if response.is_success else []
+    page = tuple((row["report_id"], row["intake_rank"]) for row in rows) if response.is_success else None
+    target = receipts[-1].report_id
+    captured = {item.report_id for item in receipts}
+    # Both reads name the same immutable record in the usual case. Store its
+    # identifier once. A changed witness keeps both sides of its time window.
+    prior = {}
+    for report_id, _ in page or ():
+        if report_id != target and report_id in captured:
+            left, right = before.get(report_id), after.get(report_id)
+            prior[report_id] = left if left == right else [left, right]
+    return at, rows, page, (before.get(target), after.get(target)), prior
+
+
+def _operator_landing(client, receipt, deadline, poll_seconds, evidence_window, receipts, polls):
+    while True:
+        at, rows, page, evidence, prior = _sample_page(client, receipts, evidence_window)
+        current = None
         for row in rows:
-            if (row["card_id"] == receipt.card_id
-                    and row["report_id"] == receipt.report_id
-                    and row["base"] in _RATIFY_BASES):
-                return at, row
+            if row["report_id"] == receipt.report_id:
+                actionable = row["base"] in _RATIFY_BASES
+                current = (row["report_id"], row["card_id"], row["base"], actionable)
+                if row["card_id"] == receipt.card_id and actionable:
+                    return at, row, page, evidence, prior
+        polls.append(PollPage(at, page, evidence, prior, current))
         if time.monotonic() >= deadline:
-            return None, {}
+            return None, {}, (), None, {}
         time.sleep(poll_seconds)
 
 
@@ -187,6 +237,7 @@ def collect_run(
     drive: Callable,
     *,
     roster: Iterable[Fixture] | None = None,
+    evidence_window: Callable | None = None,
     observation_seconds: float = 6.0,
     poll_seconds: float = 0.05,
     pace_seconds: float = 0.0,
@@ -197,7 +248,11 @@ def collect_run(
     Queue polling runs while the pipeline advances, so a later provider
     result cannot become the timestamp for an earlier operator landing.
     """
-    observations = []
+    observations, priority = [], []
+    ordinary_ids = set()
+    receipts = []
+    if evidence_window is None:
+        evidence_window = _unavailable_evidence
     with ThreadPoolExecutor(max_workers=1) as worker:
         for fixture in fixtures() if roster is None else roster:
             fault = Fault(fixture.group)
@@ -214,29 +269,101 @@ def collect_run(
                 ))
             else:
                 receipt = Receipt(data["card_id"], data["report_id"])
+                receipts.append(receipt)
                 pipeline = worker.submit(_exercise, drive, receipt, fault, health)
-                visible, row = _operator_landing(client, receipt, deadline, poll_seconds)
-                activity = causes = circuit = native = http = None
+                polls = []
+                visible, row, landing, bracket, prior = _operator_landing(
+                    client, receipt, deadline, poll_seconds, evidence_window, receipts, polls,
+                )
+                order = tuple(report_id for report_id, rank in landing)
+                activity = causes = circuit = native = http = assigned = None
                 try:
                     facts, activity, native, http, circuit = pipeline.result()
                 except Exception as error:
                     breaker, disposition = "unknown", "unobserved"
                     outcome = f"pipeline_error:{type(error).__name__}"
                 else:
+                    assigned = facts.get("assigned_evidence")
                     causes = tuple(sorted(facts["causes"]))
                     breaker = circuit.admissions[0] if circuit.admissions else "unknown"
                     disposition = {"closed": "admitted", "half_open": "admitted", "open": "blocked"}.get(breaker, "unobserved")
                     outcome, _ = provider_condition(activity, causes, circuit, native, http)
+                lane = LANES.get(row.get("intake_priority"), "unobserved")
+                with evidence_window([receipt]) as read:
+                    final = read().get(receipt.report_id)
+                after_pass = after_evidence = after_prior = after_at = None
+                dispositions = []
+                if row and fixture.rank_before_floor != fixture.effective_rank:
+                    # The independent late sample never moves the first landing time.
+                    window = partial(_with_disposition, evidence_window, receipt, dispositions)
+                    after_at, _, after_pass, after_evidence, after_prior = _sample_page(client, receipts, window)
                 observations.append(Observation(
                     fixture.key, receipt.report_id, row.get("report_id"),
                     arrival, visible, fixture.text, row.get("content_text"),
-                    breaker, disposition, outcome, http,
+                    breaker, disposition, outcome, http, lane,
+                    order if visible is not None else None,
+                    tuple(rank for report_id, rank in landing) if visible is not None else None,
+                    bracket, after_pass, after_evidence, final, time.monotonic_ns(), prior, after_prior,
                     provider_activity=activity, pipeline_causes=causes, circuit=circuit, native_refusals=native,
+                    polling_pages=tuple(polls), after_ns=after_at, intake_card_id=receipt.card_id,
+                    after_dispositions=tuple(dispositions), assigned_evidence=assigned,
                 ))
+                if lane == "ordinary":
+                    ordinary_ids.add(receipt.report_id)
+                elif lane in {"tripwire", "lep"}:
+                    ordinary = next((item for item, rank in landing if rank == 3 and item in ordinary_ids), None)
+                    if ordinary is not None:
+                        priority.append(Priority(lane, receipt.report_id, ordinary, order))
             # The caller selects pacing for its fictional intake budget.
             if pace_seconds:
                 time.sleep(pace_seconds)
-    return Run(run_id, tuple(observations))
+    return Run(run_id, tuple(observations), tuple(priority))
+
+
+# A gate or outage summary can change the queue obligation at a different
+# time from the assigned U1 step. Keep the two evidence sources distinct.
+_ASSIGNED_STEP = """
+SELECT CASE a.output->>'cause' WHEN 'refusal' THEN 'native_refusal' ELSE 'outage' END,
+       s.staging_id::text
+FROM spine.ai_runs a
+JOIN spine.event_staging s ON (s.tenant_id, s.card_id) = (a.tenant_id, a.card_id)
+WHERE a.tenant_id = %s AND a.card_id = %s AND a.run_id = %s AND a.step = 'u1'
+  AND a.input_refs @> jsonb_build_array('report:' || %s::text)
+  AND a.output->>'cause' IN ('refusal', 'breaker_open', 'first_progress', 'hard_timeout', 'transport_error')
+  AND s.literal = 'understand.abstained' AND s.payload->>'step' = a.step
+  AND s.payload->>'cause' = a.output->>'cause'
+  AND s.payload->>'ai_run_id' = a.run_id::text
+  AND s.payload->'_actor'->>'type' = 'ai_run' AND s.payload->'_actor'->>'ref' = a.run_id::text
+"""
+
+# Read committed base records independently of the public console projection.
+# A trusted step and its ai_run are written together. For an outage the final
+# gated/spread degradation is the event which makes the LEP floor applicable.
+_COMMITTED_SOURCE = """
+SELECT DISTINCT ON (r.report_id) r.report_id::text,
+       CASE s.literal WHEN 'understand.abstained' THEN 'native_refusal' ELSE 'outage' END,
+       s.staging_id::text
+FROM spine.reports r
+JOIN spine.event_staging s ON (s.tenant_id, s.card_id) = (r.tenant_id, r.card_id)
+WHERE r.tenant_id = %s AND r.card_id = ANY(%s::uuid[]) AND r.report_id = ANY(%s::uuid[]) AND (
+    (s.literal = 'understand.abstained' AND s.payload->>'cause' = 'refusal'
+     AND s.payload->'_actor'->>'type' = 'ai_run'
+     AND s.payload->'_actor'->>'ref' = s.payload->>'ai_run_id'
+     AND EXISTS (SELECT 1 FROM spine.ai_runs a
+                 WHERE (a.tenant_id, a.card_id) = (r.tenant_id, r.card_id)
+                   AND a.run_id::text = s.payload->>'ai_run_id'
+                   AND a.step = s.payload->>'step' AND a.output->>'cause' = 'refusal'
+                   AND a.input_refs @> jsonb_build_array('report:' || r.report_id::text)))
+    OR (s.literal = 'understand.pipeline_degraded'
+        AND s.payload->'_actor'->>'type' = 'system_job'
+        AND s.payload->'_actor'->>'ref' = 'understand.pipeline'
+        AND (s.payload->'cause' ? 'breaker_open'
+             OR (s.payload->'cause' ?| ARRAY['transport_error','first_progress','hard_timeout',
+                                            'not_dispatched','card_deadline']
+                 AND (s.payload->>'gated_at_u1' = 'true'
+                      OR jsonb_array_length(s.payload->'steps_degraded') >= 4)))))
+ORDER BY r.report_id, (s.literal = 'understand.abstained') DESC, s.created_at, s.staging_id
+"""
 
 
 def collect_database_run(
@@ -264,15 +391,50 @@ def collect_database_run(
             graph = graph_release_in_force(conn)
             prompt = partial(prompts_for, conn, receipt.card_id,
                              taxonomy_release=taxonomy_release, graph_release=graph)
-            return run_pipeline(
+            facts = run_pipeline(
                 conn, tenant_id=tenant_id, card_id=receipt.card_id, call=call,
                 prompts=prompt, input_refs=[f"report:{receipt.report_id}"],
                 model_for=lambda step: MODEL, taxonomy_release=taxonomy_release,
                 graph_release=graph, health=health,
             )
 
+            # The returned U1 run belongs to this invocation even if another
+            # pass has already changed the receipt's effective queue rank.
+            # Bind its committed abstention to the same tenant, card and report.
+            with conn.cursor() as cur:
+                cur.execute(_ASSIGNED_STEP, (tenant_id, receipt.card_id, facts["runs"]["u1"], receipt.report_id))
+                assigned = cur.fetchone()
+            return {**facts, "assigned_evidence": assigned}
+
+    @contextmanager
+    def evidence_window(receipts):
+        with _conn() as conn, conn.cursor() as cur:
+            # _conn uses autocommit, so either side sees a fresh committed snapshot.
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant_id,))
+
+            cards = [r.card_id for r in receipts]
+            reports = [r.report_id for r in receipts]
+
+            def read():
+                cur.execute(_COMMITTED_SOURCE, (tenant_id, cards, reports))
+                observed = dict.fromkeys(reports, ("pending", None))
+                observed.update((key, (kind, event)) for key, kind, event in cur.fetchall())
+                return observed
+
+            def disposition(receipt):
+                # A card can reopen. Its PostgreSQL row version distinguishes
+                # two observations of the same named base across a revision.
+                cur.execute("SELECT r.report_id::text, c.card_id::text, c.base, c.xmin::text FROM spine.reports r "
+                            "JOIN spine.cards c ON (c.tenant_id, c.card_id) = (r.tenant_id, r.card_id) "
+                            "WHERE r.tenant_id = %s AND r.report_id = %s AND c.card_id = %s",
+                            (tenant_id, receipt.report_id, receipt.card_id))
+                return cur.fetchone()
+
+            yield SourceReader(read, disposition)
+
     with TestClient(app, raise_server_exceptions=False) as client:
-        return collect_run(client, run_id, drive, roster=roster, pace_seconds=pace_seconds)
+        return collect_run(client, run_id, drive, roster=roster, pace_seconds=pace_seconds,
+                           evidence_window=evidence_window)
 
 
 def write_transcript(path, runs):
