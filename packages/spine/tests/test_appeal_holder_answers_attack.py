@@ -387,5 +387,168 @@ class AheadOfTheClock(base._Campus):
             f"answers ({r.status_code}) her second")
 
 
+class RoundTwo(base._Campus):
+    """Round two of the attack: the cure's holder rule and its wait."""
+
+    def _contest_reply(self, mine, words):
+        """Her contest through the door with her receipt; the door's own
+        reply (its `words` are what her report page shows her at once)."""
+        self.client.cookies.clear()
+        r = self.client.post("/api/reports", json={
+            "content_text": words, "appeal": {"receipt": mine["receipt"]}})
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+    @unittest.expectedFailure
+    def test_K8_the_door_s_reply_to_a_folded_contest_says_a_departed_seat_holds_it(self):  # noqa: E501
+        """OPEN (there before this change: the door's reply read the row's
+        seat before it, and the cure moved her page, the seats' list and
+        the refusals to the holder rule but not this reply). ops-lead holds
+        her contest and then leaves (its seat disabled). She contests again
+        from the same receipt, in calm words, inside the burst: canon's
+        identity collapse folds it into her open contest, and the door's
+        reply says "A named human holds that." (`open_appeal` returns the
+        row's `routed_to` for a collapse, read by `api/app.py`'s reply),
+        while her page, read the next moment, says only "You said this was
+        wrong." Two member surfaces disagree, and the reply is untrue.
+        EXPECTED_FAILURE: no owning issue yet; the door's reply to a contest folded into an open one reads its holder by the same rule as her page (an active seat, otherwise nobody)
+        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
+        EXPECTED_FAILURE_PATH: packages/spine/api/app.py
+        """
+        self._on_call(OPS)
+        mine = self._report("k8-folded")
+        first = self._contest_reply(mine, "Nobody told me about it.")
+        self.assertEqual(first["words"], base.HELD)
+        self._q("UPDATE spine.operators SET active = false WHERE "
+                "tenant_id = %s AND handle = %s", T1, OPS)
+        self.addCleanup(self._q, "UPDATE spine.operators SET active = true "
+                        "WHERE tenant_id = %s AND handle = %s", T1, OPS)
+        again = self._contest_reply(mine, "Still nobody has told me.")
+        self.assertEqual(again["appeal_id"], first["appeal_id"],
+                         "fixture: her second contest was not folded")
+        page = self._her_page(mine["receipt"])
+        self.assertNotIn(base.HELD, page, "fixture: her page reads HELD")
+        self.assertEqual(again["words"], base.UNHELD,
+                         "the door told her a named human holds her contest; "
+                         "its seat has left and her page says nobody does")
+
+    def test_K10_a_seat_whose_act_the_record_dates_after_her_contest_is_barred_and_she_has_nobody(self):  # noqa: E501
+        """The cure's sequence leg (round three's D2) against the supported
+        way of running: two contests at once on one campus. On the campus
+        one human deep (its one seat is its on-call), her contest's
+        transaction begins and waits on the campus's appeal lock, held here
+        by the test's own transaction exactly as another contest's opening
+        holds it (`open_appeal`'s advisory lock). Meanwhile the one seat
+        closes her report as not the campus's; that act's transaction
+        begins after hers, so the record dates it AFTER her contest, and
+        the export seals it after her contest. Her contest then routes:
+        the close is visible, and the sequence leg counts every visible act
+        as before her (`_BEFORE_ANY_SEQ`), so the one seat is skipped and
+        nobody holds her contest; at the answer the sequence leg counts the
+        close again (staged before her contest's own row), so the one seat
+        is refused as contested, told its act stands on the report she
+        contests, and cannot take it over. The issue: a seat whose only acts
+        on the card come after her appeal opened is not contested. She is
+        left with nobody who can answer."""
+        os.environ["SPINE_TENANT_ID"] = base.SOLO
+        self.addCleanup(os.environ.__setitem__, "SPINE_TENANT_ID", T1)
+        mine = self._report("k10-two-at-once")
+        lock = self._connection(autocommit=False)
+        lock.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
+                     (f"{base.SOLO}:appeal",))
+        her = base._client()
+        self.addCleanup(her.close)
+        t, box = base._run(lambda: her.post("/api/reports", json={
+            "content_text": "Nobody told me about the outage.",
+            "appeal": {"receipt": mine["receipt"]}}))
+        base._waiters(self.conn, 1)     # her contest has begun, waiting
+        self._not_campus(base.LONE, mine["card_id"])
+        lock.commit()
+        r = base._result(self, t, box)
+        self.assertEqual(r.status_code, 200, r.text)
+        aid = r.json()["appeal_id"]
+        [(after,)] = self._q(
+            "SELECT s.created_at > a.created_at FROM spine.event_staging s, "
+            "spine.appeals a WHERE s.tenant_id = %s AND s.card_id = %s "
+            "AND s.literal = 'report.dispositioned' AND a.appeal_id = %s",
+            base.SOLO, mine["card_id"], aid, tenant=base.SOLO)
+        self.assertTrue(after, "fixture: the close is not dated after her "
+                               "contest")
+        # the sealed record a stranger reads: the close after her contest
+        self._fold(base.SOLO)
+        [(sealed_after,)] = self._q(
+            "SELECT d.seq > o.seq FROM spine.events d, spine.events o "
+            "WHERE d.tenant_id = %s AND d.card_id = %s "
+            "AND d.literal = 'report.dispositioned' AND o.tenant_id = %s "
+            "AND o.literal = 'appeal.opened' AND o.payload->>'appeal_id' = %s",
+            base.SOLO, mine["card_id"], base.SOLO, aid, tenant=base.SOLO)
+        self.assertTrue(sealed_after, "fixture: the chain seals the close "
+                                      "before her contest")
+        held = self._row(aid, base.SOLO)[:2]
+        answered = self._answer(base.LONE, aid)
+        took = self._take(base.LONE, aid)
+        self.assertTrue(
+            held == ("routed", base.LONE) or answered.status_code == 200
+            or took.status_code == 200,
+            "the campus's one seat, whose only act the record dates after "
+            f"her contest, does not hold it ({held}) and is refused its "
+            f"answer ({answered.status_code} {answered.text}) and its "
+            f"take-over ({took.status_code}): nobody can answer her")
+
+    @unittest.expectedFailure
+    def test_K9_another_campus_s_open_transaction_refuses_her_holder_with_a_sentence_about_her_report(self):  # noqa: E501
+        """OPEN (under a condition nobody has said we support: a session
+        left inside a transaction, here one of ANOTHER fictional campus,
+        that has read and written nothing of hers). The cure's wait
+        (`appeal._settle`) waits for every transaction of the database that
+        began before her contest, of any campus. While one stays open, her
+        holder's answer and every take-over are refused 503 `card_busy`,
+        whose sentence says "An act on the report this appeal concerns is
+        still being written": untrue of the state it is shown for, since
+        nothing on her report is being written. Her clock still runs and
+        escalates (#634); nobody is told that a session holds every campus's
+        contests.
+        EXPECTED_FAILURE: no owning issue yet; a transaction that is not writing her card does not refuse her holder, or the refusal's sentence says what the wait read (a transaction of the database still in flight), never an act on her report
+        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
+        """
+        from packages.spine import worker
+        self._on_call(OPS)
+        mine = self._report("k9-elsewhere")
+        # another fictional campus's session opens a transaction, reads its
+        # own campus only, and stays open (an abandoned session's shape)
+        far = self._connection(autocommit=False)
+        far.execute("SELECT set_config('app.tenant_id', %s, false)",
+                    (base.FAR,))
+        far.execute("SELECT count(*) FROM spine.cards WHERE tenant_id = %s",
+                    (base.FAR,))
+        aid = self._contest(mine)["appeal_id"]
+        self.assertEqual(self._row(aid)[:2], ("routed", OPS))
+        before, page = self._written(), self._her_page(mine["receipt"])
+        r = self._answer(OPS, aid)
+        took = self._take(OKAFOR, aid)
+        self.assertEqual(self._written(), before, "a busy refusal wrote")
+        self.assertEqual(self._her_page(mine["receipt"]), page)
+        # her clock still runs out and escalates while the session is open
+        self._q("UPDATE spine.appeal_clocks SET started_at = started_at - "
+                "interval '300 minutes' WHERE tenant_id = %s AND "
+                "appeal_id = %s", T1, aid)
+        worker.beat(self.conn, tenant_id=T1, adapter=base.FakeWire(),
+                    window_at=lambda now: "after_hours")
+        [(escalated,)] = self._q(
+            "SELECT escalated_at FROM spine.appeal_clocks WHERE "
+            "tenant_id = %s AND appeal_id = %s", T1, aid)
+        self.assertIsNotNone(escalated, "her clock stopped")
+        far.rollback()
+        self.assertEqual(self._answer(OPS, aid).status_code, 200,
+                         "fixture: the holder could not answer at all")
+        for refused in (r, took):
+            self.assertFalse(
+                refused.status_code == 503
+                and "the report this appeal concerns" in refused.text,
+                "a transaction of another campus that touched nothing of hers "
+                f"refused her holder, saying an act on her report is being "
+                f"written: {refused.status_code} {refused.text}")
+
+
 if __name__ == "__main__":
     unittest.main()
