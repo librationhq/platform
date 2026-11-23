@@ -100,6 +100,8 @@ class FictionalTerminalEligibility(unittest.TestCase):
         for name, result in (
             ("_handoff", {}), ("_expire", {}), ("_sweep", {}), ("_seal", {}),
             ("_draft_work_orders", {}), ("sweep_stale", {}), ("_mark_beat", None),
+            # issue #634: the appeal clock's organ, stubbed like its siblings
+            ("_appeal_clock", {}),
             ("complete_recalls", 0), ("_corrected", {}), ("_verdict_errors", []),
             ("rest_holds", []), ("_stop_requested", False),
         ):

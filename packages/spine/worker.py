@@ -276,7 +276,8 @@ from packages.spine import ride_back
 from packages.spine.runtime_identity import (attest_narrowed_rights,
                                              open_app_connection)
 from packages.spine.intake.damper import WORLD
-from packages.spine.escalation import sweep_stale
+from packages.spine.escalation import (AppealClockPartial,
+                                       sweep_appeal_clocks, sweep_stale)
 from packages.spine.paging import sweep_pages
 from packages.spine.notify.compose import OFF_SPAN
 from packages.spine.notify.dispatch import EpochStale
@@ -1510,6 +1511,15 @@ class _WorldFailure(psycopg.OperationalError):
         self.report = report
 
 
+def _appeal_clock(conn, *, tenant_id: str) -> dict:
+    """The appeal-clock organ (issue #634): `sweep_appeal_clocks`, with its
+    partial report kept beside its refusal, as every organ's is."""
+    try:
+        return sweep_appeal_clocks(conn, tenant_id=tenant_id)
+    except AppealClockPartial as exc:
+        raise _Partial(exc.report, str(exc)) from exc
+
+
 def _seal(conn, *, fold_conn, tenant_id: str, sign) -> dict:
     """Fold and anchor through the distinct fold connection. Folding always
     runs; anchoring runs only when a
@@ -2199,6 +2209,14 @@ def beat(conn, *, fold_conn, tenant_id: str, adapter=None, email_adapter=None,
     # LOUDLY into the beat's errors rather than sweeping with a guessed
     # number.
     organ("stale", lambda: sweep_stale(conn, tenant_id=tenant_id, now=now))
+    # ── the appeal's own clock (issue #634, 2026-11-22) ── its OWN organ,
+    # after the stale organ and BEFORE the page lane, deliberately: a
+    # missing `appeal_answer_escalation` row refuses loudly HERE alone and
+    # cannot stop floor 4's other clocks, and the page lane pages on this
+    # beat the appeals this organ just escalated. No seam: the policy row is
+    # its configuration.
+    organ("appeal_clock",
+          lambda: _appeal_clock(conn, tenant_id=tenant_id))
     # ── organ 8: the page lane (the "Prep + on-call page" ruling) ──
     # AFTER the stale organ, deliberately: the breaches it pages are the
     # tasks that organ just opened, so paging before sweeping would
