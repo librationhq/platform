@@ -304,7 +304,9 @@ class HerPageWhenTheHolderLeft(base._Campus):
     """Her page's one line about who holds her contest, read while the seat
     that holds it has left the directory."""
 
-    @unittest.expectedFailure
+    # (#651 round three, D3: ~~@unittest.expectedFailure~~ and the mark's
+    # three lines below removed: her page reads a contest whose holder has
+    # left as held by nobody, so it passes plainly)
     def test_K7_her_page_says_a_named_human_holds_it_after_that_seat_left(self):  # noqa: E501
         """OPEN (there before this change, which does not touch her page:
         on its base the same row read the same way). ops-lead holds her
@@ -313,9 +315,6 @@ class HerPageWhenTheHolderLeft(base._Campus):
         (`GET /api/console/stale`, `held_by` null, #634), and since this
         change nobody can answer it until another seat takes it over; her
         page still tells her "A named human holds that."
-        EXPECTED_FAILURE: no owning issue yet (near #490, presence and the named fallback when the holder is away); her page reads a contest whose holder has left as held by nobody, in the sentence it already has for that
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
-        EXPECTED_FAILURE_PATH: packages/spine/api/receipt_door.py
         """
         self._on_call(OPS)
         mine = self._report("k7-left")

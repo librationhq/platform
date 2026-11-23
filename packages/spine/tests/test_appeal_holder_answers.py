@@ -1462,7 +1462,8 @@ class Races(_Campus):
 
     def _act_dated_after_but_staged_before(self, card, aid):
         [(after, before)] = self._q(
-            "SELECT s.created_at > a.created_at, s.staging_seq < o.staging_seq "
+            "SELECT s.created_at > a.created_at, "
+            "s.staging_seq < o.staging_seq "
             "FROM spine.event_staging s, spine.appeals a, "
             "spine.event_staging o WHERE s.tenant_id = %s AND s.card_id = %s "
             "AND s.literal = 'notice.approved' AND a.appeal_id = %s "
@@ -1636,9 +1637,12 @@ class Away(_Campus):
                     if t.get("appeal_id") == aid]
         self.assertEqual([t["held_by"] for t in stale()], [None])
         listed = self._listed(OKAFOR, aid)
+        # (round three's D3: ~~(OPS, "not_yours", True)~~: a seat that has
+        # left holds nothing, in the seats' list as in #634's read and her
+        # page)
         self.assertEqual((listed["held_by"], listed["this_seat"]["code"],
                           listed["this_seat"]["may_take_over"]),
-                         (OPS, "not_yours", True))
+                         (None, "not_held", True))
         self.assertEqual(self._take(OKAFOR, aid).status_code, 200)
         self.assertEqual([t["held_by"] for t in stale()], [OKAFOR],
                          "a take-over ended or hid her escalation")
@@ -1648,6 +1652,51 @@ class Away(_Campus):
                          "a take-over moved her clock")
         self.assertEqual(self._answer(OKAFOR, aid).status_code, 200)
         self.assertEqual(stale(), [], "the holder's answer did not end it")
+
+
+    def test_H2_her_page_the_seats_list_and_the_clock_agree_once_the_holder_left(self):  # noqa: E501
+        """Round three's D3 (the reviewer's K7). Her page shows the held
+        sentence only while the seat that holds her contest is an active
+        seat; once it has left, the sentence it already has for a contest
+        nobody holds, until another seat takes it over, and then the held
+        sentence again. No new sentence. The seats' list and #634's read
+        of open clocks say the same: nobody holds it. Read from her side
+        (`GET /r/{receipt}`, only her receipt), before the seat leaves,
+        after, and after a take-over."""
+        from packages.spine import worker
+        self._on_call(OPS)
+        mine = self._report("h2-left")
+        aid = self._contest(mine)["appeal_id"]
+        page = self._her_page(mine["receipt"])
+        self.assertIn(HELD, page)
+        self.assertEqual(self._listed(OKAFOR, aid)["held_by"], OPS)
+        self._q("UPDATE spine.operators SET active = false WHERE "
+                "tenant_id = %s AND handle = %s", T1, OPS)
+        self.addCleanup(self._q, "UPDATE spine.operators SET active = true "
+                        "WHERE tenant_id = %s AND handle = %s", T1, OPS)
+        page = self._her_page(mine["receipt"])
+        self.assertNotIn(HELD, page, "her page says a named human holds a "
+                         "contest whose seat has left")
+        self.assertIn(UNHELD, page)
+        listed = self._listed(OKAFOR, aid)
+        self.assertEqual((listed["held_by"], listed["this_seat"]["code"],
+                          listed["this_seat"]["may_take_over"]),
+                         (None, "not_held", True))
+        self._refused(self._answer(OKAFOR, aid), 403, "not_held", None, True)
+        self._q("UPDATE spine.appeal_clocks SET started_at = started_at - "
+                "interval '300 minutes' WHERE tenant_id = %s AND "
+                "appeal_id = %s", T1, aid)
+        worker.beat(self.conn, tenant_id=T1, adapter=FakeWire(),
+                    window_at=lambda now: "after_hours")
+        r = self._as(OKAFOR, "GET", "/api/console/stale")
+        self.assertEqual([t["held_by"] for t in r.json()["tasks"]
+                          if t.get("appeal_id") == aid], [None])
+        taken = self._take(OKAFOR, aid)
+        self.assertEqual(taken.json()["taken_from"], OPS, "the take-over's "
+                         "record names the seat that held it")
+        self.assertIn(HELD, self._her_page(mine["receipt"]))
+        self.assertEqual(self._staged(aid, "appeal.routed")[-1][0]["from"],
+                         OPS)
 
 
 class Door(_Campus):

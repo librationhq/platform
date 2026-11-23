@@ -1173,14 +1173,31 @@ def _shield(cur, tenant_id, seat) -> bool:
     return cur.fetchone()[0]
 
 
+#: WHO HOLDS AN APPEAL, as every reader of it says so (round three's D3; the
+#: reviewer's K7), as SQL over an appeals row `a`: the seat it is routed to
+#: while that seat is an active seat of this campus's directory, otherwise
+#: nobody, as #634's read of open clocks already says
+#: (`escalation.read_stale_tasks`). An answered appeal keeps the seat it was
+#: routed to: a named human answered it. Her page, the seats' list and the
+#: refusals read this; the row keeps `routed_to` as written, and a
+#: take-over's record names the seat that held it.
+_HOLDER_SQL = (
+    "CASE WHEN a.state = 'answered' OR EXISTS (SELECT 1 FROM "
+    "spine.operators h WHERE h.tenant_id = a.tenant_id "
+    "AND h.handle = a.routed_to AND h.active) THEN a.routed_to END")
+
+
 def _locked(cur, tenant_id, appeal_id):
-    """The appeal under its row lock (`FOR UPDATE`): the lock every answer
-    and every take-over takes first, so an answer racing a take-over is
-    settled by it (the order #634 keeps: the appeal's row first)."""
+    """The appeal under its row lock (`FOR UPDATE`), taken after her card's
+    (`_hold_cards`; round three's D1), so an answer racing a take-over is
+    settled by it. Returns `(state, holder, card_id, anchored, created_at,
+    routed_to)`: `holder` is `_HOLDER_SQL`'s, nobody once the routed seat
+    has left (D3); `routed_to` is the row as written."""
     cur.execute(
-        "SELECT state, routed_to, card_id, concerns ? 'report_id', "
-        "created_at FROM spine.appeals WHERE tenant_id = %s "
-        "AND appeal_id = %s FOR UPDATE", (tenant_id, appeal_id))
+        "SELECT a.state, " + _HOLDER_SQL + ", a.card_id, "
+        "a.concerns ? 'report_id', a.created_at, a.routed_to "
+        "FROM spine.appeals a WHERE a.tenant_id = %s "
+        "AND a.appeal_id = %s FOR UPDATE", (tenant_id, appeal_id))
     row = cur.fetchone()
     if row is None:
         raise LookupError("no appeal with that id in this campus")
@@ -1252,8 +1269,8 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
         assert_session_tenant(cur, tenant_id)
         _hold_cards(cur, tenant_id, [str(card_id)] if anchored else
                     sorted({str(c) for c in checked_cards or []}))
-        _, held_by, card_id, anchored, since = _locked(cur, tenant_id,
-                                                       appeal_id)
+        _, held_by, card_id, anchored, since, _ = _locked(cur, tenant_id,
+                                                          appeal_id)
         if _shield(cur, tenant_id, by):
             raise NotThisSeat("shield_seat", SHIELD_SEAT, held_by=held_by,
                               may_take_over=False)
@@ -1334,8 +1351,8 @@ def take_over_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         _hold_cards(cur, tenant_id, [str(card_id)] if anchored else [])
-        _, held_by, card_id, anchored, since = _locked(cur, tenant_id,
-                                                       appeal_id)
+        _, held_by, card_id, anchored, since, routed_to = _locked(
+            cur, tenant_id, appeal_id)
         if _shield(cur, tenant_id, by):
             raise NotThisSeat("shield_seat", SHIELD_SEAT, held_by=held_by,
                               may_take_over=False)
@@ -1352,10 +1369,12 @@ def take_over_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
             (by, tenant_id, appeal_id))
         _stage_under_the_lock(
             cur, tenant_id, card_id, "appeal.routed",
-            {"appeal_id": appeal_id, "to": by, "from": held_by,
+            {"appeal_id": appeal_id, "to": by, "from": routed_to,
              "reason": reason},
             {"type": "human", "ref": by})
-    return {"appeal_id": appeal_id, "held_by": by, "taken_from": held_by}
+    # (round three's D3: ~~held_by~~ the seat the row was routed to, which
+    # may since have left: the record names who held it)
+    return {"appeal_id": appeal_id, "held_by": by, "taken_from": routed_to}
 
 
 def receipt(cur, *, tenant_id: str, appeal_id: str) -> str | None:
@@ -1369,7 +1388,7 @@ def receipt(cur, *, tenant_id: str, appeal_id: str) -> str | None:
     appeal anchored on her report"~~: her report's contests are read by
     `contests`, every one; this read is the un-anchored appeal's alone.)"""
     cur.execute(
-        "SELECT a.routed_to, a.answer_class, s.payload "
+        "SELECT " + _HOLDER_SQL + ", a.answer_class, s.payload "
         "FROM spine.appeals a LEFT JOIN spine.event_staging s "
         "  ON s.tenant_id = a.tenant_id AND s.card_id = a.card_id "
         "  AND s.literal = 'appeal.answered' "
@@ -1406,7 +1425,7 @@ def contests(cur, *, tenant_id: str, report_id: str) -> tuple[str, ...]:
     after it is numbered one higher than before. The seat's list keeps
     `created_at`."""
     cur.execute(
-        "SELECT a.routed_to, a.answer_class, s.payload, o.sent, "
+        "SELECT " + _HOLDER_SQL + ", a.answer_class, s.payload, o.sent, "
         "a.created_at "
         "FROM spine.appeals a LEFT JOIN LATERAL ("
         "  SELECT s.payload FROM spine.event_staging s "
@@ -1472,7 +1491,7 @@ def open_appeals(conn, *, tenant_id: str, seat: str | None = None
         # with live holds (door 5049's A4)
         cur.execute(
             "SELECT a.appeal_id::text, a.card_id::text, a.state, "
-            "a.routed_to, a.concerns, a.created_at, c.overlay, "
+            + _HOLDER_SQL + ", a.concerns, a.created_at, c.overlay, "
             "a.concerns ? 'report_id' AND EXISTS (SELECT 1 FROM ("
             + _contested_sql("a.card_id", "a.created_at",
                              _opened_seq_sql("a.appeal_id::text"))
