@@ -154,8 +154,14 @@ class LoginRefusedEndsTheWorker(unittest.TestCase):
     # for the campus (and crash-loop under a supervisor). The failure modes:
     #   L6. the server out of slots ends the worker (measured), for the
     #       application's login or the fold's;
-    #   L7. the cure over-reaches: a CONNECTION LIMIT an administrator set,
-    #       for the role or the database, must still end it, named.
+    #   L7. ~~the cure over-reaches: a CONNECTION LIMIT an administrator set,
+    #       for the role or the database, must still end it, named~~.
+    #       Withdrawn by #482 G4 (2026-11-24): the law's attack of round one
+    #       reached a role's limit of 2 with two of the API's own sockets
+    #       held, and the worker ended on load. A CONNECTION LIMIT, for the
+    #       role or the database, is capacity too: the world's, retried. A
+    #       refused password, a missing role or database, NOLOGIN and no
+    #       password still end the worker, named (the tests above).
     def _fill(self, leave):
         """Hold superuser sockets until `leave` ordinary logins fit before
         the server answers that the remaining slots are reserved. Returns
@@ -213,21 +219,34 @@ class LoginRefusedEndsTheWorker(unittest.TestCase):
                     self.assertIn("remaining connection slots are reserved",
                                   seen[0])
 
-    def test_a_CONNECTION_LIMIT_an_administrator_set_still_ends_it_named(self):
-        for limit, undo, refusal, said in (
+    def test_a_CONNECTION_LIMIT_reached_is_the_world_and_is_retried(self):
+        """G4: ~~ends it named~~ (stage five's L7, ENDED); now RETRIED."""
+        for limit, undo, said in (
                 ("ALTER ROLE spine_fold CONNECTION LIMIT 0",
                  "ALTER ROLE spine_fold CONNECTION LIMIT -1",
-                 worker.FoldConnectionRefused, "too many connections for role"),
+                 "too many connections for role"),
                 ("ALTER DATABASE postgres CONNECTION LIMIT 0",
                  "ALTER DATABASE postgres CONNECTION LIMIT -1",
-                 AppConnectionRefused, "too many connections for database")):
+                 "too many connections for database")):
             with self.subTest(limit=limit):
                 self.addCleanup(self._owner, undo)
                 self._owner(limit)
+                refused = None
                 try:
-                    with self.assertRaisesRegex(refusal, said):
-                        self._standing(self.app_dsn, self.fold_dsn)
+                    # the limit is live: the fold's own login meets it
+                    with self.assertRaisesRegex(psycopg.OperationalError,
+                                                said):
+                        refused = psycopg.connect(self.fold_dsn)
+                    with self.assertLogs(worker.log, "WARNING") as logs:
+                        out, slept = self._standing(self.app_dsn,
+                                                    self.fold_dsn)
+                    self.assertEqual(out, {}, "no beat ran")
+                    self.assertEqual(slept, [worker.BACKOFF_SECONDS],
+                                     "the limit was not retried")
+                    self.assertIn("the world failed", "\n".join(logs.output))
                 finally:
+                    if refused is not None:
+                        refused.close()
                     self._owner(undo)
 
 

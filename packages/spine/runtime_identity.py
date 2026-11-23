@@ -807,11 +807,15 @@ def attest_app_connection(conn, tenant_id: str) -> None:
 #: slots are reserved for roles with ...", "sorry, too many clients
 #: already") and every "the database system is starting up / shutting down
 #: / in recovery mode / not yet accepting connections". Each is the stable
-#: start of PostgreSQL's English message. A per-role or per-database
+#: start of PostgreSQL's English message. ~~A per-role or per-database
 #: CONNECTION LIMIT ("too many connections for role|database") is an
-#: administrator's setting and stays a refused login.
+#: administrator's setting and stays a refused login~~: withdrawn by #482 G4
+#: (2026-11-24). The law's attack of round one reached a role's limit of 2
+#: with two of the API's own admitted sockets held, and the worker ended on
+#: load; a role's or a database's CONNECTION LIMIT is capacity too.
 _CAPACITY = ("remaining connection slots are reserved",
              "sorry, too many clients already",
+             "too many connections for ",
              "the database system is ")
 
 
@@ -835,7 +839,8 @@ def refused_login(exc: BaseException) -> str | None:
     already"; a timeout and an unresolvable host carry no `pgconn` at all.
 
     So the rule is: refused after the server asked for the credential, and
-    not for capacity (`_CAPACITY`, #482 E3), is configuration; anything
+    not for capacity (`_CAPACITY`, #482 E3, and since G4 a role's or a
+    database's CONNECTION LIMIT too), is configuration; anything
     else is the world's, retried. The limit, stated: the capacity sentences
     are matched in the server's English. Under a server whose messages are
     translated (`lc_messages`), a capacity refusal does not match and ends

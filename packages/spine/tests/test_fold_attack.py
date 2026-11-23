@@ -276,16 +276,13 @@ class ARoleConnectionLimitReachedByLoadIsWeather(unittest.TestCase):
         with psycopg.connect(db_util.DSN, autocommit=True) as owner:
             owner.execute(statement)
 
-    @unittest.expectedFailure
     def test_OPEN_the_worker_backs_off_while_the_API_holds_the_role_s_slots(self):  # noqa: E501
-        """OPEN (no owning issue yet): under a condition nobody has said we
-        support, a CONNECTION LIMIT on spine_app. The change classes every
-        "too many connections for role" as configuration (its L7 witness uses
-        a limit of 0); a limit of N reached by the product's own sockets is
-        load, and the worker ends on it.
-        EXPECTED_FAILURE: no owning issue yet, a role or database CONNECTION LIMIT reached while the product holds sockets under it is retried as the world's, not ended as a refused login
-        EXPECTED_FAILURE_PATH: packages/spine/runtime_identity.py
-        EXPECTED_FAILURE_PATH: packages/spine/worker.py
+        """Found OPEN in round one: a CONNECTION LIMIT on spine_app. The
+        change classed every "too many connections for role" as
+        configuration (its L7 witness used a limit of 0); a limit of N
+        reached by the product's own sockets is load, and the worker ended on
+        it. Cured by #482 G4 (every capacity refusal is the world's); its
+        expected-failure mark is removed.
         """
         self.addCleanup(self._owner,
                         "ALTER ROLE spine_app CONNECTION LIMIT -1")
