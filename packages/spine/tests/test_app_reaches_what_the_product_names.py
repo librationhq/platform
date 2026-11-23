@@ -145,6 +145,46 @@ class AppReachesWhatTheProductNames(unittest.TestCase):
                     "'spine.d3_probe_table', 'SELECT')").fetchone()[0])
                 raise _RolledBack
 
+    def test_the_application_holds_DELETE_on_no_table_of_the_product(self):
+        """#482 C4 (v), the independent check's F6: socket admission sees a
+        DELETE right only on the intake queue and the eight narrowed
+        relations, so a `GRANT DELETE ON spine.reports TO spine_app` passed
+        the DDL guard and every socket's admission. This reads the LIVE
+        catalog: every relation (tables, partitioned tables, views, matviews,
+        foreign tables) of every product schema, DELETE or TRUNCATE held by
+        spine_app directly, through PUBLIC or by inheritance. The one
+        exception is main's by design and named: intake_meta's two cache
+        tables, which 0116 grants DELETE for the damper's window reset
+        ("cache hygiene, not record destruction")."""
+        held = self.conn.execute("""
+            SELECT n.nspname || '.' || c.relname
+              FROM pg_catalog.pg_class c
+              JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+             WHERE n.nspname IN ('spine', 'console', 'graph', 'intake_meta',
+                                 'spine_guard')
+               AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+               AND pg_catalog.has_table_privilege(
+                       'spine_app', c.oid, 'DELETE,TRUNCATE')
+             ORDER BY 1""").fetchall()
+        self.assertEqual(
+            [name for (name,) in held],
+            ["intake_meta.content_keys", "intake_meta.report_meta"],
+            "the application can delete from a product relation: the "
+            "runtime deletes nothing (ruling 160; #482 D1)")
+        # the reading is live: one stray grant, inside a rolled-back
+        # transaction, is seen
+        with self.assertRaises(_RolledBack):
+            with self.conn.transaction():
+                self.conn.execute("SET LOCAL event_triggers = off")
+                self.conn.execute("GRANT DELETE ON spine.reports TO spine_app")
+                self.assertIn(("spine.reports",), self.conn.execute(
+                    "SELECT n.nspname || '.' || c.relname "
+                    "FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n "
+                    "ON n.oid = c.relnamespace WHERE n.nspname = 'spine' "
+                    "AND pg_catalog.has_table_privilege('spine_app', c.oid, "
+                    "'DELETE,TRUNCATE')").fetchall())
+                raise _RolledBack
+
 
 class _RolledBack(Exception):
     """Leaves the probe's transaction so nothing it created survives."""
