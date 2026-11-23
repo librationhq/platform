@@ -16,12 +16,15 @@ def bare(cause, **fields):
     return {"abstained": True, "cause": cause, "failure_kind": None, "detail": None, **fields}
 
 
-def grade(label, expect, record, model=None):
+def grade(label, expect, record, model=None, others=None):
+    """Three trials of `record`, or `record` then each of `others` as later trials."""
     sample = case(f"fictional-{label}", label)
     sample["expect"] = expect
     if model is not None:
         sample["expect_model"] = model
-    sample["observations"] = [dict(copy.deepcopy(record), model_id="fixture", trial=t) for t in (1, 2, 3)]
+    records = [record, *others] if others is not None else [record] * 3
+    sample["observations"] = [dict(copy.deepcopy(item), model_id="fixture", trial=t)
+                              for t, item in enumerate(records, 1)]
     status, rows = run_grade([sample])
     assert status == 1, status
     return next(mark for mark in ("passed", "failed", "unobserved") if rows[label][mark])
@@ -61,6 +64,54 @@ class WholePass(unittest.TestCase):
                 # An independently observed contradiction still counts.
                 partial["route"] = "continue"
                 self.assertEqual(grade("composer.model_down", expect, partial, model={}), "failed")
+
+    def test_a_spending_stop_missing_a_whole_receipt_is_unobserved(self):
+        stop = {"route": "triage_review", "degraded": STEPS, "causes": ["spend_ceiling"],
+                "claims": {step: bare("spend_ceiling") for step in STEPS}}
+        # The author names only U7's abstention; the stop still seals all eight steps.
+        expect = {"route": "triage_review", "degraded": STEPS, "abstained": {"u7": {"cause": "spend_ceiling"}}}
+        self.assertEqual(grade("u7.invalid_or_abstain", expect, stop, model={}), "passed")
+        for kept in ([step for step in STEPS if step != "u3"], ["u1", "u5", "u7"]):
+            with self.subTest(receipts=kept):
+                partial = copy.deepcopy(stop)
+                partial["claims"] = {step: partial["claims"][step] for step in kept}
+                self.assertEqual(grade("u7.invalid_or_abstain", expect, partial, model={}), "unobserved")
+                # A measured contradiction in another trial still fails the case.
+                contradicted = {**copy.deepcopy(stop), "route": "continue"}
+                self.assertEqual(grade("u7.invalid_or_abstain", expect, partial, model={},
+                                       others=[partial, contradicted]), "failed")
+
+    def test_an_open_breaker_records_its_null_kind_and_detail(self):
+        gate = {"route": "triage_review", "degraded": ["u1"], "causes": ["breaker_open"],
+                "claims": {"u1": bare("breaker_open")}}
+        downstream = ordinary()
+        stopped = ["u2", "u3", "u4", "u6", "u7", "u8"]
+        downstream.update(route="triage_review", degraded=stopped, causes=["breaker_open"])
+        downstream["claims"].update({step: bare("breaker_open") for step in stopped})
+        omitted = object()
+        for name, record, step, expect, model in (
+                ("U1 gate", gate, "u1", {"route": "triage_review", "degraded": ["u1"],
+                                         "abstained": {"u1": {"cause": "breaker_open"}}}, {}),
+                ("downstream", downstream, "u7", {"route": "triage_review", "degraded": stopped,
+                                                  "abstained": {"u7": {"cause": "breaker_open"}}},
+                 {"u1": {"campus_relevant": True}})):
+            for fields, route, mark in (({}, None, "passed"),
+                                        ({"failure_kind": omitted}, None, "unobserved"),
+                                        ({"detail": omitted}, None, "unobserved"),
+                                        ({"failure_kind": "overloaded_error"}, None, "failed"),
+                                        ({"detail": "Fictional detail."}, None, "failed"),
+                                        ({}, "continue", "failed"),
+                                        ({"detail": omitted}, "continue", "failed")):
+                with self.subTest(breaker=name, fields=list(fields), route=route):
+                    recorded = copy.deepcopy(record)
+                    for field, value in fields.items():
+                        if value is omitted:
+                            del recorded["claims"][step][field]
+                        else:
+                            recorded["claims"][step][field] = value
+                    if route is not None:
+                        recorded["route"] = route
+                    self.assertEqual(grade("composer.model_down", expect, recorded, model), mark)
 
     def test_a_failed_launch_publishes_its_outage_beside_the_structural_skip(self):
         outage = ordinary()

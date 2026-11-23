@@ -177,14 +177,21 @@ def recorded_pipeline_grade(expect, record, claims, raw, harness):
     complete = (route_known and degraded_known and causes_known and u1 is not None
                 and (gated or (u5 is not None and (path == "budget" or _structurally_skipped(u5)))))
     if path == "budget":
-        # The stop seals every step with no kind and no detail; an omitted one
-        # leaves the stop unconfirmed.
-        complete = complete and not fields_missing
-    elif complete and "not_dispatched" in causes:
-        # A cause list does not identify which degraded step failed to launch.
-        complete = all(step in claims and (getattr(claims[step], "cause", None) != "not_dispatched"
-                                           or "failure_kind" in raw[step])
-                       for step in degraded)
+        # The stop seals all eight steps, each with no kind and no detail; an
+        # omitted receipt or field leaves the stop unconfirmed.
+        complete = complete and not fields_missing and claims.keys() == harness.CLAIM_TYPES.keys()
+    else:
+        if complete and "not_dispatched" in causes:
+            # A cause list does not identify which degraded step failed to launch.
+            complete = all(step in claims and (getattr(claims[step], "cause", None) != "not_dispatched"
+                                               or "failure_kind" in raw[step])
+                           for step in degraded)
+        # An open breaker seals its receipt before any provider is asked, with a
+        # null kind and a null detail; without either field, the breaker is not
+        # told from a provider's failure.
+        complete = complete and all({"failure_kind", "detail"} <= raw[step].keys()
+                                    for step, claim in claims.items()
+                                    if getattr(claim, "cause", None) == "breaker_open")
     if "person_implicating" in expect:
         reconciled = harness.person_implicating(u1, u4)
         # Either step can raise. A negative needs both inputs unless U1 gated.
