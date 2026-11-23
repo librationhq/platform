@@ -1347,6 +1347,73 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
         self.assertEqual(self._card(card)[0], "none")
         self.assertEqual(_deadlocks(self.conn), d0)
 
+    # ── V: her statement a deadlock's victim (round five, F3) ────────────
+    def test_V1_her_alarm_killed_to_break_a_cycle_is_answered_and_kept(self):
+        """V-1 (#690 round five, decision F3). No product path builds a
+        cycle with her door any more (the lock table's rule), so one is
+        built by a FIXTURE session that no product path resembles: it holds
+        her campus's appeal lock, and its own deadlock check is set to a
+        minute (the owner's session may), so the database's check, at its
+        1 s, runs only in hers. Her first alarm on a card that can hold, at
+        the report door as the application's login: she holds the web
+        door's channel lock and waits on the appeal lock. The fixture then
+        asks for the channel lock: a two-session cycle. The database kills
+        her statement (the deadlock count rises by one, read from
+        `pg_stat_database`). She is answered as if the bound had fired:
+        200, queued, with the 911 flag; her alarm kept once in the queue,
+        whole; nothing else written; and the fixture then gets its lock.
+
+        Red without F3's handler: the deadlock's error leaves the door as a
+        server error, nothing kept."""
+        from packages.spine.api import app as app_module
+        report, tag = self._report()
+        alarm = made._alarm(tag)
+        her = made._client()
+        self.addCleanup(her.close)
+        fixture = psycopg.connect(db_util.DSN)
+        self.addCleanup(fixture.close)
+        fixture.execute("SET deadlock_timeout = '60s'")
+        fixture.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
+                        (f"{db_util.TENANT}:appeal",))
+        fpid = fixture.info.backend_pid
+        d0 = _deadlocks(self.conn)
+
+        def her_wait_on_the_appeal_lock():
+            deadline = time.monotonic() + BOUND
+            while time.monotonic() < deadline:
+                if self._rows(
+                        "SELECT count(*) FROM pg_stat_activity WHERE "
+                        "wait_event = 'advisory' AND %s = ANY "
+                        "(pg_blocking_pids(pid))", fpid)[0][0]:
+                    return True
+                time.sleep(0.01)
+            return False
+        with mock.patch.object(app_module, "_conn", _app_conn(self.app_dsn)):
+            run = made._run(lambda: her.post("/api/reports", json={
+                "content_text": alarm,
+                "appeal": {"receipt": report["receipt"]}}))
+            self.assertTrue(her_wait_on_the_appeal_lock(),
+                            "fixture: she never waited on the appeal lock")
+            closing = made._run(lambda: fixture.execute(
+                "SELECT pg_advisory_xact_lock(hashtext(%s))",
+                (f"{db_util.TENANT}:member_web",)))
+            [answered] = _answered([run])
+            [fixture_got_it] = _answered([closing])
+        fixture.rollback()
+        self.assertEqual((answered, fixture_got_it), (True, True))
+        reply = made._result(self, *run)
+        self.assertEqual(_deadlocks(self.conn) - d0, 1,
+                         "fixture: the cycle was not broken by the database")
+        self.assertEqual((reply.status_code, reply.json().get("disposition"),
+                          reply.json().get("emergency_redirect")),
+                         (200, "queued", True),
+                         f"her alarm, killed to break a cycle, was answered "
+                         f"{reply.status_code}: {reply.text[:120]}")
+        self.assertEqual(self._queue(), [(report["report_id"], alarm,
+                                          "tripwire_lexicon", None)])
+        self.assertEqual(self._appeals(report["report_id"]), [])
+        self.assertEqual(self._card(report["card_id"])[0], "none")
+
     # ── S: her campus's own row held (round four, D3) ────────────────────
     def _campus_held_until(self, release_on_wait=False):
         """A second session holds her campus's own row FOR UPDATE (the lock

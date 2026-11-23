@@ -37,6 +37,11 @@ from packages.spine.intake import damper
 
 MEMBER_WEB = "member_web"
 _ACTOR = {"type": "system_job", "ref": "member_web_surface"}
+#: (#690 round five, F3) the bound firing, or the database killing this
+#: statement to break a lock cycle: either way nothing is written and the
+#: seal is deferred, never a server error at her door
+_TURNED_BACK = (psycopg.errors.LockNotAvailable,
+                psycopg.errors.DeadlockDetected)
 _log = logging.getLogger(__name__)
 
 
@@ -137,7 +142,7 @@ def seal(conn, *, tenant_id: str, report_id, bound_ms: int,
                     (tenant_id, card_id, json.dumps({
                         "surface": MEMBER_WEB,
                         "report_ref": str(report_id), "_actor": _ACTOR})))
-        except psycopg.errors.LockNotAvailable as exc:
+        except _TURNED_BACK as exc:   # #690 round five, F3: a deadlock too
             raise damper.RowHeld("her card's row is held past the bound") \
                 from exc
         cur.execute("SELECT set_config('lock_timeout', %s, true)", (before,))
@@ -165,7 +170,7 @@ def defer(conn, *, tenant_id: str, report_id, shown_at: str,
                     "source_channel": MEMBER_WEB,
                     "seal": {"report_id": str(report_id)},
                     "provenance": {"time": shown_at}})))
-        except psycopg.errors.LockNotAvailable as exc:
+        except _TURNED_BACK as exc:   # #690 round five, F3: a deadlock too
             raise damper.RowHeld("the queue's write is held past the bound") \
                 from exc
         cur.execute("SELECT set_config('lock_timeout', %s, true)", (before,))

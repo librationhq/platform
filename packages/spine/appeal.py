@@ -496,8 +496,20 @@ ROW_WAIT_MS = 250
 #: transaction: measured, 10.6-11.9 ms for a ratify and 7.2-9.6 ms for a
 #: revoke, whole transaction, through their routes (#690 round four's pull
 #: request); this outlasts one such statement at its own timeout and the
-#: two bounds of a try.
+#: two bounds of a try. (2026-11-24, #690 round five: what it bounds is
+#: her own tries of ONE contest. Two of her contests at once wait on each
+#: other's channel and appeal locks between tries; the attack's round two
+#: measured her page answered at 3.06 s so, past this total.)
 SAVE_WITHIN_MS = 2500
+
+#: (2026-11-24, #690 round five, decision F3.) The database's deadlock check
+#: may kill her statement to break a lock cycle; whatever the lock table's
+#: rule guarantees, that is never a server error at her door. Taken as the
+#: bound firing: inside `open_appeal`, `RowHeld` (her appeal queued); at the
+#: queue's write, `QueueHeld`; anywhere in a try, the try again inside
+#: `SAVE_WITHIN_MS`, then `NotSaved`.
+_TURNED_BACK = (psycopg.errors.LockNotAvailable,
+                psycopg.errors.DeadlockDetected)
 
 #: THE DRAIN'S BOUND (2026-11-22, #690 round two; the independent check's
 #: finding 1): the longest the drain waits on any row lock when it opens a
@@ -542,7 +554,7 @@ def _held_past_the_bound(fn):
     def bounded(*args, **kwargs):
         try:
             return fn(*args, **kwargs)
-        except psycopg.errors.LockNotAvailable as exc:
+        except _TURNED_BACK as exc:   # round five, F3: a deadlock's victim too
             raise damper.RowHeld("a row this appeal must lock is held past "
                                  "the bound") from exc
     return bounded
@@ -938,7 +950,9 @@ def _saved_within(attempt):
     while True:
         try:
             return attempt()
-        except QueueHeld as exc:
+        # round five, F3: a try the database killed to break a cycle (its
+        # transaction rolled back whole) is a try turned back like the rest
+        except (QueueHeld, psycopg.errors.DeadlockDetected) as exc:
             if time.monotonic() >= deadline:
                 raise NotSaved("neither opened nor queued within "
                                f"{SAVE_WITHIN_MS} ms") from exc
@@ -966,7 +980,7 @@ def _queue(conn, tenant_id, channel, by, words, provenance, where, when,
                     "appeal": {"where": where, "when": when,
                                "report_id": report_id}}),
                  damper.priority_of(words)))
-        except psycopg.errors.LockNotAvailable as exc:
+        except _TURNED_BACK as exc:   # round five, F3: a deadlock's victim too
             raise QueueHeld("the queue's write is held past the bound") \
                 from exc
         _unbound(cur, before)
