@@ -168,7 +168,11 @@ def reconcile_observation(record: Mapping) -> ReconciledObservation:
     and None when required evidence is missing. Omitted and null summaries
     or receipts are unobserved. Known run IDs also constrain where the
     pipeline stopped. Returned receipts can be supplied as claims on a
-    subsequent read. Malformed fields or receipts raise a generic ValueError.
+    subsequent read. A claim returned by run_pipeline, or a copy of one,
+    counts the fields it records as evaluated; any other typed claim, such
+    as a receipt's typed view or a model validated from a record, establishes
+    only the fields set on it. Malformed fields or receipts raise a generic
+    ValueError.
     """
     if not isinstance(record, Mapping):
         raise ValueError("Invalid pipeline observation")

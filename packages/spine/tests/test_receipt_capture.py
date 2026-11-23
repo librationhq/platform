@@ -3,6 +3,7 @@ import json
 import unittest
 
 from evals.tranche.receipt_capture import ReceiptEvidence, capture_receipt
+from packages.spine.tests.fictional_pipeline import pipeline_packet
 from packages.spine.understand.contracts import Abstained, CLAIM_TYPES
 
 
@@ -28,9 +29,10 @@ class ReceiptCaptureTest(unittest.TestCase):
             record = {**COMMON, **fields}
             native = CLAIM_TYPES[step].model_validate(record, strict=True)
             with self.subTest(step=step):
+                # A model validated from a record establishes exactly the record's fields.
                 native_receipt = capture_receipt(step, native)
-                self.assertEqual(native_receipt.observed_fields, CLAIM_TYPES[step].model_fields.keys())
-                self.assertEqual(native_receipt.as_record(), native.model_dump(mode="json"))
+                self.assertEqual(native_receipt.observed_fields, record.keys())
+                self.assertEqual(native_receipt.as_record(), record)
                 recorded_receipt = capture_receipt(step, record)
                 self.assertEqual(recorded_receipt.observed_fields, record.keys())
                 self.assertEqual(recorded_receipt.as_record(), record)
@@ -40,6 +42,15 @@ class ReceiptCaptureTest(unittest.TestCase):
                     record,
                 )
                 self.assertIs(type(recorded_receipt.claim), CLAIM_TYPES[step])
+
+        # A real runner result keeps every field, its evaluated defaults included.
+        runner, _ = pipeline_packet()
+        self.assertNotIn("no_match", runner["claims"]["u3"].model_fields_set)
+        for step, native in runner["claims"].items():
+            with self.subTest(runner_step=step):
+                native_receipt = capture_receipt(step, native)
+                self.assertEqual(native_receipt.observed_fields, type(native).model_fields.keys())
+                self.assertEqual(native_receipt.as_record(), native.model_dump(mode="json"))
 
     def test_full_and_compact_abstentions_keep_their_observed_marker_and_null(self):
         for step, cause, kind in (
@@ -54,12 +65,23 @@ class ReceiptCaptureTest(unittest.TestCase):
                 self.assertNotIn("abstained", compact)
                 self.assertNotIn("detail", compact)
                 self.assertIsNone(full["detail"])
-                for raw, want in ((native, full), (full, full), (compact, compact)):
+                for raw, want in ((native, compact), (full, full), (compact, compact)):
                     receipt = capture_receipt(step, raw)
                     self.assertEqual(receipt.claim, native)
                     self.assertEqual(receipt.observed_fields, want.keys())
                     self.assertEqual(receipt.as_record(), want)
                     self.assertEqual(capture_receipt(step, receipt.as_record()).as_record(), want)
+
+                # The runner's genuine abstention keeps its evaluated marker and nulls.
+                mode = {"u5": "ordinary", "u1": "refusal", "u7": "budget"}[step]
+                genuine = pipeline_packet(mode)[0]["claims"][step]
+                self.assertEqual((genuine.cause, genuine.failure_kind), (cause, kind))
+                genuine_full = genuine.model_dump(mode="json")
+                receipt = capture_receipt(step, genuine)
+                self.assertEqual(receipt.claim, genuine)
+                self.assertEqual(receipt.observed_fields, genuine_full.keys())
+                self.assertEqual(receipt.as_record(), genuine_full)
+                self.assertEqual(capture_receipt(step, receipt.as_record()).as_record(), genuine_full)
 
     def test_nested_inputs_and_exported_views_do_not_change_the_snapshot(self):
         record = {**COMMON, "graph_release_ref": "example-graph", "candidates": [
