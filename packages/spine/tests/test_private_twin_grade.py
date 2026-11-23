@@ -335,10 +335,10 @@ class PrivateTwinGrade(unittest.TestCase):
                     record = sample["observations"][index]
                     parent(record, wrong)[wrong[-1]] = value
                     del parent(record, missing)[missing[-1]]
-                    # A missing measurement has no contradictory value. The
-                    # skip-outage rule also needs evidence of an ungated pass.
-                    unavailable = (wrong[:len(missing)] == missing
-                                   or (wrong == ("causes",) and missing == ("claims",)))
+                    # A missing measurement has no contradictory value. A
+                    # published cause needs no claim map: the runner publishes
+                    # one only for a step it also lists as degraded.
+                    unavailable = wrong[:len(missing)] == missing
                     batches["unobserved" if unavailable else "failed"].append(sample)
             for expected, cases in batches.items():
                 with self.subTest(disagreement=wrong, expected=expected):

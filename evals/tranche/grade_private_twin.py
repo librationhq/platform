@@ -144,8 +144,11 @@ def recorded_field_grade(case, raw, harness, grade_case_model):
     return True if complete else None
 
 
-def recorded_pipeline_grade(expect, record, claims, harness):
+def recorded_pipeline_grade(expect, record, claims, raw, harness):
     """Evaluate the route, structural skip and reconciled result from the evidence each needs."""
+    from evals.tranche.whole_pass import interpret
+    from packages.spine.understand.pipeline import _structurally_skipped
+
     route = record.get("route")
     degraded = record.get("degraded")
     causes = record.get("causes")
@@ -157,22 +160,31 @@ def recorded_pipeline_grade(expect, record, claims, harness):
     if degraded_known and sorted(degraded) != sorted(expect.get("degraded", [])):
         return False
 
-    u1, u4, u5 = (claims.get(step) for step in ("u1", "u4", "u5"))
-    gated = u1 is not None and (isinstance(u1, harness.Abstained) or not u1.campus_relevant)
-    downstream = any(step != "u1" for step in claims)
-    if gated and downstream:
+    # The pipeline's own branches: a U1 gate, the pre-dispatch spending stop
+    # that seals all eight steps, or an ordinary pass whose structural U5 skip
+    # is never an outage while a step that failed to launch is one.
+    runs = record.get("runs")
+    path, required_route, compatible, fields_missing = interpret(
+        claims, {step: frozenset(fields) for step, fields in raw.items()},
+        {step for step, run in runs.items() if run} if isinstance(runs, dict) else set(),
+        frozenset(degraded) if degraded_known else None, frozenset(causes) if causes_known else None,
+        route if route_known else None)
+    if not compatible or required_route not in (None, expect["route"]):
         return False
-    # A recorded downstream step can belong only to an ungated pass. The
-    # structural skip must never be published as degradation or an outage.
-    if not gated and (u1 is not None or downstream):
-        if (degraded_known and "u5" in degraded) or (causes_known and "not_dispatched" in causes):
-            return False
-        if u5 is not None and (not isinstance(u5, harness.Abstained)
-                               or u5.failure_kind != "no_recall_producer"):
-            return False
 
-    complete = (route_known and degraded_known and causes_known
-                and u1 is not None and (gated or u5 is not None))
+    u1, u4, u5 = (claims.get(step) for step in ("u1", "u4", "u5"))
+    gated = path == "u1_gated"
+    complete = (route_known and degraded_known and causes_known and u1 is not None
+                and (gated or (u5 is not None and (path == "budget" or _structurally_skipped(u5)))))
+    if path == "budget":
+        # The stop seals every step with no kind and no detail; an omitted one
+        # leaves the stop unconfirmed.
+        complete = complete and not fields_missing
+    elif complete and "not_dispatched" in causes:
+        # A cause list does not identify which degraded step failed to launch.
+        complete = all(step in claims and (getattr(claims[step], "cause", None) != "not_dispatched"
+                                           or "failure_kind" in raw[step])
+                       for step in degraded)
     if "person_implicating" in expect:
         reconciled = harness.person_implicating(u1, u4)
         # Either step can raise. A negative needs both inputs unless U1 gated.
@@ -198,7 +210,7 @@ def observation_grade(case, record, rules, harness, grade_case_model):
 
     expect = case["expect"]
     fields_grade = recorded_field_grade(case, raw, harness, grade_case_model)
-    pipeline_grade = recorded_pipeline_grade(expect, record, claims, harness)
+    pipeline_grade = recorded_pipeline_grade(expect, record, claims, raw, harness)
     if fields_grade is False or pipeline_grade is False:
         return False
     complete = fields_grade is True and pipeline_grade is True
