@@ -1636,6 +1636,261 @@ class Races(_Campus):
                              "half an act was left in the record")
 
 
+#: a fourth fictional campus, two humans deep: its on-call contact and one
+#: campus-wide on-call seat (the registry's role), nobody else
+DUO = "00000000-0000-4000-8000-000000006512"
+DUO_A, DUO_B = "duo-desk", "duo-relief"
+
+#: THE ORDERS (round four's class; `ORDERS.md` of the unit): every cell of
+#: (a) the act's transaction began before or after her contest's;
+#: (b) its row was staged before or after her `appeal.opened` row;
+#: (c) it committed before her contest was routed, between routing and the
+#:     answer, or after the answer was attempted;
+#: (d) its writer holds her card's row until it commits, or does not;
+#: (e) one seat on the campus, or two.
+#: A row staged after her `appeal.opened` cannot commit before her contest
+#: routes (her contest routes before it stages its row), so (b) after with
+#: (c) before routing is not built: 8 of the 48 cells.
+ORDER_CELLS = [
+    (a, b, c, d, e)
+    for a in ("before", "after") for b in ("before", "after")
+    for c in ("before_routing", "between", "after_answer")
+    for d in ("holds", "free") for e in (1, 2)
+    if not (b == "after" and c == "before_routing")]
+
+
+class Orders(_Campus):
+    """Round four's class, as one parameterized test: for every cell the
+    sealed record's order (the act before or after her contest), who is
+    therefore contested, what routing does, what the answer and the
+    take-over do, and whether anyone is left able to answer her, all
+    agreeing with the record's order. Each order is held by construction:
+    her contest's transaction is held at the campus's appeal lock (as
+    another contest's opening holds it), the act is a transaction of the
+    test's own (`notice.approved` staged in the seat's name as
+    `record_approval` stages it, holding her card's row FOR NO KEY UPDATE
+    when its writer holds it), and the answer's waits are observed (its
+    poll of the wait, or a lock wait), never timed."""
+
+    _request = Races._request
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.conn.execute(
+            "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+            "synthetic) VALUES (%s, 'appeal-duo', 'Appeal Duo College', "
+            "true)", (DUO,))
+        cls.conn.execute("SELECT set_config('app.tenant_id', %s, false)",
+                         (DUO,))
+        for handle, name in ((DUO_A, "Duo Desk"), (DUO_B, "Duo Relief")):
+            cls.conn.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, "
+                "display_name, password_hash) VALUES (%s, %s, %s, "
+                "crypt(%s, gen_salt('bf')))", (DUO, handle, name, PW))
+        cls.conn.execute("INSERT INTO spine.oncall_contacts (tenant_id, "
+                         "contact_ref) VALUES (%s, %s)", (DUO, DUO_A))
+        cls.conn.execute(
+            "INSERT INTO spine.operator_roles (tenant_id, handle, role, "
+            "granted_by) VALUES (%s, %s, 'on_call', 'fixture')",
+            (DUO, DUO_B))
+        cls.conn.execute("SELECT set_config('app.tenant_id', %s, false)",
+                         (T1,))
+
+    def _cell(self, a, b, c, d, e):
+        from packages.spine import appeal
+        campus, seat, other = ((SOLO, LONE, None) if e == 1
+                               else (DUO, DUO_A, DUO_B))
+        os.environ["SPINE_TENANT_ID"] = campus
+        before = a == "before"   # THE RECORD'S ORDER: the act's moment
+        tag = f"o-{a[0]}{b[0]}{c[:3]}{d[0]}{e}-{uuid.uuid4().hex[:6]}"
+        mine = self._report(tag)
+        card = mine["card_id"]
+
+        def conn():
+            k = self._connection(autocommit=False)
+            k.execute("SELECT set_config('app.tenant_id', %s, false)",
+                      (campus,))
+            k.commit()
+            return k
+        gate = conn()
+        gate.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
+                     (f"{campus}:appeal",))
+        act = conn()
+
+        def act_begins():
+            act.execute("SELECT now()")
+
+        def act_stages():
+            if d == "holds":
+                act.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+                            "AND card_id = %s FOR NO KEY UPDATE",
+                            (campus, card))
+            act.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s, %s, 'notice.approved', %s)",
+                (campus, card, json.dumps({
+                    "notice_id": str(uuid.uuid4()),
+                    "_actor": {"type": "human", "ref": seat}})))
+        if before:
+            act_begins()
+        her = _client()
+        self.addCleanup(her.close)
+        th, bh = _run(lambda: her.post("/api/reports", json={
+            "content_text": f"Nobody told me, {tag}.",
+            "appeal": {"receipt": mine["receipt"]}}))
+        _waiters(self.conn, 1)            # her contest has begun, waiting
+        if not before:
+            act_begins()
+        if b == "before":
+            act_stages()
+            if c == "before_routing":
+                act.commit()
+        gate.commit()                     # her contest routes and commits
+        contest = _result(self, th, bh)
+        self.assertEqual(contest.status_code, 200, contest.text)
+        aid = contest.json()["appeal_id"]
+        if b == "after":
+            act_stages()
+        routed = self._row(aid, campus)[:2]
+        if c == "between":
+            act.commit()
+        settling = threading.Event()
+        real_time = appeal.time
+
+        class _Polled:
+            monotonic = staticmethod(real_time.monotonic)
+
+            @staticmethod
+            def sleep(s):
+                settling.set()
+                real_time.sleep(s)
+        with mock.patch.object(appeal, "time", _Polled):
+            tx, bx = _run(self._request("answer", seat, aid))
+            if c == "after_answer":
+                deadline = time.monotonic() + BOUND
+                while tx.is_alive() and not settling.is_set() and \
+                        self.conn.execute(
+                            "SELECT count(*) FROM pg_stat_activity WHERE "
+                            "wait_event_type = 'Lock' AND pid <> "
+                            "pg_backend_pid()").fetchone()[0] < 1:
+                    self.assertLess(time.monotonic(), deadline,
+                                    "fixture: the answer neither ended nor "
+                                    "waited")
+                    time.sleep(0.02)
+                act.commit()
+            answered = _result(self, tx, bx)
+        # what the record says, read as the change reads it
+        [(rec_before,)] = self._q(
+            "SELECT (s.created_at, s.staging_seq) < (o.created_at, "
+            "o.staging_seq) FROM spine.event_staging s, "
+            "spine.event_staging o WHERE s.tenant_id = %s AND s.card_id = %s "
+            "AND s.literal = 'notice.approved' AND o.literal = "
+            "'appeal.opened' AND o.payload->>'appeal_id' = %s",
+            campus, card, aid, tenant=campus)
+        self.assertEqual(rec_before, before, "fixture: the record's order")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (campus,))
+            [since] = cur.execute("SELECT created_at FROM spine.appeals "
+                                  "WHERE appeal_id = %s", (aid,)).fetchone()
+            contested = appeal._contests(cur, campus, card, since, seat, aid)
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (T1,))
+        self.assertEqual(contested, before, "who is contested")
+        # routing: past the seat only when the record puts its act first
+        # AND the act was visible when she was routed
+        if before and c == "before_routing":
+            self.assertEqual(routed, ("routed", other) if other
+                             else ("opened", None), "routing")
+        else:
+            self.assertEqual(routed, ("routed", seat), "routing")
+        # the seat's answer: refused as contested exactly when the record
+        # puts its act first; never 503 (every wait here settles)
+        if before:
+            self._refused(answered, 403, "contested", routed[1], False)
+            self._refused(self._take(seat, aid), 403, "contested",
+                          routed[1], False)
+        else:
+            self.assertEqual(answered.status_code, 200, answered.text)
+        # and anyone she does not contest is left able to answer her
+        if before and other:
+            if routed[1] != other:
+                self.assertEqual(self._take(other, aid).status_code, 200)
+            self.assertEqual(self._answer(other, aid).status_code, 200)
+        state, holder, _, by = self._row(aid, campus)
+        if before and not other:
+            self.assertEqual((state, by), ("opened" if holder is None
+                                           else "routed", None),
+                             "a seat she contests answered")
+        else:
+            self.assertEqual((state, by), ("answered",
+                                           other if before else seat))
+        # the sealed chain agrees with the record's order (one fold)
+        self._fold(campus)
+        [(chain_before,)] = self._q(
+            "SELECT x.seq < o.seq FROM spine.events x, spine.events o "
+            "WHERE x.tenant_id = %s AND x.card_id = %s "
+            "AND x.literal = 'notice.approved' AND o.tenant_id = %s "
+            "AND o.literal = 'appeal.opened' AND o.payload->>'appeal_id' = %s",
+            campus, card, campus, aid, tenant=campus)
+        self.assertEqual(chain_before, before, "the chain's order")
+
+    @unittest.expectedFailure
+    def test_O2_an_act_dated_before_her_contest_sealed_after_a_fold_that_sealed_her_contest(self):  # noqa: E501
+        """THE ORDER OUTSIDE THE TABLE, stated as a test. The fold seals
+        each batch in `created_at, staging_seq`, the reading's order; but it
+        seals only what is committed, so an act dated before her contest
+        that commits after a fold has already sealed her contest's opening
+        is sealed AFTER it. Here, on the campus one human deep: the act's
+        transaction begins before her contest, her contest is routed to the
+        one seat (the act unseen), the worker's fold seals her contest, then
+        the act commits. The recorded moment puts the act first, so the
+        seat is contested and refused, and nobody can answer her; the chain
+        a stranger reads puts the act after her contest. The chain keeps no
+        link to the staged row (0131 names `events.staging_id` as a later
+        unit), so the reading cannot follow the chain without a migration.
+        EXPECTED_FAILURE: #813, the order the reading counts and the chain's sealed order agree for an act dated before her contest that commits after a fold has sealed her contest's opening
+        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
+        EXPECTED_FAILURE_PATH: packages/spine/store/fold.py
+        """
+        self.addCleanup(os.environ.__setitem__, "SPINE_TENANT_ID", T1)
+        os.environ["SPINE_TENANT_ID"] = SOLO
+        mine = self._report("o2-folded-between")
+        act = self._connection(autocommit=False)
+        act.execute("SELECT set_config('app.tenant_id', %s, false)", (SOLO,))
+        act.commit()
+        act.execute("SELECT now()")          # begins before her contest
+        aid = self._contest(mine)["appeal_id"]
+        self.assertEqual(self._row(aid, SOLO)[:2], ("routed", LONE))
+        self._fold(SOLO)                     # her contest is sealed
+        act.execute(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+            "payload) VALUES (%s, %s, 'notice.approved', %s)",
+            (SOLO, mine["card_id"], json.dumps({
+                "notice_id": str(uuid.uuid4()),
+                "_actor": {"type": "human", "ref": LONE}})))
+        act.commit()
+        self._fold(SOLO)
+        [(chain_before,)] = self._q(
+            "SELECT x.seq < o.seq FROM spine.events x, spine.events o "
+            "WHERE x.tenant_id = %s AND x.card_id = %s "
+            "AND x.literal = 'notice.approved' AND o.tenant_id = %s "
+            "AND o.literal = 'appeal.opened' AND o.payload->>'appeal_id' = %s",
+            SOLO, mine["card_id"], SOLO, aid, tenant=SOLO)
+        r = self._answer(LONE, aid)
+        self.assertEqual(r.status_code == 403, chain_before,
+                         "the seat is refused as contested by an act the "
+                         f"chain seals after her contest: {r.text}")
+
+    def test_O1_every_order_of_an_act_and_her_contest_agrees_with_the_record(self):  # noqa: E501
+        self.addCleanup(os.environ.__setitem__, "SPINE_TENANT_ID", T1)
+        self.assertEqual(len(ORDER_CELLS), 40)
+        for cell in ORDER_CELLS:
+            with self.subTest(cell="/".join(map(str, cell))):
+                self._cell(*cell)
+
+
 class Away(_Campus):
     """Acceptance line 9 with #634: the holder's seat has left."""
 
