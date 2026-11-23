@@ -493,6 +493,10 @@ class AlarmWaitingHolds(_Borrowed, unittest.TestCase):
         with self.assertRaises(ActionRefused):
             close()
         outcomes.append(held())
+        # at once, so a lock left held fails here and not later, when
+        # the next door would wait for it without a bound (main's door)
+        self.assertEqual(outcomes[-1], 0, "the act left the web door's "
+                         "lock held after: an alarm waited")
         # refused: busy
         door = self._seat_conn()
         with door.transaction():
@@ -501,6 +505,10 @@ class AlarmWaitingHolds(_Borrowed, unittest.TestCase):
             with self.assertRaises(ActionRefused):
                 close()
         outcomes.append(held())
+        # at once, so a lock left held fails here and not later, when
+        # the next door would wait for it without a bound (main's door)
+        self.assertEqual(outcomes[-1], 0, "the act left the web door's "
+                         "lock held after: the door was busy")
 
         # refused inside the caller's transaction, then rolled back
         class Undo(Exception):
@@ -511,6 +519,10 @@ class AlarmWaitingHolds(_Borrowed, unittest.TestCase):
                     close()
                 raise Undo
         outcomes.append(held())
+        # at once, so a lock left held fails here and not later, when
+        # the next door would wait for it without a bound (main's door)
+        self.assertEqual(outcomes[-1], 0, "the act left the web door's "
+                         "lock held after: the caller rolled back")
         # the read itself refused by the database
         real = apply._ALARM_WAITS_SQL
         with mock.patch.object(apply, "_ALARM_WAITS_SQL",
@@ -519,6 +531,10 @@ class AlarmWaitingHolds(_Borrowed, unittest.TestCase):
             with self.assertRaises(psycopg.errors.DivisionByZero):
                 close()
         outcomes.append(held())
+        # at once, so a lock left held fails here and not later, when
+        # the next door would wait for it without a bound (main's door)
+        self.assertEqual(outcomes[-1], 0, "the act left the web door's "
+                         "lock held after: the read failed")
         self.assertEqual(outcomes, [0, 0, 0, 0],
                          "the act left the web door's lock held")
         filed = self.client.post("/api/reports", json={
