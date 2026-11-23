@@ -196,11 +196,16 @@ class FoldIdentity(unittest.TestCase):
         self._admitted_but_console_read_refused(
             "console reader relation rights drift")
 
-    def test_app_socket_refuses_reader_role_membership(self):
-        """NOT moved by D4, and measured so: a role granted to the reader is
-        a role the APP can reach (SET ROLE reader, then SET ROLE that role),
-        so it is the app's own identity posture, which every socket keeps
-        checking. The reader-only drifts (relations, login) are below."""
+    def test_reader_role_membership_refuses_the_console_read(self):
+        """~~NOT moved by D4~~ MOVED by #482 C1 (2026-11-23). Stage three
+        kept a role granted to the reader inside the app socket's closure
+        (the app can SET ROLE reader, then SET ROLE that role), and the
+        independent check measured what that cost: GRANT pg_monitor TO the
+        reader refused every application socket and every report was lost.
+        The reader's memberships are its own posture, refused where the
+        reader is entered (both console reads) and at 0143's apply; the
+        socket is admitted and a report is taken. The app's OWN memberships
+        still refuse its socket (test_console_reader_drift)."""
         def restore():
             with psycopg.connect(db_util.DSN, autocommit=True) as owner:
                 owner.execute("REVOKE spine_console_owner "
@@ -210,9 +215,8 @@ class FoldIdentity(unittest.TestCase):
         with psycopg.connect(db_util.DSN, autocommit=True) as owner:
             owner.execute("GRANT spine_console_owner TO spine_console_reader "
                           "WITH ADMIN FALSE, INHERIT FALSE, SET TRUE")
-        with self.assertRaisesRegex(AppConnectionRefused,
-                                    "app connection refused"):
-            worker._connect(self.app_dsn, db_util.TENANT)
+        self._admitted_but_console_read_refused(
+            r"console reader role posture drift \(membership\)")
 
     def test_reader_login_posture_refuses_the_console_read(self):
         def restore():

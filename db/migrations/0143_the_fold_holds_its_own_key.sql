@@ -1099,7 +1099,10 @@ ALTER EVENT TRIGGER zz_fold_role_owner_guard ENABLE ALWAYS;
 -- by both console reads before SET LOCAL ROLE) and here, once, at apply: the
 -- reader the app may now assume is posture-clean and reads exactly its three
 -- views. It is not part of any socket's admission, so a later drift refuses
--- the console's reads and never a member's report.
+-- the console's reads and never a member's report. #482 C1 (2026-11-23): the
+-- reader's whole posture, privileged attributes and every membership
+-- included, is refused here and at each console read; the application
+-- socket's own closure no longer follows its SET-only edge to the reader.
 DO $$
 BEGIN
     IF EXISTS (
@@ -1128,6 +1131,8 @@ BEGIN
                               AND (n.nspowner = r.oid
                                    OR pg_catalog.has_schema_privilege(
                                           r.oid, n.oid, 'CREATE')))
+                OR pg_catalog.has_database_privilege(
+                       r.oid, pg_catalog.current_database(), 'CREATE')
                 OR pg_catalog.has_parameter_privilege(
                        r.oid, 'session_replication_role', 'SET')
                 OR pg_catalog.has_parameter_privilege(

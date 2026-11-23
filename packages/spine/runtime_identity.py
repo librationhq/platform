@@ -376,7 +376,30 @@ def attest_narrowed_rights(conn, role: str, refusal: type[RuntimeError]) -> None
                       "delegation differ from the narrowed roles")
 
 
+# The application's OWN reach (#482 C1, 2026-11-23): itself and every role
+# it reaches through a membership edge, EXCEPT its one SET-only edge to the
+# console reader. Stage three's closure followed that edge with
+# `pg_has_role(..., 'MEMBER')`, so a privilege drift of the READER (CREATEDB,
+# BYPASSRLS, membership of pg_monitor, ...) refused every application socket
+# and lost every report. The reader is the console's component: its whole
+# posture is refused where it is entered (`attest_console_reader`, inside
+# both console reads) and at 0143's apply. The edge is excluded only while it
+# is exactly SET-only; an inheriting or administering edge stays in the
+# closure, and the membership column below refuses it anyway.
 _APP_IDENTITY = """
+WITH RECURSIVE app AS (
+    SELECT r.oid FROM pg_catalog.pg_roles r WHERE r.rolname = current_user
+), reach(oid) AS (
+    SELECT oid FROM app
+    UNION
+    SELECT m.roleid FROM pg_catalog.pg_auth_members m
+      JOIN reach ON m.member = reach.oid
+     WHERE NOT (m.member = (SELECT oid FROM app)
+                AND m.roleid = (SELECT oid FROM pg_catalog.pg_roles
+                                 WHERE rolname = 'spine_console_reader')
+                AND NOT m.admin_option AND NOT m.inherit_option
+                AND m.set_option)
+)
 SELECT session_user, current_user,
        """ + SESSION_TENANT_COLUMNS + """,
        r.rolcanlogin, r.rolsuper, r.rolbypassrls, r.rolcreaterole,
@@ -395,22 +418,22 @@ SELECT session_user, current_user,
                WHERE (p.rolsuper OR p.rolbypassrls OR p.rolcreaterole
                       OR p.rolcreatedb OR p.rolreplication
                       OR pg_catalog.left(p.rolname, 3) = 'pg_')
-                 AND pg_catalog.pg_has_role(r.oid, p.oid, 'MEMBER')),
+                 AND p.oid IN (SELECT oid FROM reach)),
        EXISTS (SELECT 1 FROM pg_catalog.pg_class c
                JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
                WHERE n.nspname IN ('spine', 'console', 'graph', 'intake_meta')
-                 AND pg_catalog.pg_has_role(r.oid, c.relowner, 'MEMBER')),
+                 AND c.relowner IN (SELECT oid FROM reach)),
        EXISTS (SELECT 1 FROM pg_catalog.pg_namespace n
                WHERE n.nspname IN ('spine', 'console', 'graph', 'intake_meta',
                                    'spine_guard')
-                 AND pg_catalog.pg_has_role(r.oid, n.nspowner, 'MEMBER')),
+                 AND n.nspowner IN (SELECT oid FROM reach)),
        EXISTS (SELECT 1 FROM pg_catalog.pg_proc p
                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
                WHERE n.nspname IN ('spine', 'spine_guard')
-                 AND pg_catalog.pg_has_role(r.oid, p.proowner, 'MEMBER')),
+                 AND p.proowner IN (SELECT oid FROM reach)),
        EXISTS (SELECT 1 FROM pg_catalog.pg_event_trigger e
-               WHERE pg_catalog.pg_has_role(r.oid, e.evtowner, 'MEMBER')),
-       (SELECT pg_catalog.pg_has_role(r.oid, p.oid, 'MEMBER')
+               WHERE e.evtowner IN (SELECT oid FROM reach)),
+       (SELECT p.oid IN (SELECT oid FROM reach)
           FROM pg_catalog.pg_roles p
          WHERE p.rolname = 'spine_protected_owner'),
        EXISTS (SELECT 1 FROM (VALUES
@@ -460,33 +483,50 @@ def attest_console_reader(conn) -> None:
     grant to the reader refused every new application socket, so a report
     was neither saved nor queued. The reader's catalog is the console's
     concern; the socket keeps identity, campus and the narrowed writes.
+
+    Since #482 C1 (2026-11-23) the reader's privileged POSTURE is checked
+    here too and nowhere at the socket: a reader given CREATEDB, CREATEROLE,
+    BYPASSRLS or membership of any role (pg_read_all_data, pg_monitor, ...)
+    refuses both console reads, 503 with the drifted attributes named, and a
+    member's report is still taken. The socket's closure no longer follows
+    the app's SET-only edge to the reader. The application's own privileged
+    drift (an attribute or membership of spine_app itself) still refuses its
+    socket.
     """
     with conn.cursor() as cur:
+        # The reader's WHOLE posture (#482 C1): every attribute or reach that
+        # would make entering it more than reading three views. Each column is
+        # named, so the refusal names what drifted (no person's data: role
+        # attributes and catalog facts only).
         cur.execute("""
-            SELECT r.rolcanlogin, NOT r.rolinherit,
-                   r.rolsuper, r.rolbypassrls,
-                   r.rolcreatedb, r.rolcreaterole, r.rolreplication,
+            SELECT r.rolcanlogin AS login,
+                   NOT r.rolinherit AS noinherit,
+                   r.rolsuper AS superuser,
+                   r.rolbypassrls AS bypassrls,
+                   r.rolcreatedb AS createdb,
+                   r.rolcreaterole AS createrole,
+                   r.rolreplication AS replication,
                    EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members m
-                            WHERE m.member = r.oid),
+                            WHERE m.member = r.oid) AS membership,
                    EXISTS (
                        SELECT 1 FROM pg_catalog.pg_class c
                        JOIN pg_catalog.pg_namespace n
                          ON n.oid = c.relnamespace
                        WHERE n.nspname = ANY(ARRAY[
                            'spine','console','graph','intake_meta','spine_guard'])
-                         AND c.relowner = r.oid),
+                         AND c.relowner = r.oid) AS owns_relation,
                    EXISTS (
                        SELECT 1 FROM pg_catalog.pg_namespace n
                        WHERE n.nspname = ANY(ARRAY[
                            'spine','console','graph','intake_meta','spine_guard'])
-                         AND n.nspowner = r.oid),
+                         AND n.nspowner = r.oid) AS owns_schema,
                    EXISTS (
                        SELECT 1 FROM pg_catalog.pg_proc p
                        JOIN pg_catalog.pg_namespace n
                          ON n.oid = p.pronamespace
                        WHERE n.nspname = ANY(ARRAY[
                            'spine','console','graph','intake_meta','spine_guard'])
-                         AND p.proowner = r.oid),
+                         AND p.proowner = r.oid) AS owns_function,
                    pg_catalog.has_schema_privilege(r.oid, 'spine', 'CREATE')
                        OR pg_catalog.has_schema_privilege(
                            r.oid, 'console', 'CREATE')
@@ -495,18 +535,28 @@ def attest_console_reader(conn) -> None:
                        OR pg_catalog.has_schema_privilege(
                            r.oid, 'intake_meta', 'CREATE')
                        OR pg_catalog.has_schema_privilege(
-                           r.oid, 'spine_guard', 'CREATE'),
+                           r.oid, 'spine_guard', 'CREATE') AS schema_create,
+                   pg_catalog.has_database_privilege(
+                       r.oid, pg_catalog.current_database(), 'CREATE')
+                       AS database_create,
                    pg_catalog.has_parameter_privilege(
                        r.oid, 'session_replication_role', 'SET')
                        OR pg_catalog.has_parameter_privilege(
-                           r.oid, 'event_triggers', 'SET')
+                           r.oid, 'event_triggers', 'SET') AS parameter_set
               FROM pg_catalog.pg_roles r
              WHERE r.rolname = 'spine_console_reader'
         """)
         posture = cur.fetchone()
-        if posture is None or any(value is not False for value in posture):
+        if posture is None:
             raise ConsoleReaderRefused(
-                "console read refused: console reader role posture drift")
+                "console read refused: console reader role posture drift "
+                "(the role is absent)")
+        drifted = [column.name for column, value
+                   in zip(cur.description, posture) if value is not False]
+        if drifted:
+            raise ConsoleReaderRefused(
+                "console read refused: console reader role posture drift "
+                f"({', '.join(drifted)})")
         cur.execute("""
             SELECT n.nspname || '.' || c.relname,
                    pg_catalog.has_any_column_privilege(

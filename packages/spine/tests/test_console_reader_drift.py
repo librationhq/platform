@@ -120,5 +120,149 @@ class ReaderDriftKeepsIntake(unittest.TestCase):
                 self.assertEqual(self.client.get(path).status_code, 200)
 
 
+
+#: #482 C1 (stage four, 2026-11-23). Privilege drifts of the READER, each
+#: with its undo. Measured by the independent check of stage three (F1):
+#: under each, every application socket was refused, because the socket's
+#: privileged-membership closure followed the app's SET-only edge to the
+#: reader. A web or SMS report then answered 500 and was neither saved nor
+#: queued. The reader's posture is the console's concern: refused where the
+#: reader is entered and at apply, never at a socket.
+PRIVILEGED_READER_DRIFTS = (
+    ("CREATEDB", "ALTER ROLE spine_console_reader CREATEDB",
+     "ALTER ROLE spine_console_reader NOCREATEDB", "createdb"),
+    ("CREATEROLE", "ALTER ROLE spine_console_reader CREATEROLE",
+     "ALTER ROLE spine_console_reader NOCREATEROLE", "createrole"),
+    ("BYPASSRLS", "ALTER ROLE spine_console_reader BYPASSRLS",
+     "ALTER ROLE spine_console_reader NOBYPASSRLS", "bypassrls"),
+    ("member of pg_read_all_data",
+     "GRANT pg_read_all_data TO spine_console_reader",
+     "REVOKE pg_read_all_data FROM spine_console_reader", "membership"),
+    ("member of pg_monitor", "GRANT pg_monitor TO spine_console_reader",
+     "REVOKE pg_monitor FROM spine_console_reader", "membership"),
+)
+
+
+def _apply_time_reader_check():
+    """0143's own apply-time check of the reader, its DO block as written
+    in the migration, so the witness runs the bytes that apply runs."""
+    source = (pathlib.Path(__file__).resolve().parents[3] / "db"
+              / "migrations" / "0143_the_fold_holds_its_own_key.sql"
+              ).read_text()
+    start = source.index("DO $$", source.index("#482 D4: the console reader"))
+    return source[start:source.index("END $$;", start) + len("END $$;")]
+
+
+class PrivilegedReaderDriftKeepsIntake(unittest.TestCase):
+    """C1. The failure modes named before this was written:
+      P1. a privileged reader drift refuses every application socket: her
+          web and SMS reports are lost (the measured behaviour);
+      P2. once the socket stops following the reader edge, a privileged
+          reader is entered anyway: both console reads must refuse, 503,
+          naming the drifted attribute;
+      P3. the apply-time check misses one of these kinds;
+      P4. the APPLICATION'S OWN privileged drift stops being refused once
+          the closure is narrowed: the socket must still refuse it."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.app_dsn = install_app_login(cls)
+        env = mock.patch.dict(os.environ, {
+            "SPINE_DATABASE_URL": cls.app_dsn,
+            "SPINE_TENANT_ID": T,
+            "SPINE_SESSION_SECRET": "test-session-secret"})
+        env.start()
+        cls.addClassCleanup(env.stop)
+        from fastapi.testclient import TestClient
+        from packages.spine.api.app import app
+        cls.client = TestClient(app, raise_server_exceptions=False)
+        cls.addClassCleanup(cls.client.close)
+        cls.owner = psycopg.connect(db_util.DSN, autocommit=True)
+        cls.addClassCleanup(cls.owner.close)
+        cls.owner.execute("SELECT set_config('app.tenant_id', %s, false)",
+                          (T,))
+        cls.card = cls.owner.execute(
+            "INSERT INTO spine.cards (tenant_id) VALUES (%s) "
+            "RETURNING card_id::text", (T,)).fetchone()[0]
+
+    def _stored(self, words):
+        return self.owner.execute(
+            "SELECT (SELECT count(*) FROM spine.reports WHERE tenant_id = %s "
+            "AND content_text = %s) + (SELECT count(*) FROM "
+            "spine.intake_overflow WHERE tenant_id = %s "
+            "AND payload->>'content_text' = %s)", (T, words, T, words)
+        ).fetchone()[0]
+
+    def test_a_privileged_reader_drift_takes_her_reports_and_refuses_the_console(self):  # noqa: E501
+        for n, (label, drift, undo, named) in enumerate(
+                PRIVILEGED_READER_DRIFTS):
+            with self.subTest(drift=label):
+                self.addCleanup(self.owner.execute, undo)
+                self.owner.execute(drift)
+                try:
+                    gas = (f"I smell gas in the fictional Birch Hall "
+                           f"basement, room {n}.")
+                    r = self.client.post("/api/reports", json={
+                        "reporter_ref": "member-ines@example.edu",
+                        "content_text": gas})
+                    self.assertEqual(r.status_code, 200, r.text)
+                    self.assertIs(r.json()["emergency_redirect"], True)
+                    self.assertEqual(self._stored(gas), 1,
+                                     "her report was neither saved nor "
+                                     "queued")
+                    sms = self.client.post("/webhooks/sms/inbound", json={
+                        "from_number": f"+1555010{n}",
+                        "body": f"Gas smell in fictional Birch Hall {n}"})
+                    self.assertEqual(sms.status_code, 200, sms.text)
+                    self.assertIs(sms.json().get("emergency_redirect"), True,
+                                  sms.text)
+                    posture = self.client.get("/api/intake/safety-posture")
+                    self.assertEqual(posture.status_code, 200, posture.text)
+                    for path in ("/api/console/queue",
+                                 f"/api/console/cards/{self.card}/evidence"):
+                        refused = self.client.get(path)
+                        self.assertEqual(refused.status_code, 503,
+                                         refused.text)
+                        detail = refused.json()["detail"]
+                        self.assertEqual(detail["refused"], "console_reader")
+                        self.assertIn("console reader role posture drift",
+                                      detail["cause"])
+                        self.assertIn(named, detail["cause"])
+                    with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                        with self.owner.transaction():
+                            self.owner.execute(_apply_time_reader_check())
+                finally:
+                    self.owner.execute(undo)
+                self.assertEqual(
+                    self.client.get("/api/console/queue").status_code, 200)
+        self.owner.execute(_apply_time_reader_check())   # clean: passes
+
+    def test_the_application_s_OWN_privileged_drift_still_refuses_its_socket(self):  # noqa: E501
+        from packages.spine.runtime_identity import (AppConnectionRefused,
+                                                     open_app_connection)
+        for label, drift, undo in (
+                ("app CREATEDB", "ALTER ROLE spine_app CREATEDB",
+                 "ALTER ROLE spine_app NOCREATEDB"),
+                ("app BYPASSRLS", "ALTER ROLE spine_app BYPASSRLS",
+                 "ALTER ROLE spine_app NOBYPASSRLS"),
+                ("app member of pg_monitor", "GRANT pg_monitor TO spine_app",
+                 "REVOKE pg_monitor FROM spine_app"),
+                ("app member of pg_read_all_data",
+                 "GRANT pg_read_all_data TO spine_app "
+                 "WITH INHERIT FALSE, SET TRUE",
+                 "REVOKE pg_read_all_data FROM spine_app")):
+            with self.subTest(drift=label):
+                self.addCleanup(self.owner.execute, undo)
+                self.owner.execute(drift)
+                try:
+                    with self.assertRaises(AppConnectionRefused):
+                        open_app_connection(self.app_dsn, T).close()
+                finally:
+                    self.owner.execute(undo)
+                open_app_connection(self.app_dsn, T).close()
+
+
 if __name__ == "__main__":
     unittest.main()
