@@ -8,7 +8,7 @@ from uuid import UUID
 from evals.tranche.receipt_capture import ReceiptEvidence, capture_receipt
 from packages.spine.understand.contracts import Abstained, CLAIM_TYPES, U2Classification, U3Resolution
 from packages.spine.understand.pipeline import (
-    STEPS_WITHOUT_AN_INPUT, _gated, _needs_an_operator, _structurally_skipped,
+    NO_INPUT_DETAIL, STEPS_WITHOUT_AN_INPUT, _gated, _needs_an_operator, _structurally_skipped,
 )
 
 Route = Literal["continue", "triage_review"]
@@ -16,7 +16,7 @@ Path = Literal["ordinary", "u1_gated", "budget"]
 _STEPS = frozenset(CLAIM_TYPES)
 _CAUSES = frozenset(get_args(Abstained.model_fields["cause"].annotation))
 _BUDGET_CAUSE = "spend_ceiling"
-_BUDGET_METADATA = {"detail", "failure_kind"}
+_ABSTENTION_METADATA = {"detail", "failure_kind"}
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -93,15 +93,18 @@ def _interpret(receipts, run_steps, degraded, causes, route):
                     and claim.failure_kind is None and claim.detail is None
                     for claim in claims.values())
         )
-        metadata_missing = any(_BUDGET_METADATA - evidence.observed_fields
+        metadata_missing = any(_ABSTENTION_METADATA - evidence.observed_fields
                                for evidence in receipts.values())
         return "budget", "triage_review", compatible, metadata_missing
 
+    not_dispatched = {step: claim for step, claim in claims.items()
+                      if isinstance(claim, Abstained) and claim.cause == "not_dispatched"}
     unknown_skips = {
-        step for step in STEPS_WITHOUT_AN_INPUT
-        if isinstance(claims.get(step), Abstained) and claims[step].cause == "not_dispatched"
-        and "failure_kind" not in receipts[step].observed_fields
+        step for step in STEPS_WITHOUT_AN_INPUT.intersection(not_dispatched)
+        if "failure_kind" not in receipts[step].observed_fields
     }
+    metadata_missing = any(_ABSTENTION_METADATA - receipts[step].observed_fields
+                           for step in not_dispatched)
     classified = {step: claim for step, claim in claims.items() if step not in unknown_skips}
     outages = {step: claim.cause for step, claim in classified.items()
                if isinstance(claim, Abstained) and not _structurally_skipped(claim)}
@@ -141,10 +144,15 @@ def _interpret(receipts, run_steps, degraded, causes, route):
         (not gated or can_gate)
         and all(_structurally_skipped(claim) == (step in STEPS_WITHOUT_AN_INPUT)
                 for step, claim in classified.items())
+        # Neither local outcome can carry provider metadata.
+        and all((step in STEPS_WITHOUT_AN_INPUT or claim.failure_kind is None)
+                and ("detail" not in receipts[step].observed_fields
+                     or claim.detail == (NO_INPUT_DETAIL if step in STEPS_WITHOUT_AN_INPUT else None))
+                for step, claim in not_dispatched.items())
         and _compatible_outages(claims, outages, degraded, causes, eligible)
     )
     required_route = "triage_review" if needs_triage else None
-    return path, required_route, compatible, bool(unknown_skips) or u3_fields_missing
+    return path, required_route, compatible, metadata_missing or u3_fields_missing
 
 
 def reconcile_observation(record: Mapping) -> ReconciledObservation:
