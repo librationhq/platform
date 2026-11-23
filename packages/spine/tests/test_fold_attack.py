@@ -30,6 +30,17 @@ FINDINGS, each its own test:
      worker as a "refused login" instead of riding it out as weather: under a
      flood of reports the heartbeat (seal, page, dispatch) stops.
 
+ROUND TWO, on the cure e4cb0fb8 (A1, A2 and A3 above are cured):
+
+  B1 (OPEN, no owning issue yet). The campus id in another lawful spelling,
+     now admitted on both sockets, is sealed as typed into every event's
+     canonical bytes, and her card's export fails the verifier at
+     `canonical`. A fault of main's fold, reachable again since G3.
+
+  B2 (OPEN, #817). Under the console reader's CREATEROLE, a drift the change
+     keeps, the application's login grants a role it created to spine_fold,
+     and the standing worker ends at its next open: nothing is sealed.
+
 Fictional campus and identities only (`example.edu`, 555-01xx).
 """
 
@@ -55,6 +66,7 @@ from packages.spine.tests.app_role_fixture import (  # noqa: E402
 T = db_util.TENANT
 #: A fictional campus whose id carries hex letters, so its case can differ.
 LETTERED = "abcdef01-0000-4000-8000-0000000000ab"
+SECOND_LETTERED = "abcdef02-0000-4000-8000-0000000000ac"
 
 #: What the application plants: the exact-type overload of a built-in the
 #: protected keepers call unqualified. Run by anyone else it only returns the
@@ -305,6 +317,178 @@ class ARoleConnectionLimitReachedByLoadIsWeather(unittest.TestCase):
         self.assertEqual(out, {}, "no beat ran")
         self.assertEqual(slept, [worker.BACKOFF_SECONDS],
                          "the load on the role was not retried")
+
+
+# ── Round two (the cure at e4cb0fb8) ─────────────────────────────────────
+
+
+class EverySpellingOfTheCampusSealsWhatTheVerifierReads(unittest.TestCase):
+    """B1 (round two). #482 G3 admits the same campus written in any lawful
+    spelling (upper case, braces, no hyphens) on both sockets, as main's
+    doors do. The failure modes named before this was written:
+      V1. the standing worker hands the configured spelling to the fold,
+          which seals it, as typed, into every event's canonical bytes
+          (`store/fold.py`'s envelope: `str(tenant_id)`);
+      V2. the export renders the column (`spine.events.tenant_id`, a uuid,
+          lower case) and the verifier rebuilds the bytes from the columns,
+          so her card's proof fails at `canonical` though nothing was
+          altered;
+      V3. those bytes are sealed: no later beat, person or clock can make
+          them verify."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.app_dsn = install_app_login(cls)
+        cls.fold_dsn = install_fold_login(cls)
+        cls.owner = psycopg.connect(db_util.DSN, autocommit=True)
+        cls.addClassCleanup(cls.owner.close)
+        # one fictional campus per spelling: an export carries its whole
+        # campus's chain, so the two cases must not share one
+        for campus, slug in ((LETTERED, "lettered-college"),
+                             (SECOND_LETTERED, "second-lettered-college")):
+            cls.owner.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+                "synthetic) VALUES (%s, %s, 'Lettered College (fictional)', "
+                "true)", (campus, slug))
+        from fastapi.testclient import TestClient
+        from packages.spine.api.app import app
+        cls.client = TestClient(app, raise_server_exceptions=False)
+        cls.addClassCleanup(cls.client.close)
+
+    def _her_proof(self, spelling, words):
+        """Her report through the door, one beat of the standing worker, her
+        card anchored by the fold under a local test authority, her card's
+        export written and read back, and the verifier's verdict on it, all
+        with SPINE_TENANT_ID written as `spelling`."""
+        import tempfile
+        from packages.spine.proof.export import (export_card, read_export,
+                                                 write_export)
+        from packages.spine.proof.verify import verify_export
+        from packages.spine.store.anchor import (checkpoint_card,
+                                                 local_tsa_signer)
+        from packages.spine.tests.local_tsa import _generate_local_tsa
+        with mock.patch.dict(os.environ, {
+                "SPINE_DATABASE_URL": self.app_dsn,
+                "SPINE_TENANT_ID": spelling,
+                "SPINE_SESSION_SECRET": "test-session-secret"}):
+            r = self.client.post("/api/reports", json={
+                "reporter_ref": "member-ines@example.edu",
+                "content_text": words})
+        self.assertEqual(r.status_code, 200, r.text)
+        card_id = r.json()["card_id"]
+        self.assertTrue(card_id, r.text)
+        out = worker.run_forever(self.app_dsn, fold_dsn=self.fold_dsn,
+                                 tenant_id=spelling, once=True)
+        self.assertGreaterEqual(out["chain"]["sealed"], 1, out)
+        with tempfile.TemporaryDirectory(prefix="fold-attack-tsa-") as tsa:
+            _generate_local_tsa(tsa)
+            fold = worker._connect_fold(self.fold_dsn, spelling)
+            try:
+                checkpoint_card(fold, tenant_id=spelling, card_id=card_id,
+                                sign=local_tsa_signer(tsa))
+            finally:
+                fold.close()
+            app = open_app_connection(self.app_dsn, spelling)
+            try:
+                exported = export_card(app, tenant_id=spelling,
+                                       card_id=card_id)
+            finally:
+                app.close()
+            path = os.path.join(tsa, "her-proof.json")
+            write_export(path, exported)
+            with open(os.path.join(tsa, "ca.crt"), "rb") as ca:
+                return verify_export(read_export(path),
+                                     trusted_ca_pem=ca.read())
+
+    def test_the_campus_as_written_in_lower_case_seals_a_proof_that_verifies(self):  # noqa: E501
+        verdict = self._her_proof(
+            SECOND_LETTERED, "The fictional Lettered Hall east door sticks.")
+        self.assertTrue(verdict.ok, (verdict.failed_layer, verdict.detail))
+
+    @unittest.expectedFailure
+    def test_OPEN_the_same_campus_in_upper_case_seals_a_proof_that_verifies(self):  # noqa: E501
+        """OPEN (no owning issue yet): a fault on main that this change does
+        not touch. Main's worker sealed the configured spelling too; the
+        change at bb1755a0 refused that spelling at every socket, and #482
+        G3 (the cure of round one's A2) admits it again.
+        EXPECTED_FAILURE: no owning issue yet, the fold seals the campus id in its canonical form whatever spelling the worker was configured with, so her card's export verifies
+        EXPECTED_FAILURE_PATH: packages/spine/store/fold.py
+        EXPECTED_FAILURE_PATH: packages/spine/worker.py
+        """
+        verdict = self._her_proof(
+            LETTERED.upper(), "The fictional Lettered Hall west door sticks.")
+        self.assertTrue(verdict.ok, (verdict.failed_layer, verdict.detail))
+
+
+class TheReadersCreateroleCannotStopTheSealer(unittest.TestCase):
+    """B2 (round two). The change keeps the console reader's CREATEROLE as a
+    drift that "only widens what the reader reads": the application's socket
+    is admitted and every report is taken. The failure modes named before
+    this was written:
+      R1. through its SET-only edge the application's login becomes the
+          reader and creates a role, which it administers;
+      R2. it grants that role to spine_fold; the fold's socket refuses any
+          membership, so the standing worker ends at its next open and at
+          every restart: nothing is sealed, paged or dispatched;
+      R3. the stop outlives the application's session: only an
+          administrator's act undoes it."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.app_dsn = install_app_login(cls)
+        cls.fold_dsn = install_fold_login(cls)
+
+    def _owner(self, statement):
+        with psycopg.connect(db_util.DSN, autocommit=True) as owner:
+            owner.execute(statement)
+
+    @unittest.expectedFailure
+    def test_OPEN_the_application_s_login_cannot_stop_the_sealer_under_a_kept_reader_drift(self):  # noqa: E501
+        """OPEN (#817): under a condition nobody has said we support, the
+        console reader given CREATEROLE, which the change classes as read
+        widening and admits. #817 owns what a later role change gives the
+        reader through the application's edge, and already names a reader
+        drift that ends other sessions (pg_signal_backend).
+        EXPECTED_FAILURE: #817, no change to the console reader gives the application's login a way to change another role's memberships (the edge removed, or the reader's CREATEROLE refused), so the sealer keeps sealing
+        EXPECTED_FAILURE_PATH: packages/spine/runtime_identity.py
+        EXPECTED_FAILURE_PATH: packages/spine/console/queue.py
+        """
+        self.addCleanup(self._owner,
+                        "ALTER ROLE spine_console_reader NOCREATEROLE")
+        self.addCleanup(self._owner, "DROP ROLE IF EXISTS fold_attack_r2")
+        self.addCleanup(self._owner,
+                        "DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles "
+                        "WHERE rolname = 'fold_attack_r2') THEN "
+                        "REVOKE fold_attack_r2 FROM spine_fold; END IF; "
+                        "END $$")
+        self._owner("ALTER ROLE spine_console_reader CREATEROLE")
+        # the drift is one the change keeps: the product's socket is admitted
+        open_app_connection(self.app_dsn, T).close()
+        # the application's credential, as anyone holding it connects
+        with psycopg.connect(self.app_dsn, autocommit=True) as app:
+            try:
+                app.execute("SET ROLE spine_console_reader")
+                app.execute("CREATE ROLE fold_attack_r2")
+                app.execute("GRANT fold_attack_r2 TO spine_fold")
+            except psycopg.Error:
+                pass   # the road is closed
+        with psycopg.connect(self.app_dsn, autocommit=True) as app:
+            app.execute("SELECT set_config('app.tenant_id', %s, false)", (T,))
+            app.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s, NULL, 'degrade.entered', %s)",
+                (T, json.dumps({"scope": "tenant", "_actor": {
+                    "type": "system_job", "ref": "fold-attack-b2"}})))
+        try:
+            out = worker.run_forever(self.app_dsn, fold_dsn=self.fold_dsn,
+                                     tenant_id=T, once=True)
+        except worker.FoldConnectionRefused as exc:
+            self.fail(f"the sealer stopped: {exc}")
+        self.assertGreaterEqual(out["chain"]["sealed"], 1, out)
 
 
 if __name__ == "__main__":
