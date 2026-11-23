@@ -1502,7 +1502,7 @@ class Races(_Campus):
         and its answer after it. The window: the act's transaction begins
         during her contest's own transaction and stages before her
         contest's row, and is still open when the holder answers.
-        EXPECTED_FAILURE: no owning issue yet; an act staged during her contest's own transaction, before her contest's own row, by a writer that does not hold her card's row lock, is ordered before its seat's answer to her contest
+        EXPECTED_FAILURE: #813, an act staged during her contest's own transaction, before her contest's own row, by a writer that does not hold her card's row lock, is ordered before its seat's answer to her contest
         EXPECTED_FAILURE_PATH: packages/spine/appeal.py
         """
         self._on_call(OPS)
@@ -1551,7 +1551,7 @@ class Races(_Campus):
         her contest). Neither its moment nor anything else in the record
         says it came first, so ops-lead is not read as contested and takes
         her contest over.
-        EXPECTED_FAILURE: no owning issue yet; a seat's act recorded on a row alone (the clock answered on her card) is read as before her contest when it was, whatever moment a clock that ran ahead gave it
+        EXPECTED_FAILURE: #813, a seat's act recorded on a row alone (the clock answered on her card) is read as before her contest when it was, whatever moment a clock that ran ahead gave it
         EXPECTED_FAILURE_PATH: packages/spine/appeal.py
         """
         from packages.spine import escalation
