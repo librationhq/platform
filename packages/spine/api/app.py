@@ -714,6 +714,16 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
                         provenance=_server_provenance(), receipt=receipt)
                 except appeal.NotYours:
                     return refused
+                except appeal.NotSaved:
+                    # #690 round four, D3: nothing written within the
+                    # bound; the page's own answer for a contest it could
+                    # not save (its outage page, the 911 line first)
+                    logging.getLogger(__name__).warning(
+                        "receipt door: a contest was neither opened nor "
+                        "queued within the bound (NotSaved)")
+                    return HTMLResponse(receipt_door.unavailable_page(),
+                                        status_code=503,
+                                        headers=dict(_PAGE_HEADERS))
                 except ValueError:   # the damper's `_validate`
                     body = None
             st = receipt_door.status(conn, tenant_id, report_id)
@@ -894,6 +904,18 @@ def _appeal(body: ReportIn) -> ReportOut:
         except appeal.NotYours:
             return HTMLResponse(receipt_door.refused_page(), status_code=404,
                                 headers=dict(_PAGE_HEADERS))
+        except appeal.NotSaved:
+            # #690 round four, D3: neither opened nor queued within
+            # `appeal.SAVE_WITHIN_MS`, nothing written. The door's own
+            # answer for a contest it could not save, at once: a failure
+            # status, which the member page reads as "not received", with
+            # the 911 flag her words carry. No sentence of its own.
+            logging.getLogger(__name__).warning(
+                "appeal door: a contest was neither opened nor queued "
+                "within the bound (NotSaved)")
+            return JSONResponse(status_code=503, content={
+                "emergency_redirect": tripwire_hit(body.content_text),
+                "safety_line_elevated": _safety_line_elevated()})
         except ValueError:
             # the damper's `_validate` (door 5050's B1): the route's one
             # fixed refusal, nothing written and nothing echoed. (The REPORT

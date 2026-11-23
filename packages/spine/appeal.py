@@ -238,6 +238,7 @@ from __future__ import annotations
 
 import functools
 import json
+import time
 from datetime import datetime
 
 import psycopg
@@ -314,6 +315,22 @@ def _proved(cur, tenant_id, report_id) -> tuple:
     if row is None:
         raise NotYours("no report of a fictional campus is that receipt's")
     return row
+
+
+class NotSaved(Exception):
+    """(2026-11-23, #690 round four, D3.) Her contest could be neither
+    opened nor queued within `SAVE_WITHIN_MS`: a row its writes must lock
+    (her campus's own row, which every insert's foreign key shares, or the
+    queue's table) was held all that while. Nothing of it was written. The
+    door answers at once, as it answers any contest it could not save: the
+    report door's failure status, her page's outage page with its standing
+    911 line. Never a `ValueError` (the doors' refusal of her words)."""
+
+
+class QueueHeld(Exception):
+    """The queue's own write met a lock held past `ROW_WAIT_MS` (#690 round
+    four, D3): its savepoint rolled back, nothing written; the caller tries
+    again inside `SAVE_WITHIN_MS`, or answers `NotSaved`."""
 
 
 class NotYours(LookupError):
@@ -465,6 +482,20 @@ _CAN_ENGAGE = ("overlay = 'none' AND base NOT IN ('resolved', "
 #: waits more than `QUEUED_ROW_WAIT_MS`.) This bound is her own first
 #: attempt's, at the door, and only that.
 ROW_WAIT_MS = 250
+
+#: HOW LONG HER CONTEST MAY TAKE TO BE SAVED AT ALL (2026-11-23, #690 round
+#: four, D3; the attack on #808's OPEN finding). Past `ROW_WAIT_MS` her
+#: appeal is queued; the queue's write is bounded by the same bound
+#: (`_queue`), and when it too is turned back (the lock is on her campus's
+#: own row, which both writes' foreign keys share, or on the queue's table)
+#: the door tries again, opening first, until this total has passed, then
+#: tells her it was not saved (`NotSaved`), with the 911 line, never later.
+#: 2.5 s: the supported holder of her campus's row is the governed
+#: handoff's ratify and revoke (`triage/handoff.py`, `_start`: 250 ms lock
+#: timeout, 2 s statement timeout), which hold it for one short
+#: transaction (measured in #690 round four's pull request); this outlasts
+#: one such statement and the two bounds of a try.
+SAVE_WITHIN_MS = 2500
 
 #: THE DRAIN'S BOUND (2026-11-22, #690 round two; the independent check's
 #: finding 1): the longest the drain waits on any row lock when it opens a
@@ -845,64 +876,98 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         if report_id is None:
             raise NotYours("no receipt this campus's key signed")
         if not tripwire_hit(words):
-            try:
-                return {"disposition": "appealed", **open_appeal(
-                    conn, tenant_id=tenant_id, by=by, words=words,
-                    report_id=report_id, provenance=provenance)}
-            except damper.RowHeld:
-                # 2026-11-22, issue #690: her card's row held past the
-                # bound; her contest is queued as below, under the same lock
-                with conn.transaction():
-                    with conn.cursor() as cur:
-                        cur.execute(
-                            "SELECT pg_advisory_xact_lock(hashtext(%s))",
-                            (f"{tenant_id}:{channel}",))
-                    return _queue(conn, tenant_id, channel, by, words,
-                                  provenance, where, when, report_id)
+            def calm():
+                try:
+                    return {"disposition": "appealed", **open_appeal(
+                        conn, tenant_id=tenant_id, by=by, words=words,
+                        report_id=report_id, provenance=provenance)}
+                except damper.RowHeld:
+                    # 2026-11-22, issue #690: her card's row held past the
+                    # bound; her contest is queued as below, under the same
+                    # lock
+                    with conn.transaction():
+                        with conn.cursor() as cur:
+                            cur.execute(
+                                "SELECT pg_advisory_xact_lock(hashtext(%s))",
+                                (f"{tenant_id}:{channel}",))
+                        return _queue(conn, tenant_id, channel, by, words,
+                                      provenance, where, when, report_id)
+            return _saved_within(calm)
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             _proved(cur, tenant_id, report_id)
-    with conn.transaction():
-        with conn.cursor() as cur:
-            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
-                        (f"{tenant_id}:{channel}",))
-        landed, queued = damper.window_counts(conn, tenant_id=tenant_id,
-                                              source_channel=channel)
-        if landed + queued >= damper.ADMISSION["unverified_per_window"]:
-            return _queue(conn, tenant_id, channel, by, words, provenance,
-                          where, when, report_id)
+
+    def gated():
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
+                            (f"{tenant_id}:{channel}",))
+            landed, queued = damper.window_counts(
+                conn, tenant_id=tenant_id, source_channel=channel)
+            if landed + queued >= damper.ADMISSION["unverified_per_window"]:
+                return _queue(conn, tenant_id, channel, by, words,
+                              provenance, where, when, report_id)
+            try:
+                return {"disposition": "appealed", **open_appeal(
+                    conn, tenant_id=tenant_id, by=by, words=words,
+                    where=where, when=when, report_id=report_id,
+                    provenance=provenance)}
+            except damper.RowHeld:
+                # 2026-11-22, issue #690: a row her appeal must lock (her
+                # card's, or one of her open appeals') is held past THE
+                # BOUND. She is answered now, with the 911 line an alarm's
+                # reply carries, and her appeal takes the road an appeal
+                # past the cap takes: queued, never dropped, opened by the
+                # drain under the same rule once the holder lets go
+                # (`damper.RowHeld`). Her savepoint rolled back, so nothing
+                # of it was written before this row.
+                return _queue(conn, tenant_id, channel, by, words,
+                              provenance, where, when, report_id)
+    return _saved_within(gated)
+
+
+def _saved_within(attempt):
+    """#690 round four, D3: `attempt` (open, or else queue) until one is
+    written, for at most `SAVE_WITHIN_MS`; each try's waits are bounded
+    (`ROW_WAIT_MS`), and a try the queue's write turned back (`QueueHeld`)
+    rolled back whole, its locks released, before the next. Past the total,
+    `NotSaved`: nothing was written, and the door says so at once."""
+    deadline = time.monotonic() + SAVE_WITHIN_MS / 1000
+    while True:
         try:
-            return {"disposition": "appealed", **open_appeal(
-                conn, tenant_id=tenant_id, by=by, words=words, where=where,
-                when=when, report_id=report_id, provenance=provenance)}
-        except damper.RowHeld:
-            # 2026-11-22, issue #690: a row her appeal must lock (her card's,
-            # or one of her open appeals') is held past THE BOUND. She is
-            # answered now, with the 911 line an alarm's reply carries, and
-            # her appeal takes the road an appeal past the cap takes: queued,
-            # never dropped, opened by the drain under the same rule once
-            # the holder lets go (`damper.RowHeld`). Her savepoint rolled
-            # back, so nothing of it was written before this row.
-            return _queue(conn, tenant_id, channel, by, words, provenance,
-                          where, when, report_id)
+            return attempt()
+        except QueueHeld as exc:
+            if time.monotonic() >= deadline:
+                raise NotSaved("neither opened nor queued within "
+                               f"{SAVE_WITHIN_MS} ms") from exc
 
 
 def _queue(conn, tenant_id, channel, by, words, provenance, where, when,
            report_id) -> dict:
     """An appeal into `spine.intake_overflow`, as a report past the cap is.
-    The caller holds the channel's lock (the cap's own decision lock)."""
-    with conn.cursor() as cur:
-        cur.execute(
-            "INSERT INTO spine.intake_overflow (tenant_id, payload, "
-            "priority) VALUES (%s, %s, %s)",
-            (tenant_id, json.dumps({
-                "source_channel": channel, "reporter_ref": by,
-                "verification_tier": "unverified",
-                "content_text": words, "provenance": provenance,
-                "occurred_at": None,
-                "appeal": {"where": where, "when": when,
-                           "report_id": report_id}}),
-             damper.priority_of(words)))
+    The caller holds the channel's lock (the cap's own decision lock).
+    (2026-11-23, #690 round four, D3: the write is bounded by `ROW_WAIT_MS`
+    as the open it falls back from is: its foreign key shares her campus's
+    own row, which a holder may keep. Past the bound, `QueueHeld`, nothing
+    written, the caller's timeout put back.)"""
+    with conn.transaction(), conn.cursor() as cur:
+        before = _bound(cur, ROW_WAIT_MS)
+        try:
+            cur.execute(
+                "INSERT INTO spine.intake_overflow (tenant_id, payload, "
+                "priority) VALUES (%s, %s, %s)",
+                (tenant_id, json.dumps({
+                    "source_channel": channel, "reporter_ref": by,
+                    "verification_tier": "unverified",
+                    "content_text": words, "provenance": provenance,
+                    "occurred_at": None,
+                    "appeal": {"where": where, "when": when,
+                               "report_id": report_id}}),
+                 damper.priority_of(words)))
+        except psycopg.errors.LockNotAvailable as exc:
+            raise QueueHeld("the queue's write is held past the bound") \
+                from exc
+        _unbound(cur, before)
     # ponytail: the overflow row is NOT a receipt — a queued appeal
     # gets no appeal id, as a queued report gets no report id
     # (door 5063's A4): once drained, an un-anchored one's author

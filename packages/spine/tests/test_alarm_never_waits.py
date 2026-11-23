@@ -963,6 +963,134 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
         self.assertEqual(intake_worker.drain_tick(
             app, tenant_id=db_util.TENANT)["drained"], 0)
 
+    # ── S: her campus's own row held (round four, D3) ────────────────────
+    def _campus_held_until(self, release_on_wait=False):
+        """A second session holds her campus's own row FOR UPDATE (the lock
+        the governed handoff's ratify and revoke take). Returns the holder's
+        connection, already inside its transaction; with `release_on_wait`,
+        a thread that ends that transaction the moment another session is
+        seen waiting on it (`pg_blocking_pids`), never by a clock."""
+        holder = psycopg.connect(db_util.DSN)
+        self.addCleanup(holder.close)
+        holder.execute("SELECT set_config('app.tenant_id', %s, false)",
+                       (db_util.TENANT,))
+        holder.execute("SELECT 1 FROM spine.tenants WHERE tenant_id = %s "
+                       "FOR UPDATE", (db_util.TENANT,))
+        if not release_on_wait:
+            return holder, None
+        pid = holder.info.backend_pid
+        seen = threading.Event()
+
+        def watch():
+            deadline = time.monotonic() + BOUND
+            while time.monotonic() < deadline:
+                if self._rows("SELECT count(*) FROM pg_stat_activity WHERE "
+                              "%s = ANY (pg_blocking_pids(pid))", pid)[0][0]:
+                    seen.set()
+                    holder.commit()
+                    return
+                time.sleep(0.01)
+        watcher = threading.Thread(target=watch, daemon=True)
+        watcher.start()
+        return holder, (watcher, seen)
+
+    def _her_new_alarm_written(self, report, words):
+        return self._rows(
+            "SELECT (SELECT count(*) FROM spine.appeals WHERE tenant_id = %s "
+            "AND concerns->>'report_id' = %s AND concerns->>'description' = "
+            "%s), (SELECT count(*) FROM spine.intake_overflow WHERE "
+            "tenant_id = %s AND payload->>'content_text' = %s)",
+            db_util.TENANT, report["report_id"], words, db_util.TENANT,
+            words)[0]
+
+    def test_S1_her_alarm_is_answered_within_the_total_while_her_campus_row_is_held(self):
+        """S-1 (the attack on #808's OPEN finding; #690 round four, D3). Her
+        card is held by her first alarm. A second session holds her
+        campus's own row FOR UPDATE until both her replies below have come:
+        every write of her new alarm (her appeal, or her queue row) shares
+        that row through its foreign key, so neither can be written. As the
+        application's login, at the report door and from her receipt page,
+        she is answered while the holder still holds, each within the door's
+        total (`appeal.SAVE_WITHIN_MS`), with the door's own answer for a
+        contest it could not save: the report door's failure status with
+        the 911 flag; her page's outage page, its standing 911 line first.
+        Nothing of either was written.
+
+        Red without the queue write's bound: her reply waits for the holder
+        (inside the campus's web-door lock), and the holder never lets go
+        before the deadline."""
+        from packages.spine.api import app as app_module
+        from packages.spine.api import receipt_door
+        from packages.spine import ride_back
+        report, alarm, first = self._held()
+        words = "There is a fire in the fictional campus hall."
+        her, page = made._client(), made._client()
+        self.addCleanup(her.close)
+        self.addCleanup(page.close)
+        holder, _ = self._campus_held_until()
+        with mock.patch.object(app_module, "_conn", _app_conn(self.app_dsn)):
+            runs = []
+            answered = []
+            for act in (
+                    lambda: her.post("/api/reports", json={
+                        "content_text": words,
+                        "appeal": {"receipt": report["receipt"]}}),
+                    lambda: page.post(
+                        f"/r/{report['receipt']}",
+                        content=urlencode({"why": words}),
+                        headers={"content-type":
+                                 "application/x-www-form-urlencoded"})):
+                runs.append(made._run(act))
+                answered += _answered(runs[-1:])
+                if not answered[-1]:
+                    break
+            still = not holder.closed and self._rows(
+                "SELECT count(*) FROM pg_stat_activity WHERE pid = %s AND "
+                "state = 'idle in transaction'", holder.info.backend_pid
+            )[0][0] == 1
+            holder.rollback()
+        self.assertEqual((answered, still), ([True, True], True),
+                         "her alarm waited for the holder of her campus's "
+                         "row past the door's total")
+        reply, shown = [made._result(self, t, b) for t, b in runs]
+        self.assertEqual((reply.status_code,
+                          reply.json()["emergency_redirect"]), (503, True),
+                         reply.text)
+        self.assertEqual(shown.status_code, 503, shown.text)
+        self.assertIn(html.escape(ride_back.SAFETY), shown.text)
+        self.assertIn(html.escape(receipt_door.UNAVAILABLE), shown.text)
+        self.assertEqual(self._her_new_alarm_written(report, words), (0, 0),
+                         "a contest she was told was not saved was written")
+        self.assertEqual(self._appeals(report["report_id"]), [first])
+
+    def test_S2_a_holder_of_her_campus_row_that_lets_go_inside_the_total(self):
+        """S-2 (#690 round four, D3). The same holder, which ends its
+        transaction the moment it sees another session waiting on it (read
+        from `pg_blocking_pids`, never a clock). Her new alarm, at the
+        report door as the application's login, waits for it at most one
+        bound, and is then saved once: opened, or queued; never both,
+        never neither."""
+        from packages.spine.api import app as app_module
+        report, alarm, first = self._held()
+        words = "There is a fire in the fictional campus annex."
+        her = made._client()
+        self.addCleanup(her.close)
+        holder, (watcher, seen) = self._campus_held_until(release_on_wait=True)
+        with mock.patch.object(app_module, "_conn", _app_conn(self.app_dsn)):
+            run = made._run(lambda: her.post("/api/reports", json={
+                "content_text": words,
+                "appeal": {"receipt": report["receipt"]}}))
+            [answered] = _answered([run])
+        watcher.join(BOUND)
+        self.assertTrue(seen.is_set(), "fixture: she never waited on the "
+                        "holder")
+        self.assertTrue(answered)
+        reply = made._result(self, *run)
+        self.assertEqual(reply.status_code, 200, reply.text)
+        self.assertIn(reply.json()["disposition"], ("appealed", "queued"))
+        self.assertEqual(sorted(self._her_new_alarm_written(report, words)),
+                         [0, 1], "her alarm was saved other than once")
+
     # ── C: her calm contest past the bound ───────────────────────────────
     def test_C1_her_calm_contest_past_the_bound_is_kept_and_her_page_says_so(self):
         """C-1 (the independent check's finding 2; #690 round two, D3). Her
