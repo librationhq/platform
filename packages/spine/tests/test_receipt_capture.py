@@ -99,6 +99,16 @@ class ReceiptCaptureTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             ReceiptEvidence(native)
 
+    def test_hashable_evidence_distinguishes_absent_provider_field_from_null(self):
+        record = {"cause": "spend_ceiling", "detail": None}
+        missing = capture_receipt("u7", record)
+        explicit_null = capture_receipt("u7", {**record, "failure_kind": None})
+        self.assertEqual(len({missing, explicit_null}), 2)
+        for receipt in (missing, explicit_null):
+            replay = capture_receipt("u7", receipt.as_record())
+            self.assertEqual(replay, receipt)
+            self.assertEqual(hash(replay), hash(receipt))
+
     def test_strict_capture_rejects_invalid_receipts_without_coercing_them(self):
         bad = (
             ("unknown", {"cause": "refusal"}),

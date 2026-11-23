@@ -1,6 +1,6 @@
 """Capture one step's recorded evidence for later offline evaluation."""
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from pydantic import BaseModel
 
@@ -15,6 +15,7 @@ class ReceiptEvidence:
     """A validated snapshot whose exported fields retain their observed presence."""
 
     _claim: BaseModel
+    observed_fields: frozenset[str] = field(init=False)
 
     def __post_init__(self) -> None:
         claim = self._claim
@@ -24,24 +25,25 @@ class ReceiptEvidence:
         try:
             if isinstance(claim, Abstained) and claim.abstained is not True:
                 raise ValueError()
-            fields = claim.model_dump(
-                mode="python", include=model.model_fields.keys(), exclude_unset=True, warnings=False,
-            )
+            values = claim.model_dump(mode="python", include=model.model_fields.keys(), warnings=False)
+            # In-place edits to a default list do not update model_fields_set.
+            fields = {
+                name: value for name, value in values.items()
+                if name in claim.model_fields_set
+                or value != model.model_fields[name].get_default(call_default_factory=True)
+            }
             # Validate detached values even when Pydantic previously accepted
             # an existing nested model without validating its fields again.
             detached = model.model_validate(fields, strict=True)
         except (TypeError, ValueError):
             raise ValueError(_INVALID_RECEIPT) from None
         object.__setattr__(self, "_claim", detached)
+        object.__setattr__(self, "observed_fields", frozenset(detached.model_fields_set))
 
     @property
     def claim(self) -> BaseModel:
         """Give the evaluation its own typed view of the retained claim."""
         return self._claim.model_copy(deep=True)
-
-    @property
-    def observed_fields(self) -> frozenset[str]:
-        return frozenset(self._claim.model_fields_set)
 
     def as_record(self) -> dict:
         """Return fresh serialized evidence with any observed nulls."""
