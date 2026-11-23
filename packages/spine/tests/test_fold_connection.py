@@ -205,15 +205,21 @@ class FoldIdentity(unittest.TestCase):
         The reader's memberships are its own posture, refused where the
         reader is entered (both console reads) and at 0143's apply; the
         socket is admitted and a report is taken. The app's OWN memberships
-        still refuse its socket (test_console_reader_drift)."""
+        still refuse its socket (test_console_reader_drift).
+
+        #482 E1 (2026-11-24): this case was ~~`spine_console_owner`~~, which
+        owns console.queue: a write the login reaches by SET ROLE through
+        the reader, so since E1 it refuses the SOCKET
+        (test_console_reader_drift.WRITE_REACH_DRIFTS holds it). A
+        membership that only widens what the reader reads stays here."""
         def restore():
             with psycopg.connect(db_util.DSN, autocommit=True) as owner:
-                owner.execute("REVOKE spine_console_owner "
+                owner.execute("REVOKE pg_read_all_settings "
                               "FROM spine_console_reader")
 
         self.addCleanup(restore)
         with psycopg.connect(db_util.DSN, autocommit=True) as owner:
-            owner.execute("GRANT spine_console_owner TO spine_console_reader "
+            owner.execute("GRANT pg_read_all_settings TO spine_console_reader "
                           "WITH ADMIN FALSE, INHERIT FALSE, SET TRUE")
         self._admitted_but_console_read_refused(
             r"console reader role posture drift \(membership\)")

@@ -33,6 +33,7 @@ from unittest import mock
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
+import psycopg.sql  # noqa: E402
 
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.app_role_fixture import install_app_login  # noqa: E402
@@ -265,6 +266,145 @@ class PrivilegedReaderDriftKeepsIntake(unittest.TestCase):
                     self.assertEqual(posture.status_code, 200, posture.text)
                     self.assertEqual(posture.json(),
                                      {"elevate_safety_line": True})
+                finally:
+                    self.owner.execute(undo)
+                open_app_connection(self.app_dsn, T).close()
+
+
+#: #482 E1 (stage five, 2026-11-24). Drifts of the READER that hand the
+#: application's login a WRITE, or the means to one, through its SET-only
+#: edge (`SET ROLE spine_console_reader`, then `SET ROLE` onward), each with
+#: its undo and the role the login would become. Stage four left that edge
+#: out of the socket's closure on the premise that the reader is entered only
+#: where the product enters it. The independent check of stage four ran the
+#: premise and it was false: under `GRANT spine_fold TO
+#: spine_console_reader` an ADMITTED application socket ran `SET LOCAL ROLE
+#: spine_fold` and marked staged rows folded; with the reader SUPERUSER it
+#: read every report. A write the login can reach by SET ROLE is the login's
+#: own, so each of these refuses the socket, as the application's own drift
+#: does. `spine_console_owner` owns console.queue (a role that can redefine
+#: what the seat's queue shows); `pg_maintain` holds MAINTAIN, and so the
+#: tenants lock the governed helper exists to ration.
+WRITE_REACH_DRIFTS = (
+    ("member of spine_fold",
+     "GRANT spine_fold TO spine_console_reader",
+     "REVOKE spine_fold FROM spine_console_reader", "spine_fold"),
+    ("SUPERUSER", "ALTER ROLE spine_console_reader SUPERUSER",
+     "ALTER ROLE spine_console_reader NOSUPERUSER",
+     "spine_console_reader"),
+    ("member of spine_protected_owner",
+     "GRANT spine_protected_owner TO spine_console_reader",
+     "REVOKE spine_protected_owner FROM spine_console_reader",
+     "spine_protected_owner"),
+    ("member of spine_handoff_lock",
+     "GRANT spine_handoff_lock TO spine_console_reader",
+     "REVOKE spine_handoff_lock FROM spine_console_reader",
+     "spine_handoff_lock"),
+    ("member of pg_write_all_data",
+     "GRANT pg_write_all_data TO spine_console_reader",
+     "REVOKE pg_write_all_data FROM spine_console_reader",
+     "pg_write_all_data"),
+    ("member of pg_execute_server_program",
+     "GRANT pg_execute_server_program TO spine_console_reader",
+     "REVOKE pg_execute_server_program FROM spine_console_reader",
+     "pg_execute_server_program"),
+    ("member of pg_maintain",
+     "GRANT pg_maintain TO spine_console_reader",
+     "REVOKE pg_maintain FROM spine_console_reader", "pg_maintain"),
+    ("member of spine_console_owner",
+     "GRANT spine_console_owner TO spine_console_reader",
+     "REVOKE spine_console_owner FROM spine_console_reader",
+     "spine_console_owner"),
+)
+
+
+class WriteReachedThroughTheReaderRefusesTheSocket(unittest.TestCase):
+    """E1. The failure modes named before this was written:
+      W1. a write reached through the reader is admitted: the socket can
+          SET ROLE to the fold and unseal what it staged (measured);
+      W2. the cure refuses only the reader's own attributes and misses a
+          role reached THROUGH it (spine_fold, the protected owner, the lock
+          owner, a predefined role that writes or executes);
+      W3. the refusal is not the application's own-drift path: the safety
+          posture must answer 200 with the line elevated;
+      W4. the refusal outlives the drift: the socket is admitted once it is
+          undone.
+    The read-only drifts stay where stage four put them
+    (`PrivilegedReaderDriftKeepsIntake`: every report kept)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.app_dsn = install_app_login(cls)
+        env = mock.patch.dict(os.environ, {
+            "SPINE_DATABASE_URL": cls.app_dsn,
+            "SPINE_TENANT_ID": T,
+            "SPINE_SESSION_SECRET": "test-session-secret"})
+        env.start()
+        cls.addClassCleanup(env.stop)
+        from fastapi.testclient import TestClient
+        from packages.spine.api.app import app
+        cls.client = TestClient(app, raise_server_exceptions=False)
+        cls.addClassCleanup(cls.client.close)
+        cls.owner = psycopg.connect(db_util.DSN, autocommit=True)
+        cls.addClassCleanup(cls.owner.close)
+        cls.owner.execute("SELECT set_config('app.tenant_id', %s, false)",
+                          (T,))
+
+    def _unfolded(self):
+        return self.owner.execute(
+            "SELECT count(*) FROM spine.event_staging WHERE tenant_id = %s "
+            "AND NOT folded", (T,)).fetchone()[0]
+
+    def _unseal_through(self, via):
+        """The check's attack, on the only socket the product opens (an
+        admitted one), rolled back whatever happens."""
+        from packages.spine.runtime_identity import open_app_connection
+        conn = open_app_connection(self.app_dsn, T)
+        try:
+            with conn.transaction(force_rollback=True):
+                conn.execute(psycopg.sql.SQL("SET LOCAL ROLE {}").format(
+                    psycopg.sql.Identifier(via)))
+                conn.execute("UPDATE spine.event_staging SET folded = true "
+                             "WHERE tenant_id = %s AND NOT folded", (T,))
+        finally:
+            conn.close()
+
+    def test_a_write_reached_through_the_reader_refuses_the_socket(self):
+        from packages.spine.runtime_identity import (AppConnectionRefused,
+                                                     open_app_connection)
+        r = self.client.post("/api/reports", json={
+            "reporter_ref": "member-ines@example.edu",
+            "content_text": "The fictional Birch Hall west door sticks."})
+        self.assertEqual(r.status_code, 200, r.text)
+        unfolded = self._unfolded()
+        self.assertGreater(unfolded, 0, "fixture: nothing is staged")
+        for label, drift, undo, via in WRITE_REACH_DRIFTS:
+            with self.subTest(drift=label):
+                self.addCleanup(self.owner.execute, undo)
+                self.owner.execute(drift)
+                try:
+                    # the drift is live: the login can now become `via`
+                    self.assertIs(self.owner.execute(
+                        "SELECT pg_catalog.pg_has_role('spine_app', %s, "
+                        "'SET')", (via,)).fetchone()[0], True)
+                    with self.assertRaises(AppConnectionRefused):
+                        open_app_connection(self.app_dsn, T).close()
+                    if via in ("spine_fold", "spine_console_reader"):
+                        with self.assertRaises(AppConnectionRefused):
+                            self._unseal_through(via)
+                        self.assertEqual(self._unfolded(), unfolded,
+                                         "a staged fact was marked folded")
+                    posture = self.client.get("/api/intake/safety-posture")
+                    self.assertEqual(posture.status_code, 200, posture.text)
+                    self.assertEqual(posture.json(),
+                                     {"elevate_safety_line": True})
+                    # and 0143's apply refuses the same reader
+                    with self.assertRaises(
+                            psycopg.errors.InsufficientPrivilege):
+                        with self.owner.transaction():
+                            self.owner.execute(_apply_time_reader_check())
                 finally:
                     self.owner.execute(undo)
                 open_app_connection(self.app_dsn, T).close()

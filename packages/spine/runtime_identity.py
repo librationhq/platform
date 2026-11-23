@@ -125,22 +125,16 @@ def attest_narrowed_rights(conn, role: str, refusal: type[RuntimeError]) -> None
         # spine_handoff_lock INHERIT`, which grants nothing, refused every
         # application socket and lost every report.
         cur.execute("""
-            WITH RECURSIVE me AS (
+            WITH RECURSIVE reach(oid) AS (
+                -- this role's whole SET-closure: every role it can become
+                -- by SET ROLE or inherits, the app's SET-only edge to the
+                -- console reader INCLUDED (#482 E1, 2026-11-24: a right the
+                -- login reaches by SET ROLE is the login's own)
                 SELECT r.oid FROM pg_catalog.pg_roles r
                  WHERE r.rolname = current_user
-            ), reach(oid) AS (
-                -- this role's own reach; the app's one SET-only edge to the
-                -- console reader is the reader's posture (C1), not this one's
-                SELECT oid FROM me
                 UNION
                 SELECT m.roleid FROM pg_catalog.pg_auth_members m
                   JOIN reach ON m.member = reach.oid
-                 WHERE NOT (m.member = (SELECT oid FROM me)
-                            AND m.roleid = (SELECT oid FROM pg_catalog.pg_roles
-                                             WHERE rolname =
-                                                 'spine_console_reader')
-                            AND NOT m.admin_option AND NOT m.inherit_option
-                            AND m.set_option)
             )
             SELECT o.oid IN (SELECT oid FROM reach) AS runtime_member,
                    pg_catalog.has_table_privilege(
@@ -457,16 +451,36 @@ def attest_handoff_lock(cur) -> None:
             f"from audited source ({', '.join(drifted)})")
 
 
-# The application's OWN reach (#482 C1, 2026-11-23): itself and every role
-# it reaches through a membership edge, EXCEPT its one SET-only edge to the
-# console reader. Stage three's closure followed that edge with
-# `pg_has_role(..., 'MEMBER')`, so a privilege drift of the READER (CREATEDB,
-# BYPASSRLS, membership of pg_monitor, ...) refused every application socket
-# and lost every report. The reader is the console's component: its whole
-# posture is refused where it is entered (`attest_console_reader`, inside
-# both console reads) and at 0143's apply. The edge is excluded only while it
-# is exactly SET-only; an inheriting or administering edge stays in the
-# closure, and the membership column below refuses it anyway.
+# Two closures (#482 C1, 2026-11-23; E1, 2026-11-24).
+#
+# `reach`, for what only widens what can be READ: the application itself
+# and every role it reaches through a membership edge, EXCEPT its one
+# SET-only edge to the console reader. Stage three's closure followed that
+# edge for everything, so a read-widening drift of the READER (CREATEDB,
+# CREATEROLE, BYPASSRLS, membership of pg_monitor or pg_read_all_data, ...)
+# refused every application socket and lost every report. Those stay the
+# console's concern: refused where the reader is entered
+# (`attest_console_reader`, inside both console reads) and at 0143's apply.
+# The edge is excluded only while it is exactly SET-only; an inheriting or
+# administering edge stays in the closure, and the membership column below
+# refuses it anyway.
+#
+# `closure`, for every WRITE: the whole SET-closure, the reader's edge
+# INCLUDED. Stage four kept the reader's edge out of this too, on the premise
+# that the reader is entered only where the product enters it; the
+# independent check of stage four ran the premise and it was false (an
+# admitted socket ran `SET LOCAL ROLE spine_fold` through the reader and
+# marked staged rows folded; with the reader SUPERUSER it read every
+# report). A write the login can reach by SET ROLE is the login's own, so
+# for EVERY role in `closure` the socket refuses: SUPERUSER; ownership of a
+# product relation, schema, function or event trigger; being spine_fold,
+# spine_protected_owner, spine_handoff_lock or a predefined role that writes,
+# executes or maintains (pg_write_all_data, pg_write_server_files,
+# pg_execute_server_program, pg_maintain); and each protected write the
+# socket refuses for the login itself (the sealed chain, the staging columns
+# the fold alone writes, the tenants constructor, CREATE on spine or
+# spine_guard, the two parameters, and MAINTAIN on tenants and DELETE on the
+# intake queue, which `attest_narrowed_rights` names).
 _APP_IDENTITY = """
 WITH RECURSIVE app AS (
     SELECT r.oid FROM pg_catalog.pg_roles r WHERE r.rolname = current_user
@@ -480,6 +494,11 @@ WITH RECURSIVE app AS (
                                  WHERE rolname = 'spine_console_reader')
                 AND NOT m.admin_option AND NOT m.inherit_option
                 AND m.set_option)
+), closure(oid) AS (
+    SELECT oid FROM app
+    UNION
+    SELECT m.roleid FROM pg_catalog.pg_auth_members m
+      JOIN closure ON m.member = closure.oid
 )
 SELECT session_user, current_user,
        """ + SESSION_TENANT_COLUMNS + """,
@@ -503,18 +522,18 @@ SELECT session_user, current_user,
        EXISTS (SELECT 1 FROM pg_catalog.pg_class c
                JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
                WHERE n.nspname IN ('spine', 'console', 'graph', 'intake_meta')
-                 AND c.relowner IN (SELECT oid FROM reach)),
+                 AND c.relowner IN (SELECT oid FROM closure)),
        EXISTS (SELECT 1 FROM pg_catalog.pg_namespace n
                WHERE n.nspname IN ('spine', 'console', 'graph', 'intake_meta',
                                    'spine_guard')
-                 AND n.nspowner IN (SELECT oid FROM reach)),
+                 AND n.nspowner IN (SELECT oid FROM closure)),
        EXISTS (SELECT 1 FROM pg_catalog.pg_proc p
                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
                WHERE n.nspname IN ('spine', 'spine_guard')
-                 AND p.proowner IN (SELECT oid FROM reach)),
+                 AND p.proowner IN (SELECT oid FROM closure)),
        EXISTS (SELECT 1 FROM pg_catalog.pg_event_trigger e
-               WHERE e.evtowner IN (SELECT oid FROM reach)),
-       (SELECT p.oid IN (SELECT oid FROM reach)
+               WHERE e.evtowner IN (SELECT oid FROM closure)),
+       (SELECT p.oid IN (SELECT oid FROM closure)
           FROM pg_catalog.pg_roles p
          WHERE p.rolname = 'spine_protected_owner'),
        EXISTS (SELECT 1 FROM (VALUES
@@ -549,7 +568,55 @@ SELECT session_user, current_user,
        pg_catalog.has_parameter_privilege(current_user,
                                           'session_replication_role', 'SET'),
        pg_catalog.has_parameter_privilege(current_user,
-                                          'event_triggers', 'SET')
+                                          'event_triggers', 'SET'),
+       EXISTS (
+           SELECT 1 FROM pg_catalog.pg_roles p
+            -- every role the login reaches; its own rights are the columns
+            -- above and `attest_narrowed_rights`, each refusal named there
+            WHERE p.oid IN (SELECT oid FROM closure)
+              AND p.oid <> (SELECT oid FROM app)
+              AND (p.rolsuper
+                   OR p.rolname IN ('spine_fold', 'spine_protected_owner',
+                                    'spine_handoff_lock', 'pg_write_all_data',
+                                    'pg_write_server_files',
+                                    'pg_execute_server_program',
+                                    'pg_maintain')
+                   OR EXISTS (
+                       SELECT 1 FROM (VALUES
+                           ('spine.events'::regclass),
+                           ('spine.chain_state'::regclass),
+                           ('spine.card_merkle'::regclass),
+                           ('spine.checkpoints'::regclass)) AS protected(rel)
+                       WHERE pg_catalog.has_any_column_privilege(
+                                 p.oid, rel, 'INSERT,UPDATE')
+                          OR pg_catalog.has_table_privilege(
+                                 p.oid, rel, 'DELETE,TRUNCATE,TRIGGER'))
+                   OR pg_catalog.has_column_privilege(
+                          p.oid, 'spine.event_staging', 'folded', 'INSERT')
+                   OR pg_catalog.has_column_privilege(
+                          p.oid, 'spine.event_staging', 'created_at', 'INSERT')
+                   OR pg_catalog.has_column_privilege(
+                          p.oid, 'spine.event_staging', 'staging_id', 'INSERT')
+                   OR pg_catalog.has_column_privilege(
+                          p.oid, 'spine.event_staging', 'staging_seq', 'INSERT')
+                   OR pg_catalog.has_any_column_privilege(
+                          p.oid, 'spine.event_staging', 'UPDATE')
+                   OR pg_catalog.has_column_privilege(
+                          p.oid, 'spine.tenants', 'synthetic', 'UPDATE')
+                   OR pg_catalog.has_any_column_privilege(
+                          p.oid, 'spine.tenants', 'INSERT')
+                   OR pg_catalog.has_table_privilege(
+                          p.oid, 'spine.tenants',
+                          'DELETE,TRUNCATE,TRIGGER,MAINTAIN')
+                   OR pg_catalog.has_table_privilege(
+                          p.oid, 'spine.intake_overflow', 'DELETE')
+                   OR pg_catalog.has_schema_privilege(p.oid, 'spine', 'CREATE')
+                   OR pg_catalog.has_schema_privilege(
+                          p.oid, 'spine_guard', 'CREATE')
+                   OR pg_catalog.has_parameter_privilege(
+                          p.oid, 'session_replication_role', 'SET')
+                   OR pg_catalog.has_parameter_privilege(
+                          p.oid, 'event_triggers', 'SET')))
   FROM pg_catalog.pg_roles r WHERE r.rolname = current_user
 """
 
@@ -569,10 +636,19 @@ def attest_console_reader(conn) -> None:
     here too and nowhere at the socket: a reader given CREATEDB, CREATEROLE,
     BYPASSRLS or membership of any role (pg_read_all_data, pg_monitor, ...)
     refuses both console reads, 503 with the drifted attributes named, and a
-    member's report is still taken. The socket's closure no longer follows
-    the app's SET-only edge to the reader. The application's own privileged
-    drift (an attribute or membership of spine_app itself) still refuses its
-    socket.
+    member's report is still taken. The socket's READ closure no longer
+    follows the app's SET-only edge to the reader. The application's own
+    privileged drift (an attribute or membership of spine_app itself) still
+    refuses its socket.
+
+    Since #482 E1 (2026-11-24) a reader drift that hands the login a WRITE
+    through that edge (SUPERUSER; membership of spine_fold, the protected
+    owner, the lock owner, a predefined role that writes, executes or
+    maintains, or a role that owns a product object; a protected write
+    grant) refuses the application's SOCKET as well (`_APP_IDENTITY`'s
+    `closure`): a right the login reaches by SET ROLE is its own. What only
+    widens what the reader reads stays refused here alone, every report
+    kept.
     """
     with conn.cursor() as cur:
         # The reader's WHOLE posture (#482 C1): every attribute or reach that

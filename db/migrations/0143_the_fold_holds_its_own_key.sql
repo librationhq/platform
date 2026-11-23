@@ -1107,7 +1107,11 @@ ALTER EVENT TRIGGER zz_fold_role_owner_guard ENABLE ALWAYS;
 -- the console's reads and never a member's report. #482 C1 (2026-11-23): the
 -- reader's whole posture, privileged attributes and every membership
 -- included, is refused here and at each console read; the application
--- socket's own closure no longer follows its SET-only edge to the reader.
+-- socket's READ closure no longer follows its SET-only edge to the reader.
+-- #482 E1 (2026-11-24): its WRITE closure does, and a reader drift that
+-- hands the login a write by SET ROLE (SUPERUSER, a membership of a role
+-- that writes, owns or maintains, a protected write grant) refuses the
+-- application socket too; this block already refuses each of those here.
 DO $$
 BEGIN
     IF EXISTS (
