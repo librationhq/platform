@@ -8,7 +8,8 @@ their cures: they pass on this commit (B1 with the anchor REHEARSAL.md now
 documents). The OPEN tests are documented expected failures in main's form
 (`road/expected_failures.py`): each names the issue the pull request's
 papers give it, what it waits for and the paths that would bring it about.
-O6 is new in round two.
+O6, O7 and O8 are new in round two; round two's review was finished by the
+fallback reviewer that took it over whole, which re-ran every test here.
 """
 import itertools
 import json
@@ -375,9 +376,15 @@ class AccessRecordsAttack(unittest.TestCase):
         are damped at the door (20 a minute a campus); these writes are
         not, and the change brings no bound of any kind (any bound passes
         this test). Measured in round two, one caller, one request after
-        another: 63 a second; 388 bytes a record on an empty queue, 5,184
-        with 61 cards waiting; 50,000 of the smallest make every export 61
-        MB and every ledger read 0.6 s. Fault: `api/app.py:793` and `:828`.
+        another through her receipt page (O7, the same writer): 75 a
+        second; each of its records 392 canonical bytes, an 856-byte event
+        row and a 432-byte staged copy that is also kept (a queue read's
+        record grows with the cards it lists); with 50,000 in the chain
+        every export is 55 MB and every ledger read 0.61 s (0.02 s before),
+        with 100,000 111 MB and 1.34 s. Under the application's own role
+        these two reads answer 500 before any seal (older than the change),
+        so this leg is live on the owner's connection, O7's everywhere.
+        Fault: `api/app.py:793` and `:828`.
         EXPECTED_FAILURE: #534, the two console reads open to a caller with no session are witnessed like the others, or what such a caller can add to the campus's permanent chain is bounded as the report door's is, before anyone but the campus's own staff can reach them
         EXPECTED_FAILURE_PATH: packages/spine/api/app.py
         EXPECTED_FAILURE_PATH: packages/spine/access.py
@@ -392,8 +399,8 @@ class AccessRecordsAttack(unittest.TestCase):
                         "= %s", T1)[0][0]
         asked = 40
         for _ in range(asked):
-            self.assertEqual(
-                self.anon.get("/api/console/queue").status_code, 200)
+            # whatever it answers: a gate (401) and a bound both cure this
+            self.anon.get("/api/console/queue")
         fold_staging(self.conn, tenant_id=T1)
         grown = self._q("SELECT count(*) FROM spine.events WHERE tenant_id "
                         "= %s", T1)[0][0] - chain
@@ -401,6 +408,41 @@ class AccessRecordsAttack(unittest.TestCase):
             grown, asked,
             f"{asked} requests from nobody added {grown} permanent events "
             "to the campus's sealed chain")
+
+    @unittest.expectedFailure
+    def test_O7_one_receipt_holder_does_not_add_a_permanent_event_a_view(
+            self):
+        """OPEN (finding 9's second leg, new in round two; the pull
+        request's papers give "durable read volume" to #534). Gating the
+        two console reads does not close finding 9: her receipt page is
+        public by ruling 144 (whoever holds the link, any day), anyone gets
+        a receipt by filing one report, and every view of that page, the
+        422 included since #702, adds one event to the campus's permanent
+        chain. Forty views by one holder, forty events; nothing bounds it
+        (any bound passes this test), and it works under the application's
+        own database role (run in round two; O3 has the measured sizes and
+        costs). Fault: `api/app.py:606`.
+        EXPECTED_FAILURE: #534, what one receipt's holder can add to the campus's permanent chain by viewing her own page is bounded (one record a window, a count, or a record kept outside the chain), before anyone but the campus's own staff can reach the door
+        EXPECTED_FAILURE_PATH: packages/spine/api/app.py
+        EXPECTED_FAILURE_PATH: packages/spine/access.py
+        EXPECTED_FAILURE_PATH: packages/spine/api/receipt_door.py
+        EXPECTED_FAILURE_PATH: infra/apprunner.tf
+        EXPECTED_FAILURE_PATH: .github/workflows/deploy-gate-a.yml
+        """
+        receipt = self._report()["receipt"]
+        fold_staging(self.conn, tenant_id=T1)
+        chain = self._q("SELECT count(*) FROM spine.events WHERE tenant_id "
+                        "= %s", T1)[0][0]
+        asked = 40
+        for _ in range(asked):
+            self.assertEqual(self.anon.get(f"/r/{receipt}").status_code, 200)
+        fold_staging(self.conn, tenant_id=T1)
+        grown = self._q("SELECT count(*) FROM spine.events WHERE tenant_id "
+                        "= %s", T1)[0][0] - chain
+        self.assertLess(
+            grown, asked,
+            f"{asked} views of one receipt page added {grown} permanent "
+            "events to the campus's sealed chain")
 
     @unittest.expectedFailure
     def test_O4_the_applications_role_cannot_keep_a_read_out_of_the_chain(
@@ -505,6 +547,64 @@ class AccessRecordsAttack(unittest.TestCase):
             verdict.returncode, 0,
             "with the authority down, one witnessed read turned the "
             "campus's proof RED for a stranger: " + verdict.stdout)
+
+    @unittest.expectedFailure
+    def test_O8_an_export_while_the_authority_is_down_keeps_the_next_GREEN(
+            self):
+        """OPEN (finding 7's second leg, new in round two; the pull
+        request's papers give "the interval before a new checkpoint is
+        verifiable" to #720). The export's own record is card-tied
+        (`access.export_generated` names the exported card), so while the
+        timestamp authority refuses, the worker folds it under the card and
+        cannot anchor it, and the card's next export is RED for a stranger
+        at MERKLE ("a stored leaf does not equal ..."), the words of a
+        tampered leaf. Before the change an export moved nothing and the
+        next one stayed GREEN. No real authority is wired; the local one
+        never refuses. Fault: `api/console_api.py:1739-1749`, under
+        `worker.py`'s chain organ.
+        EXPECTED_FAILURE: #720, an export served while a card or tenant checkpoint is owed stays verifiable (it carries the chain as of the last verified checkpoint, or the verifier names the events past it as pending and not as a failure)
+        EXPECTED_FAILURE_PATH: packages/spine/worker.py
+        EXPECTED_FAILURE_PATH: packages/spine/store/anchor.py
+        EXPECTED_FAILURE_PATH: packages/spine/proof/export.py
+        EXPECTED_FAILURE_PATH: packages/spine/proof/verify.py
+        EXPECTED_FAILURE_PATH: verifier/verify_libration_export.py
+        EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
+        """
+        from packages.spine import worker
+        card = self._campus("00000000-0000-4000-8000-0000000646a8",
+                            "attack-646-o8")
+        tenant = os.environ["SPINE_TENANT_ID"]
+        conn = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(conn.close)
+        with conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                        (tenant,))
+        sign = local_tsa_signer(self.tsa_dir)
+        with open(os.path.join(self.tsa_dir, "ca.crt"), "rb") as f:
+            pinned = f.read()
+
+        def down(_query):
+            raise ValueError("the fictional authority is down")
+
+        worker.beat(conn, tenant_id=tenant, sign=sign, trusted_ca_pem=pinned)
+        quiet = worker.beat(conn, tenant_id=tenant, sign=down,
+                            trusted_ca_pem=pinned)
+        self.assertEqual(quiet["errors"], {}, "the control beat owed a "
+                         "signature: the campus was not quiet")
+        self._sign_in()
+        first = self.client.get(f"/api/console/cards/{card}/export")
+        self.assertEqual(first.status_code, 200, first.text)
+        self.assertEqual(self._verdict(first.json()).returncode, 0,
+                         "the control is not GREEN while the authority is "
+                         "down and nobody has exported anything")
+        worker.beat(conn, tenant_id=tenant, sign=down, trusted_ca_pem=pinned)
+        served = self.client.get(f"/api/console/cards/{card}/export")
+        self.assertEqual(served.status_code, 200, served.text)
+        verdict = self._verdict(served.json())
+        self.assertEqual(
+            verdict.returncode, 0,
+            "with the authority down, one export turned the card's next "
+            "proof RED for a stranger: " + verdict.stdout)
 
     @unittest.expectedFailure
     def test_O6_her_page_is_answered_while_its_seal_waits_on_a_lock(self):
