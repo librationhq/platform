@@ -707,16 +707,46 @@ def attest_app_connection(conn, tenant_id: str) -> None:
     attest_narrowed_rights(conn, "spine_app", AppConnectionRefused)
 
 
+def refused_login(exc: BaseException) -> str | None:
+    """The server's refusal of a login, told apart from the world's failure
+    (#482 C3, 2026-11-23). Returns the server's own sentence when the server
+    asked this client for its credential and then refused the session, else
+    None.
+
+    MEASURED, not assumed (stage4/probes/probe_c3.json; psycopg 3.3.4, libpq
+    18): `sqlstate` and `diag` are None on EVERY failed connect, so a rule on
+    them never runs (stage three's did not). `pgconn.used_password` is True
+    for a refused password, an unknown role (the server reports it as a
+    refused password), a missing database and a NOLOGIN role; False for a
+    refused TCP connection; a timeout and an unresolvable host carry no
+    `pgconn` at all. A refusal before the server asks for the credential
+    (a pg_hba rejection, a server starting up or shutting down, too many
+    clients) stays the world's, retried: the limit of the rule, stated.
+
+    The sentence is the server's FATAL line only: no host, no port, and
+    never the credential (libpq never prints it)."""
+    if not isinstance(exc, psycopg.OperationalError):
+        return None
+    pgconn = getattr(exc, "pgconn", None)
+    if pgconn is None or not pgconn.used_password:
+        return None
+    message = pgconn.error_message.decode("utf-8", "replace").strip()
+    for marker in ("FATAL:", "ERROR:"):
+        if marker in message:
+            message = message.split(marker, 1)[1]
+            break
+    else:
+        message = message.rsplit(" failed: ", 1)[-1]
+    return " ".join(message.split())[:200] or "the server refused the login"
+
+
 def open_app_connection(dsn: str, tenant_id: str):
-    """Return an admitted autocommit app connection, closing on any refusal."""
-    try:
-        conn = psycopg.connect(dsn, autocommit=True)
-    except psycopg.OperationalError as exc:
-        if (exc.sqlstate or "").startswith("28") or exc.sqlstate == "3D000":
-            raise AppConnectionRefused(
-                "app connection refused: authentication or database "
-                "configuration failed") from None
-        raise
+    """Return an admitted autocommit app connection, closing on any refusal.
+
+    A failed connect raises psycopg's own error, as before: the doors keep
+    their outage answers (the receipt door's 503 page). The heartbeat
+    worker classes it with `refused_login` (#482 C3)."""
+    conn = psycopg.connect(dsn, autocommit=True)
     try:
         with conn.cursor() as cur:
             cur.execute("SELECT pg_catalog.set_config('app.tenant_id', %s, false)",

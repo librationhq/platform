@@ -273,8 +273,10 @@ from functools import partial
 import psycopg
 
 from packages.spine import ride_back
-from packages.spine.runtime_identity import (attest_narrowed_rights,
-                                             open_app_connection)
+from packages.spine.runtime_identity import (AppConnectionRefused,
+                                             attest_narrowed_rights,
+                                             open_app_connection,
+                                             refused_login)
 from packages.spine.intake.damper import WORLD
 from packages.spine.escalation import (AppealClockPartial,
                                        sweep_appeal_clocks, sweep_stale)
@@ -395,8 +397,21 @@ def _sleep_unless_stopped(seconds: float) -> bool:
 
 
 def _connect(dsn: str, tenant_id: str):
-    """Open an autocommit, tenant-bound, directly authenticated app socket."""
-    return open_app_connection(dsn, tenant_id)
+    """Open an autocommit, tenant-bound, directly authenticated app socket.
+
+    A login the server refuses (a rotated password, a missing role or
+    database) is configuration: `AppConnectionRefused`, naming the server's
+    sentence, which no loop retries; the world's failures stay
+    `OperationalError`, retried by `run_forever` (#482 C3)."""
+    try:
+        return open_app_connection(dsn, tenant_id)
+    except psycopg.OperationalError as exc:
+        cause = refused_login(exc)
+        if cause is None:
+            raise
+        raise AppConnectionRefused(
+            f"app connection refused: the server refused the application's "
+            f"login ({cause})") from None
 
 
 class FoldConnectionRefused(RuntimeError):
@@ -415,13 +430,19 @@ def _connect_fold(dsn: str | None, tenant_id: str):
     try:
         conn = psycopg.connect(dsn, autocommit=True)
     except psycopg.OperationalError as exc:
-        # Authentication and database-name refusals are configuration, not
-        # a socket to retry forever. A transient unreachable server still
-        # follows the loop's WORLD backoff after an established pair dies.
-        if (exc.sqlstate or "").startswith("28") or exc.sqlstate == "3D000":
+        # A login the server refuses (password, role, database) is
+        # configuration, not a socket to retry for ever: the worker ends at
+        # once, naming the server's sentence. ~~`exc.sqlstate` startswith
+        # "28" / "3D000"~~: measured, psycopg leaves sqlstate None on every
+        # failed connect, so that branch never ran and a rotated fold secret
+        # was retried as weather for ever (#482 C3; `refused_login` holds
+        # the measured rule). The world's failures (refused TCP, timeout,
+        # an unresolvable host) still follow the loop's WORLD backoff.
+        cause = refused_login(exc)
+        if cause is not None:
             raise FoldConnectionRefused(
-                "fold connection refused: authentication or database "
-                "configuration failed") from None
+                f"fold connection refused: the server refused the fold's "
+                f"login ({cause})") from None
         raise
     try:
         with conn.cursor() as cur:
@@ -2724,7 +2745,9 @@ def run_forever(dsn: str, *, fold_dsn: str | None, tenant_id: str,
     """The standing loop, or ONE beat under `--once`.
 
     Owns an app/fold connection pair. Missing or misidentified fold authority
-    ends startup before a beat; an established pair's socket death reconnects
+    ends startup before a beat, and so does a login the server refuses, for
+    either role, at the start or at any reconnect (#482 C3: `_connect`,
+    `_connect_fold`); an established pair's socket death reconnects
     both while a partial beat report remains visible. RECONNECTS on a world
     failure for `intake/worker.py`'s measured reason:
     a door restarted PostgreSQL under that worker and watched every later
