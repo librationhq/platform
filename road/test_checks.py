@@ -75,6 +75,16 @@ def commit(repo, message, **files):
     return git(repo, "rev-parse", "HEAD")
 
 
+def a_path_of(n, name=255):
+    """A relative path of exactly n bytes: names of `name` bytes, the last one ending in `.md`."""
+    segs, left = [], n
+    while left > name:
+        segs.append("b" * name); left -= name + 1
+    if left < 4:
+        k = 4 - left; segs[-1] = segs[-1][:-k]; left += k
+    return "/".join(segs + ["c" * (left - 3) + ".md"])
+
+
 class Tmp(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -904,6 +914,20 @@ class PortablePathAdoption(Tmp):
         self.assertNotIn(name, stdout.getvalue())
         read.assert_not_called()
 
+    def test_a_path_over_the_bound_stops_before_test_discovery(self):
+        """#747: refused at the inventory, by position, before any test input is read."""
+        long = a_path_of(513)
+        for label, changes, tree in (("a changed path", [("A", long)], {long}), ("the proposed tree", [], {"notes/x.md", long})):
+            stdout = io.StringIO()
+            with self.subTest(label=label), patch.object(fast, "change", return_value=("fictional-tree", changes, [])), \
+                    patch.object(fast, "tree_after", return_value=tree), \
+                    patch.object(fast.suite, "oracle_rows", side_effect=AssertionError("read test inputs")) as read, \
+                    contextlib.redirect_stdout(stdout):
+                self.assertEqual(fast.main(["--tree", self.dir]), 1)
+                self.assertIn("longer than", stdout.getvalue())
+                self.assertNotIn(long, stdout.getvalue())
+                read.assert_not_called()
+
     def test_mixed_metadata_keeps_valid_tier_reasons_without_naming_the_refused_path(self):
         known = "field-notes/report.txt"
         unavailable = "field-notes/reserved-\u0378.txt"
@@ -1065,6 +1089,143 @@ class Fast(Tmp):
             verdict, words = fast.check_scan(self.dir, (base, [("A", name)], []))
             self.assertEqual((verdict, words), ("FAIL", "control character in a path name (changed path 1 of 1)"), name)
         self.assertEqual(fast.check_scan(self.dir, (base, [("A", "a\nsheets/x")], []))[0], "FAIL")  # the brief's own name
+
+    def test_a_path_the_agents_machine_cannot_write_is_refused_and_does_not_empty_the_work_tree(self):
+        """#747. A change that adds a path longer than the agents' machine can write (here 1,217 bytes, every name
+        within 255, so Linux and the workflow check it out) is refused by the fast checks, or weighed with the founder.
+        Found in the attack on #732, round one: there before it on main, neither touched nor made reachable by it.
+        On the agents' Mac a checkout stops at the first path it cannot write. A fresh clone and road/clone-for-agents
+        then hold nothing that sorts after it (here nothing at all: no entry file, no Card, no walls), and a pull of
+        it fails and leaves the clone at the commit before, for every later change too."""
+        origin = os.path.join(self.dir, "origin")
+        put(origin, "CLAUDE.md", "the entry file\n"); put(origin, "AGENTS.md", "the entry file\n")
+        put(origin, "3_Engineering.md", "the law\n"); put(origin, "README.md", "plain\n")
+        git(origin, "init", "-q", "-b", "main"); git(origin, "add", "-A"); git(origin, "commit", "-qm", "base")
+        base = git(origin, "rev-parse", "HEAD")
+        long = "!notes/" + "/".join(["x" * 200] * 6) + "/a.md"  # 1,217 bytes, a document; it sorts before every wall
+        blob = subprocess.run(["git", "-C", origin, "hash-object", "-w", "--stdin"], input="words\n", capture_output=True,
+                              text=True, check=True, env=own_env()).stdout.strip()
+        index = dict(own_env(), GIT_INDEX_FILE=os.path.join(self.dir, "index"))
+        for args in (["read-tree", base], ["update-index", "--add", "--cacheinfo", f"100644,{blob},{long}"]):
+            subprocess.run(["git", "-C", origin, *args], check=True, env=index)
+        tree = subprocess.run(["git", "-C", origin, "write-tree"], capture_output=True, text=True, check=True, env=index).stdout.strip()
+        git(origin, "update-ref", "refs/heads/main", git(origin, "commit-tree", tree, "-p", base, "-m", "one new document"))
+        found = fast.change(origin, base, history=origin)
+        self.assertEqual(found[1], [("A", long)])  # the change is that one path
+        answer = tier.compute(found[1], tier.load_map())
+        verdict, words = fast.check_scan(origin, found, history=origin)
+        clone = os.path.join(self.dir, "clone")
+        subprocess.run(["git", "clone", "-q", "file://" + origin, clone], capture_output=True, env=own_env())
+        short = len(long.encode()) >= os.pathconf(self.dir, "PC_PATH_MAX")  # 1,024 on the agents' Mac, 4,096 on Linux
+        self.assertEqual(os.path.exists(os.path.join(clone, "CLAUDE.md")), not short)  # what git does here; no cure changes it
+        self.assertTrue(verdict == "FAIL" or answer["needs"]["founder"], f"{answer['line']}; and the scan: {words}")
+
+    def test_an_attributes_file_that_makes_git_write_other_bytes_at_a_wall_file_is_weighed_as_that_wall(self):
+        """#748. A `.gitattributes` whose rules reach a wall file (here `working-tree-encoding`: every checkout writes
+        other bytes at the wall's place, and `git status` says nothing) asks the founder, or is refused by the scan.
+        Found in the attack on #732, round one: there before it on main, neither touched nor made reachable by it."""
+        origin = os.path.join(self.dir, "origin")
+        walls = {"CLAUDE.md": "the entry file\n", "AGENTS.md": "the entry file\n", "design/console/DESIGN.md": "his words\n"}
+        for name, text in walls.items():
+            put(origin, name, text)
+        git(origin, "init", "-q", "-b", "main"); git(origin, "add", "-A"); git(origin, "commit", "-qm", "base")
+        base = git(origin, "rev-parse", "HEAD")
+        cases = ((".gitattributes", "CLAUDE.md working-tree-encoding=UTF-32\nAGENTS.md working-tree-encoding=UTF-32\n", "CLAUDE.md"),
+                 ("design/console/.gitattributes", "DESIGN.md working-tree-encoding=UTF-32\n", "design/console/DESIGN.md"))
+        for k, (attributes, text, wall) in enumerate(cases):
+            with self.subTest(path=attributes):
+                git(origin, "reset", "-q", "--hard", base)
+                put(origin, attributes, text); git(origin, "add", "--", attributes); git(origin, "commit", "-qm", "one attributes file")
+                found = fast.change(origin, base, history=origin)
+                self.assertEqual(found[1], [("A", attributes)])  # the change is that one file; no wall path is in it
+                clone = os.path.join(self.dir, f"clone{k}")
+                git(self.dir, "clone", "-q", "file://" + origin, clone)
+                with open(os.path.join(clone, wall), "rb") as fh:
+                    self.assertNotEqual(fh.read(), walls[wall].encode())  # what git does at checkout; no cure changes it
+                self.assertEqual(git(clone, "status", "--porcelain"), "")  # and it says nothing
+                answer = tier.compute(found[1], tier.load_map())
+                verdict, words = fast.check_scan(origin, found, history=origin)
+                self.assertTrue(answer["needs"]["founder"] or verdict == "FAIL", f"{answer['line']}; and the scan: {words}")
+
+    # #747. A tree that a machine which clones this repository cannot write must not land. The bound (measured on the
+    # agents' Mac, FAILURE-MODES in the pull request): a whole relative path of at most 512 bytes of UTF-8 and a name of
+    # at most 255 bytes (and at most 255 UTF-16 units once decomposed), each in the longer of the stored and the
+    # decomposed form; a symbolic link's target at most 512 bytes; no name git itself refuses (`.git` in any form,
+    # `git~1`). There a whole path of 1,023 bytes arrives and 1,024 does not: the bound leaves 511 bytes for the
+    # clone's own folder (137 the largest in use), and main's longest path is 77 bytes.
+
+    def test_a_tree_within_the_bound_arrives_whole_and_a_path_over_it_is_refused_by_position(self):
+        base = self.repo()
+        greek = chr(0x3B0)  # two bytes, three UTF-16 units once decomposed
+        refused = {
+            "a path of 513 bytes": [("A", a_path_of(513))],
+            "a name of 256 bytes": [("A", "notes/" + "n" * 253 + ".md")],
+            "a path within the bound composed, over it decomposed": [("A", "notes/" + "/".join([chr(0xE9) * 120] * 2) + "/a.md")],
+            "a name within 255 bytes, over 255 UTF-16 units decomposed": [("A", "notes/" + greek * 100 + ".md")],
+            "a path made long by a rename": [("D", "kept.md"), ("A", a_path_of(600))],
+            "a symbolic link whose target is over the bound": [("A", "notes/link")],
+            "a name git refuses (.git)": [("A", "notes/.git/config")],
+            "a name git refuses (.GIT.)": [("A", "notes/.GIT./config")],
+            "a name git refuses (zero-width .git)": [("A", "notes/." + chr(0x200C) + "git/config")],
+            "a name git refuses (git~1)": [("A", "notes/GIT~1/config")],
+        }
+        os.makedirs(os.path.join(self.dir, "notes"))
+        os.symlink("t" * 513, os.path.join(self.dir, "notes", "link"))
+        for label, changes in refused.items():
+            with self.subTest(label=label):
+                verdict, words = fast.check_scan(self.dir, (base, changes, []))
+                self.assertEqual(verdict, "FAIL", words)
+                self.assertIn(f"changed path {len(changes)} of {len(changes)}", words)  # by its place,
+                self.assertNotIn(changes[-1][1], words)                                   # never by its name
+        os.remove(os.path.join(self.dir, "notes", "link"))
+        os.symlink("t" * 512, os.path.join(self.dir, "notes", "link"))
+        accepted = {
+            "a path of 512 bytes": a_path_of(512), "a name of 255 bytes": "notes/" + "n" * 252 + ".md",
+            "a path of 200 bytes": a_path_of(200), "a name of 99 bytes in CJK": "notes/" + chr(0x6587) * 32 + ".md",
+            "a name of 100 bytes in Devanagari": "notes/" + chr(0x915) * 32 + "a.md",
+            "a link whose target is 512 bytes": "notes/link", "a deep tree of short names, 512 bytes": "/".join(["a"] * 255) + ".md",
+            "a name like .git that git keeps (.git~1)": "notes/.git~1/x.md"}
+        for label, path in accepted.items():
+            with self.subTest(label=label):
+                self.assertEqual(fast.check_scan(self.dir, (base, [("A", path)], []))[0], "ok")
+        # and through real git here: a tree that holds a path at the bound arrives whole
+        origin = os.path.join(self.dir, "origin")
+        put(origin, "CLAUDE.md", "the entry file\n"); put(origin, a_path_of(512), "words\n")
+        git(origin, "init", "-q", "-b", "main"); git(origin, "add", "-A"); git(origin, "commit", "-qm", "at the bound")
+        clone = os.path.join(self.dir, "c")
+        subprocess.run(["git", "clone", "-q", "file://" + origin, clone], capture_output=True, check=True, env=own_env())
+        self.assertTrue(os.path.isfile(os.path.join(clone, "CLAUDE.md")) and os.path.isfile(os.path.join(clone, a_path_of(512))))
+
+    def test_a_path_already_over_the_bound_in_the_tree_refuses_any_change(self):
+        """A tree that holds such a path (landed by another road) is refused whatever the change: it blocks every clone."""
+        with patch.object(fast, "tree_after", return_value={"kept.md", a_path_of(600)}):
+            verdict, words = fast.check_scan(self.dir, ("fictional-tree", [("M", "kept.md")], []))
+        self.assertEqual(verdict, "FAIL"); self.assertIn("proposed tree", words); self.assertNotIn(a_path_of(600), words)
+
+    # #748. A file that tells git to write other bytes than the reviewed ones at checkout is a change to the checks,
+    # wherever it sits. Measured (FAILURE-MODES): `.gitattributes` (working-tree-encoding, text/eol, ident; and filter=lfs
+    # on the agents' machine, whose configuration declares that filter required while its program is absent, which empties
+    # the clone) at the root, in a prose folder, in a twin-named folder, in a wall folder; `.lfsconfig` steers that filter.
+    # Cleared by the same measurement: `.gitmodules`, `.gitignore` (a wall already), `.mailmap`: they keep their class.
+
+    def test_every_file_git_reads_to_decide_what_a_clone_writes_is_a_change_to_the_checks(self):
+        base = self.repo()
+        m = tier.load_map()
+        everything = ("suite", "attack", "founder")
+        for name in (".gitattributes", ".lfsconfig"):
+            for where in ("", "docs/", "design/console/", "road/", "packages/spine/tests/", "web/src/console/", "a/b/c/"):
+                path = where + name
+                with self.subTest(path=path):
+                    needs = tier.compute([("A", path)], m)["needs"]
+                    self.assertEqual([f for f in everything if not needs[f]], [], path)
+                    self.assertEqual(codeowners.unseen([path], m), [])  # the code-owner file asks the founder
+            for twin in (name.upper(), "Design/console/" + name, name.replace("s", chr(0x17F)), "docs/" + name + "."):
+                with self.subTest(path=ascii(twin)):
+                    needs = tier.compute([("A", twin)], m)["needs"]
+                    self.assertEqual([f for f in everything if not needs[f]], [], ascii(twin))
+                    self.assertEqual(fast.check_scan(self.dir, (base, [("A", twin)], []))[0], "FAIL", ascii(twin))
+        for name, klass in ((".gitmodules", "UNKNOWN"), (".mailmap", "UNKNOWN"), (".gitignore", "WALL-CHECKS")):
+            self.assertEqual(tier.classify(name, m)[0], klass, name)  # cleared by measurement: as they were
 
     def made_tree(self):
         """A small tree `check-fast` passes on: a stand-in oracle (as the `fixed` test makes), two test modules
