@@ -346,7 +346,7 @@ def child_break():
     walk itself never sets it."""
     name = os.environ.get("WALK_BREAK")
     if name:
-        from packages.spine.tests import test_completion_walk_attack as attack
+        from packages.spine.tests import walk_attack_case as attack
         attack.in_child(name)
 
 

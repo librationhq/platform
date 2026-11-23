@@ -43,9 +43,10 @@ shown, it compares it with words the walk holds (`walk_case`: the
 founder's register for seated words, the walk's copy for a draft), never
 with the product's own constant.
 
-**THE ATTACK.** `test_completion_walk_attack.py` runs this whole walk on a
-broken product, one break per step, and asserts each broken step prints
-FAILED; a step it cannot break would print CANNOT FAIL (none does today).
+**THE ATTACK.** `test_completion_walk_attack*.py` (ten modules, their shared
+pieces in `walk_attack_case.py`) run this whole walk on a broken product,
+one break per step, and assert each broken step prints FAILED; a step they
+cannot break would print CANNOT FAIL (none does today).
 
 **WHO CONNECTS AS WHAT** (asked of the database, not assumed): from the
 first line of the fixture to the last step, `walk_case.Logins` asks every
