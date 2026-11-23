@@ -1472,14 +1472,30 @@ class Races(_Campus):
         self.assertEqual((after, before), (True, True), "fixture: the act "
                          "is not dated after and staged before her contest")
 
-    def test_L2_an_act_staged_during_her_contest_before_its_row_holds_her_card_until_its_seat_answers(self):  # noqa: E501
-        """Round three's D2 with D1. Her appeal's "before" is read both
-        ways: by the act's moment, or by the record's own sequence
-        (`staging_seq` against her `appeal.opened`'s). This act's moment is
-        after her contest began, but it was staged before her contest's own
-        row, so it counts. Its writer holds her card's row from before it
-        stages to its commit, so the holder's answer waits on her card for
-        it, reads it, and is refused as contested."""
+    def _sealed_after_her_contest(self, card, aid):
+        """The chain a stranger reads, folded now: the act after her
+        contest's opening, as its recorded moment says."""
+        self._fold()
+        [(after,)] = self._q(
+            "SELECT a.seq > o.seq FROM spine.events a, spine.events o "
+            "WHERE a.tenant_id = %s AND a.card_id = %s "
+            "AND a.literal = 'notice.approved' AND o.tenant_id = %s "
+            "AND o.literal = 'appeal.opened' AND o.payload->>'appeal_id' = %s",
+            T1, card, T1, aid)
+        self.assertTrue(after, "the chain seals the act before her contest")
+
+    def test_L2_an_act_begun_during_her_contest_holding_her_card_is_after_it_and_its_seat_answers(self):  # noqa: E501
+        """Round four's E1 and E3 (the reviewer's K10, the class). "Before
+        her appeal opened" is what the sealed record shows: the recorded
+        moment, then the sequence only to break a tie between equal
+        moments, the fold's own order (`store/fold.py`: `ORDER BY
+        created_at, staging_seq`). This act's transaction began during her
+        contest's own transaction, so the record dates it after her
+        contest, even though its row was staged before her contest's row:
+        its seat is not contested. Its writer holds her card's row until
+        it commits, so the holder's answer waits on her card for it, then
+        answers; the sealed chain puts the act after her contest.
+        (Round three's D2: ~~refused as contested~~.)"""
         self._on_call(OPS)
         mine = self._report("l2-during")
         act, aid = self._during_her_contest(mine, holds_card=True)
@@ -1487,33 +1503,27 @@ class Races(_Campus):
         _waiters(self.conn, 1)
         act.commit()
         self._act_dated_after_but_staged_before(mine["card_id"], aid)
-        self._refused(_result(self, t, box), 403, "contested", OPS, False)
-        self.assertEqual(self._staged(aid, "appeal.answered"), [])
+        r = _result(self, t, box)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._row(aid), ("answered", OPS, "covered", OPS))
+        self._sealed_after_her_contest(mine["card_id"], aid)
 
-    @unittest.expectedFailure
-    def test_L3_an_act_staged_during_her_contest_before_its_row_by_a_writer_not_holding_her_card(self):  # noqa: E501
-        """THE RESIDUAL of round three's D1, stated as a test. As L2, but
-        the act's writer does not hold her card's row (the page lane's
-        acknowledgment, the manual fallback, the restore-reach resolution,
-        another appeal's answer or take-over on the same card stage on a
-        card without its row lock). Nothing then orders the holder's answer
-        after the act: it answers while the act is open, and when the act
-        commits the record reads that seat's act staged before her contest
-        and its answer after it. The window: the act's transaction begins
-        during her contest's own transaction and stages before her
-        contest's row, and is still open when the holder answers.
-        EXPECTED_FAILURE: #813, an act staged during her contest's own transaction, before her contest's own row, by a writer that does not hold her card's row lock, is ordered before its seat's answer to her contest
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
-        """
+    def test_L3_an_act_begun_during_her_contest_not_holding_her_card_is_after_it_and_its_seat_answers(self):  # noqa: E501
+        """Round four's E3: ~~THE RESIDUAL of round three's D1~~ (and its
+        expected-failure mark for #813) is not a defect. As L2, but the
+        act's writer does not hold her card's row: the holder answers at
+        once while the act is open. By the record the act is after her
+        contest (its transaction began after hers), so its seat is not one
+        she contests and its answer stands; the sealed chain puts the act
+        after her contest."""
         self._on_call(OPS)
         mine = self._report("l3-during")
         act, aid = self._during_her_contest(mine, holds_card=False)
         r = self._request("answer", OPS, aid)()
         act.commit()
         self._act_dated_after_but_staged_before(mine["card_id"], aid)
-        self.assertNotEqual(r.status_code, 200, "the seat whose act was "
-                            "staged before her contest answered it: "
-                            + r.text)
+        self.assertEqual(r.status_code, 200, r.text)
+        self._sealed_after_her_contest(mine["card_id"], aid)
 
     def test_L5_a_clock_answered_on_her_card_dated_ahead_of_the_clock_still_counts(self):  # noqa: E501
         """Round three's D2 for the acts recorded on a row alone: only a

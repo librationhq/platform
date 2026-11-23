@@ -441,10 +441,42 @@ def _opened_seq_sql(appeal: str) -> str:
             f"AND o.payload->>'appeal_id' = {appeal})")
 
 
-#: At routing her appeal is not staged yet, and every act the routing read
-#: can see was staged before her appeal's own row will be: by the record's
-#: sequence, every visible act comes first.
+#: At routing her appeal is not staged yet. Every act the routing read can
+#: see drew its sequence before her `appeal.opened` will draw its own, so in
+#: the fold's tie-break (equal moments, `staging_seq`) each comes first.
 _BEFORE_ANY_SEQ = "9223372036854775807"
+
+
+def _before_her_sql(moment: str, row_seq: str, since: str, seq: str) -> str:
+    """WHETHER A STAGED ACT IS BEFORE HER APPEAL, as the sealed record
+    orders them (issue #651, round four's E1 and E2; the reviewer's K10 and
+    K6), as SQL over the act's `moment` and `row_seq` and her appeal's
+    `since` and `seq`.
+
+    E1, THE RECORD'S ORDER: the fold seals a tenant's staged rows in
+    `ORDER BY created_at, staging_seq` (`store/fold.py::fold_staging`): the
+    recorded moment, and the sequence only to break a tie between equal
+    moments. This reading is that order, the tie included:
+    `(moment, row_seq) < (since, seq)`. (Round three's D2: ~~"moment
+    earlier OR sequence earlier, either counts"~~, which read an act whose
+    transaction began after hers, so dated and sealed after her contest, as
+    before it, and left a one-seat campus with nobody: K10.)
+
+    E2, AN IMPOSSIBLE MOMENT: an act whose recorded moment is still ahead
+    of the database's clock when read (`moment > clock_timestamp()`) cannot
+    be placed by its moment, so there the record's own sequence decides:
+    before her appeal exactly when `row_seq < seq` (K6: one row dated ahead
+    must not free the seat that answered her first contest). NO TOLERANCE:
+    every staged moment is `now()`, its transaction's start, or (the
+    take-over and the answer) the clock read under the appeal's lock or an
+    earlier staged moment of that appeal; each is read off the same
+    database clock before the row can be committed, and a reader sees the
+    row only after that commit, so an ordinary act's moment is never ahead
+    of a later reader's `clock_timestamp()`. Only a clock that ran ahead
+    and stepped back (or a backdated or forward-dated INSERT, 0131's
+    ceiling) leaves one."""
+    return (f"(CASE WHEN {moment} > clock_timestamp() THEN {row_seq} < {seq} "
+            f"ELSE ({moment}, {row_seq}) < ({since}, {seq}) END)")
 
 
 def _contested_sql(card: str, since: str, seq: str) -> str:
@@ -479,18 +511,16 @@ def _contested_sql(card: str, since: str, seq: str) -> str:
     real campus. No campus database holds rows from before 0131: nothing is
     deployed, and every database applies the corpus from 0001.)
 
-    "BEFORE HER APPEAL OPENED" IS READ BOTH WAYS, and either counts (round
-    three's D2; the reviewer's K6): a staged act is before her appeal if its
-    moment is earlier than `since` (her appeal's `created_at`) OR if it was
-    staged earlier in the record's own sequence (`staging_seq` below `seq`,
-    her `appeal.opened`'s). The clock alone never frees a seat: one staged
-    moment ahead of the database's clock (as a clock that ran ahead and
-    stepped back leaves) cannot make the seat that answered her first
-    contest read as acting after her second. An act recorded on a row alone
-    has only its moment, so there a moment ahead of the database's clock
-    when read (`clock_timestamp()`: no honest clock has written it yet)
-    counts as before her appeal too; a moment ahead that the clock has
-    since passed is the limit the unit states (its L6).
+    "BEFORE HER APPEAL OPENED" IS WHAT THE SEALED RECORD SHOWS (round
+    four's E1 and E2, `_before_her_sql`): a staged act's recorded moment,
+    then its sequence only to break a tie, the fold's own order; the
+    sequence alone only for a moment still ahead of the database's clock.
+    (Round three's D2: ~~"read both ways, and either counts"~~.) An act
+    recorded on a row alone has only its moment: earlier than `since`
+    counts, and a moment ahead of the database's clock when read counts as
+    before her appeal too (no sequence exists to place it); a moment ahead
+    that the clock has since passed is the limit the unit states (its L6,
+    #813).
 
     READ IN ONE STATEMENT:
     under READ COMMITTED a fold that commits between two reads would show an
@@ -502,7 +532,8 @@ def _contested_sql(card: str, since: str, seq: str) -> str:
         "SELECT s.payload->'_actor'->>'ref' AS handle "
         "FROM spine.event_staging s WHERE s.tenant_id = %(t)s "
         f"AND s.card_id = {card} "
-        f"AND (s.created_at < {since} OR s.staging_seq < {seq}) "
+        "AND " + _before_her_sql("s.created_at", "s.staging_seq", since, seq)
+        + " "
         "AND s.payload->'_actor'->>'type' = 'human' "
         "AND s.literal <> ALL(%(member)s) "
         "AND NOT EXISTS (SELECT 1 FROM spine.staging_quarantine q "
@@ -511,7 +542,8 @@ def _contested_sql(card: str, since: str, seq: str) -> str:
         "UNION SELECT s.payload->>'assignee' FROM spine.event_staging s "
         f"WHERE s.tenant_id = %(t)s AND s.card_id = {card} "
         "AND s.literal = 'assign.assigned' "
-        f"AND (s.created_at < {since} OR s.staging_seq < {seq}) "
+        "AND " + _before_her_sql("s.created_at", "s.staging_seq", since, seq)
+        + " "
         # round two's D4 and D1's class: a mirrored row's three named seats,
         # each by its own moment (0049: an assigned row carries assigned_at;
         # 0122: an acknowledgment carries its time with its name)
