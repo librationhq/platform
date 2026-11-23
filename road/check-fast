@@ -148,19 +148,34 @@ def tree_after(repo, start, changes):
     return paths
 
 
+def link_targets(repo, start, history):
+    """-> {changed path: its target's size in bytes, or None when it cannot be measured here} for each changed path git
+    records as a symbolic link (mode 120000). Modes and object ids come from `git diff --raw`; a size from the object's
+    header (`cat-file -s`), never its content, and nothing is fetched."""
+    raw = _git(repo, "diff", "--raw", "--no-renames", "-z", "--no-abbrev", start, *(["HEAD"] if history else []))
+    if raw.returncode:
+        raise RuntimeError("Git could not list the changed modes")
+    tok, out = raw.stdout.split(b"\0"), {}
+    for i in range(0, len(tok) - 1, 2):
+        _old_mode, new_mode, _old, new, _status = tok[i].decode("ascii", "replace").lstrip(":").split()
+        if new_mode == "120000":
+            size = subprocess.run(["git", "-C", repo, "cat-file", "-s", new], capture_output=True,
+                                  env=dict(os.environ, GIT_NO_LAZY_FETCH="1"))
+            out[os.fsdecode(tok[i + 1])] = int(size.stdout) if size.returncode == 0 else None
+    return out
+
+
 def inspect_names(tree, found, history=None):
     """Check changed and proposed names from Git metadata before reading source: each name portable, and every path
-    one each machine that clones this repository can write (#747: its length, its names, a changed link's target,
-    read with lstat and readlink, never by opening the file)."""
+    one each machine that clones this repository can write (#747: its length, its names, and a changed link's target:
+    read with readlink where the tree under check holds the link, else measured by its object's size; a link that
+    can be measured neither way is refused)."""
     start, changes, _messages = found
     for k, (status, path) in enumerate(changes, 1):
         try:
             tier.require_portable_name(path)
             if status[:1] != "D":
                 tier.require_writable(path)
-                full = os.path.join(tree, path)
-                if os.path.islink(full):
-                    tier.require_writable_target(os.readlink(full))
         except tier.PortableNameError as e:
             raise tier.PortableNameError(f"changed path {k} of {len(changes)}: {e}") from None
     try:
@@ -168,9 +183,24 @@ def inspect_names(tree, found, history=None):
         pairs = tier.twins(paths)
         for path in paths:
             tier.require_writable(path)
-        return pairs
     except tier.PortableNameError as e:
         raise tier.PortableNameError(f"proposed tree: {e}") from None
+    links = link_targets(history or tree, start, history) if any(s[:1] != "D" for s, _p in changes) else {}
+    for k, (status, path) in enumerate(changes, 1):
+        full = os.path.join(tree, path)
+        try:
+            if status[:1] == "D":
+                continue
+            if os.path.islink(full):  # the tree under check holds it (an untracked link, too)
+                tier.require_writable_target(os.readlink(full))
+            elif path in links:  # git records a link the tree does not hold: its object's size decides
+                if links[path] is None:
+                    raise tier.UnwritablePathError("a symbolic link whose target cannot be measured here")
+                if links[path] > tier.PATH_BOUND:
+                    tier.require_writable_target("t" * links[path])
+        except tier.PortableNameError as e:
+            raise tier.PortableNameError(f"changed path {k} of {len(changes)}: {e}") from None
+    return pairs
 
 
 def name_conflicts(pairs, changes, is_private=None):

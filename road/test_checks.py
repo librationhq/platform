@@ -1197,6 +1197,38 @@ class Fast(Tmp):
         subprocess.run(["git", "clone", "-q", "file://" + origin, clone], capture_output=True, check=True, env=own_env())
         self.assertTrue(os.path.isfile(os.path.join(clone, "CLAUDE.md")) and os.path.isfile(os.path.join(clone, a_path_of(512))))
 
+    def test_a_link_target_is_measured_from_git_not_only_from_the_tree_under_check(self):
+        """A link git records (mode 120000) is measured from git's own object (its size, nothing fetched), so a target
+        no machine here could write (1,024 bytes: the agents' Mac cannot make the link, so no tree here holds it) is
+        refused all the same. A link whose target can be measured neither from git nor from the tree is refused."""
+        origin = os.path.join(self.dir, "origin")
+        put(origin, "CLAUDE.md", "the entry file\n")
+        git(origin, "init", "-q", "-b", "main"); git(origin, "add", "-A"); git(origin, "commit", "-qm", "base")
+        git(origin, "config", "uploadpack.allowFilter", "true")
+        base = git(origin, "rev-parse", "HEAD")
+        empty = os.path.join(self.dir, "a tree that holds nothing"); os.makedirs(empty)
+        for size, verdict in ((1024, "FAIL"), (513, "FAIL"), (512, "ok")):
+            with self.subTest(target=size):
+                blob = subprocess.run(["git", "-C", origin, "hash-object", "-w", "--stdin"], input="t" * size, capture_output=True,
+                                      text=True, check=True, env=own_env()).stdout.strip()
+                index = dict(own_env(), GIT_INDEX_FILE=os.path.join(self.dir, f"index{size}"))
+                for args in (["read-tree", base], ["update-index", "--add", "--cacheinfo", f"120000,{blob},notes/link"]):
+                    subprocess.run(["git", "-C", origin, *args], check=True, env=index)
+                tree = subprocess.run(["git", "-C", origin, "write-tree"], capture_output=True, text=True, check=True, env=index).stdout.strip()
+                git(origin, "update-ref", "refs/heads/main", git(origin, "commit-tree", tree, "-p", base, "-m", "a link"))
+                found = fast.change(empty, base, history=origin)
+                self.assertEqual(found[1], [("A", "notes/link")])
+                v, words = fast.check_scan(empty, found, history=origin)
+                self.assertEqual(v, verdict, words)
+        # history without the link's object (a partial clone, as the workflow's) and no tree that holds it: refused
+        partial = os.path.join(self.dir, "partial")
+        subprocess.run(["git", "clone", "-q", "--filter=blob:none", "--no-checkout", "file://" + origin, partial],
+                       capture_output=True, check=True, env=own_env())
+        found = fast.change(empty, base, history=partial)
+        with patch.dict(os.environ, {"GIT_NO_LAZY_FETCH": "1"}):
+            v, words = fast.check_scan(empty, found, history=partial)
+        self.assertEqual(v, "FAIL", words); self.assertIn("cannot be measured", words); self.assertNotIn("notes/link", words)
+
     def test_a_path_already_over_the_bound_in_the_tree_refuses_any_change(self):
         """A tree that holds such a path (landed by another road) is refused whatever the change: it blocks every clone."""
         with patch.object(fast, "tree_after", return_value={"kept.md", a_path_of(600)}):
