@@ -11,9 +11,9 @@ ahead of `pg_catalog.to_jsonb(anyelement)`, ran it as `spine_fold`, and it
 wrote a row of the sealed chain. `test_fold_attack` holds that case.
 
 The cure: every session of `spine_fold` resolves names in `pg_catalog`
-first and alone (the role's own setting, from 0143, and the socket sets and
-reads it back: `pg_catalog, pg_temp`; the session's temporary schema is its
-own, searched last for relations and types and never for functions or
+first and alone (the role's own setting, from the Fold's migration, and the
+socket sets and reads it back: `pg_catalog, pg_temp`; the session's
+temporary schema is its own, searched last for relations and types and never for functions or
 operators). The fold's socket refuses if its effective path is anything
 else, and refuses if the application's login, a role it can become, or
 PUBLIC can create in, or owns a routine, operator or type in, a schema the
@@ -181,8 +181,8 @@ class TheFoldResolvesNoNameTheApplicationDefines(unittest.TestCase):
         self._witness(marker, "fold-path-s2-staged")
 
     def test_S4_every_session_of_the_fold_s_role_starts_on_the_pin(self):
-        """0143 sets it on the role: a session opened by hand (no product
-        code, no SET) starts on the pin as well."""
+        """The Fold's migration sets it on the role: a session opened by
+        hand (no product code, no SET) starts on the pin as well."""
         self.assertEqual(self.owner.execute(
             "SELECT setconfig FROM pg_catalog.pg_db_role_setting "
             "WHERE setrole = 'spine_fold'::regrole AND setdatabase = 0"
