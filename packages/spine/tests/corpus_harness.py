@@ -120,7 +120,7 @@ from packages.spine.pii import non_fictional_pii
 from packages.spine.understand.contracts import (
     CLAIM_TYPES, STEPS, Abstained, U4Urgency, person_implicating,
 )
-from packages.spine.understand.pipeline import STEPS_WITHOUT_AN_INPUT
+from packages.spine.understand.pipeline import STEPS_WITHOUT_AN_INPUT, _structurally_skipped
 #: **THE PRODUCTION BUILDER, UNDER THE NAME `worker.py` GIVES IT.** Mode two
 #: grades a MIND, so the prompt it is graded against must be the one
 #: production sends — never this module's `prompts_for`, which is scaffolding
@@ -2195,8 +2195,7 @@ def disagreements(case: dict, out: dict) -> list[str]:
         # which is right, because that is the day every case needs
         # re-authoring.
         u5 = claims.get("u5")
-        if (not isinstance(u5, Abstained)
-                or u5.failure_kind != "no_recall_producer"):
+        if not _structurally_skipped(u5):
             bad.append(f"{cid}: u5 — C5-5's structural skip did not "
                        f"happen ({u5!r}); if recall has landed, the "
                        "corpus needs re-authoring, not a widened "
