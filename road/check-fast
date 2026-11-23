@@ -14,8 +14,9 @@ One line per check with its seconds; exit 0 when none failed, else 1.
 
   tier            what the change needs, by road/tier.py: printed, never failing
   scan            the change's paths and contents for key shapes (road/scan.py), for wall paths the code-owner
-                  file cannot see, and for two names in the tree after it that a file system folding letter case
-                  or Unicode form reads as one; the founder's own paths, by the map, are counted and not opened
+                  file cannot see, for two names in the tree after it that a file system folding letter case
+                  or Unicode form reads as one, and for a path a cloning machine cannot write (tier.PATH_BOUND);
+                  the founder's own paths, by the map, are counted and not opened
   expected failures  deferred test marks whose declared paths changed, and mark edits when the base is available
   road tests      road/test_road.py and road/test_checks.py of the tree
   card, pins      the Card's hash and the pins, as the oracle (evals/run_evals.py) runs them
@@ -148,15 +149,26 @@ def tree_after(repo, start, changes):
 
 
 def inspect_names(tree, found, history=None):
-    """Check changed and proposed names from Git metadata before reading source."""
+    """Check changed and proposed names from Git metadata before reading source: each name portable, and every path
+    one each machine that clones this repository can write (#747: its length, its names, a changed link's target,
+    read with lstat and readlink, never by opening the file)."""
     start, changes, _messages = found
-    for k, (_status, path) in enumerate(changes, 1):
+    for k, (status, path) in enumerate(changes, 1):
         try:
             tier.require_portable_name(path)
+            if status[:1] != "D":
+                tier.require_writable(path)
+                full = os.path.join(tree, path)
+                if os.path.islink(full):
+                    tier.require_writable_target(os.readlink(full))
         except tier.PortableNameError as e:
             raise tier.PortableNameError(f"changed path {k} of {len(changes)}: {e}") from None
     try:
-        return tier.twins(tree_after(history or tree, start, changes))
+        paths = tree_after(history or tree, start, changes)
+        pairs = tier.twins(paths)
+        for path in paths:
+            tier.require_writable(path)
+        return pairs
     except tier.PortableNameError as e:
         raise tier.PortableNameError(f"proposed tree: {e}") from None
 

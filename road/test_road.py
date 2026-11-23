@@ -293,11 +293,14 @@ class OnePath(unittest.TestCase):
         """#747. A path over the bound (512 bytes whole, 255 bytes a name, in the longer of the stored and the decomposed
         form; a name git refuses) can keep every wall from arriving: the tier asks the founder, the suite and an attack,
         and never shows the name (a founder's path may be the long one). At the bound, a document is a document."""
-        def path_of(n):
+        def path_of(n):  # exactly n bytes: names of 255 bytes, the last one ending in `.md`
             segs, left = [], n
             while left > 255:
                 segs.append("b" * 255); left -= 256
+            if left < 4:
+                k = 4 - left; segs[-1] = segs[-1][:-k]; left += k
             return "/".join(segs + ["c" * (left - 3) + ".md"])
+        self.assertEqual([len(path_of(n).encode()) for n in (512, 513)], [512, 513])
         for long in (path_of(513), "notes/" + "n" * 253 + ".md", "notes/" + "/".join([chr(0xE9) * 120] * 2) + "/a.md",
                      "notes/" + chr(0x3B0) * 100 + ".md", "notes/.git/x.md", "notes/GIT~1/x.md"):
             with self.subTest(path=ascii(long)[:60]):
