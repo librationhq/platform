@@ -783,21 +783,45 @@ def attest_app_connection(conn, tenant_id: str) -> None:
     attest_narrowed_rights(conn, "spine_app", AppConnectionRefused)
 
 
+#: The server's own sentences when it refuses a session for CAPACITY, the
+#: world's weather and never this login's configuration (#482 E3,
+#: 2026-11-24): the server out of connection slots ("remaining connection
+#: slots are reserved for roles with ...", "sorry, too many clients
+#: already") and every "the database system is starting up / shutting down
+#: / in recovery mode / not yet accepting connections". Each is the stable
+#: start of PostgreSQL's English message. A per-role or per-database
+#: CONNECTION LIMIT ("too many connections for role|database") is an
+#: administrator's setting and stays a refused login.
+_CAPACITY = ("remaining connection slots are reserved",
+             "sorry, too many clients already",
+             "the database system is ")
+
+
 def refused_login(exc: BaseException) -> str | None:
     """The server's refusal of a login, told apart from the world's failure
     (#482 C3, 2026-11-23). Returns the server's own sentence when the server
     asked this client for its credential and then refused the session, else
     None.
 
-    MEASURED, not assumed (stage4/probes/probe_c3.json; psycopg 3.3.4, libpq
-    18): `sqlstate` and `diag` are None on EVERY failed connect, so a rule on
-    them never runs (stage three's did not). `pgconn.used_password` is True
-    for a refused password, an unknown role (the server reports it as a
-    refused password), a missing database and a NOLOGIN role; False for a
-    refused TCP connection; a timeout and an unresolvable host carry no
-    `pgconn` at all. A refusal before the server asks for the credential
-    (a pg_hba rejection, a server starting up or shutting down, too many
-    clients) stays the world's, retried: the limit of the rule, stated.
+    MEASURED, not assumed (#482's stage-four and stage-five probes; psycopg
+    3.3.4, libpq 18, PostgreSQL 18): `sqlstate` and `diag` are None on EVERY
+    failed connect, so a rule on them never runs (stage three's did not);
+    the connection is already finished, so no result carries the server's
+    SQLSTATE either, and psycopg offers no way to set libpq's error
+    verbosity before it connects. (The SQLSTATE would not decide it anyway:
+    a server out of slots and a role's CONNECTION LIMIT are both 53300.)
+    `pgconn.used_password` is True for a refused password, an unknown role
+    (the server reports it as a refused password), a missing database, a
+    NOLOGIN role, a CONNECTION LIMIT and a server out of non-reserved slots;
+    False for a refused TCP connection and for "sorry, too many clients
+    already"; a timeout and an unresolvable host carry no `pgconn` at all.
+
+    So the rule is: refused after the server asked for the credential, and
+    not for capacity (`_CAPACITY`, #482 E3), is configuration; anything
+    else is the world's, retried. The limit, stated: the capacity sentences
+    are matched in the server's English. Under a server whose messages are
+    translated (`lc_messages`), a capacity refusal does not match and ends
+    the worker named, as before E3: loud, never quiet.
 
     The sentence is the server's FATAL line only: no host, no port, and
     never the credential (libpq never prints it)."""
@@ -813,7 +837,10 @@ def refused_login(exc: BaseException) -> str | None:
             break
     else:
         message = message.rsplit(" failed: ", 1)[-1]
-    return " ".join(message.split())[:200] or "the server refused the login"
+    message = " ".join(message.split())
+    if message.startswith(_CAPACITY):
+        return None
+    return message[:200] or "the server refused the login"
 
 
 def open_app_connection(dsn: str, tenant_id: str):

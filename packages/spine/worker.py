@@ -437,7 +437,8 @@ def _connect_fold(dsn: str | None, tenant_id: str):
         # failed connect, so that branch never ran and a rotated fold secret
         # was retried as weather for ever (#482 C3; `refused_login` holds
         # the measured rule). The world's failures (refused TCP, timeout,
-        # an unresolvable host) still follow the loop's WORLD backoff.
+        # an unresolvable host, and since #482 E3 a server out of
+        # connection slots) still follow the loop's WORLD backoff.
         cause = refused_login(exc)
         if cause is not None:
             raise FoldConnectionRefused(
