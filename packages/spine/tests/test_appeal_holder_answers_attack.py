@@ -337,7 +337,9 @@ class AheadOfTheClock(base._Campus):
     appeal)` (round two's D2) against one staged moment ahead of the
     database's clock."""
 
-    @unittest.expectedFailure
+    # (#651 round three, D2: ~~@unittest.expectedFailure~~ and the mark's two
+    # lines below removed: "before her appeal" is read by the record's own
+    # sequence as well as by the moment, so it passes plainly)
     def test_K6_one_moment_ahead_of_the_clock_frees_the_seat_that_answered_her_first_contest(self):  # noqa: E501
         """OPEN (under a condition nobody has said we support: a staged
         moment ahead of the database's clock, as a clock that ran ahead and
@@ -350,8 +352,6 @@ class AheadOfTheClock(base._Campus):
         contested, it holds her second contest and answers it. The issue
         lists "the seat that answered an earlier contest of the same
         report" as contested.
-        EXPECTED_FAILURE: no owning issue yet; a take-over's or an answer's moment is never dragged past the clock by another row's moment, or the seat that answered her earlier contest is contested whatever its moment
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
         """
         self._on_call(OPS)
         mine = self._report("k6-ahead")

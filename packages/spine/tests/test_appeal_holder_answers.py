@@ -1424,6 +1424,153 @@ class Races(_Campus):
         self.assertEqual(closed.status_code, 200, closed.text)
         self.assertEqual(self._deadlocks(), deadlocks)
 
+    def _during_her_contest(self, mine, *, holds_card):
+        """FIXTURE: her contest's transaction begins and is held at its
+        routing read (the gate on `appeal._route`); meanwhile the test's own
+        transaction stages an act of ops-lead's on her card, so the act is
+        dated AFTER her contest began but staged BEFORE her contest's own
+        row; then her contest routes (the act is not yet visible) and
+        commits. The act stays open; it holds her card's row from before it
+        stages to its commit when `holds_card`, as the statespec engine's
+        writers do. Returns (the act's open connection, her appeal)."""
+        from packages.spine import appeal
+        real, paused, go = appeal._route, threading.Event(), threading.Event()
+
+        def route(*args, **kwargs):
+            paused.set()
+            go.wait(BOUND)
+            return real(*args, **kwargs)
+        with mock.patch.object(appeal, "_route", route):
+            t, box = _run(lambda: self._contest(mine))
+            self.assertTrue(paused.wait(BOUND), "fixture: never routed")
+            act = self._connection(autocommit=False)
+            if holds_card:
+                act.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+                            "AND card_id = %s FOR NO KEY UPDATE",
+                            (T1, mine["card_id"]))
+            act.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s, %s, 'notice.approved', %s)",
+                (T1, mine["card_id"], json.dumps({
+                    "notice_id": str(uuid.uuid4()),
+                    "_actor": {"type": "human", "ref": OPS}})))
+            go.set()
+            aid = _result(self, t, box)["appeal_id"]
+        self.assertEqual(self._row(aid)[:2], ("routed", OPS),
+                         "fixture: routing saw the open act")
+        return act, aid
+
+    def _act_dated_after_but_staged_before(self, card, aid):
+        [(after, before)] = self._q(
+            "SELECT s.created_at > a.created_at, s.staging_seq < o.staging_seq "
+            "FROM spine.event_staging s, spine.appeals a, "
+            "spine.event_staging o WHERE s.tenant_id = %s AND s.card_id = %s "
+            "AND s.literal = 'notice.approved' AND a.appeal_id = %s "
+            "AND o.literal = 'appeal.opened' AND o.payload->>'appeal_id' = %s",
+            T1, card, aid, aid)
+        self.assertEqual((after, before), (True, True), "fixture: the act "
+                         "is not dated after and staged before her contest")
+
+    def test_L2_an_act_staged_during_her_contest_before_its_row_holds_her_card_until_its_seat_answers(self):  # noqa: E501
+        """Round three's D2 with D1. Her appeal's "before" is read both
+        ways: by the act's moment, or by the record's own sequence
+        (`staging_seq` against her `appeal.opened`'s). This act's moment is
+        after her contest began, but it was staged before her contest's own
+        row, so it counts. Its writer holds her card's row from before it
+        stages to its commit, so the holder's answer waits on her card for
+        it, reads it, and is refused as contested."""
+        self._on_call(OPS)
+        mine = self._report("l2-during")
+        act, aid = self._during_her_contest(mine, holds_card=True)
+        t, box = _run(self._request("answer", OPS, aid))
+        _waiters(self.conn, 1)
+        act.commit()
+        self._act_dated_after_but_staged_before(mine["card_id"], aid)
+        self._refused(_result(self, t, box), 403, "contested", OPS, False)
+        self.assertEqual(self._staged(aid, "appeal.answered"), [])
+
+    @unittest.expectedFailure
+    def test_L3_an_act_staged_during_her_contest_before_its_row_by_a_writer_not_holding_her_card(self):  # noqa: E501
+        """THE RESIDUAL of round three's D1, stated as a test. As L2, but
+        the act's writer does not hold her card's row (the page lane's
+        acknowledgment, the manual fallback, the restore-reach resolution,
+        another appeal's answer or take-over on the same card stage on a
+        card without its row lock). Nothing then orders the holder's answer
+        after the act: it answers while the act is open, and when the act
+        commits the record reads that seat's act staged before her contest
+        and its answer after it. The window: the act's transaction begins
+        during her contest's own transaction and stages before her
+        contest's row, and is still open when the holder answers.
+        EXPECTED_FAILURE: no owning issue yet; an act staged during her contest's own transaction, before her contest's own row, by a writer that does not hold her card's row lock, is ordered before its seat's answer to her contest
+        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
+        """
+        self._on_call(OPS)
+        mine = self._report("l3-during")
+        act, aid = self._during_her_contest(mine, holds_card=False)
+        r = self._request("answer", OPS, aid)()
+        act.commit()
+        self._act_dated_after_but_staged_before(mine["card_id"], aid)
+        self.assertNotEqual(r.status_code, 200, "the seat whose act was "
+                            "staged before her contest answered it: "
+                            + r.text)
+
+    def test_L5_a_clock_answered_on_her_card_dated_ahead_of_the_clock_still_counts(self):  # noqa: E501
+        """Round three's D2 for the acts recorded on a row alone: only a
+        moment exists there, so a moment no honest clock could have written
+        yet (ahead of the database's clock when read) counts as before her
+        appeal: the clock alone never frees a seat. ops-lead answers her
+        card's clock through the stale route; the row is then dated a day
+        ahead (FIXTURE: as a clock that ran ahead leaves it). She contests:
+        her contest is routed past ops-lead, whose take-over is refused."""
+        from packages.spine import escalation
+        self._on_call(OPS)
+        mine = self._report("l5-ahead")
+        with self.conn.transaction(), self.conn.cursor() as cur:
+            task = escalation.open_task(cur, tenant_id=T1,
+                                        card_id=mine["card_id"],
+                                        kind="card_waiting_owner_assigned")
+        r = self._as(OPS, "POST", f"/api/console/stale/{task}/resolve",
+                     {"reason": "Fictional: the owner has it."})
+        self.assertEqual(r.status_code, 200, r.text)
+        self._q("UPDATE spine.escalation_tasks SET resolved_at = "
+                "resolved_at + interval '1 day' WHERE tenant_id = %s AND "
+                "task_id = %s", T1, task)
+        aid = self._contest(mine)["appeal_id"]
+        self.assertEqual(self._row(aid)[:2], ("routed", OKAFOR))
+        self._refused(self._take(OPS, aid), 403, "contested", OKAFOR, False)
+
+    @unittest.expectedFailure
+    def test_L6_a_clock_answer_dated_ahead_whose_moment_has_passed_frees_its_seat(self):  # noqa: E501
+        """THE RESIDUAL of round three's D2 for the acts recorded on a row
+        alone, stated as a test. A row-only act carries only its moment, and
+        no sequence of the record's own. ops-lead answers her card's clock
+        before she contests; the row's moment, written by a clock that ran
+        ahead, falls after her contest opened, and by the time ops-lead
+        acts the clock has passed it (FIXTURE: the row re-dated just after
+        her contest). Neither its moment nor anything else in the record
+        says it came first, so ops-lead is not read as contested and takes
+        her contest over.
+        EXPECTED_FAILURE: no owning issue yet; a seat's act recorded on a row alone (the clock answered on her card) is read as before her contest when it was, whatever moment a clock that ran ahead gave it
+        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
+        """
+        from packages.spine import escalation
+        self._on_call(OPS)
+        mine = self._report("l6-passed")
+        with self.conn.transaction(), self.conn.cursor() as cur:
+            task = escalation.open_task(cur, tenant_id=T1,
+                                        card_id=mine["card_id"],
+                                        kind="card_waiting_owner_assigned")
+        r = self._as(OPS, "POST", f"/api/console/stale/{task}/resolve",
+                     {"reason": "Fictional: the owner has it."})
+        self.assertEqual(r.status_code, 200, r.text)
+        aid = self._contest(mine)["appeal_id"]
+        self.assertEqual(self._row(aid)[1], OKAFOR)
+        self._q("UPDATE spine.escalation_tasks SET resolved_at = (SELECT "
+                "created_at FROM spine.appeals WHERE appeal_id = %s) + "
+                "interval '1 microsecond' WHERE tenant_id = %s AND "
+                "task_id = %s", aid, T1, task)
+        self._refused(self._take(OPS, aid), 403, "contested", OKAFOR, False)
+
     def test_G4_a_process_stopped_between_its_writes_leaves_neither_half(self):
         """R1. The write that moves the holder and the seal are one
         transaction: a failure injected between them (the seal's write
