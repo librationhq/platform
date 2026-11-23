@@ -1235,6 +1235,30 @@ class Fast(Tmp):
             verdict, words = fast.check_scan(self.dir, ("fictional-tree", [("M", "kept.md")], []))
         self.assertEqual(verdict, "FAIL"); self.assertIn("proposed tree", words); self.assertNotIn(a_path_of(600), words)
 
+    @unittest.expectedFailure
+    def test_the_change_that_deletes_a_path_already_over_the_bound_is_not_refused(self):
+        """EXPECTED_FAILURE: no owning issue yet: a change that deletes a path over the bound (already on main, landed by an override or left over when the bound is lowered) passes the fast checks' scan, which must let the repair through; today the scan's own classification of the deleted path raises, so the scan fails and the only road off is an override
+        EXPECTED_FAILURE_PATH: road/tier.py
+        EXPECTED_FAILURE_PATH: road/check-fast
+        EXPECTED_FAILURE_PATH: road/codeowners.py
+        Found in the attack on #810, round one. While such a path is on main every clone on the agents' Mac stops at
+        it and every change is refused (the test above); the deletion is the cure, and it is refused too."""
+        origin = os.path.join(self.dir, "origin")
+        put(origin, "CLAUDE.md", "the entry file\n"); put(origin, "AGENTS.md", "the entry file\n")
+        git(origin, "init", "-q", "-b", "main"); git(origin, "add", "-A"); git(origin, "commit", "-qm", "base")
+        long = "notes/" + "/".join(["x" * 150] * 4) + "/a.md"  # 613 bytes, every name within 255
+        blob = subprocess.run(["git", "-C", origin, "hash-object", "-w", "--stdin"], input="words\n", capture_output=True,
+                              text=True, check=True, env=own_env()).stdout.strip()
+        git(origin, "update-index", "--add", "--cacheinfo", f"100644,{blob},{long}")
+        git(origin, "commit", "-qm", "a path over the bound, landed by another road")
+        base = git(origin, "rev-parse", "HEAD")
+        git(origin, "rm", "-q", "--cached", "--", long); git(origin, "commit", "-qm", "delete it")
+        found = fast.change(origin, base, history=origin)
+        self.assertEqual(found[1], [("D", long)])  # the change is that one deletion
+        self.assertTrue(tier.compute(found[1], tier.load_map())["needs"]["founder"])  # the tier weighs it, by position
+        verdict, words = fast.check_scan(origin, found, history=origin)  # raises today: the scan cannot run
+        self.assertEqual(verdict, "ok", words)
+
     # #748. A file that tells git to write other bytes than the reviewed ones at checkout is a change to the checks,
     # wherever it sits. Measured (FAILURE-MODES): `.gitattributes` (working-tree-encoding, text/eol, ident; and filter=lfs
     # on the agents' machine, whose configuration declares that filter required while its program is absent, which empties
