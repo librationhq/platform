@@ -109,6 +109,7 @@ import sys
 import time
 from datetime import datetime, timezone
 from functools import partial
+from unicodedata import category
 
 REPO = str(pathlib.Path(__file__).resolve().parents[2])
 if REPO not in sys.path:
@@ -175,6 +176,21 @@ def claim_fields(obj):
 
 
 PROSE_FIELDS = {"drafted_question", "missing"}  # wording carried, presence graded
+RUNNER_ERROR_PREFIX = "RUNNER_ERROR:"
+RUNNER_ERROR_NOTE = "runner error: no pipeline observation"
+# Unicode 15 and 16's printable, non-mark Default_Ignorable_Code_Point values.
+HANGUL_FILLERS = "\u115f\u1160\u3164\uffa0"
+
+
+def has_readable_draft(text: str) -> bool:
+    """Require a visible base in this draft while keeping its wording intact."""
+    return any(
+        char != "\N{BRAILLE PATTERN BLANK}"
+        and char not in HANGUL_FILLERS
+        and not category(char).startswith("M")
+        and has_visible_character(char)
+        for char in text
+    )
 
 
 def compare(field, want, got):
@@ -200,6 +216,13 @@ def compare(field, want, got):
         return ok, None if ok else f"expected ABSENT ({want['absent']}), got {got!r}"
     if want is None:
         return True, None  # unspecified
+    if field == "drafted_question":
+        if not isinstance(want, str):
+            return False, "authored drafted question must be text"
+        if got is not None and not isinstance(got, str):
+            return False, "recorded drafted question must be text or null"
+        if want and not has_readable_draft(want):
+            return False, "authored drafted question contains no visible character"
     if field in PROSE_FIELDS:
         if isinstance(want, list):
             g = got if isinstance(got, (list, tuple)) else ([] if got is None else [got])
@@ -209,10 +232,7 @@ def compare(field, want, got):
         want_present = want not in (None, "", [])
         got_present = got not in (None, "", [])
         if field == "drafted_question" and want_present:
-            if isinstance(want, str) and not has_visible_character(want):
-                return False, "authored drafted question contains no visible character"
-            if isinstance(got, str):
-                got_present = has_visible_character(got)
+            got_present = isinstance(got, str) and has_readable_draft(got)
         if want_present != got_present:
             return False, f"presence: expected {'a drafted question' if want_present else 'no question'}, got {got!r}"
         return True, (f"carried: want {want!r} · got {got!r}" if str(want) != str(got) else None)
@@ -491,6 +511,13 @@ def main() -> int:
             prev = json.loads(pathlib.Path(out_path).read_text(encoding="utf-8"))
             results = prev.get("results", [])
             done_ids = {r["id"] for r in results}
+            # Older writers could credit a walk error. Its route is enough
+            # to correct the grade without replaying or inferring any claims.
+            for row in results:
+                if str(row.get("route")).startswith(RUNNER_ERROR_PREFIX) and row["passed"] is True:
+                    row["passed"] = False
+                    if RUNNER_ERROR_NOTE not in row["disagreements"]:
+                        row["disagreements"].append(RUNNER_ERROR_NOTE)
             print(f"resume: {len(done_ids)} case(s) already sealed in {out_path}",
                   flush=True)
         except Exception as e:                     # noqa: BLE001 — reported
@@ -530,8 +557,8 @@ def main() -> int:
                 calendar_window=und.window_at(now), now=now,
                 health=und.health, provider=und.provider)
         except Exception as e:                     # noqa: BLE001 — recorded
-            walked = {"route": f"RUNNER_ERROR: {e!r}"[:200], "claims": {}}
-            disagreements = ["runner error: no pipeline observation"]
+            walked = {"route": f"{RUNNER_ERROR_PREFIX} {e!r}"[:200], "claims": {}}
+            disagreements = [RUNNER_ERROR_NOTE]
         else:
             disagreements = []
         secs = round(time.monotonic() - t0, 1)

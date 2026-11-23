@@ -202,6 +202,74 @@ class TestResponderDraftEvidence(unittest.TestCase):
         self.assertEqual(carried, [])
 
 
+class TestResponderDraftRevisionTwo(unittest.TestCase):
+    def test_dots_or_a_base_character_are_needed_to_show_a_question(self):
+        from packages.spine.understand.runs import parse_response
+
+        def grade(target, recording):
+            claim = parse_response("u6", {
+                "confidence": 0.9, "rationale": "There are two fictional gallery entrances.",
+                "drafted_question": recording,
+            })
+            case = {"expect_model": {"u6": {"drafted_question": target}}}
+            return R.grade_case_model(case, {"u6": R.claim_fields(claim)})
+
+        visible = "Which door?"
+        # Both characters are useful in ordinary text. In these two controls
+        # the raised dots and the arrow supply something the reader can see.
+        for recording in ("⠺⠓⠊⠉⠓⠀⠙⠕⠕⠗⠦", "Which door is marked ➡️?"):
+            misses, carried = grade(visible, recording)
+            self.assertEqual(misses, [])
+            self.assertIn(repr(recording), carried[0])
+
+        for blank in ("\N{BRAILLE PATTERN BLANK}", "\N{VARIATION SELECTOR-16}"):
+            for target, recording in ((visible, blank), (blank, visible)):
+                with self.subTest(target=ascii(target), recording=ascii(recording)):
+                    misses, carried = grade(target, recording)
+                    self.assertTrue(misses, f"Credited an empty display: {carried!r}")
+
+    def test_a_resumed_score_does_not_credit_a_previously_recorded_runner_error(self):
+        import io
+        import json
+        import os
+        from contextlib import redirect_stdout
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        # Earlier runner versions wrote this pair of values on a failed
+        # walk. No replay or reference answer is needed to identify the error.
+        error = {
+            "id": "fictional-walk-error", "classes": ["drafts"], "passed": True,
+            "route": "RUNNER_ERROR: RuntimeError('fictional walk unavailable')",
+            "disagreements": [], "carried": [], "spend_total_usd": 0,
+        }
+        good = {**error, "id": "fictional-success", "route": "continue"}
+        with TemporaryDirectory() as tmp:
+            folder = pathlib.Path(tmp)
+            output = folder / "record.json"
+            output.write_text(json.dumps({"results": [error, good]}), encoding="utf-8")
+            (folder / "cases.json").write_text(
+                json.dumps([{"id": row["id"]} for row in (error, good)]), encoding="utf-8")
+            with (
+                patch.dict(os.environ, {
+                    "SPINE_DATABASE_URL": "fictional-unused",
+                    "TRANCHE_FILES": "cases.json", "TRANCHE_OUT": str(output),
+                }),
+                patch.object(R, "CORPUS", folder),
+                patch.object(R.psycopg, "connect"),
+                patch.object(R, "route_in_force"),
+                patch.object(R, "understand_and_route") as walk,
+                redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(R.main(), 0)
+            walk.assert_not_called()
+            resumed = json.loads(output.read_text(encoding="utf-8"))
+
+        self.assertEqual(resumed["cases_run"], 2)
+        self.assertEqual(resumed["passed"], 1, resumed["results"])
+        self.assertEqual(resumed["strata"]["drafts"]["pass"], 1)
+
+
 class TestTrancheEvidenceWriteout(unittest.TestCase):
     def test_the_writer_requires_observed_fields_and_never_passes_a_runner_error(self):
         from collections import namedtuple
@@ -249,6 +317,11 @@ class TestTrancheEvidenceWriteout(unittest.TestCase):
             "unspecified": (None, walk(missing), True),
             "invisible-recording": (visible, walk(invisible), False),
             "invisible-target": (invisible, walk(visible), False),
+            "filler-recording": (visible, walk("\N{HANGUL FILLER}"), False),
+            "filler-target": ("\N{HANGUL FILLER}", walk(visible), False),
+            "boolean-draft-target": (True, walk(visible), False),
+            "list-draft-target": ([visible], walk(visible), False),
+            "non-text-draft-representation": (visible, walk({"drafted_question": True}), False),
             "spanish": (visible, walk(spanish), True),
             "japanese": (visible, walk(japanese), True),
             "failed-authored": (absent, RuntimeError("example runner error"), False),
