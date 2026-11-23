@@ -1464,6 +1464,53 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
         self.assertEqual(sorted(self._her_new_alarm_written(report, words)),
                          [0, 1], "her alarm was saved other than once")
 
+    # ── listed: main's own report path (round four, the doors' class) ────
+    @unittest.expectedFailure
+    def test_OPEN_a_report_at_her_doors_is_answered_while_her_campus_row_is_held(self):
+        """OPEN (#690 round four, listed by the doors' audit, `DOORS.md`;
+        no owning issue yet). A report, not a contest, at the report door
+        and at the text door, as the application's login, while a second
+        session holds her campus's own row FOR UPDATE: each waits on it
+        with no bound (the card's insert shares that row through its
+        foreign key, under the channel's lock, at the session's lock
+        timeout of none), as on main. Read from `pg_blocking_pids`, then
+        the holder lets go. Outside #690 (it is every report's own write,
+        not an alarm's road), listed for the orchestrator to file.
+        EXPECTED_FAILURE: no owning issue yet, a report at the web or text door never waits without a bound on a lock (her campus's row through the card's insert, a content key's row), so a holder of her campus's row never delays a report's reply
+        EXPECTED_FAILURE_PATH: packages/spine/intake/intake.py
+        EXPECTED_FAILURE_PATH: packages/spine/intake/damper.py
+        """
+        from packages.spine.api import app as app_module
+        tag = uuid.uuid4().hex[:10]
+        waited = []
+        with mock.patch.object(app_module, "_conn", _app_conn(self.app_dsn)):
+            for act in (
+                    lambda c: c.post("/api/reports", json={
+                        "reporter_ref": f"r-{tag}@example.edu",
+                        "content_text": f"The fictional {tag} lamp is out."}),
+                    lambda c: c.post("/webhooks/sms/inbound", json={
+                        "from_number": "+15550144",
+                        "body": f"the fictional {tag} lift is stuck"})):
+                holder, _ = self._campus_held_until()
+                pid = holder.info.backend_pid
+                client = made._client()
+                self.addCleanup(client.close)
+                th, bh = made._run(lambda: act(client))
+                seen = False
+                deadline = time.monotonic() + BOUND
+                while th.is_alive() and time.monotonic() < deadline:
+                    if self._rows("SELECT count(*) FROM pg_stat_activity "
+                                  "WHERE %s = ANY (pg_blocking_pids(pid))",
+                                  pid)[0][0]:
+                        seen = True
+                        break
+                    time.sleep(0.01)
+                holder.rollback()
+                self.assertEqual(made._result(self, th, bh).status_code, 200)
+                waited.append(seen)
+        self.assertEqual(waited, [False, False],
+                         "a report waited on her campus's row with no bound")
+
     # ── C: her calm contest past the bound ───────────────────────────────
     def test_C1_her_calm_contest_past_the_bound_is_kept_and_her_page_says_so(self):
         """C-1 (the independent check's finding 2; #690 round two, D3). Her

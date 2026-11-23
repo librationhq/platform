@@ -493,8 +493,10 @@ ROW_WAIT_MS = 250
 #: 2.5 s: the supported holder of her campus's row is the governed
 #: handoff's ratify and revoke (`triage/handoff.py`, `_start`: 250 ms lock
 #: timeout, 2 s statement timeout), which hold it for one short
-#: transaction (measured in #690 round four's pull request); this outlasts
-#: one such statement and the two bounds of a try.
+#: transaction: measured, 10.6-11.9 ms for a ratify and 7.2-9.6 ms for a
+#: revoke, whole transaction, through their routes (#690 round four's pull
+#: request); this outlasts one such statement at its own timeout and the
+#: two bounds of a try.
 SAVE_WITHIN_MS = 2500
 
 #: THE DRAIN'S BOUND (2026-11-22, #690 round two; the independent check's
