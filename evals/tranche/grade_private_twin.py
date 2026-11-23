@@ -111,9 +111,18 @@ def ascertain(case, harness):
 
 def recorded_field_grade(case, raw, harness, grade_case_model):
     """Compare available fields and declared abstentions, keeping missing evidence distinct."""
+    from evals.tranche.refusal_attribution import refusal_attribution
+
     declared = case["expect"].get("abstained", {})
     observed_abstentions = {step: want for step, want in declared.items() if step in raw}
     complete = len(declared) == len(observed_abstentions)
+    for step, want in observed_abstentions.items():
+        if want.get("cause") == "refusal" and raw[step].get("cause") == "refusal":
+            # Only its recorded attribution tells a refusal from a wire failure.
+            attributed = refusal_attribution(raw[step])
+            if attributed is False:
+                return False
+            complete = complete and attributed is True
     observed_model = {}
     for step, fields in case["expect_model"].items():
         if not fields or step in declared:
