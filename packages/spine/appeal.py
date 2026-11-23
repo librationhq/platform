@@ -727,8 +727,8 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
     appeal ON THE SAME ANCHOR with the same words (and, un-anchored, the
     same where and when), found by recomputing the damper's `content_key`
     over the rows' own words — so it can never cross to another anchor's
-    card (door 5064's S3′). Returns `(appeal_id, card_id, routed_to)` or
-    None. The caller holds the campus's appeal lock (`record_content_key`
+    card (door 5064's S3′). Returns `(appeal_id, card_id, holder)` (round
+    four's E4: ~~`routed_to`~~, `_HOLDER_SQL`'s) or None. The caller holds the campus's appeal lock (`record_content_key`
     requires the arrival path's lock). ponytail: a scan of the anchor's
     window of open appeals, stopped at the first match and reached only on
     a repeat; a keyed index if a campus ever carries thousands.
@@ -772,9 +772,12 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
     if anchored_hit and can_engage:
         # #669: a card that can hold is held by a sealed act of her own
         return None
+    # (round four's E4: ~~a.routed_to~~ the holder rule, `_HOLDER_SQL`:
+    # the door's reply to a folded contest says a named human holds it only
+    # while that seat is active, as her page does)
     cur.execute(
-        "SELECT a.appeal_id, a.card_id, a.routed_to, a.concerns, c.overlay, "
-        "a.opened_by "
+        "SELECT a.appeal_id, a.card_id, " + _HOLDER_SQL + ", a.concerns, "
+        "c.overlay, a.opened_by "
         "FROM spine.appeals a JOIN spine.cards c "
         "ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id "
         "WHERE a.tenant_id = %s AND a.state <> 'answered' "
@@ -845,14 +848,16 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                     (f"{tenant_id}:appeal",))
         # THE IDENTITY LEG — a hit steps it aside (B4)
         if not hit:
+            # (round four's E4: ~~routed_to~~ the holder rule, for the
+            # door's reply to her contest folded into this one)
             cur.execute(
-                "SELECT appeal_id, card_id, routed_to, "
-                "concerns->>'report_id' FROM spine.appeals "
-                "WHERE tenant_id = %s AND state <> 'answered' "
-                "AND concerns->>'report_id' IS NOT DISTINCT FROM %s "
-                "AND opened_by = %s "
-                "AND created_at > now() - make_interval(secs => %s) "
-                "ORDER BY created_at LIMIT 1",
+                "SELECT a.appeal_id, a.card_id, " + _HOLDER_SQL + ", "
+                "a.concerns->>'report_id' FROM spine.appeals a "
+                "WHERE a.tenant_id = %s AND a.state <> 'answered' "
+                "AND a.concerns->>'report_id' IS NOT DISTINCT FROM %s "
+                "AND a.opened_by = %s "
+                "AND a.created_at > now() - make_interval(secs => %s) "
+                "ORDER BY a.created_at LIMIT 1",
                 (tenant_id, str(report_id) if report_id else None, by,
                  APPEAL_BURST["window_seconds"]))
             held = cur.fetchone()

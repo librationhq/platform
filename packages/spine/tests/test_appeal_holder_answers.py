@@ -1709,6 +1709,41 @@ class Away(_Campus):
                          OPS)
 
 
+    def test_H3_the_door_s_reply_to_her_folded_alarm_reads_the_same_holder_rule(self):  # noqa: E501
+        """Round four's E4: every reader of the routed seat that speaks to
+        her follows the one holder rule. The reviewer's K8 drives the
+        identity collapse (calm words); this drives the other collapse that
+        returns a holder to the door: her identical alarm, from the same
+        receipt, folded into her open alarm contest whose card is already
+        held (`_recorded_appeal_hit`). While the holder is active the
+        door's reply says a named human holds it; after the seat has left,
+        only that she contested, as her page says."""
+        words = "There is smoke in the fictional h3 hall."
+        self.assertTrue(tripwire_hit(words), "fixture: the words are calm")
+        self._on_call(OPS)
+        mine = self._report("h3-alarm")
+        first = self._contest_raw(mine, words)
+        self.assertEqual(first["words"], HELD)
+        self.assertEqual(self._row(first["appeal_id"])[1], OPS)
+        self._q("UPDATE spine.operators SET active = false WHERE "
+                "tenant_id = %s AND handle = %s", T1, OPS)
+        self.addCleanup(self._q, "UPDATE spine.operators SET active = true "
+                        "WHERE tenant_id = %s AND handle = %s", T1, OPS)
+        again = self._contest_raw(mine, words)
+        self.assertEqual(again["appeal_id"], first["appeal_id"],
+                         "fixture: her alarm was not folded")
+        self.assertNotIn(HELD, self._her_page(mine["receipt"]))
+        self.assertEqual(again["words"], UNHELD, "the door told her a named "
+                         "human holds her contest; its seat has left")
+
+    def _contest_raw(self, mine, words):
+        self.client.cookies.clear()
+        r = self.client.post("/api/reports", json={
+            "content_text": words, "appeal": {"receipt": mine["receipt"]}})
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+
 class Door(_Campus):
     """Acceptance line 9's second half: the unauthorized."""
 

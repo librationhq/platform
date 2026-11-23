@@ -399,7 +399,8 @@ class RoundTwo(base._Campus):
         self.assertEqual(r.status_code, 200, r.text)
         return r.json()
 
-    @unittest.expectedFailure
+    # (#651 round four, E4: ~~@unittest.expectedFailure~~ and the mark's
+    # three lines below removed: the door's reply reads the holder rule)
     def test_K8_the_door_s_reply_to_a_folded_contest_says_a_departed_seat_holds_it(self):  # noqa: E501
         """OPEN (there before this change: the door's reply read the row's
         seat before it, and the cure moved her page, the seats' list and
@@ -411,9 +412,6 @@ class RoundTwo(base._Campus):
         row's `routed_to` for a collapse, read by `api/app.py`'s reply),
         while her page, read the next moment, says only "You said this was
         wrong." Two member surfaces disagree, and the reply is untrue.
-        EXPECTED_FAILURE: no owning issue yet; the door's reply to a contest folded into an open one reads its holder by the same rule as her page (an active seat, otherwise nobody)
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
-        EXPECTED_FAILURE_PATH: packages/spine/api/app.py
         """
         self._on_call(OPS)
         mine = self._report("k8-folded")
