@@ -1,34 +1,42 @@
-"""The attack on #690 (pull request #808, head `8b164669`), round one.
+"""The attack on #690 (pull request #808): round one at `8b164669`, round
+two at `de0b2fd9` (the cure).
 
 The issue's first line: "A person who sends an alarm gets her reply, and
 its 911 line, at once: her alarm never waits on her card's row while a
-worker or a seat holds it". The change bounds every lock wait inside
-`open_appeal` and queues her alarm past the bound. Three findings:
+worker or a seat holds it". Round one's findings, each now held by a test
+that passes at `de0b2fd9`:
 
-  * BLOCKING. Her receipt page (`POST /r/{receipt}`) is one of her two
-    doors. After `open_appeal` has answered, the route seals the §5.8
-    deflection (`api/app.py::_seal_deflection`), which reads her card's row
-    `FOR UPDATE OF c` with no lock timeout, before her 911 page is
-    returned: on a held card whose row the sweep (across its provider call)
-    or a seat holds, her 911 page waits for the holder.
-  * BLOCKING. Past the bound her alarm waits in the queue, and nothing on
-    her card says so: a close that comes after her alarm, before the drain,
-    is admitted, and her alarm then lands on a closed card and holds
-    nothing. Without the bound her alarm holds the card first and the
-    close is refused.
-  * OPEN. The write the bound falls back on (`appeal._queue`) has no bound
-    of its own: a holder of her campus's own row delays her 911 reply
-    without limit.
+  * her receipt page's 911 page waited at the deflection's seal (cured:
+    the seal is taken NOWAIT and deferred);
+  * a close that came after her queued alarm overtook it (cured: a waiting
+    alarm counts as a hold, `route/apply.py`);
+  * the queue write the bound falls back on had no bound (re-aimed in
+    round two to what it meant, and unmarked: cured).
+
+Round two's findings, on the cure:
+
+  * BLOCKING. The act that reads the queue for a waiting alarm holds her
+    card's row and then waits, with no bound, on the web door's channel
+    lock; alarms waiting on that lock at the door hold it in turn and meet
+    the card's row: the database finds the cycle and kills a waiter. Her
+    alarm is lost with a server error and the close it should have
+    blocked is admitted.
+  * OPEN (no owning issue yet). A deferred seal is written once per press
+    and counts against the web door's cap: another member's emergency
+    report is queued behind one card's deferred seals.
+  * OPEN (#816). A deferred seal, and the contact attempt it records, carry
+    the drain's moment, not when she was shown the guidance.
 
 Entries are public: `POST /api/reports` with her receipt and without,
-`POST /r/{receipt}`, the console's routes (as the signed-in fictional seat)
-or their own functions inside a transaction held open, the intake worker's
-drain tick, and the product's own worker beat paused inside the provider
-call. States are held by construction (a row lock on a second session, the
-beat paused inside the call); a wait is read from what a session waited on
-(`pg_stat_activity`, `pg_blocking_pids`), never from seconds on a clock.
-The doors and the drain run as the application's own login (`spine_app`).
-Fictional campus and identities only.
+`POST /r/{receipt}`, the render route, the console's routes (as the
+signed-in fictional seat) or their own functions inside a transaction held
+open, the intake worker's drain tick, and the product's own worker beat
+paused inside the provider call. States are held by construction (a row
+lock or the channel lock on a second session, the beat paused inside the
+call); a wait is read from what a session waited on (`pg_stat_activity`,
+`pg_blocking_pids`), never from seconds on a clock. The doors and the
+drain run as the application's own login (`spine_app`). Fictional campus
+and identities only.
 """
 import html
 import os
@@ -275,54 +283,288 @@ class AtHerDoorsAsTheApplication(nw._Borrowed, unittest.TestCase):
             "nothing: a close that came after it was admitted while it "
             "waited in the queue")
 
-    @unittest.expectedFailure
-    def test_OPEN_her_alarm_past_the_bound_is_answered_while_her_campus_row_is_held(self):
-        """OPEN (attack on #808, round one; no owning issue yet). Her card
-        is held by her first alarm. A session holds her campus's own row
-        (`spine.tenants`) FOR UPDATE, the lock the governed handoff's
-        ratify and revoke take (`triage/handoff.py`). She sends a new alarm
-        in other words at the web door, as `spine_app`. Her appeal's insert
-        meets that row through its foreign key and is turned back at the
-        bound (250 ms), as the change says; then the write the bound falls
-        back on, her queue row (`appeal._queue`, whose foreign key names the
-        same row), waits for the holder with no bound at all, while her
-        request still holds the campus's `member_web` lock. Her 911 reply
-        comes only when the holder lets go. OPEN, not blocking: in the
-        supported way of running that row is held only by the handoff's own
-        short ratify and revoke (250 ms lock timeout, 2 s statement
-        timeout), and every report's own insert waits on it on main too; it
-        is real for any longer holder of the campus's row, or of the queue's
-        table (a plain CREATE INDEX on it).
-        EXPECTED_FAILURE: no owning issue yet, a bounded-out alarm's fallback write never waits without a bound (the queue row is written under the bound, or the campus's row is never locked FOR UPDATE), so a holder of the campus's row never delays her 911 reply past the bound
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
-        EXPECTED_FAILURE_PATH: packages/spine/triage/handoff.py
-        """
+    def test_her_alarm_past_the_bound_is_answered_while_her_campus_row_is_held(self):
+        """Round one's OPEN finding (no owning issue then), re-aimed in
+        round two to what it meant, and unmarked. Her card is held by her
+        first alarm. A session holds her campus's own row (`spine.tenants`)
+        FOR UPDATE, the lock the governed handoff's ratify and revoke take
+        (`triage/handoff.py`), until both her replies below have come. She
+        sends a new alarm in other words at the web door and from her
+        receipt page, as `spine_app`. Every write of hers takes a key share
+        on that row, so nothing of hers can be saved while it is held: what
+        round one found was that the write the bound falls back on, her
+        queue row, then waited for the holder with no bound at all, and her
+        911 reply came only when the holder let go. What is asked now: each
+        reply comes while the holder still holds, says truthfully that
+        nothing was saved (no `queued`, no `appealed`), carries the 911 line
+        (the JSON's flag; her page's standing safety line first), and
+        nothing of hers is written; once the holder lets go, her press again
+        is saved, once. (Round one, unmarked, failed at `(True, False) !=
+        (False, True)`, waiting on the queue's insert.)"""
+        from packages.spine import ride_back
         from packages.spine.api import app as app_module
+        from packages.spine.api import receipt_door
         report, alarm, first = self._held()
         new = "There is a fire in the fictional campus hall."
         holder = self._seat_conn()
-        her = made._client()
+        her, page = made._client(), made._client()
         self.addCleanup(her.close)
+        self.addCleanup(page.close)
+        queued_before = self._queue()
         with mock.patch.object(app_module, "_conn",
                                nw._app_conn(self.app_dsn)):
             with holder.transaction():
                 holder.execute("SELECT 1 FROM spine.tenants WHERE "
                                "tenant_id = %s FOR UPDATE", (db_util.TENANT,))
-                th, bh = made._run(lambda: self._contest(report["receipt"],
-                                                         new, her))
-                waited, on = _blocked_or_done(
-                    self.conn, th, [holder.info.backend_pid],
-                    "spine.intake_overflow")
-                answered = not th.is_alive()
-            out = made._result(self, th, bh)
-        self.assertEqual((out["disposition"], out["emergency_redirect"]),
-                         ("queued", True), "fixture: she was not bounded out")
-        self.assertEqual(self._appeals(report["report_id"]), [first])
+                runs = [made._run(lambda: her.post("/api/reports", json={
+                            "content_text": new,
+                            "appeal": {"receipt": report["receipt"]}})),
+                        made._run(lambda: _from_her_page(
+                            page, report["receipt"], new))]
+                answered = nw._answered(runs)
+                still = bool(self.conn.execute(
+                    "SELECT count(*) FROM pg_stat_activity WHERE pid = %s "
+                    "AND state = 'idle in transaction'",
+                    (holder.info.backend_pid,)).fetchone()[0])
+                written = (self._appeals(report["report_id"]), self._queue())
+            told, shown = [made._result(self, t, b) for t, b in runs]
+            again = her.post("/api/reports", json={
+                "content_text": new,
+                "appeal": {"receipt": report["receipt"]}})
+        self.assertEqual((answered, still), ([True, True], True),
+                         "her reply waited for the holder of her campus's "
+                         "row")
         self.assertEqual(
-            (waited, answered), (False, True),
-            "past the bound, her alarm's queue write waited for the holder "
-            f"of her campus's row with no bound (waiting on: {on})")
+            (told.status_code, told.json().get("disposition"),
+             told.json().get("emergency_redirect")), (503, None, True),
+            "she was not told truthfully that nothing was saved, with the "
+            f"911 line: {told.text}")
+        safety = html.escape(ride_back.SAFETY)
+        self.assertEqual(
+            (shown.status_code, safety in shown.text,
+             html.escape(receipt_door.CONTEST_QUEUED) in shown.text),
+            (503, True, False), shown.text)
+        self.assertEqual(written, ([first], queued_before),
+                         "something of hers was written while nothing could "
+                         "be saved")
+        self.assertEqual((again.status_code, again.json()["disposition"]),
+                         (200, "appealed"), again.text)
+        self.assertEqual(len(self._appeals(report["report_id"])), 2,
+                         "her press again was not saved exactly once")
 
+    def test_alarms_waiting_at_the_door_and_closes_behind_them_never_deadlock(self):
+        """BLOCKING (attack on #808, round two: the cure's D2). Six cards
+        that can hold. An arrival holds the web door's channel lock
+        (`{campus}:member_web`, a session holding it by construction, as a
+        report in flight does); six members' alarms, one per card, wait on
+        it at the door, as `spine_app`. Then a seat's not-campus close on
+        each card, by the route's own function: each takes its card's row
+        (`commit_action`'s FOR NO KEY UPDATE), passes its guard, and waits,
+        holding that row and with no bound, on the same channel lock
+        (`route/apply.py::_an_alarm_waits`), behind the alarms. The arrival
+        lets go. Each alarm in turn holds the channel lock and meets its
+        card's row, held by the close behind it: a cycle the alarm's bound
+        would end, but an alarm still waiting on the channel lock past the
+        database's deadlock timeout finds it first, and the database
+        breaks it by killing a waiter. What is asked: no deadlock (the
+        issue's acceptance: the database's deadlock count unchanged); every
+        alarm answered (queued or appealed, never an error); every close
+        refused, because every alarm came first; and after the drain every
+        card held."""
+        from packages.spine.api import app as app_module
+        from packages.spine.intake import worker as intake_worker
+        from packages.spine.triage import ratify
+        n = 6
+        cards = []
+        for _ in range(n):
+            report, tag = self._report()
+            cards.append((report, made._alarm(tag)))
+        d0 = nw._deadlocks(self.conn)
+        arrival = self._seat_conn()
+
+        def waiting_on_the_channel(k):
+            # read from pg_stat_activity: k sessions wait on an advisory lock
+            deadline = time.monotonic() + BOUND
+            while time.monotonic() < deadline:
+                if self.conn.execute(
+                        "SELECT count(*) FROM pg_stat_activity WHERE "
+                        "datname = current_database() AND wait_event_type = "
+                        "'Lock' AND wait_event = 'advisory'").fetchone()[0] \
+                        >= k:
+                    return
+                time.sleep(0.01)
+            raise AssertionError("fixture: the waits never came")
+
+        def alarm_at(c, report, words):
+            r = c.post("/api/reports", json={
+                "content_text": words, "appeal": {"receipt": report["receipt"]}})
+            return r.status_code, r.json().get("disposition")
+
+        def close(seat, report):
+            with seat.transaction():
+                try:
+                    ratify.dispose_not_campus(
+                        seat, tenant_id=db_util.TENANT,
+                        card_id=report["card_id"], actor_ref=made.SEAT,
+                        reason="Fictional: not this campus.")
+                    return "closed"
+                except Exception as exc:  # noqa: BLE001 - the outcome is read
+                    return type(exc).__name__
+        with mock.patch.object(app_module, "_conn",
+                               nw._app_conn(self.app_dsn)):
+            with arrival.transaction():
+                arrival.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
+                                (f"{db_util.TENANT}:member_web",))
+                alarms = []
+                for report, words in cards:
+                    c = made._client()
+                    self.addCleanup(c.close)
+                    alarms.append(made._run(
+                        lambda c=c, r=report, w=words: alarm_at(c, r, w)))
+                waiting_on_the_channel(n)
+                closes = [made._run(lambda s=self._seat_conn(), r=report:
+                                    close(s, r)) for report, _ in cards]
+                waiting_on_the_channel(2 * n)
+            nw._answered(alarms + closes)
+            told = [b.get("result", type(b.get("error")).__name__)
+                    for _, b in alarms]
+            closed = [made._result(self, t, b) for t, b in closes]
+        deadlocks = nw._deadlocks(self.conn) - d0
+        self._due()
+        intake_worker.drain_tick(self._app(), tenant_id=db_util.TENANT)
+        finals = [self._card(r["card_id"])[0] for r, _ in cards]
+        self.assertEqual(
+            (deadlocks, [t for t in told if not isinstance(t, tuple)],
+             [c for c in closed if c == "DeadlockDetected"]), (0, [], []),
+            f"alarms {told}; closes {closed}; cards after the drain "
+            f"{finals}: the close waits on the web door's channel lock "
+            "holding her card's row, and the database broke the cycle by "
+            "killing a waiter")
+        self.assertEqual((closed, finals),
+                         (["ActionRefused"] * n, ["engaged"] * n))
+
+    def _engaged_unsealed(self, label):
+        """A member's emergency report through the web door: its card held
+        (`engaged`), the deflection not yet confirmed (no seal)."""
+        filed = self.client.post("/api/reports", json={
+            "content_text": f"There is a fire near the fictional {label} "
+                            "hall"})
+        self.assertEqual(filed.status_code, 200, filed.text)
+        her = filed.json()
+        self.assertEqual(self._card(her["card_id"])[0], "engaged")
+        return her
+
+    @unittest.expectedFailure
+    def test_OPEN_her_deferred_seals_never_queue_another_members_report(self):
+        """OPEN (attack on #808, round two: the cure's D1; no owning issue
+        yet). Her emergency report holds her card; its row is held (the
+        handoff sweep's mode, as across its provider call). Her page
+        confirms the deflection six times (the render route, which the
+        member page calls on render and on each retry): each press is
+        answered `sealed: false` and writes one more deferred seal, in the
+        tripwire lane of the web door's queue, with nothing to tell them
+        apart. Those rows count against the web door's cap as reports do
+        (`damper.window_counts`), and the door's own drain spends its turns
+        on them and can land none. Another member's emergency report then
+        arrives with the window three short of the cap: it is queued, not
+        admitted, so no card and no hold until a later drain, and the member
+        page tells that person the campus is receiving an unusual number of
+        reports. OPEN, not blocking: with the in-process provider a hold of
+        a card's row is brief and the rows drain within a tick; it is real
+        with a provider that answers slowly (not wired) or presses repeated
+        while a row is held. (The change declares that deferred seals count
+        in the backlog; not that one card writes one per press.)
+        EXPECTED_FAILURE: no owning issue yet, one card's deferred seal is kept once, and a deferred seal never counts against the web door's cap nor takes the drain's turns from a member's report
+        EXPECTED_FAILURE_PATH: packages/spine/deflection.py
+        EXPECTED_FAILURE_PATH: packages/spine/intake/damper.py
+        """
+        from packages.spine.api import app as app_module
+        with mock.patch.object(app_module, "_conn",
+                               nw._app_conn(self.app_dsn)):
+            her = self._engaged_unsealed("seal-press")
+            other = made._client()
+            self.addCleanup(other.close)
+            with self._row_held(her["card_id"]):
+                pressed = [self.client.post(
+                    f"/api/reports/{her['report_id']}/deflection-rendered",
+                    json={"render_token": her["render_token"]}).json()
+                    for _ in range(6)]
+                landed, _ = damper.window_counts(
+                    self.conn, tenant_id=db_util.TENANT,
+                    source_channel="member_web")
+                with mock.patch.dict(damper.ADMISSION,
+                                     {"unverified_per_window": landed + 3}):
+                    theirs = other.post("/api/reports", json={
+                        "reporter_ref": "seal-press-other@example.edu",
+                        "content_text": "There is smoke in the fictional "
+                                        "seal-press lab."})
+        self.assertEqual(pressed, [{"sealed": False,
+                                    "already_sealed": False}] * 6)
+        self.assertEqual(
+            (theirs.status_code, theirs.json()["disposition"],
+             theirs.json()["emergency_redirect"]), (200, "admitted", True),
+            "another member's emergency report was queued behind her "
+            f"deferred seals ({len(self._queue())} rows waiting)")
+
+    @unittest.expectedFailure
+    def test_OPEN_a_deferred_seal_records_when_she_was_shown_the_guidance(self):
+        """OPEN (attack on #808, round two: the cure's D1, declared; owned by
+        #816). Her emergency report holds her card; its row is held when
+        her page confirms the deflection, so the seal is deferred. FIXTURE:
+        she was shown the page ten minutes before the drain (the queue
+        row's `provenance.time` and `enqueued_at`, a row write, as the
+        clock's K-1 does). The drain writes `redirect.deflection_sealed`
+        and ruling 4's `redirect.contact_attempted`, which records the
+        showing as the contact attempt: both carry the drain's moment, and
+        nothing in either says when she was shown the guidance. The record
+        of when a person in danger was shown the emergency line, and of when
+        the system's contact attempt happened, is ten minutes late, and
+        whatever reads the handoff's clocks from it starts them late.
+        EXPECTED_FAILURE: #816, a deflection's seal written late records when she was shown the page (its payload, or a sibling literal the governed handoff admits)
+        EXPECTED_FAILURE_PATH: packages/spine/deflection.py
+        EXPECTED_FAILURE_PATH: packages/spine/triage/handoff.py
+        """
+        import datetime
+        import json as _json
+        from packages.spine.api import app as app_module
+        from packages.spine.intake import worker as intake_worker
+        with mock.patch.object(app_module, "_conn",
+                               nw._app_conn(self.app_dsn)):
+            her = self._engaged_unsealed("seal-late")
+            with self._row_held(her["card_id"]):
+                pressed = self.client.post(
+                    f"/api/reports/{her['report_id']}/deflection-rendered",
+                    json={"render_token": her["render_token"]}).json()
+        self.assertEqual(pressed["sealed"], False)
+        [(oid, said)] = self._rows(
+            "SELECT overflow_id, payload->'provenance'->>'time' FROM "
+            "spine.intake_overflow WHERE tenant_id = %s AND payload ? 'seal' "
+            "AND drained_at IS NULL", db_util.TENANT)
+        shown = (datetime.datetime.fromisoformat(said)
+                 - datetime.timedelta(minutes=10))
+        self._rows("UPDATE spine.intake_overflow SET enqueued_at = "
+                   "enqueued_at - interval '10 minutes', payload = jsonb_set("
+                   "payload, '{provenance,time}', to_jsonb(%s::text)) WHERE "
+                   "tenant_id = %s AND overflow_id = %s RETURNING 1",
+                   shown.isoformat(), db_util.TENANT, oid)
+        intake_worker.drain_tick(self._app(), tenant_id=db_util.TENANT)
+        records = self._rows(
+            "SELECT literal, created_at, payload FROM spine.event_staging "
+            "WHERE tenant_id = %s AND card_id = %s AND literal IN "
+            "('redirect.deflection_sealed', 'redirect.contact_attempted') "
+            "ORDER BY literal", db_util.TENANT, her["card_id"])
+        self.assertEqual([r[0] for r in records],
+                         ["redirect.contact_attempted",
+                          "redirect.deflection_sealed"],
+                         "fixture: the deferred seal did not land")
+        late = [(literal, (at - shown).total_seconds())
+                for literal, at, payload in records
+                if abs((at - shown).total_seconds()) > 60
+                and (payload if isinstance(payload, dict)
+                     else _json.loads(payload)).get("shown_at")
+                != shown.isoformat()]
+        self.assertEqual(late, [], "the record says she was shown the "
+                         "guidance, and contacted, later than she was")
 
 if __name__ == "__main__":
     unittest.main()
