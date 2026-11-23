@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 
 from pydantic import BaseModel
 
-from packages.spine.understand.contracts import Abstained, CLAIM_TYPES
+from packages.spine.understand.contracts import Abstained, CLAIM_TYPES, evaluated_fields
 
 
 _INVALID_RECEIPT = "Invalid pipeline receipt"
@@ -26,10 +26,13 @@ class ReceiptEvidence:
             if isinstance(claim, Abstained) and claim.abstained is not True:
                 raise ValueError()
             values = claim.model_dump(mode="python", include=model.model_fields.keys(), warnings=False)
-            # In-place edits to a default list do not update model_fields_set.
+            # A runner result records the fields it evaluated, defaults included.
+            # Any other typed claim, even an equal one, establishes only what was
+            # set on it. In-place edits to a default list do not update model_fields_set.
+            evaluated = evaluated_fields(claim)
             fields = {
                 name: value for name, value in values.items()
-                if name in claim.model_fields_set
+                if name in evaluated or name in claim.model_fields_set
                 or value != model.model_fields[name].get_default(call_default_factory=True)
             }
             # Validate detached values even when Pydantic previously accepted
@@ -51,7 +54,7 @@ class ReceiptEvidence:
 
 
 def capture_receipt(step: str, receipt: Mapping | BaseModel | ReceiptEvidence) -> ReceiptEvidence:
-    """Capture a native step result or its complete or compact recorded fields."""
+    """Capture a pipeline step result, a typed claim, or its complete or compact recorded fields."""
     if not isinstance(step, str) or step not in CLAIM_TYPES:
         raise ValueError(_INVALID_RECEIPT)
     model: type[BaseModel] = CLAIM_TYPES[step]
@@ -68,12 +71,7 @@ def capture_receipt(step: str, receipt: Mapping | BaseModel | ReceiptEvidence) -
                 if data.get("abstained", True) is not True:
                     raise ValueError()
         elif isinstance(receipt, (model, Abstained)):
-            if isinstance(receipt, Abstained):
-                model = Abstained
-                if receipt.abstained is not True:
-                    raise ValueError()
-            # The pipeline evaluated native defaults as part of the step result.
-            data = receipt.model_dump(mode="python", include=model.model_fields.keys(), warnings=False)
+            return ReceiptEvidence(receipt)
         else:
             raise ValueError()
         return ReceiptEvidence(model.model_validate(data, strict=True))
