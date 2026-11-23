@@ -1163,7 +1163,17 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                     overflow_id, payload, priority, queued_at = row
                     claimed["id"] = overflow_id
                     claimed["payload"] = payload
-                    if "appeal" in payload:
+                    if "seal" in payload:
+                        # #690 round four (D1): a deflection's seal a door
+                        # deferred (her card's row was held as she was
+                        # shown the page), written now under the seal's own
+                        # rule and the drain's bound (`deflection`)
+                        from packages.spine import appeal, deflection
+                        out = deflection.seal_queued(
+                            conn, tenant_id=tenant_id, payload=payload,
+                            queued_at=queued_at,
+                            bound_ms=appeal.QUEUED_ROW_WAIT_MS)
+                    elif "appeal" in payload:
                         # ruling 252 (door 5050's B1): an un-anchored appeal
                         # queued past the web cap opens when it drains.
                         out = _open_queued_appeal(conn, tenant_id, payload,

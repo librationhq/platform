@@ -963,6 +963,186 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
         self.assertEqual(intake_worker.drain_tick(
             app, tenant_id=db_util.TENANT)["drained"], 0)
 
+    # ── P: her receipt page's seal (round four, D1) ──────────────────────
+    def _seals(self, card):
+        return self._rows(
+            "SELECT literal, count(*) FROM spine.event_staging WHERE "
+            "tenant_id = %s AND card_id = %s AND literal IN "
+            "('redirect.deflection_sealed', 'redirect.contact_attempted') "
+            "GROUP BY literal ORDER BY literal", db_util.TENANT, card)
+
+    def _deferred_seals(self):
+        return self._rows(
+            "SELECT payload FROM spine.intake_overflow WHERE tenant_id = %s "
+            "AND " + damper.ACTIVE + " AND payload ? 'seal' ORDER BY "
+            "enqueued_at", db_util.TENANT)
+
+    def test_P1_her_page_is_answered_and_her_seal_lands_once_after_the_holder(self):
+        """P-1 (the attack on #808's first finding; #690 round four, D1).
+        Her card is held by her first alarm, sent at the report door (no
+        render sealed). A named human's contact attempt runs inside a
+        transaction held open (the route's own function: her card's row
+        FOR UPDATE). She sends the same alarm again from her receipt page,
+        as the application's login: her 911 page comes back while the seat
+        still holds the row, and nothing of the seal was written then; the
+        seal she is owed waits in the queue with the moment she was shown
+        the page and none of her words. The seat commits; the intake
+        worker's tick, as the application's login, writes the seal once (the
+        card already `contact_attempted` by the seat, so no second advance);
+        a second tick writes nothing.
+
+        Red on the head the attack judged (`8b164669`): her page waits for
+        the seat's transaction at the seal's `FOR UPDATE OF c`."""
+        from packages.spine.api import app as app_module
+        from packages.spine.api import receipt_door
+        from packages.spine.intake import worker as intake_worker
+        from packages.spine.triage import release
+        report, alarm, first = self._held()
+        card = report["card_id"]
+        self._age(card)
+        self._burst_live(report["report_id"], alarm)
+        self.assertEqual(self._seals(card), [], "fixture: already sealed")
+        seat = self._seat_conn()
+        page = made._client()
+        self.addCleanup(page.close)
+        with mock.patch.object(app_module, "_conn", _app_conn(self.app_dsn)):
+            with seat.transaction():
+                release.record_contact_attempt(
+                    seat, tenant_id=db_util.TENANT, card_id=card,
+                    actor_ref=SEAT, reason="Fictional: the seat called.")
+                run = made._run(lambda: page.post(
+                    f"/r/{report['receipt']}",
+                    content=urlencode({"why": alarm}),
+                    headers={"content-type":
+                             "application/x-www-form-urlencoded"}))
+                [answered] = _answered([run])
+                held_then = self._seals(card)
+                kept = self._deferred_seals()
+        self.assertTrue(answered, "her 911 page waited for the seat's "
+                        "transaction on her card")
+        shown = made._result(self, *run)
+        self.assertEqual(shown.status_code, 200, shown.text)
+        self.assertIn(html.escape(receipt_door.DEFLECTION_HEADING), shown.text)
+        self.assertEqual(self._appeals(report["report_id"]), [first])
+        self.assertEqual(held_then, [], "a seal was written past the bound")
+        [(deferred,)] = kept
+        self.assertEqual(set(deferred), {"source_channel", "seal",
+                                         "provenance"})
+        self.assertEqual(deferred["seal"], {"report_id": report["report_id"]})
+        self.assertTrue(deferred["provenance"]["time"])
+
+        app = self._app()
+        tick = intake_worker.drain_tick(app, tenant_id=db_util.TENANT)
+        self.assertEqual(tick["drained"], 1, tick)
+        self.assertEqual(self._seals(card), [
+            ("redirect.contact_attempted", 1),
+            ("redirect.deflection_sealed", 1)],
+            "her seal did not land once (the seat's own attempt is the one "
+            "contact_attempted)")
+        self.assertEqual(self._deferred_seals(), [])
+        self.assertEqual(intake_worker.drain_tick(
+            app, tenant_id=db_util.TENANT)["drained"], 0)
+        self.assertIn(("redirect.deflection_sealed", 1), self._seals(card))
+
+    def test_P2_the_render_route_never_waits_and_its_deferred_seal_is_one(self):
+        """P-2 (#690 round four, D1, the class: the render route is her
+        door too). Her emergency report holds her card (born `engaged`,
+        nothing sealed). A second session holds the card's row FOR UPDATE
+        (the sweep's mode). Her page's render confirmation, as the
+        application's login, is answered while the holder holds: `sealed:
+        false` (true: nothing is sealed yet) and the seal deferred. Her
+        page confirms again (still held): a second deferral, nothing
+        written. The holder lets go; the tick writes ONE seal and ONE
+        advance (`engaged` -> `contact_attempted`): the second deferred row
+        finds it sealed. A later confirmation answers `already_sealed`
+        without taking the row's lock."""
+        from packages.spine.api import app as app_module
+        from packages.spine.intake import worker as intake_worker
+        tag = uuid.uuid4().hex[:12]
+        filed = self.client.post("/api/reports", json={
+            "reporter_ref": f"her-{tag}@example.edu",
+            "content_text": made._alarm(tag)})
+        self.assertEqual(filed.status_code, 200, filed.text)
+        her = filed.json()
+        card = her["card_id"]
+        self.assertEqual(self._card(card)[0], "engaged")
+        callers = [made._client() for _ in range(3)]
+        for c in callers:
+            self.addCleanup(c.close)
+
+        def confirm(c):
+            return lambda: c.post(
+                f"/api/reports/{her['report_id']}/deflection-rendered",
+                json={"render_token": her["render_token"]})
+        with mock.patch.object(app_module, "_conn", _app_conn(self.app_dsn)):
+            with self._row_held(card) as holding:
+                runs, answered = [], []
+                for c in callers[:2]:
+                    runs.append(made._run(confirm(c)))
+                    answered += _answered(runs[-1:])
+                    if not answered[-1]:
+                        break
+                still = holding()
+                held_then = self._seals(card)
+            self.assertEqual((answered, still), ([True, True], True),
+                             "her render confirmation waited for the holder")
+            replies = [made._result(self, t, b) for t, b in runs]
+            self.assertEqual([(r.status_code, r.json()) for r in replies],
+                             [(200, {"sealed": False,
+                                     "already_sealed": False})] * 2)
+            self.assertEqual(held_then, [])
+            self.assertEqual(len(self._deferred_seals()), 2)
+            tick = intake_worker.drain_tick(self._app(),
+                                            tenant_id=db_util.TENANT)
+            self.assertEqual(tick["drained"], 2, tick)
+            self.assertEqual(self._seals(card), [
+                ("redirect.contact_attempted", 1),
+                ("redirect.deflection_sealed", 1)])
+            self.assertEqual(self._card(card)[0], "contact_attempted")
+            with self._row_held(card) as holding:
+                again = made._run(confirm(callers[2]))
+                [done] = _answered([again])
+                still = holding()
+        self.assertEqual((done, still), (True, True))
+        later = made._result(self, *again)
+        self.assertEqual((later.status_code, later.json()),
+                         (200, {"sealed": True, "already_sealed": True}))
+
+    def test_P3_a_deferred_seal_is_never_written_for_a_hold_that_ended(self):
+        """P-3 (#690 round four, D1: never a false seal). As P-1, with a
+        plain holder of the row; the holder lets go and a named human then
+        releases the hold (attempt, then confirmation). The drain finds no
+        live deflection on her card and writes no seal: the queue row is
+        finished, nothing sealed, nothing dead-lettered (the rule refused
+        it; the drain's log line says so, by class)."""
+        from packages.spine.api import app as app_module
+        from packages.spine.intake import worker as intake_worker
+        report, alarm, first = self._held()
+        card = report["card_id"]
+        self._burst_live(report["report_id"], alarm)
+        page = made._client()
+        self.addCleanup(page.close)
+        with mock.patch.object(app_module, "_conn", _app_conn(self.app_dsn)):
+            with self._row_held(card):
+                run = made._run(lambda: page.post(
+                    f"/r/{report['receipt']}",
+                    content=urlencode({"why": alarm}),
+                    headers={"content-type":
+                             "application/x-www-form-urlencoded"}))
+                [answered] = _answered([run])
+        self.assertTrue(answered)
+        self.assertEqual(made._result(self, *run).status_code, 200)
+        self.assertEqual(len(self._deferred_seals()), 1)
+        self._release(card)
+        self.assertNotIn(self._card(card)[0], ("engaged",
+                                               "contact_attempted"))
+        tick = intake_worker.drain_tick(self._app(), tenant_id=db_util.TENANT)
+        self.assertEqual(tick["drained"], 1, tick)
+        self.assertNotIn(("redirect.deflection_sealed", 1), self._seals(card),
+                         "a seal was written for a hold that had ended")
+        self.assertEqual(self._deferred_seals(), [])
+        self.assertEqual(self._quarantined(), 0)
+
     # ── S: her campus's own row held (round four, D3) ────────────────────
     def _campus_held_until(self, release_on_wait=False):
         """A second session holds her campus's own row FOR UPDATE (the lock

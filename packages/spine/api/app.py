@@ -32,10 +32,11 @@ from pydantic import (BaseModel, ConfigDict, Field, ValidationError,
                       field_validator, model_validator)
 from starlette.concurrency import run_in_threadpool
 
-from packages.spine import appeal, ride_back
+from packages.spine import appeal, deflection, ride_back
 from packages.spine.api import receipt_door, session
 from packages.spine.console.queue import (
     EvidenceRow, QueuePage, read_evidence, read_queue)
+from packages.spine.intake import damper
 from packages.spine.intake.damper import submit_report
 from packages.spine.intake.intake import engages
 from packages.spine.intake.tripwire import tripwire_hit
@@ -502,101 +503,54 @@ def _seal_deflection(tenant_id: str, report_id: uuid.UUID) -> DeflectionSealOut:
     the card carries no live deflection. Only reports created by member_web
     intake are compatible. Callers must first establish either the public
     callback's render capability or the receipt page's admitted emergency
-    contest. This private function is not a public route."""
+    contest. This private function is not a public route.
+
+    (2026-11-23, #690 round four, decision D1: the rule itself now lives in
+    `packages/spine/deflection.py`, unchanged, shared with the queue's
+    drain. ~~"the card row is locked FOR UPDATE"~~ with no bound: it is
+    locked under `appeal.ROW_WAIT_MS`, and where nothing is left to write
+    no lock is taken. Past the bound nothing is written here, the seal is
+    DEFERRED to the queue (`deflection.defer`, its moment of showing kept on
+    the row) and the drain writes it when the row is free, under the same
+    rule; this answers `sealed: false`, which is true until then. Her page
+    is never held for the record.)"""
     with _conn() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (tenant_id,))
-        with conn.transaction():
-            with conn.cursor() as cur:
-                cur.execute(
-                    "SELECT r.card_id, c.overlay, r.source_channel "
-                    "FROM spine.reports r "
-                    "JOIN spine.cards c ON c.tenant_id = r.tenant_id "
-                    "AND c.card_id = r.card_id "
-                    "WHERE r.tenant_id = %s AND r.report_id = %s "
-                    "FOR UPDATE OF c",
-                    (tenant_id, report_id))
-                row = cur.fetchone()
-                if row is None:
-                    raise HTTPException(404, "unknown report")
-                card_id, overlay, source_channel = row
-                if source_channel != MEMBER_WEB_CHANNEL:
-                    raise HTTPException(
-                        409, "This endpoint cannot confirm a web deflection "
-                             "for this report.")
-                # `contact_attempted` is STILL the live §5.8 hold (M5a,
-                # ruling ④): a re-confirmed render after the advance
-                # below must answer already_sealed, never a false 409 —
-                # the deflection genuinely rendered, twice.
-                if overlay not in ("engaged", "contact_attempted"):
-                    raise HTTPException(
-                        409, "no live deflection on this card — sealing "
-                             "it would be a false event")
-                import json
-                cur.execute(
-                    "SELECT count(*) FROM spine.event_staging "
-                    "WHERE tenant_id = %s AND card_id = %s "
-                    "AND literal = 'redirect.deflection_sealed'",
-                    (tenant_id, card_id))
-                already = cur.fetchone()[0] > 0
-                if not already:
-                    cur.execute(
-                        "INSERT INTO spine.event_staging (tenant_id, "
-                        "card_id, literal, payload) VALUES "
-                        "(%s, %s, 'redirect.deflection_sealed', %s)",
-                        (tenant_id, card_id, json.dumps({
-                            "surface": "member_web",
-                            "report_ref": str(report_id),
-                            "_actor": {"type": "system_job",
-                                       "ref": "member_web_surface"}})))
-                # ── RULING ④'s MACHINE HALF (M5a): the confirmed render
-                # IS the contact attempt — the surface genuinely showed
-                # the person the 911 guidance, and the machine records
-                # exactly what it did, nothing more. The CAS is the
-                # dedup (engaged → contact_attempted fires exactly once
-                # per engagement; seal and advance commit in ONE
-                # transaction, so no crash can split them — the window
-                # the already-sealed path actually heals is the DEPLOY
-                # boundary: a card sealed before M5a sits at `engaged`
-                # and advances the next time the surface re-confirms;
-                # there is no backfill, said plainly). The card stays
-                # under a LIVE hold either way — only a named human's
-                # handoff-confirmed (triage/release.py) releases it.
-                #
-                # NARROWED FROM §5.8's OWN SRC, disclosed (the M5a
-                # door's #5): the statespec's contact_attempted text
-                # says "retrying on the seeded cadence/ladder — the
-                # wait is a named floor-4 clock member." M5a ships ONE
-                # attempt (ruling ④'s "Auto-attempt" re-scopes the
-                # count) and NO floor-4 clock for a card parked at
-                # contact_attempted — the retry cadence and the clock
-                # member are OWED, docketed in the M5a banner. And the
-                # per-card deflection_sealed dedup above would deny a
-                # SECOND engagement its own seal if a reengage performer
-                # ever lands (REFINEMENT maps overlay_reengage →
-                # redirect.deflection_sealed; "each engagement seals its
-                # own deflection") — no such performer exists today;
-                # that day, this dedup must become per-engagement.
-                cur.execute(
-                    "UPDATE spine.cards SET overlay = 'contact_attempted' "
-                    "WHERE tenant_id = %s AND card_id = %s "
-                    "AND overlay = 'engaged'",
-                    (tenant_id, card_id))
-                if cur.rowcount == 1:
-                    cur.execute(
-                        "INSERT INTO spine.event_staging (tenant_id, "
-                        "card_id, literal, payload) VALUES "
-                        "(%s, %s, 'redirect.contact_attempted', %s)",
-                        (tenant_id, card_id, json.dumps({
-                            "surface": "member_web",
-                            "report_ref": str(report_id),
-                            "_actor": {"type": "system_job",
-                                       "ref": "member_web_surface"}})))
-                if already:
-                    return DeflectionSealOut(sealed=True,
-                                             already_sealed=True)
-    return DeflectionSealOut(sealed=True)
+        try:
+            out = deflection.seal(conn, tenant_id=tenant_id,
+                                  report_id=report_id,
+                                  bound_ms=appeal.ROW_WAIT_MS)
+        except deflection.UnknownReport:
+            raise HTTPException(404, "unknown report")
+        except deflection.NotAWebReport:
+            raise HTTPException(
+                409, "This endpoint cannot confirm a web deflection "
+                     "for this report.")
+        except deflection.NoLiveDeflection:
+            raise HTTPException(
+                409, "no live deflection on this card — sealing "
+                     "it would be a false event")
+        except damper.RowHeld:
+            try:
+                deflection.defer(conn, tenant_id=tenant_id,
+                                 report_id=report_id,
+                                 shown_at=datetime.now(
+                                     timezone.utc).isoformat(),
+                                 bound_ms=appeal.ROW_WAIT_MS)
+            except damper.RowHeld:
+                # her guidance is never withheld for the record: the
+                # card stays unsealed, on the unrendered road (the
+                # handoff sweep's pass for an engaged card no surface
+                # sealed), and this line says so, by class only
+                logging.getLogger(__name__).warning(
+                    "deflection: a seal could be neither written nor "
+                    "deferred within the bound (RowHeld); the card stays "
+                    "unrendered")
+            return DeflectionSealOut(sealed=False)
+    return DeflectionSealOut(sealed=True,
+                             already_sealed=(out == "already_sealed"))
 
 
 @app.get("/r/{receipt}", response_class=HTMLResponse, include_in_schema=False)
