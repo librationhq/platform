@@ -25,14 +25,15 @@ decoration.
 """
 from __future__ import annotations
 
+import dataclasses
 import json
 
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.resolve import Assignment, RoutingException, resolve
 from packages.spine.statespec.model import (
     Aud, Base, CardState, INTERNAL_ACTIONS, NOTICE_IN_FLIGHT, Notice,
-    NoticeObj, OVERLAY_LIVE, Overlay, Protect, Resolve, REFINEMENT, actions,
-    live_notice, obligations_met)
+    NoticeObj, OVERLAY_LIVE, Overlay, Protect, Resolve, REFINEMENT,
+    TERMINALS, actions, live_notice, obligations_met)
 from packages.spine.tenancy import assert_session_tenant
 
 
@@ -116,6 +117,81 @@ def _real_state(cur, tenant_id, card_id) -> CardState | None:
         audiences=tuple(Aud(status) for _idx, status in slots),
         notices=notices, prior_terminal=Base(prior) if prior else None,
         stale_pending=stale or cur.fetchone()[0])
+
+
+#: A WAITING ALARM COUNTS AS A HOLD (2026-11-23, #690 round four, decision
+#: D2; the attack on #808's second finding). An alarm her door could not
+#: open at once (a row it must lock was held past the bound, or the web
+#: door's cap was full) waits in `spine.intake_overflow` as a tripwire-lane
+#: row naming her report; the drain will open it and, on a card that can
+#: take `overlay_engage`, hold the card. Until then the card reads `none`,
+#: and an act a live hold would refuse could overtake her alarm: admitted
+#: now, it leaves the drain a closed card that nothing holds. So every act
+#: a live hold refuses is refused while such an alarm waits: exactly those
+#: the statespec's own guards refuse on the card as read with its overlay
+#: `engaged` and admit as it reads `none` (computed from the guards, never
+#: listed: today `early_not_campus`, `late_not_campus`, `close_unverified`,
+#: `merge`, `reterminalize` and `seal_proof`, the terminal gate), and never
+#: an act that itself sets a live overlay. Only a card that can hold now
+#: (`none`, base not a terminal) is asked: on any other the alarm, when it
+#: lands, holds nothing, so it blocks nothing.
+#: Read UNDER THE CARD'S LOCK (`_real_state`'s FOR NO KEY UPDATE), then
+#: under the web door's channel lock (`{campus}:member_web`, the lock every
+#: alarm's queue write and every drain hold), taken for the read alone: an
+#: alarm whose door has bounded out but not yet committed its queue row is
+#: waited for, never missed. The order is the card's row, then the channel
+#: lock, then a plain read of the queue's rows; the door and the drain take
+#: the channel lock first and the card's row last, under their bounds
+#: (250 ms, 1 ms), so a cycle always ends at their bound, never in a
+#: deadlock.
+WAITING_ALARM_REFUSAL = (
+    "an alarm for this report is waiting to be opened, and while it waits "
+    "the card is held as a live hold would hold it; this act is refused "
+    "until the alarm is opened. Nothing was written.")
+
+
+def _a_live_hold_would_refuse(action_name, before) -> bool:
+    """True when `action_name` is admitted on `before` as read and refused
+    on the same card with its overlay `engaged` (and does not itself set a
+    live overlay), on a card that can take `overlay_engage` now."""
+    if before.overlay is not Overlay.NONE or before.base in TERMINALS:
+        return False
+    act = _action(action_name, len(before.audiences) + 1,
+                  len(before.notices) + 1)
+    if not act.guard(before):
+        return False
+    if act.guard(dataclasses.replace(before, overlay=Overlay.ENGAGED)):
+        return False
+    return act.effect(before).overlay not in OVERLAY_LIVE
+
+
+def _an_alarm_waits(cur, tenant_id, card_id) -> bool:
+    """Under the card's lock: wait for the web door's channel lock, then
+    read whether an alarm for a report on this card waits in the queue (a
+    tripwire-lane appeal row not yet finished). The channel lock is taken
+    for the read only and let go at once (a session lock, unlocked here):
+    it is there to wait out a door that has bounded out and not yet
+    committed her queue row, and no member's door waits behind this act's
+    own write. An alarm that comes after the read meets this card's row,
+    which the act holds to its end, and is answered and queued at her
+    bound: the act came first, as it would without the queue."""
+    key = f"{tenant_id}:member_web"
+    cur.execute("SELECT pg_advisory_lock(hashtext(%s))", (key,))
+    try:
+        # in a savepoint, so a failed read leaves the transaction able to
+        # let the lock go below (a session lock outlives its transaction)
+        with cur.connection.transaction():
+            cur.execute(
+                "SELECT EXISTS (SELECT 1 FROM spine.intake_overflow o "
+                "JOIN spine.reports r ON r.tenant_id = o.tenant_id "
+                "AND r.report_id::text = o.payload->'appeal'->>'report_id' "
+                "WHERE o.tenant_id = %s AND o.drained_at IS NULL "
+                "AND o.priority = 'tripwire_lexicon' "
+                "AND o.payload ? 'appeal' AND r.card_id = %s)",
+                (tenant_id, card_id))
+            return cur.fetchone()[0]
+    finally:
+        cur.execute("SELECT pg_advisory_unlock(hashtext(%s))", (key,))
 
 
 def _guard_and_effect(action_name, before, belt=None):
@@ -323,6 +399,12 @@ def commit_action(conn, tenant_id, card_id, action_name, payload,
                     f"and found {found!r}: something else has moved it, "
                     "and routing must not write over whatever that was",
                     before)
+            elif (_a_live_hold_would_refuse(action_name, before)
+                    and _an_alarm_waits(cur, tenant_id, card_id)):
+                # #690 round four, D2: a waiting alarm counts as a hold
+                refused = ActionRefused(
+                    f"{action_name!r} from {before.base.value!r}: "
+                    + WAITING_ALARM_REFUSAL, before, ("waiting_alarm",))
             else:
                 try:
                     after = _guard_and_effect(action_name, before, belt)

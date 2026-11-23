@@ -45,6 +45,7 @@ and identities only.
 import contextlib
 import datetime
 import html
+import json
 import os
 import pathlib
 import sys
@@ -1142,6 +1143,190 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
                          "a seal was written for a hold that had ended")
         self.assertEqual(self._deferred_seals(), [])
         self.assertEqual(self._quarantined(), 0)
+
+    # ── H: a waiting alarm counts as a hold (round four, D2) ─────────────
+    def _not_campus(self, card):
+        return self._seat(f"/api/console/cards/{card}/not-campus",
+                          {"reason": "Fictional: not this campus."})
+
+    def _refused_as_waiting(self, reply):
+        from packages.spine.route.apply import WAITING_ALARM_REFUSAL
+        return (reply.status_code, WAITING_ALARM_REFUSAL in reply.text)
+
+    def _queued_at_the_bound(self, report, words):
+        """Her alarm, as the application's login, while a seat's mode holds
+        her card's row past the bound: answered, queued, with 911."""
+        from packages.spine.api import app as app_module
+        her = made._client()
+        self.addCleanup(her.close)
+        with mock.patch.object(app_module, "_conn", _app_conn(self.app_dsn)):
+            with self._row_held(report["card_id"], "FOR NO KEY UPDATE"):
+                run = made._run(lambda: self._contest(report["receipt"],
+                                                      words, her))
+                [answered] = _answered([run])
+        self.assertTrue(answered, "fixture: she waited for the holder")
+        sent = made._result(self, *run)
+        self.assertEqual((sent["disposition"], sent["emergency_redirect"]),
+                         ("queued", True), "fixture: not queued")
+
+    def test_H1_a_close_after_her_queued_alarm_is_refused_until_it_lands(self):
+        """H-1 (the attack on #808's second finding; #690 round four, D2).
+        Her report's card can hold (`none`). Her first alarm meets its row
+        held past the bound and is queued. The holder lets go; a seat's
+        not-campus close, by the console's route, comes after her alarm and
+        before any drain: refused, naming the alarm that waits, nothing
+        written. The intake worker's tick, as the application's login,
+        lands her alarm: her card engaged. The same close again: refused by
+        the live hold itself. The database's deadlock count is unchanged.
+
+        Red on the head the attack judged (`8b164669`): the close is
+        admitted (200) and her alarm lands on a closed card that nothing
+        holds."""
+        from packages.spine.intake import worker as intake_worker
+        d0 = _deadlocks(self.conn)
+        report, tag = self._report()
+        card = report["card_id"]
+        self._queued_at_the_bound(report, made._alarm(tag))
+        first = self._not_campus(card)
+        self.assertEqual(self._refused_as_waiting(first), (409, True),
+                         first.text)
+        self.assertEqual(self._card(card)[0], "none")
+        self._due()
+        tick = intake_worker.drain_tick(self._app(), tenant_id=db_util.TENANT)
+        self.assertEqual(tick["drained"], 1, tick)
+        self.assertEqual(self._card(card)[0], "engaged")
+        again = self._not_campus(card)
+        self.assertEqual((again.status_code, self._card(card)[0]),
+                         (409, "engaged"), again.text)
+        self.assertNotIn("waiting to be opened", again.text)
+        self.assertEqual(_deadlocks(self.conn), d0)
+
+    def test_H2_the_flood_and_the_queue_rows_that_hold_nothing(self):
+        """H-2 (#690 round four, D2: the population, each case witnessed).
+        (a) An alarm queued past the web door's cap in a flood (main's own
+        road, no holder): the close is refused while it waits, and the
+        drain then holds the card. (b) Her calm contest queued at the bound
+        (not an alarm): the close on its card is admitted. (c) An
+        un-anchored alarm queued past the cap, whose card does not exist
+        yet: a close on another member's card is admitted. (d) Her alarm
+        queued on a card that cannot hold (closed): a named human's reopen
+        is admitted; the alarm blocks nothing a live hold would not.
+        (e) A queued alarm row that is poison: the close is refused while
+        it waits; the drain dead-letters it (into the quarantine, which the
+        paging lane pages: loud), and the block ends with it."""
+        from packages.spine.intake import worker as intake_worker
+        app = self._app()
+        # (a) the flood
+        flooded, tag = self._report()
+        landed, queued = damper.window_counts(
+            self.conn, tenant_id=db_util.TENANT, source_channel="member_web")
+        with mock.patch.dict(damper.ADMISSION,
+                             {"unverified_per_window": landed + queued}):
+            q = self._contest(flooded["receipt"], made._alarm(tag))
+        self.assertEqual(q["disposition"], "queued")
+        self.assertEqual(self._refused_as_waiting(
+            self._not_campus(flooded["card_id"])), (409, True))
+        self.assertEqual(intake_worker.drain_tick(
+            app, tenant_id=db_util.TENANT)["drained"], 1)
+        self.assertEqual(self._card(flooded["card_id"])[0], "engaged")
+        # (b) a calm contest waits: it holds nothing
+        calm_report, calm_tag = self._report()
+        with self._row_held(calm_report["card_id"]):
+            from packages.spine.api import app as app_module
+            with mock.patch.object(app_module, "_conn",
+                                   _app_conn(self.app_dsn)):
+                run = made._run(lambda: self._contest(
+                    calm_report["receipt"], made._calm(calm_tag)))
+                [answered] = _answered([run])
+        self.assertTrue(answered)
+        self.assertEqual(made._result(self, *run)["disposition"], "queued")
+        closed = self._not_campus(calm_report["card_id"])
+        self.assertEqual(closed.status_code, 200, closed.text)
+        # (c) an un-anchored alarm waits; its card is born at the drain
+        other, other_tag = self._report()
+        landed, queued = damper.window_counts(
+            self.conn, tenant_id=db_util.TENANT, source_channel="member_web")
+        with mock.patch.dict(damper.ADMISSION,
+                             {"unverified_per_window": landed + queued}):
+            bare = self.client.post("/api/reports", json={
+                "reporter_ref": f"bare-{other_tag}@example.edu",
+                "content_text": made._alarm(other_tag),
+                "appeal": {"where": "the fictional quad"}})
+        self.assertEqual(bare.json()["disposition"], "queued", bare.text)
+        closed = self._not_campus(other["card_id"])
+        self.assertEqual(closed.status_code, 200, closed.text)
+        # (d) a card that cannot hold: her alarm waits, the reopen passes
+        report, alarm, first = self._first_alarm_on_a_closed_card(
+            "closed_not_campus")
+        self._burst_live(report["report_id"], alarm)
+        self._queued_at_the_bound(report, alarm)
+        self.assertEqual(self._reopen(report["card_id"]).status_code, 200)
+        # (e) a poisoned alarm row: refused while it waits, then the block
+        # ends with its dead letter
+        poisoned, ptag = self._report()
+        self._rows(
+            "INSERT INTO spine.intake_overflow (tenant_id, payload, "
+            "priority) VALUES (%s, %s, 'tripwire_lexicon') RETURNING 1",
+            db_util.TENANT, json.dumps({
+                "source_channel": "member_web", "reporter_ref": None,
+                "verification_tier": "unverified", "content_text": 12345,
+                "provenance": {}, "occurred_at": None,
+                "appeal": {"where": None, "when": None,
+                           "report_id": poisoned["report_id"]}}))
+        self.assertEqual(self._refused_as_waiting(
+            self._not_campus(poisoned["card_id"])), (409, True))
+        q0 = self._quarantined()
+        intake_worker.drain_tick(app, tenant_id=db_util.TENANT)
+        self.assertEqual(self._quarantined(), q0 + 1,
+                         "the poisoned row was not dead-lettered")
+        closed = self._not_campus(poisoned["card_id"])
+        self.assertEqual(closed.status_code, 200, closed.text)
+
+    def test_H3_a_close_meets_a_door_that_has_bounded_out_and_not_committed(self):
+        """H-3 (#690 round four, D2: the act and the door never cross). Her
+        door has bounded out and written her queue row, and is paused
+        before it commits (an injected wait after `appeal._queue`). A seat's
+        close, by the route, takes her card's row, then waits on the web
+        door's channel lock (read from `pg_stat_activity`: an advisory
+        wait), never reading past her uncommitted row. Her door commits;
+        the close reads her waiting alarm and is refused. No deadlock."""
+        from packages.spine import appeal
+        from packages.spine.api import app as app_module
+        d0 = _deadlocks(self.conn)
+        report, tag = self._report()
+        card = report["card_id"]
+        entered, go = threading.Event(), threading.Event()
+        real = appeal._queue
+
+        def queue_then_pause(*args, **kwargs):
+            out = real(*args, **kwargs)
+            entered.set()
+            if not go.wait(BOUND):
+                raise AssertionError("fixture: never released")
+            return out
+        her = made._client()
+        self.addCleanup(her.close)
+        with mock.patch.object(app_module, "_conn", _app_conn(self.app_dsn)), \
+                mock.patch.object(appeal, "_queue", queue_then_pause):
+            with self._row_held(card, "FOR NO KEY UPDATE"):
+                th, bh = made._run(lambda: self._contest(
+                    report["receipt"], made._alarm(tag), her))
+                self.assertTrue(entered.wait(BOUND), "fixture: no queue")
+            tc, bc = made._run(lambda: self._not_campus(card))
+            waited = made._waiting_or_done(self.conn, tc)
+            on = self._rows(
+                "SELECT wait_event FROM pg_stat_activity WHERE "
+                "wait_event_type = 'Lock' AND pid <> pg_backend_pid()")
+            go.set()
+            sent = made._result(self, th, bh)
+            closed = made._result(self, tc, bc)
+        self.assertEqual((waited, on), (True, [("advisory",)]),
+                         "the close did not wait for her door's commit")
+        self.assertEqual(sent["disposition"], "queued")
+        self.assertEqual(self._refused_as_waiting(closed), (409, True),
+                         closed.text)
+        self.assertEqual(self._card(card)[0], "none")
+        self.assertEqual(_deadlocks(self.conn), d0)
 
     # ── S: her campus's own row held (round four, D3) ────────────────────
     def _campus_held_until(self, release_on_wait=False):
