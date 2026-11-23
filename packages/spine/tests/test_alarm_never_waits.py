@@ -16,6 +16,9 @@ What these tests hold (`appeal.py`, `open_appeal` and `submit_appeal`;
     `appeal.QUEUED_ROW_WAIT_MS`, never the door's: nobody's reply, and not
     the worker's tick, waits on a queued row (N-1); a calm contest past the
     bound is kept, lands once, and her page says it waits in line (C-1);
+  * (round three, after #634) her appeal's clock starts inside the bound:
+    a bounded-out alarm leaves no appeal and no clock, and once drained her
+    clock runs from when the door received her (K-1);
   * the bound never outlives the appeal's own decision;
   * the handoff sweep is not changed (its contract pins the card's row FOR
     UPDATE across the provider call): an alarm that must write on a card
@@ -40,6 +43,7 @@ from a reply that a bounded wait could not have produced. Fictional campus
 and identities only.
 """
 import contextlib
+import datetime
 import html
 import os
 import pathlib
@@ -845,6 +849,119 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
         self.assertEqual(self._queue(), [])
         self.assertEqual(self._done(), [("tripwire_lexicon",
                                          {"source_channel": "member_web"})] * 3)
+
+    # ── K: her appeal's clock (#634) meets the bound ─────────────────────
+    def test_K1_a_bounded_out_alarm_leaves_no_clock_and_lands_clocked_from_her_door(self):
+        """K-1 (#690 round three, after main's #634: her appeal's clock
+        starts inside `open_appeal`, `escalation.start_appeal_clock`, under
+        the bound). The clock's insert takes one lock of its own, its
+        table's ROW EXCLUSIVE; a second session holds `spine.appeal_clocks`
+        IN SHARE MODE (what a plain CREATE INDEX on it takes) until said
+        otherwise. Her first alarm on her own card, at the door as the
+        application's login, gets as far as her appeal's insert and the
+        card's engage, then meets the held table at her clock's insert: she
+        is answered within the bound, queued, with the 911 line, and nothing
+        of it is left half-written (no appeal, no clock, no staged act, her
+        card not engaged; the queue row whole). The intake worker's tick,
+        as the application's login, meets the same table at the drain's
+        own bound and turns the row back: still nothing written, the row
+        deferred, never quarantined. FIXTURE: she asked ten minutes ago
+        (the queue row's own received time and `enqueued_at` moved back: a
+        row write, never a sleep). The holder lets go; the tick lands her
+        alarm once: her appeal, her act, her card engaged, and her clock
+        started at the time the door received her (`provenance.time`, the
+        earlier of it and the database's clock), not at the drain.
+
+        No cure of its own: main's clock merged inside the bound, which is
+        what this holds. Red if the clock's start moves outside the bound
+        (her reply waits on the table) or if the drain loses her received
+        time (her clock starts at the drain, ten minutes late)."""
+        from packages.spine.api import app as app_module
+        from packages.spine.intake import worker as intake_worker
+        report, tag = self._report()
+        alarm = made._alarm(tag)
+        card = report["card_id"]
+        app = self._app()
+        her = made._client()
+        self.addCleanup(her.close)
+
+        def written():
+            return self._rows(
+                "SELECT (SELECT count(*) FROM spine.appeals WHERE tenant_id "
+                "= %s AND concerns->>'report_id' = %s), (SELECT count(*) "
+                "FROM spine.appeal_clocks k JOIN spine.appeals a USING "
+                "(tenant_id, appeal_id) WHERE k.tenant_id = %s AND "
+                "a.concerns->>'report_id' = %s), (SELECT count(*) FROM "
+                "spine.event_staging WHERE tenant_id = %s AND card_id = %s "
+                "AND literal = 'appeal.opened')", db_util.TENANT,
+                report["report_id"], db_util.TENANT, report["report_id"],
+                db_util.TENANT, card)[0]
+        holder = self._seat_conn()
+        with holder.transaction():
+            holder.execute("LOCK TABLE spine.appeal_clocks IN SHARE MODE")
+            with mock.patch.object(app_module, "_conn",
+                                   _app_conn(self.app_dsn)):
+                run = made._run(lambda: self._contest(report["receipt"],
+                                                      alarm, her))
+                [answered] = _answered([run])
+            at_the_door = written()
+            card_then = self._card(card)
+            kept = self._queue()
+            ticked = None
+            if answered:
+                self._due()
+                tick = made._run(lambda: intake_worker.drain_tick(
+                    app, tenant_id=db_util.TENANT))
+                [ticked] = _answered([tick])
+                at_the_drain = written()
+                deferred = self._queue()
+        self.assertTrue(answered, "her alarm waited on her clock's table "
+                        "with no bound")
+        queued = made._result(self, *run)
+        self.assertEqual((queued["disposition"], queued["emergency_redirect"],
+                          queued.get("appeal_id")), ("queued", True, None))
+        self.assertEqual((at_the_door, card_then[0]), ((0, 0, 0), "none"),
+                         "a bounded-out alarm left an appeal, a clock, an "
+                         "act or an engaged card behind")
+        self.assertEqual(kept, [(report["report_id"], alarm,
+                                 "tripwire_lexicon", None)])
+        self.assertTrue(ticked, "the drain waited on her clock's table")
+        self.assertEqual(made._result(self, *tick)["drained"], 0)
+        self.assertEqual(at_the_drain, (0, 0, 0))
+        self.assertEqual(deferred, [(report["report_id"], alarm,
+                                     "tripwire_lexicon", True)])
+        self.assertEqual(self._quarantined(), 0)
+
+        # FIXTURE: she asked ten minutes ago
+        [(asked,)] = self._rows(
+            "UPDATE spine.intake_overflow SET enqueued_at = enqueued_at - "
+            "interval '10 minutes', payload = jsonb_set(payload, "
+            "'{provenance,time}', to_jsonb(to_char(((payload->'provenance'"
+            "->>'time')::timestamptz - interval '10 minutes') AT TIME ZONE "
+            "'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"+00:00\"'))) WHERE "
+            "tenant_id = %s AND " + damper.ACTIVE + " RETURNING "
+            "(payload->'provenance'->>'time')::timestamptz",
+            db_util.TENANT)
+        self._due()
+        tick = intake_worker.drain_tick(app, tenant_id=db_util.TENANT)
+        self.assertEqual(tick["drained"], 1, tick)
+        self.assertEqual(written(), (1, 1, 1))
+        self.assertEqual(self._card(card)[0], "engaged")
+        [(started, created)] = self._rows(
+            "SELECT k.started_at, a.created_at FROM "
+            "spine.appeal_clocks k JOIN spine.appeals a USING (tenant_id, "
+            "appeal_id) WHERE k.tenant_id = %s AND "
+            "a.concerns->>'report_id' = %s", db_util.TENANT,
+            report["report_id"])
+        self.assertEqual(started, asked,
+                         "her clock did not start when the door received "
+                         "her")
+        self.assertGreaterEqual(created - started,
+                                datetime.timedelta(minutes=9),
+                                "fixture: the drain was not later than her "
+                                "asking")
+        self.assertEqual(intake_worker.drain_tick(
+            app, tenant_id=db_util.TENANT)["drained"], 0)
 
     # ── C: her calm contest past the bound ───────────────────────────────
     def test_C1_her_calm_contest_past_the_bound_is_kept_and_her_page_says_so(self):

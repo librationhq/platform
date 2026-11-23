@@ -779,6 +779,12 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
              "routed" if held_by else "opened", held_by))
         appeal_id = str(cur.fetchone()[0])
         # issue #634: her clock, from the moment the door received her
+        # (#690 round three: inside THE BOUND, so its insert's one lock of
+        # its own, its table's ROW EXCLUSIVE, is waited on no longer than
+        # the rest; past it, `RowHeld`, and the savepoint takes this
+        # appeal, its engage and its clock back together. A queued appeal
+        # keeps her received time through the drain, so its clock starts
+        # when she asked, not when it landed.)
         start_appeal_clock(cur, tenant_id=tenant_id, appeal_id=appeal_id,
                            provenance=provenance)
         # `tier` is the reporter's tier as witnessed at intake (anchored) or
