@@ -400,7 +400,7 @@ class WriteReachedThroughTheReaderRefusesTheSocket(unittest.TestCase):
                     self.assertEqual(posture.status_code, 200, posture.text)
                     self.assertEqual(posture.json(),
                                      {"elevate_safety_line": True})
-                    # and 0143's apply refuses the same reader
+                    # and the migration's apply refuses the same reader
                     with self.assertRaises(
                             psycopg.errors.InsufficientPrivilege):
                         with self.owner.transaction():
