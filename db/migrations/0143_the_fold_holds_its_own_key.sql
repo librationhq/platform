@@ -8,20 +8,25 @@
 -- again at landing, in every place the number lives (found by `rg 0143`,
 -- phone-number fixtures excluded; 2026-11-23, stage four):
 --   this file's name, line 1 and its `VALUES ('0143', ...)` below;
---   packages/spine/runtime_identity.py (4 comments and docstrings);
+--   packages/spine/runtime_identity.py (6 comments and docstrings);
 --   packages/spine/console/queue.py (2 comments, and the RUNTIME REFUSAL
 --     STRING of both console reads, "... and 0143 grants it this reader
 --     SET-only");
---   packages/spine/tests/test_migrations.py (the "0143" inventory key, its
---     two comment lines, `startswith("0143_")`, the SET-only message, the
---     anchor docstring);
+--   packages/spine/tests/test_migrations.py (6: the "0143" inventory key,
+--     its two comment lines, `startswith("0143_")`, the SET-only message,
+--     the anchor docstring);
+--   packages/spine/tests/test_console_reader_drift.py (3, one of them this
+--     file's NAME, read to run the apply-time reader check below);
 --   packages/spine/tests/: test_access_matrix (6), test_app_reaches_what_
 --     the_product_names (3), test_rls_probe (3), test_staging_kept (2),
---     test_definer_census (2), test_console (1), test_console_reader_drift
---     (1), test_fold_role_boundary (1), test_overflow_mark_and_scrub (1),
---     test_ac1_entrance_opener (1), and the stage-four modules that name it;
+--     test_definer_census (2), test_fold_connection (2),
+--     test_handoff_lock_drift (2), test_console (1), test_fold_role_boundary
+--     (1), test_overflow_mark_and_scrub (1), test_ac1_entrance_opener (1);
 --   db/apply_harness.py:1002, one comment (a FLOOR-TEST path: its own
 --     founder commit).
+-- Not this number: the fictional phone "555-0143" and "+15550143" in
+-- test_governed_handoff, test_governed_handoff_races, test_console_freeze,
+-- test_full_loop_rehearsal and test_fictional_register.
 -- One comment inside spine_guard.assert_protected_catalog's body still says
 -- "0136": that body is md5-pinned (packages/spine/tests/fold_guard_util.py,
 -- db/apply_harness.py), so its text is kept byte-identical; that "0136"
