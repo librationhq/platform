@@ -413,7 +413,7 @@ class EverySpellingOfTheCampusSealsWhatTheVerifierReads(unittest.TestCase):
         not touch. Main's worker sealed the configured spelling too; the
         change at bb1755a0 refused that spelling at every socket, and #482
         G3 (the cure of round one's A2) admits it again.
-        EXPECTED_FAILURE: no owning issue yet, the fold seals the campus id in its canonical form whatever spelling the worker was configured with, so her card's export verifies
+        EXPECTED_FAILURE: #823, the fold seals the campus id in its canonical form whatever spelling the worker was configured with, so her card's export verifies
         EXPECTED_FAILURE_PATH: packages/spine/store/fold.py
         EXPECTED_FAILURE_PATH: packages/spine/worker.py
         """
