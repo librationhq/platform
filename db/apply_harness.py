@@ -999,7 +999,7 @@ def main() -> int:
         # capability surface in the migration itself), so the probe's act
         # here is exactly the Gate-A deployment act, rehearsed: grant it
         # LOGIN and a scratch password. Do not re-grant 0116's old broad
-        # table capabilities: 0142 deliberately closes constructors and
+        # table capabilities: 0143 deliberately closes constructors and
         # direct proof writes before any app session is admitted.
         psql("ALTER ROLE spine_app LOGIN PASSWORD 'app';")
         psql("ALTER ROLE spine_fold LOGIN PASSWORD 'fold';")
