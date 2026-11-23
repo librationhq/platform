@@ -177,10 +177,14 @@ def _reopened(self):
 def _queue(self):
     """The rows still WAITING (#510, founder ruling 160: a landed row is
     marked `drained_at` and stays, with her words removed; the queue is
-    `damper.ACTIVE`)."""
+    `damper.ACTIVE`). The last column says whether a drain DEFERRED the row
+    (a `not_before` was written: a door's queue write leaves it empty).
+    (#690 round five, HOSTED: it read `not_before > now()`, a comparison
+    with the drain's one-second deferral clock, which a slow runner could
+    pass between the drain and the read.)"""
     return self._rows(
         "SELECT payload->'appeal'->>'report_id', payload->>'content_text',"
-        " priority, not_before > now() FROM spine.intake_overflow "
+        " priority, not_before IS NOT NULL FROM spine.intake_overflow "
         "WHERE tenant_id = %s AND " + damper.ACTIVE + " ORDER BY "
         "enqueued_at", db_util.TENANT)
 
@@ -303,6 +307,12 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
         self.client.cookies.clear()
         self.enterContext(mock.patch.dict(
             damper.ADMISSION, {"unverified_per_window": 500}))
+        # (#690 round five, HOSTED) a row a drain deferred is claimable
+        # again only when a test says so (`_due`, a row write), never
+        # because a slow runner let the one-second deferral pass inside a
+        # drain's pass
+        self.enterContext(mock.patch.object(damper, "HELD_RETRY_SECONDS",
+                                            3600))
         # every test starts with an empty queue: a row one test left would
         # be drained by the next test's first web report
         self.conn.execute("DELETE FROM spine.intake_overflow WHERE "
@@ -619,10 +629,11 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
         card's row with no bound (the drain call is still running)."""
         report, alarm, first = self._reopened()
         self._burst_live(report["report_id"], alarm)
-        landed, queued = damper.window_counts(
-            self.conn, tenant_id=db_util.TENANT, source_channel="member_web")
+        # the web door's cap full by construction (#690 round five, HOSTED:
+        # it read the window's count and set the cap to it, and a report
+        # leaving the 60 s window in between left the cap unfilled)
         with mock.patch.dict(damper.ADMISSION,
-                             {"unverified_per_window": landed + queued}):
+                             {"unverified_per_window": 0}):
             q = self._contest(report["receipt"], alarm)
             tag = uuid.uuid4().hex[:12]
             behind = self.client.post("/api/reports", json={
@@ -661,7 +672,7 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
         self.assertEqual(
             deferred,
             [mine, (None, f"The fictional {tag} door is stuck.", "normal",
-                    None)],
+                    False)],
             "her alarm was not kept, whole and deferred, ahead of the report "
             "behind it")
         self.assertEqual(quarantined, 0, "her alarm was taken for poison")
@@ -933,7 +944,7 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
                          "a bounded-out alarm left an appeal, a clock, an "
                          "act or an engaged card behind")
         self.assertEqual(kept, [(report["report_id"], alarm,
-                                 "tripwire_lexicon", None)])
+                                 "tripwire_lexicon", False)])
         self.assertTrue(ticked, "the drain waited on her clock's table")
         self.assertEqual(made._result(self, *tick)["drained"], 0)
         self.assertEqual(at_the_drain, (0, 0, 0))
@@ -1226,10 +1237,11 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
         app = self._app()
         # (a) the flood
         flooded, tag = self._report()
-        landed, queued = damper.window_counts(
-            self.conn, tenant_id=db_util.TENANT, source_channel="member_web")
+        # the web door's cap full by construction (#690 round five, HOSTED:
+        # it read the window's count and set the cap to it, and a report
+        # leaving the 60 s window in between left the cap unfilled)
         with mock.patch.dict(damper.ADMISSION,
-                             {"unverified_per_window": landed + queued}):
+                             {"unverified_per_window": 0}):
             q = self._contest(flooded["receipt"], made._alarm(tag))
         self.assertEqual(q["disposition"], "queued")
         self.assertEqual(self._refused_as_waiting(
@@ -1252,10 +1264,11 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
         self.assertEqual(closed.status_code, 200, closed.text)
         # (c) an un-anchored alarm waits; its card is born at the drain
         other, other_tag = self._report()
-        landed, queued = damper.window_counts(
-            self.conn, tenant_id=db_util.TENANT, source_channel="member_web")
+        # the web door's cap full by construction (#690 round five, HOSTED:
+        # it read the window's count and set the cap to it, and a report
+        # leaving the 60 s window in between left the cap unfilled)
         with mock.patch.dict(damper.ADMISSION,
-                             {"unverified_per_window": landed + queued}):
+                             {"unverified_per_window": 0}):
             bare = self.client.post("/api/reports", json={
                 "reporter_ref": f"bare-{other_tag}@example.edu",
                 "content_text": made._alarm(other_tag),
@@ -1353,18 +1366,23 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
         cycle with her door any more (the lock table's rule), so one is
         built by a FIXTURE session that no product path resembles: it holds
         her campus's appeal lock, and its own deadlock check is set to a
-        minute (the owner's session may), so the database's check, at its
-        1 s, runs only in hers. Her first alarm on a card that can hold, at
-        the report door as the application's login: she holds the web
-        door's channel lock and waits on the appeal lock. The fixture then
-        asks for the channel lock: a two-session cycle. The database kills
-        her statement (the deadlock count rises by one, read from
-        `pg_stat_database`). She is answered as if the bound had fired:
-        200, queued, with the 911 flag; her alarm kept once in the queue,
-        whole; nothing else written; and the fixture then gets its lock.
+        minute (the owner's session may), so the database's check runs only
+        in hers. Her first alarm on a card that can hold, at the report door
+        as the application's login: she takes the web door's channel lock
+        and is held there (an injected wait in her own transaction) until
+        the fixture is SEEN waiting on that lock (`pg_stat_activity`). Then
+        she asks for the appeal lock: the cycle is complete before her wait
+        begins, so her check (at the database's 1 s) finds it, by
+        construction, however slow the runner. The database kills her
+        statement; the deadlock count rises by one (read until the
+        database's statistics show it: they are flushed after the fact).
+        She is answered as if the bound had fired: 200, queued, with the 911
+        flag; her alarm kept once in the queue, whole; nothing else written;
+        and the fixture then gets its lock.
 
         Red without F3's handler: the deadlock's error leaves the door as a
         server error, nothing kept."""
+        from packages.spine import appeal
         from packages.spine.api import app as app_module
         report, tag = self._report()
         alarm = made._alarm(tag)
@@ -1377,31 +1395,49 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
                         (f"{db_util.TENANT}:appeal",))
         fpid = fixture.info.backend_pid
         d0 = _deadlocks(self.conn)
+        holding_the_channel, go = threading.Event(), threading.Event()
+        real_counts = appeal.damper.window_counts
 
-        def her_wait_on_the_appeal_lock():
+        def counts_then_wait(*args, **kwargs):
+            # her first statement after the channel lock: she holds it now
+            holding_the_channel.set()
+            if not go.wait(BOUND):
+                raise AssertionError("fixture: never released")
+            return real_counts(*args, **kwargs)
+
+        def seen_waiting(pid):
             deadline = time.monotonic() + BOUND
             while time.monotonic() < deadline:
-                if self._rows(
-                        "SELECT count(*) FROM pg_stat_activity WHERE "
-                        "wait_event = 'advisory' AND %s = ANY "
-                        "(pg_blocking_pids(pid))", fpid)[0][0]:
+                if self._rows("SELECT count(*) FROM pg_stat_activity WHERE "
+                              "pid = %s AND wait_event = 'advisory'",
+                              pid)[0][0]:
                     return True
                 time.sleep(0.01)
             return False
-        with mock.patch.object(app_module, "_conn", _app_conn(self.app_dsn)):
+        with mock.patch.object(app_module, "_conn", _app_conn(self.app_dsn)), \
+                mock.patch.object(appeal.damper, "window_counts",
+                                  counts_then_wait):
             run = made._run(lambda: her.post("/api/reports", json={
                 "content_text": alarm,
                 "appeal": {"receipt": report["receipt"]}}))
-            self.assertTrue(her_wait_on_the_appeal_lock(),
-                            "fixture: she never waited on the appeal lock")
+            self.assertTrue(holding_the_channel.wait(BOUND),
+                            "fixture: she never took the channel lock")
             closing = made._run(lambda: fixture.execute(
                 "SELECT pg_advisory_xact_lock(hashtext(%s))",
                 (f"{db_util.TENANT}:member_web",)))
+            self.assertTrue(seen_waiting(fpid),
+                            "fixture: the fixture never waited on the "
+                            "channel lock")
+            go.set()
             [answered] = _answered([run])
             [fixture_got_it] = _answered([closing])
         fixture.rollback()
         self.assertEqual((answered, fixture_got_it), (True, True))
         reply = made._result(self, *run)
+        deadline = time.monotonic() + BOUND
+        while (_deadlocks(self.conn) - d0 < 1
+               and time.monotonic() < deadline):
+            time.sleep(0.05)
         self.assertEqual(_deadlocks(self.conn) - d0, 1,
                          "fixture: the cycle was not broken by the database")
         self.assertEqual((reply.status_code, reply.json().get("disposition"),
@@ -1410,7 +1446,7 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
                          f"her alarm, killed to break a cycle, was answered "
                          f"{reply.status_code}: {reply.text[:120]}")
         self.assertEqual(self._queue(), [(report["report_id"], alarm,
-                                          "tripwire_lexicon", None)])
+                                          "tripwire_lexicon", False)])
         self.assertEqual(self._appeals(report["report_id"]), [])
         self.assertEqual(self._card(report["card_id"])[0], "none")
 
@@ -1522,10 +1558,16 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
         bound, and is then saved once: opened, or queued; never both,
         never neither."""
         from packages.spine.api import app as app_module
+        from packages.spine import appeal
         report, alarm, first = self._held()
         words = "There is a fire in the fictional campus annex."
         her = made._client()
         self.addCleanup(her.close)
+        # (#690 round five, HOSTED) the total is S-1's subject, not this
+        # test's: lifted here, so her tries go on until the holder, which
+        # lets go when it SEES her wait, has let go, however slow the runner
+        self.enterContext(mock.patch.object(appeal, "SAVE_WITHIN_MS",
+                                            BOUND * 1000))
         holder, (watcher, seen) = self._campus_held_until(release_on_wait=True)
         with mock.patch.object(app_module, "_conn", _app_conn(self.app_dsn)):
             run = made._run(lambda: her.post("/api/reports", json={
@@ -1668,7 +1710,7 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
                              "her calm contest was answered as an emergency, "
                              "or as received")
         self.assertEqual(waiting,
-                         [(report["report_id"], calm, "normal", None)] * 2,
+                         [(report["report_id"], calm, "normal", False)] * 2,
                          "her calm contest was not kept, whole")
         self.assertEqual(self._appeals(report["report_id"]), [])
         self.assertEqual(self._quarantined(), 0)
@@ -1730,10 +1772,11 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
         timeout()
         # a queued alarm on a card whose row is held: the drain turns it back
         other, other_tag = self._report()
-        landed, queued = damper.window_counts(
-            self.conn, tenant_id=db_util.TENANT, source_channel="member_web")
+        # the web door's cap full by construction (#690 round five, HOSTED:
+        # it read the window's count and set the cap to it, and a report
+        # leaving the 60 s window in between left the cap unfilled)
         with mock.patch.dict(damper.ADMISSION,
-                             {"unverified_per_window": landed + queued}):
+                             {"unverified_per_window": 0}):
             q = self._contest(other["receipt"], made._alarm(other_tag))
         self.assertEqual(q["disposition"], "queued")
         with self._row_held(other["card_id"]):
@@ -2142,6 +2185,10 @@ class TheSweepsProviderCallHoldsNoAlarm(_Borrowed, unittest.TestCase):
                          (200, "admitted", True), filed.text)
         self.assertFalse(beat.is_alive())
         self.assertEqual([b["errors"] for b in beats], [{}] * len(beats))
+        # (#690 round five, HOSTED) the other member's report, sent beside
+        # her alarm, may have run its door's drain over her queued row while
+        # the sweep held her card, deferring it: FIXTURE, the deferral passed
+        self._due()
         tick = intake_worker.drain_tick(self._app(), tenant_id=db_util.TENANT)
         self.assertEqual(tick["drained"], 1, tick)
         appeals = self._appeals(her["report_id"])
