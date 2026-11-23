@@ -62,9 +62,12 @@ echo "migrations applied: $(ls "$REPO"/db/migrations/*.sql | wc -l | tr -d ' ') 
 # role but `spine_app`. This scratch cluster's `spine_app` gets a LOGIN with
 # a password made here and used only here (it is never printed or stored),
 # and the campus id is read once by the owner, which the app role cannot.
+# The password reaches psql on STANDARD INPUT, never in an argument: an
+# argument is readable in the host's process table while psql runs (#482
+# C4 iii). `printf` is the shell's builtin, so it forks no process either.
 APP_PW="$(openssl rand -hex 24)"
-docker exec -i "$C" psql -U postgres -v ON_ERROR_STOP=1 -q -v pw="$APP_PW" \
-  <<<"ALTER ROLE spine_app LOGIN PASSWORD :'pw';"
+printf '\\set pw %s\nALTER ROLE spine_app LOGIN PASSWORD :'"'"'pw'"'"';\n' \
+  "$APP_PW" | docker exec -i "$C" psql -U postgres -v ON_ERROR_STOP=1 -q
 TENANT="$(docker exec "$C" psql -U postgres -tAq -v ON_ERROR_STOP=1 \
   -c "SELECT tenant_id FROM spine.tenants LIMIT 1")"
 [ -n "$TENANT" ] || { echo "NO CAMPUS: spine.tenants is empty"; exit 3; }
