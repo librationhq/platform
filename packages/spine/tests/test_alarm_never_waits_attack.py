@@ -474,7 +474,7 @@ class AtHerDoorsAsTheApplication(nw._Borrowed, unittest.TestCase):
         with a provider that answers slowly (not wired) or presses repeated
         while a row is held. (The change declares that deferred seals count
         in the backlog; not that one card writes one per press.)
-        EXPECTED_FAILURE: no owning issue yet, one card's deferred seal is kept once, and a deferred seal never counts against the web door's cap nor takes the drain's turns from a member's report
+        EXPECTED_FAILURE: #818, one card's deferred seal is kept once, and a deferred seal never counts against the web door's cap nor takes the drain's turns from a member's report
         EXPECTED_FAILURE_PATH: packages/spine/deflection.py
         EXPECTED_FAILURE_PATH: packages/spine/intake/damper.py
         """
