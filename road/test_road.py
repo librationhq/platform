@@ -302,7 +302,8 @@ class OnePath(unittest.TestCase):
             return "/".join(segs + ["c" * (left - 3) + ".md"])
         self.assertEqual([len(path_of(n).encode()) for n in (512, 513)], [512, 513])
         for long in (path_of(513), "notes/" + "n" * 253 + ".md", "notes/" + "/".join([chr(0xE9) * 120] * 2) + "/a.md",
-                     "notes/" + chr(0x3B0) * 100 + ".md", "notes/.git/x.md", "notes/GIT~1/x.md"):
+                     "notes/" + chr(0x3B0) * 100 + ".md", "notes/" + chr(0x6587) * 86, "n/" + chr(0x1D6) * 86 + ".md",
+                     "notes/.git/x.md", "notes/GIT~1/x.md"):
             with self.subTest(path=ascii(long)[:60]):
                 r = tier.compute([("A", long)], M)
                 self.assertEqual(needs_of([("A", long)]), SAF)

@@ -1156,12 +1156,13 @@ class Fast(Tmp):
 
     def test_a_tree_within_the_bound_arrives_whole_and_a_path_over_it_is_refused_by_position(self):
         base = self.repo()
-        greek = chr(0x3B0)  # two bytes, three UTF-16 units once decomposed
+        u_dia_macron = chr(0x1D6)  # two bytes stored, three UTF-16 units (five bytes) once decomposed
         refused = {
             "a path of 513 bytes": [("A", a_path_of(513))],
             "a name of 256 bytes": [("A", "notes/" + "n" * 253 + ".md")],
             "a path within the bound composed, over it decomposed": [("A", "notes/" + "/".join([chr(0xE9) * 120] * 2) + "/a.md")],
-            "a name within 255 bytes, over 255 UTF-16 units decomposed": [("A", "notes/" + greek * 100 + ".md")],
+            "a name of 258 bytes in 86 characters (over Linux's name limit only)": [("A", "notes/" + chr(0x6587) * 86)],
+            "a name of 175 bytes, 261 UTF-16 units decomposed (over the units only)": [("A", "n/" + u_dia_macron * 86 + ".md")],
             "a path made long by a rename": [("D", "kept.md"), ("A", a_path_of(600))],
             "a symbolic link whose target is over the bound": [("A", "notes/link")],
             "a name git refuses (.git)": [("A", "notes/.git/config")],
