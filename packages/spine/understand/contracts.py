@@ -100,6 +100,16 @@ class EvaluatedFields:
 _NOT_EVALUATED = EvaluatedFields()
 
 
+def _restore_claim(self, state) -> None:
+    """Restore a pickled claim. One pickled before claims carried
+    `EvaluatedFields` has no private state; it gets the default, so it
+    compares equal to the same claim made now and establishes only the
+    fields set on it."""
+    BaseModel.__setstate__(self, state)
+    if self.__pydantic_private__ is None:
+        object.__setattr__(self, "__pydantic_private__", {"_evaluated_fields": _NOT_EVALUATED})
+
+
 def evaluated_fields(claim) -> frozenset[str]:
     """The fields the producing step evaluated; empty unless `claim` is, or copies, a runner result."""
     evaluated = (getattr(claim, "__pydantic_private__", None) or {}).get("_evaluated_fields")
@@ -166,6 +176,7 @@ class Abstained(BaseModel):
 
     model_config = _STRICT
     _evaluated_fields: EvaluatedFields = PrivateAttr(default=_NOT_EVALUATED)
+    __setstate__ = _restore_claim
 
     abstained: Literal[True] = True
     cause: Literal["refusal", "transport_error", "first_progress",
@@ -228,6 +239,7 @@ class _Claim(BaseModel):
 
     model_config = _STRICT
     _evaluated_fields: EvaluatedFields = PrivateAttr(default=_NOT_EVALUATED)
+    __setstate__ = _restore_claim
 
     rationale: str = Field(min_length=1)
     confidence: float = Field(ge=0.0, le=1.0)
