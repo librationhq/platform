@@ -118,7 +118,8 @@ def recorded_field_grade(case, raw, harness, grade_case_model):
     complete = len(declared) == len(observed_abstentions)
     for step, want in observed_abstentions.items():
         if want.get("cause") == "refusal" and raw[step].get("cause") == "refusal":
-            # Only its recorded attribution tells a refusal from a wire failure.
+            # Score the recorded attribution: a kind or a reserved wire-failure
+            # spelling is contradictory, and a missing field leaves it unknown.
             attributed = refusal_attribution(raw[step])
             if attributed is False:
                 return False
