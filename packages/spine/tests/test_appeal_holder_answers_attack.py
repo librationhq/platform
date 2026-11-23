@@ -281,7 +281,7 @@ class HerNextContest(base._Campus):
         words are not kept), and ops-lead, whose close came after the first
         contest opened, is not contested on it and answers it. She is
         answered by the seat whose act she contests.
-        EXPECTED_FAILURE: no owning issue yet; her contest that arrives after the holder's own act on her report is held and answered by a seat other than that holder (or opens its own appeal routed past it)
+        EXPECTED_FAILURE: #809, her contest that arrives after the holder's own act on her report is held and answered by a seat other than that holder (or opens its own appeal routed past it)
         EXPECTED_FAILURE_PATH: packages/spine/appeal.py
         """
         self._on_call(OPS)
