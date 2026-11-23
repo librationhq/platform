@@ -38,6 +38,16 @@ class FictionalStore:
 
     @contextmanager
     def transaction(self):
+        if self.info.transaction_status == TransactionStatus.INTRANS:
+            # a savepoint inside the open transaction (#690 round four: the
+            # engine reads the queue in one), which neither begins nor ends it
+            state, events = self.state, self.events[:]
+            try:
+                yield
+            except BaseException:
+                self.state, self.events = state, events
+                raise
+            return
         self.info.transaction_status = TransactionStatus.INTRANS
         state, events = self.state, self.events[:]
         self.order.append("begin")
@@ -76,6 +86,14 @@ class FictionalStore:
         elif sql.startswith(("SELECT audience_idx, status", "SELECT state, audience_idx")):
             return
         elif sql.startswith("SELECT EXISTS (SELECT 1 FROM spine.escalation_tasks"):
+            self.rows = [(False,)]
+        elif sql.startswith(("SELECT pg_advisory_lock(",
+                             "SELECT pg_advisory_unlock(")):
+            # #690 round four: the web door's channel lock, around the read
+            self.rows = [(True,)]
+        elif sql.startswith("SELECT EXISTS (SELECT 1 FROM spine.intake_overflow"):
+            # #690 round four: no alarm waits for this fictional card
+            self.order.append("alarm read")
             self.rows = [(False,)]
         elif sql.startswith("UPDATE spine.cards SET base"):
             self.order.append("write card")
@@ -143,7 +161,8 @@ class FictionalTerminalEligibility(unittest.TestCase):
         [(word, payload)] = self.store.events
         self.assertEqual((word, payload["ask_id"]), ("verification.unobtainable", ASK))
         self.assertEqual(self.store.order, [
-            "begin", "card lock", "tenant lock", "write card", "stage proof", "commit",
+            "begin", "card lock", "tenant lock", "alarm read", "write card", "stage proof",
+            "commit",
         ])
         self.assertEqual(self.beat(), {"resolved": 0, "returned": 0, "held": []})
         self.assertEqual(len(self.store.events), 1)

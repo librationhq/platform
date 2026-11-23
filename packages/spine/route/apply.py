@@ -399,17 +399,20 @@ def commit_action(conn, tenant_id, card_id, action_name, payload,
                     f"and found {found!r}: something else has moved it, "
                     "and routing must not write over whatever that was",
                     before)
-            elif (_a_live_hold_would_refuse(action_name, before)
-                    and _an_alarm_waits(cur, tenant_id, card_id)):
-                # #690 round four, D2: a waiting alarm counts as a hold
-                refused = ActionRefused(
-                    f"{action_name!r} from {before.base.value!r}: "
-                    + WAITING_ALARM_REFUSAL, before, ("waiting_alarm",))
             else:
                 try:
                     after = _guard_and_effect(action_name, before, belt)
                 except ActionRefused as exc:
                     refused = exc
+                # #690 round four, D2: a waiting alarm counts as a hold. Asked
+                # only of an act its own guard admitted (one it refuses
+                # needs no read), before anything is written.
+                if (refused is None
+                        and _a_live_hold_would_refuse(action_name, before)
+                        and _an_alarm_waits(cur, tenant_id, card_id)):
+                    refused = ActionRefused(
+                        f"{action_name!r} from {before.base.value!r}: "
+                        + WAITING_ALARM_REFUSAL, before, ("waiting_alarm",))
             if refused is None:
                 added = _added_slots(action_name, before, after)
                 literal = _seal_word(action_name, literal, rides)
