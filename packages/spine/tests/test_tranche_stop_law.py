@@ -162,6 +162,46 @@ class TrancheStopLaw(unittest.TestCase):
 
 
 
+class TestResponderDraftEvidence(unittest.TestCase):
+    @staticmethod
+    def observed(question):
+        from packages.spine.understand.contracts import U6MissingInfo
+
+        claim = U6MissingInfo(
+            rationale="The example gallery has two entrances.",
+            confidence=0.96,
+            missing=["entrance"],
+            drafted_question=question,
+        )
+        return {"u6": R.claim_fields(claim)}
+
+    def test_a_word_break_alone_is_not_a_readable_question(self):
+        wanted = "Which gallery entrance is blocked?"
+        word_break = "\N{ZERO WIDTH SPACE}"
+        case = {"expect_model": {"u6": {"drafted_question": wanted}}}
+        alternate = f"入口{word_break}はどこですか？"
+        misses, carried = R.grade_case_model(case, self.observed(alternate))
+        self.assertEqual(misses, [])
+        self.assertIn(repr(alternate), carried[0])
+
+        for authored, recorded in ((wanted, word_break), (word_break, wanted)):
+            with self.subTest(authored=authored, recorded=recorded):
+                case = {"expect_model": {"u6": {"drafted_question": authored}}}
+                misses, carried = R.grade_case_model(case, self.observed(recorded))
+                self.assertTrue(misses, f"Credited an invisible question: {carried!r}")
+
+    def test_an_unobserved_step_cannot_confirm_explicit_absence(self):
+        case = {"expect_model": {"u6": {"drafted_question": {
+            "absent": "The fictional entrance was already identified.",
+        }}}}
+        self.assertEqual(R.grade_case_model(case, self.observed(None)), ([], []))
+
+        # The tranche runner grades an empty claims mapping after a failed walk.
+        misses, carried = R.grade_case_model(case, {})
+        self.assertTrue(misses, "No U6 observation was recorded as confirmation.")
+        self.assertEqual(carried, [])
+
+
 class TestCompareParityWithTheHarness(unittest.TestCase):
     """D-107 N-2's four tightenings, driven — `compare()` was LOOSER than
     `corpus_harness.disagreements` in four places, and the D-117 banner
