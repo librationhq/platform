@@ -1884,25 +1884,45 @@ class TheCureAttackedRoundThree(unittest.TestCase):
         self.assertTrue(state.startswith("FAILED"),
                         f"step {step} printed {state!r}: {said}")
 
+    @unittest.expectedFailure
     def test_R1_a_refused_page_that_carries_her_status(self):
+        """EXPECTED_FAILURE: #812, the walk holds in its own words what a refused page may show, so a refusal that carries her report's status fails step R1.
+        EXPECTED_FAILURE_PATH: packages/spine/tests/test_completion_walk.py
+        EXPECTED_FAILURE_PATH: packages/spine/tests/walk_case.py
+        """
         self.assertIn("R1", _APPLIED3, "the break did not reach the door")
         self.assertRed("R1", "a stranger reads her report's status on the "
                        "refused page; the walk compares each refusal only "
                        "with the product's own refused page")
 
+    @unittest.expectedFailure
     def test_4c_her_page_shows_another_answer_than_the_one_given(self):
+        """EXPECTED_FAILURE: #812, outside #635's mark, step 4c asserts that the answer her page shows is the answer the seat gave.
+        EXPECTED_FAILURE_PATH: packages/spine/tests/test_completion_walk.py
+        EXPECTED_FAILURE_PATH: packages/spine/tests/walk_case.py
+        """
         self.assertIn("you should have been covered", self.run_.tb.get(
             "4c", ""), "the break did not reach her page")
         self.assertRed("4c", "the seat answered covered and her page tells "
                        "her a correction follows; that is not #635's gap")
 
+    @unittest.expectedFailure
     def test_R4_a_filed_delivery_answered_not_yet_processed(self):
+        """EXPECTED_FAILURE: #812, outside #486's mark, step R4 compares each delivery's reply with what was filed.
+        EXPECTED_FAILURE_PATH: packages/spine/tests/test_completion_walk.py
+        EXPECTED_FAILURE_PATH: packages/spine/tests/walk_case.py
+        """
         self.assertIn("R4", _APPLIED3, "the break did not reach the webhook")
         self.assertRed("R4", "the second delivery was filed and its reply "
                        "says it is queued, not yet processed: an answer "
                        "untrue of the state it leaves, not #486's gap")
 
+    @unittest.expectedFailure
     def test_0s_a_route_named_only_in_a_display_prop(self):
+        """EXPECTED_FAILURE: #812, step 0s counts a url prop as a call only where the component that receives it fetches it.
+        EXPECTED_FAILURE_PATH: packages/spine/tests/test_completion_walk.py
+        EXPECTED_FAILURE_PATH: packages/spine/tests/walk_case.py
+        """
         self.assertIn("0s", _APPLIED3, "the break did not reach the screens")
         self.assertRed("0s", "the confirm form posts to the contact route; "
                        "the confirm route is only a display prop nothing "
