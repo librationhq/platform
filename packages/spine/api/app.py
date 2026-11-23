@@ -24,8 +24,7 @@ from typing import Literal
 from urllib.parse import parse_qs
 
 import psycopg
-from packages.spine.runtime_identity import (AppConnectionRefused,
-                                             ConsoleReaderRefused,
+from packages.spine.runtime_identity import (ConsoleReaderRefused,
                                              open_app_connection)
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -201,9 +200,13 @@ def _safety_line_elevated() -> bool:
                 lambda: open_app_connection(
                     _dsn(), os.environ["SPINE_TENANT_ID"]),
                 provider=health_provider(conn)).is_open
-    except AppConnectionRefused:
-        raise
     except Exception:  # noqa: BLE001 — uncertainty elevates, never hides
+        # A REFUSED SOCKET ELEVATES TOO (#482 C4 ii, 2026-11-23): stage three
+        # re-raised `AppConnectionRefused` here, so a socket refused for
+        # drift answered the posture route 500 instead of the safe answer.
+        # The refusal is still loud where it belongs (every door that needs
+        # the socket refuses); this read only decides how prominent the 911
+        # line is, and on our uncertainty it is prominent.
         return True
 
 

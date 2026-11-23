@@ -259,6 +259,12 @@ class PrivilegedReaderDriftKeepsIntake(unittest.TestCase):
                 try:
                     with self.assertRaises(AppConnectionRefused):
                         open_app_connection(self.app_dsn, T).close()
+                    # #482 C4 (ii): the safety posture fails toward open
+                    # when its socket is refused: elevated, never a 500
+                    posture = self.client.get("/api/intake/safety-posture")
+                    self.assertEqual(posture.status_code, 200, posture.text)
+                    self.assertEqual(posture.json(),
+                                     {"elevate_safety_line": True})
                 finally:
                     self.owner.execute(undo)
                 open_app_connection(self.app_dsn, T).close()

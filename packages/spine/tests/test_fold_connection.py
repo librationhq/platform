@@ -562,8 +562,9 @@ class FoldIdentity(unittest.TestCase):
                             pass
             with self.assertRaises(AppConnectionRefused):
                 intake_worker._connect(db_util.DSN, db_util.TENANT)
-            with self.assertRaises(AppConnectionRefused):
-                routes[0]._safety_line_elevated()
+            # #482 C4 (ii): the posture read's refused socket FAILS TOWARD
+            # OPEN (elevated), never raises: the refusal is the doors'.
+            self.assertIs(routes[0]._safety_line_elevated(), True)
         with worker._connect(self.app_dsn, db_util.TENANT) as app:
             breaker = worker.durable_health(db_util.DSN, app)
             with self.assertRaises(AppConnectionRefused):
