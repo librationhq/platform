@@ -17,6 +17,9 @@ _STEPS = frozenset(CLAIM_TYPES)
 _CAUSES = frozenset(get_args(Abstained.model_fields["cause"].annotation))
 _BUDGET_CAUSE = "spend_ceiling"
 _ABSTENTION_METADATA = {"detail", "failure_kind"}
+# The runner seals these before any provider is asked: its own skip or
+# failed launch, and the open breaker that admits no attempt.
+_UNATTEMPTED = frozenset({"not_dispatched", "breaker_open"})
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -97,14 +100,15 @@ def _interpret(receipts, run_steps, degraded, causes, route):
                                for evidence in receipts.values())
         return "budget", "triage_review", compatible, metadata_missing
 
-    not_dispatched = {step: claim for step, claim in claims.items()
-                      if isinstance(claim, Abstained) and claim.cause == "not_dispatched"}
+    unattempted = {step: claim for step, claim in claims.items()
+                   if isinstance(claim, Abstained) and claim.cause in _UNATTEMPTED}
     unknown_skips = {
-        step for step in STEPS_WITHOUT_AN_INPUT.intersection(not_dispatched)
-        if "failure_kind" not in receipts[step].observed_fields
+        step for step in STEPS_WITHOUT_AN_INPUT.intersection(unattempted)
+        if unattempted[step].cause == "not_dispatched"
+        and "failure_kind" not in receipts[step].observed_fields
     }
     metadata_missing = any(_ABSTENTION_METADATA - receipts[step].observed_fields
-                           for step in not_dispatched)
+                           for step in unattempted)
     classified = {step: claim for step, claim in claims.items() if step not in unknown_skips}
     outages = {step: claim.cause for step, claim in classified.items()
                if isinstance(claim, Abstained) and not _structurally_skipped(claim)}
@@ -144,11 +148,12 @@ def _interpret(receipts, run_steps, degraded, causes, route):
         (not gated or can_gate)
         and all(_structurally_skipped(claim) == (step in STEPS_WITHOUT_AN_INPUT)
                 for step, claim in classified.items())
-        # Neither local outcome can carry provider metadata.
+        # No step sealed before the provider was asked can carry provider metadata.
+        # A breaker stop on U5 already fails the structural-skip check above.
         and all((step in STEPS_WITHOUT_AN_INPUT or claim.failure_kind is None)
                 and ("detail" not in receipts[step].observed_fields
                      or claim.detail == (NO_INPUT_DETAIL if step in STEPS_WITHOUT_AN_INPUT else None))
-                for step, claim in not_dispatched.items())
+                for step, claim in unattempted.items())
         and _compatible_outages(claims, outages, degraded, causes, eligible)
     )
     required_route = "triage_review" if needs_triage else None
