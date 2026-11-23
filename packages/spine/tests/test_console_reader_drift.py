@@ -409,6 +409,43 @@ class WriteReachedThroughTheReaderRefusesTheSocket(unittest.TestCase):
                     self.owner.execute(undo)
                 open_app_connection(self.app_dsn, T).close()
 
+    def test_a_road_to_define_names_on_another_role_s_path_refuses_the_socket(self):  # noqa: E501
+        """#482 G2 (stage six, 2026-11-24). ~~CREATE on the database only
+        widens what the reader reads~~ (stage five's account): it is a WRITE
+        road. With it the login can create a schema named after another
+        login (`spine_fold`, or the installer's own) and put there a
+        function or operator that the other role's session resolves ahead of
+        the built-in, on a default `"$user", public` path; CREATE on
+        `public` for PUBLIC opens the same road through `public`. Since G1
+        the fold resolves names in `pg_catalog` alone, but the installer's
+        and an administrator's sessions do not: each of these refuses the
+        application's socket, as its own drift does."""
+        from packages.spine.runtime_identity import (AppConnectionRefused,
+                                                     open_app_connection)
+        for label, drift, undo in (
+                ("the console reader given CREATE on the database",
+                 "GRANT CREATE ON DATABASE postgres TO spine_console_reader",
+                 "REVOKE CREATE ON DATABASE postgres "
+                 "FROM spine_console_reader"),
+                ("the application given CREATE on the database",
+                 "GRANT CREATE ON DATABASE postgres TO spine_app",
+                 "REVOKE CREATE ON DATABASE postgres FROM spine_app"),
+                ("CREATE on schema public for PUBLIC",
+                 "GRANT CREATE ON SCHEMA public TO PUBLIC",
+                 "REVOKE CREATE ON SCHEMA public FROM PUBLIC")):
+            with self.subTest(drift=label):
+                self.addCleanup(self.owner.execute, undo)
+                self.owner.execute(drift)
+                try:
+                    with self.assertRaises(AppConnectionRefused):
+                        open_app_connection(self.app_dsn, T).close()
+                    posture = self.client.get("/api/intake/safety-posture")
+                    self.assertEqual(posture.json(),
+                                     {"elevate_safety_line": True})
+                finally:
+                    self.owner.execute(undo)
+                open_app_connection(self.app_dsn, T).close()
+
 
 if __name__ == "__main__":
     unittest.main()

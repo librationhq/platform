@@ -480,7 +480,10 @@ def attest_handoff_lock(cur) -> None:
 # socket refuses for the login itself (the sealed chain, the staging columns
 # the fold alone writes, the tenants constructor, CREATE on spine or
 # spine_guard, the two parameters, and MAINTAIN on tenants and DELETE on the
-# intake queue, which `attest_narrowed_rights` names).
+# intake queue, which `attest_narrowed_rights` names). Since #482 G2 also,
+# for the login itself and every role in `closure`: CREATE on the database
+# or on `public` (~~"only widens what the reader reads"~~, stage five's
+# account: it is a road to define names another role's session resolves).
 _APP_IDENTITY = """
 WITH RECURSIVE app AS (
     SELECT r.oid FROM pg_catalog.pg_roles r WHERE r.rolname = current_user
@@ -616,7 +619,22 @@ SELECT session_user, current_user,
                    OR pg_catalog.has_parameter_privilege(
                           p.oid, 'session_replication_role', 'SET')
                    OR pg_catalog.has_parameter_privilege(
-                          p.oid, 'event_triggers', 'SET')))
+                          p.oid, 'event_triggers', 'SET'))),
+       -- #482 G2 (2026-11-24): CREATE on the database or on `public`, for
+       -- the login itself or any role it can become (PUBLIC's grants
+       -- included), is a WRITE road: it creates a schema named after
+       -- another login, or uses `public`, and puts there a routine or
+       -- operator that the other role's session (the installer's, an
+       -- administrator's) resolves ahead of a built-in on its default
+       -- `"$user", public` path, run with that role's rights.
+       EXISTS (
+           SELECT 1 FROM pg_catalog.pg_roles p
+            WHERE p.oid IN (SELECT oid FROM closure)
+              AND (pg_catalog.has_database_privilege(
+                       p.oid, pg_catalog.current_database(), 'CREATE')
+                   OR COALESCE(pg_catalog.has_schema_privilege(
+                       p.oid, pg_catalog.to_regnamespace('public')::oid,
+                       'CREATE'), false)))
   FROM pg_catalog.pg_roles r WHERE r.rolname = current_user
 """
 
