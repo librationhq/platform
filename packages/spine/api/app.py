@@ -508,8 +508,9 @@ def _seal_deflection(tenant_id: str, report_id: uuid.UUID) -> DeflectionSealOut:
     (2026-11-23, #690 round four, decision D1: the rule itself now lives in
     `packages/spine/deflection.py`, unchanged, shared with the queue's
     drain. ~~"the card row is locked FOR UPDATE"~~ with no bound: it is
-    locked under `appeal.ROW_WAIT_MS`, and where nothing is left to write
-    no lock is taken. Past the bound nothing is written here, the seal is
+    locked NOWAIT (she is waiting for this reply; every other wait under
+    `appeal.ROW_WAIT_MS`), and where nothing is left to write no lock is
+    taken. Held, nothing is written here, the seal is
     DEFERRED to the queue (`deflection.defer`, its moment of showing kept on
     the row) and the drain writes it when the row is free, under the same
     rule; this answers `sealed: false`, which is true until then. Her page
@@ -521,7 +522,7 @@ def _seal_deflection(tenant_id: str, report_id: uuid.UUID) -> DeflectionSealOut:
         try:
             out = deflection.seal(conn, tenant_id=tenant_id,
                                   report_id=report_id,
-                                  bound_ms=appeal.ROW_WAIT_MS)
+                                  bound_ms=appeal.ROW_WAIT_MS, nowait=True)
         except deflection.UnknownReport:
             raise HTTPException(404, "unknown report")
         except deflection.NotAWebReport:

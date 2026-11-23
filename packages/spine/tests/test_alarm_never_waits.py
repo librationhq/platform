@@ -195,8 +195,12 @@ def _done(self):
 
 
 def _quarantined(self):
+    """Dead letters written since this test began (`setUp`'s baseline: a
+    test that plants a poisoned row leaves its dead letter in the class's
+    database, and the quarantine keeps every row)."""
     return self._rows("SELECT count(*) FROM spine.staging_quarantine "
-                      "WHERE tenant_id = %s", db_util.TENANT)[0][0]
+                      "WHERE tenant_id = %s", db_util.TENANT)[0][0] - getattr(
+                          self, "_dead_before", 0)
 
 
 def _due(self):
@@ -303,6 +307,8 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
         # be drained by the next test's first web report
         self.conn.execute("DELETE FROM spine.intake_overflow WHERE "
                           "tenant_id = %s", (db_util.TENANT,))
+        self._dead_before = 0
+        self._dead_before = self._quarantined()
 
     # ── W: a held card's row held; her reply and the campus behind her ───
     def test_W1_W4_her_repeat_on_a_held_card_and_the_campus_never_wait_on_its_row(self):
@@ -805,7 +811,9 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
         self.assertEqual([(r["disposition"], r["emergency_redirect"])
                           for r in replies], [("queued", True)] * 3,
                          "fixture: her alarms were not queued at the bound")
-        self.assertEqual(at_the_door, [appeal.ROW_WAIT_MS] * 3,
+        # each alarm's open, then its queue write (round four, D3: bounded
+        # too), both under her own bound
+        self.assertEqual(at_the_door, [appeal.ROW_WAIT_MS] * 6,
                          "her own first attempt at the door lost its bound")
         self.assertEqual(
             (answered, waits, still), (True, 0, [True] * 3),

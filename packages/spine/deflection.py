@@ -13,7 +13,8 @@ checked and written under the card's row lock.
 What changed is the wait. The doors seal while she waits for her page; the
 card's row may be held by the handoff sweep across its provider call or by a
 seat's open act. So the row is locked under a bound (`bound_ms`, the
-caller's); past it, `damper.RowHeld`, nothing written, and the door answers
+caller's), and at her doors not waited for at all (`nowait`: her page is
+the reply); held, `damper.RowHeld`, nothing written, and the door answers
 her first and DEFERS the seal (`defer`): a queue row the drain seals from
 when the row is free, under the same rule (`appeal.QUEUED_ROW_WAIT_MS`).
 Where nothing is left to write (sealed already, and the card no longer
@@ -52,12 +53,15 @@ class NoLiveDeflection(ValueError):
     event."""
 
 
-def seal(conn, *, tenant_id: str, report_id, bound_ms: int) -> str:
+def seal(conn, *, tenant_id: str, report_id, bound_ms: int,
+         nowait: bool = False) -> str:
     """Seal the deflection for `report_id`'s card. Returns `"sealed"` or
     `"already_sealed"`; raises `UnknownReport`, `NotAWebReport` or
     `NoLiveDeflection` (nothing written), or `damper.RowHeld` when the
-    card's row is held past `bound_ms` (nothing written, the caller's lock
-    timeout put back with the transaction)."""
+    card's row is held (nothing written, the caller's lock timeout put back
+    with the transaction). With `nowait` (her doors: she is waiting for her
+    page) the card's row is not waited for at all; every other wait is
+    bounded by `bound_ms`."""
     with conn.transaction(), conn.cursor() as cur:
         # Unlocked first: a card already sealed whose overlay is no longer
         # `engaged` leaves this act nothing to write (the seal is per card
@@ -90,7 +94,7 @@ def seal(conn, *, tenant_id: str, report_id, bound_ms: int) -> str:
                 "JOIN spine.cards c ON c.tenant_id = r.tenant_id "
                 "AND c.card_id = r.card_id "
                 "WHERE r.tenant_id = %s AND r.report_id = %s "
-                "FOR UPDATE OF c",
+                "FOR UPDATE OF c" + (" NOWAIT" if nowait else ""),
                 (tenant_id, str(report_id)))
             row = cur.fetchone()
             if row is None:
