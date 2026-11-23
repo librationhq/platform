@@ -519,8 +519,13 @@ class FoldIdentity(unittest.TestCase):
                                     "protected ACL grants or delegation"):
             worker._connect_fold(FOLD_DSN, db_util.TENANT)
 
-    def test_third_protected_write_grantee_refuses_both_admissions(self):
-        """An owner grant to another inert role is still unauthorized."""
+    def test_third_protected_write_grantee_refuses_the_fold_and_apply_not_intake(self):  # noqa: E501
+        """An owner grant to another inert role is still unauthorized.
+        ~~refuses both admissions~~ #482 C1/C2 population (2026-11-23): a
+        third principal's grant is the protected catalog's posture, not the
+        application's own rights. The fold, which seals into that catalog,
+        refuses; so does the catalog guard 0143 runs at apply and on every
+        DDL; the application socket is admitted, so a report is taken."""
         def restore():
             with psycopg.connect(db_util.DSN) as owner:
                 owner.execute("SET LOCAL event_triggers=off")
@@ -537,9 +542,10 @@ class FoldIdentity(unittest.TestCase):
         with self.assertRaisesRegex(worker.FoldConnectionRefused,
                                     "protected ACL grants or delegation"):
             worker._connect_fold(FOLD_DSN, db_util.TENANT)
-        with self.assertRaisesRegex(AppConnectionRefused,
-                                    "protected ACL grants or delegation"):
-            worker._connect(self.app_dsn, db_util.TENANT)
+        worker._connect(self.app_dsn, db_util.TENANT).close()
+        with psycopg.connect(db_util.DSN) as owner:
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                owner.execute("SELECT spine_guard.assert_protected_catalog()")
 
     def test_api_intake_and_breaker_connections_refuse_owner_identity(self):
         from packages.spine.intake import worker as intake_worker

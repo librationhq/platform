@@ -308,10 +308,14 @@ def attest_narrowed_rights(conn, role: str, refusal: type[RuntimeError]) -> None
             raise refusal("connection refused: fold artifact-shape caller "
                           "body or events CHECK binding differs")
 
-    # Neither production role may delegate its narrowed rights, and no
-    # third principal may receive a protected write grant. Effective checks
-    # above see only this socket's own rights; direct ACL entries catch the
-    # owner granting an attacker INSERT while app/fold remain unchanged.
+    # Neither production role may delegate its narrowed rights (each socket
+    # checks its OWN grant options), and no third principal may receive a
+    # protected write grant. The third principals are the protected
+    # catalog's posture, not the application's (#482 C1/C2 population,
+    # 2026-11-23): checked on the FOLD's socket, the sealer whose chain they
+    # would write, and at apply and on every DDL by
+    # `spine_guard.assert_protected_catalog`; an application socket no longer
+    # refuses on them, so such a drift stops the sealing and never a report.
     with conn.cursor() as cur:
         cur.execute("""
             WITH protected AS (
@@ -335,16 +339,16 @@ def attest_narrowed_rights(conn, role: str, refusal: type[RuntimeError]) -> None
             SELECT EXISTS (
                 SELECT 1 FROM entries e
                 LEFT JOIN pg_catalog.pg_roles gr ON gr.oid = e.grantee
-                WHERE (e.grantee <> e.relowner
+                WHERE (%s
+                       AND e.grantee <> e.relowner
                        AND e.privilege_type = ANY(ARRAY[
                            'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE',
                            'TRIGGER', 'REFERENCES'])
                        AND COALESCE(gr.rolname, 'PUBLIC')
                            NOT IN ('spine_app', 'spine_fold'))
-                   OR (COALESCE(gr.rolname, 'PUBLIC')
-                           IN ('spine_app', 'spine_fold')
+                   OR (COALESCE(gr.rolname, 'PUBLIC') = %s
                        AND e.is_grantable))
-        """, (list(_NARROWED["spine_fold"]),))
+        """, (list(_NARROWED["spine_fold"]), role == "spine_fold", role))
         unauthorized_grant = cur.fetchone()[0]
     if unauthorized_grant is not False:
         raise refusal("connection refused: protected ACL grants or "
