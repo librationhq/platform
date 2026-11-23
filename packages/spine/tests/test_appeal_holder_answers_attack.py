@@ -493,7 +493,11 @@ class RoundTwo(base._Campus):
             f"answer ({answered.status_code} {answered.text}) and its "
             f"take-over ({took.status_code}): nobody can answer her")
 
-    @unittest.expectedFailure
+    # (#651 round four, E5: ~~@unittest.expectedFailure~~ and the mark's two
+    # lines below removed: the refusal names its own cause, so this
+    # assertion passes plainly. What #814 owns, the wait's database-wide
+    # scope and that no operator is told a session holds every campus's
+    # contests, has no assertion here.)
     def test_K9_another_campus_s_open_transaction_refuses_her_holder_with_a_sentence_about_her_report(self):  # noqa: E501
         """OPEN (under a condition nobody has said we support: a session
         left inside a transaction, here one of ANOTHER fictional campus,
@@ -506,8 +510,6 @@ class RoundTwo(base._Campus):
         nothing on her report is being written. Her clock still runs and
         escalates (#634); nobody is told that a session holds every campus's
         contests.
-        EXPECTED_FAILURE: no owning issue yet; a transaction that is not writing her card does not refuse her holder, or the refusal's sentence says what the wait read (a transaction of the database still in flight), never an act on her report
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
         """
         from packages.spine import worker
         self._on_call(OPS)

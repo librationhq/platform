@@ -1340,13 +1340,21 @@ class Races(_Campus):
         return self._q("SELECT deadlocks FROM pg_stat_database "
                        "WHERE datname = current_database()")[0][0]
 
-    def _busy(self, r):
-        """A seat told her card is busy: 503, its own code, retry safe, and
-        never who holds it (the wait came before anything was read)."""
+    def _busy(self, r, code="record_unsettled"):
+        """A seat told the record has not settled: 503, the code and the
+        sentence of its own cause (round four's E5: the wait for older
+        transactions, `record_unsettled`; her card's row held past the
+        bound, `card_busy`), retry safe, and never who holds it (nothing
+        was read yet)."""
         from packages.spine import appeal
         self.assertEqual(r.status_code, 503, r.text)
-        self.assertEqual(r.json()["detail"],
-                         {"code": "card_busy", "message": appeal.CARD_BUSY})
+        self.assertEqual(r.json()["detail"]["code"], code, r.text)
+        for untrue in ("report this appeal concerns", "being written"):
+            self.assertNotIn(untrue, r.text)
+        self.assertEqual(r.json()["detail"], {
+            "code": code, "message": getattr(appeal, {
+                "record_unsettled": "RECORD_UNSETTLED",
+                "card_busy": "CARD_HELD"}[code], None)})
         self.assertEqual(r.headers.get("retry-after"),
                          str(int(appeal.SETTLE_SECONDS)))
 
@@ -1385,6 +1393,27 @@ class Races(_Campus):
         self.assertEqual(self._answer(OKAFOR, aid).status_code, 200)
         self.assertEqual(self._row(aid), ("answered", OKAFOR, "covered",
                                           OKAFOR))
+
+    def test_L7_her_card_held_past_the_bound_is_told_as_the_card_and_writes_nothing(self):  # noqa: E501
+        """Round four's E5: the refusal is true of its cause in every case.
+        Here no transaction older than her contest is in flight, so the
+        wait settles at once; her card's row is held (FOR NO KEY UPDATE, by
+        a transaction of the test's own that began after her contest) past
+        the seat's bound, so the answer is refused as the card held:
+        `card_busy`, its own sentence, nothing written; once released, the
+        holder answers."""
+        self._on_call(OPS)
+        mine = self._report("l7-held")
+        aid = self._contest(mine)["appeal_id"]
+        held = self._connection(autocommit=False)
+        held.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s AND "
+                     "card_id = %s FOR NO KEY UPDATE",
+                     (T1, mine["card_id"]))
+        before = self._written()
+        self._busy(self._answer(OPS, aid), "card_busy")
+        self.assertEqual(self._written(), before)
+        held.commit()
+        self.assertEqual(self._answer(OPS, aid).status_code, 200)
 
     def test_L4_the_answer_and_an_act_on_her_card_wait_in_one_order_and_never_deadlock(self):  # noqa: E501
         """Round three's D1, THE LOCK ORDER: an answer or a take-over takes

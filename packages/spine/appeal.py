@@ -728,7 +728,8 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
     same where and when), found by recomputing the damper's `content_key`
     over the rows' own words — so it can never cross to another anchor's
     card (door 5064's S3′). Returns `(appeal_id, card_id, holder)` (round
-    four's E4: ~~`routed_to`~~, `_HOLDER_SQL`'s) or None. The caller holds the campus's appeal lock (`record_content_key`
+    four's E4: ~~`routed_to`~~, `_HOLDER_SQL`'s) or None. The caller holds
+    the campus's appeal lock (`record_content_key`
     requires the arrival path's lock). ponytail: a scan of the anchor's
     window of open appeals, stopped at the first match and reached only on
     a repeat; a keyed index if a campus ever carries thousands.
@@ -1089,21 +1090,37 @@ ANSWERED_ALREADY = ("this appeal is answered already, and an answer is "
 #: card to settle before it is told the card is busy (round three's D1). It
 #: is a SEAT's wait, never hers: her contest at the door takes none of it.
 SETTLE_SECONDS = 5
-CARD_BUSY = ("An act on the report this appeal concerns is still being "
-             "written, so who may answer it cannot be read yet. Nothing was "
-             "written; try again in a moment.")
+#: The two refusals while the record has not settled, each true of its own
+#: cause in every case (round four's E5; the reviewer's K9). Round three's
+#: one sentence, ~~"An act on the report this appeal concerns is still being
+#: written"~~, was untrue when the wait was for a transaction of another
+#: campus that touched nothing of hers. Routine errors a seat reads.
+#: The wait (`_settle`) for transactions older than her appeal, which may
+#: be any session of the database:
+RECORD_UNSETTLED = ("Who may answer this appeal cannot be read yet: a "
+                    "database transaction that began before this appeal was "
+                    "opened has not finished. Nothing was written; try again "
+                    "in a moment.")
+#: Her card's row held by another transaction past the bound
+#: (`_hold_cards`):
+CARD_HELD = ("Another transaction holds the card this appeal concerns, so "
+             "who may answer it cannot be read yet. Nothing was written; try "
+             "again in a moment.")
 
 
 class CardBusy(RuntimeError):
-    """The acts on her card did not settle within `SETTLE_SECONDS` (round
-    three's D1): nothing was read as settled and nothing was written, so a
-    retry is safe. The console answers it 503 with `Retry-After`."""
+    """The record did not settle within `SETTLE_SECONDS` (round three's
+    D1): nothing was read as settled and nothing was written, so a retry is
+    safe. The console answers it 503 with `Retry-After`. Its code and
+    sentence name its own cause (round four's E5): `record_unsettled` for
+    the wait, `card_busy` for her card's row."""
 
-    def __init__(self):
-        super().__init__(CARD_BUSY)
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code, self.message = code, message
 
     def detail(self) -> dict:
-        return {"code": "card_busy", "message": CARD_BUSY}
+        return {"code": self.code, "message": self.message}
 
 
 #: Any other transaction of this database that BEGAN before her appeal
@@ -1163,7 +1180,7 @@ def _settle(conn, tenant_id, appeal_id):
             if not cur.fetchone()[0]:
                 return card_id, anchored
             if time.monotonic() >= deadline:
-                raise CardBusy()
+                raise CardBusy("record_unsettled", RECORD_UNSETTLED)
             time.sleep(0.05)
 
 
@@ -1195,7 +1212,7 @@ def _hold_cards(cur, tenant_id, cards) -> None:
             "AND card_id = ANY(%s::uuid[]) ORDER BY card_id FOR SHARE",
             (tenant_id, sorted(cards)))
     except psycopg.errors.LockNotAvailable:
-        raise CardBusy() from None
+        raise CardBusy("card_busy", CARD_HELD) from None
     cur.execute("SELECT set_config('lock_timeout', %s, true)", (prior,))
 
 
