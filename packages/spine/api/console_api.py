@@ -222,7 +222,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from packages.spine import ride_back
 from packages.spine.appeal import (
-    NotThisSeat, answer_appeal, open_appeals, take_over_appeal)
+    SETTLE_SECONDS, CardBusy, NotThisSeat, answer_appeal, open_appeals,
+    take_over_appeal)
 from packages.spine.api.session import (WitnessedOperator, require_operator,
                                         storable_text)
 from packages.spine.assign.store import (
@@ -2954,6 +2955,14 @@ class AppealAnswerIn(BaseModel):
     _plain = field_validator("reason")(_a_reason_is_one_plain_line)
 
 
+def _card_busy(busy: CardBusy) -> HTTPException:
+    """Round three of #651 (D1): the acts on her card had not settled
+    within the seat's bound. 503, its own sentence, and when to try again:
+    nothing was written, so the retry is safe."""
+    return HTTPException(status_code=503, detail=busy.detail(),
+                         headers={"Retry-After": str(SETTLE_SECONDS)})
+
+
 def _not_this_seat(refused: NotThisSeat) -> HTTPException:
     """Issue #651: a seat this appeal is not for is told so, 403, with the
     refusal's own sentence, who holds it and whether this seat may take it
@@ -3018,6 +3027,8 @@ def console_answer_appeal(
         except LookupError:
             raise HTTPException(status_code=404,
                                 detail=_FLAT_MISS_APPEAL) from None
+        except CardBusy as busy:
+            raise _card_busy(busy) from None
         except NotThisSeat as refused:
             raise _not_this_seat(refused) from None
         except ValueError as e:
@@ -3071,6 +3082,8 @@ def console_take_over_appeal(
         except LookupError:
             raise HTTPException(status_code=404,
                                 detail=_FLAT_MISS_APPEAL) from None
+        except CardBusy as busy:
+            raise _card_busy(busy) from None
         except NotThisSeat as refused:
             if refused.code == "already_yours":
                 raise HTTPException(status_code=409,

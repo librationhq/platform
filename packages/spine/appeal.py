@@ -263,7 +263,10 @@ un-anchored.
 from __future__ import annotations
 
 import json
+import time
 from datetime import datetime
+
+import psycopg
 
 from packages.spine.escalation import start_appeal_clock
 from packages.spine.intake import damper
@@ -1008,6 +1011,120 @@ ANSWERED_ALREADY = ("this appeal is answered already, and an answer is "
                     "sealed (0112)")
 
 
+#: How long a seat's answer or take-over waits for the acts on her report's
+#: card to settle before it is told the card is busy (round three's D1). It
+#: is a SEAT's wait, never hers: her contest at the door takes none of it.
+SETTLE_SECONDS = 5
+CARD_BUSY = ("An act on the report this appeal concerns is still being "
+             "written, so who may answer it cannot be read yet. Nothing was "
+             "written; try again in a moment.")
+
+
+class CardBusy(RuntimeError):
+    """The acts on her card did not settle within `SETTLE_SECONDS` (round
+    three's D1): nothing was read as settled and nothing was written, so a
+    retry is safe. The console answers it 503 with `Retry-After`."""
+
+    def __init__(self):
+        super().__init__(CARD_BUSY)
+
+    def detail(self) -> dict:
+        return {"code": "card_busy", "message": CARD_BUSY}
+
+
+#: Any other transaction of this database that BEGAN before her appeal
+#: opened and is still in flight (`pg_stat_activity.xact_start`, the very
+#: moment `now()` dates every act that transaction stages).
+_OLDER_IN_FLIGHT = (
+    "SELECT EXISTS (SELECT 1 FROM pg_stat_activity "
+    "WHERE datname = current_database() AND backend_type = 'client backend' "
+    "AND pid <> pg_backend_pid() AND xact_start < %s)")
+
+
+def _settle(conn, tenant_id, appeal_id):
+    """WAIT, BOUNDED, UNTIL NO ACT DATED BEFORE HER APPEAL CAN STILL ARRIVE
+    (issue #651, round three's D1; the reviewer's K1 and its class). Called
+    by the answer and the take-over before their own transaction.
+
+    THE CLASS. Every act a seat stages on a card is dated by its
+    transaction's START (`event_staging.created_at` DEFAULTs to `now()`;
+    every row-only act's moment is `now()` too) and becomes visible at its
+    COMMIT. So an act whose transaction began before her contest opened can
+    reach her card after the seat that holds her contest has answered, and
+    read as before her contest: the record would show that seat's act before
+    her contest and its answer after it. No lock on the card closes this:
+    such a transaction may touch nothing until after the answer.
+
+    THE CURE: before the answer or the take-over reads anything, every
+    transaction of this database that began before her appeal opened must
+    have ended (`_OLDER_IN_FLIGHT`). Then every act dated before her appeal
+    is committed (and visible to the read that follows) or will never exist,
+    and every transaction still to come is dated after her appeal. Polled,
+    bounded by `SETTLE_SECONDS`, then `CardBusy`. Each poll clears this
+    backend's statistics snapshot, so a caller's own transaction never
+    reads a stale one. Returns the appeal's `(card_id, anchored)`; raises
+    LookupError (no such appeal) and ValueError (answered already, which no
+    wait can change).
+
+    ponytail: a session of ANOTHER database role shows no `xact_start` to
+    this one (pg_stat_activity hides it without pg_read_all_stats), so its
+    transactions are not waited for; the product's writers all connect as
+    the application's role, and the others are 0131's ceilings."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT card_id, concerns ? 'report_id', created_at, state "
+            "FROM spine.appeals WHERE tenant_id = %s AND appeal_id = %s",
+            (tenant_id, appeal_id))
+        row = cur.fetchone()
+        if row is None:
+            raise LookupError("no appeal with that id in this campus")
+        card_id, anchored, since, state = row
+        if state == "answered":
+            raise ValueError(ANSWERED_ALREADY)
+        deadline = time.monotonic() + SETTLE_SECONDS
+        while True:
+            cur.execute("SELECT pg_stat_clear_snapshot()")
+            cur.execute(_OLDER_IN_FLIGHT, (since,))
+            if not cur.fetchone()[0]:
+                return card_id, anchored
+            if time.monotonic() >= deadline:
+                raise CardBusy()
+            time.sleep(0.05)
+
+
+def _hold_cards(cur, tenant_id, cards) -> None:
+    """THE CARDS' ROW LOCKS, FOR SHARE, sorted (round three's D1): taken by
+    the answer and the take-over inside their transaction BEFORE the
+    appeal's lock (`_locked`). FOR SHARE waits for every writer of an act
+    that holds the card (FOR UPDATE, FOR NO KEY UPDATE, an UPDATE) until it
+    commits, and lets her contest's foreign-key KEY SHARE pass. Held to the
+    commit, so an act that wants the card after it waits for this answer.
+
+    THE LOCK ORDER: a card's row, then an appeal's row. Nothing takes them
+    the other way round in a mode that conflicts: the only other holders of
+    an appeal's row are another answer or take-over (this same order), the
+    appeal clock's sweep and the page lane (FOR SHARE on the appeal, then
+    rows whose foreign keys take KEY SHARE on the card, which FOR SHARE
+    admits), and `open_appeal` locks no existing appeal's row at all. So no
+    cycle. The wait is bounded by `SETTLE_SECONDS` (`lock_timeout`, this
+    statement only), then `CardBusy`."""
+    if not cards:
+        return
+    cur.execute("SELECT current_setting('lock_timeout')")
+    prior = cur.fetchone()[0]
+    cur.execute("SELECT set_config('lock_timeout', %s, true)",
+                (f"{SETTLE_SECONDS * 1000}ms",))
+    try:
+        cur.execute(
+            "SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+            "AND card_id = ANY(%s::uuid[]) ORDER BY card_id FOR SHARE",
+            (tenant_id, sorted(cards)))
+    except psycopg.errors.LockNotAvailable:
+        raise CardBusy() from None
+    cur.execute("SELECT set_config('lock_timeout', %s, true)", (prior,))
+
+
 def _shield(cur, tenant_id, seat) -> bool:
     """Whether `seat` is one of the campus's shield seats (`roles.
     SHIELD_SEATS`; round two's D3, the check's F3): never routed an appeal,
@@ -1092,8 +1209,11 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
         raise ValueError(
             "record-expired cites the retention policy the record lawfully "
             "expired under, and no other answer cites one")
+    card_id, anchored = _settle(conn, tenant_id, appeal_id)
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        _hold_cards(cur, tenant_id, [str(card_id)] if anchored else
+                    sorted({str(c) for c in checked_cards or []}))
         _, held_by, card_id, anchored, since = _locked(cur, tenant_id,
                                                        appeal_id)
         if _shield(cur, tenant_id, by):
@@ -1171,8 +1291,10 @@ def take_over_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
         raise ValueError("a take-over is a named human's act")
     if not has_visible_character(reason):
         raise ValueError("a take-over carries its reason")
+    card_id, anchored = _settle(conn, tenant_id, appeal_id)
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        _hold_cards(cur, tenant_id, [str(card_id)] if anchored else [])
         _, held_by, card_id, anchored, since = _locked(cur, tenant_id,
                                                        appeal_id)
         if _shield(cur, tenant_id, by):

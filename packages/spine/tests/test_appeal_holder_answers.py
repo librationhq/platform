@@ -1333,6 +1333,97 @@ class Races(_Campus):
         self.assertEqual(self._take(OKAFOR, aid).json()["taken_from"], OPS)
         self.assertEqual(self._answer(OKAFOR, aid).status_code, 200)
 
+    def _deadlocks(self):
+        """The database's own count of deadlocks it broke (each request's
+        connection reports its count when it closes)."""
+        self._q("SELECT pg_stat_clear_snapshot()")
+        return self._q("SELECT deadlocks FROM pg_stat_database "
+                       "WHERE datname = current_database()")[0][0]
+
+    def _busy(self, r):
+        """A seat told her card is busy: 503, its own code, retry safe, and
+        never who holds it (the wait came before anything was read)."""
+        from packages.spine import appeal
+        self.assertEqual(r.status_code, 503, r.text)
+        self.assertEqual(r.json()["detail"],
+                         {"code": "card_busy", "message": appeal.CARD_BUSY})
+        self.assertEqual(r.headers.get("retry-after"),
+                         str(int(appeal.SETTLE_SECONDS)))
+
+    def test_L1_an_act_begun_before_her_contest_is_on_her_card_before_its_seat_answers(self):  # noqa: E501
+        """Round three's D1, THE CLASS (the reviewer's K1 is one case of
+        it). Every act on a card is dated by its transaction's start and
+        becomes visible at its commit. Here an act's transaction BEGINS
+        before her contest and touches nothing (no card, no lock) until
+        after the seat that holds her contest has tried to answer, so no
+        lock can order the two. The seat is told her card is busy and
+        nothing is written; the act then reaches her card, dated before her
+        contest; and the seat is refused as contested, so another seat
+        answers. Held by an open transaction of the test's own, never by
+        speed. FIXTURE for the act: `notice.approved` staged as
+        `notify/compose.py::record_approval` stages it."""
+        self._on_call(OPS)
+        mine = self._report("l1-begun-before")
+        act = self._connection(autocommit=False)
+        act.execute("SELECT now()")   # its transaction has begun
+        aid = self._contest(mine)["appeal_id"]
+        self.assertEqual(self._row(aid)[:2], ("routed", OPS))
+        page, before = self._her_page(mine["receipt"]), self._written()
+        self._busy(self._answer(OPS, aid))
+        self._busy(self._take(OKAFOR, aid))
+        self.assertEqual(self._written(), before, "a busy refusal wrote")
+        self.assertEqual(self._her_page(mine["receipt"]), page)
+        act.execute(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+            "payload) VALUES (%s, %s, 'notice.approved', %s)",
+            (T1, mine["card_id"], json.dumps({
+                "notice_id": str(uuid.uuid4()),
+                "_actor": {"type": "human", "ref": OPS}})))
+        act.commit()
+        self._refused(self._answer(OPS, aid), 403, "contested", OPS, False)
+        self.assertEqual(self._take(OKAFOR, aid).status_code, 200)
+        self.assertEqual(self._answer(OKAFOR, aid).status_code, 200)
+        self.assertEqual(self._row(aid), ("answered", OKAFOR, "covered",
+                                          OKAFOR))
+
+    def test_L4_the_answer_and_an_act_on_her_card_wait_in_one_order_and_never_deadlock(self):  # noqa: E501
+        """Round three's D1, THE LOCK ORDER: an answer or a take-over takes
+        her card's row FOR SHARE, then the appeal's row FOR UPDATE; every
+        act on a card takes the card's row (FOR UPDATE, FOR NO KEY UPDATE or
+        an UPDATE) and never an appeal's row after it, so the two only ever
+        wait one for the other. Both orders: an act holding her card first
+        (the answer waits on the card, then answers); the answer holding
+        her card first (the seat's close of her report waits, then
+        closes). Each held by a lock or the gate on the appeal's lock read,
+        never by speed; the database's deadlock count does not move."""
+        deadlocks = self._deadlocks()
+        mine, aid = self._held_by(OPS, "l4-act-first")
+        act = self._connection(autocommit=False)
+        act.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s AND "
+                    "card_id = %s FOR NO KEY UPDATE", (T1, mine["card_id"]))
+        t, box = _run(self._request("answer", OPS, aid))
+        _waiters(self.conn, 1)
+        act.commit()
+        self.assertEqual(_result(self, t, box).status_code, 200)
+        mine, aid = self._held_by(OPS, "l4-answer-first")
+        arrived, release = self._gate_the_first()
+        t, box = _run(self._request("answer", OPS, aid))
+        self.assertTrue(arrived.wait(BOUND), "fixture: never reached")
+        closer = _client()
+        self.addCleanup(closer.close)
+        r = closer.post("/api/console/session/login",
+                        json={"handle": DEAN, "password": PW})
+        self.assertEqual(r.status_code, 200, r.text)
+        tc, bc = _run(lambda: closer.post(
+            f"/api/console/cards/{mine['card_id']}/not-campus",
+            json={"reason": "Fictional: the lights are the city's."}))
+        _waiters(self.conn, 1)
+        release.set()
+        self.assertEqual(_result(self, t, box).status_code, 200)
+        closed = _result(self, tc, bc)
+        self.assertEqual(closed.status_code, 200, closed.text)
+        self.assertEqual(self._deadlocks(), deadlocks)
+
     def test_G4_a_process_stopped_between_its_writes_leaves_neither_half(self):
         """R1. The write that moves the holder and the seal are one
         transaction: a failure injected between them (the seal's write
