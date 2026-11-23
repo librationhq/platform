@@ -25,7 +25,10 @@ The failure modes named before this was written:
   H3. the refusal is quiet: the beat's own log line must name it;
   H4. one organ's refusal stops the beat: the chain must still seal and the
       beat's mark must still move;
-  H5. the refusal outlives the drift: the organ runs again once undone.
+  H5. the refusal outlives the drift: the organ runs again once undone;
+  H6. (#482 E4 ii) a pin of the helper ITSELF has no witness: its body
+      replaced, its owner changed and its search_path changed are drifts
+      here too, so each pin at the use site can fail a test.
 
 Every beat here runs on an admitted application socket and the fold's own
 login, as the standing worker does. Fictional campus and identities only.
@@ -66,7 +69,43 @@ DRIFTS = (
      ("SET LOCAL event_triggers = off",
       "REVOKE EXECUTE ON FUNCTION spine_guard.lock_handoff_tenants(uuid) "
       "FROM PUBLIC")),
+    # #482 E4 (ii), 2026-11-24: the helper ITSELF changed, with the guard
+    # off. The independent check of stage four made the use site's pins of
+    # these always true (its mutant M16 for the body) and no test went red.
+    # The body's drift is built from the live definition in setUpClass.
+    ("helper owner changed",
+     ("SET LOCAL event_triggers = off",
+      "ALTER FUNCTION spine_guard.lock_handoff_tenants(uuid) "
+      "OWNER TO CURRENT_USER"),
+     ("SET LOCAL event_triggers = off",
+      "ALTER FUNCTION spine_guard.lock_handoff_tenants(uuid) "
+      "OWNER TO spine_handoff_lock")),
+    ("helper search_path changed",
+     ("SET LOCAL event_triggers = off",
+      "ALTER FUNCTION spine_guard.lock_handoff_tenants(uuid) "
+      "SET search_path = public, pg_temp"),
+     ("SET LOCAL event_triggers = off",
+      "ALTER FUNCTION spine_guard.lock_handoff_tenants(uuid) "
+      "SET search_path = pg_catalog, pg_temp")),
 )
+
+
+def _body_drift(owner):
+    """The helper's body replaced, with the guard off: its audited source
+    with one added comment line, so it still behaves and only its source
+    differs from the pin. The undo restores the live definition read here."""
+    source = owner.execute(
+        "SELECT pg_catalog.pg_get_functiondef("
+        "'spine_guard.lock_handoff_tenants(uuid)'::regprocedure)"
+    ).fetchone()[0]
+    marker = "BEGIN\n"
+    if source.count(marker) < 1:
+        raise AssertionError("fixture: the helper's body has no BEGIN line")
+    drifted = source.replace(
+        marker, marker + "    -- fictional drift: not the audited source\n", 1)
+    return ("helper body replaced",
+            ("SET LOCAL event_triggers = off", drifted),
+            ("SET LOCAL event_triggers = off", source))
 
 
 class HandoffLockDriftKeepsIntake(unittest.TestCase):
@@ -90,6 +129,7 @@ class HandoffLockDriftKeepsIntake(unittest.TestCase):
         cls.addClassCleanup(cls.owner.close)
         cls.owner.execute("SELECT set_config('app.tenant_id', %s, false)",
                           (T,))
+        cls.drifts = DRIFTS + (_body_drift(cls.owner),)
 
     def _run(self, statements):
         with psycopg.connect(db_util.DSN) as owner:   # one transaction
@@ -128,7 +168,7 @@ class HandoffLockDriftKeepsIntake(unittest.TestCase):
             (T,)).fetchone()[0]
 
     def test_a_helper_drift_takes_her_reports_and_refuses_only_the_handoff(self):  # noqa: E501
-        for n, (label, drift, undo) in enumerate(DRIFTS):
+        for n, (label, drift, undo) in enumerate(self.drifts):
             with self.subTest(drift=label):
                 self.addCleanup(self._run, undo)
                 self._run(drift)
