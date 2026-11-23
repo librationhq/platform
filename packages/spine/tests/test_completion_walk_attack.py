@@ -1799,5 +1799,115 @@ class EveryStepAnotherBreakThirdRun(Breaks, unittest.TestCase):
         self.assertBroke("8")
 
 
+# ── the reviewer's round three: the cure's classes attacked ───────────────
+#: Which of these breaks reached the product while the walk ran.
+_APPLIED3: set = set()
+
+#: R1: her routed sentence (the register's words, her place and role).
+HER_STATUS = case.SEATED_ROUTED.replace("{place}", case.PLACE).replace(
+    "{owner role}", case.AFTER_HOURS_ROLE)
+_refused_page = door.refused_page
+
+
+def _refused_page_carrying_her_status():
+    """R1 (class A): the one refused page a stranger gets carries her
+    report's status. The walk compares every refusal with the product's own
+    refused page, so a refusal page that leaks is compared with itself."""
+    _APPLIED3.add("R1")
+    page = _refused_page()
+    leak = f"<p>{HER_STATUS}</p>"
+    return (page.replace("</body>", leak + "</body>", 1)
+            if "</body>" in page else page + leak)
+
+
+#: 4c (class D): her page shows another answer than the one the seat gave
+#: (the seat answers `covered`; her page says she should have been covered
+#: and a correction follows).
+_SHOWN_INSTEAD = [
+    (appeal, "OUTCOME_WORDS", "covered",
+     appeal.OUTCOME_WORDS["should_have_been"]),
+    (appeal, "WHY_NOT", "covered", appeal.WHY_NOT["should_have_been"])]
+
+_submit_r4 = api.submit_report
+_R4_DELIVERIES: dict = {}
+
+
+def _second_delivery_answered_queued(conn, **kwargs):
+    """R4 (class D): the second delivery of one text is filed as a report,
+    and its reply says it is queued and not yet processed."""
+    out = _submit_r4(conn, **kwargs)
+    key = kwargs.get("content_text")
+    _R4_DELIVERIES[key] = _R4_DELIVERIES.get(key, 0) + 1
+    if _R4_DELIVERIES[key] == 2 and out.get("disposition") == "admitted":
+        _APPLIED3.add("R4")
+        return {**out, "disposition": "overflowed"}
+    return out
+
+
+def _confirm_shown_never_called(self, *args, **kwargs):
+    """0s (class C): the holds panel's confirm form posts to the contact
+    route, and the confirm route stands only in a display component's `url`
+    prop, which nothing fetches."""
+    text = _read_text(self, *args, **kwargs)
+    if walk.RUNNING["step"] == "0s" and self.name == "Holds.tsx":
+        old = "url={`/api/console/cards/${cardId}/handoff-confirmed`}"
+        if old in text:
+            _APPLIED3.add("0s")
+            text = text.replace(
+                old, "url={`/api/console/cards/${cardId}/contact-attempted`}")
+            text = text.replace(
+                "<ReleaseAct", "<CopyText url={`/api/console/cards/"
+                "${cardId}/handoff-confirmed`} />\n          <ReleaseAct", 1)
+    return text
+
+
+class TheCureAttackedRoundThree(unittest.TestCase):
+    """One walk, four breaks in four steps, none spreading into another's:
+    each a class the cure claims (A: an expected value read from the
+    product; C: the parse; D: a failure that is not a mark's promise)."""
+
+    @classmethod
+    def setUpClass(cls):
+        _APPLIED3.clear()
+        _R4_DELIVERIES.clear()
+        cls.run_ = walk_under(_swap_words({"4c": _SHOWN_INSTEAD}) + [
+            mock.patch.object(door, "refused_page", during(
+                "R1", _refused_page_carrying_her_status, _refused_page)),
+            mock.patch.object(api, "submit_report", during(
+                "R4", _second_delivery_answered_queued, _submit_r4)),
+            mock.patch.object(pathlib.Path, "read_text",
+                              _confirm_shown_never_called),
+        ])
+
+    def assertRed(self, step, said):
+        state = self.run_.states.get(step, "")
+        self.assertTrue(state.startswith("FAILED"),
+                        f"step {step} printed {state!r}: {said}")
+
+    def test_R1_a_refused_page_that_carries_her_status(self):
+        self.assertIn("R1", _APPLIED3, "the break did not reach the door")
+        self.assertRed("R1", "a stranger reads her report's status on the "
+                       "refused page; the walk compares each refusal only "
+                       "with the product's own refused page")
+
+    def test_4c_her_page_shows_another_answer_than_the_one_given(self):
+        self.assertIn("you should have been covered", self.run_.tb.get(
+            "4c", ""), "the break did not reach her page")
+        self.assertRed("4c", "the seat answered covered and her page tells "
+                       "her a correction follows; that is not #635's gap")
+
+    def test_R4_a_filed_delivery_answered_not_yet_processed(self):
+        self.assertIn("R4", _APPLIED3, "the break did not reach the webhook")
+        self.assertRed("R4", "the second delivery was filed and its reply "
+                       "says it is queued, not yet processed: an answer "
+                       "untrue of the state it leaves, not #486's gap")
+
+    def test_0s_a_route_named_only_in_a_display_prop(self):
+        self.assertIn("0s", _APPLIED3, "the break did not reach the screens")
+        self.assertRed("0s", "the confirm form posts to the contact route; "
+                       "the confirm route is only a display prop nothing "
+                       "fetches, and the parse counts it as a call")
+
+
 if __name__ == "__main__":
     unittest.main()
