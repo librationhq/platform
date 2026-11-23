@@ -55,7 +55,10 @@ import psycopg  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
 from packages.spine.intake.tripwire import tripwire_hit  # noqa: E402
+from packages.spine.runtime_identity import open_app_connection  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import (  # noqa: E402
+    APP_DSN, FOLD_DSN, install_app_login, install_fold_login)
 
 T1 = db_util.TENANT                              # Meridian Ridge (0001 seed)
 SEAT, ONCALL, PW = "dean-rivera", "ops-lead", "meridian-sandbox"
@@ -82,8 +85,15 @@ class FakeWire:
 
 def _open_campus(cls):
     """The fictional campus, its signed-in seat and its on-call roster, on
-    the class's own database (each class calls `start_db()` itself)."""
-    os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+    the class's own database (each class calls `start_db()` itself).
+
+    Under the Fold (#482): the API's sockets are the fictional app login,
+    and the worker's beat runs on an admitted app socket (`cls.app`) and the
+    fold's own login (`cls.fold`), as the standing worker does. The owner
+    connection (`cls.conn`) only seeds and reads the record."""
+    cls.app_dsn = install_app_login(cls)
+    cls.fold_dsn = install_fold_login(cls)
+    os.environ["SPINE_DATABASE_URL"] = cls.app_dsn
     os.environ["SPINE_TENANT_ID"] = T1
     os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
     from fastapi.testclient import TestClient
@@ -92,6 +102,9 @@ def _open_campus(cls):
     cls.client = TestClient(app)
     cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
     cls.conn.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+    cls.app = open_app_connection(cls.app_dsn, T1)
+    cls.fold = worker._connect_fold(cls.fold_dsn, T1)
+    worker._verify_connection_pair(cls.app, cls.fold)
     r = cls.client.post("/api/console/session/login",
                         json={"handle": SEAT, "password": PW})
     assert r.status_code == 200, r.text
@@ -107,6 +120,8 @@ class _Clock(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        cls.app.close()
+        cls.fold.close()
         cls.conn.close()
         db_util.stop_db()
 
@@ -191,7 +206,7 @@ class _Clock(unittest.TestCase):
 
     # ── the worker ───────────────────────────────────────────────────────
     def _beat(self, wire=None, sign=None, conn=None, window=AFTER_HOURS):
-        out = worker.beat(conn or self.conn, tenant_id=T1,
+        out = worker.beat(conn or self.app, fold_conn=self.fold, tenant_id=T1,
                           adapter=wire if wire is not None else FakeWire(),
                           window_at=window, sign=sign)
         return out
@@ -434,17 +449,20 @@ def _waiting_on_a_lock(conn, n, like, bound=30):
 
 def _beat_apart(results, key, wire):
     """One beat of the worker on its own connection, as a second worker
-    process would run it; its report (or what it raised) lands in
-    `results[key]`."""
-    conn = psycopg.connect(db_util.DSN, autocommit=True)
+    process would run it (its own admitted app socket and its own fold
+    login, #482); its report (or what it raised) lands in `results[key]`."""
+    conn = fold = None
     try:
-        conn.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
-        results[key] = worker.beat(conn, tenant_id=T1, adapter=wire,
-                                   window_at=AFTER_HOURS)
+        conn = open_app_connection(APP_DSN, T1)
+        fold = worker._connect_fold(FOLD_DSN, T1)
+        results[key] = worker.beat(conn, fold_conn=fold, tenant_id=T1,
+                                   adapter=wire, window_at=AFTER_HOURS)
     except BaseException as exc:  # noqa: BLE001 — reported to the test
         results[key] = exc
     finally:
-        conn.close()
+        for c in (conn, fold):
+            if c is not None:
+                c.close()
 
 
 class _Walks(_Clock):
@@ -675,12 +693,9 @@ class AppealClock(_Walks):
             with self.assertRaises(psycopg.errors.CheckViolation):
                 replica.execute("DELETE FROM spine.appeal_clocks "
                                 "WHERE appeal_id = %s", (appeal_id,))
-        # the application's own role: no DELETE at all, and its UPDATE meets
-        # the guard
-        with psycopg.connect(db_util.DSN, autocommit=True) as app:
-            app.execute("SELECT set_config('app.tenant_id', %s, false)",
-                        (T1,))
-            app.execute("SET ROLE spine_app")
+        # the application's own role (its real, admitted login, #482): no
+        # DELETE at all, and its UPDATE meets the guard
+        with open_app_connection(APP_DSN, T1) as app:
             with self.assertRaises(psycopg.errors.InsufficientPrivilege):
                 app.execute("DELETE FROM spine.appeal_clocks "
                             "WHERE appeal_id = %s", (appeal_id,))
@@ -797,7 +812,8 @@ class AppealClock(_Walks):
         _, contest, _ = self._escalated("clock-restart")
         appeal_id = contest["appeal_id"]
         [before] = self._clock(appeal_id)
-        env = {"PATH": os.environ["PATH"], "SPINE_DATABASE_URL": db_util.DSN,
+        env = {"PATH": os.environ["PATH"], "SPINE_DATABASE_URL": APP_DSN,
+               "SPINE_FOLD_DATABASE_URL": FOLD_DSN,
                "SPINE_TENANT_ID": T1, "TMPDIR": os.environ.get("TMPDIR", "")}
         r = subprocess.run(
             [sys.executable, "-m", "packages.spine.worker", "--once"],
@@ -927,14 +943,14 @@ class AppealClock(_Walks):
             self.assertEqual(said["words"], appeal.UNHELD)
             before = self._her_page(said["receipt"])
             self._age(said["appeal_id"], tenant=T2)
-            self.conn.execute("SELECT set_config('app.tenant_id', %s, false)",
-                              (T2,))
-            try:
-                out = worker.beat(self.conn, tenant_id=T2,
-                                  adapter=FakeWire(), window_at=AFTER_HOURS)
-            finally:
-                self.conn.execute(
-                    "SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            # the second campus's own worker pair (#482): an admitted app
+            # socket and a fold login, each bound to T2
+            app2 = open_app_connection(APP_DSN, T2)
+            self.addCleanup(app2.close)
+            fold2 = worker._connect_fold(FOLD_DSN, T2)
+            self.addCleanup(fold2.close)
+            out = worker.beat(app2, fold_conn=fold2, tenant_id=T2,
+                              adapter=FakeWire(), window_at=AFTER_HOURS)
             self.assertEqual(out["errors"], {}, out)
             self.assertEqual(out["appeal_clock"], {"escalated": 1})
             self.assertEqual(out["page"].get("unconfigured"),
@@ -1173,10 +1189,8 @@ class AppealClock(_Walks):
         from packages.spine import appeal
         from packages.spine.escalation import sweep_appeal_clocks
         mine = self._report("clock-role")
-        with psycopg.connect(db_util.DSN, autocommit=True) as app:
-            app.execute("SELECT set_config('app.tenant_id', %s, false)",
-                        (T1,))
-            app.execute("SET ROLE spine_app")
+        # the application's real, admitted login (#482), not the owner's SET
+        with open_app_connection(APP_DSN, T1) as app:
             opened = appeal.open_appeal(
                 app, tenant_id=T1, by=None, words="Fictionally, as the app.",
                 report_id=mine["report_id"],
@@ -1233,14 +1247,12 @@ class AppealClock(_Walks):
     def _app_login(self):
         """A real login of the application's own role on this test database
         only (`db/apply_harness.py`'s Gate-A rehearsal: LOGIN and a scratch
-        password, nothing else), taken away again when the test ends."""
-        self._q("ALTER ROLE spine_app LOGIN PASSWORD 'appeal-clock-test'")
-        self.addCleanup(self._q, "ALTER ROLE spine_app NOLOGIN PASSWORD NULL")
-        app = psycopg.connect(
-            f"postgresql://spine_app:appeal-clock-test@127.0.0.1:"
-            f"{db_util.PORT}/postgres", autocommit=True)
+        password, nothing else). Under the Fold (#482) the class holds that
+        login for its API (`install_app_login`, which restores the role's
+        posture at class end), so this socket is that same login, admitted
+        as the product admits every application socket."""
+        app = open_app_connection(APP_DSN, T1)
         self.addCleanup(app.close)
-        app.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
         self.assertEqual(app.execute(
             "SELECT current_user, session_user, r.rolsuper FROM pg_roles r "
             "WHERE r.rolname = current_user").fetchone(),
@@ -1276,10 +1288,8 @@ class AppealClock(_Walks):
         page organ runs it; its counts (or what it raised) land in
         `results["pages"]`."""
         from packages.spine import paging
-        conn = psycopg.connect(db_util.DSN, autocommit=True)
+        conn = open_app_connection(APP_DSN, T1)   # the app's login (#482)
         try:
-            conn.execute("SELECT set_config('app.tenant_id', %s, false)",
-                         (T1,))
             results["pages"] = paging.sweep_pages(
                 conn, tenant_id=T1, window_at=AFTER_HOURS)
         except BaseException as exc:  # noqa: BLE001 — reported to the test
