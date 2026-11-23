@@ -63,6 +63,17 @@ END $$;
 
 CREATE ROLE spine_fold NOLOGIN NOSUPERUSER NOBYPASSRLS
     NOCREATEDB NOCREATEROLE NOREPLICATION;
+-- #482 G1 (2026-11-24): every session of the sealing login resolves names
+-- in the system catalog first and alone. The keepers it fires on every
+-- seal (a_staged_event_is_kept, eh_staging_guard, ...) are invokers with no
+-- path of their own (assert_protected_catalog pins their proconfig NULL)
+-- and call built-ins such as to_jsonb unqualified; under the server's
+-- default "$user", public an exact-type overload in a schema the
+-- application could create outranked the built-in and ran as spine_fold.
+-- The worker's socket also sets and reads back this path
+-- (packages/spine/worker.py::_connect_fold); this role setting is for every
+-- other session of the role, one opened by hand included.
+ALTER ROLE spine_fold SET search_path = pg_catalog, pg_temp;
 CREATE ROLE spine_protected_owner NOLOGIN NOSUPERUSER NOBYPASSRLS
     NOCREATEDB NOCREATEROLE NOREPLICATION;
 CREATE ROLE spine_handoff_lock NOLOGIN NOSUPERUSER NOBYPASSRLS

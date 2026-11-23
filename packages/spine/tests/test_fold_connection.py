@@ -67,6 +67,11 @@ class FoldIdentity(unittest.TestCase):
     def test_changed_tenant_context_refuses_and_closes_each_real_socket(self):
         real_connect = psycopg.connect
         setters = "SELECT pg_catalog.set_config('app.tenant_id', %s, false)"
+        # #482 G1: the fold's socket sets its campus and its pinned path in
+        # one statement; the campus is its first parameter
+        fold_setters = ("SELECT pg_catalog.set_config('app.tenant_id', %s, "
+                        "false), pg_catalog.set_config('search_path', %s, "
+                        "false)")
         for connector, dsn, refusal in (
                 (worker._connect, self.app_dsn, AppConnectionRefused),
                 (worker._connect_fold, self.fold_dsn,
@@ -88,6 +93,8 @@ class FoldIdentity(unittest.TestCase):
                             # the bind seam; identity results remain real.
                             if query == setters:
                                 params = (replacement,)
+                            elif query == fold_setters:
+                                params = (replacement, params[1])
                             return super().execute(query, params, **kwargs)
 
                     def connect(*args, **kwargs):

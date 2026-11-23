@@ -418,6 +418,18 @@ class FoldConnectionRefused(RuntimeError):
     """The chain has no authenticated, tenant-bound fold authority."""
 
 
+#: The sealing login's whole search_path (#482 G1, 2026-11-24). The system
+#: catalog, named FIRST, and the session's own temporary schema named LAST
+#: (searched for relations and types only, and only ever this session's
+#: own; PostgreSQL never searches it for functions or operators). Every
+#: name the fold sends and every name its keepers call unqualified is a
+#: built-in; every product object is schema-qualified. The law's attack of
+#: round one (A1): under the server's default `"$user", public`, a schema the
+#: application could create outranked `pg_catalog.to_jsonb(anyelement)` with
+#: an exact-type `to_jsonb(spine.event_staging)`, and the fold ran it.
+_FOLD_SEARCH_PATH = "pg_catalog, pg_temp"
+
+
 def _connect_fold(dsn: str | None, tenant_id: str):
     """Open the fold credential and attest the database identity it obtained.
 
@@ -447,8 +459,9 @@ def _connect_fold(dsn: str | None, tenant_id: str):
         raise
     try:
         with conn.cursor() as cur:
-            cur.execute("SELECT pg_catalog.set_config('app.tenant_id', %s, false)",
-                        (tenant_id,))
+            cur.execute("SELECT pg_catalog.set_config('app.tenant_id', %s, "
+                        "false), pg_catalog.set_config('search_path', %s, "
+                        "false)", (tenant_id, _FOLD_SEARCH_PATH))
         with conn.cursor() as cur:
             cur.execute("""
                 SELECT session_user, current_user,
@@ -492,18 +505,83 @@ def _connect_fold(dsn: str | None, tenant_id: str):
                        (SELECT pg_catalog.pg_has_role(
                                    r.oid, p.oid, 'MEMBER')
                         FROM pg_catalog.pg_roles p
-                        WHERE p.rolname = 'spine_protected_owner')
+                        WHERE p.rolname = 'spine_protected_owner'),
+                       -- #482 G1: the path this session resolves names by
+                       -- is exactly the pin: the setting, and the schemas
+                       -- it yields (the catalog, then at most this
+                       -- session's own temporary schema)
+                       pg_catalog.current_setting('search_path')
+                           = 'pg_catalog, pg_temp'
+                       AND (pg_catalog.current_schemas(true))[1]
+                           = 'pg_catalog'
+                       AND NOT EXISTS (
+                           SELECT 1 FROM pg_catalog.unnest(
+                               pg_catalog.current_schemas(true))
+                               WITH ORDINALITY AS s(nsp, i)
+                           WHERE s.i > 1
+                             AND pg_catalog.to_regnamespace(s.nsp)::oid
+                                 IS DISTINCT FROM
+                                 pg_catalog.pg_my_temp_schema()),
+                       -- #482 G1: nobody the application can be, nor
+                       -- PUBLIC, can define a name where this session
+                       -- resolves names: CREATE on, or a routine
+                       -- (aggregates included), operator or type owned in,
+                       -- pg_catalog, or spine and spine_guard (a qualified
+                       -- call still chooses its overload in the schema)
+                       EXISTS (
+                           WITH RECURSIVE closure(oid) AS (
+                               SELECT a.oid FROM pg_catalog.pg_roles a
+                                WHERE a.rolname = 'spine_app'
+                               UNION
+                               SELECT m.roleid
+                                 FROM pg_catalog.pg_auth_members m
+                                 JOIN closure ON m.member = closure.oid)
+                           SELECT 1 FROM pg_catalog.pg_namespace n
+                            WHERE n.nspname IN ('pg_catalog', 'spine',
+                                                'spine_guard')
+                              AND (EXISTS (
+                                     SELECT 1 FROM pg_catalog.aclexplode(
+                                         n.nspacl) a
+                                     WHERE a.grantee = 0
+                                       AND a.privilege_type = 'CREATE')
+                                   OR EXISTS (
+                                     SELECT 1 FROM closure c
+                                     WHERE pg_catalog.has_schema_privilege(
+                                               c.oid, n.oid, 'CREATE')
+                                        OR EXISTS (
+                                           SELECT 1 FROM pg_catalog.pg_proc p
+                                           WHERE p.pronamespace = n.oid
+                                             AND p.proowner = c.oid)
+                                        OR EXISTS (
+                                           SELECT 1
+                                             FROM pg_catalog.pg_operator o
+                                           WHERE o.oprnamespace = n.oid
+                                             AND o.oprowner = c.oid)
+                                        OR EXISTS (
+                                           SELECT 1 FROM pg_catalog.pg_type t
+                                           WHERE t.typnamespace = n.oid
+                                             AND t.typowner = c.oid))))
                 FROM pg_catalog.pg_roles r WHERE r.rolname = current_user
             """)
             identity = cur.fetchone()
         if (identity is None or identity[:2] != ('spine_fold', 'spine_fold')
                 or not matches_session_tenant(identity[2:4], tenant_id)
                 or identity[4] is not True
-                or any(value is not False for value in identity[5:-1])
-                or identity[-1] is not False):
+                or any(value is not False for value in identity[5:17])):
             raise FoldConnectionRefused(
                 "fold connection refused: identity, tenant context or "
                 "privilege posture differs from spine_fold")
+        if identity[17] is not True:
+            raise FoldConnectionRefused(
+                "fold connection refused: its search_path is not exactly "
+                "'pg_catalog, pg_temp', so it could resolve a name the "
+                "application defines (#482 G1)")
+        if identity[18] is not False:
+            raise FoldConnectionRefused(
+                "fold connection refused: the application's login, a role "
+                "it can become, or PUBLIC can define names the fold "
+                "resolves (CREATE on, or a routine, operator or type owned "
+                "in, pg_catalog, spine or spine_guard) (#482 G1)")
         attest_narrowed_rights(conn, "spine_fold", FoldConnectionRefused)
     except psycopg.errors.InvalidTextRepresentation:
         conn.close()
