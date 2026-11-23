@@ -113,98 +113,73 @@ def attest_narrowed_rights(conn, role: str, refusal: type[RuntimeError]) -> None
         if cur.fetchone()[0] is not False:
             raise refusal("connection refused: intake queue DELETE right "
                           "differs from the narrowed role")
-        # The app can execute one tenant-checked helper, but cannot assume
-        # its inert owner or exercise MAINTAIN directly. The fold can do
-        # neither. Pin the helper's actual body/config/owner on each socket;
-        # the independent catalog guard also checks its exact ACL on apply
-        # and restore.
+        # The runtime's OWN rights at the handoff's lock (#482 C2, 2026-11-23):
+        # the app may execute the one tenant-checked helper and nothing more
+        # (no membership of its owner, no MAINTAIN, no grant option); the
+        # fold may do none of it. The helper's and its owner's POSTURE (body,
+        # definer, owner attributes, PUBLIC's EXECUTE) is the governed
+        # handoff's component, checked where the helper is used
+        # (`attest_handoff_lock`, before each handoff transaction takes the
+        # lock, and at the handoff organ's entry) and at apply, never here:
+        # stage three checked it on every socket, and `ALTER ROLE
+        # spine_handoff_lock INHERIT`, which grants nothing, refused every
+        # application socket and lost every report.
         cur.execute("""
-            SELECT o.rolcanlogin AS owner_login,
-                   o.rolinherit AS owner_inherit,
-                   o.rolsuper AS owner_super,
-                   o.rolbypassrls AS owner_bypass,
-                   o.rolcreatedb AS owner_createdb,
-                   o.rolcreaterole AS owner_createrole,
-                   o.rolreplication AS owner_replication,
-                   pg_catalog.pg_has_role(current_user, o.oid, 'MEMBER')
-                       AS runtime_member,
+            WITH RECURSIVE me AS (
+                SELECT r.oid FROM pg_catalog.pg_roles r
+                 WHERE r.rolname = current_user
+            ), reach(oid) AS (
+                -- this role's own reach; the app's one SET-only edge to the
+                -- console reader is the reader's posture (C1), not this one's
+                SELECT oid FROM me
+                UNION
+                SELECT m.roleid FROM pg_catalog.pg_auth_members m
+                  JOIN reach ON m.member = reach.oid
+                 WHERE NOT (m.member = (SELECT oid FROM me)
+                            AND m.roleid = (SELECT oid FROM pg_catalog.pg_roles
+                                             WHERE rolname =
+                                                 'spine_console_reader')
+                            AND NOT m.admin_option AND NOT m.inherit_option
+                            AND m.set_option)
+            )
+            SELECT o.oid IN (SELECT oid FROM reach) AS runtime_member,
                    pg_catalog.has_table_privilege(
                        current_user, 'spine.tenants', 'MAINTAIN')
                        AS runtime_maintain,
-                   pg_catalog.has_function_privilege(
-                       current_user, p.oid, 'EXECUTE') AS runtime_execute,
-                   pg_catalog.has_table_privilege(
-                       o.oid, 'spine.tenants', 'MAINTAIN') AS owner_maintain,
-                   pg_catalog.has_table_privilege(
-                       o.oid, 'spine.tenants',
-                       'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,TRIGGER,REFERENCES')
-                       AS owner_table_dml,
-                   pg_catalog.has_any_column_privilege(
-                       o.oid, 'spine.tenants',
-                       'SELECT,INSERT,UPDATE,REFERENCES') AS owner_column_dml,
-                   pg_catalog.has_schema_privilege(o.oid, 'spine', 'CREATE')
-                       OR pg_catalog.has_schema_privilege(
-                           o.oid, 'spine_guard', 'CREATE') AS owner_schema_create,
-                   c.relowner = o.oid AS owner_owns_tenants,
-                   p.proowner = o.oid AS helper_owned_by_lock_role,
-                   p.prosecdef AS helper_definer,
-                   NOT p.proisstrict AS helper_null_reaches_refusal,
-                   p.provolatile = 'v' AS helper_volatile,
-                   p.prokind = 'f' AS helper_function,
-                   p.prolang = (SELECT oid FROM pg_catalog.pg_language
-                                 WHERE lanname = 'plpgsql') AS helper_plpgsql,
-                   p.pronargs = 1 AS helper_one_argument,
-                   p.pronargdefaults = 0 AS helper_no_defaults,
-                   p.proargtypes[0] = 'pg_catalog.uuid'::regtype::oid
-                       AND p.proallargtypes IS NULL
-                       AND p.proargmodes IS NULL
-                       AND p.provariadic = 0 AS helper_exact_uuid_argument,
-                   p.prorettype = 'pg_catalog.void'::regtype AS helper_void,
-                   p.proconfig = ARRAY['search_path=pg_catalog, pg_temp']::text[]
-                       AS helper_search_path,
-                   NOT EXISTS (
+                   -- this role's OWN EXECUTE entries (itself or its
+                   -- reach); PUBLIC's entry is the helper's ACL, checked at
+                   -- the use site and at apply
+                   CASE WHEN p.oid IS NULL THEN NULL ELSE EXISTS (
+                       SELECT 1 FROM pg_catalog.aclexplode(COALESCE(
+                           p.proacl, pg_catalog.acldefault('f', p.proowner))) a
+                       WHERE a.privilege_type = 'EXECUTE'
+                         AND a.grantee IN (SELECT oid FROM reach))
+                   END AS runtime_execute,
+                   EXISTS (
                        SELECT 1 FROM pg_catalog.aclexplode(p.proacl) a
                        WHERE a.privilege_type = 'EXECUTE'
-                         AND (a.grantee = 0
-                           OR (a.grantee =
-                               (SELECT oid FROM pg_catalog.pg_roles
-                                 WHERE rolname = 'spine_app')
-                               AND a.is_grantable)))
-                       AS helper_no_public_or_app_grant_option,
-                   pg_catalog.md5(p.prosrc) = %s AS helper_body
+                         AND a.grantee IN (SELECT oid FROM reach)
+                         AND a.is_grantable) AS runtime_grant_option
               FROM pg_catalog.pg_roles o
-              JOIN pg_catalog.pg_proc p ON p.oid = pg_catalog.to_regprocedure(
-                   'spine_guard.lock_handoff_tenants(uuid)')
-              JOIN pg_catalog.pg_class c ON c.oid = 'spine.tenants'::regclass
+              LEFT JOIN pg_catalog.pg_proc p
+                ON p.oid = pg_catalog.to_regprocedure(
+                       'spine_guard.lock_handoff_tenants(uuid)')
              WHERE o.rolname = 'spine_handoff_lock'
-        """, (_HANDOFF_LOCK_BODY_MD5,))
+        """)
         row = cur.fetchone()
-        if row is None:
-            raise refusal("connection refused: handoff lock helper is absent")
-        observed = {column.name: value
-                    for column, value in zip(cur.description, row)}
-        expected_helper = {
-            "owner_login": False, "owner_inherit": False,
-            "owner_super": False, "owner_bypass": False,
-            "owner_createdb": False, "owner_createrole": False,
-            "owner_replication": False, "runtime_member": False,
-            "runtime_maintain": False,
-            "runtime_execute": role == "spine_app",
-            "owner_maintain": True, "owner_table_dml": False,
-            "owner_column_dml": False, "owner_schema_create": False,
-            "owner_owns_tenants": False,
-            "helper_owned_by_lock_role": True, "helper_definer": True,
-            "helper_null_reaches_refusal": True,
-            "helper_volatile": True, "helper_function": True,
-            "helper_plpgsql": True, "helper_one_argument": True,
-            "helper_no_defaults": True, "helper_exact_uuid_argument": True,
-            "helper_void": True, "helper_search_path": True,
-            "helper_no_public_or_app_grant_option": True,
-            "helper_body": True,
-        }
-        if observed != expected_helper:
-            raise refusal("connection refused: handoff lock helper or "
-                          "owner posture differs from audited source")
+        own = (None if row is None else
+               {column.name: value
+                for column, value in zip(cur.description, row)})
+        if own is not None and own["runtime_execute"] is None:
+            # The helper is absent: the use site refuses the handoff; the
+            # socket has no right of its own to compare.
+            own["runtime_execute"] = role == "spine_app"
+        if own is not None and own != {
+                "runtime_member": False, "runtime_maintain": False,
+                "runtime_execute": role == "spine_app",
+                "runtime_grant_option": False}:
+            raise refusal("connection refused: handoff lock helper rights "
+                          "of this role differ from the narrowed role")
         cur.execute("""
             SELECT c.relname, a.attname,
                    pg_catalog.has_column_privilege(
@@ -374,6 +349,108 @@ def attest_narrowed_rights(conn, role: str, refusal: type[RuntimeError]) -> None
     if unauthorized_grant is not False:
         raise refusal("connection refused: protected ACL grants or "
                       "delegation differ from the narrowed roles")
+
+
+class HandoffLockRefused(RuntimeError):
+    """The governed handoff's table-lock helper, or its owner, differs from
+    its audited source: the handoff refuses, nothing else does (#482 C2)."""
+
+
+#: The helper's and its owner's audited posture, every column named so the
+#: refusal names what drifted. Checked where the helper is used, never at a
+#: socket (#482 C2); 0143 checks the same at apply through
+#: `spine_guard.assert_protected_catalog`, which the DDL guard repeats.
+_HANDOFF_LOCK_POSTURE = """
+SELECT o.rolcanlogin AS owner_login,
+       o.rolinherit AS owner_inherit,
+       o.rolsuper AS owner_super,
+       o.rolbypassrls AS owner_bypass,
+       o.rolcreatedb AS owner_createdb,
+       o.rolcreaterole AS owner_createrole,
+       o.rolreplication AS owner_replication,
+       EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members m
+                WHERE m.member = o.oid) AS owner_membership,
+       pg_catalog.has_table_privilege(
+           o.oid, 'spine.tenants', 'MAINTAIN') AS owner_maintain,
+       pg_catalog.has_table_privilege(
+           o.oid, 'spine.tenants',
+           'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,TRIGGER,REFERENCES')
+           AS owner_table_dml,
+       pg_catalog.has_any_column_privilege(
+           o.oid, 'spine.tenants',
+           'SELECT,INSERT,UPDATE,REFERENCES') AS owner_column_dml,
+       pg_catalog.has_schema_privilege(o.oid, 'spine', 'CREATE')
+           OR pg_catalog.has_schema_privilege(
+               o.oid, 'spine_guard', 'CREATE') AS owner_schema_create,
+       c.relowner = o.oid AS owner_owns_tenants,
+       p.proowner = o.oid AS helper_owned_by_lock_role,
+       p.prosecdef AS helper_definer,
+       NOT p.proisstrict AS helper_null_reaches_refusal,
+       p.provolatile = 'v' AS helper_volatile,
+       p.prokind = 'f' AS helper_function,
+       p.prolang = (SELECT oid FROM pg_catalog.pg_language
+                     WHERE lanname = 'plpgsql') AS helper_plpgsql,
+       p.pronargs = 1 AS helper_one_argument,
+       p.pronargdefaults = 0 AS helper_no_defaults,
+       p.proargtypes[0] = 'pg_catalog.uuid'::regtype::oid
+           AND p.proallargtypes IS NULL
+           AND p.proargmodes IS NULL
+           AND p.provariadic = 0 AS helper_exact_uuid_argument,
+       p.prorettype = 'pg_catalog.void'::regtype AS helper_void,
+       p.proconfig = ARRAY['search_path=pg_catalog, pg_temp']::text[]
+           AS helper_search_path,
+       NOT EXISTS (
+           SELECT 1 FROM pg_catalog.aclexplode(p.proacl) a
+           WHERE a.privilege_type = 'EXECUTE'
+             AND (a.grantee = 0
+               OR (a.grantee = (SELECT oid FROM pg_catalog.pg_roles
+                                 WHERE rolname = 'spine_app')
+                   AND a.is_grantable)))
+           AS helper_no_public_or_app_grant_option,
+       pg_catalog.md5(p.prosrc) = %s AS helper_body
+  FROM pg_catalog.pg_roles o
+  JOIN pg_catalog.pg_proc p ON p.oid = pg_catalog.to_regprocedure(
+       'spine_guard.lock_handoff_tenants(uuid)')
+  JOIN pg_catalog.pg_class c ON c.oid = 'spine.tenants'::regclass
+ WHERE o.rolname = 'spine_handoff_lock'
+"""
+_HANDOFF_LOCK_EXPECTED = {
+    "owner_login": False, "owner_inherit": False,
+    "owner_super": False, "owner_bypass": False,
+    "owner_createdb": False, "owner_createrole": False,
+    "owner_replication": False, "owner_membership": False,
+    "owner_maintain": True, "owner_table_dml": False,
+    "owner_column_dml": False, "owner_schema_create": False,
+    "owner_owns_tenants": False,
+    "helper_owned_by_lock_role": True, "helper_definer": True,
+    "helper_null_reaches_refusal": True,
+    "helper_volatile": True, "helper_function": True,
+    "helper_plpgsql": True, "helper_one_argument": True,
+    "helper_no_defaults": True, "helper_exact_uuid_argument": True,
+    "helper_void": True, "helper_search_path": True,
+    "helper_no_public_or_app_grant_option": True,
+    "helper_body": True,
+}
+
+
+def attest_handoff_lock(cur) -> None:
+    """Pin the governed handoff's table-lock helper and its owner where the
+    helper is used: inside the handoff transaction, before it takes the
+    lock (`triage/handoff.py`), and at the handoff organ's entry on every
+    beat. A drift refuses the handoff with the drifted columns named
+    (`HandoffLockRefused`); intake, SMS, the posture, the console and every
+    other organ go on (#482 C2, 2026-11-23)."""
+    cur.execute(_HANDOFF_LOCK_POSTURE, (_HANDOFF_LOCK_BODY_MD5,))
+    row = cur.fetchone()
+    if row is None:
+        raise HandoffLockRefused(
+            "handoff refused: handoff lock helper or its owner is absent")
+    drifted = [column.name for column, value in zip(cur.description, row)
+               if value is not _HANDOFF_LOCK_EXPECTED[column.name]]
+    if drifted:
+        raise HandoffLockRefused(
+            "handoff refused: handoff lock helper or owner posture differs "
+            f"from audited source ({', '.join(drifted)})")
 
 
 # The application's OWN reach (#482 C1, 2026-11-23): itself and every role

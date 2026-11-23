@@ -115,7 +115,15 @@ class HandoffLockRuntime(unittest.TestCase):
                                     "handoff lock helper"):
             open_app_connection(self.app_dsn, T)
 
-    def test_socket_admission_refuses_lock_owner_login_drift(self):
+    def test_lock_owner_login_drift_refuses_the_handoff_not_the_socket(self):
+        """~~socket admission refuses lock owner login drift~~ MOVED by #482
+        C2 (2026-11-23): the helper's owner is the governed handoff's
+        component. Its drift refuses the handoff where the helper is used,
+        with the drifted column named; the application socket is admitted,
+        so a member's report is still taken (test_handoff_lock_drift drives
+        the doors and the beat)."""
+        from packages.spine.triage import handoff
+
         def restore():
             with psycopg.connect(db_util.DSN, autocommit=True) as owner:
                 owner.execute("ALTER ROLE spine_handoff_lock NOLOGIN")
@@ -124,9 +132,11 @@ class HandoffLockRuntime(unittest.TestCase):
         self.addCleanup(restore)
         with psycopg.connect(db_util.DSN, autocommit=True) as owner:
             owner.execute("ALTER ROLE spine_handoff_lock LOGIN")
-        with self.assertRaisesRegex(AppConnectionRefused,
-                                    "handoff lock helper"):
-            open_app_connection(self.app_dsn, T)
+        with open_app_connection(self.app_dsn, T) as app:
+            with self.assertRaisesRegex(handoff.HandoffRefused,
+                                        r"handoff lock helper.*owner_login"):
+                with app.transaction(), app.cursor() as cur:
+                    handoff._lock_tenants(cur, T)
 
     def test_socket_admission_refuses_lock_owner_membership_drift(self):
         def restore():
