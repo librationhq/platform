@@ -200,6 +200,11 @@ def compare(field, want, got):
             return True, (f"carried: want {want!r} · got {list(g)!r}" if sorted(map(str, want)) != sorted(map(str, g)) else None)
         want_present = want not in (None, "", [])
         got_present = got not in (None, "", [])
+        if field == "drafted_question" and want_present:
+            if isinstance(want, str) and not want.strip():
+                return False, "authored drafted question contains only whitespace"
+            if isinstance(got, str):
+                got_present = bool(got.strip())
         if want_present != got_present:
             return False, f"presence: expected {'a drafted question' if want_present else 'no question'}, got {got!r}"
         return True, (f"carried: want {want!r} · got {got!r}" if str(want) != str(got) else None)

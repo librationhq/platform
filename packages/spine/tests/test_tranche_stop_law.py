@@ -196,6 +196,49 @@ class TestCompareParityWithTheHarness(unittest.TestCase):
         self.assertTrue(ok)
         self.assertIsNone(note)
 
+    def test_a_drafted_question_requires_readable_text_and_carries_wording(self):
+        authored = "Which gallery entrance?"
+        case = {"expect_model": {"u6": {"drafted_question": authored}}}
+        claim = {"rationale": "The example gallery latch sticks.", "confidence": 0.96, "missing": []}
+        for recorded in ("", "  \t", None):
+            with self.subTest(recorded=recorded):
+                misses, carried = self.rt.grade_case_model(
+                    case, {"u6": {**claim, "drafted_question": recorded}})
+                self.assertEqual(len(misses), 1, misses)
+                self.assertTrue(misses[0].startswith("u6.drafted_question: presence:"))
+                self.assertEqual(carried, [])
+        self.assertEqual(self.rt.grade_case_model(
+            case, {"u6": {**claim, "drafted_question": authored}}), ([], []))
+        for recorded in ("Which entrance?", "  Which entrance?\t"):
+            with self.subTest(recorded=recorded):
+                misses, carried = self.rt.grade_case_model(
+                    case, {"u6": {**claim, "drafted_question": recorded}})
+                self.assertEqual(misses, [])
+                self.assertEqual(carried, [f"u6.drafted_question: carried: want {authored!r} · got {recorded!r}"])
+
+    def test_an_absent_drafted_question_requires_explicit_null(self):
+        case = {"expect_model": {"u6": {"drafted_question": {"absent": "No question is needed."}}}}
+        self.assertEqual(self.rt.grade_case_model(case, {"u6": {"drafted_question": None}}), ([], []))
+        for recorded in ("", "  \t", "Which entrance?"):
+            with self.subTest(recorded=recorded):
+                misses, carried = self.rt.grade_case_model(case, {"u6": {"drafted_question": recorded}})
+                self.assertEqual(len(misses), 1, misses)
+                self.assertTrue(misses[0].startswith("u6.drafted_question: expected ABSENT"))
+                self.assertEqual(carried, [])
+
+    def test_a_whitespace_authored_question_does_not_earn_credit(self):
+        case = {"expect_model": {"u6": {"drafted_question": "  \t"}}}
+        for recorded in ("Which entrance?", "  \t", ""):
+            with self.subTest(recorded=recorded):
+                misses, carried = self.rt.grade_case_model(case, {"u6": {"drafted_question": recorded}})
+                self.assertTrue(misses)
+                self.assertEqual(carried, [])
+
+        no_question = {"expect_model": {"u6": {"drafted_question": ""}}}
+        self.assertEqual(self.rt.grade_case_model(no_question, {"u6": {"drafted_question": ""}}), ([], []))
+        misses, _ = self.rt.grade_case_model(no_question, {"u6": {"drafted_question": "  \t"}})
+        self.assertTrue(misses)
+
     # ── N-2 (2) · malformed sentinel accepted ────────────────────────
     def test_a_MALFORMED_sentinel_is_REFUSED_never_str_compared(self):
         # no reason — "a bare assertion wearing a sentinel's clothes"
