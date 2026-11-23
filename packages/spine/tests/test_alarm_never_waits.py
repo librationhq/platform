@@ -1291,15 +1291,23 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
         self.assertEqual(closed.status_code, 200, closed.text)
 
     def test_H3_a_close_meets_a_door_that_has_bounded_out_and_not_committed(self):
-        """H-3 (#690 round four, D2: the act and the door never cross). Her
-        door has bounded out and written her queue row, and is paused
-        before it commits (an injected wait after `appeal._queue`). A seat's
-        close, by the route, takes her card's row, then waits on the web
-        door's channel lock (read from `pg_stat_activity`: an advisory
-        wait), never reading past her uncommitted row. Her door commits;
-        the close reads her waiting alarm and is refused. No deadlock."""
+        """H-3 (#690 round four, D2; round five, F1: the act never waits on
+        her door's lock). Her door has bounded out and written her queue
+        row, and is paused before it commits (an injected wait after
+        `appeal._queue`), holding the web door's channel lock. A seat's
+        close, by the route, takes her card's row and asks for that lock
+        under its own bound (`route.apply.ALARM_READ_WAIT_MS`): it cannot
+        have it, so it is refused while her door still holds the lock (409,
+        an alarm may be arriving; nothing written). Her door commits; the
+        same close is refused again, now naming her waiting alarm. No
+        deadlock.
+
+        Round four's form of this test let the close WAIT on the channel
+        lock with no bound; that wait, holding the card's row, was the
+        attack's round-two cycle (R2-1)."""
         from packages.spine import appeal
         from packages.spine.api import app as app_module
+        from packages.spine.route.apply import ALARM_MAY_BE_ARRIVING
         d0 = _deadlocks(self.conn)
         report, tag = self._report()
         card = report["card_id"]
@@ -1321,18 +1329,21 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
                     report["receipt"], made._alarm(tag), her))
                 self.assertTrue(entered.wait(BOUND), "fixture: no queue")
             tc, bc = made._run(lambda: self._not_campus(card))
-            waited = made._waiting_or_done(self.conn, tc)
-            on = self._rows(
-                "SELECT wait_event FROM pg_stat_activity WHERE "
-                "wait_event_type = 'Lock' AND pid <> pg_backend_pid()")
+            [decided] = _answered([(tc, bc)])
+            door_still_paused = not go.is_set() and th.is_alive()
             go.set()
-            sent = made._result(self, th, bh)
             closed = made._result(self, tc, bc)
-        self.assertEqual((waited, on), (True, [("advisory",)]),
-                         "the close did not wait for her door's commit")
-        self.assertEqual(sent["disposition"], "queued")
-        self.assertEqual(self._refused_as_waiting(closed), (409, True),
+            sent = made._result(self, th, bh)
+        self.assertEqual((decided, door_still_paused), (True, True),
+                         "the close waited for her door's lock while it "
+                         "held her card's row")
+        self.assertEqual((closed.status_code,
+                          ALARM_MAY_BE_ARRIVING in closed.text), (409, True),
                          closed.text)
+        self.assertEqual(sent["disposition"], "queued")
+        again = self._not_campus(card)
+        self.assertEqual(self._refused_as_waiting(again), (409, True),
+                         again.text)
         self.assertEqual(self._card(card)[0], "none")
         self.assertEqual(_deadlocks(self.conn), d0)
 

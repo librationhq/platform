@@ -28,6 +28,8 @@ from __future__ import annotations
 import dataclasses
 import json
 
+import psycopg
+
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.resolve import Assignment, RoutingException, resolve
 from packages.spine.statespec.model import (
@@ -139,15 +141,46 @@ def _real_state(cur, tenant_id, card_id) -> CardState | None:
 #: under the web door's channel lock (`{campus}:member_web`, the lock every
 #: alarm's queue write and every drain hold), taken for the read alone: an
 #: alarm whose door has bounded out but not yet committed its queue row is
-#: waited for, never missed. The order is the card's row, then the channel
-#: lock, then a plain read of the queue's rows; the door and the drain take
-#: the channel lock first and the card's row last, under their bounds
-#: (250 ms, 1 ms), so a cycle always ends at their bound, never in a
-#: deadlock.
+#: ~~waited for~~ never missed. ~~The order is the card's row, then the
+#: channel lock, then a plain read of the queue's rows; the door and the
+#: drain take the channel lock first and the card's row last, under their
+#: bounds (250 ms, 1 ms), so a cycle always ends at their bound, never in a
+#: deadlock.~~ (2026-11-24, #690 round five, decision F1; the attack on
+#: #808's round two, R2-1: that order WAS a cycle the database found. Six
+#: alarms waiting on the channel lock and six closes behind them, each
+#: holding its card's row with no bound, gave 5 and 6 deadlocks a run, and
+#: the database killed alarms at the door.) The act waits for the channel
+#: lock at most `ALARM_READ_WAIT_MS` (50 ms), let go at once after the
+#: read. Had, no door is writing, so the read sees every waiting alarm. Not
+#: had within the bound, a door is writing at this moment and an alarm for
+#: this card may be being queued: the act is refused
+#: (`ALARM_MAY_BE_ARRIVING`), nothing written; the seat tries again. The
+#: wait is the seat's, never hers. Why no cycle outlives it: the two sides
+#: that can close a cycle through a card's row and the channel lock are
+#: this act (50 ms) and her door's wait on the card (250 ms), both far
+#: under the database's deadlock_timeout (1 s, the default and the tests'),
+#: so neither ever runs the database's deadlock check; the sessions that
+#: can wait longer (an arrival waiting on the channel lock itself) hold no
+#: lock when they ask (the lock table's rule, #690 round five), so no lock
+#: is held against them and a cycle can reach them only through the lock queue's order,
+#: which the check reorders rather than abort anyone. A try (no wait at
+#: all) was measured as well: no seat starves under ten alarms a second,
+#: but no act ever waits, and the attack's round-two test builds its state
+#: by seeing the acts wait (#690 round five's pull request).
 WAITING_ALARM_REFUSAL = (
     "an alarm for this report is waiting to be opened, and while it waits "
     "the card is held as a live hold would hold it; this act is refused "
     "until the alarm is opened. Nothing was written.")
+#: How long an act waits for the web door's channel lock while it holds the
+#: card's row (#690 round five, F1): well under her door's 250 ms wait on
+#: the card and the database's 1 s deadlock_timeout. Measured: her door
+#: holds the channel lock 7.4 ms (median), 12.2 ms at most, per alarm.
+ALARM_READ_WAIT_MS = 50
+#: The seat-facing refusal when the web door is writing at the moment the
+#: act asks (#690 round five, F1): routine, and true of that moment.
+ALARM_MAY_BE_ARRIVING = (
+    "an alarm may be arriving for this report at this moment, so this act "
+    "cannot be decided now. Nothing was written; try again.")
 
 
 def _a_live_hold_would_refuse(action_name, before) -> bool:
@@ -165,18 +198,27 @@ def _a_live_hold_would_refuse(action_name, before) -> bool:
     return act.effect(before).overlay not in OVERLAY_LIVE
 
 
-def _an_alarm_waits(cur, tenant_id, card_id) -> bool:
-    """Under the card's lock: wait for the web door's channel lock, then
-    read whether an alarm for a report on this card waits in the queue (a
-    tripwire-lane appeal row not yet finished). The channel lock is taken
-    for the read only and let go at once (a session lock, unlocked here):
-    it is there to wait out a door that has bounded out and not yet
-    committed her queue row, and no member's door waits behind this act's
-    own write. An alarm that comes after the read meets this card's row,
-    which the act holds to its end, and is answered and queued at her
-    bound: the act came first, as it would without the queue."""
+def _an_alarm_waits(cur, tenant_id, card_id) -> bool | None:
+    """Under the card's lock: whether an alarm for a report on this card
+    waits in the queue (a tripwire-lane appeal row not yet finished), read
+    under the web door's channel lock, which this act waits for at most
+    `ALARM_READ_WAIT_MS` and lets go at once (a session lock, released
+    here). None when it cannot have it within that: a door is writing now,
+    and the answer would not be true of this moment."""
     key = f"{tenant_id}:member_web"
-    cur.execute("SELECT pg_advisory_lock(hashtext(%s))", (key,))
+    try:
+        # the bound in a savepoint: a lock timeout rolls back to it, and
+        # the act's own timeout is put back either way
+        with cur.connection.transaction():
+            cur.execute("SELECT current_setting('lock_timeout')")
+            before = cur.fetchone()[0]
+            cur.execute("SELECT set_config('lock_timeout', %s, true)",
+                        (f"{ALARM_READ_WAIT_MS}ms",))
+            cur.execute("SELECT pg_advisory_lock(hashtext(%s))", (key,))
+            cur.execute("SELECT set_config('lock_timeout', %s, true)",
+                        (before,))
+    except psycopg.errors.LockNotAvailable:
+        return None
     try:
         # in a savepoint, so a failed read leaves the transaction able to
         # let the lock go below (a session lock outlives its transaction)
@@ -408,11 +450,19 @@ def commit_action(conn, tenant_id, card_id, action_name, payload,
                 # only of an act its own guard admitted (one it refuses
                 # needs no read), before anything is written.
                 if (refused is None
-                        and _a_live_hold_would_refuse(action_name, before)
-                        and _an_alarm_waits(cur, tenant_id, card_id)):
-                    refused = ActionRefused(
-                        f"{action_name!r} from {before.base.value!r}: "
-                        + WAITING_ALARM_REFUSAL, before, ("waiting_alarm",))
+                        and _a_live_hold_would_refuse(action_name, before)):
+                    waits = _an_alarm_waits(cur, tenant_id, card_id)
+                    if waits is None:
+                        # #690 round five, F1: a door is writing now
+                        refused = ActionRefused(
+                            f"{action_name!r} from {before.base.value!r}: "
+                            + ALARM_MAY_BE_ARRIVING, before,
+                            ("alarm_may_be_arriving",))
+                    elif waits:
+                        refused = ActionRefused(
+                            f"{action_name!r} from {before.base.value!r}: "
+                            + WAITING_ALARM_REFUSAL, before,
+                            ("waiting_alarm",))
             if refused is None:
                 added = _added_slots(action_name, before, after)
                 literal = _seal_word(action_name, literal, rides)

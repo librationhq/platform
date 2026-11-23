@@ -88,9 +88,12 @@ class FictionalStore:
         elif sql.startswith("SELECT EXISTS (SELECT 1 FROM spine.escalation_tasks"):
             self.rows = [(False,)]
         elif sql.startswith(("SELECT pg_advisory_lock(",
-                             "SELECT pg_advisory_unlock(")):
+                             "SELECT pg_advisory_unlock(",
+                             "SELECT current_setting('lock_timeout')",
+                             "SELECT set_config('lock_timeout'")):
             # #690 round four: the web door's channel lock, around the read
-            self.rows = [(True,)]
+            # (round five: under its own bound, the act's timeout put back)
+            self.rows = [("0",)] if "current_setting" in sql else [(True,)]
         elif sql.startswith("SELECT EXISTS (SELECT 1 FROM spine.intake_overflow"):
             # #690 round four: no alarm waits for this fictional card
             self.order.append("alarm read")
