@@ -1,16 +1,28 @@
--- 0142 — THE FOLD HOLDS ITS OWN KEY (FOLD-ROLE-1, issue #482).
+-- 0143 — THE FOLD HOLDS ITS OWN KEY (FOLD-ROLE-1, issue #482).
 --
--- NUMBER PROVISIONAL: 0142 is the next free ordinal on main 7ba0c4dc, whose
--- migrations end at #703's 0141 (the waiting queue's indexes). This file was
+-- NUMBER PROVISIONAL: 0143 is the next free ordinal on main 9429c503, whose
+-- migrations end at #634's 0142 (the appeal's own clock). This file was
 -- carried as an unlanded 0136 on codex/f-9004-fold-role-hardening
--- (c26688d2), re-keyed 0141 after AP1's 0140, and is re-keyed 0142 here. If
--- another unit lands 0142 first, it moves again at landing together with:
--- its file name, the `version` it records below, the "0142" inventory key,
--- selector and anchor note in packages/spine/tests/test_migrations.py, and
--- the comments naming it (runtime_identity.py, console/queue.py,
--- test_access_matrix, test_rls_probe, test_staging_kept,
--- test_ac1_entrance_opener, test_definer_census, db/apply_harness.py). One
--- comment inside spine_guard.assert_protected_catalog's body still says
+-- (c26688d2), re-keyed 0141 after AP1's 0140, 0142 after #703's 0141, and
+-- 0143 here after #634's 0142. If another unit lands 0143 first, it moves
+-- again at landing, in every place the number lives (found by `rg 0143`,
+-- phone-number fixtures excluded; 2026-11-23, stage four):
+--   this file's name, line 1 and its `VALUES ('0143', ...)` below;
+--   packages/spine/runtime_identity.py (4 comments and docstrings);
+--   packages/spine/console/queue.py (2 comments, and the RUNTIME REFUSAL
+--     STRING of both console reads, "... and 0143 grants it this reader
+--     SET-only");
+--   packages/spine/tests/test_migrations.py (the "0143" inventory key, its
+--     two comment lines, `startswith("0143_")`, the SET-only message, the
+--     anchor docstring);
+--   packages/spine/tests/: test_access_matrix (6), test_app_reaches_what_
+--     the_product_names (3), test_rls_probe (3), test_staging_kept (2),
+--     test_definer_census (2), test_console (1), test_console_reader_drift
+--     (1), test_fold_role_boundary (1), test_overflow_mark_and_scrub (1),
+--     test_ac1_entrance_opener (1), and the stage-four modules that name it;
+--   db/apply_harness.py:1002, one comment (a FLOOR-TEST path: its own
+--     founder commit).
+-- One comment inside spine_guard.assert_protected_catalog's body still says
 -- "0136": that body is md5-pinned (packages/spine/tests/fold_guard_util.py,
 -- db/apply_harness.py), so its text is kept byte-identical; that "0136"
 -- names this file.
@@ -1155,6 +1167,6 @@ BEGIN
 END $$;
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
-VALUES ('0142', '(computed by the apply harness at apply time)');
+VALUES ('0143', '(computed by the apply harness at apply time)');
 
 COMMIT;

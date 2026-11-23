@@ -8,7 +8,7 @@ application socket refused, so a member's report (a gas-worded one
 included) answered 500 and was neither saved nor queued. The reader's
 catalog is the console's concern. The socket keeps identity, campus and the
 narrowed writes; the reader's catalog is checked where the reader is used,
-inside both console reads before `SET LOCAL ROLE`, and once at apply (0142).
+inside both console reads before `SET LOCAL ROLE`, and once at apply (0143).
 
 The failure modes named before this was written:
   F1. a reader drift refuses the report door (the composed behaviour): the

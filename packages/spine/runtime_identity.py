@@ -29,10 +29,10 @@ _ARTIFACT_SHAPE_BODY_MD5 = "134808868b50c1e210ae8e33b6b52196"
 
 
 # Effective checks include PUBLIC, column grants and inherited grants. The
-# selected relations are the constructor/update boundary 0142 narrows, plus
+# selected relations are the constructor/update boundary 0143 narrows, plus
 # the fold's two column-limited inputs to the events artifact-shape check. Full
 # fold INSERT is deliberately enumerated from the relation's live columns;
-# 0142 grants those four whole-table INSERT rights to the fold role.
+# 0143 grants those four whole-table INSERT rights to the fold role.
 _NARROWED = {
     "spine_app": {
         "tenants": (set(), {"last_beat_at"}),
@@ -76,7 +76,7 @@ _FOLD_PROOF_READS = {
 
 
 def attest_narrowed_rights(conn, role: str, refusal: type[RuntimeError]) -> None:
-    """Require the complete effective SELECT/INSERT/UPDATE sets for 0142.
+    """Require the complete effective SELECT/INSERT/UPDATE sets for 0143.
 
     This is an independent socket admission, not a call into the mutable
     database guard. Any extra or missing grant refuses before work starts.
@@ -454,7 +454,7 @@ def attest_console_reader(conn) -> None:
     """Pin the reduced role the app may enter for its two console reads.
 
     Checked where the reader is used: `read_queue` and `read_evidence` call
-    this inside their read transaction, before `SET LOCAL ROLE`, and 0142
+    this inside their read transaction, before `SET LOCAL ROLE`, and 0143
     runs the same catalog check once at apply. It is NOT part of socket
     admission (#482 D4, 2026-11-22): as first composed, one harmless extra
     grant to the reader refused every new application socket, so a report

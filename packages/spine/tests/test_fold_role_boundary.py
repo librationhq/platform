@@ -606,7 +606,7 @@ class FoldRoleBoundary(unittest.TestCase):
                 "has_function_privilege('spine_app','spine.fold_9004_future()','EXECUTE'), "
                 "has_function_privilege('spine_fold','spine.fold_9004_future()','EXECUTE')"
             ).fetchone()
-            # #482 D2 (2026-11-22): 0142 no longer revokes PUBLIC's built-in
+            # #482 D2 (2026-11-22): 0143 no longer revokes PUBLIC's built-in
             # EXECUTE on every future function (~~False, False~~ for the two
             # EXECUTE cells). A new INVOKER function runs with the caller's
             # own rights, so either runtime may call it and gains nothing; a

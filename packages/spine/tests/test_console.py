@@ -221,7 +221,7 @@ class ConsoleReadPathTest(unittest.TestCase):
             cur.execute("SELECT current_user")
             applier = cur.fetchone()[0]
         # #482 D5 (2026-11-22, the founder's standing delegation): Q-12's
-        # app role is named. ~~`members == [applier]`~~ — 0142 adds exactly
+        # app role is named. ~~`members == [applier]`~~ — 0143 adds exactly
         # one edge, spine_app, SET only: no ADMIN, no INHERIT.
         self.assertEqual(
             members, sorted([(applier,),

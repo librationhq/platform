@@ -19,7 +19,7 @@ application's own login is Q-12's, and not decided here).~~ Since the Fold
 (#482, 2026-11-22) every application socket is admitted only when its
 session user IS `spine_app`, so a member login that becomes it is refused;
 the class uses the Fold's own fictional direct `spine_app` login
-(`app_role_fixture.install_app_login`), to which 0142 grants the reader
+(`app_role_fixture.install_app_login`), to which 0143 grants the reader
 SET-only, as its neighbours do. The API
 (`/api/reports`, the operator's sign-in, `/api/console/queue`) and the
 standing worker (`worker.drain_tick`) are given that login and nothing

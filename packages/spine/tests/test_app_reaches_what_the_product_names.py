@@ -1,7 +1,7 @@
 """The application's role reaches every spine relation the product names, and
 a new one only by an explicit grant (#482, decision D3, 2026-11-22).
 
-The Fold's migration (0142) keeps its revokes of 0116's DEFAULT PRIVILEGES
+The Fold's migration (0143) keeps its revokes of 0116's DEFAULT PRIVILEGES
 inside `spine`: a table, sequence or function created after it reaches
 `spine_app` only by a GRANT in the migration that creates it. Five landed
 units (0127, 0128, PG-1, PG-2, 0137) relied on those defaults and wrote no
@@ -40,7 +40,7 @@ VERBS = {
     "SELECT": re.compile(r"\b(?:FROM|JOIN)\s+spine\.(\w+)", re.I),
     "LOCK": re.compile(r"LOCK\s+TABLE\s+spine\.(\w+)", re.I),
 }
-#: Written by the fold's own socket (0142, ruling 262: "the app role unable
+#: Written by the fold's own socket (0143, ruling 262: "the app role unable
 #: to append to the sealed chain"); the application must NOT hold these.
 FOLD_ONLY = {("events", "INSERT"), ("chain_state", "INSERT"),
              ("chain_state", "UPDATE"), ("card_merkle", "INSERT"),
@@ -111,7 +111,7 @@ class AppReachesWhatTheProductNames(unittest.TestCase):
         self.assertEqual(unreachable, [],
                          "product code names a spine relation the "
                          "application cannot reach with that verb: its "
-                         "migration owes spine_app an explicit GRANT (0142 "
+                         "migration owes spine_app an explicit GRANT (0143 "
                          "revoked 0116's defaults inside spine)")
         self.assertEqual(deleted, [], "product code deletes from spine: the "
                                       "runtime deletes nothing (ruling 160)")

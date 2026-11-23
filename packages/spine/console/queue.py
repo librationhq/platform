@@ -40,7 +40,7 @@ none=0); the role was the gap. `db/apply_harness.py` already proved this
 for a role it creates itself, but that role exists only inside the gate
 that proves it — `db_util` applies the migrations directly, so a fresh
 database had no such role at all. 0015 put one where the schema is.
-0116 established `spine_app`; 0142 grants that role SET-only access to this
+0116 established `spine_app`; 0143 grants that role SET-only access to this
 reader so both console reads still execute under the reduced role.
 The witness in `test_console.py` asserts BOTH sides: the reader sees no
 foreign card, and a superuser on the same query sees them all — so the
@@ -364,13 +364,13 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200,
                 _assume_reader(cur)
             except psycopg.errors.InsufficientPrivilege as exc:
                 # 0015's installer membership is not the app credential.
-                # 0142 admits spine_app to this reduced reader with SET
+                # 0143 admits spine_app to this reduced reader with SET
                 # only (Q-12's app role, #482 D5); a missing or drifted
                 # edge is a configuration fault, and the refusal points at
                 # Q-12 so the reader of the error finds the decision.
                 raise RuntimeError(
                     f"the connected role cannot assume {READER_ROLE!r}: "
-                    "the app-role decision (Q-12) names spine_app, and 0142 "
+                    "the app-role decision (Q-12) names spine_app, and 0143 "
                     "grants it this reader SET-only; this role holds no "
                     "such membership, or it was changed."
                 ) from exc
@@ -455,7 +455,7 @@ def read_evidence(conn, *, tenant_id: str, card_id: str) -> list[EvidenceRow]:
                 # Match read_queue's named configuration refusal.
                 raise RuntimeError(
                     f"the connected role cannot assume {READER_ROLE!r}: "
-                    "the app-role decision (Q-12) names spine_app, and 0142 "
+                    "the app-role decision (Q-12) names spine_app, and 0143 "
                     "grants it this reader SET-only; this role holds no "
                     "such membership, or it was changed."
                 ) from exc

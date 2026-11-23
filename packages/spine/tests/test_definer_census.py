@@ -1,7 +1,7 @@
 """No SECURITY DEFINER function of the product is executable by PUBLIC.
 
 #482, decision D2 (2026-11-22, the founder's standing delegation): the Fold's
-migration (0142) no longer runs `ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON
+migration (0143) no longer runs `ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON
 FUNCTIONS FROM PUBLIC` with no schema. That one line took PostgreSQL's
 built-in PUBLIC EXECUTE away from every function the applying role would
 ever create, in every schema, its temporary schema and the extensions it
@@ -10,7 +10,7 @@ that test could reach what it checks). What the line was for is narrower:
 a definer function runs with its owner's rights, so one left executable by
 PUBLIC lends those rights to every role, the reduced console reader included.
 The migration that creates a definer revokes PUBLIC on it by name
-(0142 does so for `spine_guard.lock_handoff_tenants`), and this census holds
+(0143 does so for `spine_guard.lock_handoff_tenants`), and this census holds
 the rule over the whole applied catalog, so a later migration that forgets
 turns CI red instead of widening a role.
 
