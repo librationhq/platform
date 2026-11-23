@@ -162,6 +162,149 @@ class TrancheStopLaw(unittest.TestCase):
 
 
 
+class TestResponderDraftEvidence(unittest.TestCase):
+    @staticmethod
+    def observed(question):
+        from packages.spine.understand.contracts import U6MissingInfo
+
+        claim = U6MissingInfo(
+            rationale="The example gallery has two entrances.",
+            confidence=0.96,
+            missing=["entrance"],
+            drafted_question=question,
+        )
+        return {"u6": R.claim_fields(claim)}
+
+    def test_a_word_break_alone_is_not_a_readable_question(self):
+        wanted = "Which gallery entrance is blocked?"
+        word_break = "\N{ZERO WIDTH SPACE}"
+        case = {"expect_model": {"u6": {"drafted_question": wanted}}}
+        alternate = f"入口{word_break}はどこですか？"
+        misses, carried = R.grade_case_model(case, self.observed(alternate))
+        self.assertEqual(misses, [])
+        self.assertIn(repr(alternate), carried[0])
+
+        for authored, recorded in ((wanted, word_break), (word_break, wanted)):
+            with self.subTest(authored=authored, recorded=recorded):
+                case = {"expect_model": {"u6": {"drafted_question": authored}}}
+                misses, carried = R.grade_case_model(case, self.observed(recorded))
+                self.assertTrue(misses, f"Credited an invisible question: {carried!r}")
+
+    def test_an_unobserved_step_cannot_confirm_explicit_absence(self):
+        case = {"expect_model": {"u6": {"drafted_question": {
+            "absent": "The fictional entrance was already identified.",
+        }}}}
+        self.assertEqual(R.grade_case_model(case, self.observed(None)), ([], []))
+
+        # The tranche runner grades an empty claims mapping after a failed walk.
+        misses, carried = R.grade_case_model(case, {})
+        self.assertTrue(misses, "No U6 observation was recorded as confirmation.")
+        self.assertEqual(carried, [])
+
+
+class TestTrancheEvidenceWriteout(unittest.TestCase):
+    def test_the_writer_requires_observed_fields_and_never_passes_a_runner_error(self):
+        from collections import namedtuple
+        from contextlib import redirect_stdout
+        import io
+        import json
+        import os
+        from tempfile import TemporaryDirectory
+        from types import SimpleNamespace
+        from unittest.mock import MagicMock, Mock, patch
+
+        from packages.spine.understand.contracts import Abstained, U6MissingInfo
+
+        absent = {"absent": "The fictional entrance was already identified."}
+        visible = "Which gallery entrance is closed?"
+        invisible = "\N{ZERO WIDTH SPACE}"
+        spanish = f"¿Qué{invisible} entrada está cerrada?"
+        japanese = f"入口{invisible}はどこですか？"
+        missing = object()
+        implicit = U6MissingInfo(confidence=0.9, rationale="A fictional report.")
+        explicit_list = U6MissingInfo(confidence=0.9, rationale="A fictional report.", missing=[])
+
+        def walk(question):
+            if question is missing:
+                claims = {}
+            elif question is None or isinstance(question, str):
+                claims = {"u6": U6MissingInfo(
+                    confidence=0.9, rationale="A fictional report.", drafted_question=question)}
+            else:
+                claims = {"u6": question}
+            return {"route": "continue", "claims": claims}
+
+        null_tuple = namedtuple("ObservedDraft", ["drafted_question"])(None)
+        refusal = {"route": "triage_review", "claims": {"u6": Abstained(cause="refusal")}}
+        cases = {
+            "null": (absent, walk(None), True),
+            "namedtuple-null": (absent, walk(null_tuple), True),
+            "object-null": (absent, walk(SimpleNamespace(drafted_question=None)), True),
+            "missing-step": (absent, walk(missing), False),
+            "missing-key": (absent, walk({"missing": []}), False),
+            "missing-typed-key": (absent, walk(implicit), False),
+            "explicit-empty-list": (None, walk(explicit_list), True),
+            "missing-typed-list": (None, walk(implicit), False),
+            "declared-typed-refusal": (None, refusal, True),
+            "unspecified": (None, walk(missing), True),
+            "invisible-recording": (visible, walk(invisible), False),
+            "invisible-target": (invisible, walk(visible), False),
+            "spanish": (visible, walk(spanish), True),
+            "japanese": (visible, walk(japanese), True),
+            "failed-authored": (absent, RuntimeError("example runner error"), False),
+            "failed-unspecified": (None, RuntimeError("example runner error"), False),
+        }
+        authored = []
+        for name, (want, _, _) in cases.items():
+            case = {"id": name, "classes": ["u6.nothing_missing"],
+                    "expect_model": {"u6": {"drafted_question": want}}}
+            if name in {"explicit-empty-list", "missing-typed-list"}:
+                case["expect_model"]["u6"] = {"missing": []}
+            if name == "declared-typed-refusal":
+                case["expect"] = {"abstained": {"u6": {"cause": "refusal"}}}
+            authored.append(case)
+        conn = MagicMock()
+        conn.cursor.return_value.__enter__.return_value.fetchone.side_effect = [
+            ("example-campus",), *((name,) for name in cases)]
+        understanding = SimpleNamespace(call=Mock(), prompts_for=Mock(), model_for=Mock(),
+                                        taxonomy_release="example-taxonomy",
+                                        window_at=lambda _: "business_hours", health=None, provider="fixture")
+        with TemporaryDirectory() as folder:
+            corpus = pathlib.Path(folder)
+            output = corpus / "out.json"
+            (corpus / "example-cases.json").write_text(json.dumps(authored), encoding="utf-8")
+            with (
+                patch.dict(os.environ, {"SPINE_DATABASE_URL": "example-test-database",
+                                        "TRANCHE_FILES": "example-cases.json", "TRANCHE_OUT": str(output)}),
+                patch.object(R, "CORPUS", corpus),
+                patch.object(R.psycopg, "connect", return_value=conn),
+                patch.object(R, "route_in_force",
+                             return_value=SimpleNamespace(provider="fixture", model_id="example-model")),
+                patch.object(R, "wait_out_open_breaker"),
+                patch.object(R.worker, "assemble_understanding", return_value=understanding),
+                patch.object(R, "seat_the_case"),
+                patch.object(R, "graph_release_in_force", return_value="example-graph"),
+                patch.object(R, "understand_and_route", side_effect=[packet for _, packet, _ in cases.values()]),
+                patch.object(R.spend, "spend_this_month_usd", return_value=0),
+                redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(R.main(), 0)
+            result = json.loads(output.read_text(encoding="utf-8"))
+
+        rows = {row["id"]: row for row in result["results"]}
+        self.assertEqual(rows.keys(), cases.keys())
+        for name, (_, _, passed) in cases.items():
+            with self.subTest(case=name):
+                self.assertIs(rows[name]["passed"], passed, rows[name])
+        self.assertEqual(result["passed"], sum(passed for _, _, passed in cases.values()))
+        for name, text in (("spanish", spanish), ("japanese", japanese)):
+            self.assertIn(repr(text), rows[name]["carried"][0])
+        for name in ("failed-authored", "failed-unspecified"):
+            self.assertTrue(rows[name]["route"].startswith("RUNNER_ERROR:"))
+            self.assertTrue(rows[name]["disagreements"])
+        understanding.call.assert_not_called()
+
+
 class TestCompareParityWithTheHarness(unittest.TestCase):
     """D-107 N-2's four tightenings, driven — `compare()` was LOOSER than
     `corpus_harness.disagreements` in four places, and the D-117 banner

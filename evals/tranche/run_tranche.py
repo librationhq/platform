@@ -115,8 +115,11 @@ if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
 import psycopg  # noqa: E402
+from pydantic import BaseModel  # noqa: E402
 from packages.spine import worker  # noqa: E402
+from packages.spine.reasons import has_visible_character  # noqa: E402
 from packages.spine.understand import spend  # noqa: E402
+from packages.spine.understand.contracts import Abstained  # noqa: E402
 from packages.spine.understand.prompts import (  # noqa: E402
     graph_release_in_force)
 from packages.spine.understand.router import route_in_force  # noqa: E402
@@ -157,6 +160,11 @@ def wilson(k, n, z=1.96):
 def claim_fields(obj):
     if obj is None:
         return {}
+    if isinstance(obj, BaseModel):
+        observed = obj.model_fields_set
+        if isinstance(obj, Abstained):
+            observed = observed | {"abstained"}
+        return {name: value for name, value in vars(obj).items() if name in observed}
     if hasattr(obj, "_asdict"):
         return dict(obj._asdict())
     if hasattr(obj, "__dict__") and obj.__dict__:
@@ -201,10 +209,10 @@ def compare(field, want, got):
         want_present = want not in (None, "", [])
         got_present = got not in (None, "", [])
         if field == "drafted_question" and want_present:
-            if isinstance(want, str) and not want.strip():
-                return False, "authored drafted question contains only whitespace"
+            if isinstance(want, str) and not has_visible_character(want):
+                return False, "authored drafted question contains no visible character"
             if isinstance(got, str):
-                got_present = bool(got.strip())
+                got_present = has_visible_character(got)
         if want_present != got_present:
             return False, f"presence: expected {'a drafted question' if want_present else 'no question'}, got {got!r}"
         return True, (f"carried: want {want!r} · got {got!r}" if str(want) != str(got) else None)
@@ -294,7 +302,12 @@ def grade_case_model(case, fields_by_step):
             disagreements.append(d)
             continue
         for fname, want in fields.items():
-            ok, note = compare(fname, want, got_f.get(fname))
+            if want is None:
+                continue
+            if fname not in got_f:
+                disagreements.append(f"{step}.{fname}: missing observation")
+                continue
+            ok, note = compare(fname, want, got_f[fname])
             if not ok:
                 disagreements.append(f"{step}.{fname}: {note}")
             elif note:
@@ -518,10 +531,14 @@ def main() -> int:
                 health=und.health, provider=und.provider)
         except Exception as e:                     # noqa: BLE001 — recorded
             walked = {"route": f"RUNNER_ERROR: {e!r}"[:200], "claims": {}}
+            disagreements = ["runner error: no pipeline observation"]
+        else:
+            disagreements = []
         secs = round(time.monotonic() - t0, 1)
         claims = walked.get("claims", {})
         fields_by_step = {s: claim_fields(v) for s, v in claims.items()}
-        disagreements, carried = grade_case_model(case, fields_by_step)
+        field_disagreements, carried = grade_case_model(case, fields_by_step)
+        disagreements.extend(field_disagreements)
         exp = case.get("expect", {})
         if "route" in exp and str(walked.get("route")) != str(exp["route"]):
             disagreements.append(f"route: {exp['route']!r} != {walked.get('route')!r}")
