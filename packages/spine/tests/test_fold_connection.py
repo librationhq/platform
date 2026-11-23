@@ -79,10 +79,12 @@ class FoldIdentity(unittest.TestCase):
             contexts = [(db_util.TENANT, value) for value in (
                 None, "", "unreadable-tenant",
                 "00000000-0000-4000-8000-000000000002")]
-            # The parsed value matches here, but the raw declaration does
-            # not. A resolved-only check must not admit this connection.
-            contexts.append(("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-                             "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA"))
+            # ~~The parsed value matches here, but the raw declaration does
+            # not. A resolved-only check must not admit this connection.~~
+            # #482 G3 (2026-11-24): the same campus id in another case IS
+            # the same campus (compared as UUIDs; every SQL read of the
+            # setting casts it to uuid): test_raw_and_resolved_... below
+            # admits it. A raw declaration that is another id still refuses.
             for intended, replacement in contexts:
                 with self.subTest(role=refusal.__name__, context=replacement):
                     opened = []
@@ -112,29 +114,23 @@ class FoldIdentity(unittest.TestCase):
                     self.assertTrue(opened[0].closed,
                                     "refused credential socket stayed open")
 
-    def test_raw_and_resolved_tenant_must_both_match_on_each_real_socket(self):
-        # PostgreSQL resolves this valid UUID to lower case. The raw setting
-        # alone matches the requested spelling; it cannot admit the socket.
+    def test_raw_and_resolved_tenant_are_compared_as_ids_on_each_real_socket(self):  # noqa: E501
+        """~~The raw setting alone matches the requested spelling; it cannot
+        admit the socket.~~ #482 G3 (2026-11-24): the raw declaration and the
+        resolved campus are each compared with the configured campus AS A
+        UUID (`tenancy._canonical`). PostgreSQL resolves this valid UUID to
+        lower case, and the same campus written in upper case is admitted on
+        both sockets (the law's attack of round one, A2: it refused every
+        socket and lost her report). Another id still refuses (the case
+        above)."""
         requested = "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA"
-        real_connect = psycopg.connect
-        for connector, dsn, refusal in (
-                (worker._connect, self.app_dsn, AppConnectionRefused),
-                (worker._connect_fold, self.fold_dsn,
-                 worker.FoldConnectionRefused)):
-            with self.subTest(role=refusal.__name__):
-                opened = []
-
-                def connect(*args, **kwargs):
-                    conn = real_connect(*args, **kwargs)
-                    self.addCleanup(conn.close)
-                    opened.append(conn)
-                    return conn
-
-                with mock.patch.object(psycopg, "connect", side_effect=connect):
-                    with self.assertRaisesRegex(refusal, "tenant context"):
-                        connector(dsn, requested)
-                self.assertEqual(len(opened), 1)
-                self.assertTrue(opened[0].closed)
+        for connector, dsn in ((worker._connect, self.app_dsn),
+                               (worker._connect_fold, self.fold_dsn)):
+            with self.subTest(socket=connector.__name__):
+                with connector(dsn, requested) as conn:
+                    self.assertEqual(conn.execute(
+                        "SELECT spine.current_tenant()::text").fetchone()[0],
+                        requested.lower())
 
     def test_app_enters_only_the_reduced_console_reader_for_queue_reads(self):
         with worker._connect(self.app_dsn, db_util.TENANT) as app:

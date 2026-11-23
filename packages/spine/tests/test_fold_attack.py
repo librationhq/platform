@@ -242,15 +242,12 @@ class AnUpperCaseCampusIdTakesHerReport(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(self._stored(words), 1)
 
-    @unittest.expectedFailure
     def test_OPEN_the_same_campus_id_in_upper_case_takes_her_report(self):
-        """OPEN (no owning issue yet): under a condition nobody has said we
-        support, an upper-case SPINE_TENANT_ID. `matches_session_tenant`
-        compares strings, the declared GUC against `spine.current_tenant()`'s
-        canonical text, so every application socket is refused.
-        EXPECTED_FAILURE: no owning issue yet, admission compares the configured campus as a UUID (tenancy._canonical), so a lawful upper-case campus id takes her report
-        EXPECTED_FAILURE_PATH: packages/spine/tenancy.py
-        EXPECTED_FAILURE_PATH: packages/spine/runtime_identity.py
+        """Found OPEN in round one: an upper-case SPINE_TENANT_ID.
+        `matches_session_tenant` compared strings, the declared GUC against
+        `spine.current_tenant()`'s canonical text, so every application
+        socket was refused. Cured by #482 G3 (compared as UUIDs, as
+        `tenancy._canonical` does); its expected-failure mark is removed.
         """
         words = "I smell gas in the fictional Birch Hall basement."
         r = self._post(LETTERED.upper(), words)

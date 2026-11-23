@@ -73,9 +73,22 @@ TENANT_POLICY_EXPRESSION = "(tenant_id = spine.current_tenant())"
 
 
 def matches_session_tenant(observed, expected: str) -> bool:
-    """Require the declared and resolved context to equal the intended tenant."""
-    return (isinstance(expected, str) and bool(expected)
-            and observed == (expected, expected))
+    """Require the declared and resolved context to equal the intended tenant.
+
+    Compared as UUIDs (`_canonical`, below), never as the text a caller
+    happened to type (#482 G3, 2026-11-24): the law's attack of round one
+    configured a lawful upper-case campus id and every application socket
+    was refused, her report answering 500, while PostgreSQL matched the
+    row fine; `_canonical` exists because a door was once refused for
+    exactly this."""
+    if not (isinstance(expected, str) and expected):
+        return False
+    if not isinstance(observed, (tuple, list)) or len(observed) != 2:
+        return False
+    declared, resolved = observed
+    return (declared is not None and resolved is not None
+            and _canonical(declared) == _canonical(expected)
+            and _canonical(resolved) == _canonical(expected))
 
 
 def _canonical(value) -> str:
