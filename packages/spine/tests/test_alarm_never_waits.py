@@ -1476,7 +1476,7 @@ class HerAlarmNeverWaits(_Borrowed, unittest.TestCase):
         timeout of none), as on main. Read from `pg_blocking_pids`, then
         the holder lets go. Outside #690 (it is every report's own write,
         not an alarm's road), listed for the orchestrator to file.
-        EXPECTED_FAILURE: no owning issue yet, a report at the web or text door never waits without a bound on a lock (her campus's row through the card's insert, a content key's row), so a holder of her campus's row never delays a report's reply
+        EXPECTED_FAILURE: #815, a report at the web or text door never waits without a bound on a lock (her campus's row through the card's insert, a content key's row), so a holder of her campus's row never delays a report's reply
         EXPECTED_FAILURE_PATH: packages/spine/intake/intake.py
         EXPECTED_FAILURE_PATH: packages/spine/intake/damper.py
         """
