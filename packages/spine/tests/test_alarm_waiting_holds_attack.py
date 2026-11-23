@@ -242,6 +242,10 @@ class AtHerDoorsAsTheApplication(nw._Borrowed, unittest.TestCase):
             "killing a waiter")
         self.assertEqual((closed, finals),
                          (["ActionRefused"] * n, ["engaged"] * n))
+        # SLICE ONE: and no session is left holding an advisory lock
+        self.assertEqual(self.conn.execute(
+            "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory'"
+            ).fetchone()[0], 0, "a lock was left held")
 
     def test_reports_behind_alarms_and_retried_closes_never_deadlock(self):
         """BLOCKING (attack on #808, round three: the cure's F1 leaves
@@ -279,6 +283,10 @@ class AtHerDoorsAsTheApplication(nw._Borrowed, unittest.TestCase):
         for r in rounds:
             self.assertEqual((r["closed"], r["finals"]),
                              (["ActionRefused"] * n, ["engaged"] * n))
+        # SLICE ONE: and no session is left holding an advisory lock
+        self.assertEqual(self.conn.execute(
+            "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory'"
+            ).fetchone()[0], 0, "a lock was left held")
 
     def _one_convoy(self, n, m):
         from packages.spine.api import app as app_module
