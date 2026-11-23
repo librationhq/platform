@@ -550,5 +550,295 @@ class RoundTwo(base._Campus):
                 f"written: {refused.status_code} {refused.text}")
 
 
+class RoundThree(base._Campus):
+    """Round three of the attack: the record's one order (round four's E1,
+    E2), driven by the product's own routes on the campus one human deep
+    (its one seat is its on-call), each state held by a lock or an open
+    transaction of the test's own, never by speed."""
+
+    def _solo(self):
+        os.environ["SPINE_TENANT_ID"] = base.SOLO
+        self.addCleanup(os.environ.__setitem__, "SPINE_TENANT_ID", T1)
+        return base.SOLO
+
+    def _sealed_before(self, card, literal, aid, tenant):
+        """After one fold, whether the chain a stranger reads seals the act
+        `literal` on `card` before her contest's opening."""
+        self._fold(tenant)
+        [(before,)] = self._q(
+            "SELECT x.seq < o.seq FROM spine.events x, spine.events o "
+            "WHERE x.tenant_id = %s AND x.card_id = %s AND x.literal = %s "
+            "AND o.tenant_id = %s AND o.literal = 'appeal.opened' "
+            "AND o.payload->>'appeal_id' = %s",
+            tenant, card, literal, tenant, aid, tenant=tenant)
+        return before
+
+    def _seat_client(self, handle):
+        client = base._client()
+        self.addCleanup(client.close)
+        r = client.post("/api/console/session/login",
+                        json={"handle": handle, "password": PW})
+        self.assertEqual(r.status_code, 200, r.text)
+        return client
+
+    def test_K10b_the_one_seat_s_close_begun_before_her_contest_bars_it_and_nobody_answers_by_its_wait(self):  # noqa: E501
+        """Cell: the act's transaction BEGAN before hers, staged AFTER her
+        contest's row, committed AFTER the one seat's answer was tried, its
+        writer HOLDS her card (the not-campus close), ONE seat. The answer
+        waits and is refused `record_unsettled` while the close is in
+        flight, writing nothing; once the close lands, the seat is refused
+        as contested. The chain seals the close before her contest. Never
+        the forbidden pair; nobody else exists (the issue's "nobody else")."""
+        solo = self._solo()
+        mine = self._report("k10b-begun-before")
+        card = mine["card_id"]
+        lock = self._connection(autocommit=False)
+        lock.execute("SELECT set_config('app.tenant_id', %s, false)", (solo,))
+        lock.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s AND "
+                     "card_id = %s FOR NO KEY UPDATE", (solo, card))
+        closer = self._seat_client(base.LONE)
+        t, box = base._run(lambda: closer.post(
+            f"/api/console/cards/{card}/not-campus",
+            json={"reason": "Fictional: the lights are the city's."}))
+        base._waiters(self.conn, 1)            # the close has begun
+        aid = self._contest(mine)["appeal_id"]
+        self.assertEqual(self._row(aid, solo)[:2], ("routed", base.LONE))
+        before = self._written(solo)
+        r = self._answer(base.LONE, aid)
+        self.assertEqual((r.status_code, r.json()["detail"]["code"]),
+                         (503, "record_unsettled"), r.text)
+        self.assertEqual(self._written(solo), before, "a busy refusal wrote")
+        lock.commit()
+        self.assertEqual(base._result(self, t, box).status_code, 200)
+        self._refused(self._answer(base.LONE, aid), 403, "contested",
+                      base.LONE, False)
+        self.assertTrue(self._sealed_before(card, "report.dispositioned",
+                                            aid, solo))
+        self.assertEqual(self._staged(aid, "appeal.answered", solo), [])
+
+    def test_K10c_the_one_seat_s_page_acknowledgment_during_her_contest_leaves_it_her_holder(self):  # noqa: E501
+        """Cell: the act's transaction began AFTER hers, staged BEFORE her
+        contest's row, committed BEFORE routing, its writer FREE of her card
+        (the page acknowledgment), ONE seat. Her contest waits on the
+        campus's appeal lock (held by the test as another contest's opening
+        holds it) while the seat acknowledges a page on her card. By the
+        record the acknowledgment is after her contest: the seat holds her
+        contest and answers it, and the chain seals the acknowledgment after
+        her contest. FIXTURE for the machine's half: the page written by
+        `paging._page`, the lane's one writer."""
+        from packages.spine import paging
+        solo = self._solo()
+        mine = self._report("k10c-acknowledged")
+        card = mine["card_id"]
+        pager = self._connection()
+        pager.execute("SELECT set_config('app.tenant_id', %s, false)", (solo,))
+        self.assertEqual(paging._page(
+            pager, tenant_id=solo, subject_kind="escalation_task",
+            subject_id=str(uuid.uuid4()), card_id=card, contact_ref=base.LONE,
+            channel="sms", ack_minutes=15, extra={}), 1)
+        [(page_id,)] = self._q("SELECT page_id::text FROM spine.pages WHERE "
+                               "tenant_id = %s AND card_id = %s", solo, card,
+                               tenant=solo)
+        lock = self._connection(autocommit=False)
+        lock.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
+                     (f"{solo}:appeal",))
+        her = base._client()
+        self.addCleanup(her.close)
+        t, box = base._run(lambda: her.post("/api/reports", json={
+            "content_text": "Nobody told me about the outage.",
+            "appeal": {"receipt": mine["receipt"]}}))
+        base._waiters(self.conn, 1)
+        r = self._as(base.LONE, "POST", f"/api/console/pages/{page_id}/"
+                     "acknowledge", {})
+        self.assertEqual(r.status_code, 200, r.text)
+        lock.commit()
+        aid = base._result(self, t, box).json()["appeal_id"]
+        self.assertEqual(self._row(aid, solo)[:2], ("routed", base.LONE))
+        self.assertEqual(self._answer(base.LONE, aid).status_code, 200)
+        self.assertFalse(self._sealed_before(card, "page.acknowledged",
+                                             aid, solo))
+
+    def test_K10d_the_one_seat_s_clock_answer_begun_before_her_contest_is_counted_after_its_wait(self):  # noqa: E501
+        """Cell: an act recorded on a ROW alone (the clock answered on her
+        card, `POST /stale/{task}/resolve`), its transaction BEGUN before
+        hers, held at its last step (the card's row it clears) until AFTER
+        the seat's answer was tried, ONE seat. The answer is refused
+        `record_unsettled` while it is in flight; once it lands, dated
+        before her contest, the seat is refused as contested."""
+        from packages.spine import escalation
+        solo = self._solo()
+        mine = self._report("k10d-clock")
+        card = mine["card_id"]
+        opener = self._connection()
+        opener.execute("SELECT set_config('app.tenant_id', %s, false)",
+                       (solo,))
+        with opener.transaction(), opener.cursor() as cur:
+            task = escalation.open_task(cur, tenant_id=solo, card_id=card,
+                                        kind="card_waiting_owner_assigned")
+        lock = self._connection(autocommit=False)
+        lock.execute("SELECT set_config('app.tenant_id', %s, false)", (solo,))
+        lock.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s AND "
+                     "card_id = %s FOR NO KEY UPDATE", (solo, card))
+        resolver = self._seat_client(base.LONE)
+        t, box = base._run(lambda: resolver.post(
+            f"/api/console/stale/{task}/resolve",
+            json={"reason": "Fictional: the owner has it."}))
+        base._waiters(self.conn, 1)
+        aid = self._contest(mine)["appeal_id"]
+        self.assertEqual(self._row(aid, solo)[:2], ("routed", base.LONE))
+        r = self._answer(base.LONE, aid)
+        self.assertEqual((r.status_code, r.json()["detail"]["code"]),
+                         (503, "record_unsettled"), r.text)
+        lock.commit()
+        self.assertEqual(base._result(self, t, box).status_code, 200)
+        self._refused(self._answer(base.LONE, aid), 403, "contested",
+                      base.LONE, False)
+
+    def test_K10e_an_act_tied_with_her_contest_s_moment_is_read_in_the_fold_s_order(self):  # noqa: E501
+        """The boundary: an act with the SAME recorded moment as her
+        contest, on either side of her contest's own sequence. FIXTURE: the
+        two rows written by the owner with her appeal's own moment (no lock
+        can make two transactions start in one microsecond). The reading
+        and the chain must agree: the one staged after her (a higher
+        sequence) is after her and its seat is not contested; the one given
+        a lower sequence is before her and its seat is contested."""
+        from packages.spine import appeal
+        self._on_call(OPS)
+        mine = self._report("k10e-tie")
+        card = mine["card_id"]
+        aid = self._contest(mine)["appeal_id"]
+        [(since, her_seq)] = self._q(
+            "SELECT a.created_at, o.staging_seq FROM spine.appeals a, "
+            "spine.event_staging o WHERE a.appeal_id = %s AND o.literal = "
+            "'appeal.opened' AND o.payload->>'appeal_id' = %s", aid, aid)
+        self._q("INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload, created_at) VALUES (%s, %s, "
+                "'notice.approved', %s, %s)", T1, card, json.dumps({
+                    "notice_id": str(uuid.uuid4()),
+                    "_actor": {"type": "human", "ref": OKAFOR}}), since)
+        # (`staging_seq` is an order, not a key: 0096 makes it no unique)
+        self._q("INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload, created_at, staging_seq) VALUES (%s, %s, "
+                "'notice.approved', %s, %s, %s)", T1, card, json.dumps({
+                    "notice_id": str(uuid.uuid4()),
+                    "_actor": {"type": "human", "ref": DEAN}}), since,
+                her_seq - 1)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (T1,))
+            read = {h: appeal._contests(cur, T1, card, since, h, aid)
+                    for h in (OKAFOR, DEAN)}
+        self._fold()
+        chain = dict(self._q(
+            "SELECT x.actor_ref, x.seq < o.seq FROM spine.events x, "
+            "spine.events o WHERE x.tenant_id = %s AND x.card_id = %s "
+            "AND x.literal = 'notice.approved' AND o.literal = "
+            "'appeal.opened' AND o.payload->>'appeal_id' = %s", T1, card,
+            aid))
+        self.assertEqual(read, {OKAFOR: False, DEAN: True})
+        self.assertEqual(read, chain, "the reading and the chain disagree")
+
+    @unittest.expectedFailure
+    def test_K11_another_campus_s_open_transaction_refuses_her_holder_at_all(self):  # noqa: E501
+        """OPEN (the wait's database-wide scope, decided on #651 as issue
+        #814 and not cured here; under a condition nobody has said we
+        support: a session left inside a transaction, here one of another
+        fictional campus that has read nothing of hers). While it stays
+        open, her holder's answer and every take-over are refused, and no
+        operator is told why every campus's contests wait. Round two's K9
+        asserted the sentence or the scope; the sentence is now true, so
+        this keeps the scope, the half #814 owns.
+        EXPECTED_FAILURE: #814, a transaction that has not written and cannot write her card does not hold her holder's answer or a take-over (or an operator is told what holds them)
+        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
+        """
+        self._on_call(OPS)
+        mine = self._report("k11-elsewhere")
+        far = self._connection(autocommit=False)
+        far.execute("SELECT set_config('app.tenant_id', %s, false)",
+                    (base.FAR,))
+        far.execute("SELECT count(*) FROM spine.cards WHERE tenant_id = %s",
+                    (base.FAR,))
+        aid = self._contest(mine)["appeal_id"]
+        r = self._answer(OPS, aid)
+        far.rollback()
+        self.assertNotEqual(r.status_code, 503,
+                            "another campus's open transaction refused her "
+                            f"holder: {r.text}")
+
+    @unittest.expectedFailure
+    def test_K13_a_staged_moment_ahead_that_the_clock_then_passes_frees_the_seat_that_answered_her_first_contest(self):  # noqa: E501
+        """OPEN (under a condition nobody has said we support: a staged
+        moment ahead of the database's clock, as a clock that ran ahead
+        leaves; beyond the declared L6, which names only the acts recorded
+        on a row alone). One row of her first contest is staged twenty
+        seconds ahead. dean-rivera takes that contest over and answers it;
+        both acts are dragged to that moment (`_stage_under_the_lock`), and
+        the worker's fold seals them, before her second contest. Her second
+        contest is opened while the moment is still ahead, so the sequence
+        places dean-rivera's acts before it and routing skips it (nobody
+        holds it: the other two seats acted on her card). Then the clock
+        passes the moment: by the moment the acts read AFTER her second
+        contest, and dean-rivera takes it over and answers it. The chain a
+        stranger reads shows dean-rivera answering her first contest
+        before her second opened, and answering her second.
+        EXPECTED_FAILURE: #813, a staged act whose recorded moment was ahead of the clock is read in the order the chain sealed it, after the clock has passed that moment too
+        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
+        """
+        self._on_call(OPS)
+        mine = self._report("k13-passed")
+        card = mine["card_id"]
+        first = self._contest(mine, "The first look was wrong.")["appeal_id"]
+        self._q("INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload, created_at) VALUES (%s, %s, "
+                "'report.stale_escalated', %s, now() + interval "
+                "'20 seconds')", T1, card, json.dumps({
+                    "kind": "appeal_unanswered", "appeal_id": first,
+                    "clock_minutes": 60, "clock_version": "fictional",
+                    "routed_to": OPS,
+                    "_actor": {"type": "system_job",
+                               "ref": "escalation.sweep"}}))
+        self.assertEqual(self._take(DEAN, first).status_code, 200)
+        self.assertEqual(self._answer(DEAN, first).status_code, 200)
+        [(ahead,)] = self._q(
+            "SELECT max(created_at) FROM spine.event_staging WHERE "
+            "tenant_id = %s AND payload->>'appeal_id' = %s AND "
+            "payload->'_actor'->>'ref' = %s", T1, first, DEAN)
+        self._fold()                      # the beat seals her first contest
+        self._not_campus(OPS, card)
+        self._stage_act(card, "notice.approved",
+                        {"notice_id": str(uuid.uuid4())},
+                        {"type": "human", "ref": OKAFOR})
+        again = self._contest(mine, "And the second look too.")["appeal_id"]
+        [(opened_ahead,)] = self._q(
+            "SELECT created_at < %s FROM spine.appeals WHERE appeal_id = %s",
+            ahead, again)
+        self.assertTrue(opened_ahead, "fixture: the clock passed the moment "
+                                      "before her second contest opened")
+        self.assertEqual(self._row(again)[:2], ("opened", None),
+                         "fixture: routing did not skip dean-rivera")
+        deadline = base.time.monotonic() + 60
+        while not self._q("SELECT clock_timestamp() > %s", ahead)[0][0]:
+            self.assertLess(base.time.monotonic(), deadline,
+                            "fixture: the clock never passed the moment")
+            base.time.sleep(0.2)
+        self._fold()
+        [(sealed_first,)] = self._q(
+            "SELECT x.seq < o.seq FROM spine.events x, spine.events o "
+            "WHERE x.tenant_id = %s AND x.literal = 'appeal.answered' "
+            "AND x.payload->>'appeal_id' = %s AND x.actor_ref = %s "
+            "AND o.tenant_id = %s AND o.literal = 'appeal.opened' "
+            "AND o.payload->>'appeal_id' = %s", T1, first, DEAN, T1, again)
+        self.assertTrue(sealed_first, "fixture: the chain does not seal her "
+                                      "first contest's answer before her "
+                                      "second contest")
+        took = self._take(DEAN, again)
+        answered = self._answer(DEAN, again)
+        self.assertFalse(
+            took.status_code == 200 or answered.status_code == 200,
+            "the seat that answered her first contest took over "
+            f"({took.status_code}) and answered ({answered.status_code}) her "
+            "second, once the clock passed the moment its acts were dated")
+
+
 if __name__ == "__main__":
     unittest.main()
