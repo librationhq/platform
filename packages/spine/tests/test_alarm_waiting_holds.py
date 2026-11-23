@@ -185,35 +185,33 @@ class _Borrowed:
     _due = _due
 
 
-class _AfterTheQueueWrite:
+def _after_the_queue_write(dsn):
     """Her door's own connection, paused right after it writes her queue
     row (`INSERT INTO spine.intake_overflow`), inside her transaction: the
     row is written and not committed, and her door still holds the web
-    door's channel lock. Released by the test."""
+    door's channel lock. Returns `(entered, go, conn)`: the door's
+    connection factory, and the events that say it paused and release
+    it."""
+    entered, go = threading.Event(), threading.Event()
 
-    def __init__(self, dsn):
-        self.entered, self.go = threading.Event(), threading.Event()
-        pause = self
+    class Cursor(psycopg.Cursor):
+        def execute(self, query, params=None, **kw):
+            out = super().execute(query, params, **kw)
+            if ("INSERT INTO spine.intake_overflow" in str(query)
+                    and not entered.is_set()):
+                entered.set()
+                if not go.wait(BOUND):
+                    raise AssertionError("fixture: never released")
+            return out
 
-        class Cursor(psycopg.Cursor):
-            def execute(self, query, params=None, **kw):
-                out = super().execute(query, params, **kw)
-                if ("INSERT INTO spine.intake_overflow" in str(query)
-                        and not pause.entered.is_set()):
-                    pause.entered.set()
-                    if not pause.go.wait(BOUND):
-                        raise AssertionError("fixture: never released")
-                return out
-
-        @contextlib.contextmanager
-        def _conn():
-            conn = psycopg.connect(dsn, autocommit=True,
-                                   cursor_factory=Cursor)
-            try:
-                yield conn
-            finally:
-                conn.close()
-        self.conn = _conn
+    @contextlib.contextmanager
+    def _conn():
+        conn = psycopg.connect(dsn, autocommit=True, cursor_factory=Cursor)
+        try:
+            yield conn
+        finally:
+            conn.close()
+    return entered, go, _conn
 
 
 class AlarmWaitingHolds(_Borrowed, unittest.TestCase):
@@ -402,19 +400,19 @@ class AlarmWaitingHolds(_Borrowed, unittest.TestCase):
         from packages.spine.api import app as app_module
         report, tag = self._report()
         card = report["card_id"]
-        pause = _AfterTheQueueWrite(self.app_dsn)
+        entered, go, paused = _after_the_queue_write(self.app_dsn)
         her = made._client()
         self.addCleanup(her.close)
         with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 0}):
-            with mock.patch.object(app_module, "_conn", pause.conn):
+            with mock.patch.object(app_module, "_conn", paused):
                 th, bh = made._run(lambda: self._contest(
                     report["receipt"], made._alarm(tag), her))
-                self.assertTrue(pause.entered.wait(BOUND),
+                self.assertTrue(entered.wait(BOUND),
                                 "fixture: no queue write")
             tc, bc = made._run(lambda: self._not_campus(card))
             [decided] = _answered([(tc, bc)])
-            door_still_paused = th.is_alive() and not pause.go.is_set()
-            pause.go.set()
+            door_still_paused = th.is_alive() and not go.is_set()
+            go.set()
             closed = made._result(self, tc, bc)
             sent = made._result(self, th, bh)
         self.assertEqual((decided, door_still_paused), (True, True),
