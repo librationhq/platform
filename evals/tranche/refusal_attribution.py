@@ -30,10 +30,21 @@ from packages.spine.understand.client import ProviderHTTPError
 # `socket.timeout` seals "TimeoutError", so a note reading "error" or
 # "timeout" is not one of these spellings.
 _WIRE_DETAIL = re.compile(r"provider:.*|truncated after \d+ frame\(s\)|unmodelled:.*", re.DOTALL)
+# Two more names the runner records for the shipped client's connection, each
+# with the path that produces it. `client.stream_call` catches only OSError and
+# HTTPException (client.py L643), and the runner seals any other exception as
+# `transport_error` with its type's name (pipeline.py L349, L664-665):
+# - "ValueError": `conn.request` (client.py L549) refuses a header value with
+#   a line break, such as a provider key read with its trailing newline;
+# - "UnicodeEncodeError": `conn.connect()` (client.py L532) cannot encode a
+#   host with an empty label.
+# Other classes the client defines are recorded in their own shapes first
+# (pipeline.py L604, L641, L648), so their names are not reserved.
+SHIPPED_CONNECTION_FAILURES = frozenset({"ValueError", "UnicodeEncodeError"})
 _WIRE_ERRORS = frozenset(
     value.__name__ for module in (builtins, socket, ssl, http.client) for value in vars(module).values()
     if isinstance(value, type) and issubclass(value, (OSError, http.client.HTTPException))
-) | {ProviderHTTPError.__name__}
+) | {ProviderHTTPError.__name__} | SHIPPED_CONNECTION_FAILURES
 
 
 def refusal_attribution(recorded: Mapping) -> bool | None:
