@@ -1550,9 +1550,13 @@ def _notice_words(conn, tenant_id: str, delivery_id, notice_state,
                         "tenant_id = %s", (tenant_id,))
             row = cur.fetchone()
         fictional = row is not None and row[0] is True
-    except Exception:  # noqa: BLE001 — no flag read: no draft renders
-        log.exception("notice page: the campus's fictional flag could not "
-                      "be read for delivery %s", delivery_id)
+    except Exception as exc:  # noqa: BLE001 — no flag read: no draft renders
+        # The TYPE only, never a traceback or the exception's text: a
+        # database error's text can quote a statement or a value (#870's
+        # round one), and this line names the class and the delivery alone.
+        log.error("notice page: the campus's fictional flag could not be "
+                  "read for delivery %s (%s)", delivery_id,
+                  type(exc).__name__)
         fictional = False
     if notice_state not in LIVE_STATES and \
             notice_state not in SHOWN_WHEN_OVER:
