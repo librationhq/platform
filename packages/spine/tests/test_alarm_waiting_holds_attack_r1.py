@@ -34,6 +34,7 @@ Fictional campus and identities only (`example.edu`).
 """
 import os
 import pathlib
+import re
 import shutil
 import sys
 import tempfile
@@ -52,6 +53,13 @@ from packages.spine.tests import test_alarm_waiting_holds_attack as carried  # n
 from packages.spine.tests import test_repeat_alarm_holds as made  # noqa: E402
 
 BOUND = made.BOUND
+
+#: The seat's holds panel, whose `clear` R4 evaluates over the real read; and
+#: the read's fields that `clear` names besides the overlay (round two).
+_PANEL = (pathlib.Path(__file__).resolve().parents[3] / "web" / "src"
+          / "console" / "Holds.tsx")
+_PANEL_CLAUSES = {"unserved", "in_flight", "open_tasks", "rest_holds",
+                  "correction_holds", "ride_back", "alarm_waiting"}
 
 
 def _set_up_class(cls):
@@ -374,7 +382,25 @@ class TheSeatsTwoAnswersAboutOneCard(_Campus, unittest.TestCase):
         `clear`) would show its calm line over that answer: "Nothing holds
         this card open — no emergency hold, no obligation outstanding, no
         notice in flight, no clock waiting." The predicate is the panel's
-        own, clause for clause."""
+        own, clause for clause.
+
+        (Round two: the copy follows the panel's source as it now stands,
+        which gained `data.alarm_waiting !== true`; and the copy is held to
+        that source, so a clause added to or dropped from the panel's
+        `clear` fails here as a stale copy rather than computing a calm the
+        panel would not show. The round-two scratch render of the real
+        panel over this read agrees: no calm line, nothing in its place.)"""
+        source = _PANEL.read_text(encoding="utf-8")
+        start = source.index("const clear = ")
+        clear = re.sub(r"//[^\n]*", "", source[start:source.index(
+            "\n\n", start)])
+        self.assertEqual(
+            (set(re.findall(r"data\.(\w+)", clear)),
+             "!overlayHolds" in clear,
+             "data.live_overlays.includes(data.overlay)" in source),
+            (_PANEL_CLAUSES, True, True),
+            "fixture: this test's copy of the panel's `clear` is stale; "
+            "make it read what `web/src/console/Holds.tsx` reads")
         self._sign_in()
         try:
             read = self.client.get(f"/api/console/cards/{card}/holds")
@@ -386,7 +412,8 @@ class TheSeatsTwoAnswersAboutOneCard(_Campus, unittest.TestCase):
                 and not data["unserved"] and not data["in_flight"]
                 and not data["open_tasks"] and not data["rest_holds"]
                 and not data["correction_holds"]
-                and not data.get("ride_back"))
+                and not data.get("ride_back")
+                and data.get("alarm_waiting") is not True)
         return calm, data
 
     def test_R4_the_holds_panel_is_never_calm_over_a_card_her_alarm_holds(
