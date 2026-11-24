@@ -26,8 +26,6 @@ The programs are main's; the tree under check is data to `list` and code only to
 `fixed` start. Standard library only. The required suite and fixed jobs use the shipping runtimes."""
 import argparse, ast, concurrent.futures, json, os, re, shlex, statistics, subprocess, sys, time
 
-from runner import slot_fixture
-
 HERE = os.path.dirname(os.path.abspath(__file__))
 TESTS, PKG = "packages/spine/tests", "packages.spine.tests"
 HELPER = "db_util"
@@ -151,6 +149,11 @@ def run_group(tree, modules, worker=1, echo=""):
 
 
 def cmd_run(tree, text, workers=1):
+    if __package__:
+        from .runner import slot_fixture
+    else:
+        from runner import slot_fixture
+
     k, n = job(text)
     modules = [module for module in discover(tree) if module != slot_fixture.WITNESS]
     mine = [g for g in job_groups(modules, read_weights(), k, n, workers) if g]

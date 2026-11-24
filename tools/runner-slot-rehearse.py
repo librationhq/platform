@@ -46,7 +46,7 @@ def prepare(args):
     candidate = args.candidate.resolve(strict=True)
     items = {
         "road/suite.py": (candidate / "road/suite.py",
-                          "95bece9217d0478cafd52024a79345c2906f15f69dd1032613515ced76ddae2a"),
+                          "a904ca6b08bf6bf4195d8ccf7e02359e9402e3dba16a7b3563a729e047d76fd5"),
         "road/runner/slot_fixture.py": (candidate / "road/runner/slot_fixture.py",
                                         "cf055f97c6bd822ecf20a655dc7554a71ee15bb9b192684745363589e2c204bb"),
         "road/scan.py": (candidate / "road/scan.py",
