@@ -53,20 +53,29 @@ STOPPED = "walk-stopped"                        # texted STOP beforehand
 #: her text in flight (never takes it) while the worker sending it dies:
 #: the send the carrier's list does NOT hold, beside HARMED's that it does.
 LOST = "walk-lost"
-PHONE = {HARMED: "+15550171", REFUSED: "+15550172", STOPPED: "+15550173",
-         LOST: "+15550176"}
+PHONE = {HARMED: "+12015550171", REFUSED: "+12015550172", STOPPED: "+12015550173",
+         LOST: "+12015550176"}
 MAIL = {ref: f"{ref}@example.edu" for ref in PHONE}
-TEXTER = "+15550174"                            # danger words, by text
-PAGER = "+15550175"                             # the on-call's phone
+TEXTER = "+12015550174"                            # danger words, by text
+PAGER = "+12015550175"                             # the on-call's phone
 
 #: The seats, each signing in with her own seat on her own campus (0092 seeds
-#: the first three with this password; the fixture seats the fourth and the
-#: other campus's one the same way).
+#: the first three with this password; the fixture seats the fourth, the
+#: fifth and the other campus's one the same way).
 PASSWORD = "meridian-sandbox"
 APPROVER = "dean-rivera"
 DISPATCHER = "ops-lead"
 ASSIGNEE = "r-okafor"
 ONCALL = "walk-oncall"
+#: The fifth seat (#640, #651): an active seat of the campus that does
+#: nothing in the case before card B's contest, so the record leaves her no
+#: act of its to contest. It holds no role and is no on-call contact, so no
+#: routing order reaches it (`appeal._route`: the on-call contact, the
+#: roster's backup, the registry's campus-wide seats): her contest of B, which
+#: every seat in that order has acted on, opens held by nobody (step 4b.1),
+#: and this seat is the first she does not contest to take it over (4b) and
+#: answer it (4b.2).
+UNINVOLVED = "walk-second-look"
 ELSEWHERE = "walk-elsewhere"                    # a seat of another campus
 
 #: The logins. Test-only passwords for test-only logins in the class's own
@@ -89,14 +98,20 @@ SAFETY_LINE = "If this is an emergency, call 911 or campus safety now."
 SEATED_ROUTED = "Your report about {place} has been given to {owner role}."
 SEATED_CLOSED_VERIFIED = "Your report about {place} is closed. The fix held."
 #: Today's drafts on her receipt page (`api/receipt_door.py` DRAFTS and
-#: NOT_SEATED, `appeal.py` HELD): the walk's copies.
+#: NOT_SEATED, `appeal.py` HELD and UNHELD): the walk's copies.
 DRAFT_MARK = "DRAFT — not seated"
 DRAFT_RECEIVED = ("We have your report. It is with the campus. This page "
                   "will say what happens next.")
 DRAFT_HELD = "You said this was wrong. A named human holds that."
+#: Her contest while nobody holds it (`appeal.py` UNHELD): it names nobody.
+DRAFT_UNHELD = "You said this was wrong."
 #: The first word of an answer on her page (`appeal.py` ANSWERED, "Answered:
 #: {outcome}."), the walk's copy.
 DRAFT_ANSWERED_LEAD = "Answered:"
+#: The answer "covered" as her page shows it (`appeal.py` ANSWERED with
+#: OUTCOME_WORDS["covered"]), the walk's copy; its "why not" is the first of
+#: `DRAFT_ABOUT_A_NOTICE`.
+DRAFT_ANSWERED_COVERED = "Answered: you were covered."
 #: The three answers that speak of a notice (`appeal.py` WHY_NOT's
 #: "covered", "should_have_been", "correctly_not_covered"), the walk's copies
 #: of today's drafts: step 4c's promise is that her answer holds none.
