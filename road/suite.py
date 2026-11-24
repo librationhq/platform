@@ -18,8 +18,8 @@ on GitHub's 2-CPU runner). A module the file does not know is dealt after the ot
 W is given, never read from the machine, so every job of a run cuts the same deal.
 `run` prints one line `ROAD-SECONDS<TAB>module<TAB>seconds<TAB>tests` per module; `weights` reads those lines out
 of any saved output (a job log) and rewrites the file, so the file is always a program's output.
-A receipt uses a new directory with one metadata file per worker. In that mode the suite does
-not forward worker output and still prints its timing and verdict lines.
+A receipt uses a new directory with one metadata file per worker. The human log shows typed
+outer test results and failure locations. Raw test output stays out of the receipt and log.
 
 `image`: a job that runs database tests pulls that image once before any test. One module
 (`test_migration_release`) only inspects the image and fails when no earlier module of its job has pulled it.
@@ -27,6 +27,7 @@ not forward worker output and still prints its timing and verdict lines.
 The programs are main's; the tree under check is data to `list` and code only to the test processes `run` and
 `fixed` start. Standard library only. The required suite and fixed jobs use the shipping runtimes."""
 import argparse, ast, concurrent.futures, json, os, re, shlex, statistics, subprocess, sys, time
+from contextlib import nullcontext
 from pathlib import Path
 
 if __package__:
@@ -133,8 +134,8 @@ def job(text):
 def run_group(tree, modules, worker=1, echo="", receipt_dir=None):
     """One process runs the group. -> (exit code, tests run, {module: [seconds, tests]}, the lines that matter).
     Seconds: the time before a line that names a module is that module's (its class set-up and its test).
-    echo: what to print before each of its lines, or None to print none.
-    receipt_dir: a Path to the job's receipt directory, which also suppresses echo."""
+    echo: what to print before each human log line, or None to print none.
+    receipt_dir: a Path to the job's receipt directory."""
     env = dict(os.environ, SPINE_TEST_WORKER=str(worker), PYTHONUNBUFFERED="1")
     names = [f"{PKG}.{m}" for m in modules]
     args = ["-v", *names]
@@ -144,26 +145,33 @@ def run_group(tree, modules, worker=1, echo="", receipt_dir=None):
         receipt = receipt_dir / f"worker-{worker}.jsonl"
         unittest_receipt.begin(receipt, worker, names)
         command = unittest_receipt.command(receipt, args)
-        echo = None
     proc = subprocess.Popen(command, cwd=tree, env=env, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True, errors="replace")
     per, current, last, ran, kept = {m: [0.0, 0] for m in modules}, None, time.monotonic(), 0, []
-    for line in (stream := proc.stdout):
-        now = time.monotonic()
-        if (named := _NAMED.search(line)) and named.group(1) in per:
-            current = named.group(1)
-            per[current][1] += bool(_STARTS.match(line))
-        if current:
-            per[current][0] += now - last
-        last = now
-        if found := _RAN.match(line):
-            ran = int(found.group(1))
-        if echo is not None:
-            sys.stdout.write(echo + line)
-        if line.startswith(("FAIL: ", "ERROR: ", "Ran ", "FAILED", "OK")):
-            kept.append(line.rstrip("\n"))
-    stream.close()
-    code = proc.wait()
+    with (receipt.open("rb") if receipt is not None and echo is not None else nullcontext()) as progress:
+        for line in (stream := proc.stdout):
+            now = time.monotonic()
+            if (named := _NAMED.search(line)) and named.group(1) in per:
+                current = named.group(1)
+                per[current][1] += bool(_STARTS.match(line))
+            if current:
+                per[current][0] += now - last
+            last = now
+            if found := _RAN.match(line):
+                ran = int(found.group(1))
+            if echo is not None:
+                if progress is not None:
+                    for observed in unittest_receipt.log_lines(progress):
+                        print(echo + observed, flush=True)
+                else:
+                    sys.stdout.write(echo + line)
+            if line.startswith(("FAIL: ", "ERROR: ", "Ran ", "FAILED", "OK")):
+                kept.append(line.rstrip("\n"))
+        stream.close()
+        code = proc.wait()
+        if progress is not None:
+            for observed in unittest_receipt.log_lines(progress):
+                print(echo + observed, flush=True)
     if receipt is not None:
         ran = unittest_receipt.finish(receipt, code)
     return code, ran, per, kept

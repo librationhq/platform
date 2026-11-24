@@ -1,4 +1,6 @@
 """Exercise the suite receipt CLI with fictional worker files and Checks API replies."""
+import contextlib
+import io
 import json
 import os
 import random
@@ -10,6 +12,11 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+
+if __package__:
+    from . import suite
+else:
+    import suite
 
 CLI = Path(__file__).with_name("suite_annotations.py")
 PACKAGE = "packages.spine.tests"
@@ -217,6 +224,71 @@ class Example(unittest.TestCase):
         self.assertEqual(report["checkpoint"], pending["checkpoint"])
         lane, = report["receipt"]["lanes"]
         self.assertEqual(lane["result"], dict(tests=1, success=True))
+
+    def write_named_tests(self):
+        (self.root / self.source).write_text("""import unittest
+
+
+class Example(unittest.TestCase):
+    def test_report_loads(self):
+        self.assertEqual(1 + 1, 2)
+
+    def test_work_order_is_closed(self):
+        self.fail("the fictional work order is still open")
+""", encoding="ascii")
+
+    def test_suite_receipt_keeps_the_ordinary_worker_log(self):
+        self.write_named_tests()
+        cli = CLI.with_name("suite.py")
+        for extra in ([], ["--receipt-dir", str(self.root / "suite-receipt")]):
+            with self.subTest(receipts=bool(extra)):
+                result = subprocess.run(
+                    [sys.executable, str(cli), "run", "--tree", str(self.root), *extra],
+                    capture_output=True, text=True, timeout=15,
+                )
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn("[1] test_report_loads", result.stdout)
+                self.assertIn("[1] FAIL: test_work_order_is_closed", result.stdout)
+                if extra:
+                    self.assertIn(self.source + ":9", result.stdout)
+                    self.assertNotIn("the fictional work order is still open", result.stdout)
+                    self.assertNotIn("Traceback", result.stdout)
+                else:
+                    self.assertIn("the fictional work order is still open", result.stdout)
+                self.assertIn("modules=2 tests=2", result.stdout)
+
+    def test_oracle_receipt_keeps_the_failing_shards_tail(self):
+        self.write_named_tests()
+        runner = CLI.parents[1] / "evals" / "statespec_shards.py"
+        env = dict(os.environ, SPINE_TESTS_ROOT=str(self.root), SPINE_SHARDS="1")
+        env.pop("SPINE_SHARD_INDEX", None)
+        env.pop("SPINE_TEST_RECEIPT_DIR", None)
+        for directory in (None, self.root / "oracle-receipt"):
+            with self.subTest(receipts=directory is not None):
+                if directory is not None:
+                    env["SPINE_TEST_RECEIPT_DIR"] = str(directory)
+                result = subprocess.run([sys.executable, str(runner)], cwd=self.root,
+                                        env=env, capture_output=True, text=True, timeout=15)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn("FAIL: test_work_order_is_closed", result.stdout)
+                if directory is not None:
+                    self.assertIn(self.source + ":9", result.stdout)
+                    self.assertNotIn("the fictional work order is still open", result.stdout)
+                    self.assertNotIn("Traceback", result.stdout)
+                else:
+                    self.assertIn("the fictional work order is still open", result.stdout)
+                self.assertIn("2 tests", result.stdout)
+
+    def test_suite_quiet_worker_still_writes_a_receipt(self):
+        self.write_named_tests()
+        with contextlib.redirect_stdout(io.StringIO()) as stdout:
+            code, ran, _modules, _summary = suite.run_group(
+                self.root, ["test_example"], echo=None, receipt_dir=self.receipts,
+            )
+        self.assertEqual((code, ran, stdout.getvalue()), (1, 2, ""))
+        receipt = self.receipts / "worker-1.jsonl"
+        events = [json.loads(line) for line in receipt.read_text().splitlines()]
+        self.assertEqual(events[-1], dict(event="exit", code=1))
 
     def test_chunk_loss_and_capacity_cannot_look_complete(self):
         def all_red(size):

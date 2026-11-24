@@ -108,6 +108,7 @@ import signal
 import subprocess
 import sys
 import time
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
@@ -378,9 +379,11 @@ def run_shard(worker: int, modules: list[str], receipt_dir: pathlib.Path | None 
         count = sum(int(m) for m in _RAN.findall(out + err))
     else:
         count = unittest_receipt.finish(receipt, proc.returncode)
-        # Hosted receipt mode uses the outer result count. The shard's child
-        # output can contain arbitrary text, including workflow commands.
         out, err = "", ""
+        if proc.returncode:
+            with receipt.open("rb") as stream:
+                tail = deque(unittest_receipt.log_lines(stream, failures_only=True), maxlen=25)
+            err = "\n".join(tail) if tail else "No outer failure was recorded before the worker exited."
     done = subprocess.CompletedProcess(proc.args, proc.returncode, out, err)
     return worker, modules, done, seconds, count
 

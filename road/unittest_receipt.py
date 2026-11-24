@@ -16,6 +16,35 @@ import unittest
 
 _SOURCE = re.compile(r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*[.]py")
 _BOOTSTRAP = "import runpy, sys; runpy.run_path(sys.argv.pop(1), run_name='__main__')"
+_OUTCOMES = ("ok", "skipped", "expected failure")
+_FAILURE_LABELS = {"assertion": "FAIL", "error": "ERROR", "unexpected_success": "UNEXPECTED SUCCESS"}
+
+
+def log_lines(stream, *, failures_only=False):
+    """Render only completed outer result events, with no child prose."""
+    while True:
+        offset = stream.tell()
+        line = stream.readline()
+        if not line.endswith(b"\n"):
+            stream.seek(offset)
+            return
+        event = json.loads(line)
+        name = _name(event.get("test"))
+        if event["event"] == "failure":
+            kind = event["kind"]
+            if kind not in _FAILURE_LABELS:
+                continue
+            label = f"{name.rsplit('.', 1)[-1]} ({name})" if name else "outer fixture or loader"
+            site = event["assertion"]
+            if (isinstance(site, dict)
+                    and isinstance(path := site.get("path"), str) and _SOURCE.fullmatch(path)
+                    and type(number := site.get("line")) is int and number > 0):
+                label += f" at {path}:{number}"
+            yield f"{_FAILURE_LABELS[kind]}: {label}"
+        elif not failures_only and event["event"] == "module_end" and name is not None:
+            outcome = event.get("outcome")
+            if outcome in _OUTCOMES:
+                yield f"{name.rsplit('.', 1)[-1]} ({name}) ... {outcome}"
 
 
 def command(path, unittest_args):
@@ -154,12 +183,32 @@ def run(path, args):
                 self.failures_seen = {}
 
             def startTest(self, test):
+                self.outcome = None
                 record("module", module=_name(type(test).__module__), phase="test")
                 super().startTest(test)
 
             def stopTest(self, test):
                 super().stopTest(test)
-                record("module_end", module=_name(type(test).__module__), phase="test")
+                # Only the suite asks for verbose per-test progress. The
+                # oracle and receipt summary need no success identities.
+                progress = {}
+                if self.showAll and self.outcome and (name := _test_name(test)) is not None:
+                    progress = dict(test=name, outcome=self.outcome)
+                record("module_end", module=_name(type(test).__module__), phase="test",
+                       **progress)
+
+            def addSuccess(self, test):
+                self.outcome = "ok"
+                super().addSuccess(test)
+
+            def addSkip(self, test, reason):
+                if _test_name(test):
+                    self.outcome = "skipped"
+                super().addSkip(test, reason)
+
+            def addExpectedFailure(self, test, error):
+                self.outcome = "expected failure"
+                super().addExpectedFailure(test, error)
 
             def observe_failure(self, test, kind, assertion=None):
                 name = _test_name(test)
