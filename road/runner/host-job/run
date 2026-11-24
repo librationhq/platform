@@ -1,0 +1,4 @@
+#!/bin/sh
+exec /usr/bin/env -i PATH=/usr/bin:/bin LC_ALL=C \
+    '/Library/Application Support/LibrationRunner/libexec/host-v1/bin/python3.14' -I \
+    '/Library/Application Support/LibrationRunner/libexec/host-v1/road/runner/host-job/bridge.py' "$@"
