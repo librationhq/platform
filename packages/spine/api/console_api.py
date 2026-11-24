@@ -2962,7 +2962,8 @@ def _card_busy(busy: CardBusy) -> HTTPException:
     and #858: `Retry-After` only for a refusal a retry can clear
     (`appeal.RETRY_CLEARS`); an untracked database or an unkept record
     needs an operator, and each sentence names an operator as the one who
-    must act.)"""
+    must act. #865's round three: a transaction whose start the wait cannot
+    read, `start_unread`, clears when it ends, so it is retried.)"""
     headers = ({"Retry-After": str(SETTLE_SECONDS)}
                if busy.code in RETRY_CLEARS else None)
     return HTTPException(status_code=503, detail=busy.detail(),

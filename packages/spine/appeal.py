@@ -1114,19 +1114,31 @@ RECORD_UNSETTLED = ("Who may answer this appeal cannot be read yet: a "
                     "database transaction that began before this appeal was "
                     "opened has not finished. Nothing was written; try again "
                     "in a moment.")
-#: The wait cannot see the activity it waits on (#858: ~~the wait's own
-#: sentence~~, true of nothing in flight): the wait's own session does not
-#: track it (`track_activities` off for the login, the database or the
-#: server), or another session of this database is in a transaction it does
-#: not track (one started while tracking was off stays so after it is turned
-#: back on, #865 round one's W1). Both are one cause, true of these words. No
-#: retry helps; an operator must. (Round one: ~~"The database is not tracking
-#: its activity, ... an operator must turn tracking back on."~~, untrue once
-#: tracking is back on and an untracked session lives on.)
-RECORD_UNTRACKED = ("The database is not tracking every session's activity, "
-                    "so who may answer this appeal cannot be read. Nothing "
-                    "was written; an operator must restore tracking for "
-                    "every session.")
+#: The wait's own session does not track activity (#858: ~~the wait's own
+#: sentence~~, true of nothing in flight). The product opens a new session
+#: per request, so `track_activities` is off for its login, its database,
+#: the server or its connection: an operator's setting is the remedy, and no
+#: retry helps (no `Retry-After`). Shown in this one state only since #865's
+#: round three. (Round two: ~~"The database is not tracking every session's
+#: activity, ... an operator must restore tracking for every session."~~,
+#: also shown for another session's transaction, which no setting reaches.
+#: Round one's words, below, are true of the one state left.)
+RECORD_UNTRACKED = ("The database is not tracking its activity, so who may "
+                    "answer this appeal cannot be read. Nothing was written; "
+                    "an operator must turn tracking back on.")
+#: Another session of this database holds, at two consecutive polls of the
+#: wait, the same transaction showing no start (`_settle`): begun while
+#: that session tracked nothing; or begun so and still open though tracking
+#: is back on (the server's setting reaches a session at its next statement,
+#: but a start is recorded only as a transaction begins); or a WAL sender's.
+#: It clears by itself when that transaction ends, as `record_unsettled`
+#: does, so it carries `Retry-After`; if that transaction never ends, an
+#: operator must end it (#865 round two's X1 to X4).
+RECORD_START_UNREAD = ("Who may answer this appeal cannot be read yet: an "
+                       "open database transaction does not show when it "
+                       "began. Nothing was written; try again in a moment, "
+                       "and if it persists, an operator must end that "
+                       "transaction.")
 #: The database did not date an appeal's act in its appeal's order
 #: (`_stage_under_the_lock`): its keeper is gone, disabled or emptied. No
 #: retry clears it; an operator must. (Round one: ~~"... Nothing was
@@ -1136,7 +1148,7 @@ RECORD_UNKEPT = ("The record could not date this act in its appeal's order. "
                  "record dates acts.")
 #: The refusals a retry can clear (the console sends `Retry-After` with
 #: these only).
-RETRY_CLEARS = frozenset({"record_unsettled", "card_busy"})
+RETRY_CLEARS = frozenset({"record_unsettled", "card_busy", "start_unread"})
 #: Her card's row held by another transaction past the bound
 #: (`_hold_cards`):
 CARD_HELD = ("Another transaction holds the card this appeal concerns, so "
@@ -1151,9 +1163,11 @@ class CardBusy(RuntimeError):
     sentence name its own cause (round four's E5): `record_unsettled` for
     the wait, `card_busy` for her card's row. (2026-11-25, #651's keeper and
     #858: two causes no retry clears, answered 503 with no `Retry-After`:
-    `activity_untracked`, the wait cannot see the activity it waits on;
+    `activity_untracked`, the wait's own session does not track activity;
     `record_unkept`, the database did not date the act in its appeal's
-    order.)"""
+    order. And one a retry does clear, with `Retry-After`: `start_unread`,
+    another session holds a transaction whose start the wait cannot read.)
+    """
 
     def __init__(self, code: str, message: str):
         super().__init__(message)
@@ -1165,24 +1179,38 @@ class CardBusy(RuntimeError):
 
 #: Any other transaction of this database that BEGAN before her appeal
 #: opened and is still in flight (`pg_stat_activity.xact_start`, the very
-#: moment `now()` dates every act that transaction stages).
+#: moment `now()` dates every act that transaction stages), of a client
+#: session or a WAL sender (#865 round two's X4: a replication connection
+#: runs SQL too).
 _OLDER_IN_FLIGHT = (
     "SELECT EXISTS (SELECT 1 FROM pg_stat_activity "
-    "WHERE datname = current_database() AND backend_type = 'client backend' "
+    "WHERE datname = current_database() "
+    "AND backend_type IN ('client backend', 'walsender') "
     "AND pid <> pg_backend_pid() AND xact_start < %s)")
 
 
-#: Whether the wait cannot see activity it must wait on (`_settle`): its own
-#: session does not track it, or another client session of this database
-#: that does not track it holds a transaction (its own virtual
-#: transaction's lock).
+#: Every other session of this database (a client session or a WAL sender)
+#: that holds a transaction (its own virtual transaction's lock) and shows
+#: no start for it: it tracks nothing, or its start was never recorded.
+#: Each as `pid:virtualxid`, so the wait can tell the same transaction at
+#: its next poll.
 _UNSEEN = (
-    "SELECT NOT current_setting('track_activities')::boolean OR EXISTS ("
-    "SELECT 1 FROM pg_stat_activity a JOIN pg_locks l ON l.pid = a.pid "
+    "SELECT coalesce(array_agg(a.pid::text || ':' || l.virtualxid), '{}') "
+    "FROM pg_stat_activity a JOIN pg_locks l ON l.pid = a.pid "
     "WHERE a.datname = current_database() "
-    "AND a.backend_type = 'client backend' AND a.pid <> pg_backend_pid() "
-    "AND a.state = 'disabled' AND l.locktype = 'virtualxid' "
-    "AND l.virtualxid = l.virtualtransaction AND l.granted)")
+    "AND a.backend_type IN ('client backend', 'walsender') "
+    "AND a.pid <> pg_backend_pid() "
+    "AND (a.state = 'disabled' OR a.xact_start IS NULL) "
+    "AND l.locktype = 'virtualxid' AND l.virtualxid = l.virtualtransaction "
+    "AND l.granted")
+
+
+#: One poll of the wait, ONE statement and so one snapshot of the sessions
+#: (#865 round two's X3: two statements let a session switch between them):
+#: whether the wait's own session tracks nothing; the transactions with no
+#: start; whether a transaction older than her appeal is in flight.
+_POLL = ("SELECT NOT current_setting('track_activities')::boolean, ("
+         + _UNSEEN + "), (" + _OLDER_IN_FLIGHT + ")")
 
 
 def _settle(conn, tenant_id, appeal_id):
@@ -1215,37 +1243,61 @@ def _settle(conn, tenant_id, appeal_id):
     transactions are not waited for; the product's writers all connect as
     the application's role, and the others are 0131's ceilings.
 
-    (2026-11-25, #651's keeper and #858: THE WAIT REFUSES RATHER THAN SETTLE
-    BLIND. A session that does not track its activity shows no `xact_start`,
-    so the wait would settle over an act it still has in flight (stage
-    seven's design attack: a contested seat answered in four of forty
-    orders). `_UNSEEN` asks, at EVERY poll, so a switch made while the wait
-    polls is seen at its next poll (round one's note: a server-level switch
-    reaches a session at its next statement):
-      * whether the wait's own session tracks activity (off for the login,
-        the database or the server); and
-      * whether another CLIENT session of THIS database that does not track
-        its activity holds a transaction (round one's W1: a session started
-        while tracking was off stays untracked after it is turned back on;
-        W1b: a session may turn its own off). Client sessions only, of this
-        database only: only a client session of this database stages an act
-        on her card (an act's moment is its transaction's start, `now()`);
-        a session of another database cannot write this one's staging; the
-        server's own processes (autovacuum, the checkpointer, a WAL sender)
-        stage nothing; a parallel worker acts for a leader whose own row is
-        read; a logical replication apply worker writes rows with the moment
-        its publisher supplied, which the keeper keeps, never its own
-        transaction's start. A session that holds NO transaction is not
-        refused: any transaction it begins from now on is dated after her
-        appeal opened, so it cannot hold an act dated before it. Whether it
-        holds one is read from `pg_locks` (every transaction holds the lock
-        of its own virtual transaction, whatever the session tracks); when
-        it began is not readable, so any such transaction refuses.
-    Either refuses, `activity_untracked`, in words true of both, writing
-    nothing. The guard's other clause, that the wait reads as the
-    application's own login with no role set, belongs to the Fold (#482),
-    where the application is a role of its own; here it connects as the
-    owner, a superuser, which sees every session.)"""
+    (2026-11-25, #651's keeper and #858, as cured in #865's round three:
+    THE WAIT REFUSES RATHER THAN SETTLE BLIND. A transaction whose start
+    the wait cannot read would let it settle over an act still in flight
+    (stage seven's design attack: a contested seat answered in four of
+    forty orders). PostgreSQL records a transaction's start only if its
+    session tracks activity WHEN THE TRANSACTION BEGINS, never later, and
+    hides it from the moment a session stops tracking. So every poll is ONE
+    statement (`_POLL`, one snapshot of the sessions; round two's X3: two
+    statements let a session switch between them), read at EVERY poll, so
+    a switch made while the wait polls is seen at its next poll. It reads:
+      * whether the wait's own session tracks activity. It is a new session
+        per request, so it does not when the setting is off for its login,
+        its database, the server or its connection: `activity_untracked`,
+        no `Retry-After`; an operator's setting is the remedy;
+      * every other session of THIS database, client sessions and WAL
+        senders, that holds a transaction and shows no start for it
+        (`_UNSEEN`): it tracks nothing (`state = 'disabled'`), or its
+        transaction began while it tracked nothing and it tracks again. A
+        session opened while the login's or the database's setting was off
+        stays untracked after the setting is turned back on; one reached by
+        the server's setting tracks again at its next statement, but the
+        start of the transaction it holds stays unrecorded (round two's
+        X1), as when a superuser's session turns its own tracking back on
+        (X2). A WAL sender opened for logical replication runs SQL and can
+        stage an act, and never shows a start (X4). A session of another
+        database cannot write this one's staging. Autovacuum, the
+        checkpointer and the other server processes are not read: they run
+        no seat's SQL. A parallel worker acts for a leader whose own row is
+        read; and
+      * whether a transaction older than her appeal is in flight
+        (`_OLDER_IN_FLIGHT`, of the same sessions).
+    THE INSTANT, MEASURED: a transaction takes its virtual transaction's
+    lock an instant before its start is recorded, and `pg_locks` and the
+    sessions' statistics are two reads inside the statement, so an honest
+    busy session shows a held transaction with no start at some polls (27
+    of 358 at this wait's 50 ms, against a session committing short
+    transactions; none was the same transaction with no start 50 ms later).
+    So a transaction with no start is refused only when the next poll shows
+    the SAME transaction (`pid:virtualxid`) still with no start:
+    `start_unread`, with `Retry-After`, since it clears when that
+    transaction ends. One that ended by the next poll is committed or gone,
+    and was waited for. While one is seen the wait does not settle; at the
+    bound it is `record_unsettled` if an older transaction is in flight,
+    else `start_unread`. A refused transaction is refused for as long as
+    the wait sees it hold the same transaction with no start, whenever it
+    began, even after her appeal: its start cannot be read.
+    A session that holds NO transaction is not refused (W3): any
+    transaction it begins from then on is dated after her appeal opened.
+    The guard's other clause, that the wait reads as the application's own
+    login with no role set, belongs to the Fold (#482), where the
+    application is a role of its own; here it connects as the owner, a
+    superuser, which reads every session's state and start. Under the Fold
+    a login without `pg_read_all_stats` reads another login's state and
+    start as NULL, so this read must run with that grant there, or every
+    other login's transaction would read as having no start.)"""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
@@ -1259,16 +1311,22 @@ def _settle(conn, tenant_id, appeal_id):
         if state == "answered":
             raise ValueError(ANSWERED_ALREADY)
         deadline = time.monotonic() + SETTLE_SECONDS
+        unread: set = set()
         while True:
             cur.execute("SELECT pg_stat_clear_snapshot()")
-            cur.execute(_UNSEEN)
-            if cur.fetchone()[0]:
+            cur.execute(_POLL, (since,))
+            untracked, unseen, older = cur.fetchone()
+            if untracked:
                 raise CardBusy("activity_untracked", RECORD_UNTRACKED)
-            cur.execute(_OLDER_IN_FLIGHT, (since,))
-            if not cur.fetchone()[0]:
+            if unread & set(unseen):
+                raise CardBusy("start_unread", RECORD_START_UNREAD)
+            unread = set(unseen)
+            if not unread and not older:
                 return card_id, anchored
             if time.monotonic() >= deadline:
-                raise CardBusy("record_unsettled", RECORD_UNSETTLED)
+                if older:
+                    raise CardBusy("record_unsettled", RECORD_UNSETTLED)
+                raise CardBusy("start_unread", RECORD_START_UNREAD)
             time.sleep(0.05)
 
 
