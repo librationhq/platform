@@ -34,7 +34,8 @@ lock was answered by acknowledging the NEW seat's assignment. The store now
 writes only the assignment the press NAMED, under the card lock:
   G1 a press held behind an in-flight reassignment writes nothing, on
      either path, and answers the route's own not-the-live-one sentence;
-  G3 the store refuses an assignment of another card or another campus.
+  G3 the store refuses an assignment of another card or another campus;
+  G10 the store refuses an ack that names no assignment, on either path.
 (G2, the committed-reassign window, is the reviewer's module's.)
 
 HOW A RACE IS HELD (round two, the reviewer's method): one act is parked
@@ -712,6 +713,44 @@ class ProxyAckOpensResolution(unittest.TestCase):
                 self.assertEqual(endings["proxy"], endings["direct"],
                                  f"{name}: the proxy ack ended the card "
                                  "where the direct ack does not")
+
+    # ── G10 (round two's review) ─────────────────────────────────────────
+    def test_the_STORE_refuses_an_ack_that_NAMES_NO_assignment_on_EITHER_path(
+            self):
+        """G10. The id is the press's whole claim about WHICH work it
+        answers, so the store gives it no default: a call that names no
+        assignment is refused at the call (the required keyword), on each
+        path, and nothing is written — the row stays `assigned` with no
+        closer, nothing is staged, the card stays at `owner_assigned`. A
+        default that fell back to the card's live row would be round two's
+        card-keyed write again, for the next caller that forgets the id."""
+        from datetime import datetime, timezone
+
+        from packages.spine.assign.store import (acknowledge,
+                                                 acknowledge_on_behalf)
+        acts = (
+            ("acknowledge", lambda card: acknowledge(
+                self.conn, tenant_id=TENANT, card_id=card,
+                now=datetime.now(timezone.utc))),
+            ("acknowledge_on_behalf", lambda card: acknowledge_on_behalf(
+                self.conn, tenant_id=TENANT, card_id=card, by=DISPATCHER,
+                reason="answering for the day seat",
+                now=datetime.now(timezone.utc))),
+        )
+        for name, act in acts:
+            with self.subTest(name):
+                card = self._card()
+                assignment = self._assigned(card)
+                with self.assertRaises(TypeError) as caught:
+                    act(card)
+                self.assertIn("assignment_id", str(caught.exception),
+                              f"{name}: refused, but not for the missing id")
+                self.assertEqual(self._row(assignment),
+                                 ("assigned", None, None),
+                                 f"{name}: an ack naming no assignment wrote")
+                self.assertEqual(self._acks_staged(card), [])
+                self.assertEqual(self._tuple(card)[:2],
+                                 ("active", "owner_assigned"))
 
     # ── F6 ───────────────────────────────────────────────────────────────
     def test_a_REFUSED_resolve_step_ROLLS_BACK_the_whole_act(self):
