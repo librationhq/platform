@@ -51,6 +51,18 @@ class EveryStepAnotherBreakSecondRun(Breaks, unittest.TestCase):
         "0z": "0z.1's break: her report was queued under other words",
         "4c": "4's break: her contest is held by no seat, so no seat "
               "answers it",
+        # (#640 with #651) 2.3's and 6's breaks change card B's history:
+        # the approver's handoff on B is answered and never written (2.3),
+        # and step 6 stops before the on-call answers B's escalation page
+        # and before the approver is handed B's work. The on-call then has
+        # no act on B, so the product routes her contest of B to it, truly,
+        # and the walk's "nobody holds it" fails.
+        "4b.1": "2.3's and 6's breaks: the on-call never acted on card B, "
+                "so her contest of B is routed to it",
+        "4b": "2.3's and 6's breaks, through 4b.1: her contest of B is "
+              "held by the on-call",
+        "4b.2": "2.3's and 6's breaks, through 4b: no seat took her contest "
+                "of B over",
     }
 
     @classmethod

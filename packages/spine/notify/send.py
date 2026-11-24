@@ -852,6 +852,66 @@ def signed_words(artifact) -> str | None:
     return artifact.get("rendered_body")
 
 
+class SignedWordsRefused(ValueError):
+    """An approval's stored artifact does not lawfully carry words a person
+    may be shown or sent. One subclass per cause, so a reader that must say
+    WHICH cause (the notice page's log, #833) reads the type and never parses
+    a sentence. Each message is the wire's own sentence, byte for byte."""
+
+
+class LegacySeal(SignedWordsRefused):
+    """No signed words at all: a seal from before D-086 piece 2."""
+
+
+class BrokenSeal(SignedWordsRefused):
+    """The stored artifact does not match its sealed `rendering_hash`."""
+
+
+class ForeignSeal(SignedWordsRefused):
+    """The belt: the artifact's content fields are not this notice's own
+    frozen columns (a re-pointed approval: a valid hash for other words)."""
+
+
+def verified_signed_words(notice_id, artifact, rendering_hash,
+                          own_content) -> str:
+    """THE THREE CHECKS THE WIRE RUNS BEFORE IT SENDS, IN ONE PLACE, because
+    two surfaces ask them (#833): `_drive_queued` before any bytes leave, and
+    the notice page (`api/app.py::notice_page`) before it shows a person the
+    words her message pointed her to. A second spelling of the checks is how
+    a page starts showing words the wire refused, or the reverse.
+
+    `own_content` is this notice's own `[template_release, template_id,
+    template_slots, instruction]`, in that order. Returns `rendered_body`, or
+    raises a `SignedWordsRefused` subclass whose message is the sentence the
+    wire has always raised. Anything else (an artifact missing a field the
+    hash reads) raises what it raised before this function existed."""
+    if signed_words(artifact) is None:
+        raise LegacySeal(f"notice {notice_id!r}{NO_SIGNED_WORDS}")
+    if artifact_hash(artifact) != bytes(rendering_hash):
+        raise BrokenSeal(
+            f"notice {notice_id!r}'s stored artifact does not match its "
+            "sealed rendering_hash: the content moved after approval, "
+            "and §5.6 makes that an INVALID approval — nothing sends "
+            "under a broken seal")
+    # **THE BELT (a door's blocking finding): the hash check alone is
+    # beatable by RE-POINTING `approval_id` at another approval, whose
+    # artifact matches its OWN rendering_hash.** So the artifact's four
+    # content fields are ALSO held to THIS notice's own frozen columns —
+    # the independent layer that stands even where the trigger sealing the
+    # pointer could be bypassed. Nothing here trusts the pointer; the
+    # artifact must be FOR these columns.
+    if [artifact.get(k) for k in ("template_release", "template_id",
+                                  "template_slots", "instruction")] \
+            != list(own_content):
+        raise ForeignSeal(
+            f"notice {notice_id!r}'s approval carries another notice's "
+            "signed content: the artifact's selection and instruction do "
+            "not match this notice's own frozen columns — a re-pointed "
+            "approval is a forged seal made of two real ones, and "
+            "nothing sends under it")
+    return artifact["rendered_body"]
+
+
 def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                   adapters, send_clock: datetime | None = None) -> dict:
     """The wire loop: every DUE queued row → one adapter call → one
@@ -945,31 +1005,16 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
             "line to fall back to")
     (artifact, rendering_hash, urgency, safety_adjacent, harm_correction,
      *own_content) = sealed
-    if signed_words(artifact) is None:
-        raise ValueError(f"notice {notice_id!r}{NO_SIGNED_WORDS}")
-    if artifact_hash(artifact) != bytes(rendering_hash):
-        raise ValueError(
-            f"notice {notice_id!r}'s stored artifact does not match its "
-            "sealed rendering_hash: the content moved after approval, "
-            "and §5.6 makes that an INVALID approval — nothing sends "
-            "under a broken seal")
-    # **THE BELT (a door's blocking finding): the hash check alone is
-    # beatable by RE-POINTING `approval_id` at another approval, whose
-    # artifact matches its OWN rendering_hash.** So the wire ALSO holds
-    # the artifact's four content fields to THIS notice's own frozen
-    # columns — the independent layer that stands even where the trigger
-    # sealing the pointer could be bypassed. Nothing here trusts the
-    # pointer; the artifact must be FOR these columns.
-    if [artifact.get(k) for k in ("template_release", "template_id",
-                                  "template_slots", "instruction")] \
-            != own_content:
-        raise ValueError(
-            f"notice {notice_id!r}'s approval carries another notice's "
-            "signed content: the artifact's selection and instruction do "
-            "not match this notice's own frozen columns — a re-pointed "
-            "approval is a forged seal made of two real ones, and "
-            "nothing sends under it")
-    rendered = artifact["rendered_body"]
+    # The three checks live in `verified_signed_words` since #833, which the
+    # notice page calls too. The wire re-raises a PLAIN `ValueError` with the
+    # same sentence: the beat's report names the error's type
+    # (`worker.py::_dispatch`, `f"{type(exc).__name__}: {exc}"`), and a
+    # subclass name there would change what the wire has always reported.
+    try:
+        rendered = verified_signed_words(notice_id, artifact, rendering_hash,
+                                         own_content)
+    except SignedWordsRefused as exc:
+        raise ValueError(str(exc)) from None
     with conn.cursor() as cur:
         # **THE CLOCK IS PART OF "QUEUED", AND THIS LINE IS WHERE QUIET
         # HOURS BECOME REAL.** `plan_channels` can be perfect and 0075's

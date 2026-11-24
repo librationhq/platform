@@ -30,6 +30,13 @@ nodes the registry grants, so a zoned approver is refused on it (fail
 closed). Either the caller resolves the card's place to its nearest ancestor
 zone or building node and asks for that, or this reader walks `contains`.
 Which one is the hand's to choose at AC-2's round; nothing here chooses it.
+
+(2026-11-22, issue #651: ~~"no caller is wired in this unit"~~: the appeal's
+routing is its first caller. `appeal.py` reads `CAMPUS_WIDE_SEATS` and
+`SHIELD_SEATS` below inside its own routing statement: after the on-call
+contact and the roster's backup, a member's contest reaches the seats this
+registry names campus-wide, the on-call role before the approval right, by
+handle, and never a shield seat.)
 """
 from __future__ import annotations
 
@@ -45,6 +52,25 @@ _HOLDS = (
     "ON o.tenant_id = r.tenant_id AND o.handle = r.handle "
     "WHERE r.tenant_id = %(t)s AND o.tenant_id = %(t)s AND r.role = %(r)s "
     "AND o.active AND (r.zone IS NULL OR r.zone = %(z)s)")
+
+
+#: The seats this registry names CAMPUS-WIDE that can hold a member's appeal
+#: (issue #651), as a subquery of `(rank, handle)` over `%(t)s`: the on-call
+#: role (rank 0) before the approval right (rank 1); the caller orders by
+#: rank, then handle, and joins `spine.operators` for an active seat. It is
+#: a fragment, not a function, because the appeal's routing reads it in ONE
+#: statement with the rest of its order and with the seats she contests.
+CAMPUS_WIDE_SEATS = (
+    "SELECT CASE r.role WHEN 'on_call' THEN 0 ELSE 1 END AS rank, r.handle "
+    "FROM spine.operator_roles r WHERE r.tenant_id = %(t)s "
+    "AND r.zone IS NULL AND r.role IN ('on_call', 'approver')")
+
+#: The shield seats (AC-16, #596; ruling 140): outside the dispatch and
+#: approval chain, so an appeal is never routed to one (issue #651). A
+#: subquery of `handle` over `%(t)s`.
+SHIELD_SEATS = (
+    "SELECT r.handle FROM spine.operator_roles r WHERE r.tenant_id = %(t)s "
+    "AND r.role IN ('shield_officer', 'shield_backup')")
 
 
 def _known(role: str) -> None:

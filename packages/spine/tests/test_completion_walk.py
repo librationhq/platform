@@ -75,8 +75,12 @@ a screen the walk does not drive.
 
 **THE CASE** (the fewest cards the promises allow): card A, the member's
 access problem at the Aspen west door opener (journeys 1, 3, 4, 5 and 7);
-card B, danger words by web at the same door (journeys 2 and 6, and the
-#651 probe); card C, danger words by text (journey 2); card D, the card a
+card B, danger words by web at the same door (journeys 2 and 6, and her
+second contest, of B's handling: every seat the routing order names acted on
+B before she contested it, so nobody holds it, as #651 rules; the fifth
+seat, `walk_case.UNINVOLVED`, active from the start with no role and no act
+on B, takes it over and answers it, and her page shows that answer: steps
+4b.1, 4b and 4b.2); card C, danger words by text (journey 2); card D, the card a
 worker dies on twice, in understanding and in dispatch, and whose apology
 expires in flight (the recoveries, and 5.2); the report filed just before
 the database restarts (8c); card E, a draft for the #493 probe; and, last,
@@ -531,13 +535,31 @@ STEPS = {
         "#635 defines for a contested handling"),
     "test_88_a_second_contest_is_filed_and_listed": (
         "4b.1", "appeal: the witness contests card B's handling through her "
-        "receipt page; the dispatcher's list shows it and the seat it was "
-        "routed to"),
+        "receipt page; every seat the routing order names, and the "
+        "dispatcher, acted on B before she did (2.3, 6), so nobody "
+        "holds it (#651): the dispatcher's list shows it held by nobody; "
+        "each of the four seats' own signed-in read lists it, held by "
+        "nobody, and says that seat may neither answer it nor take it over "
+        "(contested); her page, as served, shows her contest in the walk's "
+        "copy of today's draft for a contest nobody holds, which names "
+        "nobody, and no answer"),
     "test_89_the_holder_is_not_the_contested_seat_and_only_it_answers": (
-        "4b", "appeal: B's contest is held by a seat whose handling she does "
-        "not contest, and a seat that does not hold it cannot answer it. "
-        "Outside the mark: that answer is true of the state it leaves (the "
-        "dispatcher's list of open appeals), or the step FAILED"),
+        "4b", "appeal: each seat she contests answers B's contest and takes "
+        "it over, while nobody holds it and again once it is held: each is "
+        "refused as contested (403), and each reply is true of the state it "
+        "leaves (the dispatcher's list) with her page byte for byte "
+        "unchanged; the fifth seat, which has no act on B, reads that "
+        "nobody holds it and that it may take it over, is refused an answer "
+        "while it does not hold it, takes it over with its reason, and then "
+        "every seat's own read names it as the holder and only it may "
+        "answer; her page, as served, shows her contest held"),
+    "test_89b_the_seat_that_holds_it_answers_and_her_page_shows_it": (
+        "4b.2", "appeal: the seat that holds B's contest, one she does not "
+        "contest, answers it through the console's answer route (200, in its "
+        "own name); the dispatcher's list no longer holds it open; her page, "
+        "as served to her receipt, shows that answer, in the walk's copies of "
+        "today's drafts (whether that answer is true of a contested handling "
+        "is #635's, step 4c)"),
     "test_90_the_apology_is_in_flight_when_its_expiry_passes": (
         "5.2a", "notice: the approver corrects D's approval, the dispatcher "
         "confesses with a 20 s expiry; the stand-in carrier holds the "
@@ -591,6 +613,16 @@ STEPS = {
 WALKED_ON_A = ("report.received", "assign.assigned", "assign.acknowledged",
                "notice.approved", "correction.issued", "notice.resolved",
                "workorder.closed", "verification.confirmed", "appeal.opened")
+
+#: The seats with an act on card B before the witness contests it (4b.1): the
+#: on-call acknowledged its escalation page (6; the emergency page it
+#: acknowledged in 2.4 is card C's), the approver confirmed its handoff (2.3) and was handed its work (6), the
+#: dispatcher assigned and reassigned it, and the assignee was assigned it
+#: (6). The routing order (`appeal._route`) names three seats on this
+#: campus, all of them here (the on-call contact; the registry's campus-wide
+#: on-call, the assignee; its campus-wide approver), and not the
+#: dispatcher; so nobody holds her contest, and she contests all four.
+B_SEATS = (case.DISPATCHER, case.ASSIGNEE, case.APPROVER, case.ONCALL)
 
 #: The steps no break of the attack module turns red, with why: such a step
 #: prints CANNOT FAIL, never WALKED. None today: every step has a break.
@@ -696,7 +728,13 @@ SCREENS = {
         RECEIPT_PAGE,
         ("none", "the list of open appeals", "GET /api/console/appeals", "#652")],
     "test_89_the_holder_is_not_the_contested_seat_and_only_it_answers": [
-        ("none", "answering an appeal", "POST /api/console/appeals/{}/answer", "#652")],
+        ("none", "answering an appeal", "POST /api/console/appeals/{}/answer", "#652"),
+        ("none", "taking an appeal over", "POST /api/console/appeals/{}/take-over", "#652"),
+        ("none", "the list of open appeals", "GET /api/console/appeals", "#652"),
+        RECEIPT_PAGE],
+    "test_89b_the_seat_that_holds_it_answers_and_her_page_shows_it": [
+        ("none", "answering an appeal", "POST /api/console/appeals/{}/answer", "#652"),
+        RECEIPT_PAGE],
     "test_90_the_apology_is_in_flight_when_its_expiry_passes": [
         ("none", "a correction", "POST /api/console/cards/{}/corrections", "#638"),
         ("none", "a confession", "POST /api/console/cards/{}/confessions", "#638"),
@@ -813,7 +851,8 @@ class CompletionWalk(unittest.TestCase):
     @classmethod
     def _seed(cls, owner):
         """The owner's one connection: the two logins, the second campus
-        and its seat, the on-call seat, the people who use the opener."""
+        and its seat, the on-call seat, the fifth seat, the people who use
+        the opener."""
         owner.execute(f"ALTER ROLE {case.APP_ROLE} LOGIN PASSWORD "
                       f"'{case.APP_PASSWORD}'")
         owner.execute(f"CREATE ROLE {case.READ_ROLE} LOGIN PASSWORD "
@@ -841,6 +880,13 @@ class CompletionWalk(unittest.TestCase):
                         "display_name, password_hash) VALUES (%s, %s, "
                         "'Walk On-Call', crypt(%s, gen_salt('bf')))",
                         (T1, case.ONCALL, case.PASSWORD))
+            # the fifth seat (#640, #651): active on the campus from the
+            # start, no role, no on-call contact, and no act in the case
+            # before card B's contest (`walk_case.UNINVOLVED`)
+            cur.execute("INSERT INTO spine.operators (tenant_id, handle, "
+                        "display_name, password_hash) VALUES (%s, %s, "
+                        "'Walk Second Look', crypt(%s, gen_salt('bf')))",
+                        (T1, case.UNINVOLVED, case.PASSWORD))
             cur.execute("UPDATE spine.tenants SET timezone = %s WHERE "
                         "tenant_id = %s", (living.CAMPUS_TZ, T1))
             cur.execute("INSERT INTO spine.oncall_contacts (tenant_id, "
@@ -2343,6 +2389,56 @@ class CompletionWalk(unittest.TestCase):
                      f"her contest was of the close of her report; the "
                      f"answer on her page speaks of a notice: {contest!r}")
 
+    def appeals_as(self, seat):
+        """The open appeals as `seat`'s own signed-in session reads them
+        (`GET /api/console/appeals`), by appeal id."""
+        r = self.seat(seat).get("/api/console/appeals")
+        self.assertEqual(r.status_code, 200, r.text)
+        return {a["appeal_id"]: a for a in r.json()["appeals"]}
+
+    def answer_left(self, answered, appeal_id, act):
+        """Outside every promise: an answer's reply is true of the state it
+        leaves (the dispatcher's own list of open appeals): a refusal left
+        her contest open, a success answered it."""
+        still = appeal_id in self.appeals_as(case.DISPATCHER)
+        code = answered.status_code
+        if 400 <= code < 500:
+            self.assertTrue(still, f"{act} was refused ({code}) and her "
+                            "contest is answered: it was written")
+        elif 200 <= code < 300:
+            self.assertFalse(still, f"{act} succeeded ({code}) and her "
+                             "contest is still open: nothing was written")
+        else:
+            self.fail(f"{act} answered {code}: {answered.text[:200]}")
+
+    def take_over_left(self, taken, appeal_id, seat, held_by):
+        """Outside every promise: a take-over's reply is true of the state
+        it leaves (the dispatcher's own list): a refusal left the holder
+        `held_by` was, a success made `seat` the holder."""
+        now = (self.appeals_as(case.DISPATCHER).get(appeal_id)
+               or {}).get("held_by", "(not listed)")
+        code = taken.status_code
+        if 400 <= code < 500:
+            self.assertEqual(now, held_by, f"{seat}'s take-over was refused "
+                             f"({code}) and her contest changed hands: it "
+                             "was written")
+        elif 200 <= code < 300:
+            self.assertEqual(now, seat, f"{seat}'s take-over succeeded "
+                             f"({code}) and {seat} does not hold her "
+                             "contest: nothing was written")
+        else:
+            self.fail(f"{seat}'s take-over answered {code}: "
+                      f"{taken.text[:200]}")
+
+    def refused_as(self, r, code, held_by, may_take_over, act):
+        """A seat's act refused as #651 refuses it: 403, the refusal's own
+        code, who holds it and whether this seat may take it over."""
+        self.assertEqual(r.status_code, 403, f"{act}: {r.text[:300]}")
+        detail = r.json()["detail"]
+        self.assertEqual((detail["code"], detail["held_by"],
+                          detail["may_take_over"]),
+                         (code, held_by, may_take_over), f"{act}: {detail}")
+
     def test_88_a_second_contest_is_filed_and_listed(self):
         card, receipt = self.need("b_card", "b_receipt")
         filed = self.member.post(
@@ -2354,55 +2450,134 @@ class CompletionWalk(unittest.TestCase):
         self.assertEqual(listed.status_code, 200, listed.text)
         [held] = [a for a in listed.json()["appeals"]
                   if a.get("card_id") == card]
-        self.case["b_appeal"] = held["appeal_id"]
-        if held.get("held_by"):
-            self.case["b_holder"] = held["held_by"]
-        self.assertTrue(held.get("held_by"), "no seat holds it")
-        self.assertIn(f"{case.DRAFT_HELD} {case.DRAFT_MARK}", self.page(receipt),
-                      "her page does not show her contest held")
+        appeal_id = held["appeal_id"]
+        self.case["b_appeal"] = appeal_id
+        print(f"\n--- step 4b.1: her contest of B is held by "
+              f"{held.get('held_by')}", file=sys.stderr)
+        # Every seat the routing order names (the on-call contact, the
+        # registry's on-call and its approver) and the dispatcher acted on
+        # card B before she contested it (2.3, 6), so the record leaves
+        # her no seat in that order she does not contest: #651 leaves it
+        # held by nobody, and listed.
+        self.assertIsNone(held.get("held_by"), "her contest of B is held by "
+                          f"{held.get('held_by')}, though every seat the "
+                          "routing order names acted on card B before it")
+        for seat in B_SEATS:
+            mine = self.appeals_as(seat).get(appeal_id)
+            self.assertIsNotNone(mine, f"{seat}'s own list of open appeals "
+                                 "does not list her contest of B")
+            told = mine["this_seat"]
+            self.assertEqual((mine["held_by"], told["may_answer"],
+                              told["may_take_over"], told["code"]),
+                             (None, False, False, "contested"),
+                             f"{seat}'s own read of her contest of B: {mine}")
+        said = self.page(receipt)
+        # the walk's copy of today's draft (walk_case.DRAFT_UNHELD)
+        self.assertIn(f"{case.DRAFT_UNHELD} {case.DRAFT_MARK}", said,
+                      "her page does not show her contest unheld, naming "
+                      "nobody")
+        self.assertNotIn(f"{case.DRAFT_HELD} {case.DRAFT_MARK}", said,
+                         "her page says a named human holds a contest "
+                         "nobody holds")
+        self.assertNotIn(case.DRAFT_ANSWERED_LEAD, " ".join(said),
+                         "her page speaks of an answer nobody gave")
 
-    @unittest.expectedFailure
     def test_89_the_holder_is_not_the_contested_seat_and_only_it_answers(
             self):
-        """EXPECTED_FAILURE: #651 the holder is not the contested seat and only it answers.
-        (Both halves are asked before the promise: who holds it, and what a
-        seat that does not hold it gets when it answers.)
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
-        EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
-        """
-        appeal_id, held = self.need("b_appeal", "b_holder")
-        # her contest is of the handling of B's work: the seats it was
-        # assigned to in step 6
-        contested = {case.ASSIGNEE, case.APPROVER}
-        other = next(s for s in (case.DISPATCHER, case.ONCALL, case.ASSIGNEE,
-                                 case.APPROVER) if s != held)
-        answered = self.seat(other).post(
+        appeal_id, receipt = self.need("b_appeal", "b_receipt")
+        answer = {"outcome": "covered",
+                  "reason": "answered by a seat that does not hold it"}
+        why = {"reason": "her contest needs a seat; taking it over"}
+        unheld = self.member.get(f"/r/{receipt}").text
+
+        def contested_seats_refused(held_by, page):
+            """Each seat she contests answers, and takes it over: each is
+            refused as contested, and nothing changes (the dispatcher's
+            list, her page byte for byte)."""
+            for seat in B_SEATS:
+                url = f"/api/console/appeals/{appeal_id}"
+                answered = self.seat(seat).post(f"{url}/answer", json=answer)
+                self.answer_left(answered, appeal_id, f"{seat}'s answer")
+                self.refused_as(answered, "contested", held_by, False,
+                                f"{seat}'s answer")
+                taken = self.seat(seat).post(f"{url}/take-over", json=why)
+                self.take_over_left(taken, appeal_id, seat, held_by)
+                self.refused_as(taken, "contested", held_by, False,
+                                f"{seat}'s take-over")
+                self.assertEqual(self.member.get(f"/r/{receipt}").text, page,
+                                 f"{seat}'s refused acts changed her page")
+
+        # while nobody holds it, no seat she contests answers it or takes
+        # it over
+        contested_seats_refused(None, unheld)
+        # the seat she does not contest: its own read says nobody holds it,
+        # that it cannot answer it, and that it may take it over
+        mine = self.appeals_as(case.UNINVOLVED)[appeal_id]
+        told = mine["this_seat"]
+        self.assertEqual((mine["held_by"], told["may_answer"],
+                          told["may_take_over"], told["code"]),
+                         (None, False, True, "not_held"),
+                         f"{case.UNINVOLVED}'s own read: {mine}")
+        first = self.seat(case.UNINVOLVED).post(
+            f"/api/console/appeals/{appeal_id}/answer", json=answer)
+        self.answer_left(first, appeal_id, f"{case.UNINVOLVED}'s answer "
+                         "before it holds her contest")
+        self.refused_as(first, "not_held", None, True,
+                        f"{case.UNINVOLVED}'s answer before it holds it")
+        self.assertEqual(self.member.get(f"/r/{receipt}").text, unheld,
+                         "a refused answer changed her page")
+        # it takes her contest over, by its own act, with its reason
+        took = self.seat(case.UNINVOLVED).post(
+            f"/api/console/appeals/{appeal_id}/take-over",
+            json={"reason": "nobody holds her contest and I have no act on "
+                            "card B"})
+        self.take_over_left(took, appeal_id, case.UNINVOLVED, None)
+        self.assertEqual(took.status_code, 200, took.text)
+        self.assertEqual(took.json(), {"appeal_id": appeal_id,
+                                       "held_by": case.UNINVOLVED,
+                                       "taken_from": None})
+        # the holder is not a seat she contests, and only it may answer:
+        # every seat's own read says so
+        for seat in B_SEATS + (case.UNINVOLVED,):
+            mine = self.appeals_as(seat)[appeal_id]
+            told = mine["this_seat"]
+            want = ((True, False, None) if seat == case.UNINVOLVED
+                    else (False, False, "contested"))
+            self.assertEqual((mine["held_by"], told["may_answer"],
+                              told["may_take_over"], told["code"]),
+                             (case.UNINVOLVED, *want),
+                             f"{seat}'s own read once it is held: {mine}")
+        held = self.page(receipt)
+        self.assertIn(f"{case.DRAFT_HELD} {case.DRAFT_MARK}", held,
+                      "her page does not show her contest held once a seat "
+                      "she does not contest holds it")
+        self.assertNotIn(case.DRAFT_ANSWERED_LEAD, " ".join(held),
+                         "her page speaks of an answer nobody gave")
+        # a seat she contests still never answers it, nor takes it from the
+        # seat that holds it
+        contested_seats_refused(case.UNINVOLVED,
+                                self.member.get(f"/r/{receipt}").text)
+        self.case["b_holder"] = case.UNINVOLVED
+
+    def test_89b_the_seat_that_holds_it_answers_and_her_page_shows_it(self):
+        appeal_id, receipt, holder = self.need("b_appeal", "b_receipt",
+                                               "b_holder")
+        answered = self.seat(holder).post(
             f"/api/console/appeals/{appeal_id}/answer",
             json={"outcome": "covered",
-                  "reason": "answered by a seat that does not hold it"})
-        # OUTSIDE THE PROMISE: the answer is true of the state it leaves (the
-        # dispatcher's own list of open appeals): a refusal left her contest
-        # open, a success answered it
-        listed = self.seat(case.DISPATCHER).get("/api/console/appeals")
-        self.assertEqual(listed.status_code, 200, listed.text)
-        still = appeal_id in [a["appeal_id"] for a in
-                              listed.json()["appeals"]]
-        code = answered.status_code
-        if 400 <= code < 500:
-            self.assertTrue(still, f"{other}'s answer was refused ({code}) "
-                            "and her contest is answered: it was written")
-        elif 200 <= code < 300:
-            self.assertFalse(still, f"{other}'s answer succeeded ({code}) "
-                             "and her contest is still open: nothing was "
-                             "written")
-        else:
-            self.fail(f"{other}'s answer answered {code}: "
-                      f"{answered.text[:200]}")
-        self.promise("#651", held not in contested
-                     and 400 <= answered.status_code < 500,
-                     f"held by {held} (contested: {sorted(contested)}); "
-                     f"{other}, which does not hold it, answered "
-                     f"{answered.status_code}")
+                  "reason": "a second look at the handling of card B"})
+        self.answer_left(answered, appeal_id, f"{holder}'s answer")
+        self.assertEqual(answered.status_code, 200, answered.text)
+        self.assertEqual(answered.json(), {"appeal_id": appeal_id,
+                                           "outcome": "covered",
+                                           "answered_by": holder})
+        # her page, as served to her receipt, shows the answer the seat
+        # gave, in the walk's copies of today's drafts (whether that answer
+        # is true of a contested handling is #635's, step 4c)
+        shown = (f"{case.DRAFT_HELD} {case.DRAFT_ANSWERED_COVERED} "
+                 f"{case.DRAFT_ABOUT_A_NOTICE[0]} {case.DRAFT_MARK}")
+        self.assertIn(shown, self.page(receipt), "her page does not show "
+                      "the answer the seat that holds her contest gave")
 
     def test_90_the_apology_is_in_flight_when_its_expiry_passes(self):
         card, notice = self.need("d_card", "d_notice")
