@@ -128,37 +128,30 @@ HANG_GUARD_MS = 10_000
 HANG_GUARD = f"{HANG_GUARD_MS}ms"
 #: The connections whose statement the guard has cancelled.
 _GUARD_CANCELLED = weakref.WeakSet()
-#: Witness connection -> the side connection its TestCase made beside it
-#: (on the database that TestCase built), on which a cancellation is read.
-_GUARD_SIDE = weakref.WeakKeyDictionary()
 
 
 class _GuardedCursor(psycopg.Cursor):
-    """Every cursor of a witness's connection. When one of its statements is
-    cancelled by a statement timeout, it reads — before re-raising, while
-    its session sends nothing else, on the side connection its TestCase
-    made — the session's `pg_stat_activity` row: the cancelled statement's
-    start and the moment it was cancelled, by the server's clock. The
-    connection is marked as the hang guard's ONLY if that statement ran at
-    least `HANG_GUARD_MS` on the server. A statement timeout shorter than
-    the guard — one the product set (#874, round three) — cannot produce
-    that, and the guard always does; with no side connection nothing is
-    marked, and the product is judged. The exception is re-raised either
-    way: the product still sees its own exception, the fixture knows whose
-    it was."""
+    """Every cursor of a witness's connection. It times each call with the
+    client's own monotonic clock. When a statement is cancelled by a
+    statement timeout, the connection is marked as the hang guard's ONLY if
+    the call took at least `HANG_GUARD_MS`. The server's timer starts only
+    once it has received the statement, and the client sees the error only
+    after the server cancels it, so the client's span always contains the
+    server's whole timer: the guard's own cancellation always takes at least
+    the guard, with parameters or without, however long the statement sat
+    before Execute (#874, part B). A shorter statement timeout, the
+    product's own, takes less, unless the runner stalls the call to the
+    guard's length. The exception is re-raised either way: the product still
+    sees its own exception, the fixture knows whose it was."""
 
     def execute(self, *args, **kwargs):
+        began = time.monotonic()
         try:
             return super().execute(*args, **kwargs)
         except psycopg.errors.QueryCanceled as exc:
-            side = _GUARD_SIDE.get(self.connection)
-            if "statement timeout" in str(exc) and side is not None:
-                [ran] = side.execute(
-                    "SELECT extract(epoch FROM state_change - query_start) "
-                    "* 1000 FROM pg_stat_activity WHERE pid = %s",
-                    (self.connection.info.backend_pid,)).fetchone()
-                if ran is not None and ran >= HANG_GUARD_MS:
-                    _GUARD_CANCELLED.add(self.connection)
+            if ("statement timeout" in str(exc)
+                    and time.monotonic() - began >= HANG_GUARD_MS / 1000):
+                _GUARD_CANCELLED.add(self.connection)
             raise
 
 
@@ -403,12 +396,6 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
                                cursor_factory=_GuardedCursor)
         self.addCleanup(conn.close)
         self.__dict__.setdefault("_witness_conns", []).append(conn)
-        if "_guard_side" not in self.__dict__:
-            # One plain connection per witness, on this class's database,
-            # where the hang guard reads a cancellation (`_GuardedCursor`).
-            self._guard_side = psycopg.connect(db_util.DSN, autocommit=True)
-            self.addCleanup(self._guard_side.close)
-        _GUARD_SIDE[conn] = self._guard_side
         conn.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
         conn.execute(f"SET statement_timeout='{HANG_GUARD}'")
         return conn
