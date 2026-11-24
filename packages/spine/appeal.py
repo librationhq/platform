@@ -1189,16 +1189,18 @@ _OLDER_IN_FLIGHT = (
     "AND pid <> pg_backend_pid() AND xact_start < %s)")
 
 
-#: Every other session of this database (a client session or a WAL sender)
-#: that holds a transaction (its own virtual transaction's lock) and shows
-#: no start for it: it tracks nothing, or its start was never recorded.
-#: Each as `pid:virtualxid`, so the wait can tell the same transaction at
-#: its next poll.
+#: Every other session of this database (a client session or a WAL sender,
+#: or one whose kind the reader may not read: fail closed, #865 round
+#: three's F1) that holds a transaction (its own virtual transaction's
+#: lock) and shows no start for it: it tracks nothing, or its start was
+#: never recorded, or the reader may not read it. Each as `pid:virtualxid`,
+#: so the wait can tell the same transaction at its next poll.
 _UNSEEN = (
     "SELECT coalesce(array_agg(a.pid::text || ':' || l.virtualxid), '{}') "
     "FROM pg_stat_activity a JOIN pg_locks l ON l.pid = a.pid "
     "WHERE a.datname = current_database() "
-    "AND a.backend_type IN ('client backend', 'walsender') "
+    "AND (a.backend_type IN ('client backend', 'walsender') "
+    "OR a.backend_type IS NULL) "
     "AND a.pid <> pg_backend_pid() "
     "AND (a.state = 'disabled' OR a.xact_start IS NULL) "
     "AND l.locktype = 'virtualxid' AND l.virtualxid = l.virtualtransaction "
@@ -1241,7 +1243,9 @@ def _settle(conn, tenant_id, appeal_id):
     ponytail: a session of ANOTHER database role shows no `xact_start` to
     this one (pg_stat_activity hides it without pg_read_all_stats), so its
     transactions are not waited for; the product's writers all connect as
-    the application's role, and the others are 0131's ceilings.
+    the application's role, and the others are 0131's ceilings. (#865 round
+    three's F1: no longer so. Such a session reads with no backend type, no
+    state and no start, and the poll now refuses it, fail closed; below.)
 
     (2026-11-25, #651's keeper and #858, as cured in #865's round three:
     THE WAIT REFUSES RATHER THAN SETTLE BLIND. A transaction whose start
@@ -1294,10 +1298,22 @@ def _settle(conn, tenant_id, appeal_id):
     The guard's other clause, that the wait reads as the application's own
     login with no role set, belongs to the Fold (#482), where the
     application is a role of its own; here it connects as the owner, a
-    superuser, which reads every session's state and start. Under the Fold
-    a login without `pg_read_all_stats` reads another login's state and
-    start as NULL, so this read must run with that grant there, or every
-    other login's transaction would read as having no start.)"""
+    superuser, which reads every session whole (measured: no NULL backend
+    type in 294,044 session rows read under load). A login without
+    `pg_read_all_stats` reads every other login's session with its backend
+    type, state and start NULL, though its database, its pid and its
+    virtual transaction's lock still read (round three's F1, measured).
+    ~~"... or every other login's transaction would read as having no
+    start"~~: the backend-type filter dropped such a session entirely, and
+    the wait settled over it. So the poll counts a session of THIS database
+    whose backend type it may not read, and that holds a transaction, as
+    one with no start: FAIL CLOSED, refused `start_unread` at its second
+    sighting, never settled over. Its database still reads, so sessions of
+    other databases and the server's processes (no database) stay out.
+    Under the Fold this refuses every answer while another login holds any
+    transaction (read, not measured: an autovacuum worker on this database
+    too), until slice F of #482 runs this read with `pg_read_all_stats`.)
+    """
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
