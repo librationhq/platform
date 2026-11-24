@@ -19,6 +19,7 @@ waiting. Each failure named is in the unit's failure-mode list (AF-n).
 
 Every identity, campus, seat, word and number here is fictional.
 """
+import html
 import json
 import logging
 import os
@@ -226,7 +227,7 @@ class Seat(_Door):
                          "the seat is shown a contact nobody collected")
         r = self._answer(rid, "proofing_needed")
         self.assertEqual(r.status_code, 200, r.text)
-        page = self._her(token)
+        page = html.unescape(self._her(token))
         self.assertIn(_sentence("A-1"), page)
         self.assertIn("{the office's hours}", page, "A-1's slot is hidden")
         self.assertIn(
@@ -450,9 +451,10 @@ class Emergency(_Door):
                                  "a report was filed from her question")
                 self.assertEqual(self._count("spine.cards"), cards)
                 self.assertEqual(self._count("spine.intake_overflow"), held)
-                heading = shown.index(receipt_door.DEFLECTION_HEADING)
-                self.assertLess(shown.index(SAFETY), heading)
-                self.assertLess(heading, shown.index(f"/ask/{token}"))
+                body = shown[shown.index("<body"):]
+                heading = body.index(receipt_door.DEFLECTION_HEADING)
+                self.assertLess(body.index(SAFETY), heading)
+                self.assertLess(heading, body.index(f"/ask/{token}"))
                 self.assertIn(_sentence("N-9"), shown)
                 from packages.spine.api.ask_door import CONTROL
                 self.assertIn(CONTROL, shown)
@@ -470,8 +472,9 @@ class Emergency(_Door):
                 side_effect=psycopg.errors.CheckViolation("fictional")):
             r = self._ask(GAS, status=503)
         self.assertEqual(self._count("spine.record_requests"), before)
-        self.assertLess(r.text.index(SAFETY),
-                        r.text.index(receipt_door.DEFLECTION_HEADING))
+        body = r.text[r.text.index("<body"):]
+        self.assertLess(body.index(SAFETY),
+                        body.index(receipt_door.DEFLECTION_HEADING))
         self.assertIn(receipt_door.UNAVAILABLE, r.text)
         self.assertIn(ask_door.ROW_14, r.text)
         self.assertEqual(LINK.findall(r.text), [])
@@ -489,8 +492,7 @@ class Emergency(_Door):
         card, seals the render, and hands her its receipt."""
         _token, _rid, shown = self._asked(GAS)
         [words] = re.findall(r'name=words value="([^"]*)"', shown)
-        import html as _html
-        self.assertEqual(_html.unescape(words), GAS)
+        self.assertEqual(html.unescape(words), GAS)
         reports = self._count("spine.reports")
         self.client.cookies.clear()
         r = self.client.post("/ask/report", data={"words": GAS})
@@ -500,7 +502,7 @@ class Emergency(_Door):
             "SELECT r.card_id::text, c.overlay, r.source_channel, "
             "r.reporter_ref FROM spine.reports r JOIN spine.cards c ON "
             "c.tenant_id = r.tenant_id AND c.card_id = r.card_id WHERE "
-            "r.tenant_id = %s ORDER BY r.created_at DESC LIMIT 1", T1)
+            "r.tenant_id = %s ORDER BY r.received_at DESC LIMIT 1", T1)
         self.assertEqual((overlay, channel, ref),
                          ("contact_attempted", "member_web", None))
         self.assertEqual(self._q(
@@ -580,8 +582,12 @@ class Pages(_Door):
         records = []
 
         class Keep(logging.Handler):
+            # the test client's own request log (`httpx`) is the visitor's
+            # side, not the platform's; the platform's access log keeping
+            # no `/ask/` path is OWED and named (AF-9)
             def emit(self, record):
-                records.append(self.format(record))
+                if not record.name.startswith(("httpx", "httpcore")):
+                    records.append(self.format(record))
         keep = Keep()
         logging.getLogger().addHandler(keep)
         old = logging.getLogger().level

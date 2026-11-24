@@ -124,6 +124,12 @@ from packages.spine.api.oncall_roster import router as oncall_roster_router  # n
 app.include_router(oncall_roster_router)
 from packages.spine.api.oncall_roster import pages_router as oncall_pages_router  # noqa: E402
 app.include_router(oncall_pages_router)
+# Issue #528: anyone can ask a named human (`/ask`, before the console's
+# catch-all), and the shield seats' read and acts on what was asked.
+from packages.spine.api.ask_door import router as ask_router  # noqa: E402
+app.include_router(ask_router)
+from packages.spine.api.record_requests_api import router as record_requests_router  # noqa: E402,E501
+app.include_router(record_requests_router)
 
 # This route IS the member web channel — the channel is the server's own
 # fact, never the client's claim.
