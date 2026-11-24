@@ -405,6 +405,12 @@ class _Witness:
         self.assertEqual(place, sorted(place),
                          f"the page is not in its reading order: {place}")
         self.assertEqual(place[:1], [0], "the heading does not lead")
+        # THE PAGE'S OWN LINES ARE ALL THERE, ONCE EACH, ON EVERY PAGE: who
+        # owns the notice, who approved it, until when it holds, the fetch
+        # line and 911. Without this a withheld page that dropped the first
+        # three passed every test in the tree (the reviewer's round two).
+        self.assertEqual([p for p in place if p >= 3], [3, 4, 5, 6, 7],
+                         "the page lost one of its own lines")
         self.assertNotIn("color", r.text.lower(),
                          "information carried by colour")
         self.assertNotRegex(r.text, r"(?<![-\w])width:\s*\d+px",
