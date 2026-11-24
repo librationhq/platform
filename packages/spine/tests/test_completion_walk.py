@@ -569,8 +569,9 @@ STEPS = {
         "the next beat ends the notice: expired"),
     "test_91_a_notice_expiring_during_dispatch_leaves_a_follow_up": (
         "5.2", "notice: before the mark, the desk's escalations read is "
-        "alive and true: it lists the follow-ups the walk caused (the STOP "
-        "resident, endpoint_suppressed, on the notices of 1.5 and 8b); "
+        "alive and true: it lists the follow-ups the walk caused (the "
+        "resident whose text the carrier refused, channel_failed, on the "
+        "notice of 1.5); "
         "then: that expiry leaves the follow-up #483 names (reason "
         "dispatch_expired) on that read"),
     "test_93_a_burst_queues_a_report": (
