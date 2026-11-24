@@ -81,7 +81,6 @@ def _leg(root: pathlib.Path, k: int, width: int):
 
 
 class EmptyShardTest(unittest.TestCase):
-    @unittest.expectedFailure
     def test_a_shard_the_weights_leave_EMPTY_runs_NO_module_of_another_leg(self):
         """Six modules, six legs, as on CI. One module weighs 5.0 s and five
         weigh 0.0 s (the real file has eleven such rows). The deal gives the
@@ -94,8 +93,6 @@ class EmptyShardTest(unittest.TestCase):
         shards, and only a change to road/suite_weights.tsv (WALL-CHECKS) can
         bring one; on the real suite the empty leg runs the whole suite in one
         process and ends as TIMEOUT, red.
-        EXPECTED_FAILURE: #TBD-empty-shard, the runner never starts a shard the deal left empty as `python -m unittest` with no module named (it refuses the empty shard, or deals every shard a module), so every module runs in exactly one leg whatever the weights
-        EXPECTED_FAILURE_PATH: evals/statespec_shards.py
         """
         weights = {"test_m1": "5.0", "test_m2": "0.0", "test_m3": "0.0",
                    "test_m4": "0.0", "test_m5": "0.0", "test_m6": "0.0"}

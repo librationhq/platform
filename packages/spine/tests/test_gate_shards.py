@@ -7,7 +7,7 @@
 # invisible in exactly the direction nobody audits, because the number
 # that moved is the number everybody wanted to move.
 #
-# So the ways this could lie or wreck each get a witness — TWENTY-ONE test
+# So the ways this could lie or wreck each get a witness — TWENTY-SEVEN test
 # methods now. **The count is written out because it rotted once:** this
 # header said "four witnesses" while five methods ran, and a header that
 # miscounts its own file is the smallest possible instance of the thing
@@ -19,8 +19,10 @@
 #      one shard at every width; the same shards in any input order, in any
 #      process, with ties broken by name; every shard within its bounds and
 #      below the alphabetical deal on the real tree; a new module moving no
-#      measured one; a malformed weights file REFUSED with its line; six
-#      methods in WeightedDealTest)
+#      measured one; a malformed weights file REFUSED with its line; an
+#      unmeasured module at the MEDIAN, spread; a load tie to the shard with
+#      fewer modules; rows ended where road/suite.py ends them; nine methods
+#      in WeightedDealTest)
 #   4. worker 0 drifting off the legacy DB   → the un-sharded path breaking
 #      silently under a change that claimed to leave it alone (two methods)
 #   5. a module the flat glob CANNOT SEE that `unittest discover` RUNS —
@@ -46,6 +48,12 @@
 #      it and a cancel orphans the unittest processes and the containers
 #  11. a SIGTERM/SIGINT → `_die` kills the shard groups, sweeps, and exits
 #      non-zero — the only cleanup a cancelled run gets
+#  12. a shard that runs what it was not dealt → a leg dealt NOTHING runs
+#      `python -m unittest` bare, which is discovery of the whole tree under
+#      a verdict of "0 modules" (#857's attack, round one) → REFUSE before
+#      the lock, in every leg, and in `run_shard` itself; and a shard runs
+#      its modules in NAME order, read back from the run (three methods in
+#      ShardRunTest)
 #
 # Modes 8-11 are the four guards the re-door found shipping CAUGHT BY
 # NOBODY (fix_plan): deleting any one passed green. Each now has a
@@ -61,6 +69,7 @@
 # container" must not be able to destroy a live container. The two
 # witnesses that send real signals spawn a child that self-caps and wait
 # on it with a timeout, so a cancel witness cannot itself hang.
+import importlib.util
 import itertools
 import json
 import os
@@ -72,7 +81,9 @@ import subprocess
 import sys
 import tempfile
 import time
+import types
 import unittest
+from unittest import mock
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO))
@@ -241,6 +252,48 @@ def _seconds(shards, weights):
 
 def _homes(shards):
     return {m: i for i, shard in enumerate(shards) for m in shard}
+
+
+def _number_only_deal(modules, n, weights):
+    """The deal of round one (`ad1488a1`), reproduced as the witness of what
+    the count tie-break changes: a load tie went to the lower shard number
+    alone. Returns the shards and whether the deal met an exact load tie on
+    which the count would have chosen another shard."""
+    each = statespec_shards.weigh(modules, weights)
+    measured = {m for m in modules if m in weights}
+    order = (sorted(measured, key=lambda m: (-each[m], m))
+             + sorted(set(modules) - measured))
+    shards, load, tied = [[] for _ in range(n)], [0.0] * n, False
+    for module in order:
+        k = load.index(min(load))
+        lightest = [i for i in range(n) if load[i] == load[k]]
+        tied |= min(lightest, key=lambda i: (len(shards[i]), i)) != k
+        shards[k].append(module)
+        load[k] += each[module]
+    return [sorted(shard) for shard in shards], tied
+
+
+#: A module that writes its own name into the log the run names, so a
+#: witness reads back WHAT ran and IN WHAT ORDER from the run itself.
+RAN_MODULE = """import os
+import unittest
+
+
+class Ran(unittest.TestCase):
+    def test_ran(self):
+        with open(os.environ["RAN_LOG"], "a") as log:
+            log.write(__name__.rsplit(".", 1)[-1] + "\\n")
+"""
+
+#: Runs a COPY of the runner whose `partition` is replaced by one that
+#: leaves every shard but the first EMPTY — the state the count tie-break
+#: makes unreachable through the weights — so the refusal behind it is
+#: witnessed on its own.
+EMPTY_DEAL = ("import sys; sys.path.insert(0, sys.argv[1]); "
+              "import statespec_shards as s; "
+              "s.partition = lambda modules, n, weights=None: "
+              "[sorted(modules)] + [[] for _ in range(n - 1)]; "
+              "sys.exit(s.main())")
 
 
 def _child_env(root: pathlib.Path, **extra) -> dict:
@@ -453,10 +506,12 @@ class WeightedDealTest(unittest.TestCase):
         """Equal seconds are common in the real file (fourteen modules at
         0.3 s). A tie broken by position is a deal that depends on the input
         order or the hash seed. Here everything ties: four measured modules
-        of 5 s and one unmeasured (the median, 5 s), two shards. By name,
-        each to the lightest shard and the lower number on equal load, and
-        the unmeasured one after the measured: exactly this, in every one of
-        the 120 input orders."""
+        of 5 s and one unmeasured, two shards. By name, each to the lightest
+        shard and the lower number on equal load, and the unmeasured one after
+        the measured: exactly this, in every one of the 120 input orders.
+        (This deal is the same whatever the unmeasured module weighs, so it
+        does NOT pin the median: `test_UNMEASURED_modules_weigh_the_MEDIAN_and_are_SPREAD`
+        does.)"""
         weights = {"test_d": 5.0, "test_b": 5.0, "test_a": 5.0, "test_c": 5.0}
         expected = [["test_a", "test_c", "test_e"], ["test_b", "test_d"]]
         for order in itertools.permutations(
@@ -464,6 +519,116 @@ class WeightedDealTest(unittest.TestCase):
             self.assertEqual(
                 statespec_shards.partition(list(order), 2, weights), expected,
                 f"the tied deal depends on the input order {order}")
+
+    def test_UNMEASURED_modules_weigh_the_MEDIAN_and_are_SPREAD(self):
+        """An unmeasured module weighs the median of the measured ones, which
+        is what spreads the unmeasured modules. Weighed at zero, each would
+        leave its shard the lightest and they would all land in one shard (on
+        the Fold's tree all 50, one leg past the cap). Constructed: three
+        measured modules of 30, 20 and 10 s and four unmeasured ones, three
+        shards; at the median (20 s) the four go 1-1-2 exactly as stated, at
+        zero all four would go to the third shard. On the real tree, at the CI
+        width and every narrower one: no shard holds more than its share of
+        the unmeasured modules plus one. (Wider than six it does not hold on
+        the Fold's tree, where the measured loads differ by more than the
+        median and the lightest shard takes several; the CI width is six.)"""
+        weights = {"test_m30": 30.0, "test_m20": 20.0, "test_m10": 10.0}
+        modules = sorted(weights) + ["test_u1", "test_u2", "test_u3",
+                                     "test_u4"]
+        self.assertEqual(
+            statespec_shards.weigh(modules, weights)["test_u1"], 20.0)
+        self.assertEqual(
+            statespec_shards.partition(modules, 3, weights),
+            [["test_m30", "test_u3"], ["test_m20", "test_u2"],
+             ["test_m10", "test_u1", "test_u4"]],
+            "the unmeasured modules were not dealt at the median")
+        unmeasured = [m for m in self.modules if m not in self.weights]
+        for n in range(1, 7):
+            with self.subTest(width=n):
+                shards = statespec_shards.partition(self.modules, n,
+                                                    self.weights)
+                most = max(sum(m not in self.weights for m in s)
+                           for s in shards)
+                self.assertLessEqual(
+                    most, -(-len(unmeasured) // n) + 1,
+                    f"{most} of the {len(unmeasured)} unmeasured modules are "
+                    f"in one of {n} shards: they are stacked, not spread")
+
+    def test_a_LOAD_TIE_goes_to_the_shard_with_FEWER_modules(self):
+        """**NO SHARD IS DEALT NOTHING WHILE THERE ARE MODULES ENOUGH.** A
+        module of 0.0 s leaves its shard's load unchanged; broken by number
+        alone, every 0.0 s module after it went back to the same shard, and
+        with fewer modules above zero than shards a shard was dealt nothing
+        (the attack of round one, `test_gate_shards_attack_r1`). A load tie
+        now goes to the shard with fewer modules, then the lower number:
+        one module of 5 s and five of 0.0 s over six shards give one each.
+        On the real tree the count decides ONLY an exact tie of loads: at
+        every width, the deal equals the number-only deal unless that deal
+        met such a tie; and at the CI width (6) it met none, so today's CI
+        deal does not move."""
+        weights = {"test_m1": 5.0, "test_m2": 0.0, "test_m3": 0.0,
+                   "test_m4": 0.0, "test_m5": 0.0, "test_m6": 0.0}
+        self.assertEqual(
+            statespec_shards.partition(sorted(weights), 6, weights),
+            [[m] for m in sorted(weights)],
+            "a load tie did not go to the shard with fewer modules")
+        for n in range(1, statespec_shards.MAX_SHARDS + 1):
+            with self.subTest(width=n):
+                by_number, tied = _number_only_deal(self.modules, n,
+                                                    self.weights)
+                deal = statespec_shards.partition(self.modules, n,
+                                                  self.weights)
+                if not tied:
+                    self.assertEqual(deal, by_number)
+                if n == 6:
+                    self.assertFalse(
+                        tied, "the real weights now put an exact load tie at "
+                        "the CI width, so the count moves today's CI deal")
+                    self.assertEqual(deal, by_number)
+
+    def test_ROWS_end_where_road_suite_py_ends_them(self):
+        """Two programs read the weights file; they must agree on what a
+        row is. `road/suite.py` iterates the file in text mode, where a
+        carriage return (alone or before a line feed) ends a line and nothing
+        else does. `str.splitlines` also splits at U+2028 and `\\x1c`, which
+        would have made two rows where `road/suite.py` sees one misshapen
+        row. Wherever the runner accepts a file, `road/suite.py` reads the
+        same rows; where the row is misshapen to `road/suite.py`, the runner
+        refuses it with its line number."""
+        spec = importlib.util.spec_from_file_location(
+            "road_suite_for_witness", REPO / "road" / "suite.py")
+        road_suite = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(road_suite)
+        folder = pathlib.Path(tempfile.mkdtemp(prefix="libration-rows-"))
+        two_rows = {"test_a": 1.0, "test_b": 2.0}
+        samples = {
+            "carriage return": ("test_a\t1.0\rtest_b\t2.0\n", two_rows),
+            "carriage return and line feed": (
+                "test_a\t1.0\r\ntest_b\t2.0\r\n", two_rows),
+            "line separator U+2028": ("test_a\t1.0 test_b\t2.0\n", None),
+            "file separator x1c": ("test_a\t1.0\x1ctest_b\t2.0\n", None),
+        }
+        for label, (text, expected) in samples.items():
+            with self.subTest(label):
+                path = folder / f"{label.replace(' ', '-')}.tsv"
+                path.write_bytes(text.encode("utf-8"))
+                with mock.patch.object(road_suite, "WEIGHTS", str(path)):
+                    try:
+                        theirs = road_suite.read_weights()
+                    except ValueError:
+                        theirs = None
+                self.assertEqual(theirs, expected,
+                                 "road/suite.py reads this file otherwise "
+                                 "than this witness was written for")
+                if expected is not None:
+                    self.assertEqual(statespec_shards.read_weights(path),
+                                     expected)
+                else:
+                    with self.assertRaises(SystemExit) as refused:
+                        statespec_shards.read_weights(path)
+                    self.assertIn("line 1", str(refused.exception.code),
+                                  "a row road/suite.py cannot read was not "
+                                  "refused with its line")
 
     def test_the_REAL_deal_is_within_its_bounds_and_below_the_ALPHABET(self):
         """The reason for #856, as numbers this test computes on the real
@@ -953,6 +1118,86 @@ class GuardWitnessTest(unittest.TestCase):
             _wait_gone(child_pid, timeout=6),
             f"the shard child {child_pid} survived the signal — killpg did "
             "not reach it, so a cancelled run orphans it")
+
+
+class ShardRunTest(unittest.TestCase):
+    """**WHAT A LEG RUNS, READ BACK FROM THE RUN.** Each scratch module here
+    writes its name into a log as it runs, so these witnesses assert what a
+    real-shaped gate actually ran and in what order — not only what
+    `partition` returned. PATH is a decoy `docker` and nothing else."""
+
+    def _gate(self):
+        root = _scratch(its_own_repo=True)
+        tests = root / "packages" / "spine" / "tests"
+        for module in SCRATCH_WEIGHTS:
+            (tests / f"{module}.py").write_text(RAN_MODULE)
+        bin_dir, _log = _decoy_docker(root)
+        return root, bin_dir
+
+    def test_each_shard_RUNS_its_modules_in_NAME_order(self):
+        """The deal decides WHERE a module runs, and a shard runs its modules
+        in name order (the order `unittest discover` uses), never in the
+        order they were dealt. One shard of the six scratch modules: dealt
+        heaviest first (`test_weighed_1` first, `test_scratch` last), run by
+        name (`test_scratch` first)."""
+        root, bin_dir = self._gate()
+        log = root / "ran.log"
+        ran = _run(root, runner=root / "evals" / RUNNER.name,
+                   SPINE_SHARD_LOCK=str(root / "lock"), PATH=str(bin_dir),
+                   RAN_LOG=str(log))
+        self.assertEqual(ran.returncode, 0, f"{ran.stdout}\n{ran.stderr}")
+        self.assertEqual(
+            log.read_text().split() if log.exists() else [],
+            sorted(SCRATCH_WEIGHTS),
+            "the leg did not run its modules in name order")
+
+    def test_a_shard_dealt_NOTHING_is_REFUSED_before_the_lock(self):
+        """A shard with no module would start `python -m unittest` with no
+        module named, which is DISCOVERY of the whole tree while the verdict
+        says "0 modules" (round one's open finding). The count tie-break
+        makes that unreachable through the weights; this refusal stands
+        behind it, witnessed on a copy whose `partition` leaves shards 2 and
+        3 empty. Every leg refuses — the empty one, a full one, and the
+        all-shards path — before the lock, before any container, and before
+        any module runs, naming the shard, the counts and the weights file."""
+        root, bin_dir = self._gate()
+        lock, log = root / "lock", root / "ran.log"
+        for index in ("2", "1", ""):
+            with self.subTest(SPINE_SHARD_INDEX=index):
+                ran = subprocess.run(
+                    [sys.executable, "-c", EMPTY_DEAL, str(root / "evals")],
+                    cwd=root, text=True, capture_output=True, timeout=120,
+                    env=_child_env(root, SPINE_SHARDS="3",
+                                   SPINE_SHARD_INDEX=index,
+                                   SPINE_SHARD_LOCK=str(lock),
+                                   PATH=str(bin_dir), RAN_LOG=str(log)))
+                said = ran.stdout + ran.stderr
+                self.assertNotEqual(ran.returncode, 0,
+                                    f"a deal with an empty shard ran:\n{said}")
+                self.assertIn("REFUSING TO RUN", said)
+                self.assertIn("shards 2, 3 of 3 were dealt no module", said)
+                self.assertIn("6 modules", said)
+                self.assertIn("suite_weights.tsv", said)
+                self.assertFalse(lock.exists(),
+                                 f"the refusal came after the lock:\n{said}")
+                self.assertFalse(log.exists(),
+                                 f"a module ran before the refusal:\n{said}")
+
+    def test_run_shard_REFUSES_an_EMPTY_list_before_any_process(self):
+        """`run_shard` itself refuses an empty list, so no future caller can
+        reach bare discovery. In-process, with the runner's `subprocess`
+        replaced by one whose Popen fails the test: a missing refusal is RED
+        here and can never start a real unittest process."""
+        def reached(*_args, **_kwargs):
+            raise AssertionError("run_shard started a process for no module")
+
+        fake = types.SimpleNamespace(Popen=reached, PIPE=subprocess.PIPE,
+                                     CompletedProcess=subprocess.CompletedProcess)
+        with mock.patch.object(statespec_shards, "subprocess", fake):
+            with self.assertRaises(SystemExit) as refused:
+                statespec_shards.run_shard(7, [])
+        self.assertIn("REFUSING", str(refused.exception.code))
+        self.assertNotIn(7, statespec_shards._STARTED)
 
 
 class ConcurrencyLockTest(unittest.TestCase):
