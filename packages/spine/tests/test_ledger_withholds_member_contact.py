@@ -863,6 +863,15 @@ SQL_HUMAN_ACTOR_SITES = {
     # the actor's type (`'human'`) to tell a seat's take-over from the
     # machine's route; it stages and seals nothing, so no literal here.
     "0143_an_appeal_act_follows_its_appeal.sql": (1, 0, frozenset()),
+    # (issue #482, 2026-11-25) 0144 restates 0127's `eh_episode_guard` whole,
+    # one condition changed, so it carries that function's two mentions:
+    # the `owner_claimed` builder (`eh_actor`, the claiming seat) and the
+    # `human_confirmed` check of an actor already sealed. It stages and
+    # seals nothing itself and names no literal it seals: what the builder
+    # makes is staged by 0127's `eh_stage_capture` as
+    # `redirect.handoff_progress`, which is pinned under 0127 above.
+    "0144_a_callback_ahead_of_the_clock_is_handed_to_a_human.sql": (
+        2, 0, frozenset()),
 }
 SQL_HUMAN_LITERALS = frozenset().union(
     *(lits for _h, _s, lits in SQL_HUMAN_ACTOR_SITES.values()))
