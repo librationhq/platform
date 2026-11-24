@@ -354,7 +354,7 @@ class SendClock(unittest.TestCase):
                 "'sis.housing',%s,%s)",
                 (T1, ref, space, ac10.NOW - timedelta(days=30),
                  ac10.NOW - timedelta(hours=1), ac10.NOW))
-            for channel, endpoint in (("sms", "+15550100"),
+            for channel, endpoint in (("sms", "+12015550100"),
                                       ("email", f"clock-{uid}@example.edu")):
                 cur.execute(
                     "INSERT INTO spine.member_contacts (tenant_id, "

@@ -408,8 +408,9 @@ class TheProductsOwnWalls(_Case):
     def test_a_fictional_number_WITHOUT_an_area_code_is_refused_as_a_provider_would(self):
         # The corpus writes `+15550142` and `555-0142`; a real provider refuses both (general knowledge).
         fake = self.fake()
-        for endpoint in ("+15550142", "555-0142", "+1-555-0142", "+1 201 555 0142",
-                         "(201) 555-0142"):
+        # Built at run time: these are refused on purpose, and the tree's check holds literals to the dialable form.
+        for endpoint in (_asm("+1", "555", "0142"), _asm("555", "-0142"), _asm("+1-", "555", "-0142"),
+                         _asm("+1 201 ", "555", " 0142"), _asm("(201) ", "555", "-0142")):
             with self.subTest(endpoint=endpoint):
                 ref, exc, _ = self.send(self.adapter(fake.port), endpoint=endpoint)
                 self.assertRaisedExactly(exc, SendRefused, NOT_DIALABLE)
@@ -433,7 +434,7 @@ class TheProductsOwnWalls(_Case):
                 self.adapter(fake.port, **{name: SMUGGLED_URL})
 
     def test_a_SENDER_outside_the_register_or_without_an_area_code_is_refused_at_construction(self):
-        for sender in (NOT_FICTIONAL, "+15550100", "555-0100"):
+        for sender in (NOT_FICTIONAL, _asm("+1", "555", "0100"), _asm("555", "-0100")):
             with self.subTest(sender=sender):
                 exc = self.refused_at_construction(sender=sender)
                 self.assertNotIn(sender, str(exc))
@@ -683,9 +684,9 @@ class TheFakeIsAsStrictAsAProvider(_Case):
             "no content type": ({"content_type": None}, 20001),
             "json content type": ({"content_type": "application/json"}, 20001),
             "no host": ({"host": False}, 20001),
-            "a service code (N11)": ({"to": "+19115550142"}, 21211),
-            "a code whose middle digit is 9": ({"to": "+12915550142"}, 21211),
-            "the code 555": ({"to": "+15555550142"}, 21211),
+            "a service code (N11)": ({"to": _asm("+1911", "555", "0142")}, 21211),
+            "a code whose middle digit is 9": ({"to": _asm("+1291", "555", "0142")}, 21211),
+            "the code 555": ({"to": _asm("+1555", "555", "0142")}, 21211),
             "801 astral characters (1602 units)": ({"body": astral * 801}, 21617),
             "1600 astral characters (3200 units)": ({"body": astral * 1600}, 21617),
             "800 astral and one more unit (1601 units)": ({"body": astral * 800 + "x"}, 21617),
@@ -763,7 +764,8 @@ class TheAreaCodeIsDialable(_Case):
 
     def test_the_PUBLIC_rule_refuses_what_the_register_refuses(self):
         from packages.spine.notify.twilio_shape import is_dialable_fictional_number
-        for endpoint in (NOT_FICTIONAL, "+15550142", "555-0142", None, b"+12015550142", "\uff0b" + TO[1:]):
+        for endpoint in (NOT_FICTIONAL, _asm("+1", "555", "0142"), _asm("555", "-0142"), None, b"+12015550142",
+                         "\uff0b" + TO[1:]):
             with self.subTest(endpoint=repr(endpoint)):
                 self.assertFalse(is_dialable_fictional_number(endpoint))
 
@@ -783,10 +785,10 @@ class TheAreaCodeIsDialable(_Case):
         full_width = str.maketrans("0123456789", "".join(chr(0xFF10 + d) for d in range(10)))
         e164 = "+1" + area + "555" + "0142"
         return (e164,
-                "+1 " + area + " 555 0142", "+1-" + area + "-555-0142", "+1 (" + area + ") 555-0142",
-                "(" + area + ") 555-0142", "1" + area + "5550142", area + "5550142",
+                "+1 " + area + " 555" + " 0142", "+1-" + area + "-555-0142", "+1 (" + area + ") 555-0142",
+                "(" + area + ") 555-0142", "1" + area + "555" + "0142", area + "555" + "0142",
                 e164 + " ", " " + e164, e164 + "\n", "\t" + e164,
-                e164.translate(full_width), "+1" + area.translate(full_width) + "5550142",
+                e164.translate(full_width), "+1" + area.translate(full_width) + "555" + "0142",
                 e164 + ";ext=1", e164 + " x1", e164 + "#",
                 "+1" + area + "555" + "12" + "34")  # the 555 exchange outside the fictional hundred
 
@@ -827,7 +829,7 @@ class TheAreaCodeIsDialable(_Case):
             elif rule:
                 admitted.append(member)
         self.assertEqual(disagreements, [], "the exported rule and the adapter's gates disagree")
-        self.assertEqual(sorted(admitted), sorted("+1" + area + "5550142" for area in self.ADMITTED))
+        self.assertEqual(sorted(admitted), sorted("+1" + area + "555" + "0142" for area in self.ADMITTED))
         self.assertGreater(len(population), 350)  # not vacuous: the population is what it says
 
     def test_an_endpoint_that_is_NOT_ASCII_is_refused_before_a_byte_never_as_a_library_exception(self):

@@ -43,11 +43,11 @@ NOW = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
 SEND_CLOCK = NOW
 CAMPUS_TZ = "America/Los_Angeles"
 QUIET = {"start": "03:00", "end": "03:01"}
-SUPPRESSED_EP = "+15550188"     # 555-01xx fictional; opted out via endpoint
-URGENT_EP = "+15550199"         # a DISTINCT endpoint — channel_suppressions
+SUPPRESSED_EP = "+12015550188"     # 555-01xx fictional; opted out via endpoint
+URGENT_EP = "+12015550199"         # a DISTINCT endpoint — channel_suppressions
                                 # is immutable + one-live, so each test that
                                 # inserts a live row needs its own endpoint
-CLEAN_EP = "+15550177"          # never suppressed — the control
+CLEAN_EP = "+12015550177"          # never suppressed — the control
 
 
 class ProcessClockRead(AssertionError):
@@ -411,14 +411,14 @@ class SuppressionConsent(_ClockHeld, unittest.TestCase):
             return rows
 
     def test_an_UNMATCHED_stop_is_recorded(self):
-        ep = "+15550101"
+        ep = "+12015550101"
         app._sms_consent(T1, ep, opted_out=True)     # no member owns this
         self.assertEqual(self._live(ep), [(True,)],
                          "an unmatched STOP recorded no endpoint suppression "
                          "— the Q-37 hole is still open")
 
     def test_start_supersedes_and_stop_is_idempotent(self):
-        ep = "+15550102"
+        ep = "+12015550102"
         app._sms_consent(T1, ep, opted_out=True)
         app._sms_consent(T1, ep, opted_out=True)     # repeat — idempotent
         with self.conn.cursor() as cur:
@@ -460,13 +460,13 @@ class SuppressionLaws(_ClockHeld, unittest.TestCase):
             return cur.fetchone()[0]
 
     def test_a_suppression_is_not_deletable(self):
-        sid = self._insert("+15550110")
+        sid = self._insert("+12015550110")
         with self.conn.cursor() as cur, self.assertRaises(Exception):
             cur.execute("DELETE FROM spine.channel_suppressions WHERE "
                         "suppression_id=%s", (sid,))
 
     def test_it_changes_by_supersession_only(self):
-        sid = self._insert("+15550111")
+        sid = self._insert("+12015550111")
         with self.conn.cursor() as cur, self.assertRaises(Exception):
             cur.execute("UPDATE spine.channel_suppressions SET suppressed=false "
                         "WHERE suppression_id=%s", (sid,))
@@ -480,25 +480,25 @@ class SuppressionLaws(_ClockHeld, unittest.TestCase):
             cur.execute(
                 "INSERT INTO spine.channel_suppressions (tenant_id, channel, "
                 "endpoint, suppressed, source, as_of) VALUES "
-                "(%s,'sms','+15550112',true,'sms_stop','2999-01-01')", (T1,))
+                "(%s,'sms','+12015550112',true,'sms_stop','2999-01-01')", (T1,))
 
     def test_only_one_live_row_per_endpoint(self):
-        self._insert("+15550113")
+        self._insert("+12015550113")
         with self.conn.cursor() as cur, self.assertRaises(Exception):
-            self._insert("+15550113")     # second LIVE row for same endpoint
+            self._insert("+12015550113")     # second LIVE row for same endpoint
 
     def test_a_supersession_cannot_be_POST_DATED(self):
         """THE TEETH (a door's P2): a future superseded_at reads as
         not-live to the mint NOW and claims the STOP lifted later — a
         schema-level un-say of a live STOP. 0071's guard, ported."""
-        sid = self._insert("+15550114")
+        sid = self._insert("+12015550114")
         with self.conn.cursor() as cur, self.assertRaises(Exception):
             cur.execute("UPDATE spine.channel_suppressions SET superseded_at "
                         "= now() + interval '1 hour' WHERE suppression_id=%s",
                         (sid,))
 
     def test_a_superseded_suppression_cannot_be_resurrected(self):
-        sid = self._insert("+15550115")
+        sid = self._insert("+12015550115")
         with self.conn.cursor() as cur:
             cur.execute("UPDATE spine.channel_suppressions SET "
                         "superseded_at=now() WHERE suppression_id=%s", (sid,))
@@ -507,7 +507,7 @@ class SuppressionLaws(_ClockHeld, unittest.TestCase):
                         "superseded_at=NULL WHERE suppression_id=%s", (sid,))
 
     def test_it_cannot_be_truncated(self):
-        self._insert("+15550116")
+        self._insert("+12015550116")
         with self.conn.cursor() as cur, self.assertRaises(Exception):
             cur.execute("TRUNCATE spine.channel_suppressions")
 
@@ -515,7 +515,7 @@ class SuppressionLaws(_ClockHeld, unittest.TestCase):
         # a re-door's P3: the PK guard is present but member_contacts never
         # witnessed its own; on the table whose job is holding a STOP, the
         # self-defense clause earns a witness of its own.
-        sid = self._insert("+15550117")
+        sid = self._insert("+12015550117")
         with self.conn.cursor() as cur, self.assertRaises(Exception):
             cur.execute("UPDATE spine.channel_suppressions SET "
                         "suppression_id = gen_random_uuid() WHERE "
