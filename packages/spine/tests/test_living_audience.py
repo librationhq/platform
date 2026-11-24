@@ -404,22 +404,40 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         and it ends it with `RunnerTooSlow`.
 
         WHAT EACH WORKER DID is the verdict (#874, round two), not only how
-        many seals there are. A worker's pass, for this notice, either
-        records (`parked`), reaches the once-only guard and is refused by it
-        (`unchanged`), or yields on the card (`LockNotAvailable`, its 250 ms
-        record lock timeout, when the other's record step outlasts it). A
-        worker that yielded gets one more pass after both have ended, and
-        that pass MUST meet the guard. So however long the first record step
-        takes, the second worker reaches the guard: with the guard gone, it
-        records the delta a second time and this witness fails."""
+        many seals there are: for this notice a pass records (`parked`), is
+        refused by the once-only guard (`unchanged`), or yields on a lock
+        (`LockNotAvailable`, its 250 ms record lock timeout).
+
+        THE TWO RECORD STEPS OVERLAP BY CONSTRUCTION (#874, part B), on
+        events and `pg_locks` only. Worker 0 records; worker 1's record step
+        is gated until worker 0 is inside `open_task` (its digest written,
+        the card held, nothing committed). Worker 0 is held there until
+        `pg_locks` shows worker 1 waiting behind it, then released. If worker
+        1's first pass has already ended when worker 0's park INSERT returns
+        (it yielded: a slow runner, or a hold before that INSERT), worker 0
+        is held again and worker 1 passes again at once: its reads before
+        the lock run against worker 0's uncommitted record, its lock request
+        is gated until worker 0 is held, and worker 0 is released only when
+        `pg_locks` shows that pass waiting behind it. Either way worker 1
+        read before worker 0 committed and goes on after it did, so a guard
+        read before the lock, a product with no locks at all, and an
+        ineffective guard each record twice. A worker whose last pass still
+        yielded passes once more after both have ended. The verdict needs a
+        pass of worker 1 that waited behind worker 0 and then went on; if
+        none did, the run is `RunnerTooSlow` (the overlap did not happen)."""
         from packages.spine.notify import living_audience
 
         card, notice = self._own_notice(self.PLACES["b"])
         self._newcomers("b", "abc")
         steps, passed, who = _Steps(), set(), threading.local()
-        did = []                         # (worker, what its pass did)
+        did = []                     # (worker, pass, what that pass did)
         real = living_audience.acquire_candidate
         real_observe = living_audience._observe
+        real_lock = living_audience.lock_notice_parent
+        real_open = living_audience.open_task
+        workers = [self._connection(), self._connection()]
+        watch = self._connection()
+        pids = [c.info.backend_pid for c in workers]
 
         def together(*args, **kwargs):
             answer = real(*args, **kwargs)
@@ -441,62 +459,131 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
                                    notice_id=notice_id, now=now)
             except Exception as exc:
                 if notice_id == notice:
-                    did.append((who.worker, type(exc).__name__))
+                    did.append((who.worker, who.pass_no, type(exc).__name__))
                 raise
             if notice_id == notice:
-                did.append((who.worker, out))
+                did.append((who.worker, who.pass_no, out))
             return out
 
-        def observe(worker, conn):
-            who.worker = worker
+        def bounded(*names):
+            if not steps.until(*names, bound=SLOW_BOUND):
+                steps.mark("too_slow")
+                raise RunnerTooSlow(f"none of {names} within {SLOW_BOUND} s")
+
+        def gate(cur, **kwargs):
+            if (getattr(who, "worker", None) == 1
+                    and kwargs.get("notice_id") == notice):
+                if who.pass_no == 1:    # contend while worker 0 records
+                    bounded("recording-0", "ended-0")
+                elif who.pass_no == 2:  # contend while worker 0 is held
+                    bounded("written-0", "ended-0")
+            return real_lock(cur, **kwargs)
+
+        def until_seen_waiting(pass_no):
+            """Hold worker 0 until `pg_locks` shows worker 1's pass waiting
+            on a lock worker 0's session holds, or that pass ending."""
+            bound = time.monotonic() + SLOW_BOUND
+            while True:
+                [waiting] = watch.execute(
+                    "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE pid = %s "
+                    "AND NOT granted AND %s = ANY(pg_blocking_pids(%s)))",
+                    (pids[1], pids[0], pids[1])).fetchone()
+                if waiting:
+                    steps.mark(f"seen-1-{pass_no}")
+                    return
+                if steps.until(f"ended-1-{pass_no}", "contender-done",
+                               bound=0.002):
+                    return
+                if time.monotonic() > bound:
+                    steps.mark("too_slow")
+                    raise RunnerTooSlow(
+                        f"worker 1's pass {pass_no} neither waited behind "
+                        f"worker 0 nor ended within {SLOW_BOUND} s")
+
+        def hold(cur, **kwargs):
+            if (getattr(who, "worker", None) != 0
+                    or kwargs.get("card_id") != card
+                    or "recording-0" in steps.marked):
+                return real_open(cur, **kwargs)
+            steps.mark("recording-0")
+            until_seen_waiting(1)
+            out = real_open(cur, **kwargs)
+            if "ended-1-1" in steps.marked and \
+                    "contender-done" not in steps.marked:
+                steps.mark("written-0")
+                until_seen_waiting(2)
+            return out
+
+        def observe(worker, conn, pass_no=1):
+            who.worker, who.pass_no = worker, pass_no
             try:
                 return living_audience.observe_standing_notices(
                     conn, tenant_id=T1, now=NOW)
             finally:
                 steps.mark(f"ended-{worker}")
+                steps.mark(f"ended-{worker}-{pass_no}")
 
-        workers = [self._connection(), self._connection()]
+        def contender(conn):
+            try:
+                out = [observe(1, conn, 1)]
+                if [o for w, n, o in did if (w, n) == (1, 1)] == [
+                        "LockNotAvailable"]:
+                    out.append(observe(1, conn, 2))
+                return out
+            finally:
+                steps.mark("contender-done")
+
         with mock.patch.object(living_audience, "acquire_candidate",
                                together), \
-                mock.patch.object(living_audience, "_observe", what_it_did):
+                mock.patch.object(living_audience, "_observe", what_it_did), \
+                mock.patch.object(living_audience, "lock_notice_parent",
+                                  gate), \
+                mock.patch.object(living_audience, "open_task", hold):
             with concurrent.futures.ThreadPoolExecutor(2) as pool:
-                futures = [pool.submit(observe, i, c)
-                           for i, c in enumerate(workers)]
-                if not steps.until("ended-0", "ended-1", every=True,
-                                   bound=2 * SLOW_BOUND):
+                futures = [pool.submit(observe, 0, workers[0]),
+                           pool.submit(contender, workers[1])]
+                if not steps.until("ended-0", "contender-done", every=True,
+                                   bound=3 * SLOW_BOUND):
                     raise RunnerTooSlow(
                         f"the two workers' passes did not end within "
-                        f"{2 * SLOW_BOUND} s")
+                        f"{3 * SLOW_BOUND} s")
                 results = [f.result() for f in futures]
             if "too_slow" in steps.marked:
                 raise RunnerTooSlow(
-                    f"one worker never reached its observation: {results}")
-            first = list(did)
-            # A worker that yielded meets the guard on its next pass, which
-            # runs now that neither holds the card.
-            for worker, outcome in first:
-                if outcome == "LockNotAvailable":
-                    observe(worker, workers[worker])
+                    f"a worker never reached a step it was sent to: {did}")
+            # A worker whose last pass still yielded passes once more, now
+            # that neither holds anything.
+            for worker in (0, 1):
+                mine = [o for w, _, o in did if w == worker]
+                if mine and mine[-1] == "LockNotAvailable":
+                    observe(worker, workers[worker], 3)
         self.assertEqual(len(passed), 2,
                          f"the two workers never observed together: {results}")
-        self.assertEqual(sorted(w for w, _ in first), [0, 1],
+        self.assertEqual(sorted({w for w, _, _ in did}), [0, 1],
                          f"a worker's pass did not reach this notice: {did}")
         self.assertEqual(
-            [o for _, o in did
+            [o for _, _, o in did
              if o not in ("parked", "unchanged", "LockNotAvailable")], [],
             f"a worker's pass ended in neither a record, the guard's "
             f"refusal nor a yield: {did}")
-        self.assertEqual([o for _, o in did].count("parked"), 1,
+        self.assertEqual([o for _, _, o in did].count("parked"), 1,
                          f"two workers recorded one delta twice: {did}")
         self.assertEqual(len(self._seals(notice)), 1,
                          f"two workers recorded one delta twice: {did}")
-        [recorder] = [w for w, o in did if o == "parked"]
+        [recorder] = [w for w, _, o in did if o == "parked"]
         self.assertEqual(
-            [o for w, o in did if w != recorder][-1], "unchanged",
+            [o for w, _, o in did if w != recorder][-1], "unchanged",
             f"the other worker never met the once-only guard (its last pass "
             f"must be refused by it): {did}")
         self.assertLessEqual(sum(o for _, o in self._parks(card)), 1,
                              "two workers opened two parks for one delta")
+        overlapped = [n for w, n, o in did if w == 1 and o != "LockNotAvailable"
+                      and f"seen-1-{n}" in steps.marked]
+        if not overlapped:
+            raise RunnerTooSlow(
+                f"no pass of worker 1 waited behind worker 0 and then went "
+                f"on, so the two record steps never overlapped: too slow to "
+                f"judge, which says nothing of the product: {did}")
 
     @_judged_inside_the_hang_guard
     def test_c_a_NAMED_HUMANS_ANSWER_is_not_REFUSED_the_MACHINE_YIELDS(self):
