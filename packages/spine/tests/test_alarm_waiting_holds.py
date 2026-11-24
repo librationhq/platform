@@ -543,6 +543,268 @@ class AlarmWaitingHolds(_Borrowed, unittest.TestCase):
         self.assertEqual(filed.json()["disposition"], "admitted", filed.text)
 
 
+    # ── round two: the seat's read, and the gaps the mutations found ─────
+    def _holds_read(self, card):
+        """`GET /api/console/cards/{id}/holds` as the signed-in seat."""
+        self._sign_in()
+        try:
+            read = self.client.get(f"/api/console/cards/{card}/holds")
+        finally:
+            self.client.cookies.clear()
+        self.assertEqual(read.status_code, 200, read.text)
+        return read.json()
+
+    def _plant(self, tenant, report_id, words, lane, done=False):
+        self._rows(
+            "INSERT INTO spine.intake_overflow (tenant_id, payload, priority,"
+            " drained_at) VALUES (%s, %s, %s, CASE WHEN %s THEN now() END) "
+            "RETURNING 1", tenant,
+            json.dumps({"source_channel": "member_web"} if done else {
+                "source_channel": "member_web", "reporter_ref": None,
+                "verification_tier": "unverified", "content_text": words,
+                "provenance": {}, "occurred_at": None,
+                "appeal": {"where": None, "when": None,
+                           "report_id": report_id}}), lane, done)
+
+    def test_A6_the_holds_read_carries_the_alarm_the_act_holds_for(self):
+        """A-6 (#826 round one, R4; round two). The seat's holds read and
+        the act answer from ONE definition (the same query, the same "the
+        card can hold now"), so they never disagree in either direction.
+        For each card below: the read's `alarm_waiting`, and whether a
+        not-campus close (or, on a closed card, the reopen) is refused for
+        a waiting alarm, must be the same answer. (a) her alarm queued past
+        the cap: both yes. (b) nothing queued: both no. (c) a calm contest
+        waiting (planted, the shape the door writes): both no. (d) another
+        campus's waiting alarm row naming this report (planted under the
+        other campus): both no. (e) a finished, scrubbed row (planted as the
+        drain leaves one): both no. (f) her alarm queued on a card that
+        cannot hold (closed): the read no, and the reopen admitted. Then
+        (a)'s alarm drained (on main the next member's report carries the
+        drain): the read no, the card held by its overlay.
+
+        Red at `cd7b965b`: the read carries no `alarm_waiting` at all."""
+        from packages.spine.intake import worker as intake_worker
+        from packages.spine.route import apply
+        other = "00000000-0000-4000-8000-0000000006c1"
+        self._rows("INSERT INTO spine.tenants (tenant_id, slug, display_name,"
+                   " synthetic) VALUES (%s, 'waiting-holds-neighbour', "
+                   "'Waiting Holds Neighbour College (synthetic)', true) "
+                   "ON CONFLICT (tenant_id) DO NOTHING RETURNING 1", other)
+
+        def both(card):
+            read = self._holds_read(card).get("alarm_waiting")
+            closed = self._not_campus(card)
+            return (read, closed.status_code == 409
+                    and apply.ALARM_WAITING_REFUSAL in closed.text)
+        answers = {}
+        # (a)
+        waiting, wtag = self._report()
+        self._queued_past_the_cap(waiting, made._alarm(wtag))
+        answers["a"] = both(waiting["card_id"])
+        # (b)
+        bare, _ = self._report()
+        answers["b"] = both(bare["card_id"])
+        # (c)
+        calm, ctag = self._report()
+        self._plant(db_util.TENANT, calm["report_id"], made._calm(ctag),
+                    "normal")
+        answers["c"] = both(calm["card_id"])
+        # (d)
+        theirs, ttag = self._report()
+        self._plant(other, theirs["report_id"], made._alarm(ttag),
+                    "tripwire_lexicon")
+        answers["d"] = both(theirs["card_id"])
+        # (e)
+        done, dtag = self._report()
+        self._plant(db_util.TENANT, done["report_id"], made._alarm(dtag),
+                    "tripwire_lexicon", done=True)
+        answers["e"] = both(done["card_id"])
+        self.assertEqual(answers, {"a": (True, True), "b": (False, False),
+                                   "c": (False, False), "d": (False, False),
+                                   "e": (False, False)},
+                         "the seat's read and the act disagree")
+        # (f)
+        report, alarm, first = self._first_alarm_on_a_closed_card(
+            "closed_not_campus")
+        self._burst_live(report["report_id"], alarm)
+        self._queued_past_the_cap(report, alarm)
+        self.assertFalse(self._holds_read(report["card_id"])["alarm_waiting"])
+        self.assertEqual(self._reopen(report["card_id"]).status_code, 200)
+        # (a) drained (by the next member's report, whose door carries the
+        # drain on main, or by the worker's tick): held by its overlay, no
+        # longer by a waiting alarm
+        intake_worker.drain_tick(self._app(), tenant_id=db_util.TENANT)
+        self.assertEqual(self._rows(
+            "SELECT count(*) FROM spine.intake_overflow WHERE tenant_id = %s "
+            "AND drained_at IS NULL AND payload->'appeal'->>'report_id' = %s",
+            db_util.TENANT, waiting["report_id"])[0][0], 0,
+            "fixture: her alarm was not drained")
+        after = self._holds_read(waiting["card_id"])
+        self.assertEqual((after["overlay"], after["alarm_waiting"]),
+                         ("engaged", False))
+
+    def test_A7_the_terminal_acts_are_held_on_the_real_database(self):
+        """A-7 (#826 round one's mutation: the set narrowed to drop
+        `seal_proof` and `reterminalize` was caught by no test of the real
+        database). Their producer is the worker's terminal pass, which
+        reaches them only through a correction's return and a lapsed
+        ride-back ask; so each is driven by its own function,
+        `route.apply.commit_action`, as the application's login, on a card
+        put at its gate: `reterminalize` on a card reopened by the seat's
+        route (`reopened_for_correction`), `close_unverified` on a card put
+        at `(active, work_done, protect_complete)` by a row write (FIXTURE,
+        as `test_terminal_organ`'s cards are born). While her alarm about the
+        card's report waits past the cap, each is refused naming it, nothing
+        written."""
+        from packages.spine.route.apply import (ALARM_WAITING_REFUSAL,
+                                                ActionRefused, commit_action)
+        app = self._app()
+        # reterminalize
+        report, alarm, first = self._first_alarm_on_a_closed_card(
+            "closed_not_campus")
+        self.assertEqual(self._reopen(report["card_id"]).status_code, 200)
+        self._burst_live(report["report_id"], alarm)
+        self._queued_past_the_cap(report, alarm)
+        before = self._card(report["card_id"])
+        with self.assertRaises(ActionRefused) as held:
+            commit_action(app, db_util.TENANT, report["card_id"],
+                          "reterminalize",
+                          {"from_correction": [], "prior_terminal":
+                           "closed_not_campus",
+                           "_actor": {"type": "system_job",
+                                      "ref": "worker.terminal"}},
+                          expect_base="reopened_for_correction")
+        self.assertEqual(str(held.exception), ALARM_WAITING_REFUSAL)
+        self.assertEqual(self._card(report["card_id"]), before)
+        # close_unverified
+        report, tag = self._report()
+        self._rows(
+            "UPDATE spine.cards SET base = 'active', resolve = 'work_done', "
+            "protect = 'protect_complete' WHERE tenant_id = %s AND card_id "
+            "= %s RETURNING card_id", db_util.TENANT, report["card_id"])
+        self._queued_past_the_cap(report, made._alarm(tag))
+        with self.assertRaises(ActionRefused) as held:
+            commit_action(app, db_util.TENANT, report["card_id"],
+                          "close_unverified",
+                          {"ask_id": None,
+                           "_actor": {"type": "system_job",
+                                      "ref": "worker.terminal"}},
+                          expect_base="active", expect_resolve="work_done")
+        self.assertEqual(str(held.exception), ALARM_WAITING_REFUSAL)
+        self.assertEqual(self._card(report["card_id"])[1], "active")
+
+    def test_A8_two_acts_at_once_never_refuse_each_other(self):
+        """A-8 (#826 round one's mutation: the try made exclusive was
+        caught only by a statement-text pin on the double). Two seats'
+        not-campus closes, on two cards that can hold, nothing waiting for
+        either, by the route's own function on two connections as the
+        application's login. The first is held open at a known point after
+        its try and its read (an injected wait at its card write,
+        `route.apply._write`, released by the test). The second is decided
+        while the first is still held: admitted, never refused as busy.
+        Then the first goes on and is admitted too."""
+        from packages.spine.route import apply
+        from packages.spine.triage import ratify
+        one, _ = self._report()
+        two, _ = self._report()
+        entered, go = threading.Event(), threading.Event()
+        real_write = apply._write
+        calls = []
+
+        def write_then_wait(*args, **kwargs):
+            calls.append(1)
+            if len(calls) == 1:
+                entered.set()
+                if not go.wait(BOUND):
+                    raise AssertionError("fixture: never released")
+            return real_write(*args, **kwargs)
+
+        def close(card):
+            seat = self._app()
+            ratify.dispose_not_campus(
+                seat, tenant_id=db_util.TENANT, card_id=card,
+                actor_ref=made.SEAT, reason="Fictional: not this campus.")
+            return "admitted"
+        with mock.patch.object(apply, "_write", write_then_wait):
+            t1, b1 = made._run(lambda: close(one["card_id"]))
+            self.assertTrue(entered.wait(BOUND), "fixture: no first act")
+            t2, b2 = made._run(lambda: close(two["card_id"]))
+            [second_done] = _answered([(t2, b2)])
+            first_still_open = t1.is_alive() and not go.is_set()
+            go.set()
+            first = made._result(self, t1, b1)
+        second = b2.get("result", repr(b2.get("error")))
+        self.assertEqual((second_done, first_still_open, second, first),
+                         (True, True, "admitted", "admitted"),
+                         "an act refused another act on another card")
+
+    def test_A9_the_read_follows_the_try_so_a_committing_door_is_never_missed(self):
+        """A-9 (#826 round one's mutation: the queue read moved before the
+        try was caught only by the double's order pin; A3 cannot catch it,
+        since there the try still fails after the read). Her door has
+        written her alarm's queue row past the cap and not committed (her
+        own connection paused after the INSERT). A seat's close, on a
+        connection whose cursor, right after it reads the queue, releases
+        her door and waits until her door has COMMITTED before the act goes
+        on (events and a join, never a clock): with the try first, the act
+        never reaches that read while her door holds the lock (it answers
+        busy at its try); with the read first, it would read before her
+        commit and then win the try. The close must never be admitted."""
+        from packages.spine.api import app as app_module
+        from packages.spine.triage import ratify
+        report, tag = self._report()
+        card = report["card_id"]
+        entered, go, paused = _after_the_queue_write(self.app_dsn)
+        her = made._client()
+        self.addCleanup(her.close)
+        read_done, door_committed = threading.Event(), threading.Event()
+        either = threading.Event()   # the act decided, or the act's read
+
+        class AfterTheRead(psycopg.Cursor):
+            def execute(self, query, params=None, **kw):
+                out = super().execute(query, params, **kw)
+                if ("FROM spine.intake_overflow o" in str(query)
+                        and not read_done.is_set()):
+                    read_done.set()
+                    either.set()
+                    if not door_committed.wait(BOUND):
+                        raise AssertionError("fixture: no commit")
+                return out
+        seat = psycopg.connect(self.app_dsn, autocommit=True,
+                               cursor_factory=AfterTheRead)
+        self.addCleanup(seat.close)
+        seat.execute("SELECT set_config('app.tenant_id', %s, false)",
+                     (db_util.TENANT,))
+
+        def close():
+            try:
+                ratify.dispose_not_campus(
+                    seat, tenant_id=db_util.TENANT, card_id=card,
+                    actor_ref=made.SEAT, reason="Fictional: not this campus.")
+                return "admitted"
+            except Exception as exc:  # noqa: BLE001 - the outcome is read
+                return str(exc)
+            finally:
+                either.set()
+        with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 0}):
+            with mock.patch.object(app_module, "_conn", paused):
+                th, bh = made._run(lambda: self._contest(
+                    report["receipt"], made._alarm(tag), her))
+                self.assertTrue(entered.wait(BOUND),
+                                "fixture: no queue write")
+            tc, bc = made._run(close)
+            self.assertTrue(either.wait(BOUND), "fixture: the act never "
+                            "decided nor read")
+            go.set()
+            made._result(self, th, bh)   # her door has committed
+            door_committed.set()
+            outcome = made._result(self, tc, bc)
+        self.assertNotEqual(outcome, "admitted",
+                            "a close was admitted over her alarm, whose door "
+                            "committed after the act's read")
+        self.assertEqual(self._card(card)[0], "none")
+
+
 class TheTerminalPassIsHeldToo(unittest.TestCase):
     """A-5. The worker's terminal pass drives the same engine
     (`close_unverified` of a lapsed ride-back ask, `test_ride_back_terminal_

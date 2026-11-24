@@ -175,11 +175,42 @@ _ALARM_WAITS_SQL = (
     "AND r.card_id = %s)")
 
 
+def card_can_hold(overlay, base) -> bool:
+    """Whether a card can take `overlay_engage` now (overlay `none`, base
+    not a terminal): the only card a waiting alarm holds. Takes the
+    statespec's values or their names (`console/holds.py` reads names)."""
+    return (Overlay(overlay) is Overlay.NONE
+            and Base(base) not in TERMINALS)
+
+
+def alarm_waits_for(cur, tenant_id, card_id) -> bool:
+    """Whether a member's alarm for a report on this card waits in the web
+    door's queue (`_ALARM_WAITS_SQL`), on the caller's cursor, reading
+    committed rows. The act calls it under the door's lock
+    (`_an_alarm_waits`); the seat's holds read calls it with no lock
+    (`waiting_alarm_holds`)."""
+    cur.execute(_ALARM_WAITS_SQL, (tenant_id, card_id))
+    return cur.fetchone()[0]
+
+
+def waiting_alarm_holds(cur, tenant_id, card_id, overlay, base) -> bool:
+    """THE SEAT'S READ OF THE SAME HOLD (#690 slice one, round two; #826
+    round one, R4): true when a waiting alarm holds this card, by the act's
+    own two tests (`card_can_hold`, `alarm_waits_for`), so the read and the
+    act never disagree. It takes NO lock: a seat's page view must never make
+    a member's submission wait at the door. It therefore reads committed
+    rows only: for the moment a door has written her row and not committed
+    it (milliseconds), the read cannot see it, while the act, which asks for
+    the door's lock, answers busy."""
+    return (card_can_hold(overlay, base)
+            and alarm_waits_for(cur, tenant_id, card_id))
+
+
 def _a_live_hold_would_refuse(action_name, before) -> bool:
     """True when `action_name` is admitted on `before` as read and refused
     on the same card with its overlay `engaged` (and does not itself set a
     live overlay), on a card that can take `overlay_engage` now."""
-    if before.overlay is not Overlay.NONE or before.base in TERMINALS:
+    if not card_can_hold(before.overlay, before.base):
         return False
     act = _action(action_name, len(before.audiences) + 1,
                   len(before.notices) + 1)
@@ -198,8 +229,7 @@ def _an_alarm_waits(cur, tenant_id, card_id) -> bool | None:
                 (f"{tenant_id}:member_web",))
     if not cur.fetchone()[0]:
         return None
-    cur.execute(_ALARM_WAITS_SQL, (tenant_id, card_id))
-    return cur.fetchone()[0]
+    return alarm_waits_for(cur, tenant_id, card_id)
 
 
 def _guard_and_effect(action_name, before, belt=None):

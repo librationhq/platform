@@ -165,6 +165,11 @@ export type CardHolds = {
   // The seventh (2026-09-30), always served (`holds.py`'s default is
   // `[]`); optional here only so a read from before it still types.
   ride_back?: RideBackHold[]
+  // #690 (2026-11-24): a member's alarm for this card's report waits in the
+  // web door's queue, and the seat's acts a live hold would refuse are
+  // refused for it. Always served (`holds.py`'s default is false); optional
+  // so a read from before it still types. Not rendered: it silences the calm.
+  alarm_waiting?: boolean
   // EM-1 (2026-10-01, ruling 126), always served (`holds.py`'s default is
   // false): every report on the card arrived by text, so its overlay moves
   // when a named person logs their own attempt. Optional for the same reason.
@@ -896,6 +901,10 @@ export function Holds(
     // AND NO RIDE-BACK ASK (2026-09-30): an ask holds the card's
     // attestation, and its words are unseated — silent, never calm.
     && !data.ride_back?.length
+    // AND NO MEMBER'S ALARM WAITING FOR IT (#690): the close is refused for
+    // her alarm in the door's queue, and its words are unseated — silent,
+    // never calm.
+    && data.alarm_waiting !== true
 
   return (
     // ⚑ the section's name to a screen-reader user.

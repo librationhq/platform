@@ -179,6 +179,36 @@ describe('§7.1 / §7.3 — the calm is EARNED, the admission is AMBER', () => {
     expect(container.querySelector('.esccalm')).toBeNull()
   })
 
+  it('a card a member\'s waiting alarm holds is never read as calm '
+     + '(#690, #826 round one R4) — the panel stays silent', async () => {
+    // The read says her alarm waits in the web door's queue and the seat's
+    // close is refused for it; the panel has no seated sentence for that
+    // hold, so it says NOTHING: no calm line, and no line that is untrue
+    // (no emergency-hold card, no amber admission).
+    const { container } = await withRead(
+      holds({ ...CLEAR, alarm_waiting: true }))
+    await waitFor(() =>
+      expect(container.querySelector('section.holds')).toBeTruthy())
+    expect(container.querySelector('.esccalm')).toBeNull()
+    expect(container.querySelector('.esccard')).toBeNull()
+    expect(container.querySelector('.escrefused')).toBeNull()
+    expect(container.textContent).not.toMatch(/Nothing holds this card open/)
+  })
+
+  it('with no alarm waiting the panel is as it was: calm over a clear read',
+     async () => {
+    for (const read of [holds({ ...CLEAR, alarm_waiting: false }),
+                        holds(CLEAR)]) {
+      const { container, unmount } = await withRead(read)
+      await waitFor(() =>
+        expect(container.querySelector('.esccalm')).toBeTruthy())
+      expect(container.querySelector('.esccard')).toBeNull()
+      expect(container.querySelector('.escrefused')).toBeNull()
+      unmount()
+      vi.restoreAllMocks()
+    }
+  })
+
   it('a FAILED read is an amber admission and never the calm', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('the wire'))
     const { container } = render(
