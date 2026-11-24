@@ -77,7 +77,6 @@ class BrokenProductIsNamedAsTheProducts(unittest.TestCase):
             f"product FAIL:\n{text}")
         self.assertIn("a named person's answer did not get 200", text)
 
-    @unittest.expectedFailure
     def test_b_a_PRODUCT_STATEMENT_TIMEOUT_is_not_the_witnesses_HANG_GUARD(
             self):
         """OPEN: no pass of the organ or of a worker runs under a
@@ -89,8 +88,6 @@ class BrokenProductIsNamedAsTheProducts(unittest.TestCase):
         assertion fails, and the test ends `HangGuardFired`: "a statement ran
         past the hang guard (statement_timeout 10s)", of a statement that ran
         250 ms. Main's W5 and round one's FAIL it at the product assertion.
-        EXPECTED_FAILURE: #TBD-hang-guard-marks-product-timeouts, the hang guard's mark is set only by the witnesses' own statement_timeout, never by one the product sets
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_living_audience.py
         """
         with mock.patch.object(
                 living_audience, "open_task",
