@@ -201,7 +201,6 @@ class AttackR1TheChildIsKnownByAName(unittest.TestCase):
     def setUp(self):
         gh.handoff_isolated_store_fixture(self)
 
-    @unittest.expectedFailure
     def test_a_child_session_the_worker_names_itself_is_still_waited_for(self):
         """A child's connection opened from its spec's DSN, then named by the
         worker itself, holding a row lock (a dead child's lingering session
@@ -209,9 +208,6 @@ class AttackR1TheChildIsKnownByAName(unittest.TestCase):
         it is there. It returns at once, because the session no longer
         carries the child's name; under the same worker, C-W14's fence check
         finds no session and fails a correct product.
-        EXPECTED_FAILURE: #TBD-cutc-child-sessions-by-pid, the races module knows a child's sessions by what the worker cannot rename (their backend pids), so a worker that names its own sessions neither empties the dead-child wait nor fails C-W14's fence check
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_governed_handoff_races.py
-        EXPECTED_FAILURE_PATH: packages/spine/worker.py
         """
         name = R.cutc_child_name()
         child = psycopg.connect(make_conninfo(db_util.DSN, application_name=name))  # not autocommit
