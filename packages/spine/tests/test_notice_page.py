@@ -68,6 +68,11 @@ T1 = db_util.TENANT
 RELEASE = "notice-page-graph/v1"
 NOW = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
 APPROVER = "dean-rivera"
+#: #833: the hand's draft where a notice's words cannot be shown, as the
+#: receipt door's markup serves it (escaped once, the mark beside it); this
+#: module's copy, never the product's constant.
+CANNOT_DRAFT = (html.escape("This notice's words cannot be shown here.")
+                + " <small>DRAFT — not seated</small>")
 
 
 class Adapter:
@@ -506,9 +511,7 @@ class NoticePage(unittest.TestCase):
                     self.assertNotIn(said, r.text, f"a {state} notice "
                                      "carried on a message nobody should "
                                      "have sent")
-                    self.assertIn("This notice's words cannot be shown "
-                                  "here. <small>DRAFT — not seated</small>",
-                                  r.text)
+                    self.assertIn(CANNOT_DRAFT, r.text)
                 with self.conn.cursor() as cur:
                     cur.execute("SELECT fetch_count FROM "
                                 "spine.delivery_projections WHERE "
@@ -559,8 +562,7 @@ class NoticePage(unittest.TestCase):
         # not show its instructions as if they were (they would read as
         # current); it says the words cannot be shown (the hand's draft).
         self.assertNotIn(said, r.text, "an unknown state showed the words")
-        self.assertIn("This notice's words cannot be shown here. "
-                      "<small>DRAFT — not seated</small>", r.text)
+        self.assertIn(CANNOT_DRAFT, r.text)
         with self.conn.cursor() as cur:
             cur.execute("SELECT fetch_count FROM spine.delivery_projections "
                         "WHERE delivery_id = %s", (delivery_id,))
