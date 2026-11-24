@@ -3376,6 +3376,7 @@ def console_acknowledge_assignment(
         try:
             acknowledge_assignment(conn, tenant_id=tenant_id,
                                    card_id=str(row[0]),
+                                   assignment_id=str(assignment_id),
                                    now=datetime.now(timezone.utc))
         except ValueError as e:
             raise HTTPException(status_code=409, detail=str(e)) from None
@@ -3566,6 +3567,7 @@ def console_acknowledge_on_behalf(
         try:
             closed_for = acknowledge_on_behalf(
                 conn, tenant_id=tenant_id, card_id=str(row[0]),
+                assignment_id=str(assignment_id),
                 by=operator.handle, reason=body.reason,
                 now=datetime.now(timezone.utc))
         except ValueError as e:

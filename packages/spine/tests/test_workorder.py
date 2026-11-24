@@ -1893,10 +1893,11 @@ class WorkOrderTest(unittest.TestCase):
                 "display_name, password_hash) VALUES (%s, %s, %s, "
                 "crypt('meridian-sandbox', gen_salt('bf'))) "
                 "ON CONFLICT DO NOTHING", (T1, seat, seat))
-        assign_card(self.conn, tenant_id=T1, card_id=card,
-                    assignee_ref=seat, assigned_by="dispatch.rivera",
-                    ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+        aid = assign_card(self.conn, tenant_id=T1, card_id=card,
+                          assignee_ref=seat, assigned_by="dispatch.rivera",
+                          ack_deadline=NOW + timedelta(minutes=30), now=NOW)
         acknowledge(self.conn, tenant_id=T1, card_id=card,
+                    assignment_id=aid,
                     now=NOW + timedelta(minutes=4))
 
     def test_a_FOREIGN_in_progress_STARTS_the_resolve_track_in_EITHER_ORDER(
@@ -2292,10 +2293,12 @@ class WorkOrderTest(unittest.TestCase):
             wo, out = draft_work_order(conn, tenant_id=tenant, card_id=card,
                                        port=OwnStore(conn, tenant))
             self.assertIsInstance(out, Created)
-            assign_card(conn, tenant_id=tenant, card_id=card,
-                        assignee_ref=seat, assigned_by="dispatch.rivera",
-                        ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+            aid = assign_card(conn, tenant_id=tenant, card_id=card,
+                              assignee_ref=seat, assigned_by="dispatch.rivera",
+                              ack_deadline=NOW + timedelta(minutes=30),
+                              now=NOW)
             acknowledge(conn, tenant_id=tenant, card_id=card,
+                        assignment_id=aid,
                         now=NOW + timedelta(minutes=4))
             return card, wo, out.their_ref
 
