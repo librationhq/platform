@@ -573,24 +573,27 @@ class ProxyAckOpensResolution(unittest.TestCase):
 
         from packages.spine.assign.store import (acknowledge,
                                                  acknowledge_on_behalf)
-        a_card, b_card = self._card(), self._card()
-        a, b = self._assigned(a_card), self._assigned(b_card)
         now = datetime.now(timezone.utc)
         acts = (
-            ("acknowledge", lambda named: acknowledge(
-                self.conn, tenant_id=TENANT, card_id=a_card,
+            ("acknowledge", lambda card, named: acknowledge(
+                self.conn, tenant_id=TENANT, card_id=card,
                 assignment_id=named, now=now)),
-            ("acknowledge_on_behalf", lambda named: acknowledge_on_behalf(
-                self.conn, tenant_id=TENANT, card_id=a_card,
+            ("acknowledge_on_behalf", lambda card, named: acknowledge_on_behalf(
+                self.conn, tenant_id=TENANT, card_id=card,
                 assignment_id=named, by=DISPATCHER,
                 reason="answering for the day seat", now=now)),
         )
         for name, act in acts:
-            for what, named in (("another card's", b),
-                                ("another campus's", self.rival_assignment)):
+            for what in ("another card's", "another campus's"):
                 with self.subTest(f"{name}, {what} assignment"):
+                    # fresh cards per case, so a write that lands in one
+                    # case is that case's failure and no other's
+                    a_card, b_card = self._card(), self._card()
+                    a, b = self._assigned(a_card), self._assigned(b_card)
+                    named = (b if what == "another card's"
+                             else self.rival_assignment)
                     with self.assertRaises(ValueError):
-                        act(named)
+                        act(a_card, named)
                     self.assertEqual(self._row(a), ("assigned", None, None))
                     self.assertEqual(self._row(b), ("assigned", None, None))
                     for card in (a_card, b_card):
