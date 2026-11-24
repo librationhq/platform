@@ -248,7 +248,8 @@ class ThePlantedFiles(unittest.TestCase):
         self.assertRed({TEST_PATH: "BODY = '{\"endpoint\": \"" + SHORT + "\"}'\n"}, SHORT)
 
     def test_a_value_in_a_migration_LATER_than_the_landed_ones_is_red(self):
-        later = f"db/migrations/{LANDED_THROUGH + 1:04d}_planted.sql"
+        # A fixed number, never derived from the constant: raising LANDED_THROUGH by hand must turn this red.
+        later = "db/migrations/0144_planted.sql"
         self.assertRed({later: f"INSERT INTO t VALUES ('{SHORT}');\n"}, SHORT)
 
     def test_in_a_HANDOFF_file_every_spelling_but_the_handoffs_own_is_red(self):
@@ -280,7 +281,7 @@ class ThePlantedFiles(unittest.TestCase):
         self.assertSilent({TEST_PATH: "ENDPOINT = '+1' + '555' + '0161'\n"})
 
     def test_a_LANDED_migration_is_silent(self):
-        landed = f"db/migrations/{LANDED_THROUGH:04d}_planted.sql"
+        landed = "db/migrations/0143_planted.sql"
         self.assertSilent({landed: f"INSERT INTO t VALUES ('{SHORT}');\n"})
 
     def test_a_FOUNDER_PATH_is_silent_and_a_test_path_beside_it_is_not(self):
