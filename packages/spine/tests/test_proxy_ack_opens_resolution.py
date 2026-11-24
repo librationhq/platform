@@ -28,6 +28,21 @@ The failure modes these witness, named before they were written:
   F7 the status-first walk skipped or run where it must not be, and the
      work-order walk unable to proceed afterwards.
 
+Round two (#846's review, round one): both acks keyed their write on the
+CARD, so a reassignment landing between the route's guard and the store's
+lock was answered by acknowledging the NEW seat's assignment. The store now
+writes only the assignment the press NAMED, under the card lock:
+  G1 a press held behind an in-flight reassignment writes nothing, on
+     either path, and answers the route's own not-the-live-one sentence;
+  G3 the store refuses an assignment of another card or another campus.
+(G2, the committed-reassign window, is the reviewer's module's.)
+
+HOW A RACE IS HELD (round two, the reviewer's method): one act is parked
+at a named point inside its own transaction, after the lock it takes, and
+the other act's OWN backend is confirmed blocked by the parked act's OWN
+backend before the parked act is released; deadlocks are counted from
+`pg_stat_database.deadlocks` after the racing backends have exited.
+
 The campus is this file's own (`…0000000000ba`, unclaimed across
 packages/spine/tests when written); every seat and handle is fictional.
 """
@@ -53,6 +68,47 @@ PW = "meridian-sandbox"
 DISPATCHER = "dispatch-okafor"
 SECOND = "dispatch-lindqvist"
 ASSIGNEE = "facilities-day"
+#: The seat the work is redirected to when the assignee does not answer.
+NIGHT = "grounds-night"
+#: A rival campus, for the store's cross-campus refusal (G3).
+RIVAL = "00000000-0000-4000-8000-0000000000bb"
+REASSIGN = "/api/console/assignments/{}/reassign"
+
+
+class _Park:
+    """Parks the FIRST arrival at a named point until `release` is set,
+    and records the parked backend's pid."""
+
+    def __init__(self):
+        self.reached = threading.Event()
+        self.release = threading.Event()
+        self.pid = None
+        self.used = False
+
+    def park(self, conn):
+        if self.used:
+            return
+        self.used = True
+        self.pid = conn.info.backend_pid
+        self.reached.set()
+        if not self.release.wait(60):
+            raise RuntimeError("the parked act was never released")
+
+
+class _Spy:
+    """Records the backend of the Nth entry into a wrapped store call."""
+
+    def __init__(self, real, nth=1):
+        self.real, self.nth, self.calls = real, nth, 0
+        self.entered = threading.Event()
+        self.pid = None
+
+    def __call__(self, conn, **kw):
+        self.calls += 1
+        if self.calls == self.nth:
+            self.pid = conn.info.backend_pid
+            self.entered.set()
+        return self.real(conn, **kw)
 ON_BEHALF = "/api/console/assignments/{}/acknowledge-on-behalf"
 DIRECT = "/api/console/assignments/{}/acknowledge"
 
@@ -76,18 +132,46 @@ class ProxyAckOpensResolution(unittest.TestCase):
                 "College',true)", (TENANT,))
             cur.execute("SELECT set_config('app.tenant_id',%s,false)",
                         (TENANT,))
-            for seat in (DISPATCHER, SECOND, ASSIGNEE):
+            for seat in (DISPATCHER, SECOND, ASSIGNEE, NIGHT):
                 cur.execute(
                     "INSERT INTO spine.operators (tenant_id, handle, "
                     "display_name, password_hash) VALUES (%s,%s,%s,"
                     "crypt(%s,gen_salt('bf')))", (TENANT, seat, seat, PW))
         cls.sessions = {}
+        # THE RIVAL CAMPUS, on its own connection acting as that campus: one
+        # card, one open assignment to one of its own seats.
+        from datetime import datetime, timedelta, timezone
+
+        from packages.spine.assign.store import assign_card
+        cls.rival = psycopg.connect(db_util.DSN, autocommit=True)
+        with cls.rival.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+                "synthetic) VALUES (%s,'proxy-ack-rival','Proxy Ack Rival "
+                "College',true)", (RIVAL,))
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                        (RIVAL,))
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, "
+                "display_name, password_hash) VALUES (%s,'rival-seat',"
+                "'Rival Seat',crypt(%s,gen_salt('bf')))", (RIVAL, PW))
+            cur.execute(
+                "INSERT INTO spine.cards (tenant_id, base, resolve, protect) "
+                "VALUES (%s,'active','owner_assigned','impact_assessing') "
+                "RETURNING card_id", (RIVAL,))
+            cls.rival_card = str(cur.fetchone()[0])
+        now = datetime.now(timezone.utc)
+        cls.rival_assignment = assign_card(
+            cls.rival, tenant_id=RIVAL, card_id=cls.rival_card,
+            assignee_ref="rival-seat", assigned_by="rival-seat",
+            ack_deadline=now + timedelta(minutes=30), now=now)
 
     @classmethod
     def tearDownClass(cls):
         for client in cls.sessions.values():
             client.close()
         cls.conn.close()
+        cls.rival.close()
 
     # ── fixtures ─────────────────────────────────────────────────────────
     def seat(self, handle):
@@ -166,6 +250,64 @@ class ProxyAckOpensResolution(unittest.TestCase):
             self.assertEqual([r[0] for r in cur.fetchall()], [],
                              "a seal quarantined at the fold: the act has "
                              "no permanent record")
+
+    def _reassign(self, assignment, to=NIGHT):
+        return self.seat(DISPATCHER).post(REASSIGN.format(assignment), json={
+            "assignee_ref": to, "ack_minutes": 30,
+            "reason": "the day seat has not answered its radio"})
+
+    def _deadlocks(self):
+        with psycopg.connect(db_util.DSN, autocommit=True) as c:
+            c.execute("SELECT pg_stat_clear_snapshot()")
+            return c.execute(
+                "SELECT deadlocks FROM pg_stat_database WHERE datname = "
+                "current_database()").fetchone()[0]
+
+    def _wait_blocked(self, waiter, blocker):
+        """Confirms the waiter's OWN backend is blocked by the parked act's
+        OWN backend — a state the parked act holds until it is released."""
+        with psycopg.connect(db_util.DSN, autocommit=True) as w:
+            end = time.monotonic() + 20
+            while time.monotonic() < end:
+                if w.execute("SELECT %s = ANY(pg_blocking_pids(%s))",
+                             (blocker, waiter)).fetchone()[0]:
+                    return
+                time.sleep(0.05)
+        self.fail(f"backend {waiter} was never blocked by {blocker}: the "
+                  "interleaving was not forced and this proves nothing")
+
+    def _wait_gone(self, pids):
+        """The racing backends have exited, so their counters are flushed."""
+        pids = [p for p in pids if p is not None]
+        with psycopg.connect(db_util.DSN, autocommit=True) as w:
+            end = time.monotonic() + 20
+            while time.monotonic() < end:
+                if not w.execute("SELECT count(*) FROM pg_stat_activity "
+                                 "WHERE pid = ANY(%s)", (pids,)
+                                 ).fetchone()[0]:
+                    return
+                time.sleep(0.05)
+        self.fail(f"backends {pids} never exited")
+
+    @staticmethod
+    def _thread(fn):
+        out = {}
+
+        def run():
+            try:
+                out["r"] = fn()
+            except BaseException as exc:  # reported, never swallowed
+                out["error"] = exc
+        t = threading.Thread(target=run)
+        t.start()
+        return t, out
+
+    def _joined(self, t, out):
+        t.join(60)
+        self.assertFalse(t.is_alive(), "an act hung")
+        if "error" in out:
+            raise out["error"]
+        return out["r"]
 
     def _work_order(self, card):
         from packages.spine.workorder.contract import Created
@@ -257,86 +399,214 @@ class ProxyAckOpensResolution(unittest.TestCase):
     # ── F2b · F3 ─────────────────────────────────────────────────────────
     def test_TWO_presses_at_once_answer_ONE_200_and_ONE_409_never_a_deadlock(
             self):
-        """F2b and F3. The first press is held inside its own transaction,
-        after its seal and before the resolve step, until the second
-        press is seen WAITING on a database lock; then it proceeds. With
-        the card lock taken once, first, FOR UPDATE (the direct path's
-        law), the second waits at its opening read, then meets the moved
-        row and refuses with the store's sentence. With a FOR SHARE
-        opening read upgraded by the resolve step, two on-behalf presses
-        each hold the share lock and wait on each other, and PostgreSQL
-        kills one: a 500 for a person who pressed a lawful button.
+        """F2b and F3. The first press is parked inside its own transaction,
+        after its seal and before the resolve step; the second press's OWN
+        backend is confirmed blocked by the first's; then the first
+        proceeds. With the card lock taken once, first, FOR UPDATE (the
+        direct path's law), the second waits at its opening read, then
+        meets the moved row and refuses with the store's sentence. With a
+        FOR SHARE opening read upgraded by the resolve step, two on-behalf
+        presses each hold the share lock and wait on each other, and
+        PostgreSQL kills one: a 500 for a person who pressed a lawful
+        button, and a deadlock the database counts.
 
         Three pairings: two dispatchers; the dispatcher held while the
         assignee presses; the assignee held while the dispatcher
         presses."""
+        from packages.spine.api import console_api
         from packages.spine.assign import store as store_mod
         pairings = (
             ("two dispatchers", "assign.acknowledged_on_behalf",
+             "acknowledge_on_behalf", 2,
              lambda a: self._proxy(a),
              lambda a: self._proxy(a, by=SECOND,
                                    reason="pressing it from the night desk")),
             ("dispatcher held, assignee presses",
-             "assign.acknowledged_on_behalf",
+             "assign.acknowledged_on_behalf", "acknowledge_assignment", 1,
              lambda a: self._proxy(a), lambda a: self._direct(a)),
             ("assignee held, dispatcher presses", "assign.acknowledged",
+             "acknowledge_on_behalf", 1,
              lambda a: self._direct(a), lambda a: self._proxy(a)),
         )
-        for name, held_literal, first, second in pairings:
+        for name, held_literal, second_fn, nth, first, second in pairings:
             with self.subTest(name):
                 self.seat(DISPATCHER), self.seat(SECOND), self.seat(ASSIGNEE)
                 card = self._card()
                 assignment = self._assigned(card)
-                watcher = psycopg.connect(db_util.DSN, autocommit=True)
-                outcome = {"waited": False, "held": 0}
-                racer = threading.Thread(
-                    target=lambda: outcome.__setitem__(
-                        "second", second(assignment)))
-                real = store_mod._stage
+                before = self._deadlocks()
+                park = _Park()
+                spy = _Spy(getattr(console_api, second_fn), nth=nth)
+                real_stage = store_mod._stage
 
-                def hold_then_proceed(cur, tenant_id, card_id, literal,
-                                      payload, _held=held_literal):
-                    real(cur, tenant_id, card_id, literal, payload)
-                    if literal != _held or outcome["held"]:
-                        return
-                    outcome["held"] += 1
-                    racer.start()
-                    for _ in range(200):
-                        with watcher.cursor() as w:
-                            w.execute(
-                                "SELECT count(*) FROM pg_stat_activity "
-                                "WHERE datname = current_database() "
-                                "AND wait_event_type = 'Lock'")
-                            if w.fetchone()[0] > 0:
-                                outcome["waited"] = True
-                                break
-                        time.sleep(0.05)
+                def stage(cur, tenant_id, card_id, literal, payload,
+                          _held=held_literal, _park=park):
+                    real_stage(cur, tenant_id, card_id, literal, payload)
+                    if literal == _held:
+                        _park.park(cur.connection)
 
-                try:
-                    with mock.patch.object(store_mod, "_stage",
-                                           hold_then_proceed):
-                        outcome["first"] = first(assignment)
-                        racer.join(30)
-                finally:
-                    watcher.close()
-                self.assertFalse(racer.is_alive(), "the second press hung")
-                self.assertTrue(outcome["waited"],
-                                "the second press was never seen waiting "
-                                "on a lock: the interleaving was not forced "
-                                "and this proves nothing")
-                codes = (outcome["first"].status_code,
-                         outcome["second"].status_code)
-                self.assertEqual(
-                    codes, (200, 409),
-                    f"{name}: {outcome['first'].text} | "
-                    f"{outcome['second'].text}")
-                self.assertIn("already acknowledged",
-                              outcome["second"].json()["detail"])
+                with mock.patch.object(store_mod, "_stage", stage), \
+                        mock.patch.object(console_api, second_fn, spy):
+                    try:
+                        ft, fout = self._thread(lambda: first(assignment))
+                        self.assertTrue(park.reached.wait(30),
+                                        "the first press never parked")
+                        st, sout = self._thread(lambda: second(assignment))
+                        self.assertTrue(spy.entered.wait(30),
+                                        "the second press never reached "
+                                        "the store")
+                        self._wait_blocked(spy.pid, park.pid)
+                    finally:
+                        park.release.set()
+                    one, two = self._joined(ft, fout), self._joined(st, sout)
+                self._wait_gone([park.pid, spy.pid])
+                self.assertEqual(self._deadlocks(), before,
+                                 f"{name}: a deadlock was counted: "
+                                 f"{one.text} | {two.text}")
+                self.assertEqual((one.status_code, two.status_code),
+                                 (200, 409), f"{name}: {one.text} | {two.text}")
+                self.assertIn("already acknowledged", two.json()["detail"])
                 self.assertEqual(self._tuple(card)[:2],
                                  ("active", "acknowledged"))
                 self.assertEqual(len(self._acks_staged(card)), 1,
                                  "two presses at once sealed two "
                                  "acknowledgments")
+
+    # ── G1 · G5 · G6 · G8 (round two) ────────────────────────────────────
+    def test_a_press_HELD_behind_a_REASSIGN_writes_NOTHING_on_EITHER_path(
+            self):
+        """G1. The dispatcher redirects the assignee's unanswered hand-off
+        to the night seat; the redirect is parked inside its transaction
+        after it closed the old row. A press on the OLD row passes the
+        route's guard (the row still reads `assigned` outside the lock),
+        and its store call is confirmed blocked by the redirect's backend;
+        then the redirect commits. On BOTH paths (the assignee's own
+        press, a dispatcher's press on her behalf) the press must write
+        only the assignment it NAMED — which is now history — so: 409, the
+        night seat's row `assigned` with no closer, no acknowledgment
+        sealed, the card at `owner_assigned`, the new assignment still on
+        the lane, no deadlock counted.
+
+        G5 · G6: the refusal is the route family's own answer for a row
+        that is not the live one, EQUAL to what the route's guard says when
+        the same row is pressed again — never "already acknowledged"
+        (nobody acknowledged anything) and never "nobody holds it" (the
+        night seat does).
+
+        G8: a store whose write is keyed on the CARD again acknowledges the
+        night seat's row here — on the direct path in the night seat's own
+        name, a statement it never made."""
+        from packages.spine.api import console_api
+        from packages.spine.assign import store as store_mod
+        paths = (
+            ("the assignee's own press", "acknowledge_assignment",
+             lambda a: self._direct(a)),
+            ("a dispatcher's press on her behalf", "acknowledge_on_behalf",
+             lambda a: self._proxy(a, by=SECOND)),
+        )
+        for name, fn, press in paths:
+            with self.subTest(name):
+                self.seat(DISPATCHER), self.seat(SECOND), self.seat(ASSIGNEE)
+                card = self._card()
+                old = self._assigned(card)
+                before = self._deadlocks()
+                park = _Park()
+                spy = _Spy(getattr(console_api, fn))
+                real_stage = store_mod._stage
+
+                def stage(cur, tenant_id, card_id, literal, payload,
+                          _park=park):
+                    real_stage(cur, tenant_id, card_id, literal, payload)
+                    if literal == "assign.reassigned":
+                        _park.park(cur.connection)
+
+                with mock.patch.object(store_mod, "_stage", stage), \
+                        mock.patch.object(console_api, fn, spy):
+                    try:
+                        rt, rout = self._thread(lambda: self._reassign(old))
+                        self.assertTrue(park.reached.wait(30),
+                                        "the redirect never parked")
+                        pt, pout = self._thread(lambda: press(old))
+                        self.assertTrue(spy.entered.wait(30),
+                                        "the press never reached the store")
+                        self._wait_blocked(spy.pid, park.pid)
+                    finally:
+                        park.release.set()
+                    moved = self._joined(rt, rout)
+                    pressed = self._joined(pt, pout)
+                self.assertEqual(moved.status_code, 200, moved.text)
+                new = moved.json()["assignment_id"]
+                self._wait_gone([park.pid, spy.pid])
+                self.assertEqual(self._deadlocks(), before,
+                                 f"{name}: a deadlock was counted")
+                self.assertEqual(
+                    pressed.status_code, 409,
+                    f"{name}: a press on the old row landed: {pressed.text}; "
+                    f"the night seat's row is {self._row(new)}, the acks "
+                    f"{[(lit, p['_actor']['ref']) for lit, p in self._acks_staged(card)]}")
+                self.assertEqual(self._row(new), ("assigned", None, None),
+                                 f"{name}: the night seat's assignment was "
+                                 "closed by a press aimed at the old one")
+                self.assertEqual(self._acks_staged(card), [])
+                self.assertEqual(self._tuple(card)[:2],
+                                 ("active", "owner_assigned"))
+                self.assertIn(new, self._lane(DISPATCHER),
+                              "the night seat's owed assignment left the lane")
+                guard = press(old)
+                self.assertEqual(guard.status_code, 409, guard.text)
+                self.assertEqual(
+                    pressed.json()["detail"], guard.json()["detail"],
+                    f"{name}: the store's refusal and the route's guard "
+                    "answer the same fact in different words")
+                self.assertIn("not the card's live one",
+                              pressed.json()["detail"])
+
+    # ── G3 (round two) ───────────────────────────────────────────────────
+    def test_the_STORE_writes_only_the_NAMED_assignment_never_another_cards_or_campus(
+            self):
+        """G3. The route derives the card from the named row in its own
+        campus, so it cannot hand the store a mismatched pair; the store is
+        the one place that must refuse one. Each ack, handed card A with
+        card B's assignment, or with a rival campus's assignment, refuses
+        (a `ValueError`, the 409 family) and writes nothing: both rows stay
+        `assigned` with no closer, nothing is staged, no card moves."""
+        from datetime import datetime, timezone
+
+        from packages.spine.assign.store import (acknowledge,
+                                                 acknowledge_on_behalf)
+        a_card, b_card = self._card(), self._card()
+        a, b = self._assigned(a_card), self._assigned(b_card)
+        now = datetime.now(timezone.utc)
+        acts = (
+            ("acknowledge", lambda named: acknowledge(
+                self.conn, tenant_id=TENANT, card_id=a_card,
+                assignment_id=named, now=now)),
+            ("acknowledge_on_behalf", lambda named: acknowledge_on_behalf(
+                self.conn, tenant_id=TENANT, card_id=a_card,
+                assignment_id=named, by=DISPATCHER,
+                reason="answering for the day seat", now=now)),
+        )
+        for name, act in acts:
+            for what, named in (("another card's", b),
+                                ("another campus's", self.rival_assignment)):
+                with self.subTest(f"{name}, {what} assignment"):
+                    with self.assertRaises(ValueError):
+                        act(named)
+                    self.assertEqual(self._row(a), ("assigned", None, None))
+                    self.assertEqual(self._row(b), ("assigned", None, None))
+                    for card in (a_card, b_card):
+                        self.assertEqual(self._acks_staged(card), [])
+                        self.assertEqual(self._tuple(card)[:2],
+                                         ("active", "owner_assigned"))
+                    with self.rival.cursor() as cur:
+                        cur.execute(
+                            "SELECT state, acknowledged_by FROM "
+                            "spine.assignment_states WHERE assignment_id = %s",
+                            (self.rival_assignment,))
+                        self.assertEqual(cur.fetchone(), ("assigned", None))
+                        cur.execute(
+                            "SELECT resolve FROM spine.cards WHERE "
+                            "card_id = %s", (self.rival_card,))
+                        self.assertEqual(cur.fetchone()[0], "owner_assigned")
 
     # ── F4 ───────────────────────────────────────────────────────────────
     def test_the_SEALED_chain_names_the_DISPATCHER_and_ONLY_the_dispatcher(
