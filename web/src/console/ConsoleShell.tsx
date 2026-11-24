@@ -1,4 +1,6 @@
-import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode,
+} from 'react'
 
 import './console-tokens.css'
 import './console-shell.css'
@@ -11,7 +13,10 @@ import { Ledger } from './Ledger'
 import { Quarantine } from './Quarantine'
 import { Storm } from './Storm'
 import { hasVisibleCharacter } from './reason'
-import { SessionEnds, useConsoleRead } from './session'
+import {
+  Drafts, SessionEnds, useConsoleRead, useDraft, useSessionCheck,
+  type DraftStore,
+} from './session'
 
 // THE OPERATOR CONSOLE'S SHELL — pilot arc A · phase 1B, the first React
 // surface on the seated law.
@@ -406,8 +411,9 @@ function FreezeSwitch(
     onMoved: (next: SendPosture) => void },
 ) {
   const throwing = !posture.frozen_for_campus
+  const askSeam = useSessionCheck()
   const [uncovered, setUncovered] = useState(false)
-  const [reason, setReason] = useState('')
+  const [reason, setReason] = useDraft('freeze')
   const [holding, setHolding] = useState(false)
   const [sending, setSending] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
@@ -439,6 +445,7 @@ function FreezeSwitch(
           body: JSON.stringify({ reason }),
         },
       )
+      if (r.status === 401) askSeam()
       if (!r.ok) {
         const body = await r.json().catch(() => null)
         const detail = typeof body?.detail === 'string' ? body.detail : null
@@ -803,6 +810,31 @@ export function ConsoleShell() {
   // What a refused read or act asks: the seam, about the seat on screen when
   // it was made (a read keeps the function of the render it was made under).
   const askSeam = useCallback(() => recheck(seat, true), [recheck, seat])
+  // WHO IS TYPING: the seat the room belongs to. The room is keyed by it, so
+  // a different seat (another tab's sign-in, found by a re-check) is the
+  // session change it is: every panel remounts under the new seat.
+  const typist = seat.at === 'in'
+    ? JSON.stringify([seat.who.tenant_id, seat.who.operator_id, seat.who.handle])
+    : null
+  const roomKey = typist === null ? seat.at : typist
+  // HER TYPED WORDS, in this page's memory only (never browser storage: a
+  // reason can hold a person's words), under the seat that typed them. They
+  // outlive a session that ended, so the same seat signing in again gets
+  // them back; a different seat signing in drops every other seat's words.
+  const words = useRef(new Map<string, string>())
+  useEffect(() => {
+    if (typist === null) return
+    for (const key of [...words.current.keys()]) {
+      if (!key.startsWith(`${typist}|`)) words.current.delete(key)
+    }
+  }, [typist])
+  const drafts = useMemo<DraftStore | null>(() => (typist === null ? null : {
+    get: (key) => words.current.get(`${typist}|${key}`) || '',
+    set: (key, value) => {
+      if (value) words.current.set(`${typist}|${key}`, value)
+      else words.current.delete(`${typist}|${key}`)
+    },
+  }), [typist])
   // RULING 213 (2026-10-01, issue 534): "Every console route requires a witnessed
   // operator session." So the console SIGNS IN BEFORE IT READS: every read
   // below mounts only while a seat stands, and none is made while the seat
@@ -874,6 +906,8 @@ export function ConsoleShell() {
             than settled by widening his masthead. */}
         <div className="room">
           <SessionEnds.Provider value={askSeam}>
+          <Drafts.Provider value={drafts}>
+          <Fragment key={roomKey}>
           {/* THE CONTENT COLUMN, WHICH PHASE 1B LEFT EMPTY ON PURPOSE. Its
               comment then read "this phase has no content column… a phantom
               `<div>` that exists only to push a grid cell is scaffolding".
@@ -1058,6 +1092,8 @@ export function ConsoleShell() {
               the card is painted while the seat resolves and READ only once
               a seat stands. */}
           {painted && <ThisSeat seat={who} reading={reading} />}
+          </Fragment>
+          </Drafts.Provider>
           </SessionEnds.Provider>
         </div>
       </div>

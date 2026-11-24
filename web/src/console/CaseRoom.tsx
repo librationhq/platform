@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Entry } from './Entry'
 import { sentence } from './lexicon'
 import { hasVisibleCharacter } from './reason'
-import { useConsoleRead } from './session'
+import { useConsoleRead, useDraft, useSessionCheck } from './session'
 
 // THE CASE-ROOM — SCREEN 3, the notice/case READ half (DESIGN.md §5.6).
 //
@@ -397,7 +397,8 @@ function SignPanel(
   { n, seat, onSigned }:
   { n: CardNotice; seat: Seat | null; onSigned: () => void },
 ) {
-  const [reason, setReason] = useState('')
+  const askSeam = useSessionCheck()
+  const [reason, setReason] = useDraft(`sign:${n.notice_id}`)
   const [holding, setHolding] = useState(false)
   const [sending, setSending] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
@@ -424,6 +425,7 @@ function SignPanel(
         // the name comes from the session or the request is refused.
         body: JSON.stringify({ reason }),
       })
+      if (r.status === 401) askSeam()
       if (!r.ok) {
         const body = await r.json().catch(() => null)
         const detail = typeof body?.detail === 'string' ? body.detail : null
@@ -692,7 +694,8 @@ function RefusePanel(
   { n, seat, onRefused }:
   { n: CardNotice; seat: Seat | null; onRefused: () => void },
 ) {
-  const [reason, setReason] = useState('')
+  const askSeam = useSessionCheck()
+  const [reason, setReason] = useDraft(`reject:${n.notice_id}`)
   const [holding, setHolding] = useState(false)
   const [sending, setSending] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
@@ -719,6 +722,7 @@ function RefusePanel(
         // the session or the request is refused.
         body: JSON.stringify({ reason }),
       })
+      if (r.status === 401) askSeam()
       if (!r.ok) {
         const body = await r.json().catch(() => null)
         const detail = typeof body?.detail === 'string' ? body.detail : null

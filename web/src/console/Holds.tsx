@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { hasVisibleCharacter } from './reason'
-import { useConsoleRead } from './session'
+import {
+  useConsoleRead, useDraft, useSessionCheck, type SessionCheck,
+} from './session'
 
 // THE HOLDS — what keeps THIS card open, and the four acts that let a named
 // human release each one (THE LAST MILE · arc 1; founder ruling in council,
@@ -300,12 +302,16 @@ function HoldToSign(
 /** One act's POST, the siblings' wire shape: the server's own `detail`
  *  surfaced whole (§7.3 — never narrowed), a machine fallback only when a
  *  response carries no sentence at all (⚑ build-authored fallbacks). */
-async function post(url: string, body: unknown, fallback: string) {
+async function post(url: string, body: unknown, fallback: string,
+                    askSeam: SessionCheck) {
   const r = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
+  // A 401 asks the session seam (ruling 213, issue 534 round two); the act
+  // still throws its own refusal below and is never shown as done.
+  if (r.status === 401) askSeam()
   if (!r.ok) {
     const parsed = await r.json().catch(() => null)
     // A validation 422's detail is a LIST, not a sentence — only a string
@@ -337,7 +343,8 @@ function ReleaseAct(
     lead: React.ReactNode; meta: string; seat: Seat
     onActed: () => void },
 ) {
-  const [reason, setReason] = useState('')
+  const askSeam = useSessionCheck()
+  const [reason, setReason] = useDraft(`release:${id}`)
   const [sending, setSending] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
   const ready = hasVisibleCharacter(reason) && !sending
@@ -347,7 +354,7 @@ function ReleaseAct(
     try {
       // The reason is the body's ONE fact — the human is the session's
       // witnessed operator, and every one of these bodies FORBIDS extras.
-      await post(url, { reason }, 'the act was refused')
+      await post(url, { reason }, 'the act was refused', askSeam)
       onActed()
     } catch (err) {
       setRefused((err as Error).message)

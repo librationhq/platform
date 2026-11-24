@@ -78,9 +78,12 @@ ACT_PANELS = frozenset({
 
 #: THE HOUSE'S OWN MARKER for a panel that collects an operator's typed
 #: reason. Uniform across all six today. It is the COMPLETENESS instrument,
-#: never the census — see `ACT_PANELS`.
+#: never the census — see `ACT_PANELS`. (Issue 534, round two: a panel's
+#: reason may live in `session.ts::useDraft`, the page-memory store that
+#: outlives a session that ended, so the marker reads `useDraft` too — the
+#: lawful change this marker's own test says to make here.)
 _REASON_STATE = re.compile(r"const\s*\[\s*reason\s*,\s*set\w+\s*\]"
-                           r"\s*=\s*useState")
+                           r"\s*=\s*use(?:State|Draft)\b")
 _JS_COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
 
 
