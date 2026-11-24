@@ -58,6 +58,16 @@ class ARefusedNoticeTheClockEnds(rs._Refused, unittest.TestCase):
     def setUp(self):
         self.sign, _, _ = self._authority()
 
+    def _beat_at(self, send_clock, wire=None):
+        """#898's beat (`rs._Refused._beat_at`), with the campus-window seam
+        the page lane needs (`worker.beat` skips the page organ whole
+        without one): business hours, so only the page lane's any-hour arm,
+        the unreached high-need person, pages."""
+        return loop.worker.beat(self.conn, tenant_id=T1, adapter=wire,
+                                sign=self.sign, now=loop.NOW,
+                                send_clock=send_clock,
+                                window_at=lambda moment: "business_hours")
+
     def _notices_read(self, card, notice):
         self._sign_in()
         r = self.client.get(f"/api/console/cards/{card}/notices")
