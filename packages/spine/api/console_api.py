@@ -11,15 +11,22 @@ per route. The two routes that already exist there (`/api/console/queue`,
 where they are — moving them would be a large diff in the shared file to buy
 tidiness, which is the trade this boundary exists to refuse.
 
-**AUTH: THE AGGREGATE READS ARE UNAUTHENTICATED BY DECLARED HOUSE POSTURE;
-THOSE THAT SERVE A MEMBER'S OR A REPORTER'S REF ARE NOT (R3, ruled
+**AUTH: EVERY READ ON THIS ROUTER IS BEHIND `require_operator` (ruling 213,
+2026-10-01, *"Every console route requires a witnessed operator session"*;
+landed 2026-11-24, #534).** The history below is kept because each step of it
+was a ruling, but its present tense about open reads is retired: the
+aggregate reads' open posture ended with ruling 213.
+
+~~**AUTH: THE AGGREGATE READS ARE UNAUTHENTICATED BY DECLARED HOUSE POSTURE;
+THOSE THAT SERVE A MEMBER'S OR A REPORTER'S REF ARE NOT** (R3, ruled
 2026-08-12; C2-3, ruled 2026-08-13; the card ledger, by the reporter-shield
 ruling of 2026-08-27).** The house sentence is `app.py::_witnessed_tier`'s
 (cited by NAME — the line reference that stood here, `app.py:376-378`, had
 already rotted onto an unrelated docstring): §6 puts SSO in Phase 2, so
 there is no session layer to authenticate against and the tier reads
 `unverified` for the same reason. That posture still governs
-`/send-posture` and the card notices — aggregates and operational facts.
+`/send-posture` and the card notices — aggregates and operational facts.~~
+(RETIRED 2026-11-24, #534: ruling 213 ended that posture for both.)
 (~~"`/send-posture`, the card ledger and the card notices — aggregates, chain
 entries and operational facts"~~ — RETIRED 2026-09-26, old words kept: the
 card ledger left the open posture with the reporter-shield ruling of
@@ -67,18 +74,20 @@ one guard, which is the shape R3 was already reaching for: what a witnessed
 seat may SEE about an unreached person and what it may DO about them are the
 same seat's business and nobody else's.
 
-**`/send-posture` STAYS OPEN and is worth naming beside it**, because it does
+**~~`/send-posture` STAYS OPEN~~ `/send-posture` IS GATED TOO (ruling 213,
+#534) and is worth naming beside it**, because it does
 carry a wider posture than the queue's: it reports whether the campus's sends
 are frozen and names the human who threw the switch — operational intelligence
 about a campus's safety machinery, but not reporter data and not person-data.
-That is the line R3 draws: a person's ref is behind the seat, a campus's
-posture is not.
+That is the line R3 drew: a person's ref is behind the seat, a campus's
+posture ~~is not~~ was not, until ruling 213 put every console read behind it.
 
 **AND SINCE R2 THAT READ HAS THE GRAVEST ACT IN THE PRODUCT UNDER IT** —
 `POST /api/console/send-posture/freeze` and `…/freeze/lift`, behind the same
-`require_operator` and fed the same `operator.handle`. The READ stays open and
-the ACTS are gated, which is the whole shape of this router: seeing a campus's
-posture is not the same permission as stopping every send on it.
+`require_operator` and fed the same `operator.handle`. ~~The READ stays open
+and the ACTS are gated~~ The READ and the ACTS are both gated now (ruling 213),
+and seeing a campus's posture is still not the same act as stopping every send
+on it: the read takes a seat; the throw takes a seat, a reason and the hold.
 
 **AND SINCE C4-3 THE DEAD-LETTER HAS A READER AND A HAND** — `GET
 /api/console/quarantine` and `POST /api/console/quarantine/{id}/readmit`, the
@@ -194,8 +203,11 @@ further down.
 reporter-shield ruling of 2026-08-27, `/stale`, born gated with its acting
 sibling, `/dispatch` since 2026-08-29, born gated with its three acts, and
 `/cards/{id}/holds` since 2026-08-30, born gated with its two;
-`console/escalation_read.py` records them beside those that stay open under
-the declared T0 posture. `/holds` carries NO person-data at all — ids, slot
+`console/escalation_read.py` records them beside those that ~~stay open under
+the declared T0 posture~~ stayed open until ruling 213; since #534 the
+send-posture and notices reads here, and the queue and evidence reads in
+`app.py`, are gated too, and the census in `test_console_route_guard.py` holds
+every console route but the four sign-in doors to the guard. `/holds` carries NO person-data at all — ids, slot
 indices, machine state words and timestamps — so its gate is the
 quarantine's shape (C4-3), not R3's: the list exists for the hand that
 works it.)
@@ -273,9 +285,11 @@ from packages.spine.workorder.store import CLOSE_CAUSES, close_work_order
 
 router = APIRouter(prefix="/api/console", tags=["console"])
 
-#: **THE FLAT REFUSAL — ONE SENTENCE FOR EVERY CARD-SCOPED MISS.** The ledger
-#: and the notices are unauthenticated (see the module docstring) and the
-#: export is gated since C2-3 — but the flatness is owed on all three, because
+#: **THE FLAT REFUSAL — ONE SENTENCE FOR EVERY CARD-SCOPED MISS.** ~~The
+#: ledger and the notices are unauthenticated (see the module docstring) and
+#: the export is gated since C2-3~~ All three are gated now (the export since
+#: C2-3, the ledger since 2026-08-27, the notices since ruling 213, #534) —
+#: but the flatness is owed on all three, because
 #: a refusal that distinguished "no such card" from "a card in another campus"
 #: from "a card nothing has sealed yet" would let a caller walk the id space
 #: and learn which cards exist. A gate narrows WHO may walk it; it does not
@@ -414,7 +428,8 @@ def _conn():
         conn.close()
 
 
-@router.get("/send-posture", response_model=SendPosture)
+@router.get("/send-posture", response_model=SendPosture,
+            dependencies=[Depends(require_operator)])
 def console_send_posture() -> SendPosture:
     """The rail's `Sends` row — may this campus send right now, and if not,
     who stopped it and why.
@@ -425,8 +440,10 @@ def console_send_posture() -> SendPosture:
     *"a cover, a 3-second hold, a name and a typed reason (DESIGN.md §5.8)"*;
     they landed on exactly that shape, and the 3-second hold is §5.8's own
     drawn `3000ms` press (`--dur-freeze-throw`), not the 900ms sign-hold.
-    THIS endpoint still cannot change the switch: it has no body, no
-    dependency, and no writer.
+    THIS endpoint still cannot change the switch: it has no body and no
+    writer, and its one dependency is the seat (~~"no dependency"~~ —
+    ruling 213, #534: `require_operator`, on the decorator, so the body is
+    the same read it always was).
 
     **AND IT IS THE ACTS' OWN ANSWER.** Both freeze routes return this exact
     model from this exact function, so the rail's standing row and the act's
@@ -661,8 +678,9 @@ def console_escalations(
     ruled 2026-08-12: *"gate that one read now; the named-person surface
     stays on this seat"*).** It was the only one until C2-3 gated the export
     (2026-08-13) on this exact precedent; the AGGREGATE siblings — the
-    posture, the ledger, the notices — are unauthenticated by the declared
-    T0 house posture and stay that way. This is the one
+    posture, the ledger, the notices — ~~are unauthenticated by the declared
+    T0 house posture and stay that way~~ are gated too since (the ledger
+    2026-08-27; the posture and notices by ruling 213, #534). This is the one
     read whose RESPONSE MODEL carries `member_ref`; the export reaches refs
     the other way, inside verbatim sealed payloads (the module docstring +
     its own route say so), which is why it is now beside this one rather
@@ -936,9 +954,10 @@ def console_card_ledger(
     from the open queue, breaching E5.3 floor 2 (reporter identity is never
     exposed to accused parties, vendors, or recipients). Extending the C2-3 /
     R3 gate from the export route to the ledger closes it; an operator is a
-    witnessed seat, not an accused party, so the floor is satisfied. The
-    queue stays open — `console.queue` is the shield's own projection and
-    serves no `actor.ref`.
+    witnessed seat, not an accused party, so the floor is satisfied. ~~The
+    queue stays open~~ The queue is gated too since ruling 213 (#534);
+    `console.queue` is the shield's own projection and serves no
+    `actor.ref`.
 
     **AND SINCE #675 (2026-11-22, the founder's standing delegation) THE
     SEAT IS NOT HANDED THE MEMBER EITHER.** A member's act — her report, her
@@ -996,12 +1015,19 @@ def console_card_ledger_as_recorded(
             raise HTTPException(status_code=404, detail=_FLAT_MISS) from None
 
 
-@router.get("/cards/{card_id}/notices", response_model=CardNotices)
+@router.get("/cards/{card_id}/notices", response_model=CardNotices,
+            dependencies=[Depends(require_operator)])
 def console_card_notices(card_id: uuid.UUID) -> CardNotices:
     """One card's notices — §5.6's case-room read: each notice's triad
     (owner · the named approver + reason + time · expiry), its per-channel
     delivery ladder classed presumed-vs-confirmed, and its confession
     linkage where it corrects a sealed event.
+
+    **BEHIND `require_operator`** since ruling 213 (2026-10-01, landed
+    2026-11-24, #534). It was the one route on the guard census's docket
+    (`DOCKETED_OPEN`): it serves the signed body, the operator's
+    instruction, the approver and their reason, and that answered a caller
+    with no session until the ruling emptied the docket.
 
     A READ, and only a read. This endpoint cannot change a notice; the acts
     are their own routes behind `require_operator` (`…/approve` and
