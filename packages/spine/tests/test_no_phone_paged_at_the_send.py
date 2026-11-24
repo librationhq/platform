@@ -19,9 +19,10 @@ Every act is a public entry: a signed-in seat approves through the console's
 route and sets the on-call roster; `worker.beat` dispatches on a passed-in
 send clock and sweeps, pages and delivers the page over the SMS seam; the
 on-call's fake wire records what it receives; the escalations read is a
-signed-in seat's. One step is seated and says so: her email's accept moment
-is aged 61 minutes to stand for her email's own lapse, because the last-inch
-clock is the database's and no seam moves it.
+signed-in seat's. One witness is seated and says so (P1b): the last-inch
+clock is the database's and no seam moves it, and an accept moment fills
+once, so her email's own lapse is stood for by rows inserted with an email
+accepted 61 minutes ago.
 
 Fixtures are fictional: example.edu mail, dialable 201-555-01xx numbers.
 """
@@ -118,16 +119,30 @@ class NoPhonePagedAtTheSend(unittest.TestCase):
         self._approve(notice)
         return notice, refs
 
-    def _age_email(self, notice, ref, minutes):
-        """SEATED: her email's accept moment moved `minutes` back, standing
-        for the minutes that pass before her email's own window closes."""
+    def _seated(self, rows, high=()):
+        """SEATED (`test_withdrawn_fallback._active_with_rows` with high-need
+        people): an elevated notice signed for its people and set
+        `notice_active` directly, carrying the rows given, `[(ref, channel,
+        state, detail, accepted_minutes_ago)]`."""
+        people = {ref: {"high_need": ref in high, "phone": False}
+                  for ref, *_ in rows}
+        notice, _ = self._drafted("elevated", people)
+        self._approve(notice)
         with self.conn.cursor() as cur:
-            cur.execute(
-                "UPDATE spine.delivery_projections SET accepted_at = "
-                "accepted_at - make_interval(mins => %s) WHERE tenant_id = %s "
-                "AND notice_id = %s AND recipient_ref = %s AND channel = "
-                "'email'", (minutes, T1, notice, ref))
-            self.assertEqual(cur.rowcount, 1)
+            cur.execute("UPDATE spine.notices SET state = 'notice_active', "
+                        "expiry = now() + interval '1 day' "
+                        "WHERE notice_id = %s", (notice,))
+            for ref, channel, state, detail, ago in rows:
+                cur.execute(
+                    "INSERT INTO spine.delivery_projections (tenant_id, "
+                    "notice_id, recipient_ref, channel, endpoint, state, "
+                    "detail, accepted_at) VALUES (%s,%s,%s,%s,%s,%s,%s,"
+                    + ("NULL" if ago is None
+                       else f"now() - interval '{int(ago)} minutes'") + ")",
+                    (T1, notice, ref, channel,
+                     None if channel == "sms" else f"{ref}@example.edu",
+                     state, detail))
+        return notice
 
     # ── the witnesses ────────────────────────────────────────────────
     def test_P1_ELEVATED_high_need_with_NO_PHONE_is_paged_ONCE_at_the_send(
@@ -151,12 +166,33 @@ class NoPhonePagedAtTheSend(unittest.TestCase):
         self.assertEqual(unsigned, 401)
         self.assertEqual(listed, {hana: ("endpoint_suppressed", True,
                                          wf.OWNER, "notice_active")})
-        self._age_email(notice, hana, 61)
-        self.assertEqual(self._beat(s0 + timedelta(minutes=61)), 0,
-                         "the on-call was paged a second time at her lapse")
+        self.assertEqual(self._beat(s0 + timedelta(minutes=1)), 0,
+                         "the on-call was paged a second time")
         self.assertEqual(self._tasks(notice),
                          {hana: [("endpoint_suppressed", True, True)]})
         self.assertEqual(self._pages_for(notice), [hana])
+
+    def test_P1b_her_EMAIL_S_LAPSE_opens_no_second_task_and_no_second_page(
+            self):
+        """N2 (seated). Hana's email was taken 59 minutes ago, Hugo's 61;
+        neither has a phone, both are high-need. Hana is followed up at once
+        (`endpoint_suppressed`); Hugo's email has lapsed too, and the clock's
+        word comes first (`unreached_timeout`). Over two beats each has one
+        task and one page: the open task is one per person and a page is one
+        per task, so her email's later lapse adds nothing."""
+        hana, hugo = f"np-hana-{wf._letters()}", f"np-hugo-{wf._letters()}"
+        notice = self._seated([
+            (hana, "sms", "endpoint_suppressed", "no_endpoint", None),
+            (hana, "email", "dispatched", None, 59),
+            (hugo, "sms", "endpoint_suppressed", "no_endpoint", None),
+            (hugo, "email", "dispatched", None, 61)], high={hana, hugo})
+        s0 = self._db_now()
+        self.assertEqual(self._beat(s0), 2)
+        self.assertEqual(self._beat(s0 + timedelta(minutes=1)), 0)
+        self.assertEqual(self._tasks(notice), {
+            hana: [("endpoint_suppressed", True, True)],
+            hugo: [("unreached_timeout", True, True)]})
+        self.assertEqual(self._pages_for(notice), sorted([hana, hugo]))
 
     def test_P2_URGENT_the_same(self):
         """N1. An urgent notice (parallel): the same page at the send."""
