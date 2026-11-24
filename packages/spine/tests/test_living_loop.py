@@ -126,8 +126,8 @@ WREN = "loop-wren"          # high-need; the carrier REFUSES the number
 OKAFOR = "loop-okafor"      # reached
 NADIA = "loop-nadia"        # said STOP, opted out of email; suppressed
 TAM = "loop-tam"            # reached
-EP = {WREN: "+15550151", OKAFOR: "+15550152", NADIA: "+15550153",
-      TAM: "+15550154"}
+EP = {WREN: "+12015550151", OKAFOR: "+12015550152", NADIA: "+12015550153",
+      TAM: "+12015550154"}
 #: The second wire's addresses (ruling 71).
 MAIL = {ref: f"{ref}@example.edu" for ref in EP}
 #: The campus's own clock (Q-31). One name for both readers: the fixture
@@ -1319,6 +1319,10 @@ class LivingLoop(unittest.TestCase):
              # of the card-moving organs, because it measures what the
              # beat's own organs left waiting.
              "stale",
+             # the appeal's own clock (2026-11-22, issue #634): after the
+             # stale organ, before the page lane that pages what it
+             # escalates; it honours a stop like every sibling.
+             "appeal_clock",
              # organ 8 (2026-08-28): the page lane — it only READS what
              # organ 7 left, and it honours a stop like every sibling.
              "page",

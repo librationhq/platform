@@ -28,6 +28,7 @@ from packages.spine.tests import db_util  # noqa: E402
 
 TENANT = db_util.TENANT
 SEAT = "dean-rivera"  # 0092's fictional seeded seat
+HOLDER = "ops-lead"   # the on-call seated below, which holds her contests
 
 
 class AppealHitRecordAttack(unittest.TestCase):
@@ -53,7 +54,7 @@ class AppealHitRecordAttack(unittest.TestCase):
                         (TENANT,))
             cur.execute(
                 "INSERT INTO spine.oncall_contacts (tenant_id, contact_ref) "
-                "VALUES (%s, %s)", (TENANT, "ops-lead"))
+                "VALUES (%s, %s)", (TENANT, HOLDER))
 
     def setUp(self):
         self.client.cookies.clear()
@@ -92,9 +93,12 @@ class AppealHitRecordAttack(unittest.TestCase):
         self.assertEqual(len(held), 1, "fixture: no content key to hold")
 
     def _sign_in(self):
+        # (2026-11-22, issue #651: ~~SEAT~~: only the seat that holds a
+        # contest answers it, and this module's contests are held by the
+        # on-call it seats, `HOLDER`)
         signed_in = self.client.post(
             "/api/console/session/login",
-            json={"handle": SEAT, "password": "meridian-sandbox"})
+            json={"handle": HOLDER, "password": "meridian-sandbox"})
         self.assertEqual(signed_in.status_code, 200, signed_in.text)
 
     def _answer(self, appeal_id, outcome):
@@ -158,51 +162,48 @@ class AppealHitRecordAttack(unittest.TestCase):
                       "answer and never the other")
         self.assertIn(appeal.OUTCOME_WORDS["covered"], page)
 
-    @unittest.expectedFailure
-    def test_OPEN_her_page_shows_each_answer_when_the_alarm_repeats_her_words(self):
-        """OPEN (AP1 attack round one on e1877b65; stands at f469ba09). A calm
-        contest, then the same words tripping the wire inside the burst, are
-        now two appeals (this change's road), each answered alone. Her
-        receipt page reads the newest only (`appeal.receipt`: `ORDER BY
-        a.created_at DESC LIMIT 1`), so the answer to her first contest never
-        reaches her. The read is main's and this change does not touch it;
-        main reaches the same state by other words (the test below). The
-        founder decided on #481 (21 November 2026): land AP1 as scoped and
-        fix the page as its own issue, #624.
-        EXPECTED_FAILURE: #624, her receipt page shows every contest on her receipt, each in its own state.
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
-        EXPECTED_FAILURE_PATH: packages/spine/api/receipt_door.py
+    def test_her_page_shows_each_answer_when_the_alarm_repeats_her_words(self):
+        """Found OPEN by AP1's attack (round one on e1877b65; it stood at
+        f469ba09): a calm contest, then the same words tripping the wire
+        inside the burst, are two appeals (AP1's road), each answered alone,
+        and her receipt page read the newest only, so the answer to her first
+        contest never reached her. The founder decided on #481 (21 November
+        2026): land AP1 as scoped and fix the page as its own issue, #624.
+        (2026-11-22, issue #624: cured. Her page lists every contest on her
+        receipt, each in its own state; the expected-failure mark that waited
+        for #624 is removed with that change and this stands as an ordinary
+        test.)
         """
         self._each_answer_reaches_her_page(same_words=True)
 
-    @unittest.expectedFailure
-    def test_OPEN_her_page_shows_each_answer_when_the_alarm_uses_other_words(self):
-        """OPEN, the same defect on the road main already has (a hit steps
-        the identity leg aside and other words carry another content key).
-        EXPECTED_FAILURE: #624, her receipt page shows every contest on her receipt, each in its own state.
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
-        EXPECTED_FAILURE_PATH: packages/spine/api/receipt_door.py
+    def test_her_page_shows_each_answer_when_the_alarm_uses_other_words(self):
+        """The same defect on the road main already had (a hit steps the
+        identity leg aside and other words carry another content key).
+        (2026-11-22, issue #624: cured; its mark is removed with that
+        change.)
         """
         self._each_answer_reaches_her_page(same_words=False)
 
     # ── finding 2: a repeat alarm on a reopened card is never held ───────
-    @unittest.expectedFailure
-    def test_OPEN_a_repeat_alarm_engages_her_card_once_it_is_reopened(self):
-        """OPEN (AP1 attack round two, on f469ba09). Her contest trips the
-        wire while her report's card is closed, so the hit is sealed true on
-        its own `appeal.opened` and the engage compare-and-swap does nothing
-        (a terminal card cannot hold). A named human then reopens the card
-        for correction: overlay `none`, base `reopened_for_correction`,
-        eligible. She repeats the same alarm inside the burst. It collapses
-        into the earlier appeal, whose recorded hit is true, and the
-        collapse attempts no engagement: the reply leads with 911, the card
-        stays unheld, and no sweep can take it to a human. Main collapses the
-        same repeat into the same appeal (the content leg collapses every
-        same-receipt repeat there); this change keeps that for a recorded
-        true hit (`_same_words`) and does not touch the collapse's return
-        in `open_appeal`.
-        EXPECTED_FAILURE: #669, a hit that collapses into an open appeal still takes the card's overlay_engage compare-and-swap where the card can hold, or does not collapse into an appeal whose own act did not engage it.
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
+    def test_a_repeat_alarm_engages_her_card_once_it_is_reopened(self):
+        """Found OPEN by AP1's attack (round two, on f469ba09). Her contest
+        tripped the wire while her report's card was closed, so the hit was
+        sealed true on its own `appeal.opened` and the engage
+        compare-and-swap did nothing (a terminal card cannot hold). A named
+        human then reopened the card for correction: overlay `none`, base
+        `reopened_for_correction`, eligible. She repeated the same alarm
+        inside the burst. It collapsed into the earlier appeal, whose
+        recorded hit was true, and the collapse attempted no engagement: the
+        reply led with 911, the card stayed unheld, and no sweep could take
+        it to a human. Main collapsed the same repeat into the same appeal
+        (the content leg collapsed every same-receipt repeat there); AP1
+        kept that for a recorded true hit (`_same_words`) and did not touch
+        the collapse's return in `open_appeal`.
+        (2026-11-22, issue #669: cured. A repeat of her true alarm folds
+        only while her card cannot hold; on a card that can, it opens its
+        own appeal and act, which engage the card. The expected-failure mark
+        that waited for #669 is removed with that change and this stands as
+        an ordinary test.)
         """
         report, tag = self._report()
         alarm = f"There is smoke in the fictional {tag} hall."

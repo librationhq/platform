@@ -1502,6 +1502,21 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # the admitted PostgreSQL environment. No universal collation claim.
     # Provisional number: re-key together with the migration at integration.
     "0138": ["DROP CONSTRAINT"],
+    # Issue #634: 0142's TWO drops are 0115's own DROP+re-ADD discipline.
+    # (a) send_policy_value_is_typed restated whole from its newest statement
+    # (0136), every prior arm byte-identical, one arm added:
+    # appeal_answer_escalation, {"minutes": a whole number from 1 to 1440}
+    # and no other field (round one of the attack), its first row
+    # PROVISIONAL (PS-119). (b) the page lane's subject vocabulary restated
+    # whole from its newest statement (0127) with one word appended,
+    # appeal_unanswered: a page for an unanswered appeal names the appeal,
+    # paged after hours by the lane as it stands. Re-witnessed live in
+    # db/apply_harness.py by the incumbent probes named="send_policy_value_is_typed"
+    # and named="pages_subject_kind_check", which still refuse an unlisted
+    # key and a bogus subject on the final schema; the new arm's and the new
+    # word's own positive and negative probes are in test_appeal_clock.py.
+    # The number is the next free on main; re-key with the migration.
+    "0142": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
@@ -1575,6 +1590,9 @@ _WEAKENING = re.compile(
     # its enclosure ALWAYS trigger and scoped RLS table: 116 and 69.
     # The CHECK-only planned 0138 adds no trigger/table/RLS contribution.
     # F-B1 itself creates no new catalog trigger or RLS table.
+    # Re-measured 2026-11-22 (issue #634, 0142): the appeal clock's row and
+    # truncate guards make 118 ALWAYS, and spine.appeal_clocks 70 RLS; 116
+    # and 69 are history. Issue #651's 0143 keeper makes 119 ALWAYS.
     # **NOT WIDENED BEYOND HIS WORDS:** bare `ALTER TABLE … ENABLE
     # TRIGGER` also downgrades an ALWAYS trigger to origin-only and is
     # the same harm; he ruled REPLICA, the corpus carries the bare form
@@ -1653,6 +1671,8 @@ _TABLE_OF = re.compile(
 #: ceremony the founder's C5-10 ruling asked for.
 KNOWN_WIDENINGS = {
     ("0127", "spine.pages.subject_kind", "0121", ("emergency_handoff",)),
+    # issue #634: the unanswered appeal's page joins 0127's four subjects.
+    ("0142", "spine.pages.subject_kind", "0127", ("appeal_unanswered",)),
 
     ("0031", "spine.releases.kind", "0005", ("graph",)),
     ("0070", "spine.delivery_projections.state", "0006",
@@ -2002,6 +2022,8 @@ class TestMigrationCorpus(unittest.TestCase):
         REG-1, planned provisional0137, adds its enclosure ALWAYS trigger
         and operator_roles RLS table; planned 0138 only replaces the zone
         CHECK. The full 138-file union therefore carries 116 and 69.
+        #634's 0142 makes it 118 and 70; #651's 0143, the keeper of an
+        appeal act's moment, 119 and 70.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -2037,15 +2059,21 @@ class TestMigrationCorpus(unittest.TestCase):
         # RLS tables: 115 ALWAYS and 68 RLS before REG-1. Planned 0137
         # adds one enclosure ALWAYS trigger and one RLS table; planned 0138
         # adds neither. Union: 113 + 1 + 1 + 1 = 116; 66 + 0 + 2 + 1 = 69.
+        # Re-measured 2026-11-22 (issue #634, 0142): 118 = 116 plus the
+        # appeal clock's two ENABLE ALWAYS guards (its row trigger and its
+        # truncate trigger); ENABLE RLS 70 = 69 plus spine.appeal_clocks.
+        # Re-measured 2026-11-25 (issue #651, 0143): 119 = 118 plus the
+        # keeper of an appeal act's moment, one ALWAYS row trigger; ENABLE
+        # RLS stays 70.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 116,
+                for s in stripped), 119,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ROW\s+LEVEL\s+SECURITY", s,
-                               re.IGNORECASE)) for s in stripped), 69,
+                               re.IGNORECASE)) for s in stripped), 70,
             "the ENABLE ROW LEVEL SECURITY anchor moved — same rule, same "
             "two places")
 
