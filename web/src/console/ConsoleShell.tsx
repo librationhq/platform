@@ -104,8 +104,15 @@ function seatLabel(seat: SeatState): string {
   }
 }
 
+/** The same seat: the identity fields `SessionRead` keys on. */
+function sameSeat(a: WhoAmI, b: WhoAmI): boolean {
+  return a.tenant_id === b.tenant_id && a.operator_id === b.operator_id
+    && a.handle === b.handle
+}
+
 function useSeat(): {
-  seat: SeatState; refresh: () => void; recheck: () => void
+  seat: SeatState; refresh: () => void
+  recheck: (asked: SeatState, refused: boolean) => void
 } {
   const [seat, setSeat] = useState<SeatState>({ at: 'loading' })
   const refresh = useCallback(() => {
@@ -132,19 +139,35 @@ function useSeat(): {
     }
   }, [])
   useEffect(() => refresh(), [refresh])
-  // A CONSOLE READ ANSWERED 401 (ruling 213: every console read needs the
-  // seat). One refused read is a reason to ASK, and the session seam is the
-  // one to ask: if whoami refuses too, the session has ended and the room
-  // becomes the sign-in, which says so in an alert. If the seat still
-  // stands (a stale read from before a fresh sign-in, say) nothing changes.
-  // Only a seat the shell had seen can END; a first visit stays a first visit.
-  const recheck = useCallback(() => {
+  // ASK THE SEAM ABOUT ONE SEAT (ruling 213: every console read and act
+  // needs the seat). `asked` is the seat the question is about: the seat on
+  // screen when the refused read or act was made. Its answer may change THAT
+  // seat and no other, so an answer that lands after she signed in again, or
+  // after a different seat signed in, changes nothing (round one's blocking
+  // finding, and every order of it: two in flight, a different seat, late).
+  //   * 401: that session has ended; the room becomes the sign-in, which says
+  //     so in an alert.
+  //   * a seat that is not `asked`'s (another tab signed in as someone else):
+  //     the console shows the seat the cookie carries, as the session change
+  //     it is; the room remounts under it.
+  //   * no answer (a network failure, a 500), when the server had already
+  //     REFUSED for want of a session: the server's refusal is the last word
+  //     there is, so the console stops naming her and offers the sign-in. A
+  //     look with no refusal behind it (the tab coming back into view) that
+  //     fails changes nothing.
+  const recheck = useCallback((asked: SeatState, refused: boolean) => {
+    if (asked.at !== 'in') return
+    const end = () => setSeat((now) => (now === asked
+      ? { at: 'out', ended: true } : now))
     fetch('/api/console/session/whoami')
-      .then((r) => {
-        if (r.status !== 401) return
-        setSeat((now) => (now.at === 'in' ? { at: 'out', ended: true } : now))
+      .then(async (r) => {
+        if (r.status === 401) return end()
+        if (!r.ok) throw new Error(r.statusText)
+        const w = (await r.json()) as WhoAmI
+        setSeat((now) => (now === asked && !sameSeat(asked.who, w)
+          ? { at: 'in', who: w } : now))
       })
-      .catch(() => {})
+      .catch(() => { if (refused) end() })
   }, [])
   return { seat, refresh, recheck }
 }
@@ -777,6 +800,9 @@ function askedCard(): string | null {
 export function ConsoleShell() {
   const card = askedCard()
   const { seat, refresh, recheck } = useSeat()
+  // What a refused read or act asks: the seam, about the seat on screen when
+  // it was made (a read keeps the function of the render it was made under).
+  const askSeam = useCallback(() => recheck(seat, true), [recheck, seat])
   // RULING 213 (2026-10-01, issue 534): "Every console route requires a witnessed
   // operator session." So the console SIGNS IN BEFORE IT READS: every read
   // below mounts only while a seat stands, and none is made while the seat
@@ -847,7 +873,7 @@ export function ConsoleShell() {
             resolves the day the screens arrive. Raised for his eye rather
             than settled by widening his masthead. */}
         <div className="room">
-          <SessionEnds.Provider value={recheck}>
+          <SessionEnds.Provider value={askSeam}>
           {/* THE CONTENT COLUMN, WHICH PHASE 1B LEFT EMPTY ON PURPOSE. Its
               comment then read "this phase has no content column… a phantom
               `<div>` that exists only to push a grid cell is scaffolding".
