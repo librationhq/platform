@@ -136,12 +136,10 @@ class EveryRefusalAsTheAppRole(base._Campus):
     asked. Then the lawful take-over and answer on the same role."""
 
     def _app_dsn(self):
-        """A login for the application's own role on this test database
-        only (as `test_appeal_clock._app_login` does), taken away after."""
-        self._q("ALTER ROLE spine_app LOGIN PASSWORD 'holder-attack-test'")
-        self.addCleanup(self._q, "ALTER ROLE spine_app NOLOGIN PASSWORD NULL")
-        return (f"postgresql://spine_app:holder-attack-test@127.0.0.1:"
-                f"{base.db_util.PORT}/postgres")
+        """The application's own login the class already serves on
+        (`base._Campus`, #482): one login, never a second password."""
+        from packages.spine.tests.app_role_fixture import APP_DSN
+        return APP_DSN
 
     def _every_table(self):
         names = [n for (n,) in self._q(
@@ -511,7 +509,6 @@ class RoundTwo(base._Campus):
         escalates (#634); nobody is told that a session holds every campus's
         contests.
         """
-        from packages.spine import worker
         self._on_call(OPS)
         mine = self._report("k9-elsewhere")
         # another fictional campus's session opens a transaction, reads its
@@ -532,8 +529,8 @@ class RoundTwo(base._Campus):
         self._q("UPDATE spine.appeal_clocks SET started_at = started_at - "
                 "interval '300 minutes' WHERE tenant_id = %s AND "
                 "appeal_id = %s", T1, aid)
-        worker.beat(self.conn, tenant_id=T1, adapter=base.FakeWire(),
-                    window_at=lambda now: "after_hours")
+        self._beat(adapter=base.FakeWire(),
+                   window_at=lambda now: "after_hours")
         [(escalated,)] = self._q(
             "SELECT escalated_at FROM spine.appeal_clocks WHERE "
             "tenant_id = %s AND appeal_id = %s", T1, aid)

@@ -33,6 +33,8 @@ import psycopg  # noqa: E402
 
 from packages.spine.intake.tripwire import tripwire_hit  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import (  # noqa: E402
+    APP_DSN, install_app_login, install_fold_login)
 
 T1 = db_util.TENANT
 PW = "meridian-sandbox"
@@ -134,6 +136,10 @@ class _Campus(unittest.TestCase):
         cls.addClassCleanup(env.stop)
         cls.addClassCleanup(db_util.stop_db)
         db_util.start_db()
+        # the application's real login for every route; the heartbeat's
+        # pair for every beat (#482)
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
+        cls.fold_dsn = install_fold_login(cls)
         from fastapi.testclient import TestClient
 
         from packages.spine.api.app import app
@@ -300,12 +306,29 @@ class _Campus(unittest.TestCase):
     def _connection(self, autocommit=True):
         """A connection of the test's own, on the class's database (kept in
         the class that builds it, so every subclass reads only its own)."""
-        conn = psycopg.connect(db_util.DSN, autocommit=autocommit)
+        conn = psycopg.connect(APP_DSN, autocommit=autocommit)
         self.addCleanup(conn.close)
         conn.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
         if not autocommit:
             conn.commit()
         return conn
+
+    def _beat(self, **kwargs):
+        """One beat of the worker as its deployment runs it (#482): an
+        admitted application socket and the fold's own login, both closed
+        after."""
+        from packages.spine import worker
+        from packages.spine.runtime_identity import open_app_connection
+        app = open_app_connection(APP_DSN, T1)
+        try:
+            fold = worker._connect_fold(self.fold_dsn, T1)
+            try:
+                return worker.beat(app, fold_conn=fold, tenant_id=T1,
+                                   **kwargs)
+            finally:
+                fold.close()
+        finally:
+            app.close()
 
     def _fold(self, tenant=T1):
         from packages.spine.store.fold import fold_staging
@@ -1058,7 +1081,6 @@ class NobodyElse(_Campus):
         listed for every seat, and #634's clock runs and escalates it, held
         by nobody. FIXTURE for two of the three acts: `notice.approved`
         staged as `notify/compose.py::record_approval` stages it (B1's)."""
-        from packages.spine import worker
         self._on_call(OPS)
         mine = self._report("f2-all-contested")
         self._not_campus(OPS, mine["card_id"])
@@ -1094,8 +1116,8 @@ class NobodyElse(_Campus):
         self._q("UPDATE spine.appeal_clocks SET started_at = started_at - "
                 "interval '300 minutes' WHERE tenant_id = %s AND "
                 "appeal_id = %s", T1, aid)
-        worker.beat(self.conn, tenant_id=T1, adapter=FakeWire(),
-                    window_at=lambda now: "after_hours")
+        self._beat(adapter=FakeWire(),
+                   window_at=lambda now: "after_hours")
         [(escalated,)] = self._q(
             "SELECT escalated_at FROM spine.appeal_clocks WHERE "
             "tenant_id = %s AND appeal_id = %s", T1, aid)
@@ -1895,7 +1917,6 @@ class Away(_Campus):
     """Acceptance line 9 with #634: the holder's seat has left."""
 
     def test_H1_the_holder_left_the_clock_runs_another_seat_takes_it(self):
-        from packages.spine import worker
         from packages.spine.api.session import SESSION_COOKIE
         self._on_call(OPS)
         mine = self._report("h1-away")
@@ -1917,8 +1938,8 @@ class Away(_Campus):
         self._q("UPDATE spine.appeal_clocks SET started_at = started_at - "
                 "interval '300 minutes' WHERE tenant_id = %s AND "
                 "appeal_id = %s", T1, aid)
-        worker.beat(self.conn, tenant_id=T1, adapter=FakeWire(),
-                    window_at=lambda now: "after_hours")
+        self._beat(adapter=FakeWire(),
+                   window_at=lambda now: "after_hours")
         clock = self._q("SELECT started_at, escalated_at FROM "
                         "spine.appeal_clocks WHERE tenant_id = %s AND "
                         "appeal_id = %s", T1, aid)
@@ -1957,7 +1978,6 @@ class Away(_Campus):
         of open clocks say the same: nobody holds it. Read from her side
         (`GET /r/{receipt}`, only her receipt), before the seat leaves,
         after, and after a take-over."""
-        from packages.spine import worker
         self._on_call(OPS)
         mine = self._report("h2-left")
         aid = self._contest(mine)["appeal_id"]
@@ -1980,8 +2000,8 @@ class Away(_Campus):
         self._q("UPDATE spine.appeal_clocks SET started_at = started_at - "
                 "interval '300 minutes' WHERE tenant_id = %s AND "
                 "appeal_id = %s", T1, aid)
-        worker.beat(self.conn, tenant_id=T1, adapter=FakeWire(),
-                    window_at=lambda now: "after_hours")
+        self._beat(adapter=FakeWire(),
+                   window_at=lambda now: "after_hours")
         r = self._as(OKAFOR, "GET", "/api/console/stale")
         self.assertEqual([t["held_by"] for t in r.json()["tasks"]
                           if t.get("appeal_id") == aid], [None])
@@ -2100,8 +2120,8 @@ class Stranger(_Campus):
                          .status_code, 200)
         self.assertIn("Answered: you should have been covered",
                       self._her_page(mine["receipt"]))
-        out = worker.beat(self.conn, tenant_id=T1, adapter=FakeWire(),
-                          window_at=lambda now: "after_hours", sign=sign)
+        out = self._beat(adapter=FakeWire(),
+                         window_at=lambda now: "after_hours", sign=sign)
         self.assertEqual(out["errors"], {}, out)
         [(head_seq, head_hash)] = self._q(
             "SELECT head_seq, head_hash FROM spine.chain_state "

@@ -50,7 +50,8 @@ from packages.spine.intake.damper import content_key  # noqa: E402
 from packages.spine.intake.tripwire import (  # noqa: E402
     TRIPWIRE_VERSION, tripwire_hit)
 from packages.spine.tests import db_util  # noqa: E402
-from packages.spine.tests.app_role_fixture import install_app_login  # noqa: E402
+from packages.spine.tests.app_role_fixture import (  # noqa: E402
+    APP_DSN, install_app_login)
 
 SEAT = "dean-rivera"   # 0092's fictional seeded seat
 ONCALL = "ops-lead"    # 0092's fictional seeded seat, the campus's on-call
@@ -576,7 +577,9 @@ class RepeatAlarmHolds(unittest.TestCase):
         report, alarm, first = self._first_alarm_on_a_closed_card(
             "closed_not_campus")
         self._burst_live(report["report_id"], alarm)
-        seat = psycopg.connect(db_util.DSN, autocommit=True)
+        # (#482: the seat's answer runs on the application's own login, as
+        # the console's does; the answer's wait refuses any other)
+        seat = psycopg.connect(APP_DSN, autocommit=True)
         self.addCleanup(seat.close)
         seat.execute("SELECT set_config('app.tenant_id', %s, false)",
                      (db_util.TENANT,))
