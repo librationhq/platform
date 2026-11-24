@@ -1,0 +1,174 @@
+"""Exercise the guest input packer with fictional repositories and files."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import stat
+import subprocess
+import sys
+import tarfile
+import tempfile
+import unittest
+
+PACKER = Path(__file__).resolve().with_name("job_input.py")
+
+
+@unittest.skipUnless(sys.platform == "darwin", "the trusted input packer provisions the Mac host")
+class GuestInput(unittest.TestCase):
+    def setUp(self):
+        parent = tempfile.TemporaryDirectory()
+        self.addCleanup(parent.cleanup)
+        self.root = Path(parent.name).resolve()
+        self.checkout = self.root / "checkout"
+        self.checkout.mkdir()
+        self.stage = self.root / "stage"
+        self.stage.mkdir(mode=0o700)
+        self.git("init", "-q")
+        self.write("src/example.txt", "fictional@example.edu\n")
+        demo = self.write("tools/demo", "plain fictional executable\n")
+        demo.chmod(0o755)
+        self.sha = self.commit()
+
+    def git(self, *args):
+        return subprocess.check_output(["/usr/bin/git", "-C", str(self.checkout), "-c", "user.name=Fictional",
+                                        "-c", "user.email=runner@example.edu", "-c", "commit.gpgsign=false",
+                                        "-c", "core.hooksPath=/dev/null", *args], text=True).strip()
+
+    def write(self, name, text):
+        path = self.checkout / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def commit(self):
+        self.git("add", "--all")
+        self.git("commit", "-qm", "Fictional guest-input fixture")
+        return self.git("rev-parse", "HEAD")
+
+    def pack(self, *options, output="input.raw", job="suite", sha=None, group=1):
+        args = [sys.executable, "-I", str(PACKER), "--checkout", str(self.checkout), "--sha", sha or self.sha,
+                "--job", job, "--output", str(self.stage / output)]
+        if group is not None:
+            args.extend(["--group", str(group)])
+        return subprocess.run([*args, *options], text=True, capture_output=True)
+
+    def require_refusal(self, reason, **options):
+        result = self.pack(**options)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(reason, result.stderr)
+        self.assertEqual(result.stdout, "")
+        self.assertFalse((self.stage / options.get("output", "input.raw")).exists())
+
+    def test_exact_regular_sparse_bytes_and_deterministic_manifest(self):
+        self.write("ignored.txt", "fictional untracked file")
+        self.write("src/.env-fixture", "fictional excluded sparse file")
+        self.git("add", "src/.env-fixture")
+        self.git("commit", "-qm", "Fictional sparse witness")
+        self.sha = self.git("rev-parse", "HEAD")
+        self.git("update-index", "--skip-worktree", "src/.env-fixture")
+        (self.checkout / "src/.env-fixture").unlink()
+        result = self.pack(group=8)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        again = self.pack(group=8, output="another.raw")
+        self.assertEqual(again.returncode, 0, again.stderr)
+        raw = self.stage / "input.raw"
+        self.assertEqual(stat.S_IMODE(raw.stat().st_mode), 0o444)
+        self.assertEqual(raw.stat().st_size % 512, 0)
+        self.assertEqual(result.stdout.strip(), hashlib.sha256(raw.read_bytes()).hexdigest())
+        self.assertEqual(raw.read_bytes(), (self.stage / "another.raw").read_bytes())
+        with tarfile.open(raw, "r:") as archive:
+            self.assertEqual(archive.getnames(), ["manifest.json", "tree/src/example.txt", "tree/tools/demo"])
+            manifest = json.load(archive.extractfile("manifest.json"))
+            self.assertEqual(manifest, {"schema": "libration-job-input-1", "sha": self.sha, "job": "suite", "group": 8})
+            self.assertEqual(archive.extractfile("tree/src/example.txt").read(), b"fictional@example.edu\n")
+            self.assertEqual(archive.getmember("tree/tools/demo").mode, 0o755)
+
+    def test_fixed_and_group_validation(self):
+        self.require_refusal("group", group=9)
+        self.require_refusal("group", job="fixed")
+        result = self.pack(job="fixed", group=None)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with tarfile.open(self.stage / "input.raw", "r:") as archive:
+            self.assertIsNone(json.load(archive.extractfile("manifest.json"))["group"])
+
+    def test_excludes_casefolded_walls_env_and_credential_names(self):
+        for name in ("ShEeTs/fixture.txt", "exchange/Sealed-Lane/fixture.txt", "folder/DoSSieR-fictional.txt",
+                     "Crucible/aNsWeRs-fictitious.txt", "src/.ENV.local/example.txt", "src/.CREDENTIALS",
+                     "fixture.PEM", "src/fictional.KEY/placeholder.txt"):
+            self.write(name, "fictional forbidden path")
+        self.sha = self.commit()
+        result = self.pack()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with tarfile.open(self.stage / "input.raw", "r:") as archive:
+            self.assertEqual(archive.getnames(), ["manifest.json", "tree/src/example.txt", "tree/tools/demo"])
+
+    def test_rejects_dirty_index_and_worktree(self):
+        self.write("src/example.txt", "dirty bytes")
+        self.require_refusal("checkout bytes")
+        self.git("add", "src/example.txt")
+        self.require_refusal("index differs")
+
+    def test_refuses_skip_worktree_on_a_permitted_product_path(self):
+        self.git("update-index", "--skip-worktree", "src/example.txt")
+        self.require_refusal("unexpected sparse skip")
+
+    def test_refuses_public_mode_and_extended_acl_on_the_stage(self):
+        self.stage.chmod(0o755)
+        self.require_refusal("mode-0700")
+        self.stage.chmod(0o700)
+        subprocess.run(["/bin/chmod", "+a", "everyone allow list,search", str(self.stage)],
+                       check=True, capture_output=True)
+        self.assertEqual(stat.S_IMODE(self.stage.stat().st_mode), 0o700)
+        self.require_refusal("extended ACL")
+        self.assertEqual(list(self.stage.iterdir()), [])
+
+    def test_rejects_other_head_even_if_git_objects_exist(self):
+        original = self.sha
+        self.write("src/example.txt", "new fictional bytes")
+        self.commit()
+        self.require_refusal("checked-out SHA", sha=original)
+
+    def test_refuses_tracked_links(self):
+        (self.checkout / "file-link").symlink_to("src/example.txt")
+        self.sha = self.commit()
+        self.require_refusal("unsupported tracked file kind")
+
+    def test_refuses_untracked_symlink_ancestor_and_hardlink(self):
+        outside = self.root / "fictional"
+        outside.mkdir()
+        (outside / "example.txt").write_text("fictional@example.edu\n")
+        (self.checkout / "src/example.txt").unlink()
+        os.link(outside / "example.txt", self.checkout / "src/example.txt")
+        self.require_refusal("unsafe checkout file")
+        (self.checkout / "src/example.txt").unlink()
+        (self.checkout / "src").rmdir()
+        (self.checkout / "src").symlink_to(outside)
+        self.require_refusal("unsafe checkout file")
+
+    def test_does_not_read_checkout_git_configuration(self):
+        # An unreadable configuration would stop git run directly against this directory.
+        self.write(".git/config", "[ invalid")
+        result = self.pack()
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_key_shape_is_refused_without_printing_the_match(self):
+        marker = "-----BEGIN " + "PRIVATE KEY-----"
+        self.write("src/example.txt", marker + "\nfictional placeholder\n")
+        self.sha = self.commit()
+        result = self.pack()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("credential shape", result.stderr)
+        self.assertNotIn(marker, result.stderr)
+        self.assertFalse((self.stage / "input.raw").exists())
+
+    def test_existing_output_is_never_replaced(self):
+        disk = self.stage / "input.raw"
+        disk.write_bytes(b"existing fictional output")
+        result = self.pack()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("output already exists", result.stderr)
+        self.assertEqual(disk.read_bytes(), b"existing fictional output")
+
+
+if __name__ == "__main__":
+    unittest.main()
