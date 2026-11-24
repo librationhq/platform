@@ -1517,6 +1517,24 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # word's own positive and negative probes are in test_appeal_clock.py.
     # The number is the next free on main; re-key with the migration.
     "0142": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
+    # Issue #482 (slice W, #893), the migration
+    # `a_callback_ahead_of_the_clock_is_handed_to_a_human`: ONE replaced
+    # function, `spine.eh_episode_guard()`, restated from 0127 byte for byte
+    # (the file's own build checks it against 0127's text) except one
+    # condition of its `clock_uncertain` arm. 0127 admits manual_required /
+    # clock_uncertain only when the clock is behind the episode's last
+    # observation; it now also admits it while the episode's callback-stage
+    # origin is ahead of the clock, so a callback dated ahead of a clock that
+    # stepped back is handed to the on-call through the existing page lane
+    # instead of waiting silently for its fold. A widening of one admission;
+    # every other refusal stands. Re-witnessed in
+    # test_fold_seals_what_is_due.py: D5, D7 and D8 (the admission, through
+    # the beat and the console), G1 (0127's refusals of clock_uncertain on a
+    # live episode with a past origin and on an episode manual for another
+    # reason), D1 (a callback that only waited one fold is never moved or
+    # refused) and D6 (a lead shorter than a beat is never manual). The
+    # number is provisional; re-key with the migration.
+    "0144": ["CREATE OR REPLACE FUNCTION"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
