@@ -190,7 +190,7 @@ class SmsAcceptAttackR1(unittest.TestCase):
     @unittest.expectedFailure
     def test_O2_the_OLD_writer_on_0144_with_a_provider_LIST_never_STRANDS_her(
             self):
-        """EXPECTED_FAILURE: #TBD-sms1-deploy-order (owner: SMS-1, #512): W13 holds the old writer on 0144 only for a provider with no message list; where the list answers (`lookup`), the old reconcile asks for `outcome_ambiguous → gateway_accepted`, 0144 refuses it on every beat (`refused_other`), the row is never resent, and she is never tasked
+        """EXPECTED_FAILURE: #891 (owner: SMS-1, #512): W13 holds the old writer on 0144 only for a provider with no message list; where the list answers (`lookup`), the old reconcile asks for `outcome_ambiguous → gateway_accepted`, 0144 refuses it on every beat (`refused_other`), the row is never resent, and she is never tasked
         EXPECTED_FAILURE_PATH: packages/spine/notify/send.py
         EXPECTED_FAILURE_PATH: db/migrations/0144_a_providers_accept_is_dispatched.sql
 
@@ -459,7 +459,7 @@ class NewWriterOldSchema(unittest.TestCase):
 
     @unittest.expectedFailure
     def test_O1_an_AMBIGUOUS_text_the_provider_holds_is_never_STRANDED(self):
-        """EXPECTED_FAILURE: #TBD-sms1-deploy-order (owner: SMS-1, #512): the description states no order of deploy; with the new writer on 0130's schema the reconcile's `outcome_ambiguous → dispatched` on SMS is refused on every beat (`refused_other`), the row is never resent, and the ordinary person whose only row it is is never tasked (W6's shape)
+        """EXPECTED_FAILURE: #891 (owner: SMS-1, #512): the description states no order of deploy; with the new writer on 0130's schema the reconcile's `outcome_ambiguous → dispatched` on SMS is refused on every beat (`refused_other`), the row is never resent, and the ordinary person whose only row it is is never tasked (W6's shape)
         EXPECTED_FAILURE_PATH: packages/spine/notify/send.py
         EXPECTED_FAILURE_PATH: db/migrations/0144_a_providers_accept_is_dispatched.sql
 
