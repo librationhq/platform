@@ -1,0 +1,957 @@
+"""ANYONE CAN ASK A NAMED HUMAN (issue #528, slice 0 of #504).
+
+A person with no account asks at `/ask` what the campus holds or did about
+her; the campus's shield officer (or its named backup) reads her words in a
+signed-in seat and answers with one of four classes; her page, held only by
+her link, says waiting, escalated or the class's sentence, and never her
+words or record content. Each answer is sealed card-less in the seat's name.
+A request nobody answers is re-routed to the backup at its clock and paged
+after hours through the existing page lane.
+
+Every witness drives a public entry: her pages as a client holding no cookie
+(`POST /ask`, `GET /ask/{token}`, `POST /ask/report`); the console routes as
+signed-in fictional seats; the worker's beat with the window passed in (its
+seam); the on-call's fictional pager (`FakeWire.sent`); the export of a
+stranger's card. A clock runs out on the DATABASE's clock by construction:
+the request's start is moved earlier through the owner connection, the one
+direction the guard allows (the appeal clock's tests do the same), never by
+waiting. Each failure named is in the unit's failure-mode list (AF-n).
+
+Every identity, campus, seat, word and number here is fictional.
+"""
+import json
+import logging
+import os
+import pathlib
+import re
+import shutil
+import sys
+import tempfile
+import unittest
+import uuid
+from unittest import mock
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+
+from packages.spine import worker  # noqa: E402
+from packages.spine.intake.tripwire import tripwire_hit  # noqa: E402
+from packages.spine.tests import db_util  # noqa: E402
+
+T1 = db_util.TENANT                              # Meridian Ridge (0001 seed)
+T2 = "00000000-0000-4000-8000-0000000052a8"     # a second fictional campus
+OFFICER, BACKUP, PW = "shield-officer", "shield-backup", "meridian-sandbox"
+APPROVER, ONCALL_SEAT = "dean-rivera", "ops-lead"
+EP_ONCALL = "+12015550161"
+AFTER_HOURS = lambda now: "after_hours"  # noqa: E731
+BUSINESS = lambda now: "business_hours"  # noqa: E731
+LINK = re.compile(r'href="/ask/([A-Za-z0-9_-]{43})"')
+WORDS = "What does the campus hold about me? I lived in fictional Loop Hall."
+#: B1's two questions (REFUTATION-2): main's tripwire fires on both.
+DISCLOSURE = ("Last year I told the campus I was raped. What did you do with "
+              "my report?")
+GAS = "Why was I not told about the gas leak in Hall C last week?"
+SAFETY = "If this is an emergency, call 911 or campus safety now."
+
+
+class FakeWire:
+    """The fictional pager's receiving side (`sms.py`'s Protocol)."""
+
+    wire = "fake"
+
+    def __init__(self):
+        self.sent = []
+
+    def send(self, *, endpoint, body, client_ref):
+        self.sent.append((endpoint, body, client_ref))
+        return f"SM-{client_ref[:8]}"
+
+
+def _open(cls, *, roster=True):
+    """The fictional campus on the class's own database (each class builds
+    its own: `start_db()`), and, unless told not to, its on-call roster."""
+    db_util.start_db()
+    os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+    os.environ["SPINE_TENANT_ID"] = T1
+    os.environ["SPINE_SESSION_SECRET"] = "test-session-secret-ask"
+    from fastapi.testclient import TestClient
+
+    from packages.spine.api.app import app
+    cls.client = TestClient(app)
+    cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+    cls.conn.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+    if roster:
+        r = cls.client.post("/api/console/session/login",
+                            json={"handle": APPROVER, "password": PW})
+        assert r.status_code == 200, r.text
+        r = cls.client.put("/api/console/oncall/roster",
+                           json={"primary_ref": ONCALL_SEAT,
+                                 "primary_endpoint": EP_ONCALL})
+        assert r.status_code == 200, r.text
+    cls.client.cookies.clear()
+
+
+class _Door(unittest.TestCase):
+    """Shared helpers; no tests of its own."""
+
+    @classmethod
+    def setUpClass(cls):
+        _open(cls)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        db_util.stop_db()
+
+    def setUp(self):
+        os.environ["SPINE_TENANT_ID"] = T1
+        self.client.cookies.clear()
+
+    # ── the record, by the owner connection ─────────────────────────────
+    def _q(self, sql, *params):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (T1,))
+            cur.execute(sql, params)
+            return cur.fetchall() if cur.description else []
+
+    def _row(self, request_id, cols):
+        return self._q(f"SELECT {cols} FROM spine.record_requests "
+                       "WHERE tenant_id = %s AND request_id = %s",
+                       T1, request_id)[0]
+
+    def _count(self, table):
+        return self._q(f"SELECT count(*) FROM {table} WHERE tenant_id = %s",
+                       T1)[0][0]
+
+    # ── her side, holding no cookie ─────────────────────────────────────
+    def _ask(self, words, status=200):
+        self.client.cookies.clear()
+        r = self.client.post("/ask", data={"words": words})
+        self.assertEqual(r.status_code, status, r.text)
+        return r
+
+    def _asked(self, words=WORDS):
+        """Her question filed: (token, request id, the page she was shown)."""
+        r = self._ask(words)
+        [token] = LINK.findall(r.text)
+        [(request_id,)] = self._q(
+            "SELECT request_id::text FROM spine.record_requests WHERE "
+            "tenant_id = %s ORDER BY created_at DESC, request_id LIMIT 1", T1)
+        return token, request_id, r.text
+
+    def _her(self, token, status=200):
+        self.client.cookies.clear()
+        r = self.client.get(f"/ask/{token}")
+        self.assertEqual(r.status_code, status, r.text)
+        return r.text
+
+    # ── the seat's side ─────────────────────────────────────────────────
+    def _sign_in(self, handle=OFFICER):
+        self.client.cookies.clear()
+        r = self.client.post("/api/console/session/login",
+                             json={"handle": handle, "password": PW})
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def _list(self, handle=OFFICER):
+        self._sign_in(handle)
+        r = self.client.get("/api/console/record-requests")
+        self.client.cookies.clear()
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+    def _item(self, request_id, handle=OFFICER):
+        [item] = [i for i in self._list(handle)["requests"]
+                  if i["request_id"] == request_id]
+        return item
+
+    def _answer(self, request_id, answer_class, handle=OFFICER):
+        self._sign_in(handle)
+        r = self.client.post(f"/api/console/record-requests/{request_id}"
+                             "/answer", json={"answer_class": answer_class})
+        self.client.cookies.clear()
+        return r
+
+    def _pass(self, request_id, reason="may_concern_me", handle=OFFICER):
+        self._sign_in(handle)
+        r = self.client.post(f"/api/console/record-requests/{request_id}"
+                             "/pass", json={"reason": reason})
+        self.client.cookies.clear()
+        return r
+
+    def _beat(self, window=AFTER_HOURS, wire=None, sign=None):
+        out = worker.beat(self.conn, tenant_id=T1,
+                          adapter=wire if wire is not None else FakeWire(),
+                          window_at=window, sign=sign)
+        self.assertEqual(out["errors"], {}, out)
+        return out
+
+    def _age(self, request_id, minutes):
+        """Her clock run out: her request's start moved earlier by the owner
+        connection (the guard admits only earlier)."""
+        self._q("UPDATE spine.record_requests SET created_at = created_at - "
+                "make_interval(mins => %s) WHERE tenant_id = %s AND "
+                "request_id = %s", minutes, T1, request_id)
+
+    def _staged_answers(self):
+        return self._q(
+            "SELECT card_id, payload FROM spine.event_staging WHERE "
+            "tenant_id = %s AND literal = 'access.door_answered' "
+            "ORDER BY created_at, staging_seq", T1)
+
+
+def _sentence(key):
+    from packages.spine.api.ask_door import ASK_DRAFTS
+    return ASK_DRAFTS[key]
+
+
+# ── AF-13, AF-18, AF-19, AF-21: the stranger asks, the officer answers ──────
+class Seat(_Door):
+
+    def test_a_stranger_asks_and_the_shield_officer_answers(self):
+        """T0-1 (items 3, 12, 13). A stranger with no cookie asks; the
+        officer reads her words (no contact: none was collected) and answers;
+        her link shows each state's sentence and never her words.
+        Rests on: `/ask` takes only `words` (no other field is read)."""
+        token, rid, shown = self._asked()
+        self.assertIn(_sentence("N-9"), shown)
+        page = self._her(token)
+        self.assertIn(_sentence("N-10"), page)
+        self.assertNotIn(WORDS, page, "her words are served at her link")
+        item = self._item(rid)
+        self.assertEqual(item["words"], WORDS)
+        self.assertEqual(item["state"], "waiting")
+        self.assertFalse(any("contact" in k for k in item),
+                         "the seat is shown a contact nobody collected")
+        r = self._answer(rid, "proofing_needed")
+        self.assertEqual(r.status_code, 200, r.text)
+        page = self._her(token)
+        self.assertIn(_sentence("A-1"), page)
+        self.assertIn("{the office's hours}", page, "A-1's slot is hidden")
+        self.assertIn(
+            "{a way to reach the office for a person who cannot phone or "
+            "visit}", page)
+        self.assertIn(item["reference"], page, "the number at the top")
+        self.assertLess(page.index(item["reference"]),
+                        page.index(_sentence("A-1")))
+        self.assertNotIn(WORDS, page)
+        self.assertNotIn(OFFICER, page, "her page names a seat")
+        r = self._answer(rid, "answered_after_proof")
+        self.assertEqual(r.status_code, 200, r.text)
+        page = self._her(token)
+        self.assertIn(_sentence("A-2"), page)
+        self.assertNotIn(_sentence("A-1"), page)
+        self.assertNotIn(WORDS, page)
+
+    def test_each_final_class_shows_its_own_sentence_only(self):
+        """AF-18: the closed set, each class its one sentence."""
+        for cls, key in (("not_proved", "A-3"), ("not_a_record_request",
+                                                  "A-4")):
+            with self.subTest(cls=cls):
+                token, rid, _ = self._asked(f"{WORDS} ({cls})")
+                self.assertEqual(self._answer(rid, cls).status_code, 200)
+                page = self._her(token)
+                self.assertIn(_sentence(key), page)
+                others = {"A-1", "A-2", "A-3", "A-4", "N-10", "N-11"} - {key}
+                self.assertEqual(
+                    [k for k in sorted(others) if _sentence(k) in page], [])
+                if key == "A-3":
+                    self.assertIn("{what would prove who you are}", page)
+
+    def test_a_final_answer_is_given_once(self):
+        """AF-22."""
+        _token, rid, _ = self._asked(f"{WORDS} (once)")
+        self.assertEqual(self._answer(rid, "not_proved").status_code, 200)
+        again = self._answer(rid, "answered_after_proof", BACKUP)
+        self.assertEqual(again.status_code, 409, again.text)
+        late = self._answer(rid, "proofing_needed")
+        self.assertEqual(late.status_code, 409, late.text)
+        self.assertEqual(self._row(rid, "final_class, final_by"),
+                         ("not_proved", OFFICER))
+
+    def test_after_a_pass_the_officer_cannot_answer(self):
+        """Item 4 (AF-14, AF-31): the officer passes a request to the backup
+        by a recorded act with a reason, sealed in her own name; it never
+        returns to her; the backup answers it."""
+        token, rid, _ = self._asked(f"{WORDS} (about the officer)")
+        r = self._pass(rid)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIn(_sentence("N-11"), self._her(token))
+        refused = self._answer(rid, "not_proved")
+        self.assertEqual(refused.status_code, 409, refused.text)
+        self.assertIn("does not return", refused.json()["detail"])
+        self.assertEqual(self._pass(rid).status_code, 409)
+        self.assertEqual(self._pass(rid, handle=BACKUP).status_code, 409)
+        self.assertEqual(self._row(rid, "routed_to, passed_by, pass_reason"),
+                         ("shield_backup", OFFICER, "may_concern_me"))
+        seal = self._staged_answers()[-1]
+        self.assertEqual(seal, (None, {
+            "scope": "record_request", "request_ref": f"request-of:{rid}",
+            "passed_to": "shield_backup", "pass_reason": "may_concern_me",
+            "_actor": {"type": "human", "ref": OFFICER}}))
+        ok = self._answer(rid, "not_proved", BACKUP)
+        self.assertEqual(ok.status_code, 200, ok.text)
+        self.assertIn(_sentence("A-3"), self._her(token))
+
+
+# ── AF-29, AF-30, AF-11: who reads ──────────────────────────────────────────
+class Console(_Door):
+
+    def test_only_a_shield_seat_reads_requests(self):
+        """T0-2: an approver, a zoned approver and the on-call seat get one
+        fixed 403; no session gets 401; both shield seats read every request
+        from filing."""
+        from packages.spine.api.record_requests_api import NOT_A_SHIELD_SEAT
+        _token, rid, _ = self._asked(f"{WORDS} (who reads)")
+        for handle in (APPROVER, ONCALL_SEAT, "r-okafor"):
+            with self.subTest(handle=handle):
+                self._sign_in(handle)
+                r = self.client.get("/api/console/record-requests")
+                self.assertEqual((r.status_code, r.json()),
+                                 (403, {"detail": NOT_A_SHIELD_SEAT}))
+                r = self.client.post(
+                    f"/api/console/record-requests/{rid}/answer",
+                    json={"answer_class": "not_proved"})
+                self.assertEqual((r.status_code, r.json()),
+                                 (403, {"detail": NOT_A_SHIELD_SEAT}))
+        self.client.cookies.clear()
+        self.assertEqual(
+            self.client.get("/api/console/record-requests").status_code, 401)
+        self.assertEqual(self._item(rid, OFFICER)["words"],
+                         self._item(rid, BACKUP)["words"])
+        self.assertIsNone(self._row(rid, "final_class")[0])
+
+    def test_the_list_labels_the_reference_as_not_proof(self):
+        """Item 11 (AF-11)."""
+        self.assertIn("never proof of identity",
+                      self._list()["reference_is"])
+
+    def test_another_campus_cannot_see_or_answer(self):
+        """AF-30: a request of another campus is neither listed nor
+        answerable here: the flat miss."""
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.tenants (tenant_id, slug, "
+                        "display_name, synthetic) VALUES (%s, 'ask-two', "
+                        "'Ask Two College', true) ON CONFLICT DO NOTHING",
+                        (T2,))
+        os.environ["SPINE_TENANT_ID"] = T2
+        try:
+            r = self._ask(f"{WORDS} (campus two)")
+        finally:
+            os.environ["SPINE_TENANT_ID"] = T1
+        self.assertEqual(len(LINK.findall(r.text)), 1)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (T2,))
+            cur.execute("SELECT request_id::text FROM spine.record_requests "
+                        "WHERE tenant_id = %s", (T2,))
+            [(theirs,)] = cur.fetchall()
+        self.assertNotIn(theirs, [i["request_id"]
+                                  for i in self._list()["requests"]])
+        r = self._answer(theirs, "not_proved")
+        self.assertEqual(r.status_code, 404, r.text)
+
+
+# ── AF-16, AF-20, AF-21: the seal ───────────────────────────────────────────
+class Seal(_Door):
+
+    def test_the_answer_is_sealed_in_the_seats_name(self):
+        """T0-1's seal and item 7: one card-less `access.door_answered`, the
+        seat its human actor, `request_ref`, no `proofed_ref`; it folds."""
+        from packages.spine.store.fold import fold_staging
+        _token, rid, _ = self._asked(f"{WORDS} (sealed)")
+        fold_staging(self.conn, tenant_id=T1)
+        self.assertEqual(self._answer(rid, "proofing_needed").status_code,
+                         200)
+        [(card, payload)] = [s for s in self._staged_answers()
+                             if s[1].get("request_ref")
+                             == f"request-of:{rid}"]
+        self.assertIsNone(card)
+        self.assertEqual(payload, {
+            "scope": "record_request", "request_ref": f"request-of:{rid}",
+            "answer_class": "proofing_needed",
+            "_actor": {"type": "human", "ref": OFFICER}})
+        self.assertEqual(fold_staging(self.conn, tenant_id=T1),
+                         {"sealed": 1, "quarantined": 0})
+        self.assertEqual(self._q(
+            "SELECT actor_type, actor_ref, card_id FROM spine.events WHERE "
+            "tenant_id = %s AND literal = 'access.door_answered' AND "
+            "payload->>'request_ref' = %s", T1, f"request-of:{rid}"),
+            [("human", OFFICER, None)])
+
+    def test_the_seal_has_no_proofed_ref(self):
+        """Item 7: no answer class claims a proof the system never held."""
+        _token, rid, _ = self._asked(f"{WORDS} (no proof claimed)")
+        self._answer(rid, "answered_after_proof")
+        self.assertEqual([p for _c, p in self._staged_answers()
+                          if "proofed_ref" in p], [])
+
+    def test_a_strangers_export_carries_no_words_no_contact_and_no_link(self):
+        """T0-4 (P5-H6 as a test): two requests of one person, two answers,
+        then the export of a stranger's card after a checkpoint. It carries
+        both answers card-less in the seat's name, no words, no contact she
+        typed, and no value equal across the two but the scope.
+        Rests on: a card-less seal reaches every card's export (P5-H6)."""
+        contact = "+12015550142"
+        first = f"What do you hold about me? Text me at {contact}."
+        second = f"Why was my record shared? My number is {contact}."
+        _t1, rid1, _ = self._asked(first)
+        _t2, rid2, _ = self._asked(second)
+        stranger = self.client.post("/api/reports", json={
+            "content_text": "The fictional bench by the Annex is broken."})
+        self.assertEqual(stranger.status_code, 200, stranger.text)
+        self.assertEqual(self._answer(rid1, "proofing_needed").status_code,
+                         200)
+        self.assertEqual(self._answer(rid2, "not_proved").status_code, 200)
+        from packages.spine.tests.local_tsa import _generate_local_tsa
+        tsa = tempfile.mkdtemp(prefix="libration-ask-tsa-")
+        self.addCleanup(shutil.rmtree, tsa, True)
+        _generate_local_tsa(tsa)
+        sign, _ = worker.assemble_signer({"SPINE_LOCAL_TSA_DIR": tsa})
+        self._beat(sign=sign)
+        self._sign_in(APPROVER)
+        served = self.client.get(
+            f"/api/console/cards/{stranger.json()['card_id']}/export")
+        self.client.cookies.clear()
+        self.assertEqual(served.status_code, 200, served.text)
+        answers = [e for e in served.json()["events"]
+                   if e["literal"] == "access.door_answered"
+                   and e["payload"].get("request_ref") in
+                   (f"request-of:{rid1}", f"request-of:{rid2}")]
+        self.assertEqual(len(answers), 2, "the answers are not exported")
+        self.assertTrue(all(e["card_id"] is None for e in answers))
+        self.assertEqual({e["actor_ref"] for e in answers}, {OFFICER})
+        self.assertEqual({k for e in answers for k in e["payload"]},
+                         {"scope", "request_ref", "answer_class"})
+        for needle in (contact, first, second, "Text me at"):
+            self.assertNotIn(needle, served.text)
+        a, b = (e["payload"] for e in answers)
+        self.assertEqual([k for k in a if a[k] == b.get(k)], ["scope"])
+
+
+# ── AF-1 to AF-5: the emergency in the wrong door ───────────────────────────
+class Emergency(_Door):
+
+    def test_a_question_that_trips_the_wire_files_no_report(self):
+        """Item 1 (F-1, built to its recommendation): B1's two questions
+        file NO report and hold no card; the §5.8 guidance leads the page;
+        her link is on that same page and opens her question."""
+        from packages.spine.api import receipt_door
+        for words in (DISCLOSURE, GAS):
+            with self.subTest(words=words[:20]):
+                self.assertTrue(tripwire_hit(words),
+                                "fixture: main's tripwire must fire here")
+                reports = self._count("spine.reports")
+                cards = self._count("spine.cards")
+                held = self._count("spine.intake_overflow")
+                token, _rid, shown = self._asked(words)
+                self.assertEqual(self._count("spine.reports"), reports,
+                                 "a report was filed from her question")
+                self.assertEqual(self._count("spine.cards"), cards)
+                self.assertEqual(self._count("spine.intake_overflow"), held)
+                heading = shown.index(receipt_door.DEFLECTION_HEADING)
+                self.assertLess(shown.index(SAFETY), heading)
+                self.assertLess(heading, shown.index(f"/ask/{token}"))
+                self.assertIn(_sentence("N-9"), shown)
+                from packages.spine.api.ask_door import CONTROL
+                self.assertIn(CONTROL, shown)
+                self.assertIn(_sentence("N-10"), self._her(token))
+
+    def test_the_guidance_renders_when_the_request_cannot_be_written(self):
+        """Item 2 (AF-4): the request insert fails; on a hit the deflection
+        still renders, with the safety line and row 14's line, and no link
+        to a request that does not exist."""
+        from packages.spine import record_requests
+        from packages.spine.api import ask_door, receipt_door
+        before = self._count("spine.record_requests")
+        with mock.patch.object(
+                record_requests, "file_request",
+                side_effect=psycopg.errors.CheckViolation("fictional")):
+            r = self._ask(GAS, status=503)
+        self.assertEqual(self._count("spine.record_requests"), before)
+        self.assertLess(r.text.index(SAFETY),
+                        r.text.index(receipt_door.DEFLECTION_HEADING))
+        self.assertIn(receipt_door.UNAVAILABLE, r.text)
+        self.assertIn(ask_door.ROW_14, r.text)
+        self.assertEqual(LINK.findall(r.text), [])
+        self.assertNotIn("/ask/", r.text.replace("/ask/report", ""))
+        with mock.patch.object(
+                record_requests, "file_request",
+                side_effect=psycopg.errors.CheckViolation("fictional")):
+            r = self._ask(WORDS, status=503)
+        self.assertNotIn(receipt_door.DEFLECTION_HEADING, r.text)
+        self.assertIn(ask_door.ROW_14, r.text)
+
+    def test_her_own_press_files_one_report_and_gives_her_its_receipt(self):
+        """Item 1's control (AF-5): only her press posts her words to the
+        report door; it files one report as the web door does, holds its
+        card, seals the render, and hands her its receipt."""
+        _token, _rid, shown = self._asked(GAS)
+        [words] = re.findall(r'name=words value="([^"]*)"', shown)
+        import html as _html
+        self.assertEqual(_html.unescape(words), GAS)
+        reports = self._count("spine.reports")
+        self.client.cookies.clear()
+        r = self.client.post("/ask/report", data={"words": GAS})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._count("spine.reports"), reports + 1)
+        [(card, overlay, channel, ref)] = self._q(
+            "SELECT r.card_id::text, c.overlay, r.source_channel, "
+            "r.reporter_ref FROM spine.reports r JOIN spine.cards c ON "
+            "c.tenant_id = r.tenant_id AND c.card_id = r.card_id WHERE "
+            "r.tenant_id = %s ORDER BY r.created_at DESC LIMIT 1", T1)
+        self.assertEqual((overlay, channel, ref),
+                         ("contact_attempted", "member_web", None))
+        self.assertEqual(self._q(
+            "SELECT count(*) FROM spine.event_staging WHERE tenant_id = %s "
+            "AND card_id = %s AND literal = 'redirect.deflection_sealed'",
+            T1, card), [(1,)])
+        [receipt] = re.findall(r'href="/r/([A-Za-z0-9_-]{43})"', r.text)
+        self.assertEqual(self.client.get(f"/r/{receipt}").status_code, 200)
+
+
+# ── AF-7, AF-10, AF-12, AF-35: her link ─────────────────────────────────────
+class Pages(_Door):
+
+    def test_every_ask_response_carries_the_page_policy(self):
+        """Item 10 and the slice's shared headers: no script, forms to this
+        origin only, never framed, never indexed, no referrer, no cache."""
+        from packages.spine.api import app as door
+        from packages.spine.api.ask_door import HEADERS
+        self.assertEqual({k: HEADERS[k] for k in door._PAGE_HEADERS},
+                         door._PAGE_HEADERS)
+        token, _rid, _ = self._asked(f"{WORDS} (headers)")
+        self.client.cookies.clear()
+        for r in (self.client.get("/ask"),
+                  self.client.post("/ask", data={"words": f"{WORDS} (h2)"}),
+                  self.client.get(f"/ask/{token}"),
+                  self.client.get("/ask/" + "A" * 43),
+                  self.client.post("/ask", data={"words": " "})):
+            with self.subTest(status=r.status_code, url=str(r.url)[-10:]):
+                self.assertEqual(
+                    r.headers["content-security-policy"],
+                    "default-src 'none'; style-src 'unsafe-inline'; "
+                    "base-uri 'none'; form-action 'self'; "
+                    "frame-ancestors 'none'")
+                self.assertEqual(r.headers["x-robots-tag"],
+                                 "noindex, nofollow, noarchive")
+                self.assertEqual(r.headers["x-frame-options"], "DENY")
+                self.assertEqual(r.headers["referrer-policy"], "no-referrer")
+                self.assertEqual(r.headers["cache-control"], "no-store")
+                self.assertTrue(r.text.startswith("<!doctype html>"))
+                self.assertLess(r.text.index(SAFETY), r.text.index("<h1>"))
+                self.assertNotIn("<script", r.text)
+                self.assertNotIn(" action='http", r.text)
+
+    def test_every_token_that_opens_nothing_gets_one_page(self):
+        """T0-6 (AF-10): a wrong, a truncated, an over-long and another
+        campus's token: identical bytes and status."""
+        token, _rid, _ = self._asked(f"{WORDS} (oracle)")
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.tenants (tenant_id, slug, "
+                        "display_name, synthetic) VALUES (%s, 'ask-two', "
+                        "'Ask Two College', true) ON CONFLICT DO NOTHING",
+                        (T2,))
+        os.environ["SPINE_TENANT_ID"] = T2
+        try:
+            [theirs] = LINK.findall(self._ask(f"{WORDS} (theirs)").text)
+        finally:
+            os.environ["SPINE_TENANT_ID"] = T1
+        wrong = ("B" if token[0] != "B" else "C") + token[1:]
+        answers = {}
+        for name, t in (("wrong", wrong), ("truncated", token[:-1]),
+                        ("long", token + "A"), ("campus two", theirs),
+                        ("not ascii", token[:-1] + "é")):
+            self.client.cookies.clear()
+            r = self.client.get(f"/ask/{t}")
+            answers[name] = (r.status_code, r.content)
+        self.assertEqual(len(set(answers.values())), 1, answers.keys())
+        status, body = next(iter(answers.values()))
+        self.assertEqual(status, 404)
+        self.assertIn(_sentence("N-12"), body.decode())
+        self.assertEqual(self.client.get(f"/ask/{token}").status_code, 200)
+
+    def test_no_token_in_any_column_or_log(self):
+        """T0-7 (AF-12): her link's token is in no row of any table and in
+        no log line; only its sha256 is stored.
+        Rests on: the owner connection reads every row (it bypasses RLS)."""
+        import hashlib
+        records = []
+
+        class Keep(logging.Handler):
+            def emit(self, record):
+                records.append(self.format(record))
+        keep = Keep()
+        logging.getLogger().addHandler(keep)
+        old = logging.getLogger().level
+        logging.getLogger().setLevel(logging.DEBUG)
+        try:
+            token, rid, _ = self._asked(f"{WORDS} (stored)")
+            self._her(token)
+            self._answer(rid, "proofing_needed")
+            self._her(token)
+        finally:
+            logging.getLogger().removeHandler(keep)
+            logging.getLogger().setLevel(old)
+        self.assertEqual([r for r in records if token in r], [])
+        tables = self._q(
+            "SELECT table_schema, table_name FROM information_schema.tables "
+            "WHERE table_type = 'BASE TABLE' AND table_schema NOT IN "
+            "('pg_catalog', 'information_schema')")
+        self.assertGreater(len(tables), 50, "the tables are not being read")
+        found = []
+        for schema, table in tables:
+            n = self._q(f'SELECT count(*) FROM "{schema}"."{table}" t '
+                        "WHERE t::text LIKE %s", f"%{token}%")[0][0]
+            if n:
+                found.append(f"{schema}.{table}")
+        self.assertEqual(found, [], "her link is stored")
+        self.assertEqual(
+            bytes(self._row(rid, "token_hash")[0]),
+            hashlib.sha256(token.encode("ascii")).digest())
+
+
+class NotFictional(_Door):
+    """AF-35: on a campus that is not fictional no draft renders."""
+
+    def test_a_campus_that_is_not_fictional_serves_no_draft(self):
+        self._q("UPDATE spine.tenants SET synthetic = false "
+                "WHERE tenant_id = %s", T1)
+        try:
+            self.client.cookies.clear()
+            for r in (self.client.get("/ask"),
+                      self.client.post("/ask", data={"words": WORDS}),
+                      self.client.get("/ask/" + "A" * 43)):
+                with self.subTest(url=str(r.url)[-6:]):
+                    self.assertEqual(r.status_code, 404)
+                    self.assertIn(SAFETY, r.text)
+                    self.assertNotIn(_sentence("N-5"), r.text)
+                    self.assertNotIn("DRAFT — not seated", r.text)
+            self.assertEqual(self._count("spine.record_requests"), 0)
+        finally:
+            self._q("UPDATE spine.tenants SET synthetic = true "
+                    "WHERE tenant_id = %s", T1)
+
+
+# ── AF-23 to AF-25, AF-15: the clock and the scrub ──────────────────────────
+class Clock(_Door):
+
+    def test_the_clock_reroutes_to_the_backup_and_her_page_says_so(self):
+        """T0-3: before its clock runs out nothing moves; at 240 minutes the
+        beat re-routes the request to the backup and marks it escalated; her
+        page says it was passed to a second person; after hours one page
+        reaches the on-call on the fake wire, and a second beat sends none.
+        Rests on: the policy row is 240 minutes (the migration's)."""
+        self.assertEqual(self._q(
+            "SELECT value, version FROM spine.send_policy WHERE policy_key "
+            "= 'record_request_answer_escalation'"), [({"minutes": 240}, 1)])
+        token, rid, _ = self._asked(f"{WORDS} (silent seat)")
+        self._age(rid, 239)
+        self.assertNotIn("record_request_clock",
+                         {k for k, v in self._beat(BUSINESS).items() if v})
+        self.assertEqual(self._row(rid, "routed_to, escalated_at IS NULL"),
+                         ("shield_officer", True))
+        self._age(rid, 2)
+        out = self._beat(BUSINESS)
+        self.assertEqual(out["record_request_clock"], {"escalated": 1})
+        self.assertEqual(self._row(rid, "routed_to, clock_minutes, "
+                                        "clock_version"),
+                         ("shield_backup", 240, 1))
+        self.assertIn(_sentence("N-11"), self._her(token))
+        self.assertEqual(self._item(rid, BACKUP)["state"], "escalated")
+        wire = FakeWire()
+        out = self._beat(AFTER_HOURS, wire)
+        [page] = self._q("SELECT page_id::text FROM spine.pages WHERE "
+                         "tenant_id = %s AND subject_kind = "
+                         "'record_request_unanswered' AND subject_id = %s",
+                         T1, rid)
+        self.assertEqual([s[0] for s in wire.sent
+                          if f"(ref {page[0]})" in s[1]], [EP_ONCALL])
+        self.assertNotIn(WORDS, json.dumps(wire.sent))
+        again = FakeWire()
+        self._beat(AFTER_HOURS, again)
+        self.assertEqual([s for s in again.sent if page[0] in s[1]], [])
+
+    def test_in_business_hours_no_page(self):
+        """F-2's recommendation, the appeals' gate: an escalated request is
+        listed but pages nobody while the campus is open."""
+        _token, rid, _ = self._asked(f"{WORDS} (daytime)")
+        self._age(rid, 241)
+        out = self._beat(BUSINESS)
+        self.assertEqual(out["page"].get("reason"), "window_open")
+        self.assertEqual(self._q(
+            "SELECT count(*) FROM spine.pages WHERE tenant_id = %s AND "
+            "subject_id = %s", T1, rid), [(0,)])
+
+    def test_no_page_for_a_request_answered_after_the_arms_read(self):
+        """AF-25: an answer that commits between the page arm's read and its
+        page wins: no page is written. The interleaving is placed by a hook
+        on the lane's one-page writer, never by a wait."""
+        from packages.spine import paging
+        _token, rid, _ = self._asked(f"{WORDS} (raced)")
+        self._age(rid, 241)
+        self._beat(BUSINESS)
+        real = paging._page
+
+        def answered_first(conn, **kw):
+            if kw.get("subject_id") == rid:
+                self.assertEqual(self._answer(rid, "not_proved").status_code,
+                                 200)
+            return real(conn, **kw)
+        with mock.patch.object(paging, "_page", side_effect=answered_first):
+            self._beat(AFTER_HOURS)
+        self.assertEqual(self._q(
+            "SELECT count(*) FROM spine.pages WHERE tenant_id = %s AND "
+            "subject_id = %s", T1, rid), [(0,)])
+
+    def test_an_interim_request_past_its_maximum_age_has_no_words(self):
+        """Item 5 (T0-8, AF-15): her words go at her request plus 90 days
+        whatever the state; the interim answer and the row are kept; at 89
+        days they are still held."""
+        token, rid, _ = self._asked(f"{WORDS} (kept too long)")
+        self._answer(rid, "proofing_needed")
+        self._age(rid, 89 * 24 * 60)
+        self._beat(BUSINESS)
+        self.assertEqual(self._row(rid, "words IS NOT NULL")[0], True)
+        self._age(rid, 2 * 24 * 60)
+        out = self._beat(BUSINESS)
+        self.assertEqual(out["record_request_clock"].get("scrubbed"), 1)
+        self.assertEqual(
+            self._row(rid, "words, words_key, interim_class, "
+                           "words_scrubbed_at IS NOT NULL"),
+            (None, None, "proofing_needed", True))
+        self.assertIn(_sentence("A-1"), self._her(token))
+        item = self._item(rid)
+        self.assertEqual((item["words"], item["words_removed"]), (None, True))
+
+    def test_a_final_answer_plus_retention_removes_the_words(self):
+        """Item 5's other arm: a final answer plus 30 days."""
+        _token, rid, _ = self._asked(f"{WORDS} (answered long ago)")
+        self._answer(rid, "not_a_record_request")
+        self._q("UPDATE spine.record_requests SET created_at = created_at - "
+                "interval '40 days', final_at = final_at - interval '29 days' "
+                "WHERE tenant_id = %s AND request_id = %s", T1, rid)
+        self._beat(BUSINESS)
+        self.assertEqual(self._row(rid, "words IS NOT NULL")[0], True)
+        self._q("UPDATE spine.record_requests SET final_at = final_at - "
+                "interval '2 days' WHERE tenant_id = %s AND request_id = %s",
+                T1, rid)
+        self._beat(BUSINESS)
+        self.assertEqual(self._row(rid, "words, final_class"),
+                         (None, "not_a_record_request"))
+
+
+class NoOncall(_Door):
+    """AF-24's last clause: a campus with no on-call contact pages nobody
+    and says so (issue #922)."""
+
+    @classmethod
+    def setUpClass(cls):
+        _open(cls, roster=False)
+
+    def test_no_oncall_contact_pages_nobody_and_says_so(self):
+        _token, rid, _ = self._asked(f"{WORDS} (nobody on call)")
+        self._age(rid, 241)
+        out = self._beat(AFTER_HOURS)
+        self.assertEqual(out["record_request_clock"], {"escalated": 1})
+        self.assertEqual(out["page"].get("unconfigured"), "oncall_contact")
+        self.assertEqual(self._count("spine.pages"), 0)
+
+
+# ── AF-26 to AF-28: floods ──────────────────────────────────────────────────
+class _Flooding(_Door):
+    """A flood episode is campus-wide state: each class below builds its
+    own database, so no test's requests count toward another's hour."""
+
+    def _flood(self, n, tag):
+        return [self._asked(f"Fictional junk question {tag} number {i}.")
+                for i in range(n)]
+
+
+class Fold(_Flooding):
+
+    def test_identical_words_fold_into_the_open_request(self):
+        """Item 6, first bullet: identical words inside the window are one
+        item for the seat, with a count; the folded asker's page follows."""
+        first, rid, _ = self._asked(f"{WORDS} (asked twice)")
+        second, rid2, _ = self._asked(f"{WORDS} (asked twice)")
+        self.assertNotEqual(first, second, "one link handed to two people")
+        ids = [i["request_id"] for i in self._list()["requests"]]
+        self.assertIn(rid, ids)
+        self.assertNotIn(rid2, ids)
+        item = self._item(rid)
+        self.assertEqual(item["folded_count"], 1)
+        self.assertEqual([f["request_id"] for f in item["folded"]], [rid2])
+        self.assertEqual(self._row(rid2, "words, folded_into::text"),
+                         (None, rid))
+        self.assertIn(_sentence("N-10"), self._her(second))
+
+    def test_a_folded_asker_never_reads_another_persons_proof(self):
+        """AF-27: the parent's `not_proved` is about one person; the folded
+        asker reads A-1 (her own proof is still needed)."""
+        first, rid, _ = self._asked(f"{WORDS} (same words, two people)")
+        second, _rid2, _ = self._asked(f"{WORDS} (same words, two people)")
+        self._answer(rid, "not_proved")
+        self.assertIn(_sentence("A-3"), self._her(first))
+        page = self._her(second)
+        self.assertIn(_sentence("A-1"), page)
+        self.assertNotIn(_sentence("A-3"), page)
+
+
+
+class FloodPage(_Flooding):
+
+    def test_a_flood_pages_once_until_a_seat_acknowledges_it(self):
+        """Item 6, second bullet (AF-28): past the hourly mark an episode
+        opens and marks every new request; after hours it pages once, never
+        again for that episode and never per marked request; closed by a
+        seat, the next surge pages anew.
+        Rests on: `FLOOD_PER_HOUR` is 20 (PROVISIONAL)."""
+        from packages.spine import record_requests
+        self.assertEqual(record_requests.FLOOD_PER_HOUR, 20)
+        asked = self._flood(22, "a")
+        opener = asked[20][1]
+        self.assertEqual(self._row(opener, "flood_opens, flood_of::text"),
+                         (True, opener))
+        self.assertEqual(self._row(asked[21][1], "flood_of::text")[0], opener)
+        self.assertIsNone(self._row(asked[19][1], "flood_of")[0])
+        for _t, rid, _ in asked[20:]:
+            self._age(rid, 241)
+        self._beat(AFTER_HOURS)
+        self._beat(AFTER_HOURS)
+        pages = self._q("SELECT subject_kind, subject_id::text FROM "
+                        "spine.pages WHERE tenant_id = %s ORDER BY "
+                        "subject_kind", T1)
+        self.assertEqual(pages, [("record_request_flood", opener)])
+        [flood] = self._list()["floods"]
+        self.assertEqual((flood["flood_id"], flood["marked"]), (opener, 2))
+        self._sign_in(BACKUP)
+        r = self.client.post(f"/api/console/record-requests/floods/{opener}"
+                             "/close",
+                             json={"answer_all_not_a_record_request": False})
+        self.client.cookies.clear()
+        self.assertEqual(r.status_code, 200, r.text)
+        later = self._flood(1, "b")[0][1]
+        self.assertEqual(self._row(later, "flood_opens")[0], True)
+        self._beat(AFTER_HOURS)
+        self.assertEqual(self._q(
+            "SELECT count(*) FROM spine.pages WHERE tenant_id = %s AND "
+            "subject_kind = 'record_request_flood'", T1), [(2,)])
+
+class FloodBulk(_Flooding):
+
+    def test_one_bulk_answer_to_the_marked_set(self):
+        """Item 6, third bullet: a seat gives the set the flood marked one
+        recorded bulk `not_a_record_request` (one seal); a request it passed
+        on is skipped; requests before the mark are untouched."""
+        asked = self._flood(23, "c")
+        opener = asked[20][1]
+        self.assertEqual(self._pass(asked[22][1]).status_code, 200)
+        self._sign_in(OFFICER)
+        r = self.client.post(f"/api/console/record-requests/floods/{opener}"
+                             "/close",
+                             json={"answer_all_not_a_record_request": True})
+        self.client.cookies.clear()
+        self.assertEqual((r.status_code, r.json()["answered"]), (200, 2),
+                         r.text)
+        self.assertIn(_sentence("A-4"), self._her(asked[21][0]))
+        self.assertIn(_sentence("N-11"), self._her(asked[22][0]))
+        self.assertIn(_sentence("N-10"), self._her(asked[19][0]))
+        [bulk] = [p for _c, p in self._staged_answers() if "flood_ref" in p]
+        self.assertEqual(bulk, {
+            "scope": "record_request", "flood_ref": f"flood-of:{opener}",
+            "answer_class": "not_a_record_request", "count": 2,
+            "_actor": {"type": "human", "ref": OFFICER}})
+
+
+# ── AF-32, AF-33: the record itself ─────────────────────────────────────────
+class Store(_Door):
+
+    def _refused(self, sql, *params, constraint=None):
+        with self.assertRaises(psycopg.Error) as caught:
+            with self.conn.transaction():
+                self._q(sql, *params)
+        if constraint:
+            self.assertEqual(caught.exception.diag.constraint_name,
+                             constraint)
+        return caught.exception
+
+    def test_the_guard_refuses_each_rewrite(self):
+        """The guard trigger (ENABLE ALWAYS): no delete or truncate; no
+        re-key; the token hash and the fold written once; no return to the
+        officer; her words never rewritten and never removed early; a final
+        answer once; a start never later."""
+        _token, rid, _ = self._asked(f"{WORDS} (guarded)")
+        self._pass(rid)
+        self._answer(rid, "not_proved", BACKUP)
+        where = "WHERE tenant_id = %s AND request_id = %s"
+        for name, sql in (
+                ("delete", f"DELETE FROM spine.record_requests {where}"),
+                ("token", "UPDATE spine.record_requests SET token_hash = "
+                          f"sha256('x'::bytea) {where}"),
+                ("back", "UPDATE spine.record_requests SET routed_to = "
+                         f"'shield_officer', passed_at = NULL, passed_by = "
+                         f"NULL, pass_reason = NULL {where}"),
+                ("rewrite", "UPDATE spine.record_requests SET words = "
+                            f"'other words', words_key = '\\x00' {where}"),
+                ("early", "UPDATE spine.record_requests SET words = NULL, "
+                          "words_key = NULL, words_scrubbed_at = now() "
+                          f"{where}"),
+                ("final", "UPDATE spine.record_requests SET final_class = "
+                          f"'answered_after_proof' {where}"),
+                ("later", "UPDATE spine.record_requests SET created_at = "
+                          f"created_at + interval '1 minute' {where}")):
+            with self.subTest(name=name):
+                exc = self._refused(sql, T1, rid)
+                self.assertEqual(exc.sqlstate, "23514", exc)
+        exc = self._refused("TRUNCATE spine.record_requests")
+        self.assertEqual(exc.sqlstate, "23514")
+        self.assertEqual(self._count("spine.record_requests"), 1)
+        self.assertEqual(self._q(
+            "SELECT tgenabled FROM pg_trigger WHERE tgname LIKE %s "
+            "ORDER BY tgname", "a_record_request_is_kept%"),
+            [("A",), ("A",)])
+        self.assertEqual(self._q(
+            "SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE "
+            "oid = 'spine.record_requests'::regclass"), [(True, True)])
+
+    def test_the_new_kind_and_key_are_admitted_and_others_refused(self):
+        """Item 8's first bullet: the two page subjects and the clock's key
+        are admitted by the restated CHECKs, and an unlisted word is still
+        refused by each (the restatement kept the allowlists closed)."""
+        for kind in ("record_request_unanswered", "record_request_flood",
+                     "appeal_unanswered"):
+            with self.subTest(kind=kind):
+                with self.assertRaises(RuntimeError):
+                    with self.conn.transaction():
+                        self._q(
+                            "INSERT INTO spine.pages (tenant_id, "
+                            "subject_kind, subject_id, card_id, contact_ref, "
+                            "channel, ack_deadline) VALUES (%s, %s, %s, "
+                            "NULL, 'seam', 'seam', now())",
+                            T1, kind, str(uuid.uuid4()))
+                        raise RuntimeError("admitted; rolled back")
+        self._refused(
+            "INSERT INTO spine.pages (tenant_id, subject_kind, subject_id, "
+            "card_id, contact_ref, channel, ack_deadline) VALUES (%s, "
+            "'record_request_bogus', %s, NULL, 'seam', 'seam', now())",
+            T1, str(uuid.uuid4()), constraint="pages_subject_kind_check")
+        for value in ('{"minutes": 0}', '{"minutes": 1441}',
+                      '{"minutes": 1.5}', '{"minutes": 60, "x": 1}'):
+            with self.subTest(value=value):
+                self._refused(
+                    "INSERT INTO spine.send_policy (policy_key, value, "
+                    "version, ratified_by, ratified_at) VALUES "
+                    "('record_request_answer_escalation', %s, 9, 'test', "
+                    "'2026-11-25')", value,
+                    constraint="send_policy_value_is_typed")
+        self._refused(
+            "INSERT INTO spine.send_policy (policy_key, value, version, "
+            "ratified_by, ratified_at) VALUES ('record_request_bogus', "
+            "'{\"minutes\": 5}', 1, 'test', '2026-11-25')",
+            constraint="send_policy_value_is_typed")
+
+
+if __name__ == "__main__":
+    unittest.main()
