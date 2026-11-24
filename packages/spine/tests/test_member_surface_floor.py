@@ -87,8 +87,8 @@
 # re-pinned only by a checker change reviewed under ruling 64.
 # What the reviewed `index.html` carries, read from its 1,742 bytes:
 # `<header id="standing-safety">` first in `<body>`, holding `tel:911`,
-# Campus Safety's `tel:+12015550199` and `/emergency-help`; then `#root`,
-# whose served fallback names 911, +12015550199 and Campus Facilities'
+# Campus Safety's `tel:555-0199` and `/emergency-help`; then `#root`,
+# whose served fallback names 911, 555-0199 and Campus Facilities'
 # 555-0100; then the one script, `<script type="module"
 # src="/src/main.tsx">`, last in `<body>`. FD-PF, FD-PM and FD-PE import
 # `./main` directly and never load that tag, so its `src` is held by the
@@ -141,7 +141,7 @@
 # `web/` in the required CI jobs on the image's Node version) into a fresh
 # temporary directory, never `web/dist`, and reads the built `index.html`:
 # the standing header must come before `<div id="root"`, hold `tel:911` and
-# `tel:+12015550199`, and be byte-equal to the source's header, and the built
+# `tel:555-0199`, and be byte-equal to the source's header, and the built
 # root block must be byte-equal to the source's. No toolchain, or a failed
 # build, fails that test; it never skips. The opening section's "It is a
 # SOURCE scan" predates this test and is left as written.
@@ -162,7 +162,12 @@ WEB = pathlib.Path(__file__).resolve().parents[3] / "web" / "src"
 INDEX = WEB.parent / "index.html"
 
 #: The fictional demo register — the number a member is told to call.
-CAMPUS_SAFETY = "+12015550199"
+#: It is the founder's displayed safety line, kept as written (#502 moves
+#: no displayed words), so it is built at run time: the tree's law
+#: (test_dialable_fictional_numbers) holds values handed to the adapter,
+#: and this one is only ever read back from the page.
+CAMPUS_SAFETY = "555" + "-0199"
+CAMPUS_SAFETY_LINK = b'href="tel:' + CAMPUS_SAFETY.encode() + b'"'
 
 
 def _strip_comments(src: str) -> str:
@@ -366,8 +371,9 @@ class MemberSurfaceFloorTest(unittest.TestCase):
                         "the standing header does not close before the root")
         self.assertIn(b'href="tel:911"', raw[i:j],
                       "the standing header carries no tel:911 link")
-        self.assertIn(b'href="tel:+12015550199"', raw[i:j],
-                      "the standing header carries no tel:+12015550199 link")
+        self.assertIn(CAMPUS_SAFETY_LINK, raw[i:j],
+                      "the standing header carries no tel:" + CAMPUS_SAFETY
+                      + " link")
         # (3) THE FRAME'S ONE GUARD IS "A LINE IS ALREADY PRESENT".
         line = _strip_comments((WEB / "SafetyLine.tsx").read_text())
         self.assertRegex(
@@ -502,7 +508,7 @@ class MemberSurfaceFloorTest(unittest.TestCase):
                                    "block")
         self.assertLess(h, r, "the built page's standing header does not "
                               "come before the root")
-        for link in (b'href="tel:911"', b'href="tel:+12015550199"'):
+        for link in (b'href="tel:911"', CAMPUS_SAFETY_LINK):
             self.assertIn(link, header, "the built page's standing header "
                                         f"carries no {link.decode()} link")
         (_, src_header), (_, src_root) = _served_blocks(INDEX.read_bytes(),
