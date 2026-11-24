@@ -161,6 +161,14 @@ class _Campus(unittest.TestCase):
                 "mins => %s) WHERE tenant_id = %s AND subject_kind = "
                 "'unread_reports'", minutes, minutes, T1)
 
+    def second_connection(self):
+        """Another worker's connection to this class's database (the class
+        built it in `setUpClass`), its campus set as the worker's is."""
+        c = psycopg.connect(db_util.DSN, autocommit=True)
+        with c.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        return c
+
     def beat(self, window=BUSINESS, conn=None):
         return worker.beat(conn or self.conn, tenant_id=T1, adapter=self.wire,
                            window_at=(None if window is None
@@ -562,10 +570,7 @@ class TwoWorkers(_Campus):
         one page (the organ's campus lock and one page per subject)."""
         card = self.web()
         self.age(card, M + 1)
-        conns = [psycopg.connect(db_util.DSN, autocommit=True) for _ in range(2)]
-        for c in conns:
-            with c.cursor() as cur:
-                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        conns = [self.second_connection() for _ in range(2)]
         errors = []
 
         def run(c):
