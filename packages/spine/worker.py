@@ -917,12 +917,14 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     # rows stranded `sending` past it are called unknown. Each in its own
     # catch: neither may stop the reconcile or the release below.
     unsendable: dict[str, str] = {}
+    epoch_refused: set[str] = set()
     try:
         resumed = _resume_stranded(conn, tenant_id=tenant_id,
                                    adapter=adapter,
                                    email_adapter=email_adapter,
                                    send_clock=send_clock,
-                                   unsendable=unsendable)
+                                   unsendable=unsendable,
+                                   epoch_refused=epoch_refused)
     except Exception as exc:  # noqa: BLE001 — the resume, never the release
         resumed = {"error": f"{type(exc).__name__}: {exc}"}
     try:
@@ -976,6 +978,21 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     for entry in released:
         if "words_refused" in entry:
             unsendable.setdefault(entry["notice_id"], entry["words_refused"])
+        elif "epoch_refused" in entry:
+            epoch_refused.add(entry["notice_id"])
+    # #898 round one, finding 1: both loops ask the epoch FIRST, so a notice
+    # whose epoch is stale (its own expiry passed, a freeze, a revocation, a
+    # cap) is never asked about its words there, and its alarm fell silent.
+    # So each epoch-refused notice is asked the words question here, WRITING
+    # NOTHING (the record stays the epoch arm's, unchanged, #890), and named
+    # by its kind if its words are refused. Outside every catch: a database
+    # error here is this organ's error, never a "sendable" answer. A beat
+    # with no epoch refusal asks nothing.
+    for notice_id in sorted(epoch_refused - set(unsendable)):
+        try:
+            check_sendable(conn, tenant_id=tenant_id, notice_id=notice_id)
+        except Unsendable as refused:
+            unsendable[notice_id] = refused.kind
     if unsendable:
         raise _Partial(report, (
             f"the wire refused {len(unsendable)} notice(s) whose words "
@@ -988,7 +1005,8 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
 
 def _resume_stranded(conn, *, tenant_id: str, adapter,
                      email_adapter=None, send_clock: datetime,
-                     unsendable: dict | None = None) -> dict:
+                     unsendable: dict | None = None,
+                     epoch_refused: set | None = None) -> dict:
     """`resume_send` for every `dispatching` notice none of whose rows has
     moved for `SEND_UNKNOWN_SECONDS` — the notice a dead worker left mid
     fan-out, which `release_deferred` drives row by row but never
@@ -1031,6 +1049,10 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
             check_sendable(conn, tenant_id=tenant_id, notice_id=notice_id)
         except EpochStale:
             out["refused"] += 1
+            # named for the organ, which asks its words, writing nothing
+            # (#898 round one, finding 1)
+            if epoch_refused is not None:
+                epoch_refused.add(notice_id)
             continue
         except Unsendable as refused:
             record_unsendable(conn, tenant_id=tenant_id,
