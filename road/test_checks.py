@@ -1395,6 +1395,24 @@ class Workflows(Tmp):
             result = subprocess.run([sys.executable, os.path.join(HERE, witness)], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_runner_product_guest_build_waits_for_exact_selection(self):
+        text = workflow("runner-guest-image.yml")
+        trigger = text.split('\n"on":\n', 1)[1].split("\n\n", 1)[0]
+        self.assertEqual(trigger.splitlines(), ["  push:", "    branches: [main]", "    paths:",
+                                                "      - road/runner/guest-image/selection.json"])
+        self.assertEqual(re.findall(r"^permissions: (.+)$", text, re.M), ["{}"])
+        jobs = text.split("\njobs:\n", 1)[1]
+        self.assertEqual(re.findall(r"^  ([\w-]+):$", jobs, re.M), ["protected-arm64-image"])
+        header = jobs.split("\n    steps:\n", 1)[0]
+        self.assertIn("    if: ${{ github.event_name == 'push' && github.repository == 'librationhq/platform' && "
+                      "github.event.repository.private && github.ref == 'refs/heads/main' && github.ref_protected }}",
+                      header.splitlines())
+        self.assertEqual(re.findall(r"^    runs-on: (.+)$", jobs, re.M), ["ubuntu-26.04-arm"])
+        self.assertEqual(re.findall(r"^    permissions:\n((?:      [^\n]+\n)+)", jobs, re.M),
+                         ["      contents: read\n"])
+        self.assertIn("          ref: ${{ github.sha }}\n", jobs)
+        self.assertIn("          persist-credentials: false\n", jobs)
+
     def test_every_action_is_named_by_a_commit_id(self):
         for name in ("road.yml", "checks.yml"):
             text = workflow(name)
