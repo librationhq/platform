@@ -137,11 +137,12 @@ stubbed** (rows of `exchange/CAPABILITY_LEDGER.md`):
     SMS tripwire card reaches a terminal only through that attempt and then
     the handoff; the journeys map's "SMS: dead end"
     (`evidence/maps/journeys-2026-09-24.md`) was true when it was written.
-    Not a lawful path, and not driven here: the render route is session-less
-    and keyed by `report_id` alone, which the open queue serves (a seat's
-    queue only, since ruling 213 and #534), ~~so anyone
-    could advance an SMS card by it and seal a false `surface: member_web`
-    deflection.~~ (Corrected 2026-10-01, words only, by EM-1: the founder's
+    The submitting page confirms web rendering with its purpose-specific
+    capability. ~~Not a lawful path, and not driven here: the render route is
+    session-less and keyed by `report_id` alone, which the open queue serves,
+    so anyone could advance an SMS card by it and seal a false
+    `surface: member_web` deflection.~~
+    (Corrected 2026-10-01, words only, by EM-1: the founder's
     ruling 126 chose a named human's own recorded attempt
     (`POST /api/console/cards/{card_id}/contact-attempted`) over an SMS
     deflection seal, so that seal is no longer a missing half; this journey
