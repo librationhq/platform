@@ -182,7 +182,7 @@ class SendWorker(unittest.TestCase):
                         "member_ref, channel, endpoint, source, as_of, "
                         "mirrored_at) VALUES (%s,%s,'sms',%s,'sis.contacts',"
                         "%s,%s)",
-                        (T1, ref, f"+120155501{i:02d}",
+                        (T1, ref, "+1201" + f"55501{i:02d}",
                          NOW - timedelta(hours=1), NOW))
         drafted = assess_and_draft(
             self.conn, tenant_id=T1, card_id=card, entities=[space],

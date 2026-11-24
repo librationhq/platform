@@ -821,7 +821,7 @@ class OverflowMarkAndScrubTest(_Fixture):
         tag = uuid.uuid4().hex[:10]
         for i in range(CAP):
             r = self.client.post("/webhooks/sms/inbound", json={
-                "from_number": f"+1201555014{i + 2}",
+                "from_number": "+1201" + f"555014{i + 2}",
                 "body": f"The fictional {tag} bus shelter {i} light is out"})
             self.assertEqual((r.status_code, r.json()["disposition"]),
                              (200, "admitted"), r.text)

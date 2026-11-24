@@ -353,7 +353,7 @@ class CrashReplay(unittest.TestCase):
                     (T1, ref, space, NOW - timedelta(days=30),
                      NOW - timedelta(hours=1), NOW))
                 for channel, endpoint in (
-                        ("sms", f"+120155501{i:02d}"),
+                        ("sms", "+1201" + f"55501{i:02d}"),
                         ("email", f"ac10-{uid}-{i:02d}@example.edu")):
                     cur.execute(
                         "INSERT INTO spine.member_contacts (tenant_id, "

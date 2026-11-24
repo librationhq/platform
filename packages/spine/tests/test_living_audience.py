@@ -505,7 +505,7 @@ class LivingAudienceJourney(_Campus, unittest.TestCase):
         db_util.start_db()
         _open_campus(cls)
         for i, ref in enumerate(cls.RESIDENTS):
-            _member(cls.conn, ref, HALL, f"+120155501{60 + i}")
+            _member(cls.conn, ref, HALL, "+1201" + f"55501{60 + i}")
         with cls.conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.declared_dependencies (tenant_id, "

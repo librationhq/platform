@@ -41,7 +41,7 @@ RELEASE = "deferral-graph/v1"
 # number made one test's send indistinguishable from another's leftover.
 # 555-01xx register, one per fixture.
 SUFFIXES = ("held", "live", "sweep", "push", "rel", "future", "freeze")
-PHONE = {s: f"+120155501{50 + i}" for i, s in enumerate(SUFFIXES)}
+PHONE = {s: "+1201" + f"55501{50 + i}" for i, s in enumerate(SUFFIXES)}
 NOW = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
 
 

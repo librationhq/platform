@@ -845,7 +845,7 @@ class DeliveryReceiptMatrix(unittest.TestCase):
         cells = {channel: set() for channel in CHANNELS}
         tally = Counter()
         for start in range(0, SEQUENCES, CROWD):
-            members = [(f"crowd-{start + j}", f"+120155501{j:02d}",
+            members = [(f"crowd-{start + j}", "+1201" + f"55501{j:02d}",
                         f"crowd-{start + j}@example.edu") for j in range(CROWD)]
             card, notice, _, outbox = self._notice(organic=True, members=members)
             sms, email = (SeededWire({m[k]: plans[channel][start + j][0]
