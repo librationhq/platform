@@ -252,11 +252,12 @@ class Attestation(unittest.TestCase):
         """Arcs 1–3's REAL road from an owned card to ('active',
         'work_done') — the same calls witness 2 makes, hoisted because
         three machine-path witnesses now walk it."""
-        assign_card(self.conn, tenant_id=T, card_id=card,
-                    assignee_ref="seat-locksmith-day",
-                    assigned_by="dispatch.rivera",
-                    ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+        aid = assign_card(self.conn, tenant_id=T, card_id=card,
+                          assignee_ref="seat-locksmith-day",
+                          assigned_by="dispatch.rivera",
+                          ack_deadline=NOW + timedelta(minutes=30), now=NOW)
         acknowledge(self.conn, tenant_id=T, card_id=card,
+                    assignment_id=aid,
                     now=NOW + timedelta(minutes=4))
         wo, out = draft_work_order(self.conn, tenant_id=T, card_id=card,
                                    port=OwnStore(self.conn, T))
@@ -479,11 +480,12 @@ class Attestation(unittest.TestCase):
                    entities=["asset-opener-aspen-w"], urgency="urgent",
                    calendar_window="business_hours", now=NOW)
         self.assertEqual(self._tracks(card)[:2], ("active", "owner_assigned"))
-        assign_card(self.conn, tenant_id=T, card_id=card,
-                    assignee_ref="seat-locksmith-day",
-                    assigned_by="dispatch.rivera",
-                    ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+        aid = assign_card(self.conn, tenant_id=T, card_id=card,
+                          assignee_ref="seat-locksmith-day",
+                          assigned_by="dispatch.rivera",
+                          ack_deadline=NOW + timedelta(minutes=30), now=NOW)
         acknowledge(self.conn, tenant_id=T, card_id=card,
+                    assignment_id=aid,
                     now=NOW + timedelta(minutes=4))
         wo, out = draft_work_order(self.conn, tenant_id=T, card_id=card,
                                    port=OwnStore(self.conn, T))

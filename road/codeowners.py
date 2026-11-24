@@ -13,8 +13,9 @@ any segment) becomes `*X*`. A glob that cannot be carried (`?`, `[`, `!`, `#`, a
 refused: exit 2, nothing printed.
 
 What the file cannot say, and what covers it: GitHub reads these patterns with exact letter case, the map reads
-its wall rules in any case; `unseen()` names the changed paths that the map walls and no pattern here matches,
-and road/check-fast fails on them.
+its wall rules in any case and Unicode form, at every level of a path (road/tier.py's `fold`); `unseen()` names
+the changed paths on which a wall stands at a name no pattern here sees (a twin of a wall file, of a folder that
+holds one, or a folder on the way spelled so), and road/check-fast fails on them.
 Standard library only; runs on Python 3.12."""
 import argparse, os, re, sys
 
@@ -58,11 +59,29 @@ def render(m):
 
 
 def unseen(paths, m):
-    """The paths the map walls that no pattern of the file matches: a wall rule matched them only by folding
-    letter case. (Each pattern is one wall glob, so the file sees a path when a wall glob matches it exactly.)"""
-    exact = [re.compile(r["re"].pattern, re.DOTALL) for r in wall_rules(m)]
-    return [p for p in paths if "founder" in tier.NEEDS[tier.classify(p, m)[0]]
-            and not any(rx.fullmatch(p) for rx in exact)]
+    """The paths on which a wall stands at a name the file cannot see. (1) The tier asks the founder for the path
+    and no wall glob matches it exactly (each pattern is one wall glob, read in exact letter case; a folder's
+    pattern sees no file in that folder's place). (2) A node of the path (a folder on the way, or the path itself),
+    read through `tier.fold` (letter case and Unicode form), is named by a wall rule, or is a folder that holds a
+    wall rule's paths, and is not spelled as that rule spells it. So whenever the tier names the founder, the file
+    asks him or road/check-fast fails."""
+    walls = wall_rules(m)
+    exact = {id(r): re.compile(r["re"].pattern, re.DOTALL) for r in walls}
+    folders = [(f, x) for f, x, r in tier._folders(m) if "founder" in tier.NEEDS[r["class"]]]
+    out = []
+    for p in paths:
+        if "founder" in tier.measure(p, m)[2] and not any(x.fullmatch(p) for x in exact.values()):
+            out.append(p)
+            continue
+        segs = (tier._norm(p) or p).split("/")
+        folded = [tier.fold(s) for s in segs]
+        for i in range(1, len(segs) + 1):
+            raw, name = "/".join(segs[:i]), "/".join(folded[:i])
+            r = next((r for r in walls if r["re"].fullmatch(name)), None)
+            if (r and not exact[id(r)].fullmatch(raw)) or any(f.fullmatch(name) and not x.fullmatch(raw) for f, x in folders):
+                out.append(p)
+                break
+    return out
 
 
 def main(argv=None):
