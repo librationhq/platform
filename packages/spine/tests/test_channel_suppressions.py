@@ -18,13 +18,16 @@ import pathlib
 import sys
 import unittest
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 
+from packages.spine import worker  # noqa: E402,F401  (its wall_clock binding)
 from packages.spine.api import app  # noqa: E402
 from packages.spine.notify.cascade import plan_channels  # noqa: E402
+from packages.spine.notify import send as send_mod  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.send import run_send  # noqa: E402
@@ -47,6 +50,73 @@ URGENT_EP = "+15550199"         # a DISTINCT endpoint — channel_suppressions
 CLEAN_EP = "+15550177"          # never suppressed — the control
 
 
+class ProcessClockRead(AssertionError):
+    """A test in this module reached the product's process clock."""
+
+
+#: #884, round two: THE GUARD OF RECORD. While this module runs, every name
+#: the product binds to its one process-clock helper (`notify.send.
+#: wall_clock`; `worker` imports the same function) answers with a refusal,
+#: so a send that falls back to the wall clock — however it is spelled: an
+#: alias, a partial, a shadowed SEND_CLOCK, `worker.beat` — raises
+#: ProcessClockRead instead of reading the time of day. The reads are also
+#: counted, and every test's tearDown asserts none happened, so a refusal
+#: an organ swallows still fails the test that caused it.
+_CLOCK_READS = []
+_CLOCK_PATCHES = []
+_REAL_WALL_CLOCK = send_mod.wall_clock
+
+
+def _refuse_the_process_clock():
+    _CLOCK_READS.append(1)
+    raise ProcessClockRead(
+        "a test in test_channel_suppressions fell back to the process clock "
+        "(wall_clock): its verdict would depend on the time of day it runs; "
+        "pass send_clock=SEND_CLOCK")
+
+
+def _clock_bindings(fn):
+    return sorted(name for name, mod in list(sys.modules.items())
+                  if name.startswith("packages.") and mod is not None
+                  and getattr(mod, "wall_clock", None) is fn)
+
+
+def setUpModule():
+    names = _clock_bindings(_REAL_WALL_CLOCK)
+    missing = {"packages.spine.notify.send",
+               "packages.spine.worker"} - set(names)
+    if missing:
+        raise AssertionError(f"the process-clock seam moved: {missing} no "
+                             "longer binds notify.send.wall_clock")
+    for name in names:
+        patch = mock.patch.object(sys.modules[name], "wall_clock",
+                                  _refuse_the_process_clock)
+        patch.start()
+        _CLOCK_PATCHES.append(patch)
+
+
+def tearDownModule():
+    while _CLOCK_PATCHES:
+        _CLOCK_PATCHES.pop().stop()
+    # a module first imported while the refusal stood would keep it: give
+    # it back the real clock, so no later module in this process inherits it
+    for name in _clock_bindings(_refuse_the_process_clock):
+        setattr(sys.modules[name], "wall_clock", _REAL_WALL_CLOCK)
+
+
+class _ClockHeld:
+    """Every test of a class that touches the product: no process-clock
+    read, even one an organ caught and kept quiet."""
+
+    def setUp(self):
+        del _CLOCK_READS[:]
+
+    def tearDown(self):
+        reads, _CLOCK_READS[:] = len(_CLOCK_READS), []
+        self.assertEqual(reads, 0, "this test read the process clock "
+                         f"{reads} time(s): a send fell back to wall_clock")
+
+
 class Adapter:
     wire = "fake"
 
@@ -58,7 +128,7 @@ class Adapter:
         return f"SM-{client_ref[:8]}"
 
 
-class SuppressionMint(unittest.TestCase):
+class SuppressionMint(_ClockHeld, unittest.TestCase):
     """The Q-37 fix at the mint: a live endpoint suppression stops a send
     even when member_contacts.opted_out is FALSE."""
 
@@ -219,6 +289,19 @@ class SuppressionMint(unittest.TestCase):
                       or "", "the fixture's check cannot see a hold")
         self.assertIsNone(self._routine_plan_at(SEND_CLOCK))
 
+    def test_the_process_clock_is_refused_while_this_module_runs(self):
+        """#884: the guard of record is in place. Each binding of the
+        product's process clock refuses by name, and only these do."""
+        names = _clock_bindings(_refuse_the_process_clock)
+        self.assertTrue({"packages.spine.notify.send",
+                         "packages.spine.worker"} <= set(names), names)
+        self.assertEqual(_clock_bindings(_REAL_WALL_CLOCK), [],
+                         "a binding of the real process clock is unpatched")
+        for name in names:
+            with self.assertRaises(ProcessClockRead):
+                sys.modules[name].wall_clock()
+        del _CLOCK_READS[:]
+
     def test_a_ROUTINE_notice_is_stopped_by_the_endpoint_suppression(self):
         """THE LOAD-BEARING LAW: member_contacts says opted_out=false, but
         the endpoint said STOP — the routine notice must NOT go."""
@@ -275,9 +358,13 @@ class SuppressionClockHeld(unittest.TestCase):
     and the routine plan compares THAT instant with the fixture's quiet
     window in the campus's timezone, so the fixture's "does NOT cover NOW"
     is false one minute a day (03:00 Los Angeles: the control is held and
-    fails, and the routine test's `sent == []` can pass on the hold). Every
-    send here must ride the fixture's stated clock. Read from this file's
-    own source with `ast`; nothing is imported or run for it."""
+    fails, and the routine test's `sent == []` can pass on the hold).
+
+    THE EARLY WARNING, NOT THE GUARD: it reads this file's source with
+    `ast`, needs no database, so it runs in the fast checks and names the
+    line of a direct call that drops the clock. It sees only that spelling
+    (an alias, a partial or `worker.beat` passes it); the guard of record
+    is the module's refusal of the process clock (`setUpModule`)."""
 
     def test_every_send_in_this_module_holds_the_fixture_clock(self):
         import ast
@@ -300,7 +387,7 @@ class SuppressionClockHeld(unittest.TestCase):
                          "the time of day the test runs")
 
 
-class SuppressionConsent(unittest.TestCase):
+class SuppressionConsent(_ClockHeld, unittest.TestCase):
     """`_sms_consent` records the endpoint's opt-out even with NO member."""
 
     @classmethod
@@ -348,7 +435,7 @@ class SuppressionConsent(unittest.TestCase):
             self.assertEqual(cur.fetchone()[0], 1, "more than one live row")
 
 
-class SuppressionLaws(unittest.TestCase):
+class SuppressionLaws(_ClockHeld, unittest.TestCase):
     """The five immutability laws mirror member_contacts, and they FIRE."""
 
     @classmethod
