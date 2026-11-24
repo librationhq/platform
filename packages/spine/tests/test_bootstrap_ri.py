@@ -90,6 +90,7 @@ class BootstrapCapture(unittest.TestCase):
 from contextlib import contextmanager
 import select
 import socket
+import sys
 import threading
 import time
 import psycopg
@@ -419,3 +420,64 @@ class BootstrapBoundary(unittest.TestCase):
                                     for oid, state in before[1]])
         self.assertEqual(self.execute_bridge()['targets'], 0)
         print('BOOTSTRAP_LOST_ACK_OBSERVED: server COMMIT CommandComplete withheld; fresh zero-target retry', flush=True)
+
+    def test_the_lost_ack_retry_waits_for_the_relay_backend_to_leave(self):
+        """#902: the retry runs only once the relay's own database session
+        has LEFT, and a machine's speed cannot decide it. The relay's
+        upstream socket is held open (its shutdown and close do nothing)
+        after the relay returns, so its backend stays connected; it is let
+        go only after the test has READ it still present twice in the
+        state it waits on (`_clients_on`). A retry that does not wait, or
+        stops waiting before the backend is gone, meets the bridge's
+        exclusive-client rule with that backend still there, every time.
+        Hosted job 138556169901 failed at the retry this way, by chance."""
+        held = []
+
+        class HeldSocket(socket.socket):
+            __slots__ = ()
+
+            def shutdown(self, how):
+                if self not in held:
+                    super().shutdown(how)
+
+            def close(self):
+                if self not in held:
+                    super().close()
+
+        def release():
+            while held:
+                sock = held.pop()
+                try:
+                    socket.socket.shutdown(sock, socket.SHUT_RDWR)
+                except OSError:
+                    pass
+                socket.socket.close(sock)
+        self.addCleanup(release)
+        real_create = socket.create_connection
+
+        def create_connection(address, *args, **kwargs):
+            sock = real_create(address, *args, **kwargs)
+            if address[1] == db_util.PORT:     # the relay's upstream only
+                sock.__class__ = HeldSocket
+                held.append(sock)
+            return sock
+        module = sys.modules[__name__]
+        real_read = getattr(module, '_clients_on', None)
+        seen_held = []
+
+        def read_then_let_go(*args, **kwargs):
+            clients = real_read(*args, **kwargs)
+            if held and clients:
+                seen_held.append(sorted(clients))
+                if len(seen_held) == 2:
+                    release()
+            return clients
+        with mock.patch.object(socket, 'create_connection', create_connection), \
+                mock.patch.object(module, '_clients_on', read_then_let_go, create=True):
+            try:
+                self.test_server_committed_but_real_COMMIT_reply_is_withheld()
+            except psycopg.errors.RaiseException as exc:
+                self.fail(f'the retry ran the bridge while the relay backend was still '
+                          f'connected (read present {len(seen_held)} times): {exc}')
+        self.assertEqual(len(seen_held), 2,
+                         'the test never read the held relay backend before its retry')
