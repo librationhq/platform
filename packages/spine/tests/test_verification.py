@@ -1944,7 +1944,7 @@ class RideBack(unittest.TestCase):
             {"ask_id": ask["ask_id"], "approval_id": ask["approval_id"],
              "leaf": "access.entrance", "class": "reporter_ride_back",
              "channel": "sms", "wire": "fake",
-             "outcome": "gateway_accepted"})
+             "outcome": "dispatched"})
         self.assertEqual(datetime.fromisoformat(sent["window_ends_at"]),
                          ask["window_ends_at"])
         # ── THE PAGE, BY GET: one question, three answers, nothing written.

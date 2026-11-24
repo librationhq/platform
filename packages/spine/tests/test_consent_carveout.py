@@ -153,7 +153,7 @@ class ConsentCarveout(unittest.TestCase):
                          "opt-out — a member missed an evacuation alert "
                          "they were on the list for")
         state, _ = self._state(notice)
-        self.assertEqual(state, "gateway_accepted")
+        self.assertEqual(state, "dispatched")
 
     def test_a_ROUTINE_notice_HONORS_the_opt_out(self):
         notice, outbox = self._opted_out_notice("routine", "routine")
