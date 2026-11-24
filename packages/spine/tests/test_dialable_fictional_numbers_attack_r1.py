@@ -98,6 +98,8 @@ class ASenderOfAnyShapeStillHasAnOwner(_Helpers, unittest.TestCase):
     here: a short `+1555` number, a number under an area code off the adapter's allow-list (305: a member's own phone
     is not chosen from that list, which is a send-side rule for fiction), and the local form."""
 
+    # OUTSIDE THE DIALABLE FORM ON PURPOSE (#502): every other new fixture number is dialable; this class exists to
+    # hold senders that are not, so the inbound and suppression paths are seen to own them. Built at run time.
     SENDERS = {"short": "+1" + "555" + "0143",
                "an area code off the allow-list": "+1" + "305" + "555" + "0144",
                "local": "555" + "-0145"}
