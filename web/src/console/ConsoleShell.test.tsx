@@ -1350,3 +1350,64 @@ describe('ruling 213 — the console signs in before it reads', () => {
     expect(screen.queryByRole('region', { name: 'Operator sign-in' })).toBeNull()
   })
 })
+
+// Round two (issue 534): the reviewer's break W2 (the queue panel showing a
+// refused read as its empty state) survived every test above, because each
+// one let the seam confirm the end and unmount the panel first. Here the
+// seam's answer is HELD, so every panel stands with its own refusal in
+// view, and none may show its calm.
+describe('a refused read is never shown as its panel\'s empty state', () => {
+  afterEach(() => window.history.replaceState({}, '', '/'))
+
+  it.each([
+    ['refused for want of a session, while the seam is still being asked', 401],
+    ['refused by a fault', 500],
+  ] as const)('every read the shell makes, %s', async (_how, status) => {
+    window.history.replaceState({}, '', `/console?card=${READ_CARD}`)
+    // the subject, derived: every read the shell makes on a card
+    const discovery = consoleWorld()
+    const opened = await at('/console')
+    await waitFor(() => expect(opened.container.textContent).toContain('no cards waiting'))
+    for (const [, , current] of siblingReads)
+      await waitFor(() => expect(opened.container.textContent).toContain(current))
+    const reads = [...new Set(discovery.calls.filter((u) => !u.includes('/session/')))].sort()
+    expect(reads.length).toBeGreaterThanOrEqual(9)
+    cleanup()
+    vi.restoreAllMocks()
+
+    for (const refused of reads) {
+      let whoami = 0
+      vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+        const url = String(input)
+        if (url.endsWith('/session/whoami')) {
+          whoami += 1
+          // the first load seats her; any re-check is never answered here
+          return whoami === 1 ? Promise.resolve(jsonResponse(OPERATOR))
+            : new Promise<Response>(() => {})
+        }
+        if (url === refused) return Promise.resolve(jsonResponse({ detail: SEAM }, status))
+        return Promise.resolve(calmAnswer(url))
+      })
+      const view = await at('/console')
+      // every OTHER panel has painted its answer, so this one has answered too
+      await waitFor(() => expect(view.container.querySelector('.caseroom, .storm')).toBeTruthy())
+      await act(async () => {})
+      await act(async () => {})
+      const leaf = refused.split('?')[0].split('/').pop()!
+      const calmOf: Record<string, string[]> = {
+        queue: ['no cards waiting'],
+        notices: ['No notice has been drafted on this card yet.'],
+        ...Object.fromEntries(siblingReads.map(([name, , current]) => [name, [current]])),
+      }
+      for (const calm of calmOf[leaf] ?? []) {
+        expect(view.container.textContent, `${refused} answered ${status} and its panel `
+          + 'showed its empty state').not.toContain(calm)
+      }
+      if (leaf === 'send-posture') {
+        await waitFor(() => expect(sendsValue()?.textContent).toBe('could not read'))
+      }
+      cleanup()
+      vi.restoreAllMocks()
+    }
+  }, 30000)
+})
