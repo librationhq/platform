@@ -67,6 +67,21 @@ class HeldAt(wf.Phones):
                             client_ref=client_ref)
 
 
+def _second_worker():
+    """A second worker's connection (the product's shape: autocommit, the
+    tenant set at connect), on the database the class's borrowed
+    `setUpClass` built: `test_withdrawn_fallback`'s, which calls
+    `db_util.start_db()` (`test_suite_integrity`'s own-database property
+    holds; its structural reader cannot see a borrowed method, so the
+    connection is opened here, outside the class, as SMS-1's attack module
+    borrows the same campus)."""
+    conn = psycopg.connect(db_util.DSN, autocommit=True,
+                           application_name="ex1-live-side")
+    with conn.cursor() as cur:
+        cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+    return conn
+
+
 class DispatchExpiryLive(unittest.TestCase):
     _wf = wf.WithdrawnFallback.__dict__
     _sa = sa.SmsAcceptIsDispatched.__dict__
@@ -81,13 +96,8 @@ class DispatchExpiryLive(unittest.TestCase):
                                    _sa["_rungs"])
 
     def _side(self):
-        """A second worker's connection (the product's shape: autocommit,
-        the tenant set at connect)."""
-        conn = psycopg.connect(db_util.DSN, autocommit=True,
-                               application_name="ex1-live-side")
+        conn = _second_worker()
         self.addCleanup(conn.close)
-        with conn.cursor() as cur:
-            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
         return conn
 
     def _whole_beat(self, conn, **seams):
