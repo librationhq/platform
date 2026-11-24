@@ -78,7 +78,7 @@ import json
 import psycopg
 
 from packages.spine.console.ledger import SEAT_ACT_LITERALS, SPLIT_ACT_LITERALS
-from packages.spine.console.queue import _assume_reader, _refuse_a_busy_connection
+from packages.spine.console.queue import _refuse_a_busy_connection
 from packages.spine.tenancy import assert_session_tenant
 
 #: The door value only `api/app.py::create_report` and `::sms_inbound` set.
@@ -321,12 +321,19 @@ def sweep(conn, *, tenant_id: str) -> dict:
 def _seal(conn, tenant_id, batch_id, cards, minutes, version) -> None:
     with conn.cursor() as cur:
         for card_id, arrived_at in cards:
+            # ONE SEAL PER CARD PER BATCH: the seal follows only a row this
+            # statement wrote, so a second worker that found the same card
+            # due (before the first had sealed it) writes nothing twice.
             cur.execute(
                 "INSERT INTO spine.open_clocks (tenant_id, card_id, batch_id) "
                 "VALUES (%s, %s, %s) ON CONFLICT (tenant_id, card_id) DO "
                 "UPDATE SET batch_id = EXCLUDED.batch_id "
-                "WHERE open_clocks.opened_at IS NULL",
+                "WHERE open_clocks.opened_at IS NULL AND "
+                "open_clocks.batch_id IS DISTINCT FROM EXCLUDED.batch_id "
+                "RETURNING 1",
                 (tenant_id, card_id, batch_id))
+            if cur.fetchone() is None:
+                continue
             cur.execute(
                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
                 "literal, payload) VALUES (%s, %s, 'report.stale_escalated', "
@@ -350,11 +357,17 @@ def _ordinary_card(cur, tenant_id: str, card_id: str) -> bool:
 
 def read_words(conn, *, tenant_id: str, card_id: str) -> dict | None:
     """Her words for a witnessed seat, through the queue's own SHIELDED
-    projection (`console.queue`, read as `spine_console_reader`: an elevated
-    shield withholds them, 0038's implicated scoping applies, terminal cards
-    are not served). WRITES NOTHING: reading is never an open. None (the
-    flat miss) for a card no ordinary door made, so another door's report,
-    #838's chosen door among them, is never served here."""
+    projection, `console.queue`: a DEFINER view owned by the unprivileged
+    `spine_console_owner`, so an elevated shield withholds her words, 0038's
+    implicated scoping applies and terminal cards are not served, whoever
+    asks. Read in a READ ONLY transaction as the connection's own role,
+    never `spine.reports` directly. (It does not drop to
+    `spine_console_reader` as `read_queue` does: the application's login
+    cannot assume that role until #464 grants it, the walk's own expected
+    failure for the queue; the view is the shield either way.) WRITES
+    NOTHING: reading is never an open. None (the flat miss) for a card no
+    ordinary door made, so another door's report, #838's chosen door among
+    them, is never served here."""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         if not _ordinary_card(cur, tenant_id, card_id):
@@ -365,7 +378,7 @@ def read_words(conn, *, tenant_id: str, card_id: str) -> dict | None:
     _refuse_a_busy_connection(conn, "the words read")
     with conn.transaction():
         with conn.cursor() as cur:
-            _assume_reader(cur)
+            cur.execute("SET TRANSACTION READ ONLY")
             cur.execute("SELECT set_config('app.tenant_id', %s, true)",
                         (tenant_id,))
             cur.execute("SELECT content_text, content_withheld, "

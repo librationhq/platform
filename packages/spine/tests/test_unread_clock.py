@@ -577,6 +577,8 @@ class TwoWorkers(_Campus):
         self.assertEqual(self._q("SELECT count(*) FROM spine.unread_batches "
                                  "WHERE tenant_id = %s", T1), [(1,)])
         self.assertLessEqual(len(self.unread_texts()), 1)
+        self.assertEqual(len(self.staged(card, "report.stale_escalated")), 1,
+                         "two workers sealed one card's clock twice")
 
 
 # ── F18 · terminal cards are skipped ──────────────────────────────────────
