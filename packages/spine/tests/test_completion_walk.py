@@ -1557,16 +1557,22 @@ class CompletionWalk(unittest.TestCase):
         self.assertEqual(new[case.REFUSED], [])
         self.assertEqual(new[case.STOPPED], [],
                          "the resident who said STOP was texted")
-        # each address, at the stand-in mail wire
+        # each address, at the stand-in mail wire: the fallback waits the
+        # cascade window behind a text that left, except for the resident
+        # whose text she stopped. That leg is never sent, so her email is
+        # her first channel and goes now (#905: the first channel she has
+        # fires at the plan's base moment)
         mail = {ref: len(self.mail.inbox(case.MAIL[ref])) for ref in
                 case.PHONE}
-        self.assertEqual(mail, dict.fromkeys(case.PHONE, 0), mail)
+        self.assertEqual(mail, {**dict.fromkeys(case.PHONE, 0),
+                                case.STOPPED: 1}, mail)
         # each fate, as the approver's own session reads the notice
         [read] = [n for n in self.notices(card) if n["notice_id"] == notice]
         self.assertEqual(self.ladder(read), {"gateway_accepted": 2,
                                              "failed": 1,
                                              "endpoint_suppressed": 1}, read)
-        self.assertEqual(self.ladder(read, "email"), {"queued": 4}, read)
+        self.assertEqual(self.ladder(read, "email"),
+                         {"queued": 3, "dispatched": 1}, read)
         # and per recipient (the walk's own read: no operator read names a
         # recipient, by design)
         fates = {m: (s, d) for m, s, d in self.read(
