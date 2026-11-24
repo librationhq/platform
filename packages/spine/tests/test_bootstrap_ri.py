@@ -97,6 +97,66 @@ import psycopg
 from packages.spine.tests import db_util
 
 
+class RunnerTooSlow(AssertionError):
+    """A state the test waits for did not arrive within its bound on this
+    runner: a fact about the machine, never a verdict on the product."""
+
+
+#: How long a closed session's backend may take to leave `pg_stat_activity`.
+#: It leaves in about a millisecond on an idle machine (#902's
+#: reproduction); the bound is for a loaded runner, and running out names
+#: the runner, never a product assertion.
+BACKEND_EXIT_BOUND_S = 30
+
+
+def _clients_on(watch, datname):
+    """What the bridge's exclusive-client rule reads, read from outside the
+    database it guards (`watch` is on `template1`, which the rule never
+    counts): each client backend on `datname`, pid -> (application, start,
+    address)."""
+    return {row[0]: tuple(row[1:]) for row in watch.execute(
+        "SELECT pid, application_name, backend_start, client_addr "
+        "FROM pg_catalog.pg_stat_activity WHERE datname = %s "
+        "AND backend_type = 'client backend' "
+        "AND pid <> pg_catalog.pg_backend_pid()", (datname,)).fetchall()}
+
+
+def _await_sole_client(pids, what, executor=None):
+    """#902: wait until no client backend is connected to the test's
+    database, the state the bridge's exclusive-client rule needs before its
+    executor connects. Closing a session (or a relay's socket) does not end
+    its backend at once: it leaves `pg_stat_activity` only when it has read
+    the end and exited. This is a poll for a state to BECOME true, and a
+    backend that has exited never returns, so no moment has to be caught.
+    It is bounded by BACKEND_EXIT_BOUND_S, and no sleep paces it: each poll
+    is one round trip. If the sessions this test closed (`pids`) are gone
+    and another client is still there, that client is not this test's, and
+    the failure names it. `executor`, when given, is the session that will
+    run the bridge (the rule excludes its own pid)."""
+    datname = db_util.DSN.rsplit('/', 1)[1]
+    deadline = time.monotonic() + BACKEND_EXIT_BOUND_S
+    polls = 0
+    with db_util._admin() as watch:
+        while True:
+            clients = _clients_on(watch, datname)
+            clients.pop(executor, None)
+            polls += 1
+            ours = sorted(set(pids) & set(clients))
+            if not ours:
+                break
+            if time.monotonic() >= deadline:
+                raise RunnerTooSlow(
+                    f'RunnerTooSlow: {what} (backend {ours}) was still connected to '
+                    f'{datname!r} after {BACKEND_EXIT_BOUND_S}s and {polls} polls; this '
+                    'runner did not finish a closed session\'s exit in time, so the '
+                    'bridge was not run')
+    if clients:
+        raise AssertionError(
+            f'{what} has left, but another client is connected to {datname!r}: '
+            f'{clients}; it is not this test\'s session, and the bridge would refuse')
+    return polls
+
+
 @contextmanager
 def _drop_commit_reply():
     sockets, errors = [], []
@@ -400,11 +460,16 @@ class BootstrapBoundary(unittest.TestCase):
     def test_server_committed_but_real_COMMIT_reply_is_withheld(self):
         before = self.snapshot()
         pending = self.pending_ids()
+        first = self.conn.info.backend_pid
         self.conn.close()  # bridge's exclusive-client check stays real
+        # #902: the rule counts a closed session until its backend exits.
+        # Each bridge below waits for that STATE, read from the database.
+        _await_sole_client([first], "the test's first session")
         with _drop_commit_reply() as (port, committed, errors):
             conn = psycopg.connect(f'postgresql://postgres:test@127.0.0.1:{port}/postgres?sslmode=disable&gssencmode=disable',
                                    autocommit=True, connect_timeout=5,
                                    options='-c statement_timeout=120000')
+            relay = conn.info.backend_pid  # before its bridge runs
             try:
                 with self.assertRaises(psycopg.OperationalError):
                     self.execute_bridge(conn)
@@ -412,6 +477,7 @@ class BootstrapBoundary(unittest.TestCase):
                 conn.close()
             self.assertTrue(committed.wait(5), errors)
         self.assertEqual(errors, [])
+        _await_sole_client([relay], "the relay's session")
         self.conn = psycopg.connect(db_util.DSN, autocommit=True)
         self.addCleanup(self.conn.close)
         after = self.snapshot()
@@ -420,6 +486,32 @@ class BootstrapBoundary(unittest.TestCase):
                                     for oid, state in before[1]])
         self.assertEqual(self.execute_bridge()['targets'], 0)
         print('BOOTSTRAP_LOST_ACK_OBSERVED: server COMMIT CommandComplete withheld; fresh zero-target retry', flush=True)
+
+    def test_the_bridge_refuses_a_second_client_on_its_own_database_only(self):
+        """#902 leaves the bridge's rule exactly as it is, and keeps it
+        witnessed: a second client on the bridge's own database refuses it
+        with no delta; a client on ANOTHER database (`template1`) does not
+        count, and the bridge then commits every pending target."""
+        pending = self.pending_ids()
+        self.assertGreater(len(pending), 0)
+        before = self.snapshot()
+        second = psycopg.connect(db_util.DSN, autocommit=True)
+        try:
+            second_pid = second.info.backend_pid
+            with self.assertRaisesRegex(psycopg.Error, 'bootstrap_requires_exclusive_client'):
+                self.execute_bridge()
+            self.conn.execute('ROLLBACK')
+            self.assertEqual(self.snapshot(), before)
+        finally:
+            second.close()
+        _await_sole_client([second_pid], 'the second client',
+                           executor=self.conn.info.backend_pid)
+        with db_util._admin() as elsewhere:
+            self.assertEqual(elsewhere.execute('SELECT current_database()').fetchone()[0],
+                             'template1')
+            receipt = self.execute_bridge()
+        self.assertEqual(receipt['targets'], len(pending))
+        self.assertEqual(receipt['database'], 'postgres')
 
     def test_the_lost_ack_retry_waits_for_the_relay_backend_to_leave(self):
         """#902: the retry runs only once the relay's own database session
