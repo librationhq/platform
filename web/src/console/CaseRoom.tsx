@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Entry } from './Entry'
 import { sentence } from './lexicon'
 import { hasVisibleCharacter } from './reason'
+import { useConsoleRead } from './session'
 
 // THE CASE-ROOM — SCREEN 3, the notice/case READ half (DESIGN.md §5.6).
 //
@@ -847,6 +848,7 @@ function RefusePanel(
 export function CaseRoom(
   { cardId, seat = null }: { cardId: string; seat?: Seat | null },
 ) {
+  const read = useConsoleRead()
   const [data, setData] = useState<CardNotices | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
   // A RE-READ AFTER THE SIGNATURE, not a local state patch: the triad the
@@ -860,7 +862,7 @@ export function CaseRoom(
     let live = true
     setData(null)
     setRefused(null)
-    fetch(`/api/console/cards/${cardId}/notices`)
+    read(`/api/console/cards/${cardId}/notices`)
       .then(async (r) => {
         if (r.ok) return r.json()
         // THE REFUSAL CARRIES THE SERVER'S OWN REASON, and the API's refusal
@@ -881,7 +883,7 @@ export function CaseRoom(
       })
       .catch((e: Error) => { if (live) setRefused(e.message) })
     return () => { live = false }
-  }, [cardId, signed])
+  }, [cardId, signed, read])
 
   // LOADING IS NOTHING (§7.2, DON'T 10) — the shell is painted and this
   // column materializes when the read lands. No spinner, no skeleton.

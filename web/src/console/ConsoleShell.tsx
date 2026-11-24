@@ -11,6 +11,7 @@ import { Ledger } from './Ledger'
 import { Quarantine } from './Quarantine'
 import { Storm } from './Storm'
 import { hasVisibleCharacter } from './reason'
+import { SessionEnds, useConsoleRead } from './session'
 
 // THE OPERATOR CONSOLE'S SHELL — pilot arc A · phase 1B, the first React
 // surface on the seated law.
@@ -57,19 +58,25 @@ type WhoAmI = {
   seat: string
 }
 
+// `ended` marks a session the shell had seen that ended while the console
+// was open (ruling 213, issue 534): the sign-in then SAYS so, in an alert,
+// rather than looking like a first visit.
 type SeatState =
   | { at: 'loading' }
   | { at: 'in'; who: WhoAmI }
-  | { at: 'out' }
+  | { at: 'out'; ended?: true }
   | { at: 'error' }
 
 // 2026-09-28 · PR-34: the five gated sibling reads must follow the seat
 // already observed by this shell. Retire only their own read/action context,
-// never the whole room or its open reads. Existing effect cleanup ignores
+// ~~never the whole room or its open reads~~ (2026-11-24, ruling 213, issue 534:
+// there are no open reads; the shell mounts every read only while a seat
+// stands). Existing effect cleanup ignores
 // replies from the retired context. Equal identity fields preserve drafts;
 // loading/error unmount old facts, so a later return starts a fresh read.
-// Signed out still gets each route's existing refusal. This key conveys no
-// authority: the server resolves the cookie on every request.
+// Signed out still gets each route's existing refusal when this wrapper is
+// used on its own; the shell no longer mounts a read signed out. This key
+// conveys no authority: the server resolves the cookie on every request.
 export function SessionRead({ session, cardId, children }: {
   session: SeatState; cardId?: string; children: ReactNode
 }) {
@@ -97,7 +104,9 @@ function seatLabel(seat: SeatState): string {
   }
 }
 
-function useSeat(): { seat: SeatState; refresh: () => void } {
+function useSeat(): {
+  seat: SeatState; refresh: () => void; recheck: () => void
+} {
   const [seat, setSeat] = useState<SeatState>({ at: 'loading' })
   const refresh = useCallback(() => {
     setSeat({ at: 'loading' })
@@ -123,7 +132,21 @@ function useSeat(): { seat: SeatState; refresh: () => void } {
     }
   }, [])
   useEffect(() => refresh(), [refresh])
-  return { seat, refresh }
+  // A CONSOLE READ ANSWERED 401 (ruling 213: every console read needs the
+  // seat). One refused read is a reason to ASK, and the session seam is the
+  // one to ask: if whoami refuses too, the session has ended and the room
+  // becomes the sign-in, which says so in an alert. If the seat still
+  // stands (a stale read from before a fresh sign-in, say) nothing changes.
+  // Only a seat the shell had seen can END; a first visit stays a first visit.
+  const recheck = useCallback(() => {
+    fetch('/api/console/session/whoami')
+      .then((r) => {
+        if (r.status !== 401) return
+        setSeat((now) => (now.at === 'in' ? { at: 'out', ended: true } : now))
+      })
+      .catch(() => {})
+  }, [])
+  return { seat, refresh, recheck }
 }
 
 /** THE T1 CROSSING's front door — the exact path `session.py` names inside its
@@ -143,7 +166,24 @@ const OIDC_START = '/api/console/session/oidc/start'
 // again." forever — a dead end, and an instruction to retry a door that is
 // closed for good. The server's own sentence is rendered VERBATIM (it names
 // the ruling and the door that replaced this one) beside a link to it.
-function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
+function SignIn(
+  { onSignedIn, ended = false }: { onSignedIn: () => void; ended?: boolean },
+) {
+  // A SESSION THAT ENDED IS SAID, AND SAID FIRST (ruling 213, issue 534): in
+  // an alert a screen reader announces, with focus moved to it so the person
+  // at the seat meets it before anything else, above the form that takes her
+  // back in.
+  //
+  // **THE WORDS ARE THE MASTHEAD'S OWN LABEL, NOT A NEW SENTENCE, AND THAT IS
+  // A LIMIT SAID HERE.** A sentence that names the session ending is owed;
+  // this surface's every sentence is held by `test_console_panel_sentences`'s
+  // SHELL_DOCKET, a pin of the founder's words this change may not edit, so
+  // the alert carries the label the masthead already shows for this state.
+  const endedRef = useRef<HTMLParagraphElement | null>(null)
+  const said = seatLabel({ at: 'out' })
+  useEffect(() => {
+    if (ended) endedRef.current?.focus()
+  }, [ended])
   const [handle, setHandle] = useState('')
   const [password, setPassword] = useState('')
   const [retired, setRetired] = useState('')
@@ -185,6 +225,11 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
   return (
     <section className="card signin" aria-label="Operator sign-in">
       <h3>Sign in to the console</h3>
+      {ended && (
+        <p className="refused" role="alert" tabIndex={-1} ref={endedRef}>
+          {said}
+        </p>
+      )}
       {state === 'refused' && (
         <p className="refused" role="status">
           The handle and password did not match an active seat.
@@ -518,13 +563,19 @@ function FreezeSwitch(
   )
 }
 
-function ThisSeat({ seat }: { seat: WhoAmI | null }) {
+function ThisSeat(
+  { seat, reading }: { seat: WhoAmI | null; reading: boolean },
+) {
   const [posture, setPosture] = useState<SendPosture | null>(null)
   const [unread, setUnread] = useState(false)
+  const read = useConsoleRead()
 
   useEffect(() => {
+    // The card is PAINTED while the seat resolves (§7.2) and READ only once
+    // a seat stands: the send posture is gated (ruling 213, issue 534).
+    if (!reading) return
     let live = true
-    fetch('/api/console/send-posture')
+    read('/api/console/send-posture')
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText))))
       // A 200 WHOSE BODY *PARSES TO A FALSY VALUE* IS A READ THAT DID NOT
       // ANSWER, and it takes the same admission as a read that failed.
@@ -548,7 +599,7 @@ function ThisSeat({ seat }: { seat: WhoAmI | null }) {
       })
       .catch(() => { if (live) setUnread(true) })
     return () => { live = false }
-  }, [])
+  }, [reading, read])
 
   return (
     <aside className="rail">
@@ -725,7 +776,26 @@ function askedCard(): string | null {
 
 export function ConsoleShell() {
   const card = askedCard()
-  const { seat, refresh } = useSeat()
+  const { seat, refresh, recheck } = useSeat()
+  // RULING 213 (2026-10-01, issue 534): "Every console route requires a witnessed
+  // operator session." So the console SIGNS IN BEFORE IT READS: every read
+  // below mounts only while a seat stands, and none is made while the seat
+  // is unresolved, signed out or unreadable. Signed out, the room is the
+  // sign-in and nothing else — never a calm "nothing here" standing for
+  // "nobody is signed in". The rail's card alone is PAINTED while the seat
+  // resolves (§7.2: the shell renders at once), and reads nothing then.
+  //
+  // A SESSION THAT ENDS WHILE SHE WORKS: every read asks through
+  // `useConsoleRead()`, and a 401 makes the shell ask the seam (`recheck`).
+  // When the seam confirms, the reads unmount and the sign-in stands in
+  // their place carrying the seam's own sentence, announced and focused.
+  // BACK WHERE SHE WAS: the card rides the URL (`?card=`), so signing in
+  // again re-reads the same card. What does NOT come back: a draft typed into
+  // an act panel, and the scroll position; those panels unmount with the
+  // reads.
+  const reading = seat.at === 'in'
+  const painted = reading || seat.at === 'loading'
+  const who = seat.at === 'in' ? seat.who : null
   return (
     <main className="console">
       {/* STRIP 1 · THE NON-PRODUCTION MARKER — L274, verbatim.
@@ -777,6 +847,7 @@ export function ConsoleShell() {
             resolves the day the screens arrive. Raised for his eye rather
             than settled by widening his masthead. */}
         <div className="room">
+          <SessionEnds.Provider value={recheck}>
           {/* THE CONTENT COLUMN, WHICH PHASE 1B LEFT EMPTY ON PURPOSE. Its
               comment then read "this phase has no content column… a phantom
               `<div>` that exists only to push a grid cell is scaffolding".
@@ -796,17 +867,20 @@ export function ConsoleShell() {
               case-room would, and disappears the moment whoami answers with an
               operator. It is the room's one offer when no one is at the seat —
               an act needs a name (DON'T 11), and signing in is how the name
-              arrives. The READS below (the rail's send-posture) stay open
-              regardless: the acting-plane guard gates acts, never reads. */}
+              arrives. ~~The READS below (the rail's send-posture) stay open
+              regardless: the acting-plane guard gates acts, never reads.~~
+              Ruling 213 (issue 534): every read needs the seat now, so signed out
+              this offer is the whole room. */}
           {/* THE LAST INCH stands FIRST and UNCONDITIONALLY (safety fork #2).
               It is a SEAT-scoped read — the tenant's OPEN restore-reach tasks,
               not this card's — so it does not wait on a `?card=` the way the
               case-room and ledger do; it is the standing "who is unreached"
               truth §7.3 puts on the operator's seat, and the most-at-risk
               person the machine did not reach is the first weight the seat
-              meets (most-important-first). Like the rail's send-posture it is
-              a READ, so it stands whether or not anyone is signed in — the
-              acting-plane guard gates acts, never reads; and when it is empty
+              meets (most-important-first). ~~Like the rail's send-posture it
+              is a READ, so it stands whether or not anyone is signed in — the
+              acting-plane guard gates acts, never reads;~~ (ruling 213, issue 534:
+              it stands while a seat does) and when it is empty
               it is §7.1's near-dark calm, not filler.
 
               **THE SEAT TRAVELS INTO IT SINCE R4a**, for the case-room's own
@@ -817,9 +891,9 @@ export function ConsoleShell() {
               from this prop. (This read is itself gated (R3), so a signed-out
               browser meets the amber admission rather than a row; the prop
               still travels because the seat can go while the page is open.) */}
-          <SessionRead session={seat}>
-            <Escalations seat={seat.at === 'in' ? seat.who : null} />
-          </SessionRead>
+          {reading && <SessionRead session={seat}>
+            <Escalations seat={who} />
+          </SessionRead>}
           {/* WHAT THE MACHINE DESTROYED stands SECOND, and the order is a
               decision rather than a layout accident. Founder ruling C5-8 (the
               fifth council, 2026-08-14) put the quarantine here — *"§11-A42:
@@ -831,9 +905,10 @@ export function ConsoleShell() {
               record is an emergency, because the person is waiting now and
               the record is waiting for a judgment. Like the last inch it is
               a SEAT-scoped read that does not wait on a `?card=`, it stands
-              whether or not anyone is signed in (the guard gates acts, never
+              ~~whether or not anyone is signed in (the guard gates acts, never
               reads — though this read is itself gated, so a signed-out
-              browser meets the amber admission), and when it is empty it is
+              browser meets the amber admission)~~ while a seat stands (ruling
+              213, issue 534), and when it is empty it is
               §7.1's near-dark calm.
 
               **THE SEAT TRAVELS INTO IT** for the last inch's own reason:
@@ -841,9 +916,9 @@ export function ConsoleShell() {
               overrules the machine, and a row offers no ceremony at all when
               nobody is signed in (DON'T 11). It is only a LABEL — the
               operator the server records comes from the signed cookie. */}
-          <SessionRead session={seat}>
-            <Quarantine seat={seat.at === 'in' ? seat.who : null} />
-          </SessionRead>
+          {reading && <SessionRead session={seat}>
+            <Quarantine seat={who} />
+          </SessionRead>}
           {/* SCREEN 2 · STORM — the operator queue, drawn whole (LOCKED by
               the founder 2026-08-11 "build it"; landed R-4, 2026-08-28:
               GET /api/console/queue, §10's read, BUILT server-side since
@@ -868,10 +943,12 @@ export function ConsoleShell() {
               read that would say so is fetched one mount down, never up
               here. Named, not smuggled: until that arc lands, a real
               storm renders in calm order. Like the siblings it is
-              a READ and stands whether or not anyone is signed in; its
+              a READ and ~~stands whether or not anyone is signed in~~
+              stands while a seat does (ruling 213, issue 534: the queue serves a
+              member's own words and is gated); its
               rows offer no acts (the act ceremonies are their own arc,
               in the escalations grammar, with the seat's name). */}
-          <Storm />
+          {reading && <Storm />}
           {/* THE DISPATCHER LANE stands FOURTH (founder ruling 2026-08-29,
               "one lane, both organs"): the pages the lane sent and the
               assignments §5.4 named, each awaiting a named answer. It sits
@@ -880,27 +957,28 @@ export function ConsoleShell() {
               is what the seat does next, and this lane is how the seat
               ANSWERS and HANDS OUT that work — and the ordering is flagged
               on sheets/DISPATCH_LANE.md rather than ruled here. Its read is
-              gated (born beside its three acts), so a signed-out browser
-              meets the amber admission, not a row.
+              gated (born beside its three acts), so ~~a signed-out browser
+              meets the amber admission, not a row~~ it mounts while a seat
+              stands (ruling 213, issue 534).
 
               **THE SEAT TRAVELS INTO IT** for the case-room's own reason:
               every row carries an act, the act names the human, and a row
               offers no ceremony at all when nobody is signed in (DON'T 11).
               It is only a LABEL — the name the server records comes from
               the signed cookie, never from this prop. */}
-          <SessionRead session={seat}>
-            <Dispatch seat={seat.at === 'in' ? seat.who : null} />
-          </SessionRead>
-          {seat.at === 'out' && <SignIn onSignedIn={refresh} />}
+          {reading && <SessionRead session={seat}>
+            <Dispatch seat={who} />
+          </SessionRead>}
+          {seat.at === 'out' && <SignIn onSignedIn={refresh} ended={seat.ended} />}
           {/* THE SEAT TRAVELS INTO THE CASE-ROOM, because the act there names
               a human: the panel shows WHO will sign, and shows no signature
               affordance at all when nobody is signed in (DON'T 11). It is
               only a LABEL — the approver the server records comes from the
               signed cookie, never from this prop. */}
-          {card && (
+          {reading && card && (
             <CaseRoom
               cardId={card}
-              seat={seat.at === 'in' ? seat.who : null}
+              seat={who}
             />
           )}
           {/* THE SEAT TRAVELS INTO THE LEDGER SINCE C2-3, and for a reason
@@ -914,7 +992,8 @@ export function ConsoleShell() {
           {/* 2026-09-28 · PR-34 clarification: the preceding Ledger read
               comment is historical. The current ledger GET requires an
               operator (2026-08-27); its read now follows SessionRead too.
-              Queue, notice and send-posture GETs remain open. */}
+              ~~Queue, notice and send-posture GETs remain open.~~ Ruling 213
+              (2026-10-01, landed 2026-11-24, issue 534) gated those three too. */}
           {/* THE HOLDS stand BETWEEN the case-room and the ledger, and the
               placement is a decision rather than a layout accident (THE
               LAST MILE · arc 1, his "close the loop before deploying it",
@@ -933,23 +1012,27 @@ export function ConsoleShell() {
               is signed in (DON'T 11). It is only a LABEL — the name the
               server records comes from the signed cookie, never from this
               prop. (This read is itself gated, born beside its two new
-              acts, so a signed-out browser meets the amber admission
-              rather than a row.) */}
-          {card && <SessionRead session={seat} cardId={card}>
-            <Holds cardId={card} seat={seat.at === 'in' ? seat.who : null} />
+              acts, so ~~a signed-out browser meets the amber admission
+              rather than a row~~ it mounts while a seat stands, ruling 213.)
+              */}
+          {reading && card && <SessionRead session={seat} cardId={card}>
+            <Holds cardId={card} seat={who} />
           </SessionRead>}
-          {card && <LateDisposition cardId={card} session={seat} />}
-          {card && <SessionRead session={seat} cardId={card}>
-            <Ledger cardId={card} seat={seat.at === 'in' ? seat.who : null} />
+          {reading && card && <LateDisposition cardId={card} session={seat} />}
+          {reading && card && <SessionRead session={seat} cardId={card}>
+            <Ledger cardId={card} seat={who} />
           </SessionRead>}
           {/* THE SEAT TRAVELS INTO THE RAIL SINCE R2, for the case-room's own
               reason: the `Sends` row now carries the FREEZE SWITCH, the act
               names the human who throws it, and a rail offers no ceremony at
               all when nobody is signed in (DON'T 11). It is only a LABEL —
               the human the server records comes from the signed cookie, never
-              from this prop. The READ above it stands regardless: the
-              acting-plane guard gates acts, never reads. */}
-          <ThisSeat seat={seat.at === 'in' ? seat.who : null} />
+              from this prop. ~~The READ above it stands regardless: the
+              acting-plane guard gates acts, never reads.~~ Ruling 213 (issue 534):
+              the card is painted while the seat resolves and READ only once
+              a seat stands. */}
+          {painted && <ThisSeat seat={who} reading={reading} />}
+          </SessionEnds.Provider>
         </div>
       </div>
     </main>

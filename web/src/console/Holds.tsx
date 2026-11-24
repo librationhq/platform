@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { hasVisibleCharacter } from './reason'
+import { useConsoleRead } from './session'
 
 // THE HOLDS — what keeps THIS card open, and the four acts that let a named
 // human release each one (THE LAST MILE · arc 1; founder ruling in council,
@@ -827,6 +828,7 @@ function TaskRow(
 export function Holds(
   { cardId, seat = null }: { cardId: string; seat?: Seat | null },
 ) {
+  const read = useConsoleRead()
   const [data, setData] = useState<CardHolds | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
   // A RE-READ AFTER EVERY ACT, not a local state patch (the siblings'
@@ -842,7 +844,7 @@ export function Holds(
     // could not be read.
     setData(null)
     setRefused(null)
-    fetch(`/api/console/cards/${cardId}/holds`)
+    read(`/api/console/cards/${cardId}/holds`)
       .then(async (r) => {
         if (r.ok) return r.json()
         // The read is gated (born beside its acts), so 401 is an ordinary
@@ -878,7 +880,7 @@ export function Holds(
       })
       .catch((err: Error) => { if (live) setRefused(err.message) })
     return () => { live = false }
-  }, [cardId, acted])
+  }, [cardId, acted, read])
 
   // LOADING IS NOTHING (§7.2, DON'T 10) — the shell is painted and this
   // materializes when the read lands. No spinner, no skeleton.

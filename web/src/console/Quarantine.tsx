@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { hasVisibleCharacter } from './reason'
+import { useConsoleRead } from './session'
 
 // WHAT THE MACHINE DESTROYED — the OPEN `spine.staging_quarantine` rows for
 // this campus, and the named human who can put one back. Read from
@@ -370,6 +371,7 @@ function QRow(
 }
 
 export function Quarantine({ seat = null }: { seat?: Seat | null } = {}) {
+  const read = useConsoleRead()
   const [data, setData] = useState<OpenQuarantine | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
   // A RE-READ AFTER THE ACT, not a local state patch (the `Escalations.tsx`
@@ -392,7 +394,7 @@ export function Quarantine({ seat = null }: { seat?: Seat | null } = {}) {
     // be read (the `Escalations.tsx` precedent).
     setData(null)
     setRefused(null)
-    fetch('/api/console/quarantine')
+    read('/api/console/quarantine')
       .then(async (r) => {
         if (r.ok) return r.json()
         // C4-3 gated this read (*"behind require_operator"*), so 401 is an
@@ -429,7 +431,7 @@ export function Quarantine({ seat = null }: { seat?: Seat | null } = {}) {
       })
       .catch((err: Error) => { if (live) setRefused(err.message) })
     return () => { live = false }
-  }, [done])
+  }, [done, read])
 
   // LOADING IS NOTHING (§7.2, DON'T 10) — the shell is painted and this
   // materializes when the read lands. No spinner, no skeleton.

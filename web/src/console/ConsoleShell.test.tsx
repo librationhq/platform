@@ -21,7 +21,7 @@
 // zero files; that guard now has something to hold. (The last two only
 // reached this directory when the door asked them to: they had been reading
 // the token sheet alone — the one file a builder never writes in.)
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import axe from 'axe-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -386,8 +386,12 @@ describe("§5.5 — the rail's `This seat` reads the send posture live", () => {
     // into `open` (DON'T 4). A rail that reports sends are permitted
     // because its own read failed is the exact disagreement
     // `posture.py` was written to refuse.
-    vi.spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response('nope', { status: 500 }))
+    // A SEAT STANDS and every READ fails: the rail is read only while a seat
+    // stands (ruling 213, issue 534), so the seat answers and the posture fails.
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) =>
+      Promise.resolve(String(input).endsWith('/session/whoami')
+        ? jsonResponse(OPERATOR)
+        : new Response('nope', { status: 500 })))
     await at('/console')
     const v = await waitFor(() => {
       const el = sendsValue()
@@ -755,10 +759,17 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
   })
 
   it('offers NO ACT AT ALL when nobody is at the seat', async () => {
-    // DON'T 11 / §5.9 — "asking is free; acting signs your name". A calm
-    // sentence, never a disabled button teasing the gravest control.
-    const { container } = await withFreeze({ session: null })
-    expect(container.querySelector('.freezebox .unsigned')).toBeTruthy()
+    // DON'T 11 / §5.9 — "asking is free; acting signs your name". Never a
+    // disabled button teasing the gravest control.
+    // ~~A calm sentence in the rail (`.freezebox .unsigned`)~~ — ruling 213
+    // (2026-10-01, issue 534): signed out the rail is not READ, so neither the
+    // switch nor the sentence beside it is on the screen; the room offers
+    // the sign-in, which is how a name arrives.
+    mockConsole({ posture: OPEN_POSTURE, session: null })
+    const { container } = await at('/console')
+    await waitFor(() =>
+      expect(screen.getByLabelText('Operator handle')).toBeTruthy())
+    expect(container.querySelector('.freezebox')).toBeNull()
     expect(container.querySelector('.freezecover')).toBeNull()
     expect(container.querySelector('.signhold')).toBeNull()
   })
@@ -964,7 +975,13 @@ function openReadBody(url: string) {
 
 describe('PR-34 existing gated reads follow ordinary sign-in', () => {
   afterEach(() => window.history.replaceState({}, '', '/'))
-  it.each(siblingReads)('%s refreshes after the actual form resolves a seat', async (name, refused, current) => {
+  // ~~'%s refreshes after the actual form resolves a seat'~~ held the T0
+  // posture: signed out, each gated sibling showed its own refusal while the
+  // queue, notices and send-posture were READ and stood on screen. Ruling 213
+  // (2026-10-01, issue 534) gates every console read, so signed out the shell reads
+  // nothing at all, and every read is made once the actual form resolves a
+  // seat.
+  it.each(siblingReads)('%s is read only after the actual form resolves a seat', async (name, refused, current) => {
     let signedIn = false
     const calls: string[] = []
     vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
@@ -984,20 +1001,20 @@ describe('PR-34 existing gated reads follow ordinary sign-in', () => {
     })
     window.history.replaceState({}, '', `/console?card=${READ_CARD}`)
     const view = await at('/console')
-    await waitFor(() => expect(screen.getByText(refused)).toBeTruthy())
-    const before = calls.filter(url => url.endsWith('/' + name)).length
-    const openBefore = calls.filter(url => /\/(queue|notices|send-posture)$/.test(url))
-    const openNodes = ['.storm', '.caseroom', '.rail'].map(selector => view.container.querySelector(selector))
-    expect(openNodes.every(Boolean)).toBe(true)
+    await waitFor(() => expect(screen.getByLabelText('Operator handle')).toBeTruthy())
+    expect(calls.filter(url => !url.endsWith('/session/whoami'))).toEqual([])
+    expect(['.storm', '.caseroom', '.rail'].map(selector => view.container.querySelector(selector)))
+      .toEqual([null, null, null])
+    expect(screen.queryByText(refused)).toBeNull()
     fireEvent.change(screen.getByLabelText('Operator handle'), { target: { value: OPERATOR.handle } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'fictional-test-password' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     await waitFor(() => expect(screen.getByText(OPERATOR.seat)).toBeTruthy())
-    await waitFor(() => expect(calls.filter(url => url.endsWith('/' + name)).length).toBeGreaterThan(before))
     await waitFor(() => expect(view.container.textContent).toContain(current))
+    await waitFor(() => expect(calls.filter(url => /\/(queue|notices|send-posture)$/.test(url)).length).toBe(3))
+    expect(calls.filter(url => url.endsWith('/' + name)).length).toBe(1)
     expect(screen.queryByText(refused)).toBeNull()
-    expect(calls.filter(url => /\/(queue|notices|send-posture)$/.test(url))).toEqual(openBefore)
-    expect(['.storm', '.caseroom', '.rail'].map(selector => view.container.querySelector(selector))).toEqual(openNodes)
+    expect(['.storm', '.caseroom', '.rail'].every(selector => view.container.querySelector(selector))).toBe(true)
     expect(calls.filter(url => url.includes('/freeze') || url.includes('/stamp'))).toEqual([])
   })
 })
@@ -1133,7 +1150,12 @@ describe('PR-34 gated read context lifetime', () => {
     expect(fetcher).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps open reads available while the shell seat is unresolved', async () => {
+  // ~~'keeps open reads available while the shell seat is unresolved'~~ —
+  // that was the T0 posture: queue, notices and send-posture were read before
+  // the seat was known. Ruling 213 (2026-10-01, issue 534): nothing is read until
+  // the session seam has answered with a seat; the rail's card is PAINTED
+  // (§7.2, the shell renders at once) and holds no read.
+  it('reads nothing while the shell seat is unresolved', async () => {
     const seat = deferredRead()
     const calls: string[] = []
     vi.spyOn(globalThis, 'fetch').mockImplementation(input => {
@@ -1144,15 +1166,187 @@ describe('PR-34 gated read context lifetime', () => {
     })
     window.history.replaceState({}, '', `/console?card=${READ_CARD}`)
     const view = await at('/console')
-    await waitFor(() => expect(view.container.querySelector('.caseroom')).toBeTruthy())
-    for (const leaf of ['queue', 'notices', 'send-posture']) {
-      expect(calls.some(url => url.endsWith('/' + leaf))).toBe(true)
-    }
-    expect(calls.some(url => siblingReads.some(([leaf]) => url.endsWith('/' + leaf)))).toBe(false)
-    expect(view.container.querySelector('.storm')).toBeTruthy()
+    await act(async () => {})
     expect(view.container.querySelector('.rail')).toBeTruthy()
-    view.unmount()
+    expect(calls).toEqual(['/api/console/session/whoami'])
+    expect(view.container.querySelector('.storm')).toBeNull()
+    expect(view.container.querySelector('.caseroom')).toBeNull()
     await act(async () => seat.resolve(jsonResponse({}, 401)))
+    await waitFor(() => expect(screen.getByLabelText('Operator handle')).toBeTruthy())
+    expect(calls).toEqual(['/api/console/session/whoami'])
+    view.unmount()
     window.history.replaceState({}, '', '/')
+  })
+})
+
+
+// ============================================================================
+// RULING 213 (2026-10-01; issue 534) — "Every console route requires a witnessed
+// operator session." The console signs in before it reads, and a session that
+// ends while she works is SAID, never shown as a calm or a blank.
+// ============================================================================
+/** The session seam's one refusal, as the server words it
+ *  (`session.py::_UNWITNESSED`) — what every refused read and the whoami
+ *  re-check answer in these witnesses. */
+const SEAM = 'this seat has no witnessed session — an operator must sign in. '
+  + 'This refusal does not say whether a session was absent, expired, or '
+  + 'forged, deliberately.'
+
+/** Every calm a read could show — none may stand once the session ended. */
+const CALMS = ['no cards waiting', 'No notice has been drafted on this card yet.',
+  ...siblingReads.map(([, , current]) => current)]
+
+function calmAnswer(url: string) {
+  const sibling = siblingReads.find(([leaf]) => url.endsWith('/' + leaf))
+  if (sibling) return jsonResponse(siblingBody(sibling[0]))
+  if (url.endsWith('/late-disposition')) return jsonResponse({ detail: 'no such card' }, 404)
+  return jsonResponse(openReadBody(url))
+}
+
+/** A console whose reads answer their calm, whose session the test can END
+ *  (the seam then answers whoami with its 401), and any one answer of which
+ *  the test can replace. Every call is recorded, in order. */
+function consoleWorld({ answer, seamConfirms = true }: {
+  answer?: (url: string, nth: number) => Promise<Response> | null
+  seamConfirms?: boolean
+} = {}) {
+  const calls: string[] = []
+  const state = { ended: false }
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+    const url = String(input)
+    calls.push(url)
+    const nth = calls.filter((u) => u === url).length
+    if (url.endsWith('/session/login')) {
+      state.ended = false
+      return Promise.resolve(jsonResponse(OPERATOR))
+    }
+    if (url.endsWith('/session/whoami')) {
+      return Promise.resolve(state.ended && seamConfirms
+        ? jsonResponse({ detail: SEAM }, 401) : jsonResponse(OPERATOR))
+    }
+    return answer?.(url, nth) ?? Promise.resolve(calmAnswer(url))
+  })
+  return { calls, end: () => { state.ended = true } }
+}
+
+/** What the person at the seat must meet when her session ended: an alert
+ *  that has focus and says nobody is signed in (the masthead's own label; a
+ *  sentence naming the session's end is owed to the founder's word sheet),
+ *  the sign-in, the masthead saying the same — and nothing a read painted. */
+async function expectSessionEnded(container: HTMLElement) {
+  const alert = await screen.findByRole('alert')
+  expect(alert.textContent!.trim()).toBe('no operator signed in')
+  await waitFor(() => expect(document.activeElement).toBe(alert))
+  expect(screen.getByRole('region', { name: 'Operator sign-in' }).contains(alert))
+    .toBe(true)
+  expect(screen.getByLabelText('Operator handle')).toBeTruthy()
+  expect(container.querySelector('.console .mast .meta')!.textContent)
+    .toBe('no operator signed in')
+  for (const surface of ['.storm', '.caseroom', '.rail', '.holds'])
+    expect(container.querySelector(surface)).toBeNull()
+  for (const calm of CALMS) expect(container.textContent).not.toContain(calm)
+}
+
+describe('ruling 213 — the console signs in before it reads', () => {
+  afterEach(() => window.history.replaceState({}, '', '/'))
+
+  it('signed out, it reads NOTHING and offers the sign-in, never a calm', async () => {
+    window.history.replaceState({}, '', `/console?card=${READ_CARD}`)
+    const world = consoleWorld()
+    world.end()
+    const view = await at('/console')
+    await waitFor(() => expect(screen.getByLabelText('Operator handle')).toBeTruthy())
+    await act(async () => {})
+    expect(world.calls).toEqual(['/api/console/session/whoami'])
+    for (const calm of CALMS) expect(view.container.textContent).not.toContain(calm)
+    expect(view.container.querySelector('.storm')).toBeNull()
+    expect(view.container.querySelector('.caseroom')).toBeNull()
+  })
+
+  it('EVERY read the shell makes, answering 401, ends the session into the '
+     + 'sign-in: said, announced, focused', async () => {
+    // THE SUBJECT IS DERIVED, NOT TYPED: first the console is opened signed
+    // in on a card and every read it actually makes is recorded; then each of
+    // those reads, in its own run, is the one the server refuses. A read
+    // added to the shell later is in this set the day it lands.
+    window.history.replaceState({}, '', `/console?card=${READ_CARD}`)
+    const discovery = consoleWorld()
+    const opened = await at('/console')
+    await waitFor(() => expect(opened.container.textContent).toContain('no cards waiting'))
+    await waitFor(() => expect(sendsValue()).toBeTruthy())
+    for (const [, , current] of siblingReads)
+      await waitFor(() => expect(opened.container.textContent).toContain(current))
+    const reads = [...new Set(discovery.calls.filter((u) => !u.includes('/session/')))].sort()
+    // The control: the three reads ruling 213 closed that this console makes
+    // (it makes no evidence read) and every gated sibling are in the set, so
+    // the loop below cannot pass over nothing.
+    for (const leaf of ['/queue', '/notices', '/send-posture', '/escalations', '/quarantine',
+                        '/dispatch', '/holds', '/ledger', '/late-disposition'])
+      expect(reads.filter((u) => u.endsWith(leaf))).toHaveLength(1)
+    cleanup()
+    vi.restoreAllMocks()
+
+    for (const refused of reads) {
+      const world = consoleWorld({
+        answer: (url, nth) => {
+          if (url !== refused || nth !== 1) return null
+          world.end()
+          return Promise.resolve(jsonResponse({ detail: SEAM }, 401))
+        },
+      })
+      const view = await at('/console')
+      try {
+        await expectSessionEnded(view.container)
+      } catch (e) {
+        throw new Error(`a 401 from ${refused} did not end the session: ${(e as Error).message}`)
+      }
+      cleanup()
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('a session that ends while a card is open is told, and signing in again '
+     + 'brings her back to that card', async () => {
+    window.history.replaceState({}, '', `/console?card=${READ_CARD}`)
+    const late = deferredRead()
+    const world = consoleWorld({
+      answer: (url, nth) => (url.endsWith('/holds') && nth === 1 ? late.promise : null),
+    })
+    const view = await at('/console')
+    await waitFor(() => expect(view.container.textContent)
+      .toContain('No notice has been drafted on this card yet.'))
+    // The session ends on the server while she reads; the next read to land
+    // is refused. The card she was reading must not silently blank.
+    world.end()
+    await act(async () => late.resolve(jsonResponse({ detail: SEAM }, 401)))
+    await expectSessionEnded(view.container)
+    fireEvent.change(screen.getByLabelText('Operator handle'), { target: { value: OPERATOR.handle } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'fictional-test-password' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await waitFor(() => expect(screen.getByText(OPERATOR.seat)).toBeTruthy())
+    await waitFor(() => expect(view.container.textContent)
+      .toContain('No notice has been drafted on this card yet.'))
+    expect(world.calls.filter((u) => u === `/api/console/cards/${READ_CARD}/notices`))
+      .toHaveLength(2)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('a lone 401 the session seam does not confirm leaves her signed in', async () => {
+    // The seam is the authority on the session, not one read: a refused read
+    // makes the shell ASK, and a seat that still stands is kept.
+    window.history.replaceState({}, '', `/console?card=${READ_CARD}`)
+    const world = consoleWorld({
+      seamConfirms: false,
+      answer: (url, nth) => (url.endsWith('/quarantine') && nth === 1
+        ? Promise.resolve(jsonResponse({ detail: SEAM }, 401)) : null),
+    })
+    const view = await at('/console')
+    await waitFor(() => expect(view.container.textContent).toContain('no cards waiting'))
+    await waitFor(() => expect(world.calls.filter((u) => u.endsWith('/session/whoami')))
+      .toHaveLength(2))
+    await act(async () => {})
+    expect(view.container.querySelector('.console .mast .meta')!.textContent).toBe(OPERATOR.seat)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Operator sign-in' })).toBeNull()
   })
 })

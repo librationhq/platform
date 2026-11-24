@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { hasVisibleCharacter } from './reason'
+import { useConsoleRead } from './session'
 
 // THE DISPATCHER LANE — the console surface where a named human sees and
 // ANSWERS the pages and the assignments (founder ruling, 2026-08-29 council:
@@ -802,6 +803,7 @@ function AssignmentRow(
 }
 
 export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
+  const read = useConsoleRead()
   const [data, setData] = useState<OpenDispatch | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
   // A RE-READ AFTER EVERY ACT, not a local state patch (the siblings'
@@ -818,7 +820,7 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
     // already null and this is a no-op.
     setData(null)
     setRefused(null)
-    fetch('/api/console/dispatch')
+    read('/api/console/dispatch')
       .then(async (r) => {
         if (r.ok) return r.json()
         // The read is gated (born beside its three acts), so 401 is an
@@ -854,7 +856,7 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
       })
       .catch((err: Error) => { if (live) setRefused(err.message) })
     return () => { live = false }
-  }, [acted])
+  }, [acted, read])
 
   // LOADING IS NOTHING (§7.2, DON'T 10) — the shell is painted and this
   // materializes when the read lands. No spinner, no skeleton.

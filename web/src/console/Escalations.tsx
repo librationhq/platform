@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { sentence } from './lexicon'
 import { hasVisibleCharacter } from './reason'
+import { useConsoleRead } from './session'
 
 // THE LAST INCH — the OPEN restore-reach tasks a named human must work
 // (safety fork #2). An unreached HIGH-NEED person landing LOUDLY on the
@@ -376,6 +377,7 @@ function EscRow(
 }
 
 export function Escalations({ seat = null }: { seat?: Seat | null } = {}) {
+  const read = useConsoleRead()
   const [data, setData] = useState<OpenEscalations | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
   // A RE-READ AFTER THE CLOSE, not a local state patch (the `CaseRoom.tsx`
@@ -395,7 +397,7 @@ export function Escalations({ seat = null }: { seat?: Seat | null } = {}) {
     // are already null and this is a no-op.
     setData(null)
     setRefused(null)
-    fetch('/api/console/escalations')
+    read('/api/console/escalations')
       .then(async (r) => {
         if (r.ok) return r.json()
         // R3 (founder, 2026-08-12) — this read sits behind `require_operator`
@@ -435,7 +437,7 @@ export function Escalations({ seat = null }: { seat?: Seat | null } = {}) {
       })
       .catch((err: Error) => { if (live) setRefused(err.message) })
     return () => { live = false }
-  }, [closed])
+  }, [closed, read])
 
   // LOADING IS NOTHING (§7.2, DON'T 10) — the shell is painted and this
   // materializes when the read lands. No spinner, no skeleton.
