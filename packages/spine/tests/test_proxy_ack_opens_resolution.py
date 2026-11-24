@@ -573,15 +573,18 @@ class ProxyAckOpensResolution(unittest.TestCase):
 
         from packages.spine.assign.store import (acknowledge,
                                                  acknowledge_on_behalf)
-        now = datetime.now(timezone.utc)
+        # the clock is read at the act, after the assignment: an earlier
+        # one would let the schema's own clock CHECK refuse a wrong write
+        # and mask it.
         acts = (
             ("acknowledge", lambda card, named: acknowledge(
                 self.conn, tenant_id=TENANT, card_id=card,
-                assignment_id=named, now=now)),
+                assignment_id=named, now=datetime.now(timezone.utc))),
             ("acknowledge_on_behalf", lambda card, named: acknowledge_on_behalf(
                 self.conn, tenant_id=TENANT, card_id=card,
                 assignment_id=named, by=DISPATCHER,
-                reason="answering for the day seat", now=now)),
+                reason="answering for the day seat",
+                now=datetime.now(timezone.utc))),
         )
         for name, act in acts:
             for what in ("another card's", "another campus's"):
