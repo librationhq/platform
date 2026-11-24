@@ -2167,7 +2167,7 @@ class DamperTest(unittest.TestCase):
         self._past_the_throttle()
         out = submit_report(
             self.conn, tenant_id=T, source_channel="member_sms",
-            reporter_ref="+15550188", verification_tier="unverified",
+            reporter_ref="+12015550188", verification_tier="unverified",
             content_text="There is smoke in the east stairwell.",
             provenance={"source": "member_sms", "chain": "twilio"})
         self.assertEqual(out["disposition"], "overflowed",
