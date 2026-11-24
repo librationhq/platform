@@ -1041,7 +1041,8 @@ human's act, seated in the fold's human-act census)* ·
 `appeal.` opened · routed · answered ·
 `card.` merged · reopened · reterminalized · proof_finalized *(0002;
 admitted by the 2026-08-09 mirror-sync act, D-059's precedent — a sealed
-literal the table had fallen behind)* · `verification.`
+literal the table had fallen behind)* · opened *(issue #892: a witnessed
+seat opened a member-door card, the unread-report clock's stop)* · `verification.`
 class_selected · ride_back_sent · sample_sent · confirmed · negative
 *(founder-ruled 2026-09-30 — his ruling 135, the spelling of his fork
 ruling F-009's option A and of the ride-back sentence he seated on
