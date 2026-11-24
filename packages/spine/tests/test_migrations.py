@@ -1592,7 +1592,7 @@ _WEAKENING = re.compile(
     # F-B1 itself creates no new catalog trigger or RLS table.
     # Re-measured 2026-11-22 (issue #634, 0142): the appeal clock's row and
     # truncate guards make 118 ALWAYS, and spine.appeal_clocks 70 RLS; 116
-    # and 69 are history.
+    # and 69 are history. Issue #651's 0143 keeper makes 119 ALWAYS.
     # **NOT WIDENED BEYOND HIS WORDS:** bare `ALTER TABLE … ENABLE
     # TRIGGER` also downgrades an ALWAYS trigger to origin-only and is
     # the same harm; he ruled REPLICA, the corpus carries the bare form
@@ -2022,6 +2022,8 @@ class TestMigrationCorpus(unittest.TestCase):
         REG-1, planned provisional0137, adds its enclosure ALWAYS trigger
         and operator_roles RLS table; planned 0138 only replaces the zone
         CHECK. The full 138-file union therefore carries 116 and 69.
+        #634's 0142 makes it 118 and 70; #651's 0143, the keeper of an
+        appeal act's moment, 119 and 70.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -2060,9 +2062,12 @@ class TestMigrationCorpus(unittest.TestCase):
         # Re-measured 2026-11-22 (issue #634, 0142): 118 = 116 plus the
         # appeal clock's two ENABLE ALWAYS guards (its row trigger and its
         # truncate trigger); ENABLE RLS 70 = 69 plus spine.appeal_clocks.
+        # Re-measured 2026-11-25 (issue #651, 0143): 119 = 118 plus the
+        # keeper of an appeal act's moment, one ALWAYS row trigger; ENABLE
+        # RLS stays 70.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 118,
+                for s in stripped), 119,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")

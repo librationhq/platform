@@ -222,8 +222,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from packages.spine import ride_back
 from packages.spine.appeal import (
-    SETTLE_SECONDS, CardBusy, NotThisSeat, answer_appeal, open_appeals,
-    take_over_appeal)
+    RETRY_CLEARS, SETTLE_SECONDS, CardBusy, NotThisSeat, answer_appeal,
+    open_appeals, take_over_appeal)
 from packages.spine.api.session import (WitnessedOperator, require_operator,
                                         storable_text)
 from packages.spine.assign.store import (
@@ -2958,9 +2958,16 @@ class AppealAnswerIn(BaseModel):
 def _card_busy(busy: CardBusy) -> HTTPException:
     """Round three of #651 (D1): the acts on her card had not settled
     within the seat's bound. 503, its own sentence, and when to try again:
-    nothing was written, so the retry is safe."""
+    nothing was written, so the retry is safe. (2026-11-25, #651's keeper
+    and #858: `Retry-After` only for a refusal a retry can clear
+    (`appeal.RETRY_CLEARS`); an untracked database or an unkept record
+    needs an operator, and each sentence names an operator as the one who
+    must act. #865's round three: a transaction whose start the wait cannot
+    read, `start_unread`, clears when it ends, so it is retried.)"""
+    headers = ({"Retry-After": str(SETTLE_SECONDS)}
+               if busy.code in RETRY_CLEARS else None)
     return HTTPException(status_code=503, detail=busy.detail(),
-                         headers={"Retry-After": str(SETTLE_SECONDS)})
+                         headers=headers)
 
 
 def _not_this_seat(refused: NotThisSeat) -> HTTPException:
