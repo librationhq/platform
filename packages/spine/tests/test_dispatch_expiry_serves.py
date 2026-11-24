@@ -50,6 +50,7 @@ from packages.spine.notify.confession import (  # noqa: E402
     compose_and_approve_confession, mint_correction_audience)
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.lifecycle import withdraw_notice  # noqa: E402
+from packages.spine.notify.send import record_dlr  # noqa: E402
 from packages.spine.notify.provider import (  # noqa: E402
     SendAmbiguous, SendRefused)
 from packages.spine.tests import db_util  # noqa: E402
@@ -318,11 +319,30 @@ class DispatchExpiryServes(unittest.TestCase):
                 for e in self._get("/api/console/escalations")["escalations"]
                 if e["notice_id"] == notice}
 
-    def _expire_mid_flight(self, notice, as_conn):
+    def _carrier_delivered(self, notice, ref):
+        """The carrier's report that `ref`'s text on `notice` was
+        delivered. Since #512 (ruling 161) only this earns `gateway_accepted`,
+        the rung that counts as reached; the provider's accept is
+        `dispatched`. SMS-1 has no carrier door, so the report enters at the
+        store (`record_dlr(channel="sms")`), as SMS-1's own witnesses do."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT receipt_ref FROM spine.delivery_projections "
+                        "WHERE tenant_id=%s AND notice_id=%s AND "
+                        "recipient_ref=%s AND channel='sms'",
+                        (T, notice, ref))
+            (receipt,) = cur.fetchone()
+        record_dlr(self.conn, tenant_id=T, provider_ref=receipt,
+                   status="delivered", channel="sms")
+
+    def _expire_mid_flight(self, notice, as_conn, delivered=()):
         """The injected clock (the reviewer's): the notice's own expiry is
         brought to the database's clock and a SECOND worker's lifecycle
-        organ ends the dispatch while this provider call is open."""
+        organ ends the dispatch while this provider call is open. First the
+        carrier reports `delivered` for each ref already sent, so those
+        people are AT the bar when the clock ends the dispatch."""
         def during():
+            for ref in delivered:
+                self._carrier_delivered(notice, ref)
             with self.conn.cursor() as cur:
                 cur.execute("UPDATE spine.notices SET expiry = "
                             "clock_timestamp() WHERE tenant_id = %s "
@@ -353,8 +373,10 @@ class DispatchExpiryServes(unittest.TestCase):
         """The reviewer's finding 1, as its claim: the case room's holds
         read must tell a dispatch that reached a person before its clock
         ended it from a notice that never went out. Through the whole road:
-        one person's SMS is accepted, a second's is in the carrier's hands
-        when the clock ends the dispatch. The told card carries NO owed
+        one person's SMS is accepted and the carrier reports it delivered
+        (since #512 that report, not the accept, is reach), a second's is in
+        the carrier's hands when the clock ends the dispatch. The told card
+        carries NO owed
         audience and nothing in flight (Holds.tsx then has no row to print
         "this campus has not told these people" on, and no discharge to
         offer); the never-told card, a draft withdrawn, still carries its
@@ -366,7 +388,8 @@ class DispatchExpiryServes(unittest.TestCase):
         self._member(node, flying, sms="+15550142")
         told, notice = self._approved_through_the_route(node)
         self._beat(app, Carrier({"+15550142": self._expire_mid_flight(
-            notice, self._app("ex1srv-f1-ender"))}), Mail())
+            notice, self._app("ex1srv-f1-ender"), delivered=[reached])}),
+            Mail())
         self.assertEqual(self._state(notice), "dispatch_expired")
         self.assertEqual(len(self._seal(told, notice)["reached_at_end"]), 1)
 
@@ -573,11 +596,14 @@ class DispatchExpiryServes(unittest.TestCase):
         """When a notice's own clock ends its dispatch, can the operator
         tell an attempted send from a confirmed reach, person by person, and
         see who owes each follow-up? Through the whole road, as the
-        runtime role: the carrier accepts one SMS (at the bar, sealed as the
-        end's reach), refuses one, answers one ambiguously, and holds one in
-        its hands while the clock ends the dispatch; one person's mail
-        reaches only our own ESP; one person has no contact. The carrier's
-        late answer then lands. On the signed-in seat: every person the end
+        runtime role: the carrier accepts one SMS and reports it delivered
+        before the end (at the bar, sealed as the end's reach; since #512 the
+        report, not the accept, earns it), refuses one, answers one
+        ambiguously, and holds one in its hands while the clock ends the
+        dispatch; one person's mail reaches only our own ESP; one person has
+        no contact. The provider's late accept of the text in flight lands
+        (`dispatched`), then the carrier's late "delivered" for it
+        (`gateway_accepted`). On the signed-in seat: every person the end
         did not show reached is listed, under `dispatch_expired` (whose
         approved sentence says the record does not confirm reach), with the
         notice's accountable owner; the reached person is not; the card's
@@ -602,16 +628,24 @@ class DispatchExpiryServes(unittest.TestCase):
             people["refused"][1]: "refuse",
             people["ambiguous"][1]: "ambiguous",
             people["flying"][1]: self._expire_mid_flight(
-                notice, self._app("ex1srv-f11-ender"))})
+                notice, self._app("ex1srv-f11-ender"),
+                delivered=[people["reached"][0]])})
         self._beat(app, carrier, Mail())
         self.assertEqual(self._state(notice), "dispatch_expired")
-        # the carrier's answer to the bytes in flight at the end lands late
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT state FROM spine.delivery_projections WHERE "
-                        "tenant_id=%s AND notice_id=%s AND recipient_ref=%s "
-                        "AND channel='sms'", (T, notice, people["flying"][0]))
-            self.assertEqual(cur.fetchone()[0], "gateway_accepted",
-                             "the late answer was not recorded")
+        # the provider's answer to the bytes in flight at the end lands
+        # late, at `dispatched` (#512), and then the carrier's late report
+        def flying_row():
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT state FROM spine.delivery_projections "
+                            "WHERE tenant_id=%s AND notice_id=%s AND "
+                            "recipient_ref=%s AND channel='sms'",
+                            (T, notice, people["flying"][0]))
+                return cur.fetchone()[0]
+        self.assertEqual(flying_row(), "dispatched",
+                         "the late accept was not recorded")
+        self._carrier_delivered(notice, people["flying"][0])
+        self.assertEqual(flying_row(), "gateway_accepted",
+                         "the late carrier report was not recorded")
         worker._sweep(app, tenant_id=T, now=NOW)
 
         owed = self._follow_up(notice)

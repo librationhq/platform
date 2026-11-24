@@ -45,10 +45,12 @@ Failure modes, named before the tests were written:
        handoff starts writing a row while the end that withdraws it is open;
   (f1) an activation admitted before the expiry and committed after the
        sweep's read is reported as an expiry error, though nothing is wrong;
-  (g1) the reconciler's accept (a row moved to the bar from the provider's
-       message list) lands between the end's read of the reach it proves and
-       its commit: the record shows the accept before an end that says
-       nothing was reached.
+  (g1) the reconciler's accept (a row moved from the provider's message
+       list) lands between the end's read of the reach it proves and its
+       commit, so the record's order and the end's seal disagree. ~~(a row
+       moved to the bar)~~ Since #512 (ruling 161) that accept lands at
+       `dispatched`, below the bar: it is recorded in the lock's order and
+       proves no reach, so the person is owed either way.
 
 State is held by construction — rows, a held lock, a transaction held open,
 an injected clock inside a provider call, and for (d)-(f) the DATABASE'S CLOCK
@@ -388,8 +390,10 @@ class DispatchExpiryReach(unittest.TestCase):
         self.assertEqual(self._state(notice), "dispatch_expired")
         mail_leg, sms_leg = (mail_ref, "email"), (sms_ref, "sms")
         legs = self._legs(notice)
+        # #512 (ruling 161): the provider's accept of the text in flight
+        # lands at `dispatched`, as the mail's does
         self.assertEqual((legs[mail_leg][1], legs[sms_leg][1]),
-                         ("dispatched", "gateway_accepted"),
+                         ("dispatched", "dispatched"),
                          "the in-flight answer was not recorded (a2)")
         end = self._end_seq(card, notice)
 
@@ -398,7 +402,7 @@ class DispatchExpiryReach(unittest.TestCase):
             "provider_ref": legs[mail_leg][2], "event": "Delivery"})
         self.assertEqual(r.status_code, 200, r.text)
         record_dlr(self.conn, tenant_id=T, provider_ref=legs[sms_leg][2],
-                   status="delivered")
+                   status="delivered", channel="sms")
 
         # (a1) expiry preserved; the audience was served at the end (design
         # A) and a late answer moves nothing
@@ -409,8 +413,10 @@ class DispatchExpiryReach(unittest.TestCase):
         self.assertIn("This notice has expired.", page.text)
         # (a2) both facts recorded, after the end, in the record's order
         legs = self._legs(notice)
+        # both late reports put their row AT the bar (the carrier's
+        # "delivered" earns `gateway_accepted` since #512), after the end
         self.assertEqual((legs[mail_leg][1], legs[sms_leg][1]),
-                         ("gateway_accepted", "carrier_delivered"))
+                         ("gateway_accepted", "gateway_accepted"))
         for leg in (mail_leg, sms_leg):
             self.assertGreater(
                 self._answer_seq(card, legs[leg][0], "dlr:delivered"), end,
@@ -480,7 +486,8 @@ class DispatchExpiryReach(unittest.TestCase):
         card, notice, ref, receipt, delivery = self._due_with_mail_at_our_esp()
         go = {"expiry": lambda c: expire_due_notices(c, tenant_id=T),
               "callback": lambda c: record_dlr(
-                  c, tenant_id=T, provider_ref=receipt, status="delivered")}
+                  c, tenant_id=T, provider_ref=receipt, status="delivered",
+                  channel="email")}
 
         def contender(kind):
             conn = self._connect(f"ex1-race-{kind}")
@@ -1015,12 +1022,14 @@ class DispatchExpiryReach(unittest.TestCase):
 
     def test_g1_an_accept_held_open_then_the_end_proves_it(self):
         """(g1), accept first. The reconciler finds the send in the
-        provider's list and moves the row to the bar, held open; the sweep
-        starts. The end must wait on the parent, then seal that row as the
-        reach it proves: the person is not owed, and the record shows the
-        accept before the end. Without the lock the end decides around the
-        open accept, and the record shows an accept before an end that says
-        nothing was reached."""
+        provider's list and moves the row, held open; the sweep starts. The
+        end must wait on the parent, then seal exactly what it saw: the
+        record shows the accept before the end. ~~moves the row to the bar …
+        seal that row as the reach it proves: the person is not owed~~
+        Since #512 (ruling 161) the reconciled SMS lands at `dispatched`, the
+        provider's word, below the bar: the end proves no reach from it and
+        the person is owed a human's last inch. The promise is the same one:
+        the end's seal is true of the record in the lock's order."""
         recon, sweep = self._recon_and_sweep("g1")
         card, notice, ref, delivery = self._ambiguous_and_due()
         counts, ended, seen = self._held_open(
@@ -1032,14 +1041,16 @@ class DispatchExpiryReach(unittest.TestCase):
                       [(e["notice_id"], e["state"]) for e in ended])
         end = self._seq_of(card, "notice.expired", notice_id=notice)
         accept = self._seq_of(card, "delivery.state_changed",
-                              delivery_id=delivery, to="gateway_accepted")
+                              delivery_id=delivery, to="dispatched")
         self.assertLess(accept, end)
         (seal,) = [p for s, lit, p in self._staged(card) if s == end]
-        self.assertEqual(seal["reached_at_end"], [delivery],
-                         "the record shows the accept before the end, and "
-                         "the end says nothing was reached (g1)")
+        self.assertEqual(seal["reached_at_end"], [],
+                         "the end sealed a provider's accept as reach (g1, "
+                         "ruling 161)")
         worker._sweep(self.conn, tenant_id=T, now=NOW)
-        self.assertEqual(self._follow_up(notice), {})
+        self.assertEqual({m: v[:2] for m, v in
+                          self._follow_up(notice).items()},
+                         {ref: (REASON, "dispatch_expired")})
         self._waited_first(seen)
 
     def test_g2_an_end_held_open_then_the_accept_lands_after_it(self):
@@ -1058,7 +1069,7 @@ class DispatchExpiryReach(unittest.TestCase):
         end = self._seq_of(card, "notice.expired", notice_id=notice)
         self.assertGreater(self._seq_of(card, "delivery.state_changed",
                                         delivery_id=delivery,
-                                        to="gateway_accepted"), end)
+                                        to="dispatched"), end)
         worker._sweep(self.conn, tenant_id=T, now=NOW)
         self.assertEqual({m: v[:2] for m, v in
                           self._follow_up(notice).items()},

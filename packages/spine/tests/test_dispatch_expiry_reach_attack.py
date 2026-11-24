@@ -34,6 +34,7 @@ from packages.spine import worker  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.provider import (  # noqa: E402
     SendAmbiguous, SendRefused)
+from packages.spine.notify.send import record_dlr  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
 T = db_util.TENANT
@@ -245,11 +246,25 @@ class DispatchExpiryAttack(unittest.TestCase):
             self.assertNotIn(organ, out["errors"], out["errors"])
         return out
 
-    def _expire_on_the_db_clock(self, notice, as_conn):
+    def _expire_on_the_db_clock(self, notice, as_conn, delivered=()):
         """The injected clock: the notice's own expiry is brought to the
         database's clock, and a SECOND worker's lifecycle organ runs on its
-        own connection, while the first worker's provider call is open."""
+        own connection, while the first worker's provider call is open.
+        (Composed on #512, EX1's maker, round 5: first the carrier reports
+        `delivered` for each ref in `delivered`. Since ruling 161 that
+        report, not the provider's accept, puts a text AT the bar; SMS-1 has
+        no carrier door, so it enters at the store.)"""
         def during():
+            for ref in delivered:
+                with self.conn.cursor() as cur:
+                    cur.execute(
+                        "SELECT receipt_ref FROM spine.delivery_projections "
+                        "WHERE tenant_id=%s AND notice_id=%s AND "
+                        "recipient_ref=%s AND channel='sms'",
+                        (T, notice, ref))
+                    (receipt,) = cur.fetchone()
+                record_dlr(self.conn, tenant_id=T, provider_ref=receipt,
+                           status="delivered", channel="sms")
             with self.conn.cursor() as cur:
                 cur.execute("UPDATE spine.notices SET expiry = "
                             "clock_timestamp() WHERE tenant_id = %s "
@@ -274,7 +289,7 @@ class DispatchExpiryAttack(unittest.TestCase):
                              json={"reason": "the outage affects the hall"})
         self.assertEqual(r.status_code, 200, r.text)
         carrier = Carrier({"+15550122": self._expire_on_the_db_clock(
-            notice, self._app(f"ex1att-ender-{tag}"))})
+            notice, self._app(f"ex1att-ender-{tag}"), delivered=[reached])})
         self._beat(conn, carrier, Mail())
         self.assertEqual(self._state(notice), "dispatch_expired")
         legs = self._legs(notice)

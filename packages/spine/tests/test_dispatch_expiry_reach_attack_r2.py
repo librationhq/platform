@@ -37,6 +37,7 @@ from packages.spine import worker  # noqa: E402
 from packages.spine.notify import restore_reach  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
+from packages.spine.notify.send import record_dlr  # noqa: E402
 from packages.spine.notify.lifecycle import withdraw_notice  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
@@ -332,11 +333,17 @@ class DispatchExpiryAttackR2(unittest.TestCase):
                         email_adapter=Mail(), now=NOW)
         legs = self._legs(notice)
         self.assertEqual(self._state(notice), "dispatching")
+        # (composed on #512, EX1's maker, round 5: the provider's accept of
+        # a's text is `dispatched`; the carrier's report, entering at the
+        # store as SMS-1 has no carrier door, is what puts it AT the bar)
         self.assertEqual({k: legs[k][1] for k in ((a, "sms"), (b, "sms"),
                                                   (c, "sms"), (e, "email"))},
-                         {(a, "sms"): "gateway_accepted",
+                         {(a, "sms"): "dispatched",
                           (b, "sms"): "sending", (c, "sms"): "queued",
                           (e, "email"): "queued"})
+        self._carrier_delivered(notice, a)
+        legs = self._legs(notice)
+        self.assertEqual(legs[(a, "sms")][1], "gateway_accepted")
         # the member's page while the dispatch is still in force
         self.assertIn("This notice is valid until",
                       self._page(legs[(a, "sms")][2]))
@@ -409,7 +416,8 @@ class DispatchExpiryAttackR2(unittest.TestCase):
             with self.assertRaises(psycopg.OperationalError):
                 worker.beat(w3, tenant_id=T, adapter=carrier,
                             email_adapter=Mail(), now=NOW, send_clock=later)
-        self.assertEqual(self._legs(notice)[(b, "sms")][1], "gateway_accepted",
+        # (#512: the provider's list is the provider's word, `dispatched`)
+        self.assertEqual(self._legs(notice)[(b, "sms")][1], "dispatched",
                          "the late answer did not land")
         first = self._tasks(notice)
         self.assertEqual(list(first.values()), [(1, 1)], first)
@@ -430,11 +438,28 @@ class DispatchExpiryAttackR2(unittest.TestCase):
         self.assertIn("This notice has expired", self._page(legs[(b, "sms")][2]))
 
     # ── (6) a correction and its confession on a card the clock served ────
-    def _end_mid_flight(self, notice, ender):
+    def _carrier_delivered(self, notice, ref):
+        """(Composed on #512, EX1's maker, round 5.) The carrier's report
+        that `ref`'s text on `notice` was delivered: since ruling 161 only
+        this earns `gateway_accepted`. It enters at the store, as SMS-1's own
+        witnesses say, because SMS-1 has no carrier door."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT receipt_ref FROM spine.delivery_projections "
+                        "WHERE tenant_id=%s AND notice_id=%s AND "
+                        "recipient_ref=%s AND channel='sms'",
+                        (T, notice, ref))
+            (receipt,) = cur.fetchone()
+        record_dlr(self.conn, tenant_id=T, provider_ref=receipt,
+                   status="delivered", channel="sms")
+
+    def _end_mid_flight(self, notice, ender, delivered=()):
         """The injected clock: the notice's own expiry is brought to the
         database's clock and a SECOND worker's lifecycle organ ends the
-        dispatch while the first worker's provider call is open."""
+        dispatch while the first worker's provider call is open. (Round 5:
+        first the carrier reports each ref in `delivered` delivered.)"""
         def during():
+            for ref in delivered:
+                self._carrier_delivered(notice, ref)
             with self.conn.cursor() as cur:
                 cur.execute("UPDATE spine.notices SET expiry = "
                             "clock_timestamp() WHERE tenant_id = %s "
@@ -468,7 +493,8 @@ class DispatchExpiryAttackR2(unittest.TestCase):
         w = self._app("ex1r2-live-worker")
         out = worker.beat(w, tenant_id=T, now=NOW, email_adapter=Mail(),
                           adapter=Carrier({"+15550172": self._end_mid_flight(
-                              notice, self._app("ex1r2-live-ender-1"))}))
+                              notice, self._app("ex1r2-live-ender-1"),
+                              delivered=[a])}))
         self.assertNotIn("last_inch", out["errors"], out["errors"])
         self.assertEqual(self._state(notice), "dispatch_expired")
         with self.conn.cursor() as cur:
@@ -514,7 +540,8 @@ class DispatchExpiryAttackR2(unittest.TestCase):
 
         out = worker.beat(w, tenant_id=T, now=NOW, email_adapter=Mail(),
                           adapter=Carrier({"+15550172": self._end_mid_flight(
-                              confession, self._app("ex1r2-live-ender-2"))}))
+                              confession, self._app("ex1r2-live-ender-2"),
+                              delivered=[a])}))
         self.assertNotIn("last_inch", out["errors"], out["errors"])
         worker.beat(w, tenant_id=T, now=NOW, email_adapter=Mail(),
                     adapter=Carrier({}))
@@ -709,7 +736,7 @@ class DispatchExpiryAttackR2(unittest.TestCase):
         Built by rows, because no product writer seals an unreadable
         pointer: the condition is a record this repository did not write,
         which is why this is OPEN and not blocking.
-        EXPECTED_FAILURE: #TBD-unreadable-audience, a clock-ended dispatch whose signed audience cannot be read is named to a signed-in operator (a person-grain or notice-grain row on the console) or holds its card, so nobody is closed over unseen
+        EXPECTED_FAILURE: #844, a clock-ended dispatch whose signed audience cannot be read is named to a signed-in operator (a person-grain or notice-grain row on the console) or holds its card, so nobody is closed over unseen
         EXPECTED_FAILURE_PATH: packages/spine/notify/lifecycle.py
         EXPECTED_FAILURE_PATH: packages/spine/notify/restore_reach.py
         EXPECTED_FAILURE_PATH: packages/spine/console/holds.py
