@@ -222,7 +222,6 @@ class HerDoorAndTheWorkersProofCheck(_Campus, unittest.TestCase):
         db_util.start_db()
         _set_up_class(cls)
 
-    @unittest.expectedFailure
     def test_OPEN_R2_her_emergency_report_never_waits_for_the_workers_proof_check(
             self):
         """OPEN (attack on #826, round one). A card (not hers) is at the
@@ -255,8 +254,6 @@ class HerDoorAndTheWorkersProofCheck(_Campus, unittest.TestCase):
         small: in `commit_action`, run `payload(before)` (the checkpoint
         check writes nothing) before the try, so the lock covers only the
         queue read, the card write and the staging.
-        EXPECTED_FAILURE: #TBD-door-waits-for-terminal-proof, the web door never waits for the worker's proof check: an act holds the web door's channel lock only for the queue read, the card write and the staging, never across `_checkpoint_over`
-        EXPECTED_FAILURE_PATH: packages/spine/route/apply.py
         """
         from packages.spine import worker
         from packages.spine.api import app as app_module

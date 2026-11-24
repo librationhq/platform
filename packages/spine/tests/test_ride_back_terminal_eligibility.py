@@ -43,6 +43,16 @@ class FictionalStore:
 
     @contextmanager
     def transaction(self):
+        if self.info.transaction_status == TransactionStatus.INTRANS:
+            # a savepoint inside the open transaction (#690: the seal's
+            # payload is computed in one before the door's lock is tried)
+            state, events = self.state, self.events[:]
+            try:
+                yield
+            except BaseException:
+                self.state, self.events = state, events
+                raise
+            return
         self.info.transaction_status = TransactionStatus.INTRANS
         state, events = self.state, self.events[:]
         self.order.append("begin")

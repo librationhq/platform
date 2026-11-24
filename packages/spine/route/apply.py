@@ -206,6 +206,49 @@ def waiting_alarm_holds(cur, tenant_id, card_id, overlay, base) -> bool:
             and alarm_waits_for(cur, tenant_id, card_id))
 
 
+class _Early:
+    """A seal's payload computed before the hold's try: its value, or the
+    exception it raised, kept for the point where `payload(before)` runs."""
+
+    def __init__(self):
+        self.value, self.error = None, None
+
+    def take(self):
+        if self.error is not None:
+            raise self.error
+        return self.value
+
+
+def _payload_before_the_try(conn, action_name, literal, rides, payload,
+                            before):
+    """#690 slice one, round two (#842; #826 round one, R2): the seal's
+    payload, computed BEFORE the act asks for the web door's lock, so a
+    door never waits for it. For the worker's terminal pass that payload is
+    the proof check (`worker._checkpoint_over`: a read of the card's chain
+    and its checkpoints, then `openssl` over temporary files), which writes
+    nothing in the database. It is computed exactly as it was, under the
+    card's lock, only earlier: in its own savepoint, so a fault in it cannot
+    spoil the try; and its value, or its exception, is kept and used, or
+    raised again, at the point it runs today, after the hold's decision. A
+    payload computed for an act the hold then refuses is thrown away.
+    None when there is nothing to compute (a dict payload, or no seal)."""
+    if not callable(payload):
+        return None
+    try:
+        word = _seal_word(action_name, literal, rides)
+    except ValueError:
+        return None   # raised again, at its own point, below
+    if word is None:
+        return None
+    early = _Early()
+    try:
+        with conn.transaction():
+            early.value = payload(before)
+    except Exception as exc:  # noqa: BLE001 - raised again where it was
+        early.error = exc
+    return early
+
+
 def _a_live_hold_would_refuse(action_name, before) -> bool:
     """True when `action_name` is admitted on `before` as read and refused
     on the same card with its overlay `engaged` (and does not itself set a
@@ -412,7 +455,7 @@ def commit_action(conn, tenant_id, card_id, action_name, payload,
     the same hole. `triage/ratify.py` is that writer today, and it is
     the only one.
     """
-    refused = None
+    refused, early = None, None
     with conn.transaction():
         with conn.cursor() as cur:
             # the card is READ WHOLE now — slots and notices are sets — so
@@ -445,6 +488,8 @@ def commit_action(conn, tenant_id, card_id, action_name, payload,
                 # #690 slice one: a waiting alarm counts as a hold
                 if (refused is None
                         and _a_live_hold_would_refuse(action_name, before)):
+                    early = _payload_before_the_try(
+                        conn, action_name, literal, rides, payload, before)
                     waits = _an_alarm_waits(cur, tenant_id, card_id)
                     if waits is None:
                         refused = ActionRefused(DOOR_BUSY_REFUSAL, before,
@@ -456,7 +501,8 @@ def commit_action(conn, tenant_id, card_id, action_name, payload,
                 added = _added_slots(action_name, before, after)
                 literal = _seal_word(action_name, literal, rides)
                 if literal is not None and callable(payload):
-                    payload = payload(before)
+                    payload = (early.take() if early is not None
+                               else payload(before))
                 _write(cur, tenant_id, card_id, action_name, before, after,
                        implicated_refs, added)
                 if literal is not None:
