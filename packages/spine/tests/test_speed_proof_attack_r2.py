@@ -98,7 +98,6 @@ class BrokenProductIsNamedAsTheProducts(unittest.TestCase):
                          f"a product's own 250 ms statement timeout was read "
                          f"as the witnesses' hang guard:\n{text}")
 
-    @unittest.expectedFailure
     def test_c_W4_catches_a_ONCE_GUARD_READ_BEFORE_THE_LOCK_however_slow(
             self):
         """OPEN: on main before #886 as well. Round two makes a worker that
@@ -113,8 +112,6 @@ class BrokenProductIsNamedAsTheProducts(unittest.TestCase):
         product's own, with only that read moved before the lock, and the
         first recorder holds its record step three yields long (an injected
         wait): W4 must still FAIL at "two workers recorded one delta twice".
-        EXPECTED_FAILURE: #874, W4 makes the two record steps overlap whatever the first one costs, so a once-only guard read before the lock records twice
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_living_audience.py
         """
         source = textwrap.dedent(inspect.getsource(living_audience._observe))
         moves = (
