@@ -44,7 +44,7 @@ from packages.spine.window import assemble_window  # noqa: E402
 import psycopg  # noqa: E402
 
 T1, NOW = loop.T1, loop.NOW
-ONCALL, EP_ONCALL = "pg1-loop-oncall", "+15550164"
+ONCALL, EP_ONCALL = "pg1-loop-oncall", "+12015550164"
 NOTHING = {"sent": 0, "accepted": 0, "refused": 0, "unknown": 0,
            "escalated": 0, "manual": 0, "failed": {}}
 
@@ -261,7 +261,7 @@ class DeliveredAnyHour(_Journey):
 
 
 # ══ PG-2's journeys: nobody answers ═══════════════════════════════════════
-BACKUP, EP_BACKUP = "pg2-loop-backup", "+15550165"
+BACKUP, EP_BACKUP = "pg2-loop-backup", "+12015550165"
 
 
 def _page_chain(events, page):
