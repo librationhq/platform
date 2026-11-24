@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { hasVisibleCharacter } from './reason'
+import { UnreadBatch, type DispatchUnread } from './UnreadBatch'
 
 // THE DISPATCHER LANE — the console surface where a named human sees and
 // ANSWERS the pages and the assignments (founder ruling, 2026-08-29 council:
@@ -99,6 +100,9 @@ export type DispatchAssignment = {
 export type OpenDispatch = {
   pages: DispatchPage[]
   assignments: DispatchAssignment[]
+  /** (#892) the batch under each `unread_reports` page: ids, minutes,
+   *  D2 — never words. Absent on a read that predates the clock. */
+  unread?: DispatchUnread[]
 }
 
 /** WHO IS AT THE SEAT — the server's own answer, passed down from the
@@ -738,8 +742,9 @@ function AssignAct(
  *  nothing broke, an answer is owed). Loud is gated on the record's mark,
  *  never on a client clock. */
 function PageRow(
-  { p, seat, onActed }:
-  { p: DispatchPage; seat: Seat | null; onActed: () => void },
+  { p, seat, onActed, unread }:
+  { p: DispatchPage; seat: Seat | null; onActed: () => void
+    unread?: DispatchUnread },
 ) {
   const stale = p.stale_sealed_at !== null
   return (
@@ -765,6 +770,9 @@ function PageRow(
         {' · '}
         {ackState(p.ack_deadline)}
       </div>
+      {/* (#892) the reports nobody has opened, by id — her words only
+          after a seat's click opens one card. */}
+      {unread && <UnreadBatch batch={unread} signedIn={seat !== null} />}
       <AckPageAct p={p} seat={seat} onActed={onActed} />
       {typeof p.manual_required_at === 'string' &&
         <ManualFallbackAct p={p} seat={seat} onActed={onActed} />}
@@ -891,7 +899,8 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
               + ' unanswered · a named answer is owed'}
           </div>
           {data.pages.map((p) => (
-            <PageRow key={p.page_id} p={p} seat={seat} onActed={onActed} />
+            <PageRow key={p.page_id} p={p} seat={seat} onActed={onActed}
+                     unread={data.unread?.find((u) => u.page_id === p.page_id)} />
           ))}
         </div>
       )}
