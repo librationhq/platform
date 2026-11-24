@@ -19,7 +19,8 @@ W is given, never read from the machine, so every job of a run cuts the same dea
 `run` prints one line `ROAD-SECONDS<TAB>module<TAB>seconds<TAB>tests` per module; `weights` reads those lines out
 of any saved output (a job log) and rewrites the file, so the file is always a program's output.
 A receipt uses a new directory with one metadata file per worker. The human log shows typed
-outer test results and failure locations. Raw test output stays out of the receipt and log.
+outer test results and failure locations, and names interrupted tests on POSIX.
+Raw test output stays out of the receipt and log.
 
 `image`: a job that runs database tests pulls that image once before any test. One module
 (`test_migration_release`) only inspects the image and fails when no earlier module of its job has pulled it.
@@ -27,8 +28,9 @@ outer test results and failure locations. Raw test output stays out of the recei
 The programs are main's; the tree under check is data to `list` and code only to the test processes `run` and
 `fixed` start. Standard library only. The required suite and fixed jobs use the shipping runtimes."""
 import argparse, ast, concurrent.futures, json, os, re, shlex, statistics, subprocess, sys, time
-from contextlib import nullcontext
+from contextlib import ExitStack
 from pathlib import Path
+from tempfile import TemporaryFile
 
 if __package__:
     from . import unittest_receipt
@@ -141,14 +143,27 @@ def run_group(tree, modules, worker=1, echo="", receipt_dir=None):
     args = ["-v", *names]
     command = [sys.executable, "-m", "unittest", *args]
     receipt = None
-    if receipt_dir is not None:
-        receipt = receipt_dir / f"worker-{worker}.jsonl"
-        unittest_receipt.begin(receipt, worker, names)
-        command = unittest_receipt.command(receipt, args)
-    proc = subprocess.Popen(command, cwd=tree, env=env, stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, text=True, errors="replace")
-    per, current, last, ran, kept = {m: [0.0, 0] for m in modules}, None, time.monotonic(), 0, []
-    with (receipt.open("rb") if receipt is not None and echo is not None else nullcontext()) as progress:
+    with ExitStack() as resources:
+        progress = active = None
+        active_fd = None
+        if receipt_dir is not None:
+            receipt = receipt_dir / f"worker-{worker}.jsonl"
+            unittest_receipt.begin(receipt, worker, names)
+            if echo is not None:
+                progress = resources.enter_context(receipt.open("rb"))
+                if os.name == "posix":
+                    # The worker receives its own anonymous file, outside the receipt manifest.
+                    try:
+                        active = resources.enter_context(TemporaryFile(dir=receipt_dir.parent))
+                    except OSError:
+                        pass
+            if active is not None:
+                active_fd = active.fileno()
+            command = unittest_receipt.command(receipt, args, active_fd=active_fd)
+        proc = subprocess.Popen(command, cwd=tree, env=env, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True, errors="replace",
+                                pass_fds=() if active_fd is None else (active_fd,))
+        per, current, last, ran, kept = {m: [0.0, 0] for m in modules}, None, time.monotonic(), 0, []
         for line in (stream := proc.stdout):
             now = time.monotonic()
             if (named := _NAMED.search(line)) and named.group(1) in per:
@@ -172,8 +187,9 @@ def run_group(tree, modules, worker=1, echo="", receipt_dir=None):
         if progress is not None:
             for observed in unittest_receipt.log_lines(progress):
                 print(echo + observed, flush=True)
-    if receipt is not None:
-        ran = unittest_receipt.finish(receipt, code)
+        if receipt is not None:
+            report = (lambda line: print(echo + line, flush=True)) if active is not None else None
+            ran = unittest_receipt.finish(receipt, code, active=active, report_interruption=report)
     return code, ran, per, kept
 
 

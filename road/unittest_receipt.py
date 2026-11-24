@@ -7,8 +7,9 @@ Readers can consume complete lines during a run. Module activity is a stack:
 a module start may enclose teardown of the preceding module. A module_end
 closes its matching start. A result or exit closes all activity.
 """
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -48,9 +49,10 @@ def log_lines(stream, *, failures_only=False):
                 yield f"{name.rsplit('.', 1)[-1]} ({name}) ... {outcome}"
 
 
-def command(path, unittest_args):
+def command(path, unittest_args, *, active_fd=None):
     # Keep the worker's tree on the import path as python -m unittest does.
-    return [sys.executable, "-c", _BOOTSTRAP, str(Path(__file__).resolve()), str(path), *unittest_args]
+    activity = [] if active_fd is None else ["--active-test-fd", str(active_fd)]
+    return [sys.executable, "-c", _BOOTSTRAP, str(Path(__file__).resolve()), str(path), *activity, *unittest_args]
 
 
 def _write(stream, event, **fields):
@@ -117,9 +119,24 @@ def begin(path, worker, modules):
         _write(stream, "start", worker=worker, modules=[_name(module) for module in modules])
 
 
-def finish(path, code):
-    """Append the subprocess exit and return the outer runner's observed count."""
-    tests = 0
+def _active_case(active, offset, stopped):
+    try:
+        active.seek(0)
+        line = active.readline()
+    except OSError:
+        return None
+    # A prior or partial update cannot identify the current JSONL activity.
+    marker = line[:1]
+    prefix = f"{offset}:".encode("ascii")
+    if (not line.endswith(b"\n") or not line[1:].startswith(prefix)
+            or marker not in (b"+", b"!") or (stopped and marker != b"!")):
+        return None
+    return _name(line[1 + len(prefix):-1].decode("utf-8", errors="replace"))
+
+
+def finish(path, code, *, active=None, report_interruption=None):
+    """Append the exit, report any interrupted test, and return the observed count."""
+    tests, active_test, stopped = 0, None, False
     with path.open("r+b") as stream:
         complete = 0
         for line in stream:
@@ -130,13 +147,26 @@ def finish(path, code):
                 break
             complete += len(line)
             row = json.loads(line)
-            if row["event"] == "result":
+            kind = row["event"]
+            if kind == "result":
                 tests = row["tests"]
+                active_test = None
+            elif active is not None and report_interruption is not None:
+                if kind == "module":
+                    active_test = (row["module"], complete - len(line)) if row["phase"] == "test" else None
+                    stopped = False
+                elif kind == "module_end":
+                    stopped = True
         _write(stream, "exit", code=code)
+    if active_test is not None:
+        module, offset = active_test
+        case = _active_case(active, offset, stopped)
+        if _name(module) and case:
+            report_interruption(f"INTERRUPTED: {case.rsplit('.', 1)[-1]} ({module}.{case})")
     return tests
 
 
-def run(path, args):
+def run(path, args, *, active=None):
     tree = Path.cwd().resolve()
     with Path(path).open("ab") as stream:
         def record(event, **fields):
@@ -210,10 +240,20 @@ def run(path, args):
             def __init__(self, *args, **kwargs):
                 super().__init__(*args, **kwargs)
                 self.failures_seen = {}
+                self.case_stream = active if self.showAll else None
 
             def startTest(self, test):
                 self.outcome = None
-                record("module", module=_name(type(test).__module__), phase="test")
+                module = _name(type(test).__module__)
+                if self.case_stream is not None:
+                    name = _test_name(test)
+                    case = name[len(module) + 1:] if module and name and name.startswith(module + ".") else ""
+                    # Flush the identity before recording the start at this byte offset.
+                    identity = f"+{stream.tell()}:{case}\n".encode("utf-8")
+                    self.case_stream.seek(0)
+                    self.case_stream.write(identity)
+                    self.case_stream.flush()
+                record("module", module=module, phase="test")
                 super().startTest(test)
 
             def stopTest(self, test):
@@ -221,8 +261,14 @@ def run(path, args):
                 # Only the suite asks for verbose per-test progress. The
                 # oracle and receipt summary need no success identities.
                 progress = {}
-                if self.showAll and self.outcome and (name := _test_name(test)) is not None:
-                    progress = dict(test=name, outcome=self.outcome)
+                if self.showAll:
+                    if self.outcome and (name := _test_name(test)) is not None:
+                        progress = dict(test=name, outcome=self.outcome)
+                    # unittest calls stopTest while a SIGINT unwinds the test.
+                    if self.case_stream is not None and isinstance(sys.exc_info()[1], KeyboardInterrupt):
+                        self.case_stream.seek(0)
+                        self.case_stream.write(b"!")
+                        self.case_stream.flush()
                 record("module_end", module=_name(type(test).__module__), phase="test",
                        **progress)
 
@@ -293,4 +339,12 @@ def run(path, args):
 
 
 if __name__ == "__main__":
-    run(sys.argv[1], sys.argv[2:])
+    path, *args = sys.argv[1:]
+    activity = nullcontext()
+    if args[:1] == ["--active-test-fd"]:
+        fd = int(args[1])
+        os.set_inheritable(fd, False)
+        activity = os.fdopen(fd, "wb")
+        args = args[2:]
+    with activity as active:
+        run(path, args, active=active)
