@@ -1,4 +1,5 @@
 """Exercise the guest input packer with fictional repositories and files."""
+import base64
 import hashlib
 import json
 import os
@@ -144,16 +145,59 @@ class GuestInput(unittest.TestCase):
         (self.checkout / ".git/refs/heads/fictional").symlink_to("../tags/fictional")
         self.require_refusal("cannot safely read the checkout")
 
-    def test_excludes_casefolded_walls_env_and_credential_names(self):
+    def test_excludes_casefolded_founder_walls_and_env_names(self):
         for name in ("ShEeTs/fixture.txt", "exchange/Sealed-Lane/fixture.txt", "folder/DoSSieR-fictional.txt",
-                     "Crucible/aNsWeRs-fictitious.txt", "src/.ENV.local/example.txt", "src/.CREDENTIALS",
-                     "fixture.PEM", "src/fictional.KEY/placeholder.txt"):
+                     "Crucible/aNsWeRs-fictitious.txt", "src/.ENV.local/example.txt"):
             self.write(name, "fictional forbidden path")
         self.sha = self.commit()
         result = self.pack()
         self.assertEqual(result.returncode, 0, result.stderr)
         with tarfile.open(self.stage / "input.raw", "r:") as archive:
             self.assertEqual(archive.getnames(), ["manifest.json", "tree/src/example.txt", "tree/tools/demo"])
+
+    def test_reserved_credential_paths_refuse_the_entire_archive(self):
+        for k, name in enumerate(("src/.CREDENTIALS", "src/fictional.KEY/placeholder.txt", "src/cert.PEM/wrong-kind.txt")):
+            with self.subTest(name=name):
+                path = self.write(name, "fictional contents that must not be exported")
+                self.sha = self.commit()
+                self.require_refusal("reserved credential path", output=f"refused-{k}.raw")
+                self.assertEqual(list(self.stage.iterdir()), [])
+                path.unlink()
+
+    def test_public_pem_is_preserved_and_private_or_mixed_pem_refuses(self):
+        beginning = b"-----BEGIN CERTIFICATE-----\n"
+        ending = b"-----END CERTIFICATE-----\n"
+        cert = beginning + base64.b64encode(b"Amber trust example for a training ledger.") + b"\n" + ending
+        path = self.write("packages/demo/tests/fixtures/secondary.PEM", cert.decode("ascii").replace("\n", "\r\n"))
+        self.sha = self.commit()
+        result = self.pack(output="public.raw")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with tarfile.open(self.stage / "public.raw", "r:") as archive:
+            self.assertEqual(archive.extractfile("tree/packages/demo/tests/fixtures/secondary.PEM").read(), cert.replace(b"\n", b"\r\n"))
+
+        private = b"-----BEGIN " + b"PRIVATE KEY-----\n" + b"fictional private marker\n"
+        for data in (b"unlabelled placeholder\n", cert + cert, private, cert + private,
+                     beginning + base64.b64encode(private) + b"\n" + ending,
+                     beginning + base64.b64encode(b"\x30\x06\x02\x01\x00\x04\x01\x00") + b"\n" + ending):
+            with self.subTest(length=len(data)):
+                path.write_bytes(data)
+                self.sha = self.commit()
+                self.require_refusal("credential")
+                self.assertEqual(list(self.stage.iterdir()), [self.stage / "public.raw"])
+
+    def test_plain_certificate_placeholder_requires_a_tracked_test_fixture(self):
+        beginning = b"-----BEGIN CERTIFICATE-----\n"
+        ending = b"-----END CERTIFICATE-----\n"
+        ordinary = beginning + base64.b64encode(b"Amber trust example for a training ledger.") + b"\n" + ending
+        path = self.write("certs/ordinary.pem", ordinary.decode("ascii"))
+        self.sha = self.commit()
+        self.require_refusal("credential material")
+        path.unlink()
+        self.write("packages/demo/tests/golden/opaque.pem", (beginning +
+                   base64.b64encode(b"AbCdEfGhIjKlMnOpQrStUvWxYz") + b"\n" + ending).decode("ascii"))
+        self.sha = self.commit()
+        self.require_refusal("credential material")
+        self.assertEqual(list(self.stage.iterdir()), [])
 
     def test_rejects_dirty_index_and_worktree(self):
         self.write("src/example.txt", "dirty bytes")
