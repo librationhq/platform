@@ -18,6 +18,7 @@ numbers `+1 201 555 0100` to `+1 201 555 0199`, a placeholder credential that is
 import base64
 import contextlib
 import io
+import json
 import logging
 import os
 import socket
@@ -26,6 +27,7 @@ import time
 import traceback
 import unittest
 from unittest import mock
+from urllib.parse import urlencode
 
 from packages.spine.notify.provider import SendAmbiguous, SendRefused
 from packages.spine.notify.twilio_shape import TwilioShapedSms
@@ -138,6 +140,16 @@ class AnswersThatMeanYes(_Case):
                           row["from_number"], row["body"]),
                          ("accepted", ref, TO, SENDER, WORDS.encode()))
         self.assertEqual(fake.connections(), 1)
+        # The request said it would not reuse the connection, as the receiving side recorded it.
+        self.assertEqual(row["asked_close"], 1)
+
+    def test_a_200_or_202_carrying_a_message_id_is_an_accept_too(self):
+        for status in (200, 202):
+            with self.subTest(status=status):
+                fake = self.fated("accept", status=status)
+                ref, exc, _ = self.send(self.adapter(fake.port))
+                self.assertIsNone(exc, f"{type(exc).__name__}: {exc}")
+                self.assertEqual(ref, fake.rows()[0]["sid"])
 
     def test_a_1xx_is_SKIPPED_and_the_final_201_is_the_answer(self):
         # The attacker's P3: http.client takes a 103 for the final status and leaves the 201 unread.
@@ -328,6 +340,11 @@ class NothingLeft(_Case):
         [row] = fake.rows()
         self.assertEqual((row["decision"], row["answered"]), (None, 0))
         # The listener is really gone (the parent closed its copy): the next send never leaves.
+        # The port is free between the fake's death and this connect, a few milliseconds. It cannot be held
+        # meanwhile: measured here, a second socket bound to a live listener's port (SO_REUSEPORT) makes connects
+        # to that port hang. Another process that bound and listened on exactly this port in that window would
+        # make this assertion fail with a connection it should not have had, which names its cause; it could
+        # never make the assertion pass falsely.
         ref, exc, _ = self.send(adapter)
         self.assertRaisedExactly(exc, SendNotAttempted, NOT_REACHED)
         self.assertEqual(len(fake.rows()), 1)
@@ -360,10 +377,13 @@ class NothingLeft(_Case):
         self.assertLess(took, FAST["connect_seconds"] + SLACK)
 
     def test_NOTHING_LISTENING_is_not_attempted(self):
+        # The port stays HELD for the whole test, bound and never listening, so no other process can take it.
+        # (Measured here: a connect to such a port times out rather than being refused; on Linux it is refused.
+        # Either way nothing is written, and the connect deadline ends the wait.)
         probe = socket.socket()
         probe.bind(("127.0.0.1", 0))
+        self.addCleanup(probe.close)
         port = probe.getsockname()[1]
-        probe.close()
         ref, exc, took = self.send(self.adapter(port))
         self.assertRaisedExactly(exc, SendNotAttempted, NOT_REACHED)
         self.assertLess(took, FAST["connect_seconds"] + SLACK)
@@ -475,7 +495,8 @@ class Secrets(_Case):
             "+12015550140": "accept", "+12015550141": "refuse", "+12015550142": "refuse_string_code",
             "+12015550143": "throttle", "+12015550144": "server_error", "+12015550145": "stall",
             "+12015550146": "close_mid_body", "+12015550147": "wrong_shape", "+12015550148": "garbage",
-            "+12015550149": "twice", "+12015550150": "accept_then_die"}
+            "+12015550149": "twice", "+12015550139": "refuse_numeric_code",
+            "+12015550150": "accept_then_die"}
         fake = self.fake({e: {"fate": f} for e, f in endpoints.items()})
         adapter = self.adapter(fake.port)
         wrong = self.adapter(fake.port, secret="fictional-other-placeholder")
@@ -532,10 +553,240 @@ class Secrets(_Case):
         self.assertIn("refused", ledger)  # not vacuous: the ledger was read
         self.assertNotIn(SECRET, ledger)
         self.assertNotIn(basic, ledger)
-        with open(fake.ledger_path, "rb") as f:
-            raw = f.read()
+        # Every file of the ledger, the write-ahead file included: rows not yet checkpointed live there.
+        raw = b"".join(path.read_bytes() for path in fake.ledger_path.parent.iterdir()
+                       if path.name.startswith(fake.ledger_path.name))
+        self.assertIn(WORDS.encode(), raw)  # not vacuous: the rows are in the bytes read
         self.assertNotIn(SECRET.encode(), raw)
         self.assertNotIn(basic.encode(), raw)
+
+
+
+class AnswersAReaderMustNotTrust(_Case):
+    """Round one's review found the adapter correct on each of these and its witnesses blind to them: a mutant
+    that broke any one passed every test. Each test here is the witness that mutant turns red."""
+
+    def test_a_REFUSAL_code_that_spells_the_number_is_dropped_by_its_bound(self):
+        fake = self.fated("refuse_numeric_code")
+        ref, exc, _ = self.send(self.adapter(fake.port))
+        self.assertRaisedExactly(exc, SendRefused, "refused by the provider: HTTP 400")
+
+    def test_an_accepting_status_whose_JSON_is_NOT_AN_OBJECT_is_ambiguous_never_an_exception(self):
+        for value in ([{"sid": "SM" + "0" * 32}], "SM" + "0" * 32, 201, None, True):
+            with self.subTest(value=value):
+                fake = self.fated("json_not_object", value=value)
+                ref, exc, _ = self.send(self.adapter(fake.port))
+                self.assertRaisedExactly(exc, SendAmbiguous, NO_ID)
+
+    def test_a_message_id_of_the_WRONG_SHAPE_is_no_message_id(self):
+        for sid in ("SM" + "0123456789ABCDEF" * 2, "SM" + "g" * 32, "SM" + "0" * 31, "SM" + "0" * 33,
+                    "MM" + "0" * 32, "SM" + "0" * 32 + "\n"):
+            with self.subTest(sid=sid):
+                fake = self.fated("bad_sid", sid=sid)
+                ref, exc, _ = self.send(self.adapter(fake.port))
+                self.assertRaisedExactly(exc, SendAmbiguous, NO_ID)
+
+    def test_a_LENGTH_together_with_CHUNKED_framing_is_malformed(self):
+        fake = self.fated("length_and_chunked")
+        ref, exc, _ = self.send(self.adapter(fake.port))
+        self.assertRaisedExactly(exc, SendAmbiguous, MALFORMED)
+
+    def test_CHUNK_DATA_without_its_CRLF_is_malformed(self):
+        fake = self.fated("chunk_without_crlf")
+        ref, exc, _ = self.send(self.adapter(fake.port))
+        self.assertRaisedExactly(exc, SendAmbiguous, MALFORMED)
+
+    def test_a_101_is_NOT_skipped_as_an_interim_answer(self):
+        fake = self.fated("switching")
+        ref, exc, _ = self.send(self.adapter(fake.port))
+        self.assertRaisedExactly(exc, SendAmbiguous, "an unexpected answer: HTTP 101")
+
+    def test_a_MALFORMED_header_line_is_never_skipped(self):
+        fake = self.fated("bad_header_line")
+        ref, exc, _ = self.send(self.adapter(fake.port))
+        self.assertRaisedExactly(exc, SendAmbiguous, MALFORMED)
+
+    def test_only_HTTP_1_0_and_1_1_are_read(self):
+        for version in ("HTTP/2.0", "HTTP/1.2", "HTTP/0.9", "HTTPS/1.1", "http/1.1"):
+            with self.subTest(version=version):
+                fake = self.fated("other_version", version=version)
+                ref, exc, _ = self.send(self.adapter(fake.port))
+                self.assertRaisedExactly(exc, SendAmbiguous, MALFORMED)
+
+    def test_an_answer_past_the_REPLY_CAP_is_ambiguous_even_when_it_carries_an_id(self):
+        fake = self.fated("big_reply")
+        ref, exc, _ = self.send(self.adapter(fake.port))
+        self.assertRaisedExactly(exc, SendAmbiguous, "the answer exceeded the size limit")
+
+    def test_a_204_has_NO_BODY_to_read_even_when_one_follows(self):
+        fake = self.fated("no_content_with_length", status=204)
+        ref, exc, took = self.send(self.adapter(fake.port, total_seconds=3.0))
+        self.assertRaisedExactly(exc, SendAmbiguous, NO_ID)
+        self.assertLess(took, 1.0)
+
+    def test_a_304_has_NO_BODY_to_wait_for_whatever_its_length_says(self):
+        fake = self.fated("no_content_with_length", status=304, send_body=False)
+        ref, exc, took = self.send(self.adapter(fake.port, total_seconds=3.0))
+        self.assertRaisedExactly(exc, SendAmbiguous, "a redirect that may follow processing: HTTP 304")
+        self.assertLess(took, 1.0)
+
+    def test_a_chunked_answer_is_complete_only_when_its_TRAILERS_end(self):
+        fake = self.fated("chunked_open_trailer")
+        ref, exc, _ = self.send(self.adapter(fake.port))
+        self.assertRaisedExactly(exc, SendAmbiguous, DEADLINE)
+
+    def test_a_RESET_where_a_close_delimited_body_should_close_is_never_its_end(self):
+        fake = self.fated("reset_after_close_delimited")
+        ref, exc, _ = self.send(self.adapter(fake.port))
+        self.assertRaisedExactly(exc, SendAmbiguous, ENDED)
+        self.assertEqual(fake.rows()[0]["decision"], "accepted")
+
+
+class ARequestAProviderWillTake(_Case):
+    def test_a_request_far_LARGER_than_one_socket_write_reaches_the_provider_WHOLE(self):
+        # One `send` would write part of it (measured: loopback takes about 343 KB before the writer waits); the
+        # provider then waits for the rest of its Content-Length. `sendall` writes it all, and the provider
+        # reads it whole and refuses it for its length.
+        fake = self.fake()
+        size = 2 * 1024 * 1024
+        ref, exc, _ = self.send(self.adapter(fake.port, total_seconds=5.0), body="x" * size)
+        self.assertRaisedExactly(exc, SendRefused, "refused by the provider: HTTP 400, code 21617")
+        self.assertEqual(fake.rows()[0]["body_units"], size)
+
+
+class TheFakeIsAsStrictAsAProvider(_Case):
+    """Raw requests, so that the fake's own strictness is witnessed apart from the adapter's: each is one a
+    provider would refuse (general knowledge, not verified today), answered with the provider's error shape."""
+
+    def post(self, fake, *, to=TO, body=WORDS, content_type="application/x-www-form-urlencoded", host=True):
+        form = urlencode((("To", to), ("From", SENDER), ("Body", body))).encode("ascii")
+        basic = base64.b64encode(f"{ACCOUNT}:{SECRET}".encode()).decode()
+        head = [f"POST /2010-04-01/Accounts/{ACCOUNT}/Messages.json HTTP/1.1",
+                f"Authorization: Basic {basic}", f"Content-Length: {len(form)}", "Connection: close"]
+        if host:
+            head.append(f"Host: 127.0.0.1:{fake.port}")
+        if content_type is not None:
+            head.append(f"Content-Type: {content_type}")
+        with socket.create_connection(("127.0.0.1", fake.port), timeout=5) as c:
+            c.sendall(("\r\n".join(head) + "\r\n\r\n").encode() + form)
+            data = b""
+            while chunk := c.recv(65536):
+                data += chunk
+        status = int(data.split(b" ", 2)[1])
+        body = json.loads(data.partition(b"\r\n\r\n")[2] or b"null")
+        return status, body
+
+    def test_the_fake_REFUSES_what_a_provider_would_refuse(self):
+        fake = self.fake()
+        astral = "\U0001F6A8"  # outside the Basic Multilingual Plane: two units in the provider's count
+        cases = {
+            "no content type": ({"content_type": None}, 20001),
+            "json content type": ({"content_type": "application/json"}, 20001),
+            "no host": ({"host": False}, 20001),
+            "a service code (N11)": ({"to": "+19115550142"}, 21211),
+            "a code whose middle digit is 9": ({"to": "+12915550142"}, 21211),
+            "the code 555": ({"to": "+15555550142"}, 21211),
+            "801 astral characters (1602 units)": ({"body": astral * 801}, 21617),
+            "1600 astral characters (3200 units)": ({"body": astral * 1600}, 21617),
+            "800 astral and one more unit (1601 units)": ({"body": astral * 800 + "x"}, 21617),
+        }
+        for name, (kw, code) in cases.items():
+            with self.subTest(name):
+                status, body = self.post(fake, **kw)
+                self.assertEqual((status, body["code"], body["status"]), (400, code, 400))
+
+    def test_the_fake_TAKES_a_body_of_exactly_1600_units_however_they_are_spelled(self):
+        fake = self.fake()
+        for body in ("\U0001F6A8" * 800, "x" * 1600, "\u00e9" * 1600):
+            with self.subTest(units=len(body.encode("utf-16-le")) // 2):
+                status, answer = self.post(fake, body=body)
+                self.assertEqual(status, 201)
+                self.assertEqual(fake.rows()[-1]["body_units"], 1600)
+
+
+class TheAreaCodeIsDialable(_Case):
+    """The product's own gate, before any byte: a conservative list of area codes the dialable fictional form may
+    not use (general knowledge, not verified against the numbering authority)."""
+
+    NOT_DIALABLE_AREAS = {
+        "begins with 0": "+10015550142", "begins with 1": "+11015550142",
+        "a service code (N11)": "+19115550142", "another N11": "+12115550142",
+        "middle digit 9": "+12915550142", "the code 555": "+15555550142",
+        "toll-free 800": "+18005550142", "toll-free 833": "+18335550142",
+        "toll-free 888": "+18885550142", "toll-free-shaped 822": "+18225550142",
+    }
+
+    def test_an_area_code_that_cannot_be_dialed_is_refused_before_a_byte(self):
+        fake = self.fake()
+        for name, endpoint in self.NOT_DIALABLE_AREAS.items():
+            with self.subTest(name):
+                ref, exc, _ = self.send(self.adapter(fake.port), endpoint=endpoint)
+                self.assertRaisedExactly(exc, SendRefused, NOT_DIALABLE)
+        self.assertEqual((fake.rows(), fake.connections()), ([], 0))
+
+    def test_a_dialable_area_code_is_taken(self):
+        for endpoint in ("+12015550142", "+19095550142", "+18185550142", "+14155550142"):
+            with self.subTest(endpoint=endpoint):
+                fake = self.fated("accept") if endpoint == TO else self.fake()
+                ref, exc, _ = self.send(self.adapter(fake.port), endpoint=endpoint)
+                self.assertIsNone(exc, f"{type(exc).__name__}: {exc}")
+
+    def test_a_SENDER_whose_area_code_cannot_be_dialed_is_refused_at_construction(self):
+        for name, sender in self.NOT_DIALABLE_AREAS.items():
+            with self.subTest(name):
+                self.refused_at_construction(sender=sender.replace("0142", "0100"))
+
+    def test_an_endpoint_that_is_NOT_ASCII_is_refused_before_a_byte_never_as_a_library_exception(self):
+        fake = self.fake()
+        # Built from TO at run time: a fullwidth plus, two Arabic-Indic digits, a no-break space, a zero-width
+        # space.
+        for endpoint in ("\uff0b" + TO[1:], TO[:-2] + "\u0664\u0662", TO[:8] + "\u00a0" + TO[8:],
+                         TO + "\u200b"):
+            with self.subTest(endpoint=repr(endpoint)):
+                ref, exc, _ = self.send(self.adapter(fake.port), endpoint=endpoint)
+                self.assertRaisedExactly(exc, SendRefused, OUTSIDE_REGISTER)
+        self.assertEqual(fake.connections(), 0)
+
+
+class TheDeadlinesAreSane(_Case):
+    def test_each_deadline_is_held_to_its_closed_range_at_construction(self):
+        from packages.spine.notify.twilio_shape import DEADLINE_CEILING, DEADLINE_FLOOR
+        self.assertEqual((DEADLINE_FLOOR, DEADLINE_CEILING), (0.25, 30.0))
+        for connect, total in ((0.25, 0.25), (0.25, 30.0), (30.0, 30.0), (5, 20), (5.0, 20.0)):
+            with self.subTest(connect=connect, total=total):
+                self.adapter(9, connect_seconds=connect, total_seconds=total)
+        for connect, total in ((0.2499, 1.0), (1.0, 30.0001), (1e-9, 1.0), (1.0, 1e9), (1.0, 1e10),
+                               (2.0, 1.0), (0, 1.0), (-1.0, 1.0), (float("nan"), 1.0), (1.0, float("inf")),
+                               (True, 1.0), ("1", 2.0), (None, 2.0)):
+            with self.subTest(connect=connect, total=total):
+                self.refused_at_construction(connect_seconds=connect, total_seconds=total)
+
+    def test_a_connect_that_completes_only_AT_the_deadline_is_not_attempted(self):
+        # The connect is given the whole total, and completes just as it is spent: nothing has been written, and
+        # no time is left to write in. Emulated as the black-holed connect is, then really connected.
+        fake = self.fake()
+        real = socket.socket.connect
+
+        def late(sock, address):
+            time.sleep(sock.gettimeout())
+            real(sock, address)
+
+        with mock.patch.object(socket.socket, "connect", late):
+            ref, exc, _ = self.send(self.adapter(fake.port, connect_seconds=0.5, total_seconds=0.5))
+        self.assertRaisedExactly(exc, SendNotAttempted, NOT_REACHED)
+        self.assertEqual(fake.rows(), [])
+
+
+class AFaultOfTheAdaptersOwn(_Case):
+    def test_an_UNEXPECTED_exception_in_the_transport_is_the_fixed_adapter_fault_with_nothing_chained(self):
+        class Faulty(TwilioShapedSms):
+            def _exchange(self, request):  # the adapter's own seam
+                raise ZeroDivisionError(f"{TO} {SECRET} {request[:40]!r}")
+
+        adapter = Faulty(port=9, account=ACCOUNT, secret=SECRET, sender=SENDER, **FAST)
+        self._waits[id(adapter)] = FAST["total_seconds"] + SLACK
+        ref, exc, _ = self.send(adapter)
+        self.assertRaisedExactly(exc, SendAmbiguous, "adapter fault: ZeroDivisionError")
 
 
 if __name__ == "__main__":

@@ -17,7 +17,7 @@ obliging than the provider. There is no `lookup` (slice 4 adds one that matches 
 
 | What happened | Raised | Why |
 |---|---|---|
-| the endpoint is outside the fictional register, or not a dialable `+1` number with an area code | `SendRefused`, before any byte is built | the product's own wall; a provider would refuse the second too |
+| the endpoint is outside the fictional register, or not a dialable `+1` number whose area code passes `_dialable_area` (a conservative list: general knowledge, not verified against the numbering authority) | `SendRefused`, before any byte is built | the product's own wall; a provider would refuse the second too |
 | the request could not be built; the provider could not be reached (nothing written) | `SendNotAttempted` | provably never left: safe to try again |
 | a complete 2xx carrying a well-formed `sid` | returns the `sid` | the provider said yes |
 | a complete 2xx without one | `SendAmbiguous` | an accept-shaped answer with nothing to hold it to |
@@ -34,6 +34,10 @@ prove it; and a refusal is final in two of the three callers (page delivery neve
 P-BLIP left the on-call unpaged for three healthy beats after a single refused page). Ambiguous earns a bounded
 second try in every caller (the page's try 2, the notice's resend after its window) and claims nothing false. If
 the provider's throttle semantics are proved at #550, this row may move to "not attempted" by a reviewed change.
+
+**THE DEADLINES ARE HELD TO A CLOSED RANGE AT CONSTRUCTION**: each from `DEADLINE_FLOOR` (0.25 s) to
+`DEADLINE_CEILING` (30 s), connect within total. Round one's reviewer found a total of 1e9 s never ends, 1e10
+overflows the socket call and 1e-9 is refused by it.
 
 **NOTHING IT RAISES CARRIES A VALUE.** Exception texts are fixed words, an HTTP status and a numeric code in a
 bounded range; never the provider's message (which can name the number), the body, a header, the account or the
@@ -74,9 +78,16 @@ SMS_CONNECT_SECONDS = 5.0
 #: worker's sweep stole a live call with `2 x total <= sweep` holding). This number alone does not keep it.
 SMS_TOTAL_SECONDS = 20.0
 
-#: A dialable North American number with an area code: `+1`, then ten digits, area code and exchange each
-#: starting 2-9 (general knowledge). Fictional numbers in this form read `+1 NPA 555 01xx`.
-_DIALABLE = re.compile(r"\A\+1[2-9]\d{2}[2-9]\d{6}\Z")
+#: THE DEADLINES' CLOSED RANGE, in seconds, checked at construction. The floor is far above scheduler noise (a
+#: deadline of microseconds would be a send that can never succeed, or a socket call that refuses the value); the
+#: ceiling is half of `send.SEND_UNKNOWN_SECONDS` (60 s), which the wiring slice must keep the organ's time plus
+#: this call under. `connect_seconds` may not exceed `total_seconds`.
+DEADLINE_FLOOR = 0.25
+DEADLINE_CEILING = 30.0
+
+#: The shape of a dialable North American number: `+1`, a three-digit area code, a seven-digit number whose
+#: exchange starts 2-9. The area code is then checked by `_dialable_area` below.
+_E164_NANP = re.compile(r"\A\+1(\d{3})[2-9]\d{6}\Z")
 _ACCOUNT = re.compile(r"\A[A-Za-z0-9_-]{1,64}\Z")
 _CREDENTIAL = re.compile(r"\A[\x21-\x7e]{1,256}\Z")
 _SID = re.compile(r"\ASM[0-9a-f]{32}\Z")
@@ -94,8 +105,28 @@ def _fictional(endpoint) -> bool:
     return pii.ALLOWED_PHONE.match(endpoint.encode("ascii")) is not None
 
 
+def _dialable_area(npa: str) -> bool:
+    """CONSERVATIVE, AND GENERAL KNOWLEDGE, NOT VERIFIED AGAINST THE NUMBERING AUTHORITY (#550 owns the provider's
+    real semantics). An area code the dialable fictional form may use: not one beginning 0 or 1; not a service
+    code (N11); not one whose middle digit is 9 (held for expansion); not 555; and not a toll-free code (8 then a
+    repeated digit: 800, 822, 833, 844, 855, 866, 877, 888), because it is not established that `555 01xx` is
+    reserved for fiction under toll-free codes as it is under geographic ones. Refusing a code that is really
+    dialable costs a fictional test a number; admitting one that is not would be the adapter's wall failing."""
+    return (npa[0] not in "01"
+            and npa[1:] != "11"
+            and npa[1] != "9"
+            and npa != "555"
+            and not (npa[0] == "8" and npa[1] == npa[2]))
+
+
+def _dialable(endpoint: str) -> bool:
+    shape = _E164_NANP.match(endpoint)
+    return shape is not None and _dialable_area(shape.group(1))
+
+
 def _seconds(value) -> bool:
-    return (type(value) in (int, float) and math.isfinite(value) and value > 0)
+    return (type(value) in (int, float) and math.isfinite(value)
+            and DEADLINE_FLOOR <= value <= DEADLINE_CEILING)
 
 
 class TwilioShapedSms:
@@ -117,11 +148,12 @@ class TwilioShapedSms:
                              "control character")
         if not _fictional(sender):
             raise ValueError("TwilioShapedSms: the sender is outside the fictional register")
-        if _DIALABLE.match(sender) is None:
+        if not _dialable(sender):
             raise ValueError("TwilioShapedSms: the sender is not a dialable number with an area code")
         if not (_seconds(connect_seconds) and _seconds(total_seconds)
                 and connect_seconds <= total_seconds):
-            raise ValueError("TwilioShapedSms: the deadlines must be positive seconds, connect within total")
+            raise ValueError("TwilioShapedSms: the deadlines must be seconds from 0.25 to 30, connect within "
+                             "total")
         self._port = port
         self._path = f"/2010-04-01/Accounts/{account}/Messages.json".encode("ascii")
         self._authorization = b"Basic " + base64.b64encode(f"{account}:{secret}".encode("ascii"))
@@ -144,16 +176,14 @@ class TwilioShapedSms:
         """`(None, id)` or `(exception class, fixed text)`. Never raises."""
         if not _fictional(endpoint):
             return SendRefused, OUTSIDE_REGISTER
-        if _DIALABLE.match(endpoint) is None:
+        if not _dialable(endpoint):
             return SendRefused, NOT_DIALABLE
         try:
             request = self._request(endpoint, body)
         except Exception:  # noqa: BLE001 — whatever it was, nothing was written
             return SendNotAttempted, transport.NOT_BUILT
         try:
-            reply = transport.exchange(self._port, request,
-                                       connect_seconds=self._connect_seconds,
-                                       total_seconds=self._total_seconds)
+            reply = self._exchange(request)
         except transport.NotSent as exc:
             return SendNotAttempted, exc.reason
         except transport.Unknown as exc:
@@ -161,6 +191,11 @@ class TwilioShapedSms:
         except Exception as exc:  # noqa: BLE001 — a fault of ours; bytes may have left
             return SendAmbiguous, f"adapter fault: {type(exc).__name__}"
         return _classify(reply)
+
+    def _exchange(self, request: bytes) -> transport.Reply:
+        """The transport, as a method: the one seam through which a test drives a fault of the adapter's own."""
+        return transport.exchange(self._port, request, connect_seconds=self._connect_seconds,
+                                  total_seconds=self._total_seconds)
 
     def _request(self, endpoint: str, body: str) -> bytes:
         """The whole request, as bytes, before any socket exists."""

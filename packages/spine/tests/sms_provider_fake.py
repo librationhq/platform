@@ -12,12 +12,17 @@ after the fake has died, so "received and accepted, then died" and "never
 received" can be told apart. The ledger keeps whether the credential matched,
 never a header: no credential is stored.
 
-**AS STRICT AS A PROVIDER, NOT MORE OBLIGING** (the attacker's §7). Before any
-scripted fate it checks, in a provider's order: the method, the account path,
-the credential, the parameters (`To`, `From`, `Body` and nothing else), a `To`
-that is a dialable North American number WITH an area code, the configured
-sender, and a body of at most 1600 characters. It honours no client reference
-and offers no lookup. Every shape and error code here is general knowledge of
+**AS STRICT AS A PROVIDER, NOT MORE OBLIGING** (the attacker's §7, and round
+one's review of #847). Before any scripted fate it checks, in a provider's
+order: a `Host` header; the method; the account path; the credential; a
+`Content-Type` of `application/x-www-form-urlencoded`; the parameters (`To`,
+`From`, `Body` and nothing else); a `To` that is a dialable North American
+number WITH an area code, refusing area codes that begin 0 or 1, service codes
+(N11), codes whose middle digit is 9, and 555; the configured sender; and a
+body of at most 1600 UTF-16 code units (the provider's count: a character
+outside the Basic Multilingual Plane counts two). It honours no client
+reference and offers no lookup. Its ledger also records whether the request
+asked to close the connection. Every shape and error code here is general knowledge of
 the provider's public API, NOT verified today against the provider (#550 owns
 that, in founder-authorized staging).
 
@@ -53,6 +58,7 @@ import secrets
 import select
 import socket
 import sqlite3
+import struct
 import subprocess
 import sys
 import tempfile
@@ -70,7 +76,9 @@ DIALABLE = re.compile(r"\A\+1[2-9]\d{2}[2-9]\d{6}\Z")
 #: The provider's single-message body limit, in characters (general knowledge).
 BODY_LIMIT = 1600
 PARAMS = frozenset({"To", "From", "Body"})
-REQUEST_LIMIT = 64 * 1024
+#: The fake reads a request of up to this many bytes, so that a request far
+#: larger than one socket write (the adapter's `sendall` witness) is read whole.
+REQUEST_LIMIT = 16 * 1024 * 1024
 
 #: Error codes (general knowledge, not verified today).
 AUTH_FAILED = 20003
@@ -82,6 +90,7 @@ BODY_REQUIRED = 21602
 FROM_NOT_OWNED = 21606
 BODY_TOO_LONG = 21617
 INVALID_PARAMETER = 21609
+BAD_REQUEST = 20001
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS connections (seq INTEGER PRIMARY KEY, at_fake TEXT NOT NULL);
@@ -89,7 +98,7 @@ CREATE TABLE IF NOT EXISTS received (
   seq INTEGER PRIMARY KEY,
   at_fake TEXT NOT NULL,
   method TEXT, path TEXT, to_number TEXT, from_number TEXT,
-  body BLOB, body_chars INTEGER,
+  body BLOB, body_chars INTEGER, body_units INTEGER, asked_close INTEGER,
   credential_ok INTEGER NOT NULL,
   decision TEXT, status INTEGER, sid TEXT,
   answered INTEGER NOT NULL DEFAULT 0
@@ -119,11 +128,11 @@ class Ledger:
         with self._lock:
             cur = self._db.execute(
                 "INSERT INTO received (at_fake, method, path, to_number, "
-                "from_number, body, body_chars, credential_ok) "
-                "VALUES (?,?,?,?,?,?,?,?)",
+                "from_number, body, body_chars, body_units, asked_close, "
+                "credential_ok) VALUES (?,?,?,?,?,?,?,?,?,?)",
                 (self._now(), row["method"], row["path"], row["to"],
-                 row["sender"], row["body"], row["chars"],
-                 int(row["credential_ok"])))
+                 row["sender"], row["body"], row["chars"], row["units"],
+                 int(row["asked_close"]), int(row["credential_ok"])))
             return cur.lastrowid
 
     def decided(self, seq, decision, status, sid=None):
@@ -168,6 +177,17 @@ def _error(status, code, message, extra=()):
 def _accepted_body(sid, to, sender, text):
     return {"sid": sid, "status": "queued", "to": to, "from": sender,
             "body": text, "error_code": None, "error_message": None}
+
+
+def _units(text):
+    """The provider's count of a body: UTF-16 code units (general knowledge)."""
+    return len(text.encode("utf-16-le")) // 2
+
+
+def _dialable_area(npa):
+    """A service code (N11), a middle digit 9, or 555 is no dialable area code
+    (general knowledge); codes beginning 0 or 1 fail `DIALABLE` already."""
+    return npa[1:] != "11" and npa[1] != "9" and npa != "555"
 
 
 def _new_sid():
@@ -289,6 +309,8 @@ class Fake:
             method=method, path=path, to=to, sender=sender,
             body=text.encode("utf-8") if text is not None else None,
             chars=len(text) if text is not None else None,
+            units=_units(text) if text is not None else None,
+            asked_close=headers.get("connection", "").lower() == "close",
             credential_ok=credential_ok)
 
         def refuse(status, code, message, decision="refused", extra=()):
@@ -297,15 +319,21 @@ class Fake:
             self.ledger.answered(seq)
 
         # The provider's own checks, in its order, before any fate.
+        if not headers.get("host"):
+            return refuse(400, BAD_REQUEST, "Bad Request")
         if method != "POST":
             return refuse(405, METHOD_NOT_ALLOWED, "Method not allowed")
         if not credential_ok:
             return refuse(401, AUTH_FAILED, "Authenticate")
         if path != self.path:
             return refuse(404, NOT_FOUND, "The requested resource was not found")
+        content_type = headers.get("content-type", "").partition(";")[0]
+        if content_type.strip().lower() != "application/x-www-form-urlencoded":
+            return refuse(400, BAD_REQUEST,
+                          "The request's content type is not form-encoded")
         if params is None or set(fields) - PARAMS or len(params) != len(fields):
             return refuse(400, INVALID_PARAMETER, "Invalid parameter")
-        if not to or not DIALABLE.match(to):
+        if not to or not DIALABLE.match(to) or not _dialable_area(to[2:5]):
             return refuse(400, INVALID_TO,
                           f"The 'To' number {to} is not a valid phone number.")
         if sender != self.sender:
@@ -314,7 +342,7 @@ class Fake:
                           "SMS-capable inbound phone number for your account.")
         if not text:
             return refuse(400, BODY_REQUIRED, "Message body is required.")
-        if len(text) > BODY_LIMIT:
+        if _units(text) > BODY_LIMIT:
             return refuse(400, BODY_TOO_LONG,
                           "The concatenated message body exceeds the 1600 "
                           "character limit.")
@@ -336,8 +364,94 @@ class Fake:
             ledger.answered(seq)
 
         if name == "accept":
+            status = int(fate.get("status", 201))
+            sid = accept(status=status)
+            answer(_json_reply(status, _accepted_body(sid, to, sender, text)))
+        elif name == "refuse_numeric_code":
+            # An integer code that spells the number: only a bounded code may
+            # reach a refusal's text.
+            ledger.decided(seq, "refused", 400)
+            answer(_json_reply(400, {"code": int(to[1:]), "message": "refused",
+                                     "status": 400}))
+        elif name == "json_not_object":
+            # An accepting status whose JSON body is not an object.
+            accept()
+            body = json.dumps(fate.get("value", [])).encode()
+            answer(_head(201, [("Content-Type", "application/json"),
+                               ("Content-Length", str(len(body))),
+                               ("Connection", "close")]) + body)
+        elif name == "bad_sid":
             sid = accept()
-            answer(_json_reply(201, _accepted_body(sid, to, sender, text)))
+            answer(_json_reply(201, {**_accepted_body(sid, to, sender, text),
+                                     "sid": fate["sid"]}))
+        elif name == "length_and_chunked":
+            # Both framings at once: a reply no reader may trust.
+            sid = accept()
+            body = json.dumps(_accepted_body(sid, to, sender, text)).encode()
+            answer(_head(201, [("Content-Type", "application/json"),
+                               ("Content-Length", "2"),
+                               ("Transfer-Encoding", "chunked"),
+                               ("Connection", "close")])
+                   + f"{len(body):x}\r\n".encode() + body + b"\r\n0\r\n\r\n")
+        elif name == "chunk_without_crlf":
+            # Chunk data not followed by its CRLF.
+            sid = accept()
+            body = json.dumps(_accepted_body(sid, to, sender, text)).encode()
+            answer(_head(201, [("Content-Type", "application/json"),
+                               ("Transfer-Encoding", "chunked"),
+                               ("Connection", "close")])
+                   + f"{len(body):x}\r\n".encode() + body + b"XX0\r\n\r\n")
+        elif name == "switching":
+            # 101 is not an interim answer to skip.
+            sid = accept()
+            answer(_head(101, [("Upgrade", "h2c"), ("Connection", "Upgrade")])
+                   + _json_reply(201, _accepted_body(sid, to, sender, text)))
+        elif name == "bad_header_line":
+            sid = accept()
+            body = json.dumps(_accepted_body(sid, to, sender, text)).encode()
+            answer(b"HTTP/1.1 201 Created\r\nno colon on this line\r\n"
+                   + f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode()
+                   + body)
+        elif name == "other_version":
+            sid = accept()
+            data = _json_reply(201, _accepted_body(sid, to, sender, text))
+            answer(fate.get("version", "HTTP/2.0").encode() + data[len(b"HTTP/1.1"):])
+        elif name == "big_reply":
+            # An accept with its sid, padded past the adapter's 64 KiB cap.
+            sid = accept()
+            answer(_json_reply(201, {**_accepted_body(sid, to, sender, text),
+                                     "pad": "x" * (70 * 1024)}))
+        elif name == "no_content_with_length":
+            # 204 or 304 carrying a Content-Length: neither has a body to read.
+            status = int(fate["status"])
+            sid = accept(status=status)
+            body = json.dumps(_accepted_body(sid, to, sender, text)).encode()
+            data = _head(status, [("Content-Length", str(len(body)))])
+            if fate.get("send_body", True):
+                data += body
+            conn.sendall(data)
+            ledger.answered(seq)
+            _hold(conn, float(fate.get("seconds", 60)))
+        elif name == "chunked_open_trailer":
+            # The last chunk, then a trailer section that never ends.
+            sid = accept()
+            body = json.dumps(_accepted_body(sid, to, sender, text)).encode()
+            conn.sendall(_head(201, [("Content-Type", "application/json"),
+                                     ("Transfer-Encoding", "chunked")])
+                         + f"{len(body):x}\r\n".encode() + body
+                         + b"\r\n0\r\nX-Trailer: 1\r\n")
+            _hold(conn, float(fate.get("seconds", 60)))
+        elif name == "reset_after_close_delimited":
+            # A close-delimited body that LOOKS complete, then a reset where its
+            # close should be: a reset is never the end of the body.
+            sid = accept()
+            body = json.dumps(_accepted_body(sid, to, sender, text)).encode()
+            conn.sendall(_head(201, [("Content-Type", "application/json"),
+                                     ("Connection", "close")]) + body)
+            time.sleep(float(fate.get("after", 0.3)))
+            conn.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER,
+                            struct.pack("ii", 1, 0))
+            conn.close()
         elif name == "refuse":
             ledger.decided(seq, "refused", 400)
             answer(_error(400, INVALID_TO,
