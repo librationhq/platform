@@ -24,6 +24,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.api import app  # noqa: E402
+from packages.spine.notify.cascade import plan_channels  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.send import run_send  # noqa: E402
@@ -32,6 +33,13 @@ from packages.spine.tests import db_util  # noqa: E402
 T1 = db_util.TENANT
 RELEASE = "q37-suppression-graph/v1"
 NOW = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
+#: #884: every send in this module rides THIS clock, never the process wall
+#: clock. It is the moment the notices are drafted at: 07:00 in Los Angeles
+#: (PDT), four hours clear of the fixture's quiet window, which the fixture
+#: checks against the product's own planner before any test runs.
+SEND_CLOCK = NOW
+CAMPUS_TZ = "America/Los_Angeles"
+QUIET = {"start": "03:00", "end": "03:01"}
 SUPPRESSED_EP = "+15550188"     # 555-01xx fictional; opted out via endpoint
 URGENT_EP = "+15550199"         # a DISTINCT endpoint — channel_suppressions
                                 # is immutable + one-live, so each test that
@@ -61,14 +69,27 @@ class SuppressionMint(unittest.TestCase):
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
         with cls.conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
-            cur.execute("UPDATE spine.tenants SET timezone = "
-                        "'America/Los_Angeles' WHERE tenant_id = %s", (T1,))
-            # a quiet window that does NOT cover NOW, so a routine notice
-            # SUPPRESSES on the opt-out rather than deferring on quiet
-            # hours (else sent==[] would pass for the wrong reason).
-            cur.execute("UPDATE spine.send_policy SET value = "
-                        "'{\"start\": \"03:00\", \"end\": \"03:01\"}' "
-                        "WHERE policy_key = 'quiet_hours'")
+            cur.execute("UPDATE spine.tenants SET timezone = %s "
+                        "WHERE tenant_id = %s", (CAMPUS_TZ, T1))
+            # a quiet window that does NOT cover SEND_CLOCK, so a routine
+            # notice SUPPRESSES on the opt-out rather than deferring on
+            # quiet hours (else sent==[] would pass for the wrong reason).
+            cur.execute("UPDATE spine.send_policy SET value = %s "
+                        "WHERE policy_key = 'quiet_hours'",
+                        (json.dumps(QUIET),))
+        # #884: that sentence is a CHECK, not a comment. The window and the
+        # campus clock are read back as `run_send` reads them, and the
+        # product's own planner must plan a routine SMS to fire at
+        # SEND_CLOCK. If it would hold it, nothing here may run.
+        held = cls._routine_plan_at(SEND_CLOCK)
+        if held is not None:
+            cls.tearDownClass()
+            raise AssertionError(
+                f"the fixture's quiet window covers SEND_CLOCK "
+                f"({SEND_CLOCK.isoformat()}): a routine notice is held "
+                f"({held}), so the control would fail and sent == [] would "
+                "pass on the hold, not the opt-out; refusing to run")
+        with cls.conn.cursor() as cur:
             cur.execute("SELECT release_id FROM spine.ontology_types "
                         "WHERE kind='edge' LIMIT 1")
             cls.ontology = cur.fetchone()[0]
@@ -92,6 +113,29 @@ class SuppressionMint(unittest.TestCase):
                     "ON CONFLICT DO NOTHING",
                     (T1, RELEASE, cls.ontology, f"space-q37-{sfx}",
                      f"Q37 Hall {sfx}", '{"source_document": "plan.pdf"}'))
+
+    @classmethod
+    def _routine_plan_at(cls, clock):
+        """None when the product plans a routine SMS to fire at `clock`
+        under the campus clock and window the database now holds; else the
+        plan's reason (a hold, or a refusal for a missing clock)."""
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT policy_key, value FROM spine.send_policy "
+                        "WHERE policy_key IN ('fallback_cascade_window',"
+                        "'quiet_hours')")
+            policy = dict(cur.fetchall())
+            cur.execute("SELECT timezone FROM spine.tenants WHERE "
+                        "tenant_id = %s", (T1,))
+            tz = cur.fetchone()[0]
+        [plan] = plan_channels(
+            urgency="routine", safety_adjacent=False, channels=["sms"],
+            tenant_timezone=tz, quiet_hours=policy["quiet_hours"],
+            cascade_window_minutes=int(
+                policy["fallback_cascade_window"]["minutes"]),
+            now=clock)
+        if plan.refused or plan.deferred_until is not None:
+            return plan.reason
+        return None
 
     @classmethod
     def tearDownClass(cls):
@@ -146,6 +190,18 @@ class SuppressionMint(unittest.TestCase):
             outbox = str(cur.fetchone()[0])
         return drafted["notice_id"], outbox
 
+    def _sealed_plan(self, notice):
+        """The SMS leg of the plan `run_send` sealed for `notice`
+        (`notice.dispatched`): its `deferred_until` is None only when the
+        notice was not held."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT payload FROM spine.event_staging WHERE "
+                        "tenant_id = %s AND literal = 'notice.dispatched' "
+                        "AND payload->>'notice_id' = %s", (T1, notice))
+            rows = cur.fetchall()
+        self.assertEqual(len(rows), 1, rows)
+        return rows[0][0]["channels"]["sms"]
+
     def _state(self, notice):
         with self.conn.cursor() as cur:
             cur.execute("SELECT state, detail FROM "
@@ -153,14 +209,31 @@ class SuppressionMint(unittest.TestCase):
                         (notice,))
             return cur.fetchone()
 
+    def test_the_fixture_check_sees_a_hold_inside_its_window(self):
+        """#884: the check `setUpClass` makes is not vacuous. The same
+        planner, on the same rows, holds a routine notice at 03:00:30 Los
+        Angeles on the fixture's day, the minute the wall clock used to
+        fail the control in, and plans it to fire at SEND_CLOCK."""
+        inside = datetime(2026, 8, 6, 10, 0, 30, tzinfo=timezone.utc)
+        self.assertIn("held for quiet hours", self._routine_plan_at(inside)
+                      or "", "the fixture's check cannot see a hold")
+        self.assertIsNone(self._routine_plan_at(SEND_CLOCK))
+
     def test_a_ROUTINE_notice_is_stopped_by_the_endpoint_suppression(self):
         """THE LOAD-BEARING LAW: member_contacts says opted_out=false, but
         the endpoint said STOP — the routine notice must NOT go."""
         notice, outbox = self._notice("routine", "routine",
                                       endpoint=SUPPRESSED_EP, suppressed=True)
         adapter = Adapter()
-        run_send(self.conn, tenant_id=T1, outbox_id=outbox,
-                 claimant="w-q37-r", adapter=adapter)
+        out = run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                       claimant="w-q37-r", adapter=adapter,
+                       send_clock=SEND_CLOCK)
+        # #884: the notice was NOT held, so nothing but the opt-out stood
+        # between it and the wire; `sent == []` cannot pass on a hold.
+        self.assertIsNone(self._sealed_plan(notice)["deferred_until"],
+                          "the routine notice was held for quiet hours: "
+                          "sent == [] would witness the hold, not the STOP")
+        self.assertEqual((out["deferred"], out["suppressed"]), (0, 1), out)
         self.assertEqual(adapter.sent, [],
                          "a routine notice reached an endpoint that said "
                          "STOP — the unmatched opt-out was dropped")
@@ -172,7 +245,7 @@ class SuppressionMint(unittest.TestCase):
                                       endpoint=URGENT_EP, suppressed=True)
         adapter = Adapter()
         run_send(self.conn, tenant_id=T1, outbox_id=outbox,
-                 claimant="w-q37-u", adapter=adapter)
+                 claimant="w-q37-u", adapter=adapter, send_clock=SEND_CLOCK)
         self.assertEqual(adapter.sent, [URGENT_EP],
                          "an urgent notice was suppressed by an endpoint "
                          "opt-out — the emergency carve-out must override it")
@@ -185,7 +258,11 @@ class SuppressionMint(unittest.TestCase):
                                       endpoint=CLEAN_EP, suppressed=False)
         adapter = Adapter()
         run_send(self.conn, tenant_id=T1, outbox_id=outbox,
-                 claimant="w-q37-c", adapter=adapter)
+                 claimant="w-q37-c", adapter=adapter, send_clock=SEND_CLOCK)
+        # #884: a hold is not an over-refusal, and says so by name.
+        self.assertIsNone(self._sealed_plan(notice)["deferred_until"],
+                          "the control was held for quiet hours: the "
+                          "fixture's window covers the send clock")
         self.assertEqual(adapter.sent, [CLEAN_EP],
                          "a routine notice to a clean endpoint was wrongly "
                          "suppressed — the guard is over-refusing")
