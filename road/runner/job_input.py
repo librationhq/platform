@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Seal an exact sparse checkout for one offline runner guest."""
 import argparse
+import base64
+import binascii
 from contextlib import ExitStack, contextmanager
 import ctypes
 import errno
@@ -11,6 +13,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import ssl
 import stat
 import subprocess
 import sys
@@ -35,7 +38,10 @@ PRIVATE_NAMES = {
     ".git", ".gitconfig", ".git-credentials", ".netrc", ".npmrc", ".pypirc", ".aws", ".ssh", ".gnupg",
     ".runner", ".runner_migrated", ".credentials", ".credentials_rsaparams", "id_rsa", "id_ed25519",
 }
-KEY_SUFFIXES = (".pem", ".key", ".p12", ".pfx", ".ppk")
+KEY_SUFFIXES = (".key", ".p12", ".pfx", ".ppk")
+CERTIFICATE_SUFFIX = ".pem"
+CERTIFICATE_FIXTURES = re.compile(r"packages/[^/]+/tests/(?:fixtures|golden)/.+")
+FIXTURE_TEXT = re.compile(rb"[A-Za-z]{1,16}(?: [A-Za-z]{1,16}){2,7}\.?")
 ACL_TYPE_EXTENDED = 0x00000100  # Darwin sys/acl.h
 
 
@@ -127,12 +133,56 @@ def git_metadata(git_dir, objects, *args, failure="trusted Git could not read th
     return result
 
 
-def permitted(path, walls):
+def permitted(path, walls, *, refuse_credentials=False):
+    """Project declared sparse omissions and reject reserved names at either boundary."""
     require(path and all(p not in {"", ".", ".."} for p in path.split("/")) and
             "\\" not in path and not scan.CONTROL.search(path), "nonportable checkout path")
     folded = tier.fold(path).split("/")
-    return not (any(part in PRIVATE_NAMES or part.startswith(".env") or part.endswith(KEY_SUFFIXES) for part in folded)
-                or tier.classify(path, walls)[0] == "WALL-FOUNDER")
+    if any(part.startswith(".env") for part in folded) or tier.classify(path, walls)[0] == "WALL-FOUNDER":
+        return False
+    reserved = (any(part in PRIVATE_NAMES or part.endswith(KEY_SUFFIXES) for part in folded)
+                or any(part.endswith(CERTIFICATE_SUFFIX) for part in folded[:-1]))
+    require(not (refuse_credentials and reserved), "reserved credential path in checkout inventory")
+    return not reserved
+
+
+def certificate_der(decoded, pem):
+    # Check that the envelope contains exactly one DER sequence before parsing its X.509 structure.
+    if len(decoded) < 3 or decoded[0] != 0x30:
+        return False
+    size, start = decoded[1], 2
+    if size & 0x80:
+        width = size & 0x7f
+        if not 1 <= width <= 4 or start + width > len(decoded) or decoded[start] == 0:
+            return False
+        size = int.from_bytes(decoded[start:start + width], "big")
+        if size < 128:
+            return False
+        start += width
+    if not size or start + size != len(decoded):
+        return False
+    try:
+        ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT).load_verify_locations(cadata=pem.decode("ascii"))
+    except ssl.SSLError:
+        return False
+    return True
+
+
+def check_public_certificate(path, data):
+    lines = data.replace(b"\r\n", b"\n").removesuffix(b"\n").split(b"\n")
+    reason = "PEM input is not a single public certificate or contains credential material"
+    require(len(lines) >= 3 and lines[0] == b"-----BEGIN CERTIFICATE-----"
+            and lines[-1] == b"-----END CERTIFICATE-----"
+            and all(re.fullmatch(rb"[A-Za-z0-9+/=]{1,64}", line) for line in lines[1:-1]), reason)
+    encoded = b"".join(lines[1:-1])
+    try:
+        decoded = base64.b64decode(encoded, validate=True)
+    except binascii.Error:
+        raise Refusal(reason) from None
+    fixture_text = (len(decoded) <= 96 and CERTIFICATE_FIXTURES.fullmatch(tier.fold(path))
+                    and FIXTURE_TEXT.fullmatch(decoded))
+    require(base64.b64encode(decoded) == encoded and not scan.KEYS.search(decoded.decode("utf-8", errors="replace"))
+            and (fixture_text or certificate_der(decoded, data)), reason)
 
 
 def entries(checkout, meta, sha, scratch):
@@ -161,7 +211,7 @@ def entries(checkout, meta, sha, scratch):
     target = {}
     for entry in committed.split(b"\0")[:-1]:
         metadata, path = entry.decode("utf-8").split("\t", 1)
-        if permitted(path, walls):
+        if permitted(path, walls, refuse_credentials=True):
             mode, _kind, oid = metadata.split(" ")
             require(path not in target, "duplicate committed path")
             target[path] = mode, oid
@@ -169,7 +219,7 @@ def entries(checkout, meta, sha, scratch):
     counted = set()
     for entry in index.split(b"\0")[:-1]:
         metadata, path = entry.decode("utf-8").split("\t", 1)
-        if permitted(path, walls):
+        if permitted(path, walls, refuse_credentials=True):
             flag, mode, oid, stage = metadata.split(" ")
             require(path not in counted and target.get(path) == (mode, oid) and stage == "0" and flag in {"H", "S"},
                     "index differs from requested revision")
@@ -206,6 +256,8 @@ def write_archive(raw, root, selected, args):
             executable = bool(actual_mode & stat.S_IXUSR)
             require(git_blob == oid and executable == (mode == "100755"), "checkout bytes or mode differ from the commit")
             require(not scan.KEYS.search(data.decode("utf-8", errors="replace")), "credential shape in checkout bytes")
+            if tier.fold(path).endswith(CERTIFICATE_SUFFIX):
+                check_public_certificate(path, data)
             add(archive, f"tree/{path}", data, 0o755 if executable else 0o644)
 
 
