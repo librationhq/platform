@@ -517,7 +517,12 @@ class NoticePage(unittest.TestCase):
                 # banner says so) shows none, and its page says the words
                 # cannot be shown (the hand's draft, fictional campus only;
                 # this module's campus is fictional, `db_util.TENANT`).
-                if state in ("notice_resolved", "expired"):
+                # #483 composed on #870: a dispatch the clock ended ENDED
+                # too, on the same clock as `expired` (its banner is
+                # expired's), and she holds a message that was approved and
+                # sent: its words stay, as expired's do.
+                if state in ("notice_resolved", "expired",
+                             "dispatch_expired"):
                     self.assertIn(said, r.text, f"a {state} notice lost "
                                   "the words she was told")
                 else:
