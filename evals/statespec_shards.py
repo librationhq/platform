@@ -339,7 +339,8 @@ def read_weights(path: pathlib.Path = WEIGHTS) -> dict[str, float]:
 def weigh(modules: list[str], weights: dict[str, float]) -> dict[str, float]:
     """Each module's weight: its measured seconds, or — for a module the file
     does not name yet — the MEDIAN of the measured modules OF THIS TREE (a
-    row for a module the tree no longer has moves nothing)."""
+    row for a module the tree no longer has moves nothing), taken by
+    `statistics.median`: the mean of the two middle values on an even count."""
     measured = [weights[m] for m in set(modules) if m in weights]
     middle = statistics.median(measured) if measured else 1.0
     return {m: weights.get(m, middle) for m in modules}
@@ -358,8 +359,8 @@ def partition(modules: list[str], n: int,
     Unmeasured modules come LAST so that a new one, unmeasured until the file
     is regenerated, moves no measured module: at most the unmeasured ones
     after it. A greedy deal keeps every shard within the even share plus the
-    heaviest single module; longest-first keeps it within 4/3 of the best any
-    deal could do.
+    heaviest single module, and every shard that took an unmeasured module
+    within one median of the lightest shard.
 
     **WHY THE COUNT BREAKS A LOAD TIE.** A module of 0.0 s (the file holds
     such rows) leaves its shard's load unchanged; broken by number alone,
