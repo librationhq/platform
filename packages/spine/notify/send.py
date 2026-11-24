@@ -2164,13 +2164,16 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
             ref = None
         try:
             if ref:
-                # #483: an accept puts the row AT the bar, which an expiry's
-                # end seals as the reach it proves (`reached_at_end`). So it
-                # takes the notice's parent lock, as every wire answer does:
-                # it lands wholly before that end, inside what the end
-                # proves, or wholly after it, never between the end's read
-                # and its commit, where the record would show the accept
-                # before an end that says nothing was reached.
+                # #483: ~~an accept puts the row AT the bar, which an
+                # expiry's end seals as the reach it proves
+                # (`reached_at_end`).~~ Since #512 (ruling 161) the
+                # provider's list is the provider's word: the accept lands at
+                # `dispatched` on both channels, BELOW the bar, so an
+                # expiry's end never seals it as reach. It still takes the
+                # notice's parent lock, as every wire answer does, so it
+                # lands wholly before that end or wholly after it and the
+                # record's order is the lock's order; only the carrier's
+                # report (`record_dlr`) puts an SMS row AT the bar.
                 _move(conn, tenant_id=tenant_id, card_id=str(card_id),
                       delivery_id=delivery_id, expect="outcome_ambiguous",
                       to=_ACCEPT_STATE[channel], provider_ref=ref,

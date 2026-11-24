@@ -1535,7 +1535,8 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # path). Number given by the orchestrator.
     "0144": ["CREATE OR REPLACE FUNCTION"],
     # EX1 (#483): a dispatch whose own expiry reaches the database's clock
-    # before activation ends `dispatch_expired`, unserved. Two drops, each
+    # before activation ends `dispatch_expired`, ~~unserved~~ its audience
+    # served (the founder's design A, 2026-11-24). Two drops, each
     # immediately re-added under the SAME name in the same transaction:
     # `notices_state_check` (0003's inline CHECK, nine states) restated
     # whole with `dispatch_expired` as a tenth, and
@@ -1730,7 +1731,7 @@ KNOWN_WIDENINGS = {
     # last-inch reason joins 0094's three.
     ("0130", "spine.restore_reach_tasks.reason", "0094",
      ("outcome_unknown",)),
-    # EX1 (#483): the non-serving end of a dispatch the clock overtook, and
+    # EX1 (#483): the ~~non-serving~~ end of a dispatch the clock overtook, and
     # the fifth person-grain last-inch reason it opens.
     ("0145", "spine.notices.state", "0003", ("dispatch_expired",)),
     ("0145", "spine.restore_reach_tasks.reason", "0130",

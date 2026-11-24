@@ -455,9 +455,14 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                 # **THE REACH THIS END PROVES, SEALED WITH THE END (#483).**
                 # Read under the parent lock this act holds. Every move that
                 # can put a row AT the bar takes the same lock (`send._move`
-                # with its notice): the wire's answer in a drive,
+                # with its notice): ~~the wire's answer in a drive,
                 # `record_dlr` (so every delivery report and ESP event), and
-                # `reconcile_ambiguous`'s accept. So no such move lands
+                # `reconcile_ambiguous`'s accept.~~ since #512 (ruling 161)
+                # that is `record_dlr` alone (every carrier report and ESP
+                # event); the wire's answer in a drive and the reconcile's
+                # accept land at `dispatched`, below the bar, and still take
+                # the lock, so the record's order is the lock's. So
+                # no such move lands
                 # between this read and the end. Two moves take no parent
                 # lock, and neither can make this seal untrue:
                 # `mark_ambiguous` moves `sending → outcome_ambiguous`, a row
