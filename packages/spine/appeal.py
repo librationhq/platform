@@ -384,17 +384,31 @@ def _stage_under_the_lock(cur, tenant_id, card_id, literal, payload,
     `staging_rows_are_kept` guards UPDATE, DELETE and TRUNCATE, never the
     INSERT's columns (it names a backdated INSERT as a ceiling it does not
     close), and 0127's `eh_staging_guard` reads only its own literals. No
-    other act's moment changes: every other writer keeps `now()`. Read by
-    0140's index on `(tenant_id, payload->>'appeal_id')`."""
+    other act's moment changes: every other writer keeps `now()`.
+    ~~Read by 0140's index on `(tenant_id, payload->>'appeal_id')`~~: that
+    index is partial (`appeal.opened` only), so the read scans the campus's
+    staging (stage seven's attack, E-9; issue #843).
+
+    (#482, 2026-11-24: ~~this INSERT names `created_at`~~. Under the Fold
+    the application's login may not write `created_at` (0143), so the
+    moment above is set by 0143's keeper, `spine.an_appeal_act_follows_its_
+    appeal`, on exactly these two acts, and this act names four columns.)
+    THE ACT CHECKS ITS OWN WORK: it reads the clock here, under the lock,
+    and the moment the database kept must be no earlier than it. A keeper
+    dropped, disabled or emptied leaves the transaction's start, which is
+    earlier: the act is refused (`CardBusy`, `record_unkept`, 503) and the
+    transaction rolls back, so nothing is written; her appeal stays listed
+    and its clock (#634) runs on. It holds whatever happened to the
+    database, and keeps no constant in step with the migration's text."""
+    cur.execute("SELECT clock_timestamp()")
+    floor = cur.fetchone()[0]
     cur.execute(
         "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
-        "payload, created_at) SELECT %(t)s, %(c)s, %(l)s, %(p)s, "
-        "GREATEST(clock_timestamp(), (SELECT max(s.created_at) "
-        "  FROM spine.event_staging s WHERE s.tenant_id = %(t)s "
-        "  AND s.payload->>'appeal_id' = %(a)s))",
-        {"t": tenant_id, "c": card_id, "l": literal,
-         "a": str(payload["appeal_id"]),
-         "p": json.dumps({**payload, "_actor": actor})})
+        "payload) VALUES (%s, %s, %s, %s) RETURNING created_at",
+        (tenant_id, card_id, literal,
+         json.dumps({**payload, "_actor": actor})))
+    if cur.fetchone()[0] < floor:
+        raise CardBusy("record_unkept", RECORD_UNKEPT)
 
 
 #: The member's own acts on a card (issue #651): their named human is the
@@ -1101,6 +1115,10 @@ RECORD_UNSETTLED = ("Who may answer this appeal cannot be read yet: a "
                     "database transaction that began before this appeal was "
                     "opened has not finished. Nothing was written; try again "
                     "in a moment.")
+#: The database did not date an appeal act in its appeal's order
+#: (`_stage_under_the_lock`; #482): its keeper is gone or emptied.
+RECORD_UNKEPT = ("The record could not date this act in its appeal's order. "
+                 "Nothing was written.")
 #: Her card's row held by another transaction past the bound
 #: (`_hold_cards`):
 CARD_HELD = ("Another transaction holds the card this appeal concerns, so "
@@ -1132,6 +1150,14 @@ _OLDER_IN_FLIGHT = (
     "AND pid <> pg_backend_pid() AND xact_start < %s)")
 
 
+#: Whether this session's `pg_stat_activity` shows every writer of an act
+#: (#482): it is the application's login with no role set, and activity is
+#: tracked.
+_SEES_EVERY_WRITER = (
+    "SELECT session_user = current_user AND current_user = 'spine_app' "
+    "AND current_setting('track_activities')::boolean")
+
+
 def _settle(conn, tenant_id, appeal_id):
     """WAIT, BOUNDED, UNTIL NO ACT DATED BEFORE HER APPEAL CAN STILL ARRIVE
     (issue #651, round three's D1; the reviewer's K1 and its class). Called
@@ -1160,8 +1186,22 @@ def _settle(conn, tenant_id, appeal_id):
     ponytail: a session of ANOTHER database role shows no `xact_start` to
     this one (pg_stat_activity hides it without pg_read_all_stats), so its
     transactions are not waited for; the product's writers all connect as
-    the application's role, and the others are 0131's ceilings."""
+    the application's role, and the others are 0131's ceilings.
+
+    (#482, 2026-11-24: THE WAIT REFUSES RATHER THAN SETTLE BLIND. Under the
+    Fold the product's writers of an act are all the application's login
+    (`runtime_identity.open_app_connection`); the fold's own login writes no
+    act (its quarantine can only REMOVE one from what she contests). The
+    wait sees them only while it reads as that login itself, with no role
+    set (under the console's reader it sees nobody), and while activity is
+    tracked (with `track_activities` off for the role, the database or the
+    server, every writer's `xact_start` is hidden: stage seven's attack, its
+    section 6, answered a contested seat in four orders). Otherwise it
+    refuses as unsettled, writing nothing.)"""
     with conn.cursor() as cur:
+        cur.execute(_SEES_EVERY_WRITER)
+        if not cur.fetchone()[0]:
+            raise CardBusy("record_unsettled", RECORD_UNSETTLED)
         assert_session_tenant(cur, tenant_id)
         cur.execute(
             "SELECT card_id, concerns ? 'report_id', created_at, state "

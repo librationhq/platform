@@ -243,6 +243,45 @@ ALTER TABLE spine.tenants ENABLE ALWAYS TRIGGER tenants_synthetic_shield_guard;
 -- one ordinary owner so the refusal is demonstrable without a SET ROLE
 -- session whose session_user remains superuser. It owns no event trigger or
 -- trusted guard function, and no runtime role is its member.
+-- #482 with #651 (2026-11-24, stage seven): THE DATABASE DATES AN APPEAL ACT.
+-- #806 dates a seat's answer and take-over under the appeal's lock with the
+-- later of the clock and the newest moment already staged for that appeal,
+-- so the fold seals an appeal's acts in the order they took its lock. Above,
+-- the application loses INSERT on `created_at`; this keeper sets it instead,
+-- for exactly those two acts (`appeal.answered`; `appeal.routed` in a human's
+-- name; the machine's own route keeps `now()`), and only on a row whose
+-- moment is the column's own default: the application can never name
+-- `created_at`, so every row it stages arrives so, and a loader that names a
+-- moment (a data-only restore's COPY, an owner's explicit INSERT) keeps the
+-- moment it names. An invoker: it reads as the inserting session, under its
+-- campus's row security, on a pinned path. Created here, while the installer
+-- still owns `event_staging`, and owned by `spine_protected_owner` with the
+-- other keepers below, so no role the runtime or a non-superuser installer
+-- can become may replace its body. `packages/spine/appeal.py` checks, at
+-- each act, that the moment the database kept is no earlier than the clock
+-- it read under the lock, and refuses the act otherwise.
+CREATE FUNCTION spine.an_appeal_act_follows_its_appeal()
+RETURNS trigger LANGUAGE plpgsql
+SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NEW.created_at = now()
+       AND (NEW.literal = 'appeal.answered'
+            OR (NEW.literal = 'appeal.routed'
+                AND NEW.payload->'_actor'->>'type' = 'human')) THEN
+        NEW.created_at := GREATEST(clock_timestamp(),
+            (SELECT max(s.created_at) FROM spine.event_staging s
+              WHERE s.tenant_id = NEW.tenant_id
+                AND s.payload->>'appeal_id' = NEW.payload->>'appeal_id'));
+    END IF;
+    RETURN NEW;
+END $$;
+CREATE TRIGGER an_appeal_act_follows_its_appeal
+    BEFORE INSERT ON spine.event_staging
+    FOR EACH ROW EXECUTE FUNCTION spine.an_appeal_act_follows_its_appeal();
+ALTER TABLE spine.event_staging
+    ENABLE ALWAYS TRIGGER an_appeal_act_follows_its_appeal;
+REVOKE ALL ON FUNCTION spine.an_appeal_act_follows_its_appeal() FROM PUBLIC;
+
 GRANT USAGE, CREATE ON SCHEMA spine TO spine_protected_owner;
 -- The managed installer can have only creator ADMIN (SET FALSE) initially.
 -- Ownership transfer needs a temporary SET edge; no runtime role receives
@@ -276,6 +315,8 @@ ALTER FUNCTION spine.forbid_event_mutation()
 ALTER FUNCTION spine.eh_event_shape_guard()
     OWNER TO spine_protected_owner;
 ALTER FUNCTION spine.forbid_release_mutation()
+    OWNER TO spine_protected_owner;
+ALTER FUNCTION spine.an_appeal_act_follows_its_appeal()
     OWNER TO spine_protected_owner;
 REVOKE SET OPTION FOR spine_protected_owner FROM CURRENT_USER;
 REVOKE CREATE ON SCHEMA spine FROM spine_protected_owner;
