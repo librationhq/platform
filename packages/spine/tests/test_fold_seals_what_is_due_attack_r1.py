@@ -315,7 +315,7 @@ class MomentAheadOfHerContest(base._Campus):
         contest after her second contest opened: the violation no longer
         shows in the record. PROPERTY: the seat that answered her first
         contest neither holds nor answers her second.
-        EXPECTED_FAILURE: #877, the seat that answered her first contest neither holds nor answers her second when a clock that ran ahead dated its acts
+        EXPECTED_FAILURE: #877 and #813, the seat that answered her first contest neither holds nor answers her second when a clock that ran ahead dated its acts
         EXPECTED_FAILURE_PATH: packages/spine/appeal.py
         EXPECTED_FAILURE_PATH: packages/spine/store/fold.py
         """
