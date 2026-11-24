@@ -2649,15 +2649,20 @@ class CompletionWalk(unittest.TestCase):
               file=sys.stderr)
         # BEFORE THE PROMISE: the read is alive and true at this moment: it
         # lists the open follow-ups the walk itself caused earlier, the
-        # resident who said STOP, unreached by the notices of steps 1.5 and
-        # 8b (reason endpoint_suppressed); an empty or calm read fails here
-        caused = {(n, case.STOPPED, "endpoint_suppressed")
-                  for n in (a_notice, d_notice)}
+        # resident who said STOP, unreached by the notice of step 1.5
+        # (reason endpoint_suppressed); an empty or calm read fails here.
+        # Step 8b's notice is not among them: there her email was taken by
+        # the ESP moments ago and is live for its 60 minutes, and a live
+        # channel is not a suppression's moment (#512, round one's F1).
+        caused = {(a_notice, case.STOPPED, "endpoint_suppressed")}
         seen = {(t["notice_id"], t["member_ref"], t["reason"])
                 for t in listed}
         self.assertEqual(sorted(caused - seen), [], "the desk's escalations "
                          "read does not list the follow-ups the walk caused "
                          "earlier: the read is gone or calm")
+        self.assertNotIn((d_notice, case.STOPPED, "endpoint_suppressed"),
+                         seen, "step 8b's resident who said STOP was handed "
+                         "to a human while her email is still live")
         reasons = [t["reason"] for t in listed
                    if t["notice_id"] == confession]
         self.promise("#483", "dispatch_expired" in reasons,
