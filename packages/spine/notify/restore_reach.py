@@ -776,9 +776,14 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
                                    if ref not in withdrawn
                                    if (str(nid), ref) not in accepted)
         terminal_set = set(terminal_people)
+        # THE TERMINAL SET'S SUPPRESSIONS, read only to refuse an unknown
+        # word (#483). SMS-1's tenth column `live` (#512, round one's F1)
+        # is NOT read here, deliberately: it governs a notice still being
+        # sent; a clock-ended dispatch owes each person now (design A).
         suppression_by_person = {
             (str(nid), member_ref): suppressions
-            for (nid, member_ref, _, _, _, _, _, suppressions, _) in rows
+            for (nid, member_ref, _, _, _, _, _, suppressions, _, _live)
+            in rows
         }
         candidates = []
         for (nid, member_ref, reached, any_closed, all_closed, any_dead,
