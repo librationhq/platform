@@ -113,7 +113,7 @@ class BrokenProductIsNamedAsTheProducts(unittest.TestCase):
         product's own, with only that read moved before the lock, and the
         first recorder holds its record step three yields long (an injected
         wait): W4 must still FAIL at "two workers recorded one delta twice".
-        EXPECTED_FAILURE: #TBD-w4-record-race-by-speed, W4 makes the two record steps overlap whatever the first one costs, so a once-only guard read before the lock records twice
+        EXPECTED_FAILURE: #874, W4 makes the two record steps overlap whatever the first one costs, so a once-only guard read before the lock records twice
         EXPECTED_FAILURE_PATH: packages/spine/tests/test_living_audience.py
         """
         source = textwrap.dedent(inspect.getsource(living_audience._observe))
