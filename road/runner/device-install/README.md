@@ -1,0 +1,84 @@
+# Offline device packet for #657
+
+The agents project the exact protected source and a screened product artifact receipt into a small kit. A physical provisioning operator assembles the kit with the approved vendor releases, signed JobVM and delivered product image. Both operations are offline after their inputs are obtained. Installation is separate and inert. The fixed install root is `/Library/Application Support/LibrationRunner` and the dedicated account is `libration-ci`.
+
+## Project the protected source kit
+
+The orchestrator makes one private delivery folder and one small JSON plan on its authorized checkout. Use actual full protected main history SHAs. The following are the plan's keys and their meanings.
+
+| Key | Value |
+| --- | --- |
+| `protected_head` | Independently observed protected main tip containing every source revision and the image selection |
+| `sources` | Map of the exact protected SHAs for `stage` (#881), `input` (#882), `service`, `runtime` (guest supervisor and host bridge), `product` (builder and metadata reader), `comparison` (#880), and `installer` (this source) |
+| `runner_uid` | Numeric UID from the screened account setup receipt |
+| `launcher_sha256` | SHA-256 of the exact signed JobVM built under the protected #881 instructions |
+| `bridge_sha256` | Independently reviewed bootstrap SHA-256 for the approved `host-v1/run` |
+| `image` | Map of `head_sha`, positive numeric `run_id` and `run_attempt`, and `inner_sha256` from the exact protected product build |
+
+The image selection's workload revision must equal `sources.runtime`. Each source role and the image selection must be in the protected anchor's Git ancestry. Record the anchor from GitHub and make only the named objects available. Supply the exact workflow attempt response and complete artifact listing from the read-only Actions API. The projector disables lazy fetching, checks the exact attempt with the reviewed artifact reader, and exports only its screened receipt and fixed protected blobs. The verified digest in the artifact name is for `provision.json`. It binds the build receipt, selection bytes and compressed payload. The wrapper ZIP checksum is separate. [Protected image attempt](https://docs.github.com/en/rest/actions/workflow-runs#get-a-workflow-run-attempt) · [Artifact listing](https://docs.github.com/en/rest/actions/artifacts#list-workflow-run-artifacts)
+
+```sh
+python3.14 road/runner/device-install/prepare.py project \
+  "$repo" "$plan" "$run_metadata" "$artifact_listing" "$kit"
+```
+
+The three-file kit contains `kit.json`, `prepare.py` and `apply.py`. Transfer the exact three printed SHA-256 values from the protected handoff. Keep the complete run responses and Git checkout with the agents. The kit contains neither. The physical operator checks all three hashes before executing the consumer. Assembly checks the kit hash and the consumer script bytes again. It needs only local files, with no clone, GitHub sign-in or App credential.
+
+## Assemble the physical packet
+
+Use official runner `2.338.2` for Darwin ARM64 and the exact Astral CPython `3.14.10` Darwin ARM64 install-only gzip from release `20261123`. The preparer checks the published SHA-256 values before opening either archive. The official Astral generator moves members from `python/install/` to `python/`, and the packet requires a real `python/bin/python3.14` plus its private library. The real archives and installed interpreter must still pass their first device check. Use the protected JobVM build and sign steps to prepare the launcher. The preparer verifies that binary's hash and strict signature, then uses the reviewed service inventory and plist generator. [GitHub runner release](https://github.com/actions/runner/releases/tag/v2.338.2) · [Astral release](https://github.com/astral-sh/python-build-standalone/releases/tag/20261123) · [Astral archive construction](https://github.com/astral-sh/python-build-standalone/blob/20261123/src/release.rs)
+
+```sh
+/usr/bin/env -i "$operator_python" "$kit/prepare.py" assemble "$kit" "$kit_sha" \
+  "$runner_archive" "$python_archive" "$signed_launcher" "$image_files" "$packet"
+```
+
+Use the physical operator's trusted Python 3.14 and a private output parent. The exact product image files and official release payloads reach this side through the approved transfer. Keep them on the physical side. The resulting `payload/` tree includes an 8 GiB logical sparse disk. Preserve the holes if transferring that directory. Keep the packet outside the runner's writable paths. Give the dedicated account read access to the stage archive, signed probe, and screened scripts through the agreed transfer. The printed `bundle.json` digest and script checksums bind the physical handoff. A missing or mismatched input leaves the packet unpublished.
+
+## Stage under the standard account
+
+In the dedicated account, compare the stage script against its screened digest. The protected script checks the release and records the inert stage. The signed launcher capability probe only reports platform support. Compare the launcher against the approved hash before running this probe. Stop on refusal.
+
+```sh
+/usr/bin/env -i /bin/sh "$packet/stage/stage-macos.sh" "$packet/stage/release.tar.gz" && \
+  "$packet/payload/libration-job-vm" capability
+```
+
+## Apply with administrator authority, leaving the listener offline
+
+The orchestrator supplies the exact command values `packet`, `apply_sha` and `bundle_sha` from the screened delivery. Use the existing Apple Command Line Tools Python, the direct path verified with the #881 toolchain. The bootstrap verifies the exact installer bytes before interpreting them. It takes no user-supplied install path. Copy and verify every file under a private temporary sibling, then publish the complete tree with one rename. Ordinary retries revalidate the exact inactive tree. The script recognizes and clears only its own marked incomplete staging directory (or an empty staging directory), and refuses a changed installation. The root installation does not consult the account's home and never creates or loads a launchd job.
+
+```sh
+sudo /usr/bin/env -i /Library/Developer/CommandLineTools/usr/bin/python3 -I -B -c '
+import hashlib, os, stat, sys
+with os.fdopen(os.open(sys.argv[1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as script:
+    info = os.fstat(script.fileno())
+    if not stat.S_ISREG(info.st_mode) or not 0 < info.st_size <= 65536:
+        raise SystemExit("invalid device installer file")
+    data = script.read(65537)
+if hashlib.sha256(data).hexdigest() != sys.argv[2]:
+    raise SystemExit("device installer digest differs")
+sys.argv = sys.argv[1:2] + sys.argv[3:]
+exec(compile(data, "device-install/apply.py", "exec"), {"__name__": "__main__"})
+' "$packet/apply.py" "$apply_sha" apply "$packet" "$bundle_sha"
+```
+
+Save the line `inactive install configuration SHA-256 …` after the successful fixed-path install. This is the digest of the root-owned `libexec/host-v1/config.json`, independent of the packet manifest digest. Recheck the installed file and give the exact digest to the orchestrator for the later literal caller. No planned value can substitute for this receipt.
+
+## Register, import and validate locally
+
+After the owner confirms the separately approved exact organization group, selected workflow hash and repository policy, compare `register.sh` against its screened digest and run it explicitly from the dedicated account's physical, unrecorded terminal. It first runs the installed service reader and isolated CPython version and prefix check. It creates the separate writable registration copy from the staged archive. Type the one-time value only into the official masked prompt. The interactive command does not start the listener.
+
+```sh
+/usr/bin/env -i /bin/sh "$packet/register.sh"
+```
+
+Retry the same command if preparation stops before publishing the registration copy. Preparation always starts from a fresh private scratch directory and atomically publishes the complete copy. A prior published copy is preserved. If a prior interactive command may have reached GitHub, the owner first confirms whether the exact runner exists. With complete local state and the approved matching remote runner, continue with local import and validation. For an incomplete or uncertain registration, reconcile the exact remote record through the owner's normal recovery procedure. Only after verifying that the exact remote runner is absent and that the prior local command has stopped, run the same wrapper with `retry-after-empty-remote` to preserve the old copy in a private folder and prepare another verified copy. The wrapper refuses that retry when a local registration record exists. Retire only known scratch and registration copies after resolving the prior attempt.
+
+In the authorized administrator terminal, repeat the exact verified bootstrap command using `import-registration` in place of `apply`. It copies only the three named local records and prints no values. An interrupted import can retry unchanged originals and completes missing copies without replacing an existing difference. It creates no launchd job. As `libration-ci`, run the reviewed service reader against the installed state.
+
+```sh
+/usr/bin/env -i /usr/bin/perl '/Library/Application Support/LibrationRunner/runner-service.pl' verify-registered
+```
+
+Confirm GitHub reports the intended runner routing and offline state. Keep activation, disposable guest boot, production caller approval and rollback on their existing #657 gates. The reviewed service instructions cover activation, interruption, retirement and removal. [Runner acceptance](https://github.com/librationhq/platform/issues/657)
