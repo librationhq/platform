@@ -6,7 +6,7 @@ waits for (OPEN). The provider is the candidate's own fake, extended by subclass
 `sms_provider_fake_attack_r1.py` with the fates the candidate's fake cannot produce; everything the candidate's fake
 checks before a fate still runs first, in its own process, with its own ledger.
 
-Fictional data only: numbers `+1 201 555 01xx`, the candidate's placeholder credential. No database.
+Fictional data only: numbers `+1 201 555 0100` to `0199`, the candidate's placeholder credential. No database.
 """
 import threading
 import time
