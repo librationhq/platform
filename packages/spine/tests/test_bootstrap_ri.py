@@ -513,63 +513,80 @@ class BootstrapBoundary(unittest.TestCase):
         self.assertEqual(receipt['targets'], len(pending))
         self.assertEqual(receipt['database'], 'postgres')
 
-    def test_the_lost_ack_retry_waits_for_the_relay_backend_to_leave(self):
-        """#902: the retry runs only once the relay's own database session
-        has LEFT, and a machine's speed cannot decide it. The relay's
-        upstream socket is held open (its shutdown and close do nothing)
-        after the relay returns, so its backend stays connected; it is let
-        go only after the test has READ it still present twice in the
-        state it waits on (`_clients_on`). A retry that does not wait, or
-        stops waiting before the backend is gone, meets the bridge's
-        exclusive-client rule with that backend still there, every time.
-        Hosted job 138556169901 failed at the retry this way, by chance."""
-        held = []
+    #: #902: how long a held session's backend is kept busy by the server.
+    #: Far beyond the few milliseconds between a close and the next bridge
+    #: on any runner, and far inside BACKEND_EXIT_BOUND_S.
+    HOLD_S = 5
 
-        class HeldSocket(socket.socket):
+    def _lost_ack_with_held(self, which):
+        """Run the lost-ack test with one closed session's backend HELD BY
+        THE SERVER: just before that session's end (the first `self.conn`'s
+        close, or the relay's shutdown of its upstream socket), a `SELECT
+        pg_sleep(HOLD_S)` is put on its own wire, so PostgreSQL keeps the
+        backend busy for HOLD_S whatever the client does, and the backend
+        leaves only after it. Returns what the test's wait read (each read's
+        client pids, and whether the hold was on the wire by then)."""
+        query = f'SELECT pg_catalog.pg_sleep({self.HOLD_S})'
+        wire = b'Q' + (len(query) + 5).to_bytes(4, 'big') + query.encode() + b'\0'
+        held = {'sent': False}
+        reads = []
+
+        class SleepyUpstream(socket.socket):
             __slots__ = ()
 
             def shutdown(self, how):
-                if self not in held:
-                    super().shutdown(how)
-
-            def close(self):
-                if self not in held:
-                    super().close()
-
-        def release():
-            while held:
-                sock = held.pop()
-                try:
-                    socket.socket.shutdown(sock, socket.SHUT_RDWR)
-                except OSError:
-                    pass
-                socket.socket.close(sock)
-        self.addCleanup(release)
+                if not held['sent']:
+                    held['sent'] = True
+                    socket.socket.setblocking(self, True)
+                    socket.socket.sendall(self, wire)
+                socket.socket.shutdown(self, how)
         real_create = socket.create_connection
 
         def create_connection(address, *args, **kwargs):
             sock = real_create(address, *args, **kwargs)
-            if address[1] == db_util.PORT:     # the relay's upstream only
-                sock.__class__ = HeldSocket
-                held.append(sock)
+            if which == 'relay' and address[1] == db_util.PORT:  # the relay's upstream
+                sock.__class__ = SleepyUpstream
             return sock
-        module = sys.modules[__name__]
-        real_read = getattr(module, '_clients_on', None)
-        seen_held = []
+        first = self.conn
+        real_close = psycopg.Connection.close
 
-        def read_then_let_go(*args, **kwargs):
+        def close(conn):
+            if which == 'first' and conn is first and not held['sent'] and not conn.closed:
+                conn.pgconn.send_query(query.encode())
+                held['sent'] = True
+            return real_close(conn)
+        module = sys.modules[__name__]
+        real_read = module._clients_on
+
+        def observed_read(*args, **kwargs):
             clients = real_read(*args, **kwargs)
-            if held and clients:
-                seen_held.append(sorted(clients))
-                if len(seen_held) == 2:
-                    release()
+            reads.append((held['sent'], sorted(clients)))
             return clients
         with mock.patch.object(socket, 'create_connection', create_connection), \
-                mock.patch.object(module, '_clients_on', read_then_let_go, create=True):
+                mock.patch.object(psycopg.Connection, 'close', close), \
+                mock.patch.object(module, '_clients_on', observed_read):
             try:
                 self.test_server_committed_but_real_COMMIT_reply_is_withheld()
             except psycopg.errors.RaiseException as exc:
-                self.fail(f'the retry ran the bridge while the relay backend was still '
-                          f'connected (read present {len(seen_held)} times): {exc}')
-        self.assertEqual(len(seen_held), 2,
-                         'the test never read the held relay backend before its retry')
+                self.fail(f'a bridge ran while the held {which} backend was still connected '
+                          f'(the test read {len(reads)} times): {exc}')
+        self.assertTrue(held['sent'], f'the {which} hold was never put on the wire')
+        self.assertTrue(any(sent and pids for sent, pids in reads),
+                        f'the test never read the held {which} backend present: the hold '
+                        'proved nothing')
+        return reads
+
+    def test_the_retry_waits_for_the_relay_backend_the_server_holds(self):
+        """#902, the retry's wait (the relay's session, line ~420). Speed
+        cannot pass it: the server keeps the relay's backend for HOLD_S
+        seconds whatever the client does, so any retry that does not wait for
+        that backend to LEAVE meets it, and a faster runner only meets it
+        sooner."""
+        self._lost_ack_with_held('relay')
+
+    def test_the_relay_bridge_waits_for_the_first_session_the_server_holds(self):
+        """#902, the first wait (the test's own first session, before the
+        relay's bridge). Speed cannot pass it, for the same reason: the
+        server keeps that backend for HOLD_S seconds, and a relay bridge
+        that does not wait for it to leave meets it, at any speed."""
+        self._lost_ack_with_held('first')
