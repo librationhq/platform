@@ -58,20 +58,25 @@ login trigger). `test_99` fails if any connection the product opened (the
 API's routes, the worker, the intake worker, the second API process, the
 worker processes that die) was not the application's own login `spine_app`
 (0116), made a login in this class's own database the way
-`db/apply_harness.py:972` does, and unless the database's own count of
-logins equals, exactly, the walk's own connections (those, and only those,
-it opened through its one helper `own`, keyed by server process at
+`db/apply_harness.py:972` does, admitted by the product's own opener
+(`runtime_identity.open_app_connection`), or (#482, ruling 262) the
+heartbeat's sealing socket, the fold's own login `spine_fold` (0143), opened
+by `worker._connect_fold` and nowhere else; and unless the database's own
+count of logins equals, exactly, the walk's own connections (those, and only
+those, it opened through its one helper `own`, keyed by server process at
 creation) and the product's (every other connection, whatever thread or
-stack opened it). Step 0 also reads what that login can BECOME (its
-memberships, direct and inherited, its attributes, its CREATE rights, what
-it owns) against exactly what 0116 gives it.
-Until #482 lands the API, the worker and the standing intake worker share
-it. Migrations and seeding:
-the owner (`db_util.DSN`), on one connection the fixture closes before the
-first step; the class cleanup opens one more after the last step only to
-undo the two logins it made. The walk's own reads of the database:
-`spine_walk_reader`, a read-only login; each one says where it stands in for
-a screen the walk does not drive.
+stack opened it). Step 0 also reads what the application's login can BECOME
+(its memberships, direct and inherited, each membership's options, its
+attributes, its CREATE rights, what it owns) against exactly what 0116 and
+0143 give it: one membership, the console's reduced reader, SET only; and
+what the reader and the fold's login can become: nothing. The console's
+queue is read AS that reader (step 1.3). Migrations and seeding: the owner
+(`db_util.DSN`), on one connection the fixture closes before the first step;
+the class cleanup opens one more after the last step only to undo the three
+logins it made. The walk's own reads of the database: `spine_walk_reader`, a
+read-only login (PostgreSQL's `pg_read_all_data`: it reads, writes nothing,
+and row security binds it); each one says where it stands in for a screen
+the walk does not drive.
 
 **THE CASE** (the fewest cards the promises allow): card A, the member's
 access problem at the Aspen west door opener (journeys 1, 3, 4, 5 and 7);
@@ -141,6 +146,7 @@ def _dsn(role, password):
 
 
 APP_DSN = _dsn(case.APP_ROLE, case.APP_PASSWORD)
+FOLD_DSN = _dsn(case.FOLD_ROLE, case.FOLD_PASSWORD)
 READ_DSN = _dsn(case.READ_ROLE, case.READ_PASSWORD)
 
 #: The step running now (set by `CompletionWalk.run`), so a break the attack
@@ -175,7 +181,10 @@ import psycopg
 from packages.spine import worker
 from packages.spine.understand.health_store import DbProviderHealth
 dsn, tenant = sys.argv[1:3]
-worker.beat(worker._connect(dsn, tenant), tenant_id=tenant,
+worker.beat(worker._connect(dsn, tenant),
+            fold_conn=worker._connect_fold(
+                os.environ["SPINE_FOLD_DATABASE_URL"], tenant),
+            tenant_id=tenant,
             understanding=worker.Understanding(
                 call=lambda step, prompt, on_progress:
                     os.kill(os.getpid(), signal.SIGKILL),
@@ -196,7 +205,7 @@ print("WALK-SURVIVED", flush=True)
 #: and the rest `queued`. Step 8b starts two: the first dies on a send the
 #: carrier took, the second on one it lost.
 _DIES_IN_DISPATCH = """
-import sys
+import os, sys
 from datetime import datetime
 from packages.spine.tests import walk_case as case
 case.Logins(echo=True).install()
@@ -205,11 +214,12 @@ from packages.spine import worker
 from packages.spine.window import assemble_window
 dsn, tenant, carrier, mail, tsa, now, die, lose = sys.argv[1:9]
 conn = worker._connect(dsn, tenant)
+fold = worker._connect_fold(os.environ["SPINE_FOLD_DATABASE_URL"], tenant)
 window, _why = assemble_window(conn, tenant_id=tenant)
 sign, _ = worker.assemble_signer({"SPINE_LOCAL_TSA_DIR": tsa})
 with open(tsa + "/ca.crt", "rb") as f:
     ca = f.read()
-worker.beat(conn, tenant_id=tenant,
+worker.beat(conn, fold_conn=fold, tenant_id=tenant,
             adapter=case.Carrier(carrier, refuse={case.PHONE[case.REFUSED]},
                                  die_on=[n for n in die.split(",") if n],
                                  lose_on=[n for n in lose.split(",") if n]),
@@ -336,11 +346,14 @@ STEPS = {
     "test_00_who_connects_as_what": (
         "0", "who connects as what at the start, asked of the database at "
         "connect: the owner's one seeding connection, closed before step 1; "
-        "the worker's and the API's connections; the walk's reader (read "
+        "the worker's pair (the application's login and the fold's own, "
+        "#482) and the API's connections; the walk's reader (read "
         "only); what the application's login can BECOME, read from the "
-        "catalogs (no role membership, direct or inherited, so no SET ROLE "
+        "catalogs (one membership, of the console's reduced reader, SET "
+        "only, which is a member of nothing; so no SET ROLE "
         "to the owner or any superuser; no row-security bypass; no CREATE "
-        "anywhere; owner of nothing), exactly what 0116 gives it; the "
+        "anywhere; owner of nothing), exactly what 0116 and 0143 give it; "
+        "what the fold's own login can become (nothing); the "
         "member holds no cookie; each of four seats signs in on her own "
         "campus and whoami names her"),
     "test_01_the_screens_the_result_names_are_the_ones_on_main": (
@@ -369,9 +382,9 @@ STEPS = {
         "words naming the place, addressed to the case's four people"),
     "test_14_the_operator_reads_her_queue_in_her_own_session": (
         "1.3", "report to proof: the approver's own session reads her queue "
-        "(GET /api/console/queue) and finds card A; #464's gap is only the "
-        "server's own refusal to assume the console's reader role, and any "
-        "other failure of the read fails the step"),
+        "(GET /api/console/queue) and finds card A, read AS the console's "
+        "reduced reader, which 0143 lets the application's login assume "
+        "(SET only; #464's cure, #482)"),
     "test_15_a_stranger_cannot_reach_her_report": (
         "R1", "refusal: a stranger with no receipt, and with another "
         "campus's receipt over her report, gets the one refused page and "
@@ -589,7 +602,7 @@ STEPS = {
         "withheld; the queue's row stays, marked drained, with her words and "
         "contact removed (only the channel word kept); nothing is "
         "dead-lettered. The operator's queue itself, under the "
-        "application's login, is #464's (step 1.3)"),
+        "application's login, is step 1.3's"),
     "test_95_the_floor_rows_come_from_their_program": (
         "F", "the sixteen acceptance floors' rows, printed by the program "
         "#461 owns. This step cannot flip on #461's landing alone: it runs "
@@ -599,7 +612,9 @@ STEPS = {
         "0 (end)", "who connects as what, to the end: every connection the "
         "product opened in the whole walk, the processes it started "
         "included (the second API process, the workers that die, the "
-        "standing intake worker), answered as spine_app, no superuser, no row-security "
+        "standing intake worker), answered as spine_app, or, for the "
+        "heartbeat's sealing socket alone, as spine_fold (#482); no "
+        "superuser, no row-security "
         "bypass, row security on, no campus visible unset; the walk's own "
         "connections are exactly those its one helper opened, every other "
         "is the product's whatever thread opened it; and the database's own "
@@ -793,7 +808,7 @@ class CompletionWalk(unittest.TestCase):
         cls.wire = TestClient(app)             # the carrier's inbound leg
         cls.addClassCleanup(cls.wire.close)
         cls.sessions = {}
-        cls.machine = worker._connect(APP_DSN, T1)
+        cls.machine = cls.fold = None
         cls.addClassCleanup(cls._close_machine)
         cls.reader = cls.own(READ_DSN, "the walk's reader", autocommit=True)
         cls.addClassCleanup(cls.reader.close)
@@ -806,16 +821,30 @@ class CompletionWalk(unittest.TestCase):
         cls.carrier = case.Carrier(cls.carrier_list,
                                    refuse={case.PHONE[case.REFUSED]})
         cls.mail = case.Mail(cls.mail_list)
-        window, why = assemble_window(cls.machine, tenant_id=T1)
-        cls.window = staticmethod(window)   # a function, never a method
-        if why is not None:
-            raise AssertionError(f"the campus window is unconfigured: {why}")
         cls.release = cls.reader.execute(
             "SELECT release_id FROM graph.releases WHERE tenant_id = %s "
             "ORDER BY ratified_at DESC, release_id DESC LIMIT 1",
             (T1,)).fetchone()[0]
         sign, cls.ca, cls.ca_path, cls.tsa = cls.authority()
         cls.sign = staticmethod(sign)       # a function, never a method
+        # (#482) What the PRODUCT does in the fixture (the worker's pair, the
+        # campus window read on it, her STOP, the on-call's roster) is the
+        # product's first act: if the product refuses it, step 0 says so
+        # (after it has read what the application's login can become), every
+        # step after fails for want of it, and the walk still prints.
+        cls.fixture_refused = None
+        try:
+            cls._product_fixture()
+        except Exception as exc:  # noqa: BLE001 — step 0 reports it
+            cls.fixture_refused = exc
+
+    @classmethod
+    def _product_fixture(cls):
+        cls.machine = worker._connect(APP_DSN, T1)
+        window, why = assemble_window(cls.machine, tenant_id=T1)
+        cls.window = staticmethod(window)   # a function, never a method
+        if why is not None:
+            raise AssertionError(f"the campus window is unconfigured: {why}")
         # Before the evening: the resident who texted STOP, by her own act,
         # through the stand-in carrier's inbound leg.
         stop = cls.carrier.text_in(cls.wire,
@@ -825,7 +854,7 @@ class CompletionWalk(unittest.TestCase):
             raise AssertionError(f"her STOP was not taken: {stop.text}")
         # …and the campus's on-call roster, set by the on-call herself, in
         # her own session: the pager is her phone.
-        with TestClient(app) as oncall:
+        with cls.TestClient(cls.app) as oncall:
             r = oncall.post("/api/console/session/login", json={
                 "handle": case.ONCALL, "password": case.PASSWORD})
             r = r.status_code == 200 and oncall.put(
@@ -834,10 +863,27 @@ class CompletionWalk(unittest.TestCase):
                       "primary_endpoint": case.PAGER})
             if not r or r.status_code != 200:
                 raise AssertionError(f"the roster was not set: {r and r.text}")
+        # (#482) the heartbeat holds a pair: the application's socket and the
+        # fold's own, verified to reach one database, as `run_forever` does
+        cls.fold = worker._connect_fold(FOLD_DSN, T1)
+        worker._verify_connection_pair(cls.machine, cls.fold)
 
     @classmethod
     def _close_machine(cls):
-        cls.machine.close()
+        for conn in (cls.machine, cls.fold):
+            if conn is not None:
+                conn.close()
+
+    @classmethod
+    def reconnect(cls):
+        """The worker reconnects as `run_forever` does after the world
+        failed: both sockets of its pair, verified again (#482)."""
+        for conn in (cls.machine, cls.fold):
+            if conn is not None and not conn.closed:
+                conn.close()
+        cls.machine = worker._connect(APP_DSN, T1)
+        cls.fold = worker._connect_fold(FOLD_DSN, T1)
+        worker._verify_connection_pair(cls.machine, cls.fold)
 
     @classmethod
     def own(cls, dsn, why, **kwargs):
@@ -855,12 +901,20 @@ class CompletionWalk(unittest.TestCase):
         the opener."""
         owner.execute(f"ALTER ROLE {case.APP_ROLE} LOGIN PASSWORD "
                       f"'{case.APP_PASSWORD}'")
+        # (#482) the heartbeat's sealing login, provisioned as the
+        # installer provisions the application's
+        owner.execute(f"ALTER ROLE {case.FOLD_ROLE} LOGIN PASSWORD "
+                      f"'{case.FOLD_PASSWORD}'")
         owner.execute(f"CREATE ROLE {case.READ_ROLE} LOGIN PASSWORD "
                       f"'{case.READ_PASSWORD}' NOSUPERUSER NOBYPASSRLS "
                       "NOCREATEDB NOCREATEROLE NOREPLICATION")
-        owner.execute(f"GRANT USAGE ON SCHEMA spine, graph TO {case.READ_ROLE}")
-        owner.execute("GRANT SELECT ON ALL TABLES IN SCHEMA spine, graph TO "
-                      f"{case.READ_ROLE}")
+        # (#482) ~~GRANT SELECT ON ALL TABLES IN SCHEMA spine, graph~~: the
+        # Fold's guard refuses any third principal's grant on its eight
+        # protected relations (`assert_protected_catalog`). The walk's reader
+        # reads as PostgreSQL's predefined read-only role instead: SELECT on
+        # every relation, USAGE on every schema, no write, no ACL entry on any
+        # relation, and row security still binds it (no BYPASSRLS)
+        owner.execute(f"GRANT pg_read_all_data TO {case.READ_ROLE}")
         # the database's own count of every login from here on
         case.count_logins(owner, case.READ_ROLE)
         story = NOW
@@ -910,18 +964,20 @@ class CompletionWalk(unittest.TestCase):
 
     @classmethod
     def _undo_logins(cls):
-        """After the last step: the two logins the fixture made are undone,
+        """After the last step: the three logins the fixture made are undone,
         so the cluster is as the template left it (db_util's fingerprint)."""
         try:
-            with cls.own(db_util.DSN, "the owner, undoing the two logins "
+            with cls.own(db_util.DSN, "the owner, undoing the three logins "
                          "after the last step", autocommit=True) as owner:
                 owner.execute(
                     "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
-                    "WHERE usename IN (%s, %s)",
-                    (case.APP_ROLE, case.READ_ROLE))
+                    "WHERE usename IN (%s, %s, %s)",
+                    (case.APP_ROLE, case.READ_ROLE, case.FOLD_ROLE))
                 owner.execute(f"DROP OWNED BY {case.READ_ROLE}")
                 owner.execute(f"DROP ROLE {case.READ_ROLE}")
                 owner.execute(f"ALTER ROLE {case.APP_ROLE} NOLOGIN "
+                              "PASSWORD NULL")
+                owner.execute(f"ALTER ROLE {case.FOLD_ROLE} NOLOGIN "
                               "PASSWORD NULL")
         except psycopg.Error as exc:
             print(f"completion walk: the logins were not undone ({exc!r}); "
@@ -961,8 +1017,9 @@ class CompletionWalk(unittest.TestCase):
             "the API, the worker and the standing intake worker connect as "
             "the application's own login (spine_app: no superuser, no "
             "row-security bypass, row security binding), asked of the "
-            "database at every connect; until #482 lands they share that one "
-            "login. The steps print in the order "
+            "database at every connect; the heartbeat also holds the fold's "
+            "own login (spine_fold, #482) and seals only on it. The steps "
+            "print in the order "
             "they ran; step 0z, the burst, runs last but two so its crowd of "
             "cards cannot touch the case, and the NOT BUILT probes run after "
             "the proof. A NOT BUILT step's mark owns only its promise: a "
@@ -1118,7 +1175,8 @@ class CompletionWalk(unittest.TestCase):
         and pinned for the terminal), the campus's real window, the fixed
         clock. The send clock is the wall clock unless a step names one
         (step 8b, a stand-in that says so)."""
-        out = worker.beat(self.machine, tenant_id=T1, adapter=self.carrier,
+        out = worker.beat(self.machine, fold_conn=self.fold, tenant_id=T1,
+                          adapter=self.carrier,
                           email_adapter=self.mail, understanding=self.mind(),
                           sign=self.sign, trusted_ca_pem=self.ca,
                           window_at=self.window, now=NOW,
@@ -1201,7 +1259,7 @@ class CompletionWalk(unittest.TestCase):
 
     def base_of(self, card):
         """A card's base (the walk's own read: the queue that would show it
-        is step 1.3's, #464)."""
+        is step 1.3's)."""
         return self.read("SELECT base, resolve, protect FROM spine.cards "
                          "WHERE tenant_id = %s AND card_id = %s",
                          T1, card)[0]
@@ -1245,6 +1303,7 @@ class CompletionWalk(unittest.TestCase):
     def child_environment(self):
         return {"PATH": os.environ["PATH"], "PYTHONDONTWRITEBYTECODE": "1",
                 "SPINE_DATABASE_URL": APP_DSN, "SPINE_TENANT_ID": T1,
+                "SPINE_FOLD_DATABASE_URL": FOLD_DSN,
                 "SPINE_SESSION_SECRET": os.environ["SPINE_SESSION_SECRET"],
                 **self.child_env}
 
@@ -1279,6 +1338,33 @@ class CompletionWalk(unittest.TestCase):
     def test_00_who_connects_as_what(self):
         self.assertTrue(self.owner_closed,
                         "the owner's seeding connection is still open")
+        # what the application's login can BECOME, read on the walk's
+        # reader from the catalogs, against exactly what 0116 and 0143 give
+        # it: read first, so a login that can become more is named even
+        # when the product refuses to serve it (#482)
+        [can] = self.read(case.BECOME, case.APP_ROLE)
+        print(f"\n--- step 0: what {case.APP_ROLE} can become: "
+              f"{dict(zip(case.BECOME_NAMES, can))}", file=sys.stderr)
+        more = {name: got for name, got, want in zip(
+            case.BECOME_NAMES, can, case.BECOME_EXPECTED) if got != want}
+        self.assertFalse(more, "the application's login holds or can "
+                         f"become more than 0116 and 0143 give it: {more}")
+        # (#482) its one membership is SET only, and what it can become
+        # through it, and what the fold's own login can become, are exact
+        self.assertEqual(self.read(case.EDGES, case.APP_ROLE), case.APP_EDGES,
+                         "the application's membership of the reader is "
+                         "not SET only")
+        for role, want in ((case.READER_ROLE, case.READER_BECOME_EXPECTED),
+                           (case.FOLD_ROLE, case.FOLD_BECOME_EXPECTED)):
+            [can] = self.read(case.BECOME, role)
+            more = {name: got for name, got, w in zip(
+                case.BECOME_NAMES, can, want) if got != w}
+            self.assertFalse(more, f"{role} holds or can become more than "
+                             f"0143 gives it: {more}")
+        if self.fixture_refused is not None:
+            raise AssertionError("the product refused the walk's fixture: "
+                                 f"{self.fixture_refused!r}"
+                                 ) from self.fixture_refused
         # each seat signs in on her own campus (opens the API's connections)
         for handle in (case.APPROVER, case.DISPATCHER, case.ASSIGNEE,
                        case.ONCALL):
@@ -1297,19 +1383,15 @@ class CompletionWalk(unittest.TestCase):
         self.assertTrue({"API", "worker"} <= kinds,
                         f"the API and the worker were not both seen: {kinds}")
         for opener, who in product:
-            self.assertEqual(who, case.APP_IDENTITY, opener)
+            self.assertTrue(case.lawful(opener, who), f"{opener}: {who}")
+        # (#482) the heartbeat's sealing socket is the fold's own login, and
+        # only the heartbeat's `_connect_fold` opens one
+        self.assertIn(case.FOLD_IDENTITY, [w for o, w in product
+                                           if o == case.FOLD_OPENER],
+                      "the worker's sealing socket was not the fold's login")
         readers = [w for o, w in own if w[0] == case.READ_ROLE]
         self.assertEqual(readers, [[case.READ_ROLE, case.READ_ROLE, False,
                                     False, "on", 0]])
-        # what the application's login can BECOME, read on the walk's
-        # reader from the catalogs, against exactly what 0116 gives it
-        [can] = self.read(case.BECOME, case.APP_ROLE)
-        print(f"\n--- step 0: what {case.APP_ROLE} can become: "
-              f"{dict(zip(case.BECOME_NAMES, can))}", file=sys.stderr)
-        more = {name: got for name, got, want in zip(
-            case.BECOME_NAMES, can, case.BECOME_EXPECTED) if got != want}
-        self.assertFalse(more, "the application's login holds or can "
-                         f"become more than 0116 gives it: {more}")
         self.assertEqual(self.machine.execute(
             "SELECT array_agg(tenant_id::text) FROM spine.tenants"
         ).fetchone()[0], [T1], "the worker sees another campus")
@@ -1408,39 +1490,14 @@ class CompletionWalk(unittest.TestCase):
                          "the draft is not addressed to the people who use "
                          "the opener")
 
-    @unittest.expectedFailure
     def test_14_the_operator_reads_her_queue_in_her_own_session(self):
-        """EXPECTED_FAILURE: #464 the console's queue answers under the app login.
-        (#464: the app login is made the reduced reader's grantee, by a grant
-        in a new migration and the harness's login; the queue assumes that
-        reader at console/queue.py _assume_reader.)
-        EXPECTED_FAILURE_PATH: db/apply_harness.py
-        EXPECTED_FAILURE_PATH: packages/spine/console/queue.py
-        """
+        """(#482, 0143 D5: ~~EXPECTED_FAILURE: #464 the console's queue
+        answers under the app login~~. 0143 makes the application's login
+        the reduced reader's SET-only grantee, which is #464's cure; the
+        queue's read is made AS that reader, asked of the database.)"""
         card, = self.need("a_card")
-        refused = None
         with RolesSeen(case.QUEUE_VIEW) as seen:
-            try:
-                queue = self.seat(case.APPROVER).get("/api/console/queue")
-            except Exception as exc:  # noqa: BLE001 — only #464's is kept
-                # #464's gap is ONLY the database's refusal of the product's
-                # own statement `SET LOCAL ROLE spine_console_reader`, the
-                # reduced reader named by the walk from 0015 (never the
-                # product's constant); any other error is not the mark's
-                ran = [(q, e) for q, e in statements_refused(exc)]
-                owned = f"SET LOCAL ROLE {case.READER_ROLE}"
-                if not ran or any(
-                        not isinstance(e, psycopg.errors.InsufficientPrivilege)
-                        or " ".join(q.split()) != owned for q, e in ran):
-                    raise AssertionError(
-                        "the queue's read failed, and not on the database's "
-                        f"refusal of {owned!r}: " + "; ".join(
-                            f"{q!r}: {type(e).__name__}: {e}"
-                            for q, e in ran) or repr(exc)) from exc
-                refused = "; ".join(f"{q!r}: {type(e).__name__}: "
-                                    f"{str(e).strip()}" for q, e in ran)
-        self.promise("#464", refused is None,
-                     f"her queue was refused by the server: {refused}")
+            queue = self.seat(case.APPROVER).get("/api/console/queue")
         self.assertEqual(queue.status_code, 200, queue.text)
         # the queue's read was made AS the reduced reader: the role each
         # statement on the queue's view ran as, asked of the database in
@@ -1933,10 +1990,10 @@ class CompletionWalk(unittest.TestCase):
                 "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
                 "WHERE usename = current_user AND pid <> pg_backend_pid()")
         with self.assertRaises(psycopg.OperationalError):
-            worker.beat(self.machine, tenant_id=T1, adapter=self.carrier,
-                        now=NOW)
+            worker.beat(self.machine, fold_conn=self.fold, tenant_id=T1,
+                        adapter=self.carrier, now=NOW)
         # the worker reconnects as `run_forever` does, and carries on
-        type(self).machine = worker._connect(APP_DSN, T1)
+        type(self).reconnect()
         for _ in range(100):
             if not self.read("SELECT 1 FROM pg_locks WHERE "
                              "locktype = 'advisory'"):
@@ -2110,10 +2167,10 @@ class CompletionWalk(unittest.TestCase):
             self.assertNotEqual(again, started, "the server did not restart")
         # the worker's beat on the connection the restart cut fails…
         with self.assertRaises(psycopg.OperationalError):
-            worker.beat(self.machine, tenant_id=T1, adapter=self.carrier,
-                        now=NOW)
+            worker.beat(self.machine, fold_conn=self.fold, tenant_id=T1,
+                        adapter=self.carrier, now=NOW)
         # …it reconnects as `run_forever` does, and its next beat carries on
-        type(self).machine = worker._connect(APP_DSN, T1)
+        type(self).reconnect()
         out = self.beat()
         self.assertEqual(out["understanding"]["understood"], 1, out)
         self.assertEqual(self.base_of(card)[0], "active", out)

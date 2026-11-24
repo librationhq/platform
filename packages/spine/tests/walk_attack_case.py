@@ -170,7 +170,7 @@ class Breaks(ReadsTheResult):
     #: (#640 with #651: ~~"4b": "NOT BUILT #651"~~: with #651 built, 4b
     #: walks, and 4b.2 after it.)
     SOUND = {
-        "1.3": "NOT BUILT #464", "R4": "NOT BUILT #486",
+        "1.3": "WALKED", "R4": "NOT BUILT #486",
         "R5": "NOT BUILT #619", "R3": "NOT BUILT #493",
         "1.5b": "NOT BUILT #636", "4c": "NOT BUILT #635",
         "5.2": "NOT BUILT #483",
@@ -601,9 +601,15 @@ _fold = worker.fold_staging
 
 
 def _card_a(conn):
+    """Card A, read on the connection the break is handed. (#482: the fold
+    is handed its own login, which may read the stage and never
+    `spine.reports`: ~~`spine.reports` by reporter~~, her filing's staged
+    `report.received` by its named human.)"""
     with conn.cursor() as cur:
-        cur.execute("SELECT card_id::text FROM spine.reports WHERE "
-                    "reporter_ref = %s", (case.MEMBER,))
+        cur.execute("SELECT card_id::text FROM spine.event_staging WHERE "
+                    "literal = 'report.received' AND "
+                    "payload->'_actor'->>'ref' = %s "
+                    "ORDER BY staging_seq LIMIT 1", (case.MEMBER,))
         row = cur.fetchone()
     return row and row[0]
 

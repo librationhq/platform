@@ -37,8 +37,9 @@ class EveryStepAnotherBreakFirstRun(Breaks, unittest.TestCase):
     into no other step this run breaks (marked steps broken NOT on their
     promise, each printing FAILED inside its mark)."""
 
+    # (#482: ~~"0": "schemas it can create in"~~: step 0's break has a walk of
+    # its own, `TheAppLoginMayCreateInSpine` below)
     BREAKS = {
-        "0": "schemas it can create in",
         "0s": "a screen calls a route the app does not take",
         "1.1": "404 != 200",
         "1.2": "her page does not say who has her report",
@@ -68,7 +69,8 @@ class EveryStepAnotherBreakFirstRun(Breaks, unittest.TestCase):
         "8c": "the restart sent to a phone of the case",
     }
     #: (#640 with #651: ~~"4b"~~: no longer marked)
-    MARKED = {"1.3", "R4", "R3", "1.5b", "4c", "5.2", "F"}
+    #: (#482: ~~"1.3"~~: 1.3 walks under the Fold, #464's cure)
+    MARKED = {"R4", "R3", "1.5b", "4c", "5.2", "F"}
     SPREAD = {
         # 4b's break: the first answer by a seat she contests was answered
         # and never written, so the step stops before any seat takes her
@@ -118,11 +120,8 @@ class EveryStepAnotherBreakFirstRun(Breaks, unittest.TestCase):
             mock.patch.object(worker, "_dispatch", during(
                 "8c", _old_text_sent_again, _dispatch)),
             mock.patch.object(case, "FLOORS", floors),
-        ], seed=_create_on_spine,
+        ],
             attrs={"child_env": {"WALK_BREAK": "3-unavailable,0z-contact"}})
-
-    def test_0_the_app_login_may_create_in_spine(self):
-        self.assertBroke("0")
 
     def test_0s_a_call_sent_with_a_method_the_route_does_not_take(self):
         self.assertBroke("0s")
@@ -192,6 +191,37 @@ class EveryStepAnotherBreakFirstRun(Breaks, unittest.TestCase):
 
     def test_8c_an_old_text_sent_again_after_the_restart(self):
         self.assertBroke("8c")
+
+
+class TheAppLoginMayCreateInSpine(unittest.TestCase):
+    """Part four's break of step 0, in a walk of its own (#482): the Fold's
+    admission refuses every socket of a login that may CREATE in spine, so
+    the product serves nothing and no other step can be broken beside it
+    (~~one run with the other breaks~~). Step 0 must still name it, and
+    every step the product serves must fail."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.run_ = walk_under([], seed=_create_on_spine)
+
+    def test_0_the_app_login_may_create_in_spine(self):
+        state = self.run_.states.get("0", "")
+        self.assertTrue(state.startswith("FAILED"),
+                        f"step 0 printed {state!r} under its break")
+        self.assertIn("schemas it can create in", self.run_.tb.get("0", ""),
+                      f"step 0 failed, but not on the assertion its break "
+                      f"falsifies: {self.run_.why.get('0')!r}")
+
+    def test_nothing_walks_on_a_product_that_refuses_to_serve(self):
+        # the two steps that ask nothing of the product (0s parses the
+        # screens' source; F runs the floors' program) print as on a sound
+        # walk; every step the product serves FAILED
+        apart = {"0s": "WALKED", "F": "NOT BUILT #461"}
+        walked = {step: state for step, state in self.run_.states.items()
+                  if step not in apart and not state.startswith("FAILED")}
+        self.assertEqual(walked, {}, "a step walked while the application's "
+                         "login may CREATE in spine")
+        self.assertEqual({s: self.run_.states.get(s) for s in apart}, apart)
 
 
 if __name__ == "__main__":

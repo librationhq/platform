@@ -82,6 +82,9 @@ ELSEWHERE = "walk-elsewhere"                    # a seat of another campus
 #: database, as `db/apply_harness.py:972` makes them.
 APP_ROLE, APP_PASSWORD = "spine_app", "walk-app-login"
 READ_ROLE, READ_PASSWORD = "spine_walk_reader", "walk-read-login"
+#: The heartbeat's second login (#482, 0143: the fold holds its own key),
+#: made a login the way the application's is, for the class's database only.
+FOLD_ROLE, FOLD_PASSWORD = "spine_fold", "walk-fold-login"
 
 # ── the words a person must read, held by the walk itself ───────────────────
 # A step that reads a person's words compares them with words the walk holds,
@@ -509,9 +512,36 @@ WHO = ("SELECT session_user::text, current_user::text, r.rolsuper, "
        "(SELECT (extract(epoch FROM a.backend_start) * 1000000)::bigint "
        "FROM pg_stat_activity a WHERE a.pid = pg_backend_pid()) "
        "FROM pg_roles r WHERE r.rolname = current_user")
+#: The same question of a login that may not read `spine.tenants` (the fold,
+#: 0143): the rows it sees, with no campus set, of the relation every campus
+#: stages into and it may read. Chosen by `READS_TENANTS`, asked first; a
+#: login that can be asked neither is recorded as unasked, never as lawful.
+WHO_FOLD = WHO.replace("(SELECT count(*) FROM spine.tenants)",
+                       "(SELECT count(*) FROM spine.event_staging)")
+READS_TENANTS = ("SELECT pg_catalog.has_table_privilege('spine.tenants', "
+                 "'SELECT')")
 
 #: What every connection the product opens must answer.
 APP_IDENTITY = [APP_ROLE, APP_ROLE, False, False, "on", 0]
+#: What the heartbeat's sealing socket must answer (#482): its own login, no
+#: superuser, no bypass, row security on, nothing visible with no campus set.
+#: It may read no part of `spine.tenants` (0143), so its count is of what it
+#: may read and every campus stages into: `spine.event_staging` (`WHO_FOLD`).
+FOLD_IDENTITY = [FOLD_ROLE, FOLD_ROLE, False, False, "on", 0]
+#: The one opener of the sealing socket, as `_opener` labels it: the module
+#: and the function (`worker._connect_fold`), so the worker's two sockets,
+#: both opened from `packages.spine.worker`, carry two labels.
+FOLD_OPENER = "packages.spine.worker._connect_fold"
+
+
+def lawful(opener, who):
+    """Whether a product connection is one the product may open: the
+    application's own login from any opener, or the fold's own login from
+    the heartbeat's `_connect_fold` and nowhere else (#482)."""
+    if who == APP_IDENTITY:
+        return True
+    _process, module = Logins.split(opener)
+    return who == FOLD_IDENTITY and module == FOLD_OPENER
 
 #: What the application's login can BECOME, not only what it is: its
 #: attributes; every role it is a member of, directly or through another
@@ -537,16 +567,32 @@ BECOME = (
     "'pg_authid'::regclass AND d.refobjid = r.oid AND d.deptype = 'o')::int "
     "FROM pg_roles r WHERE r.rolname = %s")
 #: Exactly what 0116 (`db/migrations/0116_the_role_that_rls_binds.sql`)
-#: gives it, and the one thing the walk's fixture adds (LOGIN, as
+#: and 0143 give it, and the one thing the walk's fixture adds (LOGIN, as
 #: `db/apply_harness.py:972` does): NOSUPERUSER, INHERIT (CREATE ROLE's
 #: default), NOCREATEROLE, NOCREATEDB, LOGIN (the fixture's), NOREPLICATION,
-#: NOBYPASSRLS; a member of NO role (0116's `GRANT spine_app TO
-#: CURRENT_USER` makes the owner a member of spine_app, never the reverse),
-#: so it can SET ROLE to none, superuser or not; USAGE and never CREATE on
-#: its schemas, so CREATE in no schema; no CREATE on the database; owner of
-#: nothing.
+#: NOBYPASSRLS; ~~a member of NO role~~ (#482, 0143, decision D5) a member
+#: of ONE role, the console's reduced reader, SET only (`APP_EDGES`: no
+#: ADMIN, no INHERIT), which is itself a member of nothing and no superuser
+#: (`READER_BECOME_EXPECTED`), so it can SET ROLE to that reader and to no
+#: superuser; USAGE and never CREATE on its schemas, so CREATE in no schema;
+#: no CREATE on the database; owner of nothing.
 BECOME_EXPECTED = [False, True, False, False, True, False, False,
-                   [], [], [], [], False, 0]
+                   [READER_ROLE], [], [READER_ROLE], [], False, 0]
+#: The application's one membership, by its three options, read from
+#: `pg_auth_members` (`pg_has_role(..., 'MEMBER')` cannot tell a SET edge
+#: from an INHERIT one).
+APP_EDGES = [(READER_ROLE, False, False, True)]
+EDGES = ("SELECT b.rolname::text, m.admin_option, m.inherit_option, "
+         "m.set_option FROM pg_auth_members m JOIN pg_roles b ON b.oid = "
+         "m.roleid WHERE m.member = %s::regrole ORDER BY 1")
+#: What the reader can become: NOLOGIN, INHERIT, nothing else, a member of
+#: nothing, CREATE nowhere, owner of nothing.
+READER_BECOME_EXPECTED = [False, True, False, False, False, False, False,
+                          [], [], [], [], False, 0]
+#: What the fold's own login can become (0143 and the fixture's LOGIN): no
+#: attribute, a member of nothing, CREATE nowhere, owner of nothing.
+FOLD_BECOME_EXPECTED = [False, True, False, False, True, False, False,
+                        [], [], [], [], False, 0]
 BECOME_NAMES = ("superuser", "inherits", "creates roles", "creates databases",
                 "logs in", "replicates", "bypasses row security",
                 "roles it can become", "superuser or bypassing roles it can "
@@ -563,8 +609,16 @@ def _opener():
     frame, own = sys._getframe(2), None
     while frame is not None:
         name = frame.f_globals.get("__name__", "")
+        # (#482) `runtime_identity.open_app_connection` is every product
+        # module's opener of the application's socket: the label is the
+        # module that asked it, never the shared opener itself; and the
+        # heartbeat's sealing socket is labelled by its function too, so the
+        # worker's two sockets are told apart
         if name.startswith("packages.spine.") and not name.startswith(
-                "packages.spine.tests"):
+                "packages.spine.tests") and name != (
+                "packages.spine.runtime_identity"):
+            if frame.f_code.co_name == "_connect_fold":
+                return f"{name}._connect_fold"
             return name
         if own is None and not name.startswith(("psycopg", __name__)):
             own = name
@@ -630,7 +684,8 @@ class Logins:
             opener = _opener()
             try:
                 with conn.cursor(row_factory=tuple_row) as cur:
-                    cur.execute(WHO)
+                    cur.execute(READS_TENANTS)
+                    cur.execute(WHO if cur.fetchone()[0] else WHO_FOLD)
                     row = list(cur.fetchone())
                 if not conn.autocommit:
                     conn.rollback()
@@ -646,7 +701,9 @@ class Logins:
             opener = _opener()
             try:
                 async with conn.cursor(row_factory=tuple_row) as cur:
-                    await cur.execute(WHO)
+                    await cur.execute(READS_TENANTS)
+                    await cur.execute(
+                        WHO if (await cur.fetchone())[0] else WHO_FOLD)
                     row = list(await cur.fetchone())
                 if not conn.autocommit:
                     await conn.rollback()
@@ -747,9 +804,10 @@ class Logins:
 
     def wrong(self):
         """Every connection the product opened that is not the application's
-        own login, with its step."""
+        own login, nor (the heartbeat's sealing socket alone) the fold's,
+        with its step (#482: `lawful`)."""
         return [(s, o, w) for s, o, w, _k in self.product_seen()
-                if w != APP_IDENTITY]
+                if not lawful(o, w)]
 
     def column(self, step):
         """The login column of one step's row: who connected, as asked."""
@@ -764,7 +822,7 @@ class Logins:
                 label = kind_of(module)
             if process:
                 label = f"{process} ({label})"
-            ok = "" if (self.is_own(k) or who == APP_IDENTITY) \
+            ok = "" if (self.is_own(k) or lawful(opener, who)) \
                 else " NOT THE APPLICATION'S LOGIN"
             key = f"{label}: {who[0]}{ok}"
             counts[key] = counts.get(key, 0) + 1
