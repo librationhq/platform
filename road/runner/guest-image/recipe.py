@@ -431,7 +431,7 @@ def artifact(stage, inputs, output, pins, dependencies, lock, execute):
     execute("e2fsck", "-fn", root)
     for binary in ("newuidmap", "newgidmap"):
         details = execute("debugfs", "-R", f"stat /usr/bin/{binary}", root, text=True, capture_output=True).stdout
-        checked(re.search(r"\bUser:\s+0\s+Group:\s+0\b", details) and re.search(r"\bMode:\s+4[0-7]{3}\b", details),
+        checked(re.search(r"\bUser:\s+0\s+Group:\s+0\b", details) and re.search(r"\bMode:\s+04[0-7]{3}\b", details),
                 "rootless UID/GID helper ownership or setuid bit is absent")
     assets = {name: sha(output / name) for name in ("kernel.img", "initrd.img")}
     assets["root.raw"] = sha(root)

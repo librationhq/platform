@@ -1,9 +1,8 @@
-"""Attack on #918 (head 0faa19fb): the native build's check of the rootless ID helpers reads debugfs's stat output.
+"""Regression for #918's rootless ID helper check against debugfs stat output.
 
 e2fsprogs prints an inode's mode as `Mode:  0%03o` of `i_mode & 07777` (debugfs/debugfs.c, internal_dump_inode, at
 tag v1.47.2, the version the README names for the ubuntu-26.04-arm builder), so a root-owned setuid helper is
-printed `Mode:  04755`. `recipe.artifact` accepts a helper only when `Mode:\\s+4[0-7]{3}\\b` matches, which that
-line never does. The build is driven here through `recipe.artifact` with fictional stand-ins for mmdebstrap,
+printed `Mode:  04755`. The fixture drives `recipe.artifact` with fictional stand-ins for mmdebstrap,
 mke2fs, e2fsck, debugfs and zstd (no download, no filesystem tool, no root); the stand-in debugfs prints the
 helpers exactly as upstream's format strings do. Fictional data only.
 
@@ -86,13 +85,7 @@ class RootlessHelperMode(unittest.TestCase):
         self.assertRegex(debugfs_stat(0o600, 1000, 1000), r"\bMode:\s+0600\b")
         self.assertIn("Mode:  04755", debugfs_stat(0o4755, 0, 0))
 
-    @unittest.expectedFailure
     def test_root_owned_setuid_helpers_as_debugfs_prints_them_are_accepted(self):
-        """EXPECTED_FAILURE: The protected native build accepts root-owned setuid rootless ID helpers as debugfs prints them (Mode:  04755); it waits for the first native build, which nothing runs before the protected selection and the #916 image workflow land.
-        EXPECTED_FAILURE_PATH: road/runner/guest-image/recipe.py
-        EXPECTED_FAILURE_PATH: road/runner/guest-image/selection.json
-        EXPECTED_FAILURE_PATH: .github/workflows/runner-guest-image.yml
-        """
         output = self.build(0o4755)
         self.assertEqual(set(json.loads((output / "build.json").read_text())["transfer"]),
                          {"kernel.img", "initrd.img", "root.raw.zst"})
