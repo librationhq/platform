@@ -73,12 +73,14 @@ assertion and never a pass. No E* admission and no SIGNAL/S2 claim is made
 by this file.
 """
 import concurrent.futures
+import functools
 import json
 import os
 import threading
 import time
 import unittest
 import uuid
+import weakref
 from datetime import timedelta
 from unittest import mock
 
@@ -110,6 +112,90 @@ class RunnerTooSlow(Exception):
     the witness's state up within `SLOW_BOUND` (or within the timing the
     race itself requires), so the run judges nothing. It is not an
     `AssertionError`, so unittest reports it as an ERROR, never a FAIL."""
+
+
+class HangGuardFired(RunnerTooSlow):
+    """A statement on a witness's own connection ran past the witnesses'
+    hang guard (`HANG_GUARD`, a `statement_timeout`) and was cancelled. A
+    runner that slow, or a hang, cannot be judged: whatever the pass then
+    reported, the test ends here, by this name (#874, round two)."""
+
+
+#: The witnesses' hang guard: no statement of theirs runs longer. One
+#: statement on this fictional campus takes milliseconds; the guard only
+#: decides how soon a hang is reported, since its expiry is `HangGuardFired`.
+HANG_GUARD = "10s"
+#: The connections whose statement the guard has cancelled.
+_GUARD_CANCELLED = weakref.WeakSet()
+
+
+class _GuardedCursor(psycopg.Cursor):
+    """Every cursor of a witness's connection: when the hang guard cancels
+    one of its statements, it marks the connection, then re-raises — the
+    product still sees its own exception, the fixture knows whose it was."""
+
+    def execute(self, *args, **kwargs):
+        try:
+            return super().execute(*args, **kwargs)
+        except psycopg.errors.QueryCanceled as exc:
+            if "statement timeout" in str(exc):
+                _GUARD_CANCELLED.add(self.connection)
+            raise
+
+
+def _judged_inside_the_hang_guard(test):
+    """Run a witness; if the hang guard cancelled a statement on any of its
+    connections, end it with `HangGuardFired` whatever it then asserted —
+    a product-looking FAIL, another error, or a pass."""
+    @functools.wraps(test)
+    def run(self):
+        def fired():
+            return [c for c in getattr(self, "_witness_conns", ())
+                    if c in _GUARD_CANCELLED]
+        try:
+            test(self)
+        except Exception as exc:
+            if fired():
+                raise HangGuardFired(
+                    f"a statement ran past the hang guard (statement_timeout "
+                    f"{HANG_GUARD}) and was cancelled; what followed judges "
+                    f"nothing: {type(exc).__name__}: {exc}") from exc
+            raise
+        if fired():
+            raise HangGuardFired(
+                f"a statement ran past the hang guard (statement_timeout "
+                f"{HANG_GUARD}) and was cancelled; the pass judges nothing")
+    return run
+
+
+class _StampedWrite:
+    """The organ's cursor, handed on to its park write. Right after that
+    write's INSERT returns or raises, and before its next statement, it
+    reads the organ's own `pg_stat_activity` row on another connection: the
+    server's start of that very INSERT (`query_start`), its end and its
+    text — the database's record of when the park write began."""
+
+    def __init__(self, cur, *, clock, pid, steps):
+        self._cur, self._clock, self._pid, self._steps = cur, clock, pid, steps
+
+    def __getattr__(self, name):
+        return getattr(self._cur, name)
+
+    def execute(self, query, *args, **kwargs):
+        granted = False
+        try:
+            out = self._cur.execute(query, *args, **kwargs)
+            granted = True
+            return out
+        finally:
+            if ("write" not in self._steps.marked and str(query).lstrip()
+                    .startswith("INSERT INTO spine.escalation_tasks")):
+                start, end, text = self._clock.execute(
+                    "SELECT query_start, state_change, query FROM "
+                    "pg_stat_activity WHERE pid = %s",
+                    (self._pid,)).fetchone()
+                self._steps.mark("write", {"start": start, "end": end,
+                                           "text": text, "granted": granted})
 
 
 class _Steps:
@@ -283,11 +369,16 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
             _member(self.conn, f"edge-{c}-new{r}", self.PLACES[c])
 
     def _connection(self):
-        conn = psycopg.connect(db_util.DSN, autocommit=True)
+        """A witness's own connection, under the hang guard. (No session
+        `lock_timeout` of its own any more: its expiry would raise the same
+        `LockNotAvailable` as the product's own yield, and could never be
+        told apart from it; `statement_timeout` bounds lock waits too.)"""
+        conn = psycopg.connect(db_util.DSN, autocommit=True,
+                               cursor_factory=_GuardedCursor)
         self.addCleanup(conn.close)
+        self.__dict__.setdefault("_witness_conns", []).append(conn)
         conn.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
-        conn.execute("SET statement_timeout='10s'")
-        conn.execute("SET lock_timeout='8s'")
+        conn.execute(f"SET statement_timeout='{HANG_GUARD}'")
         return conn
 
     def test_a_a_snapshot_with_NO_SEEDS_is_UNOBSERVABLE_never_GUESSED(self):
@@ -312,23 +403,36 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         self.assertEqual(self._parks(card), [],
                          "a notice with no recorded seeds parked")
 
+    @_judged_inside_the_hang_guard
     def test_b_TWO_WORKERS_record_one_delta_ONCE(self):
         """W4. Two workers compute the same over-guard delta together (after
         its real observation, each waits until the other has observed too),
-        then both go to record it.
+        then both go to record it, and exactly one records.
 
         The wait is on the other worker's STEP, not on a clock (#874): it
         ends when the other worker observes, or when the other worker's
         pass ENDS without observing (then this one records alone, and the
         `passed` assertion below fails for the product's reason). Only a
         runner that brings neither about within `SLOW_BOUND` ends the test,
-        and it ends it with `RunnerTooSlow`."""
+        and it ends it with `RunnerTooSlow`.
+
+        WHAT EACH WORKER DID is the verdict (#874, round two), not only how
+        many seals there are. A worker's pass, for this notice, either
+        records (`parked`), reaches the once-only guard and is refused by it
+        (`unchanged`), or yields on the card (`LockNotAvailable`, its 250 ms
+        record lock timeout, when the other's record step outlasts it). A
+        worker that yielded gets one more pass after both have ended, and
+        that pass MUST meet the guard. So however long the first record step
+        takes, the second worker reaches the guard: with the guard gone, it
+        records the delta a second time and this witness fails."""
         from packages.spine.notify import living_audience
 
         card, notice = self._own_notice(self.PLACES["b"])
         self._newcomers("b", "abc")
-        steps, passed, who = _Steps(), [], threading.local()
+        steps, passed, who = _Steps(), set(), threading.local()
+        did = []                         # (worker, what its pass did)
         real = living_audience.acquire_candidate
+        real_observe = living_audience._observe
 
         def together(*args, **kwargs):
             answer = real(*args, **kwargs)
@@ -341,8 +445,20 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
                     f"worker {other} neither observed nor ended within "
                     f"{SLOW_BOUND} s of worker {mine}'s observation")
             if f"observed-{other}" in steps.marked:
-                passed.append(mine)
+                passed.add(mine)
             return answer
+
+        def what_it_did(conn, *, tenant_id, notice_id, now):
+            try:
+                out = real_observe(conn, tenant_id=tenant_id,
+                                   notice_id=notice_id, now=now)
+            except Exception as exc:
+                if notice_id == notice:
+                    did.append((who.worker, type(exc).__name__))
+                raise
+            if notice_id == notice:
+                did.append((who.worker, out))
+            return out
 
         def observe(worker, conn):
             who.worker = worker
@@ -353,9 +469,10 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
                 steps.mark(f"ended-{worker}")
 
         workers = [self._connection(), self._connection()]
-        with concurrent.futures.ThreadPoolExecutor(2) as pool:
-            with mock.patch.object(living_audience, "acquire_candidate",
-                                   together):
+        with mock.patch.object(living_audience, "acquire_candidate",
+                               together), \
+                mock.patch.object(living_audience, "_observe", what_it_did):
+            with concurrent.futures.ThreadPoolExecutor(2) as pool:
                 futures = [pool.submit(observe, i, c)
                            for i, c in enumerate(workers)]
                 if not steps.until("ended-0", "ended-1", every=True,
@@ -364,22 +481,59 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
                         f"the two workers' passes did not end within "
                         f"{2 * SLOW_BOUND} s")
                 results = [f.result() for f in futures]
-        if "too_slow" in steps.marked:
-            raise RunnerTooSlow(
-                f"one worker never reached its observation: {results}")
+            if "too_slow" in steps.marked:
+                raise RunnerTooSlow(
+                    f"one worker never reached its observation: {results}")
+            first = list(did)
+            # A worker that yielded meets the guard on its next pass, which
+            # runs now that neither holds the card.
+            for worker, outcome in first:
+                if outcome == "LockNotAvailable":
+                    observe(worker, workers[worker])
         self.assertEqual(len(passed), 2,
                          f"the two workers never observed together: {results}")
+        self.assertEqual(sorted(w for w, _ in first), [0, 1],
+                         f"a worker's pass did not reach this notice: {did}")
+        self.assertEqual(
+            [o for _, o in did
+             if o not in ("parked", "unchanged", "LockNotAvailable")], [],
+            f"a worker's pass ended in neither a record, the guard's "
+            f"refusal nor a yield: {did}")
+        self.assertEqual([o for _, o in did].count("parked"), 1,
+                         f"two workers recorded one delta twice: {did}")
         self.assertEqual(len(self._seals(notice)), 1,
-                         f"two workers recorded one delta twice: {results}")
+                         f"two workers recorded one delta twice: {did}")
+        [recorder] = [w for w, o in did if o == "parked"]
+        self.assertEqual(
+            [o for w, o in did if w != recorder][-1], "unchanged",
+            f"the other worker never met the once-only guard (its last pass "
+            f"must be refused by it): {did}")
         self.assertLessEqual(sum(o for _, o in self._parks(card)), 1,
                              "two workers opened two parks for one delta")
 
+    @_judged_inside_the_hang_guard
     def test_c_a_NAMED_HUMANS_ANSWER_is_not_REFUSED_the_MACHINE_YIELDS(self):
         """W5. The organ is paused inside its record step, holding the card,
         until PostgreSQL shows the human's resolve of the old park blocked
         behind it; then it opens the new park, whose row the human holds.
         The machine must yield (its 250 ms lock timeout) before PostgreSQL's
-        deadlock check (1 s) refuses the human."""
+        deadlock check (1 s) refuses the human.
+
+        WHO WON THE RACE IS READ FROM THE DATABASE (#874, round two). The
+        human's deadlock check runs `dt` after the human began waiting; the
+        organ yields `lt` after its park write began to wait. So the race can
+        be judged only when the park write began within `dt - lt` of the
+        human's wait. `lt` is read from the organ's own session at the write
+        (what PostgreSQL enforces), `dt` from the server, the human's wait
+        from `pg_locks`, and the park write's start from the organ's own
+        `pg_stat_activity` row (`_StampedWrite`). A park write that began
+        later — a stalled runner, whoever spent the time — is
+        `RunnerTooSlow` whatever the human then got. So is a human refused by
+        `DeadlockDetected` while the park write was granted: the organ was
+        still waiting at the human's check and had not timed out, so its wait
+        began after `dt - lt` (lock timeout runs from the wait's start). A
+        machine whose `lt` is not below `dt` cannot win on any runner: no
+        timing is blamed, and the product assertions decide."""
         from fastapi.testclient import TestClient
 
         from packages.spine.api.app import app
@@ -399,7 +553,9 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
                              "another open task on the card masks the race")
         self._newcomers("c", "b")            # a second over-guard delta
         sealed = len(self._seals(notice))
-        client = TestClient(app, raise_server_exceptions=False)
+        # The application's own exception, not an opaque 500: the human's
+        # refusal is classed by it (`DeadlockDetected` or not).
+        client = TestClient(app, raise_server_exceptions=True)
         self.addCleanup(client.close)
         signed = client.post("/api/console/session/login",
                              json={"handle": loop.SEAT, "password": loop.PW})
@@ -415,7 +571,8 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         # `ended` step, so a request that completes without ever waiting
         # ends the watch at once, as a product failure. No deadline decides
         # the verdict: `SLOW_BOUND` only turns a runner that never got there
-        # into `RunnerTooSlow`.
+        # into `RunnerTooSlow`. (4) Who then won is read from the database
+        # (the docstring).
         organ_conn, watch, clock = (self._connection(), self._connection(),
                                     self._connection())
         organ_pid = organ_conn.info.backend_pid
@@ -423,14 +580,18 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         real_open = living_audience.open_task
 
         def paused(cur, **kwargs):
-            if kwargs.get("card_id") == card:
-                steps.mark("holding")
-                steps.until("release")
-                # The moment the organ goes on to its park write, by the
-                # database's own clock.
-                [went] = clock.execute("SELECT clock_timestamp()").fetchone()
-                steps.mark("went", went)
-            return real_open(cur, **kwargs)
+            if kwargs.get("card_id") != card:
+                return real_open(cur, **kwargs)
+            # The lock timeout the organ's record step runs under, read from
+            # its own session inside its own transaction: what PostgreSQL
+            # will enforce on the park write (ms; 0 = none).
+            [lt] = cur.execute("SELECT setting::int FROM pg_settings WHERE "
+                               "name = 'lock_timeout'").fetchone()
+            steps.mark("lock_timeout_ms", lt)
+            steps.mark("holding")
+            steps.until("release")
+            return real_open(_StampedWrite(cur, clock=clock, pid=organ_pid,
+                                           steps=steps), **kwargs)
 
         def organ():
             try:
@@ -445,6 +606,9 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
                                 json={"reason": "checked the housing feed; "
                                                 "the newcomer is real"})
                 result["human"] = (r.status_code, r.text)
+            except Exception as exc:  # what the server would answer 500 to
+                result["human"] = (500, type(exc).__name__)
+                result["human_refused_by"] = exc
             finally:
                 steps.mark("human_ended")
 
@@ -508,15 +672,31 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
             raise RunnerTooSlow(
                 f"the organ and the human did not finish within {SLOW_BOUND} "
                 f"s of the organ's release: {result}")
-        # How long the human had waited when the organ went on to its park
-        # write, by the database's own clock.
-        waited = (steps.marked["went"] - waitstart).total_seconds()
-        if waited > 0.7:
-            raise RunnerTooSlow(
-                f"this machine let the human wait {waited:.3f} s (more than "
-                "0.7 s) before the organ went on, so PostgreSQL's 1 s "
-                "deadlock check could outrun the 250 ms yield: too slow to "
-                "witness the race, which says nothing of the product")
+        # WHO WON, BY THE DATABASE (the docstring): the race is judged only
+        # when the park write began within `dt - lt` of the human's wait.
+        [dt] = watch.execute("SELECT setting::int FROM pg_settings WHERE "
+                             "name = 'deadlock_timeout'").fetchone()
+        lt, write = steps.marked["lock_timeout_ms"], steps.marked.get("write")
+        if write is not None and 0 < lt < dt:
+            if not write["text"].lstrip().startswith(
+                    "INSERT INTO spine.escalation_tasks"):
+                raise RuntimeError(f"the fixture stamped another statement "
+                                   f"than the park write: {write['text']!r}")
+            began = (write["start"] - waitstart).total_seconds()
+            budget = (dt - lt) / 1000
+            deadlocked = isinstance(result.get("human_refused_by"),
+                                    psycopg.errors.DeadlockDetected)
+            if began > budget or (deadlocked and write["granted"]):
+                raise RunnerTooSlow(
+                    f"the organ's park write began {began:.3f} s after the "
+                    f"human began waiting (the database's clock); the race "
+                    f"is judged only within {budget:.3f} s (deadlock_timeout "
+                    f"{dt} ms less the organ's lock_timeout {lt} ms)"
+                    + ("; the human was refused by the deadlock check while "
+                       "the park write, granted, had not timed out: its wait "
+                       "began later still" if deadlocked else "")
+                    + f". Too slow to judge, which says nothing of the "
+                    f"product: {result}")
         self.assertEqual(result.get("human", (None,))[0], 200,
                          f"a named person's answer did not get 200: {result}")
         self.assertIn({"notice_id": notice, "error": "LockNotAvailable"},
