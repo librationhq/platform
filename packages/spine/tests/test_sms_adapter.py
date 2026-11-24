@@ -729,6 +729,17 @@ class TheAreaCodeIsDialable(_Case):
     def number(area, line="0142"):
         return "+1" + area + "555" + line
 
+    #: THE WALL, WRITTEN OUT A SECOND TIME, ON PURPOSE. The allow-list is a wall, not a tunable: it decides which
+    #: numbers a started product could ever dial. A literal copy here makes any change to it a deliberate edit in
+    #: two places, and a swap that keeps the list's size (round three's review: 202 for 566, or for 880) turns this
+    #: red. Whether the numbering authority treats `555 0100` to `0199` as fictional under each of these twelve is
+    #: #855's and #550's to establish; this pin holds the list until they do.
+    ADMITTED = frozenset({"201", "202", "206", "212", "213", "303", "312", "415", "512", "617", "818", "909"})
+
+    def test_the_admitted_list_is_EXACTLY_the_twelve_written_here(self):
+        from packages.spine.notify.twilio_shape import GEOGRAPHIC_AREA_CODES
+        self.assertEqual(GEOGRAPHIC_AREA_CODES, self.ADMITTED)
+
     def test_EVERY_admitted_area_code_is_texted(self):
         from packages.spine.notify.twilio_shape import GEOGRAPHIC_AREA_CODES, is_dialable_fictional_number
         self.assertEqual(len(GEOGRAPHIC_AREA_CODES), 12)
@@ -760,6 +771,64 @@ class TheAreaCodeIsDialable(_Case):
         for name, area in self.REFUSED_AREAS.items():
             with self.subTest(name):
                 self.refused_at_construction(sender=self.number(area, "0100"))
+
+    #: Refused codes for the agreement test: two that a size-keeping swap could put on the list (566, 880), and one
+    #: of each refused class (toll-free, premium, N11, 555, inbound international, personal communications,
+    #: government, a geographic code not chosen).
+    AGREEMENT_REFUSED = ("566", "880", "800", "900", "911", "555", "456", "500", "710", "305")
+
+    @staticmethod
+    def spellings(area):
+        """The ways a caller could plausibly write one number under `area`: only the first is the dialable form."""
+        full_width = str.maketrans("0123456789", "".join(chr(0xFF10 + d) for d in range(10)))
+        e164 = "+1" + area + "555" + "0142"
+        return (e164,
+                "+1 " + area + " 555 0142", "+1-" + area + "-555-0142", "+1 (" + area + ") 555-0142",
+                "(" + area + ") 555-0142", "1" + area + "5550142", area + "5550142",
+                e164 + " ", " " + e164, e164 + "\n", "\t" + e164,
+                e164.translate(full_width), "+1" + area.translate(full_width) + "5550142",
+                e164 + ";ext=1", e164 + " x1", e164 + "#",
+                "+1" + area + "555" + "12" + "34")  # the 555 exchange outside the fictional hundred
+
+    def test_the_EXPORTED_RULE_and_BOTH_of_the_adapters_gates_agree_over_one_population(self):
+        """One population, driven through all three public entries: the exported rule the on-call roster's door will
+        use; the adapter's send, through the separate-process fake (admitted means sent and in the fake's ledger,
+        refused means `SendRefused` and zero connections to the fake); and the adapter's construction with the value
+        as its sender (admitted means built, refused means `ValueError`). Every member gets one answer from all
+        three, and a disagreement names the member. Then the admitted members must be exactly the twelve E.164
+        numbers: three entries drifting together would agree with each other and still fail here."""
+        from packages.spine.notify.twilio_shape import is_dialable_fictional_number
+        population = []
+        for area in sorted(self.ADMITTED) + list(self.AGREEMENT_REFUSED):
+            population += self.spellings(area)
+        # The non-text and malformed values, built from TO at run time: too short, too long, a list, a letter O.
+        population += [None, int(TO[1:]), TO.encode(), "", "+1", TO[:-2], TO + "00",
+                       [TO], TO[:9] + " " + TO[9:], TO[:9] + "O" + TO[10:]]
+        fake = self.fake()
+        disagreements, admitted = [], []
+        for member in population:
+            rule = is_dialable_fictional_number(member)
+            before = fake.connections()
+            ref, exc, _ = self.send(self.adapter(fake.port), endpoint=member)
+            reached = fake.connections() - before
+            if exc is None and reached == 1 and fake.rows()[-1]["sid"] == ref:
+                send = True
+            elif type(exc) is SendRefused and reached == 0:
+                send = False
+            else:
+                send = f"neither: {type(exc).__name__ if exc else 'an id'}, {reached} connection(s)"
+            try:
+                self.adapter(9, sender=member)
+                sender = True
+            except ValueError:
+                sender = False
+            if not (rule is send is sender):
+                disagreements.append(f"{member!r}: rule {rule}, send {send}, sender {sender}")
+            elif rule:
+                admitted.append(member)
+        self.assertEqual(disagreements, [], "the exported rule and the adapter's gates disagree")
+        self.assertEqual(sorted(admitted), sorted("+1" + area + "5550142" for area in self.ADMITTED))
+        self.assertGreater(len(population), 350)  # not vacuous: the population is what it says
 
     def test_an_endpoint_that_is_NOT_ASCII_is_refused_before_a_byte_never_as_a_library_exception(self):
         fake = self.fake()
