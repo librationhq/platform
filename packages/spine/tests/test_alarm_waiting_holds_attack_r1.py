@@ -453,7 +453,7 @@ class TheReadUnderTheDoorsLock(_Campus, unittest.TestCase):
         door's own shape (`appeal.submit_appeal`), naming other reports;
         the rows the database read from the queue are counted from the
         plan, never timed.
-        EXPECTED_FAILURE: #TBD-waiting-alarm-read-scans-the-queue, the waiting-alarm read under the web door's lock reads only queue rows that can name the card's reports, never the whole waiting queue
+        EXPECTED_FAILURE: #841, the waiting-alarm read under the web door's lock reads only queue rows that can name the card's reports, never the whole waiting queue
         EXPECTED_FAILURE_PATH: packages/spine/route/apply.py
         """
         from packages.spine.route import apply
