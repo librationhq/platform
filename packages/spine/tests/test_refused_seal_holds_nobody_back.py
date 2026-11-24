@@ -182,8 +182,9 @@ class HeldBesideEachRefusal(_Refused, unittest.TestCase):
         - A second noon beat changes nothing more: the same detail, still
           no seal, and the alarm raised again.
         - The card's ledger, the console's own read, carries no refusal
-          seal, and the notices read shows the refused notice still in
-          flight with queued rows."""
+          seal. The notices read, as a signed-in operator sees it, shows the
+          refused notice `dispatching` with its queued rows classed
+          `did_not_go` and the refusal's kind, never `presumed`."""
         held_card, held = self._drafted_at("held", "routine")
         refused = [(cls, mutate, *self._drafted(f"refused-{cls}"))
                    for cls, mutate in REFUSALS]
@@ -246,8 +247,25 @@ class HeldBesideEachRefusal(_Refused, unittest.TestCase):
                 [mine] = [n for n in read.json()["notices"]
                           if n["notice_id"] == notice]
                 self.assertEqual(mine["state"], "dispatching")
-                self.assertIn("queued", {r["state"]
-                                         for r in mine["deliveries"]})
+                queued = [r for r in mine["deliveries"]
+                          if r["state"] == "queued"]
+                self.assertTrue(queued, "precondition: its rows are queued")
+                # THE PROPERTY: a refused notice's queued rows are shown as
+                # not gone, with the refusal's kind; never as in flight.
+                for rung in queued:
+                    self.assertEqual(
+                        (rung["honesty"], rung.get("refused")),
+                        ("did_not_go", cls),
+                        "the console shows a refused notice's people as "
+                        "presumed in flight")
+        # and the held notice, sent, keeps the read's own classing.
+        held_read = self.client.get(f"/api/console/cards/{held_card}/notices")
+        self.assertEqual(held_read.status_code, 200, held_read.text)
+        for n in held_read.json()["notices"]:
+            for rung in n["deliveries"]:
+                self.assertIsNone(rung.get("refused"),
+                                  "a sendable notice's rung carries a "
+                                  "refusal")
 
 
 class StrandedResumeBesideARefusal(_Refused, unittest.TestCase):
