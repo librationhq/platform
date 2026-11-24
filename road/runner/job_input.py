@@ -27,6 +27,7 @@ SHA = r"[0-9a-f]{40}"
 DIR = os.O_RDONLY | os.O_NOFOLLOW | os.O_DIRECTORY
 READ = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
 MAX_METADATA = 16 * 1024**2
+MAX_REF = 4096
 MAX_FILE = 16 * 1024**2
 MAX_SOURCE = 256 * 1024**2
 MAX_FILES = 8192
@@ -88,25 +89,31 @@ def regular(root, parts, limit):
         return data, info.st_mode
 
 
-def current_head(meta):
-    head = regular(meta, ("HEAD",), 512)[0].decode("ascii").strip()
-    if head.startswith("ref: "):
-        ref = head.removeprefix("ref: ")
-        parts = ref.split("/")
-        require(ref.startswith("refs/heads/") and all(re.fullmatch(r"[A-Za-z0-9_.-]+", part) and
-                part not in {".", ".."} for part in parts), "invalid checked-out ref")
+def current_head(meta, scratch, objects):
+    head = regular(meta, ("HEAD",), MAX_REF)[0].removesuffix(b"\n")
+    # Git permits five lookups including the terminal OID. Keep ref names as filesystem bytes.
+    for _ in range(4):
+        if not head.startswith(b"ref: "):
+            break
+        ref = head.removeprefix(b"ref: ")
+        require(ref.startswith(b"refs/heads/") and b"\0" not in ref, "invalid checked-out ref")
+        git_metadata(scratch, objects, "check-ref-format", ref, failure="invalid checked-out ref")
         try:
-            head = regular(meta, parts, 512)[0].decode("ascii").strip()
+            head = regular(meta, ref.split(b"/"), MAX_REF)[0].removesuffix(b"\n")
         except FileNotFoundError:
-            refs = regular(meta, ("packed-refs",), MAX_METADATA)[0].splitlines()
-            matches = [line.split(b" ", 1)[0] for line in refs if line.endswith(b" " + ref.encode("ascii"))]
+            refs = regular(meta, ("packed-refs",), MAX_METADATA)[0]
+            matches = []
+            for line in refs.split(b"\n"):
+                oid, _, name = line.partition(b" ")
+                if name == ref:
+                    matches.append(oid)
             require(len(matches) == 1, "checked-out ref was not found")
-            head = matches[0].decode("ascii")
-    require(re.fullmatch(SHA, head), "invalid checked-out SHA")
-    return head
+            head = matches[0]
+    require(re.fullmatch(SHA.encode("ascii"), head), "invalid checked-out SHA")
+    return head.decode("ascii")
 
 
-def git_metadata(git_dir, objects, *args):
+def git_metadata(git_dir, objects, *args, failure="trusted Git could not read the local metadata"):
     env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null",
            "GIT_NO_LAZY_FETCH": "1", "GIT_NO_REPLACE_OBJECTS": "1", "GIT_OPTIONAL_LOCKS": "0",
            "GIT_TERMINAL_PROMPT": "0", "GIT_ALLOW_PROTOCOL": "", "GIT_OBJECT_DIRECTORY": str(objects)}
@@ -116,7 +123,7 @@ def git_metadata(git_dir, objects, *args):
         if len(result) > MAX_METADATA:
             child.kill()
             raise Refusal("Git metadata size limit exceeded")
-        require(child.wait() == 0, "trusted Git could not read the local metadata")
+        require(child.wait() == 0, failure)
     return result
 
 
@@ -129,7 +136,6 @@ def permitted(path, walls):
 
 
 def entries(checkout, meta, sha, scratch):
-    require(current_head(meta) == sha, "checked-out SHA differs from requested revision")
     with beneath(meta, ("objects",), DIR) as objects:
         try:
             with beneath(objects, ("info",), DIR) as info:
@@ -145,8 +151,9 @@ def entries(checkout, meta, sha, scratch):
     # Only the verified local object directory and a copy of the index are inputs to these commands.
     (scratch / "refs").mkdir()
     (scratch / "HEAD").write_text("ref: refs/heads/unused\n", encoding="ascii")
-    (scratch / "index").write_bytes(regular(meta, ("index",), MAX_METADATA)[0])
     objects = checkout / ".git/objects"
+    require(current_head(meta, scratch, objects) == sha, "checked-out SHA differs from requested revision")
+    (scratch / "index").write_bytes(regular(meta, ("index",), MAX_METADATA)[0])
     require(git_metadata(scratch, objects, "cat-file", "-t", sha) == b"commit\n", "requested SHA is not a commit")
     committed = git_metadata(scratch, objects, "ls-tree", "-r", "-z", "--full-tree", sha)
     index = git_metadata(scratch, objects, "ls-files", "--stage", "-t", "-z")

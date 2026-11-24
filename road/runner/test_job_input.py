@@ -104,6 +104,46 @@ class GuestInput(unittest.TestCase):
         self.assertEqual(named.returncode, 0, named.stderr)
         self.assertEqual((self.stage / "named.raw").read_bytes(), (self.stage / "detached.raw").read_bytes())
 
+    def test_unicode_branch_produces_same_input_with_loose_and_packed_refs(self):
+        branch = "release/équipe"
+        self.git("check-ref-format", "--branch", branch)
+        self.git("switch", "--quiet", "-c", branch, self.sha)
+        loose_file = self.checkout / ".git/refs/heads" / branch
+        self.assertTrue(loose_file.is_file())
+        loose = self.pack(output="loose.raw")
+        self.assertEqual(loose.returncode, 0, loose.stderr)
+
+        self.git("pack-refs", "--all", "--prune")
+        self.assertFalse(loose_file.exists())
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.sha)
+        packed = self.pack(output="packed.raw")
+        self.assertEqual(packed.returncode, 0, packed.stderr)
+        self.assertEqual((self.stage / "loose.raw").read_bytes(), (self.stage / "packed.raw").read_bytes())
+
+    def test_ref_chain_stays_within_gits_resolution_bound(self):
+        tip = self.git("symbolic-ref", "HEAD")
+        for depth in range(1, 5):
+            alias = f"refs/heads/fixture-alias-{depth}"
+            self.git("symbolic-ref", alias, tip)
+            tip = alias
+        self.git("symbolic-ref", "HEAD", "refs/heads/fixture-alias-3")
+        self.assertEqual(self.git("rev-parse", "--verify", "HEAD"), self.sha)
+        supported = self.pack(output="supported.raw")
+        self.assertEqual(supported.returncode, 0, supported.stderr)
+        self.git("symbolic-ref", "HEAD", tip)
+        self.require_refusal("invalid checked-out SHA")
+
+    def test_ref_validation_retains_namespace_and_no_follow_checks(self):
+        self.git("tag", "fictional", self.sha)
+        head = self.checkout / ".git/HEAD"
+        head.write_bytes(b"ref: refs/tags/fictional\n")
+        self.require_refusal("invalid checked-out ref")
+        head.write_bytes(b"ref: refs/heads/../tags/fictional\n")
+        self.require_refusal("invalid checked-out ref")
+        head.write_bytes(b"ref: refs/heads/fictional\n")
+        (self.checkout / ".git/refs/heads/fictional").symlink_to("../tags/fictional")
+        self.require_refusal("cannot safely read the checkout")
+
     def test_excludes_casefolded_walls_env_and_credential_names(self):
         for name in ("ShEeTs/fixture.txt", "exchange/Sealed-Lane/fixture.txt", "folder/DoSSieR-fictional.txt",
                      "Crucible/aNsWeRs-fictitious.txt", "src/.ENV.local/example.txt", "src/.CREDENTIALS",
