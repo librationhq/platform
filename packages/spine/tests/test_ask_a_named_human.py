@@ -181,10 +181,10 @@ class _Door(unittest.TestCase):
         self.client.cookies.clear()
         return r
 
-    def _beat(self, window=AFTER_HOURS, wire=None, sign=None):
+    def _beat(self, window=AFTER_HOURS, wire=None, sign=None, now=None):
         out = worker.beat(self.conn, tenant_id=T1,
                           adapter=wire if wire is not None else FakeWire(),
-                          window_at=window, sign=sign)
+                          window_at=window, sign=sign, now=now)
         self.assertEqual(out["errors"], {}, out)
         return out
 
@@ -365,9 +365,10 @@ class Seal(_Door):
         fold_staging(self.conn, tenant_id=T1)
         self.assertEqual(self._answer(rid, "proofing_needed").status_code,
                          200)
-        [(card, payload)] = [s for s in self._staged_answers()
-                             if s[1].get("request_ref")
-                             == f"request-of:{rid}"]
+        sealed = [s for s in self._staged_answers()
+                  if s[1].get("request_ref") == f"request-of:{rid}"]
+        self.assertEqual(len(sealed), 1, "the seat's answer was not sealed")
+        [(card, payload)] = sealed
         self.assertIsNone(card)
         self.assertEqual(payload, {
             "scope": "record_request", "request_ref": f"request-of:{rid}",
@@ -473,6 +474,8 @@ class Emergency(_Door):
             r = self._ask(GAS, status=503)
         self.assertEqual(self._count("spine.record_requests"), before)
         body = r.text[r.text.index("<body"):]
+        self.assertIn(receipt_door.DEFLECTION_HEADING, body,
+                      "the guidance waited on the write")
         self.assertLess(body.index(SAFETY),
                         body.index(receipt_door.DEFLECTION_HEADING))
         self.assertIn(receipt_door.UNAVAILABLE, r.text)
@@ -825,7 +828,10 @@ class FloodPage(_Flooding):
         for _t, rid, _ in asked[20:]:
             self._age(rid, 241)
         self._beat(AFTER_HOURS)
-        self._beat(AFTER_HOURS)
+        # two hours later on the beat's own clock (its seam), still open
+        from datetime import datetime, timedelta, timezone
+        self._beat(AFTER_HOURS,
+                   now=datetime.now(timezone.utc) + timedelta(hours=2))
         pages = self._q("SELECT subject_kind, subject_id::text FROM "
                         "spine.pages WHERE tenant_id = %s ORDER BY "
                         "subject_kind", T1)
