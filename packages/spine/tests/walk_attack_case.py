@@ -63,7 +63,7 @@ import psycopg
 from fastapi import HTTPException
 
 from packages.spine import appeal, worker
-from packages.spine import page_delivery
+from packages.spine import page_delivery, unread
 from packages.spine.api import app as api
 from packages.spine.api import console_api
 from packages.spine.api import receipt_door as door
@@ -1153,3 +1153,14 @@ def _confirm_shown_never_called(self, *args, **kwargs):
                 "<ReleaseAct", "<CopyText url={`/api/console/cards/"
                 "${cardId}/handoff-confirmed`} />\n          <ReleaseAct", 1)
     return text
+
+
+# ── #892: the unread-report clock (step 2.5) ───────────────────────────────
+_unread_sweep = unread.sweep
+
+
+def _unread_never_pages(conn, *, tenant_id):
+    """2.5's break, the smallest product break of the unread clock: the
+    organ finds nothing due, so a report nobody opened pages nobody."""
+    return {"due": 0, "absorbed": 0, "batched": 0, "paged": 0, "queued": 0,
+            "sealed": 0, "failed": []}
