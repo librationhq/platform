@@ -16,6 +16,19 @@ PACKER = HERE.parent / "job_input.py"
 SUPERVISOR = HERE / "supervisor.py"
 DRIVER = HERE / "workload.py"
 
+DATABASE = "pgvector/pgvector:pg18"
+INDEX = "38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782"
+LOCKED_DATABASE = f"{DATABASE}@sha256:{INDEX}"
+LOCKED_ORACLE = """import pathlib
+import sys
+ROOT = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT.parent))
+from road.suite import image as test_database_image
+IMAGE = test_database_image(ROOT.parent)
+if __name__ == "__main__":
+    print("db-apply: GREEN — fictional database release")
+"""
+
 SUITE = '''from pathlib import Path
 import sys
 
@@ -90,11 +103,11 @@ class GuestWorkload(unittest.TestCase):
         self.assertEqual(self.git(tree, "ls-files", "-z"), self.git(self.checkout, "ls-files", "-z"))
         self.assertEqual((tree / "fixture.txt").read_bytes(), b"fictional\r\n")
         (tree / "red.txt").write_text("fictional ordinary test failure")
-        red = self.cli(DRIVER, "suite", "--group", 3, "--node-modules", NODE_MODULES, cwd=tree)
+        red = self.cli(DRIVER, "suite", "--group", 3, "--database-reference", DATABASE, "--node-modules", NODE_MODULES, cwd=tree)
         self.assertEqual(red.returncode, 1, red.stderr)
         self.assertIn("fictional phase run", red.stdout)
         (tree / "red.txt").unlink()
-        green = self.cli(DRIVER, "suite", "--group", 3, "--node-modules", NODE_MODULES, cwd=tree)
+        green = self.cli(DRIVER, "suite", "--group", 3, "--database-reference", DATABASE, "--node-modules", NODE_MODULES, cwd=tree)
         self.assertEqual(green.returncode, 0, green.stderr)
         self.assertIn("fictional phase run", green.stdout)
         self.assertEqual(image.read_bytes(), expected)
@@ -116,14 +129,14 @@ class GuestWorkload(unittest.TestCase):
         tree = stage / "tree"
         marker = tree / "red.txt"
         marker.touch()
-        failed = self.cli(DRIVER, "suite", "--group", 3, "--node-modules", NODE_MODULES, cwd=tree)
+        failed = self.cli(DRIVER, "suite", "--group", 3, "--database-reference", DATABASE, "--node-modules", NODE_MODULES, cwd=tree)
         self.assertEqual(failed.returncode, 1, failed.stdout + failed.stderr)
         self.assertIn("[1] FAILED (failures=1)", failed.stdout)
         self.assertIn("[2] OK", failed.stdout)
         self.assertIn("ROAD-SECONDS\ttest_guest_fixture_04\t", failed.stdout)
         self.assertRegex(failed.stdout, r"ROAD-SUITE job=3/8 processes=2 modules=2 tests=2 .* exits=1,0 FAIL")
         marker.unlink()
-        passed = self.cli(DRIVER, "suite", "--group", 3, "--node-modules", NODE_MODULES, cwd=tree)
+        passed = self.cli(DRIVER, "suite", "--group", 3, "--database-reference", DATABASE, "--node-modules", NODE_MODULES, cwd=tree)
         self.assertEqual(passed.returncode, 0, passed.stdout + passed.stderr)
         self.assertRegex(passed.stdout, r"ROAD-SUITE job=3/8 processes=2 modules=2 tests=2 .* exits=0,0 ok")
 
@@ -131,17 +144,56 @@ class GuestWorkload(unittest.TestCase):
         stage, prepared = self.prepare(self.pack(group=None))
         self.assertEqual(prepared.returncode, 0, prepared.stderr)
         tree = stage / "tree"
-        oracle = self.cli(DRIVER, "oracle", "--node-modules", NODE_MODULES, cwd=tree)
+        oracle = self.cli(DRIVER, "oracle", "--database-reference", DATABASE, "--node-modules", NODE_MODULES, cwd=tree)
         self.assertEqual(oracle.returncode, 0, oracle.stderr)
         self.assertIn("fictional phase fixed", oracle.stdout)
         vitest = self.cli(DRIVER, "vitest", "--node-modules", NODE_MODULES, cwd=tree)
         self.assertEqual(vitest.returncode, 0, vitest.stdout + vitest.stderr)
         self.assertRegex(vitest.stdout, r"Tests\s+1 passed")
 
+    def exercise_database_source(self, reference, oracle):
+        shutil.copyfile(HERE.parents[1] / "suite.py", self.checkout / "road/suite.py")
+        self.write("road/suite_weights.tsv", "")
+        self.write("packages/spine/tests/db_util.py", f"IMAGE = {reference!r}\n")
+        for number in range(16):
+            self.write(f"packages/spine/tests/test_guest_fixture_{number:02}.py",
+                       "import unittest\nclass Fixture(unittest.TestCase):\n"
+                       "    def test_ordinary(self):\n        self.assertTrue(True)\n")
+        self.write("db/apply_harness.py", oracle)
+        self.write("evals/run_evals.py", 'GATES = [("db-apply", "python3 db/apply_harness.py")]\n'
+                   'GATE_CHECKS = []\nGATE_CHECK_WAIVERS = []\n')
+        self.git(self.checkout, "add", "road", "packages", "db", "evals")
+        self.git(self.checkout, "commit", "-qm", "Fictional immutable database reference")
+        self.sha = self.git(self.checkout, "rev-parse", "HEAD").strip()
+        for phase, group, phase_args, marker in (
+                ("suite", 3, ("--group", 3), "ROAD-SUITE job=3/8 processes=2 modules=2 tests=2"),
+                ("oracle", None, (), "ok   db-apply: $ python3 db/apply_harness.py: exit 0")):
+            with self.subTest(phase=phase):
+                stage, prepared = self.prepare(self.pack(group), name=phase)
+                self.assertEqual(prepared.returncode, 0, prepared.stderr)
+                other = LOCKED_DATABASE if reference == DATABASE else DATABASE
+                for wrong in (other, f"{DATABASE}@sha256:{'a' * 64}", "registry.example.edu/other:pg18"):
+                    denied = self.cli(DRIVER, phase, *phase_args, "--database-reference", wrong,
+                                      "--node-modules", NODE_MODULES, cwd=stage / "tree")
+                    self.assertEqual(denied.returncode, 70, denied.stdout + denied.stderr)
+                    self.assertNotIn(marker, denied.stdout)
+                passed = self.cli(DRIVER, phase, *phase_args, "--database-reference", reference,
+                                  "--node-modules", NODE_MODULES, cwd=stage / "tree")
+                self.assertEqual(passed.returncode, 0, passed.stdout + passed.stderr)
+                self.assertIn(marker, passed.stdout)
+
+    def test_original_database_tag_runs_the_ordinary_suite_and_fixed_entry(self):
+        self.exercise_database_source(DATABASE, f"IMAGE = {DATABASE!r}\n"
+                                      'if __name__ == "__main__":\n'
+                                      '    print("db-apply: GREEN — fictional database release")\n')
+
+    def test_locked_dependency_source_runs_the_ordinary_suite_and_fixed_entry(self):
+        self.exercise_database_source(LOCKED_DATABASE, LOCKED_ORACLE)
+
     def test_missing_baked_node_dependencies_are_an_infrastructure_failure(self):
         stage, prepared = self.prepare(self.pack())
         self.assertEqual(prepared.returncode, 0, prepared.stderr)
-        refused = self.cli(DRIVER, "suite", "--group", 3, "--node-modules", self.root / "missing", cwd=stage / "tree")
+        refused = self.cli(DRIVER, "suite", "--group", 3, "--database-reference", DATABASE, "--node-modules", self.root / "missing", cwd=stage / "tree")
         self.assertEqual(refused.returncode, 70)
         self.assertIn("prerequisite unavailable", refused.stderr)
         self.assertNotIn("fictional phase run", refused.stdout)
@@ -211,6 +263,90 @@ except Refusal:
     pass
 else:
     raise AssertionError("oversize output was accepted")
+"""
+        result = subprocess.run([sys.executable, "-I", "-c", probe, str(HERE)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+
+class DatabaseMetadata(unittest.TestCase):
+    def test_legacy_and_oci_metadata_without_starting_docker(self):
+        probe = r"""
+import hashlib, json, sys
+from unittest.mock import patch
+sys.path.insert(0, sys.argv[1])
+import supervisor as guest
+
+workload, config_id, index = ("sha256:" + ch * 64 for ch in "123")
+base = {"workload_image": workload, "database_image": config_id,
+        **dict.fromkeys(guest.DEPENDENCIES, "a" * 64)}
+raw = json.dumps({"schemaVersion": 2, "config": {"digest": config_id}}).encode()
+child = "sha256:" + hashlib.sha256(raw).hexdigest()
+locked = f"{guest.DATABASE}@{index}"
+inspect = ("image", "inspect", "--format", "{{json .}}")
+
+def image(identifier, media=None, repository=None):
+    result = {"Id": identifier, "Os": "linux", "Architecture": "arm64"}
+    if media:
+        result["Descriptor"] = {"digest": identifier, "mediaType": media}
+    if repository:
+        result["RepoDigests"] = [repository]
+    return result
+
+legacy = base.copy()
+guest.validate_config(legacy)
+assert legacy["database_reference"] == guest.DATABASE
+with patch.object(guest, "docker_json", side_effect=[image(workload), image(config_id)]) as cli:
+    guest.verify_images(legacy)
+    assert [call.args for call in cli.call_args_list] == [
+        (*inspect, workload), (*inspect, guest.DATABASE)
+    ]
+
+pinned = dict(base, database_reference=locked, database_manifest=child)
+guest.validate_config(pinned)
+guest.verify_database_manifest(raw, child, config_id)
+index_image = image(index, "application/vnd.oci.image.index.v1+json", f"pgvector/pgvector@{index}")
+platform_image = image(child, "application/vnd.oci.image.manifest.v1+json")
+with patch.object(guest, "docker_json", side_effect=[image(workload), index_image, platform_image]) as cli:
+    guest.verify_images(pinned)
+    assert [call.args for call in cli.call_args_list] == [
+        (*inspect, workload), (*inspect, locked), (*inspect, "--platform", "linux/arm64", locked)
+    ]
+
+tag = dict(pinned, database_reference=guest.DATABASE)
+guest.validate_config(tag)
+with patch.object(guest, "docker_json", side_effect=[image(workload), platform_image]) as cli:
+    guest.verify_images(tag)
+    assert cli.call_args.args == (*inspect, "--platform", "linux/arm64", guest.DATABASE)
+
+def refuse(action, *args):
+    try:
+        action(*args)
+    except guest.Refusal:
+        return
+    raise AssertionError("unapproved database metadata was accepted")
+
+refuse(guest.validate_config, dict(base, database_reference=locked))
+refuse(guest.validate_config, dict(base, database_manifest=child))
+refuse(guest.validate_config, dict(base, database_reference="registry.example.edu/pg18"))
+refuse(guest.verify_database_manifest, raw + b" ", child, config_id)
+refuse(guest.verify_database_manifest, raw, child, workload)
+for wrong_index, wrong_child in (
+    (dict(index_image, Id="sha256:" + "a" * 64), platform_image),
+    (dict(index_image, RepoDigests=[f"another/example@{index}"]), platform_image),
+    (index_image, dict(platform_image, Architecture="amd64")),
+    (index_image, image(config_id, "application/vnd.oci.image.manifest.v1+json")),
+):
+    with patch.object(guest, "docker_json", side_effect=[image(workload), wrong_index, wrong_child]):
+        refuse(guest.verify_images, pinned)
+
+for job in ("suite", "fixed"):
+    phases = [(0, b"fictional suite")] if job == "suite" else [(0, b"fictional oracle"), (0, b"fictional vitest")]
+    with patch.object(guest, "docker_capture", side_effect=phases) as cli:
+        guest.phases_for({"job": job, "group": 3}, pinned, "/fictional/work")
+        command = cli.call_args_list[0].args
+        assert command[command.index("--database-reference") + 1] == locked
+        if job == "fixed":
+            assert "--database-reference" not in cli.call_args_list[1].args
 """
         result = subprocess.run([sys.executable, "-I", "-c", probe, str(HERE)], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)

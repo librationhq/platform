@@ -21,7 +21,7 @@ if not sys.flags.isolated:
     sys.exit("guest workload requires isolated Python (-I)")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from archive_input import Refusal, extract, require
-from workload import DATABASE
+from workload import DATABASE, valid_database_reference
 
 UID = GID = 1000
 RUN = Path(f"/run/user/{UID}")
@@ -29,6 +29,11 @@ SOCKET = RUN / "docker.sock"
 DOCKER_HOME = "/var/lib/libration-job"
 DOCKER_ROOT = f"{DOCKER_HOME}/docker"
 CONFIG = Path("/etc/libration/workload.json")
+DATABASE_MANIFEST = Path("/etc/libration/database-manifest.json")
+INDEX_TYPES = {"application/vnd.oci.image.index.v1+json",
+               "application/vnd.docker.distribution.manifest.list.v2+json"}
+MANIFEST_TYPES = {"application/vnd.oci.image.manifest.v1+json",
+                  "application/vnd.docker.distribution.manifest.v2+json"}
 WORK_PARENT = Path("/srv/libration-workload")
 GUEST_DRIVER = "/opt/libration/road/runner/guest-workload/workload.py"
 DEPENDENCIES = {"requirements_sha256": "road/requirements.txt", "package_sha256": "web/package.json",
@@ -95,16 +100,47 @@ def block(stack, name, flags):
     return fd
 
 
-def load_config(tree):
-    fd = os.open(CONFIG, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+def read_root_asset(path, maximum):
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(fd, "rb") as source:
         info = os.fstat(source.fileno())
-        require(stat.S_ISREG(info.st_mode) and info.st_uid == 0 and not info.st_mode & 0o022 and info.st_size <= 4096,
-                "guest workload configuration is unsafe")
-        config = json.loads(source.read(4097))
-    require(set(config) == {"workload_image", "database_image", *DEPENDENCIES}, "guest workload configuration is invalid")
-    for image in ("workload_image", "database_image"):
-        require(re.fullmatch(r"sha256:[0-9a-f]{64}", config[image]), "guest image ID is invalid")
+        require(stat.S_ISREG(info.st_mode) and info.st_uid == 0 and not info.st_mode & 0o022
+                and info.st_size <= maximum, "guest workload asset is unsafe")
+        data = source.read(maximum + 1)
+    require(len(data) <= maximum, "guest workload asset exceeds its limit")
+    return data
+
+
+def verify_database_manifest(data, manifest_id, config_id):
+    require(f"sha256:{hashlib.sha256(data).hexdigest()}" == manifest_id,
+            "sealed database child manifest digest differs")
+    child = json.loads(data)
+    require(child["schemaVersion"] == 2 and child["config"]["digest"] == config_id,
+            "sealed database child manifest does not bind the approved config")
+
+
+def validate_config(config):
+    required = {"workload_image", "database_image", *DEPENDENCIES}
+    require(isinstance(config, dict), "guest workload configuration is invalid")
+    keys = set(config)
+    require(required <= keys <= required | {"database_reference", "database_manifest"} and
+            ("database_manifest" not in config or "database_reference" in config),
+            "guest workload configuration is invalid")
+    for image in ("workload_image", "database_image", "database_manifest"):
+        if image in config:
+            require(re.fullmatch(r"sha256:[0-9a-f]{64}", config[image]), "guest image ID is invalid")
+    reference = config.setdefault("database_reference", DATABASE)
+    require(valid_database_reference(reference), "configured database reference is invalid")
+    require("@" not in reference or "database_manifest" in config,
+            "pinned database index requires an approved ARM64 child manifest")
+
+
+def load_config(tree):
+    config = json.loads(read_root_asset(CONFIG, 4096))
+    validate_config(config)
+    if "database_manifest" in config:
+        verify_database_manifest(read_root_asset(DATABASE_MANIFEST, 65536),
+                                 config["database_manifest"], config["database_image"])
     for key, path in DEPENDENCIES.items():
         with (tree / path).open("rb") as source:
             found = hashlib.file_digest(source, "sha256").hexdigest()
@@ -145,10 +181,41 @@ def verify_daemon(config):
             and info["CgroupVersion"] == "2" and info["CgroupDriver"] == "systemd" and info["OSType"] == "linux"
             and info["Architecture"] in {"arm64", "aarch64"} and info["DockerRootDir"] == DOCKER_ROOT
             and info["Containers"] == 0, "guest engine lacks the required fresh rootless Linux configuration")
-    for reference, wanted in ((config["workload_image"], config["workload_image"]), (DATABASE, config["database_image"])):
-        image = docker_json("image", "inspect", "--format", "{{json .}}", reference)
-        require((image["Id"], image["Os"], image["Architecture"]) == (wanted, "linux", "arm64"),
-                "prepared image does not match the approved Linux ARM64 image ID")
+    verify_images(config)
+
+
+def verify_descriptor(image, digest, media_types):
+    descriptor = image.get("Descriptor")
+    require(isinstance(descriptor, dict) and image["Id"] == descriptor.get("digest") == digest
+            and descriptor.get("mediaType") in media_types,
+            "prepared database image descriptor differs")
+
+
+def verify_images(config):
+    inspect = ("image", "inspect", "--format", "{{json .}}")
+    workload = docker_json(*inspect, config["workload_image"])
+    require((workload["Id"], workload["Os"], workload["Architecture"]) ==
+            (config["workload_image"], "linux", "arm64"),
+            "prepared workload does not match the approved Linux ARM64 image ID")
+    reference = config["database_reference"]
+    _, _, index = reference.partition("@")
+    if index:
+        resolved = docker_json(*inspect, reference)
+        verify_descriptor(resolved, index, INDEX_TYPES)
+        names = (f"pgvector/pgvector@{index}", f"docker.io/pgvector/pgvector@{index}")
+        references = resolved.get("RepoDigests")
+        require(isinstance(references, list) and any(name in references for name in names),
+                "prepared database index is not associated with the approved repository")
+    if "database_manifest" in config:
+        # Containerd-backed inspect reports target/manifest IDs, not the OCI
+        # config ID. load_config verifies the exact child bytes bind that config.
+        database = docker_json(*inspect, "--platform", "linux/arm64", reference)
+        verify_descriptor(database, config["database_manifest"], MANIFEST_TYPES)
+    else:
+        database = docker_json(*inspect, reference)
+        require(database["Id"] == config["database_image"], "prepared database config ID differs")
+    require((database["Os"], database["Architecture"]) == ("linux", "arm64"),
+            "prepared database image is not Linux ARM64")
 
 
 def mutable_copy(source):
@@ -173,6 +240,8 @@ def phases_for(selected, config, work):
             phases.append((name, 2, b""))
             break
         driver = [GUEST_DRIVER, name, "--node-modules", "/opt/libration/node_modules"]
+        if name != "vitest":
+            driver.extend(("--database-reference", config["database_reference"]))
         if name == "suite":
             driver.extend(("--group", str(selected["group"])))
         code, data = docker_capture(
