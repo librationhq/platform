@@ -430,6 +430,16 @@ STEPS = {
         "on C before any attempt, records the attempt and confirms C; her "
         "holds read shows both handoff_confirmed; one beat carries both "
         "cards on (active: the walk's own read)"),
+    "test_25_a_report_no_word_holds_reaches_the_on_call_when_nobody_opens_it": (
+        "2.5", "the unheard (#892): she texts danger in words the matcher does "
+        "not hold, from a number of no member, and is answered as any report "
+        "is; nobody opens it; once the campus's clock runs out on the "
+        "database's clock (the walk's stand-in: 1 minute) the worker's beat "
+        "pages the on-call, at the stand-in pager, in a text that names no "
+        "word of hers; the on-call's lane lists her card under that page, with "
+        "no words; the on-call opens it in her own session (the open names "
+        "her), reads her words, and acknowledges the page; the next beat "
+        "pages nobody about it"),
     "test_30_she_returns_on_another_client_in_a_second_api_process": (
         "3", "return: a second API process (a new interpreter started while "
         "the first serves: the stand-in for a restart) and another client, "
@@ -692,6 +702,14 @@ SCREENS = {
          ["POST /api/console/cards/{}/contact-attempted",
           "POST /api/console/cards/{}/handoff-confirmed",
           "GET /api/console/cards/{}/holds"])],
+    "test_25_a_report_no_word_holds_reaches_the_on_call_when_nobody_opens_it": [
+        ("web", "the dispatch lane", DISPATCH,
+         ["GET /api/console/dispatch",
+          "POST /api/console/pages/{}/acknowledge"]),
+        ("web", "the dispatch lane's unread reports",
+         "web/src/console/UnreadBatch.tsx",
+         ["POST /api/console/cards/{}/open",
+          "GET /api/console/cards/{}/report"])],
     "test_30_she_returns_on_another_client_in_a_second_api_process": [
         RECEIPT_PAGE],
     "test_40_she_contests_through_her_receipt_page": [
@@ -889,6 +907,13 @@ class CompletionWalk(unittest.TestCase):
                         (T1, case.UNINVOLVED, case.PASSWORD))
             cur.execute("UPDATE spine.tenants SET timezone = %s WHERE "
                         "tenant_id = %s", (living.CAMPUS_TZ, T1))
+            # (#892) the unread-report clock, shortened through its own
+            # policy row so step 2.5 waits a minute, not fifteen
+            cur.execute("UPDATE spine.send_policy SET value = %s, version = "
+                        "version + 1, ratified_by = 'the completion walk''s "
+                        "stand-in (#892); his number is 15' WHERE "
+                        "policy_key = 'unread_report_page'",
+                        (json.dumps({"minutes": case.UNREAD_MINUTES}),))
             cur.execute("INSERT INTO spine.oncall_contacts (tenant_id, "
                         "contact_ref) VALUES (%s, %s)", (T1, case.ONCALL))
             for ref, phone in case.PHONE.items():
@@ -1794,6 +1819,60 @@ class CompletionWalk(unittest.TestCase):
         for card in (b, c):
             self.assertEqual(self.base_of(card)[0], "active",
                              "a handed-off card was not carried on")
+
+    def test_25_a_report_no_word_holds_reaches_the_on_call_when_nobody_opens_it(
+            self):
+        r = self.carrier.text_in(self.wire, from_number=case.UNHEARD,
+                                 body=case.UNHEARD_WORDS)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertFalse(r.json()["emergency_redirect"],
+                         "the matcher holds these words: the step walks the "
+                         "net for the words it does not hold")
+        [(card,)] = self.read(
+            "SELECT card_id::text FROM spine.reports WHERE tenant_id = %s "
+            "AND reporter_ref = %s", T1, case.UNHEARD)
+        # nobody opens it; the walk waits on the database's own clock
+        deadline = time.monotonic() + 150
+        while True:
+            [(due,)] = self.read(
+                "SELECT now() >= LEAST(received_at, (provenance->>'time')::"
+                "timestamptz) + make_interval(mins => %s) FROM spine.reports "
+                "WHERE tenant_id = %s AND card_id = %s",
+                case.UNREAD_MINUTES, T1, card)
+            if due or time.monotonic() > deadline:
+                break
+            time.sleep(2)
+        self.assertTrue(due, "her clock never ran out")
+        held = len(self.carrier.phone(case.PAGER))
+        out = self.beat()
+        new = [b for b in self.carrier.phone(case.PAGER)[held:]
+               if "member report" in b]
+        print(f"\n--- step 2.5: the unread clock: {out.get('unread')}; "
+              f"texts at the pager: {len(new)}", file=sys.stderr)
+        self.assertEqual(len(new), 1, "the on-call was not paged once")
+        self.assertNotIn("hitting", new[0].lower(), "her words left in a text")
+        self.assertNotIn("outside", new[0].lower(), "her words left in a text")
+        [page] = re.findall(r"ref ([0-9a-f-]{36})", new[0])
+        lane = self.lane()
+        entry = [u for u in lane.get("unread", []) if u["page_id"] == page]
+        self.assertEqual(len(entry), 1, "the lane does not list the page's "
+                         "reports")
+        self.assertIn(card, [c["card_id"] for c in entry[0]["cards"]])
+        self.assertNotIn(case.UNHEARD_WORDS, json.dumps(lane),
+                         "the lane served her words before anyone opened it")
+        oncall = self.seat(case.ONCALL)
+        opened = oncall.post(f"/api/console/cards/{card}/open", json={})
+        self.assertEqual(opened.status_code, 200, opened.text)
+        self.assertEqual(opened.json()["opened_by"], case.ONCALL)
+        words = oncall.get(f"/api/console/cards/{card}/report")
+        self.assertEqual(words.status_code, 200, words.text)
+        self.assertEqual(words.json()["words"], case.UNHEARD_WORDS)
+        self.acknowledged(page)
+        held = len(self.carrier.phone(case.PAGER))
+        self.beat()
+        self.assertEqual([b for b in self.carrier.phone(case.PAGER)[held:]
+                          if "member report" in b], [],
+                         "a report the on-call opened paged again")
 
     # ── 3 · RETURN ────────────────────────────────────────────────────────
     def test_30_she_returns_on_another_client_in_a_second_api_process(self):

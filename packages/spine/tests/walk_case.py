@@ -58,6 +58,14 @@ PHONE = {HARMED: "+15550171", REFUSED: "+15550172", STOPPED: "+15550173",
 MAIL = {ref: f"{ref}@example.edu" for ref in PHONE}
 TEXTER = "+15550174"                            # danger words, by text
 PAGER = "+15550175"                             # the on-call's phone
+#: (#892) a person who texts danger in no word the matcher holds, and is
+#: answered as a light bulb is: the unread-report clock is her net (2.5)
+UNHEARD = "+12015550177"
+UNHEARD_WORDS = "He hit me last night and he is outside now"
+#: (#892) the unread-report clock, shortened for the walk through its own
+#: policy row (a new version, set before step 0, as `test_appeal_clock`
+#: shortens its clock); the founder's number is 15
+UNREAD_MINUTES = 1
 
 #: The seats, each signing in with her own seat on her own campus (0092 seeds
 #: the first three with this password; the fixture seats the fourth, the
@@ -295,6 +303,9 @@ def route_of(method, template, app):
 #: What stood in for the real thing, each said where it changes what a row
 #: may claim.
 STAND_INS = (
+    "the unread-report clock at 1 minute, not the founder's 15 (#892: a "
+    "new version of its own policy row, set before step 0), so step 2.5 "
+    "waits one minute on the database's clock, not fifteen",
     "the scripted model (worker.Understanding with a fixed answer per step; "
     "no provider)",
     "the stand-in SMS wire (walk_case.Carrier: every phone of the case and "
