@@ -659,5 +659,44 @@ class DispatchExpiryServes(unittest.TestCase):
                          [(NAMED, "human_claim")])
 
 
+class TheModelAndTheStoreServeOnTheSameEnds(unittest.TestCase):
+    """(F9) The statespec and the store must agree on which notice ends
+    serve an audience. `test_statespec`'s table guard catches a model change
+    left ungenerated; a model edge reverted AND regenerated would describe a
+    machine that leaves the slot owed while the store serves it, and
+    nothing else compares the two. No database: the store's half is
+    `lifecycle._ACTS` and `_SERVES`, read as data."""
+
+    def test_every_notice_end_serves_in_the_model_exactly_when_the_store_serves(
+            self):
+        from packages.spine.notify.lifecycle import _ACTS, _SERVES
+        from packages.spine.statespec.model import (
+            Aud, Base, CardState, Notice, NoticeObj, Protect, Resolve,
+            actions)
+        seen = {}
+        for literal, from_states, to_state, _, _ in _ACTS.values():
+            for start in from_states:
+                before = CardState(
+                    base=Base.ACTIVE, resolve=Resolve.OWNER_ASSIGNED,
+                    protect=Protect.GUIDING, audiences=(Aud.UNSERVED,),
+                    notices=(NoticeObj(Notice(start), 0),))
+                for act in actions():
+                    if not act.guard(before):
+                        continue
+                    after = act.effect(before)
+                    if after.notices[0].state is not Notice(to_state):
+                        continue
+                    seen[(start, to_state)] = after.audiences[0]
+        self.assertIn(("dispatching", "dispatch_expired"), seen,
+                      "the model has no edge for the clock's end of a "
+                      "dispatch")
+        for (start, end), slot in sorted(seen.items()):
+            self.assertEqual(
+                slot is Aud.SERVED, end in _SERVES,
+                f"{start} -> {end}: the model leaves the slot {slot.value} "
+                f"and the store {'serves' if end in _SERVES else 'does not serve'} "
+                "it (F9)")
+
+
 if __name__ == "__main__":
     unittest.main()
