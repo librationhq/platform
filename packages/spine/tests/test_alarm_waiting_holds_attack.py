@@ -37,6 +37,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.intake import damper  # noqa: E402
+from packages.spine.runtime_identity import open_app_connection  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests import test_alarm_waiting_holds as nw  # noqa: E402  SLICE ONE
 from packages.spine.tests import test_repeat_alarm_holds as made  # noqa: E402
@@ -92,6 +93,8 @@ class AtHerDoorsAsTheApplication(nw._Borrowed, unittest.TestCase):
             "INSERT INTO spine.oncall_contacts (tenant_id, contact_ref) "
             "VALUES (%s, %s)", (db_util.TENANT, made.ONCALL))
         nw._make_app_login(cls)
+        # (#482) the routes serve on the application's login, not the owner's
+        os.environ["SPINE_DATABASE_URL"] = cls.app_dsn
 
     def setUp(self):
         self.client.cookies.clear()
@@ -326,7 +329,10 @@ class AtHerDoorsAsTheApplication(nw._Borrowed, unittest.TestCase):
         def close_until_decided(report):
             # one connection a try, as the console's route has one a request
             while time.monotonic() < stop:
-                with psycopg.connect(db_util.DSN, autocommit=True) as seat:
+                # (#482: ~~the owner's~~) the console route's own login,
+                # admitted as the route admits it
+                with open_app_connection(self.app_dsn,
+                                         db_util.TENANT) as seat:
                     seat.execute("SELECT set_config('app.tenant_id', %s, "
                                  "false)", (db_util.TENANT,))
                     with seat.transaction():

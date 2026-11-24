@@ -47,7 +47,9 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.intake import damper  # noqa: E402
+from packages.spine.runtime_identity import open_app_connection  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import install_fold_login  # noqa: E402,E501
 from packages.spine.tests import test_alarm_waiting_holds as nw  # noqa: E402
 from packages.spine.tests import test_alarm_waiting_holds_attack as carried  # noqa: E402,E501
 from packages.spine.tests import test_repeat_alarm_holds as made  # noqa: E402
@@ -82,6 +84,10 @@ def _set_up_class(cls):
     cls.conn.execute("SELECT set_config('app.tenant_id', %s, false)",
                      (db_util.TENANT,))
     nw._make_app_login(cls)
+    # (#482) the routes serve on the application's login, not the owner's;
+    # every beat holds the fold's own login beside the worker's
+    os.environ["SPINE_DATABASE_URL"] = cls.app_dsn
+    cls.fold_dsn = install_fold_login(cls)
     from packages.spine import worker
     from packages.spine.tests.local_tsa import _generate_local_tsa
     tsa = tempfile.mkdtemp(prefix="libration-826-attack-tsa-")
@@ -105,7 +111,7 @@ def _set_up(self):
 
 def _worker_conn(self):
     from packages.spine import worker
-    conn = worker._connect(db_util.DSN, db_util.TENANT)
+    conn = worker._connect(self.app_dsn, db_util.TENANT)   # (#482)
     self.addCleanup(conn.close)
     return conn
 
@@ -125,11 +131,19 @@ def _at_the_gate(self):
 
 
 def _beat(self, conn, ca=None):
+    """(#482) One beat on the worker's connection and the fold's own
+    login beside it, verified as one pair, as `worker.run_forever` pairs
+    them; the fold's socket is closed after the beat."""
     from packages.spine import worker
     from packages.spine.tests import test_page_delivery as pd
-    return worker.beat(conn, tenant_id=db_util.TENANT,
-                       adapter=pd.FakeWire(), sign=self.sign,
-                       trusted_ca_pem=ca, claimant="fictional-826-r1")
+    fold = worker._connect_fold(self.fold_dsn, db_util.TENANT)
+    try:
+        worker._verify_connection_pair(conn, fold)
+        return worker.beat(conn, fold_conn=fold, tenant_id=db_util.TENANT,
+                           adapter=pd.FakeWire(), sign=self.sign,
+                           trusted_ca_pem=ca, claimant="fictional-826-r1")
+    finally:
+        fold.close()
 
 
 def _queued_past_the_cap(self, report, words):
@@ -317,7 +331,8 @@ class TheSeatAsTheApplication(_Campus, unittest.TestCase):
         _set_up_class(cls)
 
     def _app_seat(self):
-        conn = psycopg.connect(self.app_dsn, autocommit=True)
+        # (#482) as `spine_app`, admitted as the console's route admits it
+        conn = open_app_connection(self.app_dsn, db_util.TENANT)
         self.addCleanup(conn.close)
         conn.execute("SELECT set_config('app.tenant_id', %s, false)",
                      (db_util.TENANT,))
@@ -495,7 +510,7 @@ class TheReadUnderTheDoorsLock(_Campus, unittest.TestCase):
             "gen_random_uuid()::text)), 'tripwire_lexicon' "
             "FROM generate_series(1, 20000)", (db_util.TENANT,))
         self.conn.execute("ANALYZE spine.intake_overflow")
-        app = psycopg.connect(self.app_dsn, autocommit=True)
+        app = open_app_connection(self.app_dsn, db_util.TENANT)   # (#482)
         self.addCleanup(app.close)
         app.execute("SELECT set_config('app.tenant_id', %s, false)",
                     (db_util.TENANT,))

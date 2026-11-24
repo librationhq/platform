@@ -46,10 +46,11 @@ from unittest import mock
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
-from psycopg.conninfo import make_conninfo  # noqa: E402
 
 from packages.spine.intake import damper  # noqa: E402
+from packages.spine.runtime_identity import open_app_connection  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import install_app_login  # noqa: E402,E501
 from packages.spine.tests import test_repeat_alarm_holds as made  # noqa: E402
 
 BOUND = made.BOUND
@@ -70,39 +71,26 @@ def _deadlocks(conn):
                         "datname = current_database()").fetchone()[0]
 
 
-#: A test-only login that IS the application's role, as
+#: (#482: ~~a test-only login that IS the application's role, as
 #: `test_overflow_mark_and_scrub`'s probe is: NOSUPERUSER NOBYPASSRLS
 #: NOINHERIT, one membership, `spine_app` (0116), which it becomes at
-#: connection start. Made in each class's own cluster and dropped with it.
-APP_LOGIN, APP_PASSWORD = "waiting_holds_app_login", "waiting-holds-login"
+#: connection start~~: under the Fold the application's socket is admitted
+#: only when its session user IS `spine_app`, so a member login that sets
+#: the role is refused.) The application's own login, `spine_app`, made a
+#: login in each class's own cluster (`app_role_fixture.install_app_login`,
+#: its prior posture restored with the class); every connection the
+#: product would open on it here is opened through the product's own
+#: admission (`runtime_identity.open_app_connection`).
 
 
 def _make_app_login(cls):
-    with psycopg.connect(db_util.DSN, autocommit=True) as owner:
-        owner.execute("DROP ROLE IF EXISTS " + APP_LOGIN)
-        owner.execute(
-            "CREATE ROLE " + APP_LOGIN + " LOGIN PASSWORD '" + APP_PASSWORD
-            + "' NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEDB NOCREATEROLE "
-            "NOREPLICATION")
-        owner.execute("GRANT spine_app TO " + APP_LOGIN)
-    cls.addClassCleanup(_drop_app_login)
-    cls.app_dsn = make_conninfo(db_util.DSN, user=APP_LOGIN,
-                                password=APP_PASSWORD,
-                                options="-c role=spine_app")
-
-
-def _drop_app_login():
-    # a role is the cluster's: it goes, or the next class in this process
-    # finds the cluster changed and rebuilds
-    db_util.stop_db()
-    admin = db_util.DSN.rsplit("/", 1)[0] + "/template1"
-    with psycopg.connect(admin, autocommit=True) as conn:
-        conn.execute("DROP ROLE IF EXISTS " + APP_LOGIN)
+    cls.app_dsn = install_app_login(cls)
 
 
 def _app(self):
-    """The intake worker's own connection: the application's login."""
-    conn = psycopg.connect(self.app_dsn, autocommit=True)
+    """The intake worker's own connection: the application's login, as the
+    intake worker opens it (#482: through the socket's admission)."""
+    conn = open_app_connection(self.app_dsn, db_util.TENANT)
     self.addCleanup(conn.close)
     conn.execute("SELECT set_config('app.tenant_id', %s, false)",
                  (db_util.TENANT,))
@@ -115,10 +103,11 @@ def _app(self):
 
 
 def _app_conn(dsn):
-    """The door's own connection, as the application's login."""
+    """The door's own connection, as the application's login, admitted as
+    the door admits it (#482: `open_app_connection`)."""
     @contextlib.contextmanager
     def _conn():
-        conn = psycopg.connect(dsn, autocommit=True)
+        conn = open_app_connection(dsn, db_util.TENANT)
         try:
             yield conn
         finally:
@@ -127,7 +116,9 @@ def _app_conn(dsn):
 
 
 def _seat_conn(self):
-    seat = psycopg.connect(db_util.DSN, autocommit=True)
+    """A seat's act's own connection, as the console's route opens one: the
+    application's login, admitted (#482: ~~the owner's~~)."""
+    seat = open_app_connection(self.app_dsn, db_util.TENANT)
     self.addCleanup(seat.close)
     seat.execute("SELECT set_config('app.tenant_id', %s, false)",
                  (db_util.TENANT,))
@@ -206,7 +197,10 @@ def _after_the_queue_write(dsn):
 
     @contextlib.contextmanager
     def _conn():
-        conn = psycopg.connect(dsn, autocommit=True, cursor_factory=Cursor)
+        # (#482) admitted as the door admits it, then paused at the same
+        # statement: the pausing cursor is put on the admitted connection
+        conn = open_app_connection(dsn, db_util.TENANT)
+        conn.cursor_factory = Cursor
         try:
             yield conn
         finally:
@@ -235,6 +229,8 @@ class AlarmWaitingHolds(_Borrowed, unittest.TestCase):
         cls.conn.execute("SELECT set_config('app.tenant_id', %s, false)",
                          (db_util.TENANT,))
         _make_app_login(cls)
+        # (#482) the routes serve on the application's login, not the owner's
+        os.environ["SPINE_DATABASE_URL"] = cls.app_dsn
 
     def setUp(self):
         self.client.cookies.clear()
@@ -770,8 +766,10 @@ class AlarmWaitingHolds(_Borrowed, unittest.TestCase):
                     if not door_committed.wait(BOUND):
                         raise AssertionError("fixture: no commit")
                 return out
-        seat = psycopg.connect(self.app_dsn, autocommit=True,
-                               cursor_factory=AfterTheRead)
+        # (#482) the seat's connection admitted as the console's route
+        # admits it, then paused after its read as before
+        seat = open_app_connection(self.app_dsn, db_util.TENANT)
+        seat.cursor_factory = AfterTheRead
         self.addCleanup(seat.close)
         seat.execute("SELECT set_config('app.tenant_id', %s, false)",
                      (db_util.TENANT,))

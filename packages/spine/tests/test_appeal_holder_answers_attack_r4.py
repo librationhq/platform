@@ -70,13 +70,13 @@ class _WithAFifthSeat(base._Campus):
         """Her clock runs out (its start moved earlier: the one direction
         0142's guard allows, as the change's F2 and H1 move it) and one beat
         of the worker runs after hours with the fictional pager."""
-        from packages.spine import worker
         self._q("UPDATE spine.appeal_clocks SET started_at = started_at - "
                 "interval '300 minutes' WHERE tenant_id = %s AND "
                 "appeal_id = %s", T1, aid)
         wire = base.FakeWire()
-        out = worker.beat(self.conn, tenant_id=T1, adapter=wire,
-                          window_at=lambda now: "after_hours")
+        # (#482) on the application's admitted socket and the fold's own
+        # login, as `base._Campus._beat` runs every beat (~~the owner's~~)
+        out = self._beat(adapter=wire, window_at=lambda now: "after_hours")
         for organ in ("appeal_clock", "page", "page_delivery"):
             self.assertNotIn(organ, out["errors"], out["errors"])
         return wire
