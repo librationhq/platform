@@ -113,10 +113,14 @@ W5_MARGIN_MS = 100
 
 
 class RunnerTooSlow(Exception):
-    """Raised by a fixture, never by the product: this runner did not set
-    the witness's state up within `SLOW_BOUND` (or within the timing the
-    race itself requires), so the run judges nothing. It is not an
-    `AssertionError`, so unittest reports it as an ERROR, never a FAIL."""
+    """This run judges nothing. Either the runner did not bring the
+    witness's state about within `SLOW_BOUND`, or the timing the race itself
+    requires was not met (W5's margin; W4's overlap). The second can also
+    be reached by a product that is slow in that very place: the database
+    cannot tell a slow product from a stalled runner there, so the message
+    says so and prints what was measured. It is not an `AssertionError`, so
+    unittest reports it as an ERROR: never a pass, and never a statement
+    that the product is sound."""
 
 
 class HangGuardFired(RunnerTooSlow):
@@ -582,8 +586,10 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         if not overlapped:
             raise RunnerTooSlow(
                 f"no pass of worker 1 waited behind worker 0 and then went "
-                f"on, so the two record steps never overlapped: too slow to "
-                f"judge, which says nothing of the product: {did}")
+                f"on, so the two record steps never overlapped. This run "
+                f"cannot judge: a runner too slow to overlap them and a "
+                f"product whose second worker never waits behind the first "
+                f"look the same here: {did}")
 
     @_judged_inside_the_hang_guard
     def test_c_a_NAMED_HUMANS_ANSWER_is_not_REFUSED_the_MACHINE_YIELDS(self):
@@ -763,8 +769,9 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         if organ_waits is None and yielded:
             raise RunnerTooSlow(
                 "the organ yielded on a lock wait the watcher never read, so "
-                "when it began to wait is unknown: too slow to judge, which "
-                f"says nothing of the product: {result}")
+                "when it began to wait is unknown. This run cannot judge (a "
+                "product that yields without ever waiting reaches this "
+                f"too): {result}")
         if organ_waits is not None:
             began = (organ_waits - waitstart).total_seconds()
             if began > W5_MARGIN_MS / 1000:
@@ -772,8 +779,10 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
                     f"the organ's park write began {began:.3f} s after the "
                     f"human began waiting (each session's own lock wait in "
                     f"pg_locks); the race is judged only within "
-                    f"{W5_MARGIN_MS / 1000:.3f} s (W5_MARGIN_MS). Too slow "
-                    f"to judge, which says nothing of the product: {result}")
+                    f"{W5_MARGIN_MS / 1000:.3f} s (W5_MARGIN_MS). This run "
+                    f"cannot judge: a product that spends that long between "
+                    f"its release and its park write and a runner that "
+                    f"stalls there look the same to the database: {result}")
         self.assertEqual(result.get("human", (None,))[0], 200,
                          f"a named person's answer did not get 200: {result}")
         self.assertIn({"notice_id": notice, "error": "LockNotAvailable"},
