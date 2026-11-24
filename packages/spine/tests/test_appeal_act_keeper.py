@@ -20,9 +20,17 @@ state, a restored row, a row ahead of the clock), never by speed.
 Every identity, campus and seat is fictional (the fictional campus registry's
 seats; `example.edu`)."""
 import json
+import os
+import threading
+import time
 import uuid
 from datetime import timedelta
+from unittest import mock
 
+import psycopg
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
+
+from packages.spine.tests import db_util
 from packages.spine.tests import test_appeal_holder_answers as base
 
 T1, SOLO = base.T1, base.SOLO
@@ -30,14 +38,22 @@ OPS, DEAN, OKAFOR = base.OPS, base.DEAN, base.OKAFOR
 KEEPER = "an_appeal_act_follows_its_appeal"
 #: The walk's own copies of the refusals' words, never the product's
 #: constants: the new one (#858) and the one it must not reuse.
-UNTRACKED = ("The database is not tracking its activity, so who may answer "
-             "this appeal cannot be read. Nothing was written; an operator "
-             "must turn tracking back on.")
+#: (round one's W1: ~~"The database is not tracking its activity, so who
+#: may answer this appeal cannot be read. Nothing was written; an operator
+#: must turn tracking back on."~~: a session started while tracking was off
+#: stays untracked after it is turned back on, so the words must be true of
+#: both causes)
+UNTRACKED = ("The database is not tracking every session's activity, so who "
+             "may answer this appeal cannot be read. Nothing was written; an "
+             "operator must restore tracking for every session.")
 UNSETTLED = ("Who may answer this appeal cannot be read yet: a database "
              "transaction that began before this appeal was opened has not "
              "finished. Nothing was written; try again in a moment.")
+#: (round one: ~~"The record could not date this act in its appeal's order.
+#: Nothing was written."~~: it named no one to act, and a retry does not
+#: clear a missing keeper)
 UNKEPT = ("The record could not date this act in its appeal's order. Nothing "
-          "was written.")
+          "was written; an operator must repair how the record dates acts.")
 
 
 class _Keeper(base._Campus):
@@ -66,6 +82,9 @@ class _Keeper(base._Campus):
                          "keeper to date it: " + r.text)
         self.assertEqual(r.json()["detail"],
                          {"code": "record_unkept", "message": UNKEPT})
+        # no retry clears a missing keeper: an operator must act
+        self.assertNotIn("retry-after", {k.lower() for k in r.headers},
+                         "the unkept refusal sends the seat to a retry")
 
 
 class KeeperGone(_Keeper):
@@ -264,11 +283,16 @@ class BlindWait(_Keeper):
     """F9, F10 (#858): the wait refuses with its own words when it cannot see
     the activity it waits on, and every other refusal keeps its words."""
 
+    def _product_login(self):
+        """The login the product connects as (`SPINE_DATABASE_URL`, which
+        `base._Campus` points at the class's database)."""
+        return conninfo_to_dict(os.environ["SPINE_DATABASE_URL"])["user"]
+
     def _untracked(self):
         # FIXTURE: an operator turns activity tracking off for the login the
         # product connects as; every session it opens from here on starts
         # with it off (the test's own owner connection is already open)
-        [(login,)] = self._q("SELECT current_user::text")
+        login = self._product_login()
         self._q(f'ALTER ROLE "{login}" SET track_activities = off')
         self.addCleanup(self._q, f'ALTER ROLE "{login}" RESET '
                                  "track_activities")
@@ -310,7 +334,110 @@ class BlindWait(_Keeper):
         self.assertEqual(r.status_code, 503, r.text)
         self.assertEqual(r.json()["detail"],
                          {"code": "record_unsettled", "message": UNSETTLED})
-        self.assertEqual(r.headers.get("retry-after"), "5")
+        from packages.spine import appeal
+        self.assertEqual(r.headers.get("retry-after"),
+                         str(int(appeal.SETTLE_SECONDS)))
         act.commit()
         self.assertEqual(self._answer(OPS, aid).status_code, 200)
+
+    def _untracked_session(self, *, dbname=None, in_transaction):
+        """FIXTURE: a session of the owner's that tracks nothing (started
+        with `track_activities` off), on this database or another, idle or
+        inside a transaction begun now."""
+        dsn = make_conninfo(db_util.DSN, options="-c track_activities=off",
+                            **({"dbname": dbname} if dbname else {}))
+        conn = psycopg.connect(dsn, autocommit=not in_transaction)
+        self.addCleanup(conn.close)
+        conn.execute("SELECT now()")
+        [(pid,)] = conn.execute("SELECT pg_backend_pid()").fetchall()
+        self.assertEqual(
+            self._q("SELECT state FROM pg_stat_activity WHERE pid = %s", pid),
+            [("disabled",)], "fixture: the session is tracked")
+        return conn
+
+    def test_W2_a_switch_made_during_the_wait_s_own_poll_refuses(self):
+        """The guard holds for the whole wait, not only its first read: an
+        act begun before her contest keeps the wait polling (a tracked
+        transaction, seen); while it polls, an operator turns tracking off
+        for the server; the wait's next poll refuses, in its own words,
+        rather than go on reading activity the server no longer tracks.
+        The wait is parked at its own poll's sleep (an injected wait at a
+        known point), never caught by speed."""
+        from packages.spine import appeal
+        self._on_call(OPS)
+        mine = self._report("w2-server-switch")
+        act = self._connection(autocommit=False)
+        act.execute("SELECT now()")   # its transaction has begun
+        self.addCleanup(act.rollback)
+        aid = self._contest(mine)["appeal_id"]
+        polling, go = threading.Event(), threading.Event()
+
+        class Clock:
+            monotonic = staticmethod(time.monotonic)
+
+            @staticmethod
+            def sleep(seconds):
+                if not polling.is_set():
+                    polling.set()
+                    if not go.wait(base.BOUND):
+                        raise AssertionError("fixture: never released")
+                time.sleep(seconds)
+
+        def server(setting):
+            self._q(f"ALTER SYSTEM {setting}")
+            self._q("SELECT pg_reload_conf()")
+        self.addCleanup(server, "RESET track_activities")
+        with mock.patch.object(appeal, "time", Clock):
+            t, box = base._run(lambda: self._answer(OPS, aid))
+            self.assertTrue(polling.wait(base.BOUND),
+                            "fixture: the wait never polled")
+            server("SET track_activities = off")
+            # the postmaster has reloaded, and so signalled every backend,
+            # once a session it starts reads the new setting (a state that
+            # holds, read until it holds)
+            deadline = time.monotonic() + base.BOUND
+            while True:
+                with psycopg.connect(db_util.DSN, autocommit=True) as fresh:
+                    shown = fresh.execute(
+                        "SHOW track_activities").fetchone()[0]
+                if shown == "off":
+                    break
+                self.assertLess(time.monotonic(), deadline,
+                                "fixture: the server never reloaded")
+            go.set()
+            r = base._result(self, t, box)
+        self._refused_untracked(r)
+
+    def test_W3_an_untracked_session_with_no_transaction_does_not_refuse(self):  # noqa: E501
+        """THE CHOICE (round one's W1 cure, narrowed): an untracked session
+        that holds no transaction cannot hold an act dated before her
+        appeal. An act's moment in this tree is its transaction's start
+        (`now()`), or for an answer and a take-over the clock under the
+        appeal's lock; a transaction that session begins from here on
+        starts after her appeal opened. The wait refuses an untracked
+        session only while it holds a transaction (its own virtual
+        transaction's lock, which `pg_locks` shows whatever the session
+        tracks), whose start it cannot read."""
+        mine, aid = self._held("w3-idle-untracked")
+        self._untracked_session(in_transaction=False)
+        self.assertEqual(self._answer(OPS, aid).status_code, 200)
+
+    def test_W4_another_database_s_untracked_transaction_does_not_refuse(self):  # noqa: E501
+        """Only a client session of THIS database can stage an act on her
+        card; a session of another database cannot write this one's
+        staging."""
+        mine, aid = self._held("w4-other-database")
+        self._untracked_session(dbname="template1", in_transaction=True)
+        self.assertEqual(self._answer(OPS, aid).status_code, 200)
+
+    def test_W5_untracked_an_answered_or_unknown_appeal_keeps_its_reply(self):  # noqa: E501
+        """The guard runs where the wait reads the record, after the appeal
+        is found: an answered appeal is still 409 and an id this campus
+        does not have is still the flat 404 (round one's P10)."""
+        mine, aid = self._held("w5-replies")
+        self.assertEqual(self._answer(OPS, aid).status_code, 200)
+        self._untracked()
+        self.assertEqual(self._answer(OPS, aid).status_code, 409)
+        self.assertEqual(self._answer(OPS, str(uuid.uuid4())).status_code,
+                         404)
 

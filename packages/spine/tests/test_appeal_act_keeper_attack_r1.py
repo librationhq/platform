@@ -61,7 +61,6 @@ class TheWaitReadsOnlyItsOwnSession(keeper._Keeper):
             (T1, card, json.dumps({"notice_id": str(uuid.uuid4()),
                                    "_actor": {"type": "human", "ref": seat}})))
 
-    @unittest.expectedFailure
     def test_W1_a_session_opened_untracked_is_waited_for_once_tracking_is_back(self):  # noqa: E501
         """OPEN (#TBD-a-session-born-untracked; condition nobody has said we
         support: activity tracking switched off for the application's login
@@ -80,8 +79,6 @@ class TheWaitReadsOnlyItsOwnSession(keeper._Keeper):
         W1 and W1b pass, `test_appeal_act_keeper` is 14 OK and
         `test_appeal_holder_answers` 48 OK (expected failures 2). Its
         sentence must then also be true when tracking is already back on.
-        EXPECTED_FAILURE: #TBD-a-session-born-untracked, the answer's wait refuses, in words of its own cause, while any session it waits on is not tracked, whatever its own session reads
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
         """
         self._on_call(OPS)
         mine = self._report("w1-born-untracked")
@@ -113,7 +110,6 @@ class TheWaitReadsOnlyItsOwnSession(keeper._Keeper):
             "ops-lead, whose act on her report the record dates before her "
             "contest, answered her contest: " + r.text)
 
-    @unittest.expectedFailure
     def test_W1b_a_session_that_turned_its_own_tracking_off_is_waited_for(self):  # noqa: E501
         """OPEN, the same class (#TBD-a-session-born-untracked). In this
         tree the application connects as `postgres`, a superuser, so any of
@@ -123,8 +119,6 @@ class TheWaitReadsOnlyItsOwnSession(keeper._Keeper):
         reads every session it waits on, `state = 'disabled'`) closes both.
         Run undecorated on 9c19abac: `AssertionError: (200, 'ops-lead') ==
         (200, 'ops-lead')`, the same sentence as W1.
-        EXPECTED_FAILURE: #TBD-a-session-born-untracked, the answer's wait refuses, in words of its own cause, while any session it waits on is not tracked, whatever its own session reads
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
         """
         self._on_call(OPS)
         mine = self._report("w1b-self-untracked")
