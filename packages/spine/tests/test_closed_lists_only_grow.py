@@ -9,8 +9,7 @@ disjunct) unchanged, unless the migration declares the change on a line of its o
 A declaration or a pin that names no change its migration makes is red (a stale excuse). A misreading of the text is
 caught by PostgreSQL: the last restatement must hold exactly the live constraint's literals and arms. A list renamed,
 dropped and not re-added, or moved to a lookup table, a domain or an enum ends in one sentence saying what to do.
-CANNOT SEE: a restatement made by dynamic SQL (the anchor names the disagreement), and a kind no list ever admitted
-(the test of the code that writes it, which inserts the row, sees that).
+CANNOT SEE: dynamic SQL (the anchor names it) or a kind no list ever admitted (the writer's own test inserts it).
 """
 import pathlib
 import re
@@ -51,7 +50,6 @@ def _scan(text, i=0):
 
 
 def _close(text, i):
-    """The index of the parenthesis that closes the one at `i`; -1 if none does."""
     return next((j for j, d in _scan(text, i) if text[j] == ")" and d == 1), -1)
 
 
@@ -85,8 +83,7 @@ def _entries(body, key):
 
 
 def history(directory=MIGRATIONS):
-    """name -> [(migration, entries, arms, literals)] in file order; (constraint, migration, entry) -> declared reason;
-    and a sentence for each list a migration takes away from this reader."""
+    """Each list's restatements [(migration, entries, arms, literals)] in file order, the declarations, the sentences."""
     steps, declared, loud = {name: [] for name in LISTS}, {}, []
     for path in sorted(directory.glob("[0-9]*.sql")):
         raw = path.read_text(encoding="utf-8")
@@ -150,37 +147,40 @@ def anchor(cur, steps):
 
 
 class TheHistoryOnlyGrows(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        db_util.start_db()
-        cls.red, cls.steps = judge()
-        last = {n: seq[-1] for n, seq in cls.steps.items()}
-        with psycopg.connect(db_util.DSN) as conn, conn.cursor() as cur:
-            cls.anchored = anchor(cur, cls.steps)
-            cls.lost_arm = anchor(cur, {n: [(m, e, a[:-1], lit)] for n, (m, e, a, lit) in last.items()})
-            cls.lost_literal = anchor(cur, {n: [(m, e, a, set(sorted(lit)[1:]))] for n, (m, e, a, lit) in last.items()})
-            cls.unread = anchor(cur, {n: [] for n in LISTS})
-            cur.execute("ALTER TABLE spine.pages RENAME CONSTRAINT pages_subject_kind_check TO planted_name")
-            cls.renamed = anchor(cur, cls.steps)
-            conn.rollback()
-
+    """The text alone, so it names the loss even when a migration it reads cannot be applied."""
     def test_every_RESTATEMENT_keeps_what_the_one_before_it_had(self):
-        for name, seq in self.steps.items():
+        red, steps = judge()
+        for name, seq in steps.items():
             was = [(None, set())] + seq
             print(f"\n#923 {name}: " + "; ".join(f"{m[:4]} +{sorted(e - p[1])}" + (f" -{sorted(p[1] - e)}" if p[1] - e
                   else "") + (f" ({len(a)} arms)" if LISTS[name][2] else "") for p, (m, e, a, _) in zip(was, seq)),
                   file=sys.stderr)
-        self.assertEqual(self.red, [], "\n".join(self.red))
+        self.assertFalse(red, "\n".join(red))
+
+
+class TheLastRestatementIsTheLiveList(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        steps = judge()[1]
+        last = {n: seq[-1] for n, seq in steps.items()}
+        with psycopg.connect(db_util.DSN) as conn, conn.cursor() as cur:
+            cls.anchored = anchor(cur, steps)
+            cls.lost_arm = anchor(cur, {n: [(m, e, a[:-1], lit)] for n, (m, e, a, lit) in last.items()})
+            cls.lost_literal = anchor(cur, {n: [(m, e, a, set(sorted(lit)[1:]))] for n, (m, e, a, lit) in last.items()})
+            cls.unread = anchor(cur, {n: [] for n in LISTS})
+            cur.execute("ALTER TABLE spine.pages RENAME CONSTRAINT pages_subject_kind_check TO planted_name")
+            cls.renamed = anchor(cur, steps)
+            conn.rollback()
 
     def test_the_LAST_restatement_read_from_text_is_the_LIVE_list(self):
-        self.assertEqual(self.anchored, [], "\n".join(self.anchored))
+        self.assertFalse(self.anchored, "\n".join(self.anchored))
 
     def test_a_MISREAD_of_the_text_or_a_LIVE_list_gone_is_RED(self):
         for said in (self.lost_arm, self.lost_literal):
             self.assertEqual(sum("misread" in s for s in said), 3, said)
         self.assertEqual(sum("or no migration restates it" in s for s in self.unread), 3, self.unread)
-        self.assertEqual(len(self.renamed), 1, self.renamed)
-        self.assertIn("no pages_subject_kind_check", self.renamed[0])
+        self.assertTrue(len(self.renamed) == 1 and "no pages_subject_kind_check" in self.renamed[0], self.renamed)
 
 
 K, J = "(policy_key = 'k' AND value ? 'm')", "(policy_key IN ('j', 'i') AND value ? 'n')"
