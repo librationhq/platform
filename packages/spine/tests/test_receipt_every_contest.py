@@ -65,6 +65,13 @@ from packages.spine.tests.test_journey_1_member_reports import (  # noqa: E402
 REPO = pathlib.Path(__file__).resolve().parents[3]
 TENANT = db_util.TENANT
 SEAT, ONCALL, PW = "dean-rivera", "ops-lead", "meridian-sandbox"
+#: (2026-11-22, issue #651) the seat that takes over a contest nobody holds,
+#: so that it can be answered; ops-lead approves its zones only, so the
+#: registry's campus-wide order never reaches it
+TAKER = ONCALL
+#: the registry's campus-wide seats, which hold a contest when the on-call
+#: cannot (issue #651); a contest is unheld here only while both have left
+CAMPUS_WIDE = ("r-okafor", "dean-rivera")
 POLICY = "retention/v0:notice-delivery (fictional)"
 #: Ruling 69's mark, as her page prints it after each draft.
 MARK = "DRAFT — not seated"
@@ -206,24 +213,67 @@ class ReceiptEveryContest(unittest.TestCase):
                          response.text)
         return response.json()
 
-    def _sign_in(self):
-        signed_in = self.client.post(
+    def _sign_in(self, handle=SEAT, client=None):
+        signed_in = (client or self.client).post(
             "/api/console/session/login",
-            json={"handle": SEAT, "password": PW})
+            json={"handle": handle, "password": PW})
         self.assertEqual(signed_in.status_code, 200, signed_in.text)
 
-    def _answer(self, appeal_id, outcome):
-        """The authorized seat answers one contest (the console's route),
-        signed in on its own client, never on hers."""
-        signed_in = self.seat.post("/api/console/session/login",
-                                   json={"handle": SEAT, "password": PW})
-        self.assertEqual(signed_in.status_code, 200, signed_in.text)
+    def _holder(self, appeal_id, client):
+        """(2026-11-22, issue #651) The seat that holds this contest, read
+        from the record: only it answers. Where nobody holds it, a seat she
+        does not contest (`TAKER`) takes it over first, by its own recorded
+        act, so an unheld contest is answered only once it is held."""
+        [(holder,)] = self._rows(
+            "SELECT routed_to FROM spine.appeals WHERE tenant_id = %s "
+            "AND appeal_id = %s", TENANT, appeal_id)
+        if holder is None:
+            self._sign_in(TAKER, client)
+            taken = client.post(
+                f"/api/console/appeals/{appeal_id}/take-over",
+                json={"reason": "Fictional: nobody held this contest."})
+            self.assertEqual(taken.status_code, 200, taken.text)
+            holder = TAKER
+        self._sign_in(holder, client)
+        return holder
+
+    def _body(self, appeal_id, outcome):
         body = {"outcome": outcome,
                 "reason": "The fictional notice was reviewed."}
         if outcome == "record_expired":
             body["policy"] = POLICY
+        elif self._rows("SELECT 1 FROM spine.appeals WHERE tenant_id = %s "
+                        "AND appeal_id = %s AND NOT concerns ? 'report_id'",
+                        TENANT, appeal_id):
+            # issue #651: a question with no object names the cards it was
+            # checked against (none: the campus has none for it)
+            body["checked_cards"] = []
+        return body
+
+    def _nobody_holds(self):
+        """No on-call, and the registry's campus-wide seats have left: the
+        order finds nobody (issue #651). Undone after the test."""
+        with self.conn.cursor() as cur:
+            cur.execute("DELETE FROM spine.oncall_contacts WHERE "
+                        "tenant_id = %s", (TENANT,))
+            cur.execute("UPDATE spine.operators SET active = false WHERE "
+                        "tenant_id = %s AND handle = ANY(%s)",
+                        (TENANT, list(CAMPUS_WIDE)))
+        self.addCleanup(self._rows, "UPDATE spine.operators SET active = "
+                        "true WHERE tenant_id = %s AND handle = ANY(%s) "
+                        "RETURNING handle", TENANT, list(CAMPUS_WIDE))
+        self.addCleanup(self._rows, "INSERT INTO spine.oncall_contacts "
+                        "(tenant_id, contact_ref) VALUES (%s, %s) "
+                        "RETURNING contact_ref", TENANT, ONCALL)
+
+    def _answer(self, appeal_id, outcome):
+        """The authorized seat answers one contest (the console's route),
+        signed in on its own client, never on hers. (2026-11-22, issue
+        #651: ~~SEAT~~ the seat that holds it, `_holder`.)"""
+        self._holder(appeal_id, self.seat)
         response = self.seat.post(
-            f"/api/console/appeals/{appeal_id}/answer", json=body)
+            f"/api/console/appeals/{appeal_id}/answer",
+            json=self._body(appeal_id, outcome))
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(self._rows(
             "SELECT state, answer_class FROM spine.appeals WHERE "
@@ -434,11 +484,11 @@ class ReceiptEveryContest(unittest.TestCase):
         return report, first["appeal_id"], second["appeal_id"]
 
     def _reviewer_answer(self, appeal_id, outcome):
-        self._sign_in()
+        # ~~self._sign_in()~~ — issue #651: the holder (`_holder`)
+        self._holder(appeal_id, self.client)
         response = self.client.post(
             f"/api/console/appeals/{appeal_id}/answer",
-            json={"outcome": outcome,
-                  "reason": "The fictional notice was reviewed."})
+            json=self._body(appeal_id, outcome))
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(self._rows(
             "SELECT state, answer_class FROM spine.appeals WHERE "
@@ -522,12 +572,10 @@ class ReceiptEveryContest(unittest.TestCase):
     def test_an_UNHELD_contest_beside_a_HELD_one(self):
         """Where nobody holds a contest (no on-call, no assignee), its
         entry says only that she contested, as today, beside a held one."""
-        with self.conn.cursor() as cur:
-            cur.execute("DELETE FROM spine.oncall_contacts WHERE "
-                        "tenant_id = %s", (TENANT,))
-        self.addCleanup(self._rows, "INSERT INTO spine.oncall_contacts "
-                        "(tenant_id, contact_ref) VALUES (%s, %s) "
-                        "RETURNING contact_ref", TENANT, ONCALL)
+        # ~~the on-call removed alone~~ — 2026-11-22, issue #651: the
+        # registry's campus-wide seats hold a contest the on-call cannot, so
+        # nobody holds it only where they have left too (`_nobody_holds`)
+        self._nobody_holds()
         report, tag = self._report()
         receipt, rid = report["receipt"], report["report_id"]
         unheld = self._contest(
@@ -546,12 +594,15 @@ class ReceiptEveryContest(unittest.TestCase):
         self.assertEqual(held["words"], HELD, "fixture: nobody holds it")
         self._shows(receipt, rid, [(False, None), (True, None)],
                     "with an unheld contest and a held one")
+        # ~~[(False, "should_have_been"), …]~~ — 2026-11-22, issue #651: a
+        # contest nobody holds is answered only once a seat takes it over,
+        # by its own recorded act, so it is held when it is answered
         self._answer(unheld["appeal_id"], "should_have_been")
-        self._shows(receipt, rid, [(False, "should_have_been"),
+        self._shows(receipt, rid, [(True, "should_have_been"),
                                    (True, None)],
-                    "once the unheld contest was answered")
+                    "once the unheld contest was taken over and answered")
         self._answer(held["appeal_id"], "covered")
-        self._shows(receipt, rid, [(False, "should_have_been"),
+        self._shows(receipt, rid, [(True, "should_have_been"),
                                    (True, "covered")],
                     "once both were answered")
 
@@ -901,7 +952,9 @@ class ReceiptEveryContest(unittest.TestCase):
     def test_ONE_contest_keeps_TODAY_s_page_BYTE_for_BYTE(self):
         """With exactly one contest, her page is the one it was before this
         change, in each state: held and open, unheld and open, unheld and
-        answered, held and answered (each outcome). The bytes are built by
+        answered, held and answered (each outcome). (2026-11-22, issue #651:
+        ~~"unheld and answered"~~: taken over, then answered, which is held
+        and answered.) The bytes are built by
         journey 1's builder, never by the renderer."""
         cases = [(True, None), (True, "covered"), (True, "should_have_been"),
                  (True, "correctly_not_covered"), (True, "record_expired")]
@@ -915,12 +968,10 @@ class ReceiptEveryContest(unittest.TestCase):
                     self._answer(one["appeal_id"], outcome)
                 self._shows(report["receipt"], report["report_id"],
                             [(held, outcome)], "with one contest")
-        with self.conn.cursor() as cur:
-            cur.execute("DELETE FROM spine.oncall_contacts WHERE "
-                        "tenant_id = %s", (TENANT,))
-        self.addCleanup(self._rows, "INSERT INTO spine.oncall_contacts "
-                        "(tenant_id, contact_ref) VALUES (%s, %s) "
-                        "RETURNING contact_ref", TENANT, ONCALL)
+        # ~~the on-call removed alone~~ — 2026-11-22, issue #651: the
+        # registry's campus-wide seats hold a contest the on-call cannot, so
+        # nobody holds it only where they have left too (`_nobody_holds`)
+        self._nobody_holds()
         for outcome in (None, "covered"):
             with self.subTest(held=False, outcome=outcome):
                 report, tag = self._report()
@@ -929,8 +980,13 @@ class ReceiptEveryContest(unittest.TestCase):
                     f"Nobody told me the fictional {tag} hall was shut.")
                 if outcome:
                     self._answer(one["appeal_id"], outcome)
+                # ~~[(False, outcome)]~~ — 2026-11-22, issue #651: unheld
+                # and answered is no longer a state: a contest nobody holds
+                # is answered only once a seat has taken it over, and her
+                # page then says the held sentence it already has
                 self._shows(report["receipt"], report["report_id"],
-                            [(False, outcome)], "with one unheld contest")
+                            [(outcome is not None, outcome)],
+                            "with one contest nobody held")
 
 
 if __name__ == "__main__":

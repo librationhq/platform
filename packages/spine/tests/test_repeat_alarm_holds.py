@@ -240,15 +240,15 @@ class RepeatAlarmHolds(unittest.TestCase):
             db_util.TENANT, f"appeal:{report_id}", content_key(words))
         self.assertEqual(len(held), 1, "fixture: no content key to hold")
 
-    def _sign_in(self, client=None):
+    def _sign_in(self, client=None, handle=SEAT):
         signed_in = (client or self.client).post(
             "/api/console/session/login",
-            json={"handle": SEAT, "password": "meridian-sandbox"})
+            json={"handle": handle, "password": "meridian-sandbox"})
         self.assertEqual(signed_in.status_code, 200, signed_in.text)
 
-    def _seat(self, path, body, client=None):
+    def _seat(self, path, body, client=None, handle=SEAT):
         client = client or self.client
-        self._sign_in(client)
+        self._sign_in(client, handle)
         try:
             return client.post(path, json=body)
         finally:
@@ -445,7 +445,8 @@ class RepeatAlarmHolds(unittest.TestCase):
     def test_C1_two_identical_repeats_at_once_engage_once(self):
         """C-1. Two identical repeats on a reopened card. The first is
         paused inside its transaction after its writes (an injected wait in
-        `_named_human`); the second is observed waiting on the campus's
+        ~~`_named_human`~~ `_route`, its successor since issue #651, at the
+        same place in `open_appeal`); the second is observed waiting on the campus's
         appeal lock; then the first is released. Exactly one opens its own
         appeal and engages; the other folds into that act (the newest true
         act, the one that engaged): one engagement, one new act.
@@ -459,11 +460,11 @@ class RepeatAlarmHolds(unittest.TestCase):
         reopened = self._reopen(report["card_id"])
         self.assertEqual(reopened.status_code, 200, reopened.text)
         self._burst_live(report["report_id"], alarm)
-        pause = _Pause(appeal._named_human)
+        pause = _Pause(appeal._route)   # ~~appeal._named_human~~ (#651)
         one, two = _client(), _client()
         self.addCleanup(one.close)
         self.addCleanup(two.close)
-        with mock.patch.object(appeal, "_named_human", pause):
+        with mock.patch.object(appeal, "_route", pause):
             t1, b1 = _run(lambda: self._contest(report["receipt"], alarm, one))
             pause.entered.wait(15)
             t2, b2 = _run(lambda: self._contest(report["receipt"], alarm, two))
@@ -582,8 +583,9 @@ class RepeatAlarmHolds(unittest.TestCase):
         her = _client()
         self.addCleanup(her.close)
         with seat.transaction():
+            # (issue #651: ~~by=SEAT~~, who closed her card; the holder)
             appeal.answer_appeal(seat, tenant_id=db_util.TENANT,
-                                 appeal_id=first, by=SEAT, outcome="covered",
+                                 appeal_id=first, by=ONCALL, outcome="covered",
                                  reason="The fictional notice was reviewed.")
             thread, box = _run(
                 lambda: self._contest(report["receipt"], alarm, her))
@@ -633,10 +635,13 @@ class RepeatAlarmHolds(unittest.TestCase):
             tr, br = _run(lambda: self._contest(report["receipt"], alarm, her))
             self.assertTrue(pause.entered.wait(BOUND),
                             "fixture: the repeat never reached its fold")
+            # (2026-11-22, issue #651: the seat that holds her first alarm
+            # answers it, ~~SEAT~~ ONCALL: SEAT closed her card)
             ts, bs = _run(lambda: self._seat(
                 f"/api/console/appeals/{first}/answer",
                 {"outcome": "covered",
-                 "reason": "The fictional notice was reviewed."}, seat))
+                 "reason": "The fictional notice was reviewed."}, seat,
+                ONCALL))
             waited = _waiting_or_done(self.conn, ts)
             held_back = (ts.is_alive(), self._state(first))
             pause.go.set()

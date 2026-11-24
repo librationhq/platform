@@ -29,6 +29,7 @@ from packages.spine.tests.app_role_fixture import install_app_login  # noqa: E40
 
 TENANT = db_util.TENANT
 SEAT = "dean-rivera"  # 0092's fictional seeded seat
+HOLDER = "ops-lead"   # the on-call seated below, which holds her contests
 
 
 class AppealHitRecordAttack(unittest.TestCase):
@@ -56,7 +57,7 @@ class AppealHitRecordAttack(unittest.TestCase):
                         (TENANT,))
             cur.execute(
                 "INSERT INTO spine.oncall_contacts (tenant_id, contact_ref) "
-                "VALUES (%s, %s)", (TENANT, "ops-lead"))
+                "VALUES (%s, %s)", (TENANT, HOLDER))
 
     def setUp(self):
         self.client.cookies.clear()
@@ -95,9 +96,12 @@ class AppealHitRecordAttack(unittest.TestCase):
         self.assertEqual(len(held), 1, "fixture: no content key to hold")
 
     def _sign_in(self):
+        # (2026-11-22, issue #651: ~~SEAT~~: only the seat that holds a
+        # contest answers it, and this module's contests are held by the
+        # on-call it seats, `HOLDER`)
         signed_in = self.client.post(
             "/api/console/session/login",
-            json={"handle": SEAT, "password": "meridian-sandbox"})
+            json={"handle": HOLDER, "password": "meridian-sandbox"})
         self.assertEqual(signed_in.status_code, 200, signed_in.text)
 
     def _answer(self, appeal_id, outcome):
