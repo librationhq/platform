@@ -37,15 +37,27 @@ T1, SOLO = base.T1, base.SOLO
 OPS, DEAN, OKAFOR = base.OPS, base.DEAN, base.OKAFOR
 KEEPER = "an_appeal_act_follows_its_appeal"
 #: The walk's own copies of the refusals' words, never the product's
-#: constants: the new one (#858) and the one it must not reuse.
-#: (round one's W1: ~~"The database is not tracking its activity, so who
-#: may answer this appeal cannot be read. Nothing was written; an operator
-#: must turn tracking back on."~~: a session started while tracking was off
-#: stays untracked after it is turned back on, so the words must be true of
-#: both causes)
-UNTRACKED = ("The database is not tracking every session's activity, so who "
-             "may answer this appeal cannot be read. Nothing was written; an "
-             "operator must restore tracking for every session.")
+#: constants: the new ones (#858) and the one they must not reuse.
+#: `activity_untracked` is shown in ONE state since #865's round three: the
+#: wait's own session (a new connection per request) does not track, so the
+#: setting is off for its login, its database, the server or its
+#: connection, and an operator's setting is the remedy. (Round two's
+#: ~~"The database is not tracking every session's activity, ... an
+#: operator must restore tracking for every session."~~ was also shown for
+#: another session's transaction, where no setting reaches it: round two's
+#: finding X1. Round one's words are true again of the one state left.)
+UNTRACKED = ("The database is not tracking its activity, so who may answer "
+             "this appeal cannot be read. Nothing was written; an operator "
+             "must turn tracking back on.")
+#: `start_unread`: another session of this database holds, across two of
+#: the wait's polls, a transaction that shows no start (begun untracked; or
+#: its start never recorded, though it tracks again; or a WAL sender's). It
+#: clears when that transaction ends, so it carries `Retry-After` as
+#: `record_unsettled` does.
+UNREAD = ("Who may answer this appeal cannot be read yet: an open database "
+          "transaction does not show when it began. Nothing was written; try "
+          "again in a moment, and if it persists, an operator must end that "
+          "transaction.")
 UNSETTLED = ("Who may answer this appeal cannot be read yet: a database "
              "transaction that began before this appeal was opened has not "
              "finished. Nothing was written; try again in a moment.")
@@ -400,22 +412,25 @@ class BlindWait(_Keeper):
                         raise AssertionError("fixture: never released")
                 time.sleep(seconds)
 
-        def server(setting):
+        def server(setting, reads):
+            # FIXTURE: an operator sets tracking for the server and reloads;
+            # read from sessions started after it until one reads `reads`
+            # (a state that holds once reached), so neither this test nor
+            # the next starts a session before the setting takes effect
             self._q(f"ALTER SYSTEM {setting}")
             self._q("SELECT pg_reload_conf()")
-        self.addCleanup(server, "RESET track_activities")
+            deadline = time.monotonic() + base.BOUND
+            while _a_new_session_shows("track_activities") != reads:
+                self.assertLess(time.monotonic(), deadline,
+                                "fixture: the server never reloaded")
+        self.addCleanup(server, "RESET track_activities", "on")
         with mock.patch.object(appeal, "time", Clock):
             t, box = base._run(lambda: self._answer(OPS, aid))
             self.assertTrue(polling.wait(base.BOUND),
                             "fixture: the wait never polled")
-            server("SET track_activities = off")
             # the postmaster has reloaded, and so signalled every backend,
-            # once a session it starts reads the new setting (a state that
-            # holds, read until it holds)
-            deadline = time.monotonic() + base.BOUND
-            while _a_new_session_shows("track_activities") != "off":
-                self.assertLess(time.monotonic(), deadline,
-                                "fixture: the server never reloaded")
+            # once a session it starts reads the new setting
+            server("SET track_activities = off", "off")
             go.set()
             r = base._result(self, t, box)
         self._refused_untracked(r)
@@ -441,6 +456,94 @@ class BlindWait(_Keeper):
         mine, aid = self._held("w4-other-database")
         self._untracked_session(dbname="template1", in_transaction=True)
         self.assertEqual(self._answer(OPS, aid).status_code, 200)
+
+    def _refused_unread(self, r):
+        from packages.spine import appeal
+        self.assertEqual(r.status_code, 503, "an act settled over a "
+                         "transaction whose start it cannot read: " + r.text)
+        self.assertEqual(r.json()["detail"],
+                         {"code": "start_unread", "message": UNREAD})
+        self.assertEqual(r.headers.get("retry-after"),
+                         str(int(appeal.SETTLE_SECONDS)),
+                         "the refusal clears when that transaction ends")
+
+    def _unread_both_ways(self, tag, act):
+        """Her contest held by the on-call, opened after `act`'s
+        transaction began: the answer and the take-over are both refused,
+        nothing is written, and once that transaction ends (it stages
+        nothing) the answer walks: the refusal clears by itself."""
+        self._on_call(OPS)
+        mine = self._report(tag)
+        act.execute("SELECT now()")   # its transaction has begun
+        aid = self._contest(mine)["appeal_id"]
+        self.assertEqual(self._row(aid)[:2], ("routed", OPS),
+                         "fixture: not held by the on-call")
+        before = self._written()
+        self._refused_unread(self._answer(OPS, aid))
+        self._refused_unread(self._take(OKAFOR, aid))
+        self.assertEqual(self._written(), before, "a refusal wrote")
+        act.rollback()
+        self.assertEqual(self._answer(OPS, aid).status_code, 200)
+
+    def test_W6_a_transaction_begun_untracked_is_refused_until_it_ends(self):  # noqa: E501
+        """THIS MODULE'S OWN WITNESS of the others clause (round two's
+        table: with the clause removed only the reviewer's W1 and W1b went
+        red). A session started with tracking off holds a transaction begun
+        before her contest: the wait cannot read its start."""
+        act = _owner_session(untracked=True, in_transaction=True)
+        self.addCleanup(act.close)
+        self._unread_both_ways("w6-begun-untracked", act)
+
+    def test_W6b_a_transaction_whose_start_was_never_recorded_is_refused_until_it_ends(self):  # noqa: E501
+        """The third state the words must be true of: the session tracks
+        again (here its own `SET`; the reviewer's X1 does it at the server)
+        but its transaction's start was never recorded, and no setting
+        reaches it."""
+        act = _owner_session(untracked=True, in_transaction=True)
+        self.addCleanup(act.close)
+        act.execute("SELECT now()")
+        act.execute("SET track_activities = on")
+        [(pid,)] = act.execute("SELECT pg_backend_pid()").fetchall()
+        self.assertEqual(
+            self._q("SELECT state, xact_start FROM pg_stat_activity "
+                    "WHERE pid = %s", pid),
+            [("idle in transaction", None)], "fixture: its start is read")
+        self._unread_both_ways("w6b-start-unrecorded", act)
+
+    def test_W7_a_transaction_with_no_start_that_ends_before_the_next_poll_does_not_refuse(self):  # noqa: E501
+        """THE INSTANT (round two's note, measured in round three): a
+        tracked transaction takes its virtual transaction's lock an instant
+        before its start is recorded, and `pg_locks` and the sessions'
+        statistics are two reads, so an honest busy session can show a
+        held transaction with no start at one poll (measured: 27 of 358
+        polls at the wait's own 50 ms, against a session committing short
+        transactions; none was the same transaction with no start 50 ms
+        later). The wait refuses only a transaction it sees with no start
+        at two consecutive polls; one that has ended by the next poll was
+        never dated after it, and is committed or gone. Built here, by
+        construction, with an untracked session that holds a transaction at
+        the wait's first poll and ends it right after that poll's read (a
+        hook at the named statement, never speed): the answer walks."""
+        from packages.spine import appeal
+        mine, aid = self._held("w7-ends-before-the-next-poll")
+        act = _owner_session(untracked=True, in_transaction=True)
+        self.addCleanup(act.close)
+        act.execute("SELECT now()")
+        real, ended = psycopg.Cursor.execute, []
+
+        def execute(cur, query, params=None, **kw):
+            result = real(cur, query, params, **kw)
+            if (not ended and isinstance(query, str)
+                    and appeal._UNSEEN in query):
+                ended.append(query)
+                act.rollback()   # it ends before the wait's next poll
+            return result
+        with mock.patch.object(psycopg.Cursor, "execute", execute):
+            r = self._answer(OPS, aid)
+        self.assertTrue(ended, "fixture: the wait never read _UNSEEN")
+        self.assertEqual(r.status_code, 200, "an honest transaction that "
+                         "ended between two polls refused her holder: "
+                         + r.text)
 
     def test_W5_untracked_an_answered_or_unknown_appeal_keeps_its_reply(self):  # noqa: E501
         """The guard runs where the wait reads the record, after the appeal

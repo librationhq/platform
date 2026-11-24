@@ -151,7 +151,6 @@ class ASessionThatTracksAgainOrSwitchesBetweenReads(_Unread):
     session that turned tracking off and holds a transaction is refused for
     as long as it holds it, whatever its start'."""
 
-    @unittest.expectedFailure
     def test_X2_a_session_that_turns_its_tracking_back_on_inside_its_transaction_is_waited_for(self):  # noqa: E501
         """OPEN (#TBD-a-transaction-begun-untracked; condition: a superuser's
         session switches its own tracking). Started with tracking off, it
@@ -159,8 +158,6 @@ class ASessionThatTracksAgainOrSwitchesBetweenReads(_Unread):
         'idle in transaction', no `xact_start`. Run undecorated on
         84f67da7: `(200, 'ops-lead') == (200, 'ops-lead')`, X1's sentence.
         X1's measured cure closes it.
-        EXPECTED_FAILURE: #TBD-a-transaction-begun-untracked, the answer's wait refuses while any session holds a transaction whose start it cannot read
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
         """
         self._on_call(OPS)
         mine = self._report("x2-tracks-again")
@@ -178,7 +175,6 @@ class ASessionThatTracksAgainOrSwitchesBetweenReads(_Unread):
         r = self._answer(OPS, aid)
         self._she_is_answered_by_the_seat_she_contests(act, mine, aid, r)
 
-    @unittest.expectedFailure
     def test_X3_a_session_that_turns_its_tracking_off_between_the_poll_s_two_reads_is_waited_for(self):  # noqa: E501
         """OPEN (#TBD-the-poll-reads-twice; condition: a session's tracking
         switched at an instant between two statements of one poll: a
@@ -191,8 +187,6 @@ class ASessionThatTracksAgainOrSwitchesBetweenReads(_Unread):
         cure: both read in ONE statement (one snapshot of the sessions);
         then X3 passes, and with X1's cure beside it the three modules
         above are as X1 says.
-        EXPECTED_FAILURE: #TBD-the-poll-reads-twice, the poll reads who is untracked and who is older in one snapshot of the sessions
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
         """
         from packages.spine import appeal
         self._on_call(OPS)
@@ -217,7 +211,6 @@ class ASessionThatTracksAgainOrSwitchesBetweenReads(_Unread):
         self.assertTrue(switched, "fixture: the wait never read _UNSEEN")
         self._she_is_answered_by_the_seat_she_contests(act, mine, aid, r)
 
-    @unittest.expectedFailure
     def test_X4_a_transaction_held_by_a_replication_session_is_waited_for(self):  # noqa: E501
         """OPEN (#TBD-the-wait-reads-client-backends-only; condition: a login
         with the REPLICATION attribute, the superuser here, connects for
@@ -229,8 +222,6 @@ class ASessionThatTracksAgainOrSwitchesBetweenReads(_Unread):
         even with tracking on. Run undecorated on 84f67da7: `(200,
         'ops-lead') == (200, 'ops-lead')`. Measured: X1's cure with the WAL
         senders of this database read beside the client sessions closes it.
-        EXPECTED_FAILURE: #TBD-the-wait-reads-client-backends-only, the answer's wait reads every session of this database that can stage an act, a WAL sender running SQL included
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
         """
         self._on_call(OPS)
         mine = self._report("x4-walsender")
