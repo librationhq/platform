@@ -267,7 +267,6 @@ class DispatchExpiryAttackR6(unittest.TestCase):
                                 self._tasks(notice))
 
     # ── B · the end between the sweep's two reads ─────────────────────────
-    @unittest.expectedFailure
     def test_B_a_person_the_ends_seal_proves_reached_is_never_handed_to_a_human_as_unconfirmed(
             self):
         """A second worker sweeps while a third ends the dispatch. Pia's
@@ -282,8 +281,6 @@ class DispatchExpiryAttackR6(unittest.TestCase):
         does not confirm reach for this person. A human must check the last
         inch." about a person the record proves was reached, and the task
         stays open on every later beat.
-        EXPECTED_FAILURE: #TBD-sweep-reads-two-instants, the last-inch sweep reads every person's rows and the notices the clock ended at one instant (or re-proves the terminal set against the end's own seal), so a person the end proved reached is never tasked `dispatch_expired`; reachable only with a second worker sweeping while another ends the dispatch
-        EXPECTED_FAILURE_PATH: packages/spine/notify/restore_reach.py
 
         OPEN, not blocking: the end comes only from a worker's lifecycle
         organ, so it can fall inside a sweep only when a second worker runs
