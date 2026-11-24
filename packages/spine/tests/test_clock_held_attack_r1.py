@@ -184,7 +184,7 @@ class SpringForwardRelease(_Campus, unittest.TestCase):
         """At 03:05 PDT the planner sends a fresh routine notice at once, so
         the window is over; the notice held since 01:55 PST must be due by
         then. It is held until 03:30 PDT instead.
-        EXPECTED_FAILURE: #TBD-spring-forward-release, a held routine notice is due at the first instant the campus clock reads the window's end or later, on the spring-forward night as on every other
+        EXPECTED_FAILURE: #896, a held routine notice is due at the first instant the campus clock reads the window's end or later, on the spring-forward night as on every other
         EXPECTED_FAILURE_PATH: packages/spine/notify/cascade.py
         """
         held, sent, out = self._send("first", "+12015550142", self.HELD_AT)
@@ -221,7 +221,7 @@ class FallBackLapse(_Campus, unittest.TestCase):
         """The notice composed at 01:45 PDT is held: the campus's quiet hours
         have begun. A routine notice composed half an hour later, at 01:15
         PST, must be held too. It is sent at once.
-        EXPECTED_FAILURE: #TBD-fall-back-lapse, a routine notice composed after the campus's quiet hours began is held until they end, also in the hour the clock repeats
+        EXPECTED_FAILURE: #896, a routine notice composed after the campus's quiet hours began is held until they end, also in the hour the clock repeats
         EXPECTED_FAILURE_PATH: packages/spine/notify/cascade.py
         """
         quiet, sent, out = self._send("first", "+12015550144", self.QUIET_AT)
