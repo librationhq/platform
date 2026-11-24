@@ -373,11 +373,34 @@ class EpochFirstInBothLoops(_Refused, unittest.TestCase):
 
 
 class ADatabaseErrorIsNotARefusal(_Refused, unittest.TestCase):
-    """Its own campus database. A GUARD, green before the cure and kept
-    green by it: the cure isolates refusals by their TYPE, never by a bare
-    `except Exception`. Under the measured `except Exception` cure this
-    goes red."""
+    """Its own campus database. A GUARD: the cure isolates refusals by their
+    TYPE, never by a bare `except Exception`, so a database error at any of
+    the reads and writes the cure adds or moves is raised to the caller and
+    recorded nowhere. Four injection points, each a statement's own text:
+    - the drive's read of the queued rows;
+    - the seal check's read of the approval;
+    - the seal check's read of the signed snapshot;
+    - the refusal's own write onto the rows.
+
+    The first three are green before the cure (the drive raised them). The
+    fourth is red before it, because there is no recorder: the refused
+    notice's own `ValueError` is the organ's error instead. The cure "`except
+    Exception` around the seal check alone" turns the second and third
+    red; "`except Exception` around the whole body" turns all four red."""
     tearDownClass = loop.LivingLoop.__dict__["tearDownClass"]
+
+    #: (the point, a fragment that appears in that statement and no other
+    #: statement the release runs)
+    POINTS = (
+        ("the drive's queued-row read",
+         ("FROM spine.delivery_projections WHERE tenant_id = %s AND "
+          "notice_id = %s AND state = 'queued'",)),
+        ("the seal check's approval read",
+         ("SELECT a.artifact, a.rendering_hash, n.urgency",)),
+        ("the seal check's snapshot read",
+         ("SELECT inclusion_traces FROM spine.impact_snapshots",)),
+    )
+    RECORD = ("the refusal's write", ("SET detail", "IS DISTINCT FROM"))
 
     @classmethod
     def setUpClass(cls):
@@ -387,23 +410,11 @@ class ADatabaseErrorIsNotARefusal(_Refused, unittest.TestCase):
     def setUp(self):
         self.sign, _, _ = self._authority()
 
-    def test_a_DATABASE_ERROR_in_the_release_is_raised_never_recorded_as_refused(  # noqa: E501
-            self):
-        """A held notice is due. INJECTED: the drive's read of its queued
-        rows fails as a database fails (`OperationalError`). The release
-        raises it to its caller. It writes no refusal on the rows and seals
-        none, because nothing refused this notice: the database failed."""
-        card, notice = self._drafted_at("db-error", "routine")
-        self._approve(notice)
-        night, noon = _campus_at(23, 30), _campus_at(12, 0, days=2)
-        self.assertEqual(self._beat_at(night, j3.Phones())["errors"], {})
-        self.assertEqual(self._tokens(notice)[OKAFOR][2], "queued",
-                         "precondition: quiet hours held the notice")
+    def _raises_and_records_nothing(self, fragments, notices, noon):
         real = psycopg.Cursor.execute
 
         def failing(cur, query, *a, **k):
-            if ("FROM spine.delivery_projections WHERE tenant_id = %s AND "
-                    "notice_id = %s AND state = 'queued'") in str(query):
+            if all(f in str(query) for f in fragments):
                 raise psycopg.errors.OperationalError(
                     "the server closed the connection")
             return real(cur, query, *a, **k)
@@ -411,13 +422,62 @@ class ADatabaseErrorIsNotARefusal(_Refused, unittest.TestCase):
                 self.assertRaises(psycopg.errors.OperationalError):
             send.release_deferred(self.conn, tenant_id=T1,
                                   adapter=j3.Phones(), send_clock=noon)
-        details, seals = self._record(notice)
-        self.assertEqual(seals, 0, "a database error was sealed as a "
-                         "refusal")
-        self.assertFalse(any((d or "").startswith("release refused")
-                             for d in details),
-                         "a database error was written as a refusal")
+        for notice in notices:
+            details, seals = self._record(notice)
+            self.assertEqual(seals, 0, "a database error was sealed as a "
+                             "refusal")
+            self.assertFalse(any((d or "").startswith("release refused")
+                                 for d in details),
+                             "a database error was written as a refusal")
 
+    def test_a_DATABASE_ERROR_at_each_point_is_raised_never_recorded_as_refused(  # noqa: E501
+            self):
+        """A held notice is due at noon. At each point in turn, INJECTED, a
+        statement fails as a database fails (`OperationalError`): the
+        release raises it and writes and seals nothing. Then a refused
+        notice joins the held one, and the refusal's own write fails: that
+        too is raised and recorded nowhere."""
+        card, held = self._drafted_at("db-error", "routine")
+        _, refused = self._drafted("db-error-refused")
+        self._approve(held)
+        night, noon = _campus_at(23, 30), _campus_at(12, 0, days=2)
+        self.assertEqual(self._beat_at(night, j3.Phones())["errors"], {})
+        self.assertEqual(self._tokens(held)[OKAFOR][2], "queued",
+                         "precondition: quiet hours held the notice")
+        for point, fragments in self.POINTS:
+            with self.subTest(point=point):
+                self._raises_and_records_nothing(fragments, [held], noon)
+        # THE REFUSAL'S OWN WRITE, through the beat that first meets the
+        # refused notice (any earlier beat would already have recorded it):
+        # the database's error is the dispatch organ's error, by its own
+        # type, and nothing is written or sealed.
+        refused_card = self._notice_card(refused)
+        self._hand_mint(refused_card, refused, _legacy)
+        point, fragments = self.RECORD
+        real = psycopg.Cursor.execute
+
+        def failing(cur, query, *a, **k):
+            if all(f in str(query) for f in fragments):
+                raise psycopg.errors.OperationalError(
+                    "the server closed the connection")
+            return real(cur, query, *a, **k)
+        with self.subTest(point=point):
+            with mock.patch.object(psycopg.Cursor, "execute", failing):
+                out = self._beat_at(night, j3.Phones())
+            self.assertTrue(out["errors"].get("dispatch", "").startswith(
+                "OperationalError"), out["errors"])
+            for notice in (held, refused):
+                details, seals = self._record(notice)
+                self.assertEqual(seals, 0)
+                self.assertFalse(any((d or "").startswith("release refused")
+                                     for d in details),
+                                 "a database error was written as a refusal")
+
+    def _notice_card(self, notice):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT card_id::text FROM spine.notices WHERE "
+                        "tenant_id = %s AND notice_id = %s", (T1, notice))
+            return cur.fetchone()[0]
 
 if __name__ == "__main__":
     unittest.main()
