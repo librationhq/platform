@@ -12,7 +12,15 @@ primary seat, so `page.sent`'s `contact` and the delivery seal's
 FICTIONAL ONLY: a campus whose `synthetic` flag is not true is refused
 (409 `ROSTER_FICTIONAL_ONLY`), and every endpoint must be wholly a fiction
 number (`pii.ALLOWED_PHONE`); an email address is refused because this
-wire is SMS. Staff endpoints have no ruled retention class, so no real one
+wire is SMS.
+DIALABLE (#502 slice two): on the fictional campus every endpoint must also
+be in the dialable fictional form (422 `ROSTER_ENDPOINT_NOT_DIALABLE`),
+the one rule slice one's adapter sends by (`twilio_shape.
+is_dialable_fictional_number`, never a copy): a number the adapter would
+refuse before any byte would page as refused, and a refused page is never
+sent again. The check sits after the campus is read, so a campus that is
+not fictional is answered exactly as before (409, or 422 for a shape
+outside the register). Staff endpoints have no ruled retention class, so no real one
 may be written here.
 A seat ref is refused too (422, nothing written) when it is a way to
 reach a person, by `pii.addresses_a_person` (an address, a telephone
@@ -57,6 +65,7 @@ from packages.spine.api.session import (
     WitnessedOperator, _conn, require_operator)
 from packages.spine.page_delivery import (
     ManualFallbackRefused, record_manual_fallback as record)
+from packages.spine.notify.twilio_shape import is_dialable_fictional_number
 from packages.spine.pii import ALLOWED_PHONE, addresses_a_person
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
@@ -67,6 +76,11 @@ pages_router = APIRouter(prefix="/api/console/pages", tags=["console"])
 # DRAFT (A6): operator words, unseated.
 ROSTER_FICTIONAL_ONLY = ("Pager contacts can be set only on a fictional "
                          "campus in this phase.")
+# Routine (#502 slice two): what to write, never the number that was sent.
+DIALABLE_HOWTO = ("write it as +1, an admitted area code, 555, then a "
+                  "line from 0100 to 0199, for example +12015550161")
+ROSTER_ENDPOINT_NOT_DIALABLE = ("A pager number must be in the dialable "
+                                "fictional form: " + DIALABLE_HOWTO + ".")
 
 _REF = re.compile(r"^[!-~]{1,64}\Z")
 
@@ -113,7 +127,8 @@ class RosterIn(BaseModel):
     @classmethod
     def _endpoint(cls, v):
         if v is not None and not ALLOWED_PHONE.match(v.encode()):
-            raise ValueError("an endpoint must be a fictional SMS number")
+            raise ValueError("an endpoint must be a fictional SMS number; "
+                             + DIALABLE_HOWTO)
         return v
 
     @model_validator(mode="after")
@@ -157,6 +172,15 @@ def put_roster(body: RosterIn,
             raise HTTPException(409, detail={
                 "code": "ROSTER_FICTIONAL_ONLY",
                 "message": ROSTER_FICTIONAL_ONLY})
+        # The fictional campus: the dialable form only, before anything is
+        # written. The answer names what to write, never what was sent.
+        if not all(is_dialable_fictional_number(endpoint)
+                   for endpoint in (body.primary_endpoint,
+                                    body.backup_endpoint)
+                   if endpoint is not None):
+            raise HTTPException(422, detail={
+                "code": "ROSTER_ENDPOINT_NOT_DIALABLE",
+                "message": ROSTER_ENDPOINT_NOT_DIALABLE})
         cur.execute("SELECT pg_advisory_xact_lock(hashtextextended("
                     "'spine.oncall_roster|' || %s, 0))", (tenant_id,))
         cur.execute("SELECT coalesce(max(r.revision), 0) + 1 "
