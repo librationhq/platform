@@ -91,6 +91,19 @@ class GuestInput(unittest.TestCase):
         with tarfile.open(self.stage / "input.raw", "r:") as archive:
             self.assertIsNone(json.load(archive.extractfile("manifest.json"))["group"])
 
+    def test_valid_release_branch_produces_the_same_input_as_its_commit(self):
+        self.git("switch", "--detach", self.sha)
+        detached = self.pack(output="detached.raw")
+        self.assertEqual(detached.returncode, 0, detached.stderr)
+
+        release = "release/1.0+trial"
+        self.git("check-ref-format", "--branch", release)
+        self.git("switch", "--quiet", "-c", release, self.sha)
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.sha)
+        named = self.pack(output="named.raw")
+        self.assertEqual(named.returncode, 0, named.stderr)
+        self.assertEqual((self.stage / "named.raw").read_bytes(), (self.stage / "detached.raw").read_bytes())
+
     def test_excludes_casefolded_walls_env_and_credential_names(self):
         for name in ("ShEeTs/fixture.txt", "exchange/Sealed-Lane/fixture.txt", "folder/DoSSieR-fictional.txt",
                      "Crucible/aNsWeRs-fictitious.txt", "src/.ENV.local/example.txt", "src/.CREDENTIALS",
