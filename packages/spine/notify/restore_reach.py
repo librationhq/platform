@@ -331,8 +331,19 @@ _EXHAUSTED = ("(d.state = 'outcome_ambiguous' "
 #: ever attempted on it. This leg is closed: it was withheld only because
 #: an attempt on another channel was reported delivered, and that report
 #: has since been contradicted by the carrier.
+#: **ANCHORED ON THE CANCEL'S OWN MARK, NEVER ON FREE TEXT (#871's review).**
+#: The cancel writes `COALESCE(detail || ' — ', '') || 'cancelled: sms
+#: delivered first'` (`send.py::record_dlr`), so its mark is the whole
+#: detail or its END after " — ". A notice's end writes "… — notice
+#: resolved: never sent — <a seat's typed reason>", and a typed reason may
+#: say anything, "sms delivered first" included: an unanchored LIKE would
+#: read that END row as a closed channel and task a person for whom nothing
+#: was ever attempted. So the mark must be the detail's end, and a row
+#: carrying the end's own mark (": never sent") is never this leg.
 _SIBLING_CANCELLED = ("(d.state = 'endpoint_suppressed' "
-                      "AND coalesce(d.detail, '') LIKE %(cancelled)s)")
+                      "AND (coalesce(d.detail, '') = %(cancel_mark)s "
+                      "  OR coalesce(d.detail, '') LIKE %(cancel_suffix)s) "
+                      "AND coalesce(d.detail, '') NOT LIKE %(its_end)s)")
 _CLOSED = ("(d.state = 'failed' OR " + _EXHAUSTED + " "
            "OR " + _SIBLING_CANCELLED + " "
            "OR (d.accepted_at IS NOT NULL "
@@ -454,6 +465,10 @@ _OBLIGATION_ENDED = ("declaration_revoked",)
 #: asked. This mark still reads as "no surviving obligation" here, which is
 #: true of the cancelled leg itself: the obligation is carried by the task.
 _ENDING_MARKS = (": never sent", " delivered first")
+#: The sibling cancel's whole mark for an SMS that was delivered first
+#: (`send.py::record_dlr`: f"cancelled: {channel} delivered first"); read
+#: anchored by `_SIBLING_CANCELLED`.
+_SIBLING_CANCEL_MARK = "cancelled: sms delivered first"
 
 
 def _policy(cur) -> dict[str, int]:
@@ -605,7 +620,8 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
              "resends": RESENDS_ON_AMBIGUITY,
              "ending": [f"%{mark}%" for mark in _ENDING_MARKS],
              "its_end": f"%{_ENDING_MARKS[0]}%",
-             "cancelled": "%cancelled: sms delivered first%",
+             "cancel_mark": _SIBLING_CANCEL_MARK,
+             "cancel_suffix": f"% — {_SIBLING_CANCEL_MARK}",
              "t": tenant_id, "n": notice_id})
         rows = cur.fetchall()
         candidates = []
