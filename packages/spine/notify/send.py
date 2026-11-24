@@ -23,14 +23,17 @@ RECORDED per person:
      `delivery.state_changed`. A person with no consented endpoint is
      `endpoint_suppressed` + sealed — a recorded fact, never a silent
      skip.
-     **THE RUNG IS PER CHANNEL, AND THIS LINE USED TO SAY
-     `gateway_accepted` FOR BOTH (0088).** §5.6a's evidence table
-     (ARCHITECTURE.md:799) grounds each state in what the channel can
-     actually give: an SMS provider's accept IS the gateway rung, but an
-     ESP's accept is `dispatched` — "our vendor took it" — and
-     `gateway_accepted` belongs to the RECIPIENT MX's own SMTP 250,
-     which arrives later on a webhook or never. `_ACCEPT_STATE` below
-     holds that table; `record_dlr` holds the moves above it.
+     **THE RUNG IS WHAT THE CHANNEL'S EVIDENCE GROUNDS, AND THIS LINE
+     USED TO SAY `gateway_accepted` FOR BOTH (0088), THEN FOR SMS ALONE
+     (until #512).** §5.6a's evidence table (ARCHITECTURE.md:843) puts a
+     provider's accept at `dispatched` on BOTH channels — "our vendor took
+     it" — and `gateway_accepted` on the far side's own answer: the
+     carrier's DLR `delivered` on SMS, the RECIPIENT MX's SMTP 250 on
+     email, each arriving later or never. Founder ruling 161 (SMS-1): *"A
+     provider's accept becomes "dispatched"; only the carrier's delivery
+     report earns "gateway-accepted" and counts as reached."*
+     `_ACCEPT_STATE` below holds the accept; `record_dlr` holds the moves
+     above it.
   5. `dispatching → notice_active` when the dispatch act completes (every
      row terminal-or-accepted). **INTERPRETIVE CHOICE, STATED:** this CAS
      stages no event of its own — `notice.dispatched` + the per-row
@@ -43,10 +46,10 @@ The ADAPTER IS A SEAM (`sms.py`): no provider, credential, or network
 exists behind it in this repo — the real Twilio adapter lands at the wire
 gate. `record_dlr` is the PROVIDER's half — the carrier's DLR on SMS and
 the ESP's bounce/delivery event on email, each moved to the rung ITS OWN
-channel earns. Email's half now has a door: `POST /webhooks/email/events`
-in `api/app.py` translates the ESP's event names into this function's
-ratified words (SMS's inbound DLR callback lands with the real Twilio
-adapter at the wire gate).
+channel earns, each found only on the channel of the door it came through.
+Email's half has a door: `POST /webhooks/email/events` in `api/app.py`
+translates the ESP's event names into this function's ratified words. SMS's
+carrier-report door is #512's next slice, with #561's authentication.
 
 **THE THREE CRASH SCHEDULES, ALL NAMED, ALL RECOVERABLE (the D1 door's
 F3):** (i) a worker death mid-loop leaves rows `queued` and the notice
@@ -73,8 +76,11 @@ capability link (`{base}/n/{page_token}`) outside the signed bytes
 witness greps for it.
 
 NOT DONE (named): the email fallback cascade (D3); consent webhooks (D4);
-late carrier contradiction after `carrier_delivered` (refused loudly
-today — recordability is D4's question).
+late carrier contradiction after a legacy `carrier_delivered` (refused
+loudly). Since #512 a carrier's "failed" after its own "delivered" IS
+recorded (`gateway_accepted → failed`, `_DLR_MOVE`); "delivered" after
+"failed" is refused. The SMS carrier's own door is #512's next slice, with
+#561's authentication; until it lands the carrier's half is library-only.
 
 **NO OPERATOR EVER LEARNS OF A SUPPRESSION OR A STRANDING FROM THIS
 MODULE.** Every one is sealed and rowed, and `spine.delivery_projections`
@@ -142,14 +148,18 @@ from packages.spine.tenancy import assert_session_tenant
 _ACTOR = {"type": "system_job", "ref": "notify.send"}
 _LOG = logging.getLogger(__name__)
 
-#: §5.6a'S EVIDENCE TABLE AT THE ACCEPT (ARCHITECTURE.md:799): what a
+#: §5.6a'S EVIDENCE TABLE AT THE ACCEPT (ARCHITECTURE.md:843): what a
 #: provider's "yes" GROUNDS, per channel. This is one line of code and a
 #: whole rung of honesty.
 #:
-#:   * SMS — "provider API accept" IS the gateway-accepted cell. Twilio
-#:     taking the message is that channel's gateway fact; the rung above
-#:     it (`carrier_delivered`) is the carrier's DLR, and `record_dlr`
-#:     is where it is earned.
+#:   * SMS — "provider API accept" is the DISPATCHED cell, and the
+#:     gateway-accepted cell reads "carrier DLR `delivered`". Until #512
+#:     this line wrote `gateway_accepted` at the provider's accept, the
+#:     last-inch sweep counted that as reach, and the ratified 30-minute
+#:     SMS window timed nothing: a text no carrier ever delivered counted
+#:     as reaching its person for ever. Founder ruling 161 (SMS-1): the
+#:     provider's accept is `dispatched`; only the carrier's report, at
+#:     `record_dlr`, earns `gateway_accepted`.
 #:   * EMAIL — "ESP accept" is the DISPATCHED cell, and the
 #:     gateway-accepted cell reads "recipient MX SMTP 250 (bounces
 #:     demote)". Two different mail servers, and only the second is the
@@ -162,7 +172,7 @@ _LOG = logging.getLogger(__name__)
 #: new channel's accept earns is a canon question, and defaulting it
 #: would answer that question by accident (the same fail-loud discipline
 #: the policy reads in `run_send` carry).
-_ACCEPT_STATE = {"sms": "gateway_accepted", "email": "dispatched"}
+_ACCEPT_STATE = {"sms": "dispatched", "email": "dispatched"}
 
 
 def wall_clock() -> datetime:
@@ -220,12 +230,12 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
     Q-28's prefetch window has to measure from the moment the bytes left,
     and every timestamp on the row before this one MOVED: `updated_at` is
     the mover's clock, and the state the old filter keyed on is a state
-    the record leaves. So the first move to an accept-class rung —
-    `_ACCEPT_STATE`'s own values, `gateway_accepted` for sms and
-    `dispatched` for email — records `accepted_at`, and the COALESCE means
-    email's SECOND accept-class rung (`dispatched → gateway_accepted`,
-    when the MX answers) cannot re-date it. The schema refuses a re-stamp
-    too; this expression simply never asks.
+    the record leaves. So the first move to an accept rung —
+    `_ACCEPT_STATE`'s own value, `dispatched` on both channels since #512 —
+    records `accepted_at`, and the far side's answer later
+    (`dispatched → gateway_accepted`: the carrier's DLR on SMS, the MX's
+    250 on email) cannot re-date it: it is not in the stamped set, the
+    COALESCE never asks, and the schema refuses a re-stamp anyway.
 
     **BOTH STAMPS TAKE THE CALLER'S SEND CLOCK WHEN ONE IS PASSED.** Every
     send path (`run_send`, the resume, the release, the sweep and the
@@ -1480,14 +1490,31 @@ def stop_email_by_link(cur, *, tenant_id: str, delivery_id: str,
 #: THINGS, WHICH IS THE TABLE'S WHOLE POINT.** No status vocabulary is
 #: invented here: `delivered`/`failed` are the ratified DLR words this
 #: function has always taken, and the CHANNEL — read off the row, never
-#: off the caller — decides the rung. On SMS a carrier's "delivered" is
-#: the hand-off fact `carrier_delivered`. On EMAIL the same notification
-#: is the recipient MX's SMTP 250, which canon puts at `gateway_accepted`
-#: and calls the honest ceiling — *"accepted by their mail server"* — with
-#: NOTHING above it, ever. The provider's own event names (SES's
+#: off the caller — decides the rung. **SINCE #512 (SMS-1, founder ruling
+#: 161) BOTH CHANNELS' "delivered" EARN `gateway_accepted`, EACH ON ITS OWN
+#: EVIDENCE:** on SMS the carrier's DLR (canon's cell: *"carrier DLR
+#: `delivered` (carrier-asserted…)"*), on EMAIL the recipient MX's SMTP
+#: 250 (*"accepted by their mail server"*); each is its channel's honest
+#: ceiling, with NOTHING above it, ever. (Until #512 the SMS accept was
+#: already `gateway_accepted` and a carrier's "delivered" was written one
+#: rung higher, `carrier_delivered`, a rung canon does not have. A row
+#: written then keeps it, and its identity triple below.) The provider's own event names (SES's
 #: `Delivery`/`Bounce`/`Complaint`) are translated at the webhook, where
 #: the provider's shape belongs; `api/app.py` carries that map beside its
 #: Twilio-shaped sibling.
+#:
+#: **THE SMS MOVES (#512):**
+#:   * `dispatched → gateway_accepted` — the carrier reported delivery;
+#:   * `dispatched → failed` — the carrier reported the message failed or
+#:     undelivered: the channel is dead, and the last-inch sweep tasks the
+#:     person at once (R6 flag 5);
+#:   * `gateway_accepted → failed` — **the carrier's "failed" after its own
+#:     "delivered" is RECORDED (#512's design attack, decided on #512):**
+#:     refusing it left a person the carrier says it failed counted as
+#:     reached, untasked, and on a cascade read as told (the attack's b1,
+#:     b3, b5). The record keeps the later fact; a human is asked.
+#: "Failed" then "delivered" stays REFUSED: a late contradiction to a dead
+#: channel is not a resurrection, and the person's task stands.
 #:
 #: The three EMAIL moves are the three §5.6a licenses, and no more:
 #:   * `dispatched → gateway_accepted` — the MX answered 250;
@@ -1517,9 +1544,9 @@ def stop_email_by_link(cur, *, tenant_id: str, delivery_id: str,
 #: evacuation, and the person it is owed to said stop.
 #:
 #: A triple absent from this table is REFUSED BY NAME. That is where a
-#: bounce arriving after `carrier_delivered` dies: no such edge exists in
-#: the schema either (0070's list), and a late contradiction to a
-#: reported delivery is a recordability question nobody has ruled.
+#: report arriving after a legacy `carrier_delivered` dies (no such edge
+#: exists in the schema either, 0070's list), and where "delivered" after
+#: "failed" dies on both channels.
 #:
 #: **THE IDENTITY TRIPLES ARE LOAD-BEARING, NOT DECORATION (lens A's
 #: F1).** A provider retries, and the retry reads a row already carrying
@@ -1548,8 +1575,11 @@ def stop_email_by_link(cur, *, tenant_id: str, delivery_id: str,
 #: without another primary move or seal. Recovery still requires a retry;
 #: this is not whole-call atomicity or a new reconciliation worker.
 _DLR_MOVE = {
-    ("sms", "delivered", "gateway_accepted"): "carrier_delivered",
+    ("sms", "delivered", "dispatched"): "gateway_accepted",
+    ("sms", "delivered", "gateway_accepted"): "gateway_accepted",
+    ("sms", "failed", "dispatched"): "failed",
     ("sms", "failed", "gateway_accepted"): "failed",
+    # legacy: a row a carrier's "delivered" moved before #512
     ("sms", "delivered", "carrier_delivered"): "carrier_delivered",
     ("sms", "failed", "failed"): "failed",
     ("email", "delivered", "dispatched"): "gateway_accepted",
@@ -1564,14 +1594,22 @@ _DLR_MOVE = {
 
 #: THE CHANNELS WHOSE COMPLAINT LAW IS RATIFIED — derived from the table
 #: above so the SUPPRESSION can never outrun the MOVES. Founder ruling 7
-#: is about an ESP complaint; `_dlr_row` finds a row by its provider ref
-#: and does not care which door the event came through, so without this
-#: an SMS receipt posted to the email webhook would stop a PHONE on a
-#: ruling that never mentioned one — a consent act invented at an
-#: unauthenticated port. A complaint on a channel with no ratified law
+#: is about an ESP complaint. Since #512 `_dlr_row` finds a row by its
+#: provider ref AND the channel of the door the event came through, so an
+#: SMS receipt posted to the email webhook finds no row at all; this set
+#: stays as the second belt: a complaint on a channel with no ratified law
 #: suppresses nothing and refuses loudly, which is what "unruled" means.
 _COMPLAINT_CHANNELS = frozenset(
     channel for channel, status, _state in _DLR_MOVE if status == "complaint")
+
+#: THE (channel, rung) PAIRS THAT MEAN A NETWORK HANDED THE MESSAGE TO HER
+#: OWN DEVICE, and the only ones on which the cascade cancels a held
+#: sibling (`record_dlr`, below). Since #512 the carrier's "delivered" puts
+#: an SMS row at `gateway_accepted`; a row moved before #512 holds the old
+#: `carrier_delivered`. Email's `gateway_accepted` (the recipient's MX) is
+#: deliberately absent.
+_HANDED_TO_HER_DEVICE = frozenset({("sms", "gateway_accepted"),
+                                   ("sms", "carrier_delivered")})
 
 #: HOW MANY TIMES A LOST RACE IS RE-DECIDED before the record gives up.
 #: Two provider events answering about one send settle in ONE extra pass
@@ -1582,11 +1620,22 @@ _COMPLAINT_CHANNELS = frozenset(
 _DLR_ATTEMPTS = 3
 
 
-def _dlr_row(conn, *, tenant_id, provider_ref):
-    """The ONE delivery a provider ref answers about, or the refusal that
-    says why there is not one. Re-read on EVERY attempt: after a lost CAS
-    the row is no longer what this thread read, and re-deciding against
-    the stale read is exactly how a losing answer gets thrown away."""
+def _dlr_row(conn, *, tenant_id, provider_ref, channel):
+    """The ONE delivery a provider ref answers about ON THE CHANNEL OF THE
+    DOOR IT CAME THROUGH, or the refusal that says why there is not one.
+    Re-read on EVERY attempt: after a lost CAS the row is no longer what
+    this thread read, and re-deciding against the stale read is exactly how
+    a losing answer gets thrown away.
+
+    **THE CHANNEL IS THE DOOR'S, NEVER THE REFERENCE'S (#512).** Found by
+    reference alone, an event at the email door carrying an SMS row's
+    receipt moved the SMS row (measured: `gateway_accepted →
+    carrier_delivered` on a Delivery, `→ failed` on a Bounce), and after
+    SMS-1's writer it would have lifted a texted person to the carrier's
+    rung on an email event. Two providers' ids are not a namespace: nothing
+    makes `receipt_ref` unique, and the same reference on a person's SMS
+    and email rows made both doors refuse her real bounce on every retry.
+    Each door now answers only about its own channel's rows."""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
@@ -1595,12 +1644,13 @@ def _dlr_row(conn, *, tenant_id, provider_ref):
             "FROM spine.delivery_projections d "
             "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
             "AND n.notice_id = d.notice_id "
-            "WHERE d.tenant_id = %s AND d.receipt_ref = %s",
-            (tenant_id, provider_ref))
+            "WHERE d.tenant_id = %s AND d.receipt_ref = %s "
+            "AND d.channel = %s",
+            (tenant_id, provider_ref, channel))
         rows = cur.fetchall()
     if not rows:
         raise ValueError(
-            f"no delivery carries ref {provider_ref!r} — "
+            f"no {channel} delivery carries ref {provider_ref!r} — "
             "a DLR for a send this record does not know is refused, "
             "never absorbed")
     if len(rows) > 1:
@@ -1615,12 +1665,18 @@ def _dlr_row(conn, *, tenant_id, provider_ref):
 
 
 def record_dlr(conn, *, tenant_id: str, provider_ref: str,
-               status: str) -> None:
+               status: str, channel: str) -> None:
     """The PROVIDER's half (webhook-shaped): `delivered` or `failed` for a
     row that is still answerable, moved to the rung ITS OWN CHANNEL earns
     (`_DLR_MOVE`). Anything else refuses — an unknown status must never be
     guessed into a state, and a known one must never be guessed into the
     wrong channel's rung.
+
+    **`channel` IS THE DOOR'S, REQUIRED AND KEYWORD-ONLY (#512).** The email
+    events door passes `"email"`; the SMS carrier's door (#512's next
+    slice, with #561's authentication) will pass `"sms"`; a caller with no
+    door says which channel it means. A row on another channel is not this
+    door's to move (`_dlr_row`).
 
     **THIS FUNCTION WAS SMS-SHAPED IN EVERY JOINT AND TOOK EMAIL ANYWAY.**
     It hard-filtered `state='gateway_accepted'` and carried NO channel
@@ -1706,7 +1762,8 @@ def record_dlr(conn, *, tenant_id: str, provider_ref: str,
         # It is idempotent by construction (supersede-then-insert on
         # CHANGE only), so running it on every retry writes nothing new.
         _, _, _, _, channel, _, endpoint = _dlr_row(
-            conn, tenant_id=tenant_id, provider_ref=provider_ref)
+            conn, tenant_id=tenant_id, provider_ref=provider_ref,
+            channel=channel)
         if endpoint and channel in _COMPLAINT_CHANNELS:
             with conn.transaction(), conn.cursor() as cur:
                 record_endpoint_suppression(
@@ -1716,7 +1773,8 @@ def record_dlr(conn, *, tenant_id: str, provider_ref: str,
     for _ in range(_DLR_ATTEMPTS):
         (delivery_id, card_id, notice_id, recipient_ref, channel,
          state, _endpoint) = _dlr_row(conn, tenant_id=tenant_id,
-                                      provider_ref=provider_ref)
+                                      provider_ref=provider_ref,
+                                      channel=channel)
         to = _DLR_MOVE.get((channel, status, state))
         if to is None:
             raise ValueError(
@@ -1743,7 +1801,7 @@ def record_dlr(conn, *, tenant_id: str, provider_ref: str,
             # primary fact is complete, but its separate queued-sibling
             # cancellation may have been interrupted. Reuse that same
             # conditional transaction without moving or sealing it again.
-            if to == "carrier_delivered":
+            if (channel, to) in _HANDED_TO_HER_DEVICE:
                 break
             return
         try:
@@ -1761,13 +1819,13 @@ def record_dlr(conn, *, tenant_id: str, provider_ref: str,
         break
     else:
         now = _dlr_row(conn, tenant_id=tenant_id,
-                       provider_ref=provider_ref)[5]
+                       provider_ref=provider_ref, channel=channel)[5]
         raise EpochStale(
             f"delivery {delivery_id!r} lost {_DLR_ATTEMPTS} races to "
             f"ANOTHER PROVIDER EVENT: {state!r} → attempted {to!r}, the "
             f"row now reads {now!r} — this {channel!r} {status!r} is NOT "
             "on the record") from lost
-    if to == "carrier_delivered":
+    if (channel, to) in _HANDED_TO_HER_DEVICE:
         # **THE CASCADE FINALLY CANCELS ITS FALLBACK (D3 docket d).** The
         # stagger holds the fallback channel behind the primary by the
         # policy window; if the primary is CONFIRMED delivered while the
@@ -1790,9 +1848,11 @@ def record_dlr(conn, *, tenant_id: str, provider_ref: str,
         # the demote edge above exists. Cancelling on that evidence trades
         # a DUPLICATE (canon: a tolerated harm) for a possible DROP
         # (canon: *"this machine does not take that trade for anyone"*),
-        # backwards. `carrier_delivered` is the only rung in the whole
-        # table that means a network handed the message to the person's
-        # own device, and it is the only one that may cancel.
+        # backwards. Only a carrier's report that the network handed the
+        # message to her own device may cancel: since #512 that is SMS at
+        # `gateway_accepted` (legacy rows: `carrier_delivered`), keyed on
+        # the CHANNEL as well as the rung, because email's
+        # `gateway_accepted` is the MX and must never cancel.
         with conn.transaction(), conn.cursor() as cur:
             cur.execute(
                 "UPDATE spine.delivery_projections SET "
