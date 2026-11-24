@@ -182,6 +182,12 @@ HUMAN_ACT_LITERALS = frozenset({
     "notice.resolved",         # notify/lifecycle.py — a human ends it
     "correction.issued",       # notify/correction.py — the confession's root
     "restore_reach.resolved",  # notify/restore_reach.py — the last inch
+    # record_requests.py (issue #528, 2026-11-25) — a shield seat's answer to
+    # a person who asked what the campus holds or did about her, its pass to
+    # the backup, and its bulk answer to a flood: card-less, and a named
+    # seat's alone. An answer to her with nobody's name on it is the F5
+    # defect at the one door that promises her a named human.
+    "access.door_answered",
     # verification.py (ARC 4a, 2026-09-02) — §5.4's verification FLOOR: a
     # named operator attests that finished work holds, and the card's
     # resolve axis takes its LAST edge (work_done → verified_resolved).

@@ -18,6 +18,11 @@ so the seam paragraph below stays true.)*
 open escalation of an appeal nobody has answered (`appeal_clocks`, subject
 `appeal_unanswered`, subject id the appeal's), a fourth subject beside the
 three below; the lane, its words and its idempotence are unchanged.)*
+*(Corrected 2026-11-25, issue #528: arm 1 also pages, after hours, every
+record request nobody answered past its clock (`record_requests`, subject
+`record_request_unanswered`, card-less) and each open flood episode of them
+once (`record_request_flood`); the lane, its words and its idempotence are
+unchanged.)*
 
 The charter, from the ruling itself: after hours the machine does ALL
 the work and holds NONE of the authority; urgent breaches page the
@@ -80,6 +85,8 @@ import json
 from datetime import datetime, timezone
 
 from packages.spine.escalation import APPEAL_KIND
+from packages.spine.record_requests import (
+    FLOOD_KIND, UNANSWERED_KIND as RECORD_KIND)
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
@@ -276,6 +283,46 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
             subject_id=str(appeal_id), card_id=card_id,
             contact_ref=contact_ref, channel=channel,
             ack_minutes=ack_minutes, extra={"kind": APPEAL_KIND})
+    # (2026-11-25, issue #528) …every RECORD REQUEST nobody has answered at
+    # all past its clock (`record_requests.sweep` escalated it to the
+    # backup), one page per request, card-less; never a request that folded
+    # into another (its parent pages) or one a flood episode marked (the
+    # episode pages once, below). Its words never ride a page.
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT r.request_id FROM spine.record_requests r "
+            "LEFT JOIN spine.pages p ON p.tenant_id = r.tenant_id "
+            "  AND p.subject_kind = %s AND p.subject_id = r.request_id "
+            "WHERE r.tenant_id = %s AND r.escalated_at IS NOT NULL "
+            "  AND r.final_class IS NULL AND r.interim_class IS NULL "
+            "  AND r.folded_into IS NULL AND r.flood_of IS NULL "
+            "  AND p.page_id IS NULL ORDER BY r.escalated_at, r.request_id",
+            (RECORD_KIND, tenant_id))
+        silent = cur.fetchall()
+    for (request_id,) in silent:
+        out["pages_sent"] += _page(
+            conn, tenant_id=tenant_id, subject_kind=RECORD_KIND,
+            subject_id=str(request_id), card_id=None,
+            contact_ref=contact_ref, channel=channel,
+            ack_minutes=ack_minutes, extra={"kind": RECORD_KIND})
+    # …and each OPEN flood episode of record requests, once per episode
+    # (the request that opened it is the subject), until a seat closes it:
+    # never once an hour, never once per marked request.
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT r.request_id FROM spine.record_requests r "
+            "LEFT JOIN spine.pages p ON p.tenant_id = r.tenant_id "
+            "  AND p.subject_kind = %s AND p.subject_id = r.request_id "
+            "WHERE r.tenant_id = %s AND r.flood_opens "
+            "  AND r.flood_closed_at IS NULL AND p.page_id IS NULL",
+            (FLOOD_KIND, tenant_id))
+        floods = cur.fetchall()
+    for (request_id,) in floods:
+        out["pages_sent"] += _page(
+            conn, tenant_id=tenant_id, subject_kind=FLOOD_KIND,
+            subject_id=str(request_id), card_id=None,
+            contact_ref=contact_ref, channel=channel,
+            ack_minutes=ack_minutes, extra={"kind": FLOOD_KIND})
 
     # ── arm 2: fold-quarantined rows not yet paged (the F5 owed seam;
     # `paged_at` is 0002's reserved column and doubles as this arm's
@@ -328,6 +375,18 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
                     (tenant_id, subject_id))
                 if cur.fetchone() is None:
                     return 0   # answered since the arm's read: no page
+            elif subject_kind in (RECORD_KIND, FLOOD_KIND):
+                # (issue #528) the appeal's rule for a record request: an
+                # answer (`record_requests.answer`, FOR UPDATE) or a closed
+                # flood that committed after the arm's read writes no page
+                cur.execute(
+                    "SELECT 1 FROM spine.record_requests WHERE tenant_id = %s "
+                    "AND request_id = %s AND CASE WHEN %s THEN "
+                    "flood_closed_at IS NULL ELSE final_class IS NULL "
+                    "AND interim_class IS NULL END FOR SHARE",
+                    (tenant_id, subject_id, subject_kind == FLOOD_KIND))
+                if cur.fetchone() is None:
+                    return 0
             cur.execute(
                 "INSERT INTO spine.pages (tenant_id, subject_kind, "
                 "subject_id, card_id, contact_ref, channel, ack_deadline) "

@@ -2114,6 +2114,13 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # its configuration.
     organ("appeal_clock",
           lambda: _appeal_clock(conn, tenant_id=tenant_id))
+    # ── a record request's own clock and scrub (issue #528, 2026-11-25) ──
+    # its OWN organ, beside the appeal's and for its reasons: before the page
+    # lane, which pages on this beat what it escalates; a missing policy row
+    # refuses here alone. No seam: the policy row is its configuration.
+    from packages.spine import record_requests  # ponytail: local; the import block is a hot file
+    organ("record_request_clock",
+          lambda: record_requests.sweep(conn, tenant_id=tenant_id))
     # ── organ 8: the page lane (the "Prep + on-call page" ruling) ──
     # AFTER the stale organ, deliberately: the breaches it pages are the
     # tasks that organ just opened, so paging before sweeping would
