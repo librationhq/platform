@@ -173,7 +173,9 @@ class Breaks(ReadsTheResult):
         "1.3": "NOT BUILT #464", "R4": "NOT BUILT #486",
         "R5": "NOT BUILT #619", "R3": "NOT BUILT #493",
         "1.5b": "NOT BUILT #636", "4c": "NOT BUILT #635",
-        "5.2": "NOT BUILT #483",
+        # (#483, EX1's cure: ~~"5.2": "NOT BUILT #483"~~: an expired
+        # dispatch leaves its follow-ups, so a sound walk walks 5.2, which
+        # is no longer marked)
         "F": "NOT BUILT #461",
         "R1": "REFUSED AS EXPECTED", "R2": "REFUSED AS EXPECTED",
         "R5a": "REFUSED AS EXPECTED"}
