@@ -46,7 +46,6 @@ import json
 import logging
 import os
 import re
-import time
 import unittest
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -78,8 +77,11 @@ DRAFTS = (LABEL, CORRECTED, CANNOT, WHAT_CHANGED)
 OLD = "The notice's own content is not published here yet."
 #: the banner's second clause: true only beside the words.
 CLAUSE = "It is shown so the record of what you were told does not vanish."
-#: today's remaining page words, as patterns over each paragraph's text
-#: (`api/app.py::_notice_html`); the values (names, dates) vary.
+#: THE ALLOWED SET: the page's remaining words, as patterns over each
+#: paragraph's text (`api/app.py::_notice_html`); the values (names, dates)
+#: vary. Every paragraph a page serves outside its quotation is one of
+#: these, a banner below, or a draft beside its mark: a SUBSET of this set,
+#: never an exact list of what one state serves.
 TODAY = [re.compile(p + r"\Z") for p in (
     r"Owner: .+\.",
     r"Approved by .+ on .+\.",
@@ -96,6 +98,10 @@ TODAY = [re.compile(p + r"\Z") for p in (
     r"Nothing about your device or location is added to that record\.",
     r"If this is an emergency, call 911\.",
 )]
+#: THE READING ORDER: where each of TODAY's lines stands (owner, approval,
+#: validity, the fetch line, 911), after the heading, the banner, the label,
+#: the words and the "what changed" draft.
+TODAY_PLACE = (3, 4, 4, 5, 5, 5, 5, 6, 6, 7)
 #: the banners' first sentences (`app.py:966-975`, `:1566-1568`).
 BANNERS = [re.compile(p) for p in (
     r"This notice has been resolved\.",
@@ -122,11 +128,23 @@ HEADERS_ADDED = {
 #: the unknown token's response at the tip, measured before this slice
 #: (`[probes]/out/today_unknown.*`: 32 bytes, sha256 8fb39dcd…ff32).
 UNKNOWN_BODY = b'{"detail":"no such notice page"}'
-UNKNOWN_HEADERS = {"content-length": "32", "content-type": "application/json"}
 #: the tags a notice page may carry (no script, link, image, frame, form).
 TAGS = {"html", "meta", "title", "body", "main", "h1", "p", "strong",
         "small", "span", "blockquote"}
 APP_LOG = "packages.spine.api.app"
+
+
+class _Rows(dict):
+    """A notice's delivery rows by resident: a resident with no row is a
+    failure that names the notice and who has rows, never a KeyError."""
+
+    def __init__(self, notice, rows):
+        super().__init__(rows)
+        self.notice = notice
+
+    def __missing__(self, who):
+        raise AssertionError(f"notice {self.notice} made no row for {who}; "
+                             f"it made rows for {sorted(self)}")
 
 
 class Page(html.parser.HTMLParser):
@@ -247,7 +265,22 @@ class _Witness:
                         "spine.delivery_projections WHERE tenant_id = %s AND "
                         "notice_id = %s AND channel = %s",
                         (T1, notice, channel))
-            return {m: (t, d, s) for m, t, d, s in cur.fetchall()}
+            return _Rows(notice, {m: (t, d, s)
+                                  for m, t, d, s in cur.fetchall()})
+
+    def _said_to(self, phones, who):
+        """The words a resident's fake phone got before her link, or a
+        failure that names who got nothing (never a KeyError)."""
+        self.assertIn(EP[who], phones.got, f"{who}'s phone got no message; "
+                      f"the wire carried messages to {sorted(phones.got)}")
+        return phones.got[EP[who]].rsplit("\n", 1)
+
+    def _banner(self, page):
+        """The paragraph after the heading (where an ending banner goes),
+        or a failure that names what the page carried."""
+        self.assertGreater(len(page.units), 1, f"the page carries only "
+                           f"{page.units!r}")
+        return page.units[1][1]
 
     def _sent(self, what, line=None):
         """A fresh notice, approved through the console and sent through the
@@ -256,7 +289,7 @@ class _Witness:
         card, notice = self._drafted(what)
         self._approve(notice, line)
         phones, rows = self._send(notice)
-        said, link = phones.got[EP[OKAFOR]].rsplit("\n", 1)
+        said, link = self._said_to(phones, OKAFOR)
         self.assertEqual(urlsplit(link).path, f"/n/{rows[OKAFOR][0]}",
                          "her message carried a link that is not her own")
         return card, notice, said, rows[OKAFOR][0], rows
@@ -341,9 +374,37 @@ class _Witness:
         self.assertEqual({t for t, _ in page.tags} - TAGS, set(),
                          "a tag a notice page has no use for")
         self.assertIn(("main", {}), page.tags)
+        # THE PROPERTY, not today's values: the text follows her own text
+        # size (a relative unit, never px) and keeps off the screen's edge
+        # (a side gutter that is not zero).
         body = _style(dict(page.tags)["body"])
-        self.assertEqual((body.get("font"), body.get("padding")),
-                         ("1rem/1.5 system-ui", "0 1rem"))
+        self.assertRegex(body.get("font", ""),
+                         r"^\d*\.?\d+(rem|em|%)(/|\s)",
+                         "the text size does not follow hers")
+        pad = (body.get("padding") or "").split()
+        self.assertTrue(len(pad) in (2, 3, 4) and
+                        re.match(r"^\d*\.?\d+(rem|em)$", pad[1]) and
+                        float(re.match(r"\d*\.?\d+", pad[1]).group()) > 0,
+                        f"no side gutter: padding {body.get('padding')!r}")
+        # THE READING ORDER (W-a11y): heading, banner, label, words, the
+        # "what changed" draft, then owner, approval, validity, the fetch
+        # line, 911; a withheld page's draft stands where the words would.
+        place = []
+        for kind, text, _, _ in page.units:
+            if kind == "h1":
+                place.append(0)
+            elif kind == "quote":
+                place.append(2)
+            elif text == f"{WHAT_CHANGED} {MARK}":
+                place.append(2.5)
+            elif text.endswith(" " + MARK):
+                place.append(2)
+            else:
+                at = [i for i, p in enumerate(TODAY) if p.match(text)]
+                place.append(TODAY_PLACE[at[0]] if at else 1)
+        self.assertEqual(place, sorted(place),
+                         f"the page is not in its reading order: {place}")
+        self.assertEqual(place[:1], [0], "the heading does not lead")
         self.assertNotIn("color", r.text.lower(),
                          "information carried by colour")
         self.assertNotRegex(r.text, r"(?<![-\w])width:\s*\d+px",
@@ -516,7 +577,7 @@ class NoticePageContent(_Witness, unittest.TestCase):
             return art, None
         self._hand_mint(card, notice, mint)
         phones, rows = self._send(notice)
-        said = phones.got[EP[OKAFOR]].rsplit("\n", 1)[0]
+        said = self._said_to(phones, OKAFOR)[0]
         self.assertIn("(sealed as signed)", said)
         from packages.spine.notify.templates import render_body
         self.assertNotEqual(said, render_body(self.conn, tenant_id=T1,
@@ -572,7 +633,7 @@ class NoticePageContent(_Witness, unittest.TestCase):
         self._ok_beat(phones, mail)
         own = self._tokens(apology)
         self.assertIn(OKAFOR, own, "the confession made no row for her")
-        apology_said = phones.got[EP[OKAFOR]].rsplit("\n", 1)[0]
+        apology_said = self._said_to(phones, OKAFOR)[0]
         self.assertEqual(apology_said, self._signed(apology)[0])
         self._corrected(*self._page(token), said)
         r, page = self._page(own[OKAFOR][0])
@@ -655,7 +716,7 @@ class NoticePageContent(_Witness, unittest.TestCase):
                              json={"reason": "the stair is lit again"})
         self.assertEqual(r.status_code, 200, r.text)
         r, page = self._page(token)
-        self.assertEqual(page.units[1][1], "This notice has been resolved. "
+        self.assertEqual(self._banner(page), "This notice has been resolved. "
                          + CLAUSE)
         self._shown(r, page, said)
 
@@ -671,37 +732,45 @@ class NoticePageContent(_Witness, unittest.TestCase):
                              json={"reason": "the stair is lit again"})
         self.assertEqual(r.status_code, 200, r.text)
         r, page = self._page(token)
-        self.assertEqual(page.units[1][1], "This notice has been resolved.")
+        self.assertEqual(self._banner(page), "This notice has been resolved.")
         self._corrected(r, page, said)
 
     def test_W4_an_EXPIRED_correction_keeps_its_words_by_CLOCK_then_by_STATE(
             self):
-        """F7 · done-when 4. A confession sent with an expiry a few seconds
-        out; once the clock passes (a fixed wait computed from the expiry,
-        never a poll) the page says it expired, then shows its words; once
-        the worker's beat ends it on that clock (`expire_due_notices`,
-        Q-35) the state banner leads instead."""
+        """F7 · done-when 4. A confession is sent with a two-day expiry;
+        once it is sent, its clock is set to a minute ago (as
+        `test_notice_page.py` sets an expiry: the state is held by
+        construction, never by how fast this machine reaches the beat). The
+        page says it expired, then shows its words; once the worker's beat
+        ends it on that clock (`expire_due_notices`, Q-35) the state banner
+        leads instead."""
         card, notice, _, _, _ = self._sent("w4-expired")
         self._correct(card, notice, harmed=[OKAFOR])
         self._ok_beat()
         first = self._event(card, "correction.issued",
                             corrects_notice_id=notice)
-        expiry = datetime.now(timezone.utc) + timedelta(seconds=8)
         self._sign_in()
         r = self.client.post(f"/api/console/cards/{card}/confessions", json={
-            "correction_event_id": first, "expiry": expiry.isoformat()})
+            "correction_event_id": first,
+            "expiry": (datetime.now(timezone.utc)
+                       + timedelta(days=2)).isoformat()})
         self.assertEqual(r.status_code, 200, r.text)
         apology, _ = self._notice_of(card, harm=True)
         phones, mail = j3.Phones(), j3.Mailbox()
         self._ok_beat(phones, mail)
-        said = phones.got[EP[OKAFOR]].rsplit("\n", 1)[0]
+        said = self._said_to(phones, OKAFOR)[0]
         token = self._tokens(apology)[OKAFOR][0]
-        time.sleep(max(0.0, (expiry - datetime.now(timezone.utc))
-                       .total_seconds()) + 0.5)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET expiry = now() - interval "
+                        "'1 minute' WHERE tenant_id = %s AND notice_id = %s "
+                        "AND state = 'notice_active'", (T1, apology))
+            self.assertEqual(cur.rowcount, 1, "precondition: the confession "
+                             "was sent and is live")
         r, page = self._page(token)
-        self.assertTrue(page.units[1][1].startswith(
-            "This notice has expired — it expired on "), page.units[1])
-        self.assertTrue(page.units[1][1].endswith(CLAUSE))
+        banner = self._banner(page)
+        self.assertTrue(banner.startswith(
+            "This notice has expired — it expired on "), banner)
+        self.assertTrue(banner.endswith(CLAUSE), banner)
         self._shown(r, page, said, correction=True)
         out = loop.worker.beat(self.conn, tenant_id=T1, adapter=None,
                                email_adapter=None, understanding=None,
@@ -712,32 +781,59 @@ class NoticePageContent(_Witness, unittest.TestCase):
                         "%s", (apology,))
             self.assertEqual(cur.fetchone()[0], "expired")
         r, page = self._page(token)
-        self.assertEqual(page.units[1][1], "This notice has expired. "
+        self.assertEqual(self._banner(page), "This notice has expired. "
                          + CLAUSE)
         self._shown(r, page, said, correction=True)
 
     # ── W5: the miss and the record ─────────────────────────────────────
     def test_W5_an_UNKNOWN_token_is_todays_bytes_and_does_no_new_work(self):
-        """F9. The response is the tip's, byte for byte and header for
-        header; the miss path runs none of the slice's reads (the counted
-        statements name no staging, approval artifact or hash)."""
-        seen = []
+        """F9. THE PROPERTIES: every miss answers the same bytes, and they
+        are the base's answer (`UNKNOWN_BODY`, recorded from the base by the
+        design's probe, sha256 8fb39dcd…ff32), with none of the notice
+        page's headers; and no statement runs on a miss beyond the row's own
+        lookup and the ride-back page's own reads (`ride_back.page`, counted
+        here by calling it with the same token)."""
         real = psycopg.Cursor.execute
 
-        def counting(cur, query, *a, **k):
-            seen.append(str(query))
-            return real(cur, query, *a, **k)
+        def counted(fetch):
+            seen = []
+
+            def counting(cur, query, *a, **k):
+                seen.append(str(query))
+                return real(cur, query, *a, **k)
+            with mock.patch.object(psycopg.Cursor, "execute", counting):
+                out = fetch()
+            return out, seen
+
         self.client.cookies.clear()
-        with mock.patch.object(psycopg.Cursor, "execute", counting):
-            r = self.client.get(f"/n/{uuid.uuid4()}")
+        token = str(uuid.uuid4())
+        r, seen = counted(lambda: self.client.get(f"/n/{token}"))
+        other = self.client.get(f"/n/{uuid.uuid4()}")
+        answer = lambda x: (x.status_code, x.content, dict(x.headers))  # noqa: E731
+        self.assertEqual(answer(r), answer(other),
+                         "two misses answer differently")
         self.assertEqual(r.status_code, 404)
-        self.assertEqual(r.content, UNKNOWN_BODY)
-        self.assertEqual(dict(r.headers), UNKNOWN_HEADERS)
-        self.assertTrue(seen, "precondition: the counter saw the miss path")
-        for q in seen:
-            for marker in ("event_staging", "rendering_hash", "artifact"):
-                self.assertNotIn(marker, q, "the miss path runs the slice's "
-                                            "reads")
+        self.assertEqual(r.content, UNKNOWN_BODY, "not the base's body")
+        self.assertEqual(r.headers.get("content-length"), str(len(r.content)))
+        self.assertEqual(r.headers.get("content-type"), "application/json")
+        for k in {**HEADERS_KEPT, **HEADERS_ADDED}:
+            self.assertNotIn(k, r.headers, "the miss carries the page's "
+                                           "headers")
+        from packages.spine import ride_back
+        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+            conn.execute("SELECT set_config('app.tenant_id', %s, false)",
+                         (T1,))
+            asked, own = counted(lambda: ride_back.page(
+                conn, tenant_id=T1, token=token))
+        self.assertIsNone(asked, "precondition: the token is no ask's")
+        self.assertEqual(len(seen), 2 + len(own),
+                         f"the miss runs statements beyond its lookup and "
+                         f"the ride-back page's own: {seen}")
+        self.assertIn("set_config", seen[0])
+        self.assertIn("FROM spine.delivery_projections d", seen[1])
+        self.assertEqual(seen[2:], own,
+                         "the miss path's reads after the lookup are not "
+                         "the ride-back page's own")
 
     def test_W5_a_real_fetch_is_still_COUNTED_beside_the_words(self):
         """F10 · done-when 5. Wren's number was refused, so her row never
@@ -753,6 +849,39 @@ class NoticePageContent(_Witness, unittest.TestCase):
             cur.execute("SELECT fetch_count FROM spine.delivery_projections "
                         "WHERE delivery_id = %s", (delivery,))
             self.assertEqual(cur.fetchone()[0], 1)
+
+    def test_W5_a_FAILED_campus_flag_read_logs_its_class_never_its_text(
+            self):
+        """F4 (the log). The campus's flag cannot be read: the page is 200
+        with its words and no draft, and the one ERROR line about the flag
+        names the delivery and the failure's TYPE. A database error's text
+        can quote a statement or a value, so neither its text nor a
+        traceback is logged (#870 round one, point 9a). The failure is
+        INJECTED, and its text carries a fictional address so a line that
+        logged the text would be seen to."""
+        _, notice, said, token, rows = self._sent("w5-flag")
+        real = psycopg.Cursor.execute
+        leak = "permission denied near wren@example.edu"
+
+        def lost(cur, query, *a, **k):
+            if "synthetic FROM spine.tenants" in str(query):
+                raise psycopg.errors.InsufficientPrivilege(leak)
+            return real(cur, query, *a, **k)
+        self.client.cookies.clear()
+        with mock.patch.object(psycopg.Cursor, "execute", lost), \
+                self.assertLogs(APP_LOG, "ERROR") as logged:
+            r = self.client.get(f"/n/{token}")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(Page(r.text).quote[1], said)
+        self.assertNotIn(MARK, r.text)
+        flag = [rec for rec in logged.records
+                if "fictional flag" in rec.getMessage()]
+        self.assertEqual(len(flag), 1, logged.output)
+        line = flag[0].getMessage()
+        self.assertIn(rows[OKAFOR][1], line, "the line names no delivery")
+        self.assertIn("(InsufficientPrivilege)", line)
+        self.assertNotIn("wren@example.edu", line)
+        self.assertIsNone(flag[0].exc_info, "a traceback was logged")
 
     # ── W6: on a campus that is not fictional, no draft renders ─────────
     def test_W6_a_campus_that_is_NOT_FICTIONAL_serves_no_draft(self):
@@ -774,11 +903,33 @@ class NoticePageContent(_Witness, unittest.TestCase):
         self._shown(r, page, said)
         r, page = self._page(token2)
         self._corrected(r, page, said2)
-        self.assertEqual(
-            [k for k, _, _, _ in page.units],
-            ["h1", "p", "p", "p", "p", "p"],
-            "a withheld page on a campus that is not fictional is the "
-            "heading, owner, approval, validity, the fetch line and 911")
+        # THE PROPERTY: nothing stands in the words' place. After the
+        # heading come only the page's own lines (`_page` holds them to
+        # their reading order): no quotation, no draft, no banner.
+        rest = [t for k, t, _, _ in page.units[1:]]
+        self.assertTrue(rest, "the withheld page lost its own lines")
+        for t in rest:
+            self.assertTrue(any(p.match(t) for p in TODAY),
+                            f"{t!r} stands in the withheld words' place")
+
+
+class HostileLines(_Witness, unittest.TestCase):
+    """W-hostile on its OWN campus database: its four notices are four
+    reports, and the intake damper throttles a campus that files more than
+    the law allows in its window, so these do not share the other class's
+    campus (the attack module's `EveryTemplate` splits for the same
+    reason)."""
+    tearDownClass = loop.LivingLoop.__dict__["tearDownClass"]
+
+    @classmethod
+    def setUpClass(cls):
+        # the living loop's own two lines, spelled here so the class
+        # visibly builds its own database (`test_suite_integrity`).
+        db_util.start_db()
+        loop.prepare_living_campus(cls)
+
+    def setUp(self):
+        self.sign, _, _ = self._authority()
 
     # ── W-hostile: what the typed line may lawfully carry ───────────────
     def test_W_hostile_lines_round_trip_as_TEXT_in_a_CLIPPED_block(self):
