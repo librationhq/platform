@@ -496,5 +496,151 @@ class ADatabaseErrorIsNotARefusal(_Refused, unittest.TestCase):
                         "tenant_id = %s AND notice_id = %s", (T1, notice))
             return cur.fetchone()[0]
 
+
+class _OwnCampus(_Refused):
+    """One campus database per class: a refused notice is met by every
+    later beat on its campus, so these witnesses do not share one."""
+    tearDownClass = loop.LivingLoop.__dict__["tearDownClass"]
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        loop.prepare_living_campus(cls)
+
+    def setUp(self):
+        self.sign, _, _ = self._authority()
+
+    def _expired(self, notice, state):
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET expiry = now() - interval "
+                        "'1 day' WHERE tenant_id = %s AND notice_id = %s "
+                        "AND state = %s", (T1, notice, state))
+            self.assertEqual(cur.rowcount, 1, f"precondition: the notice "
+                             f"is {state}")
+
+
+class TheResumeNamesAHeldRefusalWhoseEpochIsStale(_OwnCampus,
+                                                  unittest.TestCase):
+    def test_a_HELD_refused_notice_past_its_expiry_is_named_by_the_RESUME(
+            self):
+        """#898 round one, finding 1, the resume's half. A routine notice
+        whose seal does not hold is minted at night: its rows are held, so
+        the release does not meet it; only the stranded resume does, and it
+        asks the epoch first. Past the notice's own expiry the epoch refuses
+        it there, and the words question must still be asked (writing
+        nothing) so the alarm names it by its kind."""
+        card, notice = self._drafted_at("held-refused-stale", "routine")
+        self._hand_mint(card, notice, _legacy)
+        night = _campus_at(23, 30)
+        self._beat_at(night, j3.Phones())
+        rows = self._tokens(notice)
+        self.assertEqual(rows[OKAFOR][2], "queued",
+                         "precondition: the rows were minted and held")
+        self._expired(notice, "dispatching")
+        out = self._beat_at(night + timedelta(
+            seconds=send.SEND_UNKNOWN_SECONDS + 1), j3.Phones())
+        self.assertEqual(out.get("dispatch", {}).get("resumed"),
+                         {"resumed": 0, "refused": 1},
+                         "precondition: the resume met the epoch's refusal")
+        self._alarm(out, [("legacy", notice)])
+
+
+class AnEpochStaleNoticeWhoseWordsHoldRaisesNoAlarm(_OwnCampus,
+                                                    unittest.TestCase):
+    def test_a_FROZEN_sendable_notice_is_not_alarmed_and_a_clean_beat_asks_nothing(  # noqa: E501
+            self):
+        """A GUARD. The words question asked of an epoch-refused notice
+        names only a notice whose words are refused: a held, sendable
+        routine notice is refused by its epoch at noon (a freeze thrown
+        through the console's own route), and no alarm names it. And the
+        question costs nothing on a beat with no epoch refusal: the worker
+        asks it zero times there. (A notice past its own expiry is not this
+        case: the lifecycle organ ends an active one before the release
+        meets it, and an ended notice is in neither loop.)"""
+        _, notice = self._drafted_at("stale-sendable", "routine")
+        self._approve(notice)
+        night, noon = _campus_at(23, 30), _campus_at(12, 0, days=2)
+        asked = mock.patch.object(loop.worker, "check_sendable",
+                                  wraps=loop.worker.check_sendable)
+        with asked as spy:
+            self.assertEqual(self._beat_at(night, j3.Phones())["errors"], {})
+            self.assertEqual(spy.call_count, 0, "the worker asked the "
+                             "words question on a beat with no epoch "
+                             "refusal")
+        self.assertEqual(self._tokens(notice)[OKAFOR][2], "queued",
+                         "precondition: quiet hours held the notice")
+        self._sign_in()
+        frozen = self.client.post(
+            "/api/console/send-posture/freeze",
+            json={"reason": "a burst main in the west quad: stop every "
+                            "send until the crews report"})
+        self.assertEqual(frozen.status_code, 200, frozen.text)
+        out = self._beat_at(noon, j3.Phones())
+        released = {r["notice_id"]: r for r in out["dispatch"]["released"]}
+        self.assertIn("epoch_refused", released.get(notice, {}),
+                      "precondition: the release met its epoch's refusal")
+        self.assertNotIn("dispatch", out["errors"],
+                         "an alarm for a notice whose words hold")
+
+
+class TheWordsQuestionRaisesADatabaseError(_OwnCampus, unittest.TestCase):
+    def test_a_DATABASE_ERROR_in_the_epoch_stale_words_question_is_the_organs_error(  # noqa: E501
+            self):
+        """The new injection point. A refused notice past its expiry is
+        refused by its epoch in both loops, so the only approval read on
+        the next beat is the words question asked of it. INJECTED, that read
+        fails as a database fails: the dispatch organ's error is the
+        database's own, never swallowed, never read as "sendable", and the
+        refusal's recorder is not called."""
+        card, notice = self._drafted("stale-refused-db")
+        self._hand_mint(card, notice, _legacy)
+        s0 = _campus_at(12, 0)
+        self._beat_at(s0, j3.Phones())
+        self._expired(notice, "dispatching")
+        real = psycopg.Cursor.execute
+
+        def failing(cur, query, *a, **k):
+            if "SELECT a.artifact, a.rendering_hash, n.urgency" in str(query):
+                raise psycopg.errors.OperationalError(
+                    "the server closed the connection")
+            return real(cur, query, *a, **k)
+        wraps = send.record_unsendable
+        with mock.patch.object(psycopg.Cursor, "execute", failing), \
+                mock.patch.object(send, "record_unsendable",
+                                  wraps=wraps) as in_release, \
+                mock.patch.object(loop.worker, "record_unsendable",
+                                  wraps=wraps) as in_resume:
+            out = self._beat_at(s0 + timedelta(
+                seconds=send.SEND_UNKNOWN_SECONDS + 1), j3.Phones())
+        self.assertTrue(out["errors"].get("dispatch", "").startswith(
+            "OperationalError"), out["errors"])
+        self.assertEqual((in_release.call_count, in_resume.call_count),
+                         (0, 0))
+
+
+class EveryRefusalKindIsLoggedByItsKind(unittest.TestCase):
+    """No database. #898 round one, finding 2, by property: every refusal
+    of the signed words the send path can raise (every subclass of
+    `send.SignedWordsRefused`, found by walking the class tree, not
+    listed) is one the notice page's log names by its class, never as a
+    failed read (`api/app.py::_WITHHELD_CLASS`)."""
+
+    def test_the_page_knows_EVERY_SignedWordsRefused_kind(self):
+        from packages.spine.api import app as app_module
+
+        def subclasses(cls):
+            for sub in cls.__subclasses__():
+                yield sub
+                yield from subclasses(sub)
+        kinds = list(subclasses(send.SignedWordsRefused))
+        self.assertTrue(kinds, "precondition: the send path names kinds")
+        for kind in kinds:
+            with self.subTest(kind=kind.__name__):
+                self.assertTrue(
+                    any(issubclass(kind, known)
+                        for known in app_module._WITHHELD_CLASS),
+                    f"the notice page logs {kind.__name__} as a failed "
+                    "read of the database")
+
 if __name__ == "__main__":
     unittest.main()
