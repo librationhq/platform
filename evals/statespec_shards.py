@@ -340,7 +340,11 @@ def weigh(modules: list[str], weights: dict[str, float]) -> dict[str, float]:
     """Each module's weight: its measured seconds, or — for a module the file
     does not name yet — the MEDIAN of the measured modules OF THIS TREE (a
     row for a module the tree no longer has moves nothing), taken by
-    `statistics.median`: the mean of the two middle values on an even count."""
+    `statistics.median`: the mean of the two middle values on an even count.
+
+    When NO module of the tree is measured (only a scratch root reaches this;
+    the real gate refuses it), every module weighs the same, so the deal is
+    by count: no shard holds more than one module more than another."""
     measured = [weights[m] for m in set(modules) if m in weights]
     middle = statistics.median(measured) if measured else 1.0
     return {m: weights.get(m, middle) for m in modules}
