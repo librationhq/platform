@@ -373,10 +373,14 @@ class Fake:
             conn.sendall(data[: len(data) - 20])
             # then the connection closes, short of its Content-Length
         elif name == "cut_close_delimited":
+            # A close-delimited answer whose body LOOKS complete, but whose
+            # close never comes: only the far end's close proves it is all
+            # there, and a watchdog's shutdown must never stand in for it
+            # (the attacker's P4).
             sid = accept()
             body = json.dumps(_accepted_body(sid, to, sender, text)).encode()
             conn.sendall(_head(201, [("Content-Type", "application/json"),
-                                     ("Connection", "close")]) + body[:15])
+                                     ("Connection", "close")]) + body)
             _hold(conn, float(fate.get("seconds", 60)))
         elif name == "close_delimited":
             sid = accept()

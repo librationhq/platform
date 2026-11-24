@@ -1,20 +1,219 @@
-"""SKELETON (#502 slice 1): the Twilio-shaped SMS adapter. Behaviour not built yet."""
+"""THE TWILIO-SHAPED SMS ADAPTER (#502 slice 1): `notify/sms.py`'s seam, spoken in the shape of a Twilio-compatible
+provider, over the loopback transport (`wire_transport.py`), to a provider fake in its own process.
+
+**UNWIRED, AND SAID FIRST.** Nothing in the product constructs this class. `worker.main()` still prints `wires
+unconfigured` and hands no adapter to anything; page delivery, the notice drive and the ride-back ask are
+untouched. Slice 2 wires it, after #512's SMS-1 has made an SMS accept `dispatched` rather than reached (ruling
+161), with pages before dispatch, a per-beat budget, the "not attempted" handling and a fictional-tenant gate. Its
+only witness today is `tests/test_sms_adapter.py`, against `tests/sms_provider_fake.py`.
+
+**THE SHAPE** (general knowledge of the provider's public API, not verified today; #550 owns that): `POST
+/2010-04-01/Accounts/{account}/Messages.json`, form-encoded `To`, `From`, `Body`, HTTP Basic credentials; a 2xx
+answer carries the message's `sid` (`SM` and 32 hex digits); an error carries a numeric `code`. The caller's
+`client_ref` is NOT sent: the provider is not known to take one, and a fake that honoured one would be more
+obliging than the provider. There is no `lookup` (slice 4 adds one that matches the body's own token).
+
+**EVERY OUTCOME, ONE RULE** (the attacker's refinement, adopted by the orchestrator on #502):
+
+| What happened | Raised | Why |
+|---|---|---|
+| the endpoint is outside the fictional register, or not a dialable `+1` number with an area code | `SendRefused`, before any byte is built | the product's own wall; a provider would refuse the second too |
+| the request could not be built; the provider could not be reached (nothing written) | `SendNotAttempted` | provably never left: safe to try again |
+| a complete 2xx carrying a well-formed `sid` | returns the `sid` | the provider said yes |
+| a complete 2xx without one | `SendAmbiguous` | an accept-shaped answer with nothing to hold it to |
+| 307 or 308 | `SendRefused` | they promise the request was not processed; no redirect is followed |
+| any other 3xx | `SendAmbiguous` | 302 and 303 after a POST can follow processing |
+| 429 | `SendAmbiguous` | see below |
+| any other complete 4xx | `SendRefused` (status and a bounded numeric code only) | the provider said no |
+| 5xx, or any other status | `SendAmbiguous` | the provider may have accepted first |
+| anything else after the first byte was written | `SendAmbiguous` | nobody knows |
+
+**429 IS AMBIGUOUS, BY REASONED CHOICE.** The provider documents a throttle as "not processed" (general knowledge,
+not verified). If that held, "not attempted" would be the truer word, but bytes DID leave, so this module cannot
+prove it; and a refusal is final in two of the three callers (page delivery never re-sends one: the attacker's
+P-BLIP left the on-call unpaged for three healthy beats after a single refused page). Ambiguous earns a bounded
+second try in every caller (the page's try 2, the notice's resend after its window) and claims nothing false. If
+the provider's throttle semantics are proved at #550, this row may move to "not attempted" by a reviewed change.
+
+**NOTHING IT RAISES CARRIES A VALUE.** Exception texts are fixed words, an HTTP status and a numeric code in a
+bounded range; never the provider's message (which can name the number), the body, a header, the account or the
+credential. Every outcome is decided first and raised afterwards, outside any `except` block, so no library
+exception travels on as a chained context. The credential is checked at construction (visible ASCII, no space or
+control character), because a bad header value is the one place the standard library prints what it was given (the
+attacker's P8a); the body is encoded explicitly, so an unencodable body is "not attempted", never an exception that
+holds the body (P8b). `repr` shows the port and the wire, nothing else.
+
+**`wire` IS "fake".** The only destination this adapter can reach is `LOOPBACK`, a provider fake (ruling 71: a
+fake's states are disclosed as a fake's). The provider's own name belongs to a real destination, which only a
+reviewed act of activation can add.
+
+Fictional data only. The credential is a constructor argument: the tests fill it with a plainly fictional
+placeholder, and no key exists anywhere in this repository.
+"""
 from __future__ import annotations
 
-from packages.spine.notify.provider import SendAmbiguous
-from packages.spine.notify.wire_transport import SendNotAttempted  # noqa: F401
+import base64
+import json
+import math
+import re
+from urllib.parse import urlencode
 
+from packages.spine import pii
+from packages.spine.notify import wire_transport as transport
+from packages.spine.notify.provider import SendAmbiguous, SendRefused
+from packages.spine.notify.wire_transport import SendNotAttempted
+
+#: PROVISIONAL (ruling 72): the connect deadline, in seconds. One of PS-9's planned adapter numbers; not ratified;
+#: registered when the adapter is wired (slice 2).
 SMS_CONNECT_SECONDS = 5.0
+#: PROVISIONAL (ruling 72): the whole call's deadline, in seconds, enforced by the transport's watchdog. Slice 2
+#: must keep a different quantity under `send.SEND_UNKNOWN_SECONDS` (60 s): the dispatch organ's time elapsed
+#: before a row's `queued -> sending` move PLUS this call. The move is stamped with the send clock read when the
+#: organ began, so a long fan-out ages every later row before its call starts (the attacker's P-STEAL: a second
+#: worker's sweep stole a live call with `2 x total <= sweep` holding). This number alone does not keep it.
 SMS_TOTAL_SECONDS = 20.0
+
+#: A dialable North American number with an area code: `+1`, then ten digits, area code and exchange each
+#: starting 2-9 (general knowledge). Fictional numbers in this form read `+1 NPA 555 01xx`.
+_DIALABLE = re.compile(r"\A\+1[2-9]\d{2}[2-9]\d{6}\Z")
+_ACCOUNT = re.compile(r"\A[A-Za-z0-9_-]{1,64}\Z")
+_CREDENTIAL = re.compile(r"\A[\x21-\x7e]{1,256}\Z")
+_SID = re.compile(r"\ASM[0-9a-f]{32}\Z")
+_CODE_LIMIT = 99999
+
+OUTSIDE_REGISTER = "not sent: the endpoint is outside the fictional register"
+NOT_DIALABLE = "not sent: the endpoint is not a dialable number with an area code"
+NO_ID = "an accepting answer without a message id"
+
+
+def _fictional(endpoint) -> bool:
+    """In the product's own fictional register (`pii.ALLOWED_PHONE`): `555 01xx`, any spelling."""
+    if type(endpoint) is not str or not endpoint.isascii():
+        return False
+    return pii.ALLOWED_PHONE.match(endpoint.encode("ascii")) is not None
+
+
+def _seconds(value) -> bool:
+    return (type(value) in (int, float) and math.isfinite(value) and value > 0)
 
 
 class TwilioShapedSms:
+    """An `SmsAdapter` (`notify/sms.py`) over a Twilio-compatible provider on loopback. See the module's
+    docstring; nothing constructs it in the product yet."""
+
     wire = "fake"
 
-    def __init__(self, *, port, account, secret, sender,
-                 connect_seconds=SMS_CONNECT_SECONDS,
-                 total_seconds=SMS_TOTAL_SECONDS):
-        self.port = port
+    def __init__(self, *, port: int, account: str, secret: str, sender: str,
+                 connect_seconds: float = SMS_CONNECT_SECONDS,
+                 total_seconds: float = SMS_TOTAL_SECONDS):
+        # Every refusal is fixed words: the value is never repeated back.
+        if type(port) is not int or not 1 <= port <= 65535:
+            raise ValueError("TwilioShapedSms: the port must be an integer from 1 to 65535")
+        if type(account) is not str or _ACCOUNT.match(account) is None:
+            raise ValueError("TwilioShapedSms: the account must be 1 to 64 letters, digits, '-' or '_'")
+        if type(secret) is not str or _CREDENTIAL.match(secret) is None:
+            raise ValueError("TwilioShapedSms: the credential must be visible ASCII, with no space or "
+                             "control character")
+        if not _fictional(sender):
+            raise ValueError("TwilioShapedSms: the sender is outside the fictional register")
+        if _DIALABLE.match(sender) is None:
+            raise ValueError("TwilioShapedSms: the sender is not a dialable number with an area code")
+        if not (_seconds(connect_seconds) and _seconds(total_seconds)
+                and connect_seconds <= total_seconds):
+            raise ValueError("TwilioShapedSms: the deadlines must be positive seconds, connect within total")
+        self._port = port
+        self._path = f"/2010-04-01/Accounts/{account}/Messages.json".encode("ascii")
+        self._authorization = b"Basic " + base64.b64encode(f"{account}:{secret}".encode("ascii"))
+        self._sender = sender
+        self._connect_seconds = float(connect_seconds)
+        self._total_seconds = float(total_seconds)
 
-    def send(self, *, endpoint, body, client_ref):
-        raise SendAmbiguous("adapter fault: not built")
+    def __repr__(self) -> str:
+        return f"TwilioShapedSms(wire={self.wire!r}, port={self._port})"
+
+    def send(self, *, endpoint: str, body: str, client_ref: str) -> str:
+        """Deliver `body` to `endpoint`; return the provider's message id. Raise `SendRefused`,
+        `SendAmbiguous` or `SendNotAttempted` by the module's table. `client_ref` is not sent."""
+        kind, value = self._decide(endpoint, body)
+        if kind is None:
+            return value
+        raise kind(value)  # outside any `except`: nothing is chained to it
+
+    def _decide(self, endpoint, body):
+        """`(None, id)` or `(exception class, fixed text)`. Never raises."""
+        if not _fictional(endpoint):
+            return SendRefused, OUTSIDE_REGISTER
+        if _DIALABLE.match(endpoint) is None:
+            return SendRefused, NOT_DIALABLE
+        try:
+            request = self._request(endpoint, body)
+        except Exception:  # noqa: BLE001 — whatever it was, nothing was written
+            return SendNotAttempted, transport.NOT_BUILT
+        try:
+            reply = transport.exchange(self._port, request,
+                                       connect_seconds=self._connect_seconds,
+                                       total_seconds=self._total_seconds)
+        except transport.NotSent as exc:
+            return SendNotAttempted, exc.reason
+        except transport.Unknown as exc:
+            return SendAmbiguous, exc.reason
+        except Exception as exc:  # noqa: BLE001 — a fault of ours; bytes may have left
+            return SendAmbiguous, f"adapter fault: {type(exc).__name__}"
+        return _classify(reply)
+
+    def _request(self, endpoint: str, body: str) -> bytes:
+        """The whole request, as bytes, before any socket exists."""
+        if type(body) is not str:
+            raise TypeError("body")
+        form = urlencode((("To", endpoint), ("From", self._sender), ("Body", body)),
+                         encoding="utf-8", errors="strict").encode("ascii")
+        port = str(self._port).encode("ascii")
+        return (b"POST " + self._path + b" HTTP/1.1\r\n"
+                b"Host: " + transport.LOOPBACK.encode("ascii") + b":" + port + b"\r\n"
+                b"Authorization: " + self._authorization + b"\r\n"
+                b"Content-Type: application/x-www-form-urlencoded\r\n"
+                b"Content-Length: " + str(len(form)).encode("ascii") + b"\r\n"
+                b"Accept: application/json\r\n"
+                b"Connection: close\r\n"
+                b"User-Agent: libration-spine-sms\r\n"
+                b"\r\n" + form)
+
+
+def _json(body: bytes):
+    try:
+        value = json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError, RecursionError):
+        return None
+    return value if type(value) is dict else None
+
+
+def _message_id(body: bytes) -> str | None:
+    value = _json(body)
+    sid = value.get("sid") if value is not None else None
+    return sid if type(sid) is str and _SID.match(sid) else None
+
+
+def _refused(status: int, body: bytes) -> str:
+    value = _json(body)
+    code = value.get("code") if value is not None else None
+    if type(code) is int and 0 < code <= _CODE_LIMIT:
+        return f"refused by the provider: HTTP {status}, code {code}"
+    return f"refused by the provider: HTTP {status}"
+
+
+def _classify(reply: transport.Reply):
+    status = reply.status
+    if 200 <= status < 300:
+        sid = _message_id(reply.body)
+        return (None, sid) if sid is not None else (SendAmbiguous, NO_ID)
+    if status in (307, 308):
+        return SendRefused, _refused(status, reply.body)
+    if 300 <= status < 400:
+        return SendAmbiguous, f"a redirect that may follow processing: HTTP {status}"
+    if status == 429:
+        return SendAmbiguous, "throttled by the provider, outcome not certain: HTTP 429"
+    if 400 <= status < 500:
+        return SendRefused, _refused(status, reply.body)
+    if 500 <= status < 600:
+        return SendAmbiguous, f"provider error after the request: HTTP {status}"
+    return SendAmbiguous, f"an unexpected answer: HTTP {status}"
