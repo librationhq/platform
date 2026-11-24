@@ -445,9 +445,12 @@ class WithdrawnFallback(unittest.TestCase):
     def test_e_a_leg_withdrawn_for_ANOTHER_reason_is_not_read_as_ended(self):
         """M6. On an ended notice, Gil's SMS failed and his email was
         withheld `opted_out` at the mint (seated). That leg is not the end's
-        withdrawal, so #868 does not read it as one: his obligation survives
-        his opt-out and he is tasked under `endpoint_suppressed`, exactly as
-        before, never re-worded `channel_failed` by a leg read as stopped.
+        withdrawal, so #868 does not read it as one. Since #512's round one
+        an opt-out that survives never sends, so it no longer holds his last
+        channel open: his dead SMS closes it and he is tasked under
+        `channel_failed`. That word no longer tells this reading apart from
+        the end's; `test_sms_accept_is_dispatched`'s W23 holds the property
+        with a withheld word that ends the obligation.
 
         (A sibling cancelled "delivered first" beside a failed SMS is #512's
         shape and its decision; #868 reads only the end's own mark and pins
@@ -459,7 +462,7 @@ class WithdrawnFallback(unittest.TestCase):
         self._resolve(notice)
         self._beat()
         self.assertEqual(self._tasks(notice), {
-            gil: [("endpoint_suppressed", False, True)]},
+            gil: [("channel_failed", False, True)]},
             "M6: a leg withheld for a reason that is not the notice's end "
             "was read as the end's withdrawal")
 

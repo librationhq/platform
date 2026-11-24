@@ -586,10 +586,13 @@ class SmsAcceptIsDispatched(unittest.TestCase):
                          {ray: [("channel_failed", False, True)]})
 
     def test_w21_the_MIRROR_an_EMAIL_live_beside_a_suppressed_SMS(self):
-        """G8 (seated: no product fixture plans an email without an SMS
-        row). Sal has no phone on file and her email was taken by the ESP
-        59 minutes ago: live, not tasked. Tod, the same at 61 minutes:
-        tasked `unreached_timeout` by the email's own clock."""
+        """G8. The rows the mint writes for a person with no phone on a
+        two-seam beat (an SMS row `no_endpoint`, an email sent), inserted
+        here directly. Sal's email was taken by the ESP 59 minutes ago:
+        live, not tasked. Tod, the same at 61 minutes: tasked
+        `unreached_timeout` by the email's own clock. (An email's accept was
+        `dispatched` before SMS-1, so F1's road reached this person before
+        SMS-1 too; the same rule cures it.)"""
         sal, tod = f"wf-sal-{wf._letters()}", f"wf-tod-{wf._letters()}"
         notice = self._active_with_rows([
             (sal, "sms", "endpoint_suppressed", "no_endpoint", None),
@@ -614,6 +617,23 @@ class SmsAcceptIsDispatched(unittest.TestCase):
             self.assertEqual(self._tasks(notice), want if want is not None
                              else {ref: [("unreached_timeout", False, True)]},
                              f"{who} at minute {minutes}")
+
+    def test_w23_a_withheld_leg_that_ENDS_the_obligation_is_not_the_END_s(
+            self):
+        """#868's M6 property after this cure (seated; the writer marks every
+        channel of a withdrawn person, so this pair is not minted). On an
+        ended notice, Gwen's SMS failed and her email was withheld
+        `declaration_revoked`. That leg is not the end's withdrawal: read as
+        one, it would close her last channel and task her `channel_failed`;
+        read as what it is, it ends her obligation and she is not tasked."""
+        gwen = f"wf-gwen-{wf._letters()}"
+        notice = self._active_with_rows([
+            (gwen, "sms", "failed", "the carrier refused this number", None),
+            (gwen, "email", "endpoint_suppressed", "declaration_revoked",
+             None)])
+        self._resolve(notice)
+        self._beat()
+        self.assertEqual(self._tasks(notice), {})
 
 
 if __name__ == "__main__":
