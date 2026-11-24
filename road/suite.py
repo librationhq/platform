@@ -26,6 +26,8 @@ The programs are main's; the tree under check is data to `list` and code only to
 `fixed` start. Standard library only. The required suite and fixed jobs use the shipping runtimes."""
 import argparse, ast, concurrent.futures, json, os, re, shlex, statistics, subprocess, sys, time
 
+from runner import slot_fixture
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 TESTS, PKG = "packages/spine/tests", "packages.spine.tests"
 HELPER = "db_util"
@@ -150,14 +152,35 @@ def run_group(tree, modules, worker=1, echo=""):
 
 def cmd_run(tree, text, workers=1):
     k, n = job(text)
-    mine = [g for g in job_groups(discover(tree), read_weights(), k, n, workers) if g]
+    modules = [module for module in discover(tree) if module != slot_fixture.WITNESS]
+    mine = [g for g in job_groups(modules, read_weights(), k, n, workers) if g]
     if not mine:
         raise SystemExit(f"suite: job {k} of {n} is empty: more groups than modules")
+    try:
+        fixture = slot_fixture.start(tree, k, n, workers)
+    except slot_fixture.Refusal as exc:
+        print(f"slot fixture refused: {exc}", file=sys.stderr)
+        return 1
+    except (OSError, ValueError, KeyError, TypeError):
+        print("slot fixture prerequisite failed", file=sys.stderr)
+        return 1
+    if fixture is not None:
+        mine[0].append(slot_fixture.WITNESS)
     for w, g in enumerate(mine, 1):
         print(f"suite: job {k} of {n}, process {w} of {len(mine)}: {len(g)} modules: {' '.join(g)}", flush=True)
     started = time.monotonic()
     with concurrent.futures.ThreadPoolExecutor(len(mine)) as pool:
         done = list(pool.map(lambda wg: run_group(tree, wg[1], worker=wg[0], echo=f"[{wg[0]}] "), enumerate(mine, 1)))
+    if fixture is not None:
+        try:
+            slot_fixture.verify(*fixture)
+            slot_fixture.require(done[0][2][slot_fixture.WITNESS][1] == 1, "ordinary witness did not run once")
+        except slot_fixture.Refusal as exc:
+            print(f"slot fixture refused: {exc}", file=sys.stderr)
+            return 1
+        except (OSError, ValueError, KeyError, TypeError):
+            print("slot fixture evidence unavailable", file=sys.stderr)
+            return 1
     for g, (_code, _ran, per, _kept) in zip(mine, done):
         for m in g:
             print(f"{MARK}\t{m}\t{per[m][0]:.1f}\t{per[m][1]}")
