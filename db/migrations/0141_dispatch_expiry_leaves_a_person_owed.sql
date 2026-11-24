@@ -1,12 +1,13 @@
--- 0141 — A DISPATCH THE CLOCK OVERTAKES ENDS UNSERVED, AND EVERY PERSON IT
--- DID NOT REACH IS OWED A HUMAN'S LAST INCH (EX1, issue #483).
+-- 0141 — A DISPATCH THE CLOCK OVERTAKES ENDS, AND EVERY PERSON IT DID NOT
+-- REACH IS OWED A HUMAN'S LAST INCH (EX1, issue #483).
 --
 -- A notice's expiry is a named human's act (§5.6's triad). Until now the
 -- expiry sweeper ended only `notice_active` notices, as `expired`, which
 -- marks the audience SERVED. A notice still `dispatching` when its own clock
 -- reached the database's clock stayed `dispatching` with nothing to end it,
 -- and nobody was asked to walk its last inch. `notify/lifecycle.py` now ends
--- such a notice `dispatch_expired`: its audience stays unserved, and
+-- such a notice `dispatch_expired`: its audience is served at that end, as
+-- `expired` serves it (the founder's decision of 2026-11-24, design A), and
 -- `notify/restore_reach.py` opens a person-grain task for every signed person
 -- it did not reach, under the fifth reason `dispatch_expired`. The sentence
 -- an operator reads for that reason is the one issue #483 approves verbatim.
@@ -28,7 +29,8 @@
 BEGIN;
 
 -- 0003's nine states byte for byte, then `dispatch_expired`: ended by its
--- own expiry before activation, its audience UNSERVED.
+-- own expiry before activation, its audience served and every person it did
+-- not reach owed a last inch.
 ALTER TABLE spine.notices DROP CONSTRAINT notices_state_check;
 ALTER TABLE spine.notices ADD CONSTRAINT notices_state_check CHECK (state IN (
     'draft','pending_approval','approved','dispatching','notice_active',

@@ -231,8 +231,9 @@ RETURN_HOLDS = ("reopen_not_sealed", "correction_not_sealed",
                 "reach_unreadable", "returns_to_triage")
 
 #: A notice DISPATCHED to its audience: every state the model reaches only
-#: through `notice_dispatch` (including a non-serving expiry before
-#: activation). This means dispatch began, never that reach was proven.
+#: through `notice_dispatch` (including ~~a non-serving~~ **the clock's**
+#: expiry before activation, which serves since #483's design A). This means
+#: dispatch began, never that reach was proven.
 #: **A CONFESSION THAT EXPIRED BEFORE ITS DISPATCH FINISHED HAS ENDED
 #: (#483).** `dispatch_expired` seals `notice.expired` on the clock a human
 #: set, so `correction_holds` below counts it as an end like any other: its

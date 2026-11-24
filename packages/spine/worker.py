@@ -709,7 +709,9 @@ def _expire(conn, *, tenant_id: str) -> dict:
     refusal is not a permanent strand, and its held rows are withdrawn with
     the human's own clock cited. An active notice ends `expired` (served).
     **Since #483 a `dispatching` notice whose clock passes before activation
-    ends too, `dispatch_expired`, unserved:** before it, the sweep read only
+    ends too, `dispatch_expired`, ~~unserved~~ served (design A, the
+    founder's decision of 2026-11-24), every person its end did not show
+    reached owed a last inch:** before it, the sweep read only
     `notice_active`, so a dispatch the clock overtook stayed `dispatching`
     forever and nobody was asked to walk its last inch. The count rides out
     as `dispatch_expired`, only when non-zero, so every exact

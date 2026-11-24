@@ -1161,7 +1161,12 @@ def _activate(conn, *, tenant_id, notice_id) -> None:
     move lands only while the expiry has not reached the database's clock
     (`dispatch.NOTICE_UNEXPIRED`): a dispatch the clock overtook is the
     sweeper's to end `dispatch_expired`, and activating it would let the
-    next sweep end it `expired`, which says the audience was served."""
+    next sweep end it `expired`, which ~~says the audience was served~~
+    **says the dispatch finished. Both ends serve the audience since #483's
+    design A (the founder's decision of 2026-11-24); what the refusal keeps
+    is reach and reason: only `dispatch_expired` seals the reach its end
+    proved and owes every other signed person a last inch under its own
+    reason.**"""
     with conn.transaction(), conn.cursor() as cur:
         lock_notice_parent(cur, tenant_id=tenant_id, notice_id=notice_id)
         cur.execute(
