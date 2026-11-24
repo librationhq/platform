@@ -176,7 +176,7 @@ class SuppressionMint(unittest.TestCase):
         self.assertEqual(adapter.sent, [URGENT_EP],
                          "an urgent notice was suppressed by an endpoint "
                          "opt-out — the emergency carve-out must override it")
-        self.assertEqual(self._state(notice)[0], "gateway_accepted")
+        self.assertEqual(self._state(notice)[0], "dispatched")
 
     def test_the_CONTROL_with_no_suppression_SENDS(self):
         """Proof the suppression is what stopped the routine notice: same
@@ -189,7 +189,7 @@ class SuppressionMint(unittest.TestCase):
         self.assertEqual(adapter.sent, [CLEAN_EP],
                          "a routine notice to a clean endpoint was wrongly "
                          "suppressed — the guard is over-refusing")
-        self.assertEqual(self._state(notice)[0], "gateway_accepted")
+        self.assertEqual(self._state(notice)[0], "dispatched")
 
 
 class SuppressionConsent(unittest.TestCase):

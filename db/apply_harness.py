@@ -2280,9 +2280,12 @@ def main() -> int:
         # 0130's re-witness (AC-10 round 2, item 8; the L6 entry's bar) —
         # the edges OUT of `outcome_ambiguous`, each lawful move proven
         # first so no refusal below is a row that never moves:
-        #  (1) the RECONCILE lands on the row's OWN channel's accept rung
-        #      (sms `gateway_accepted`, email `dispatched`) and on no other
-        #      channel's — the swapped pair dies by the edge sentence;
+        #  (1) the RECONCILE lands on the row's accept rung, which since
+        #      0144 (#512, founder ruling 161) is `dispatched` on BOTH
+        #      channels, and never on `gateway_accepted`, the carrier's or
+        #      the MX's rung — each refused by the edge sentence. The SMS
+        #      leg made lawful by 0144 walks a FRESH row (14), so row 12
+        #      stays ambiguous for the resend witnesses in (3);
         #  (2) the CONTROL: `→ carrier_delivered`, a rung a reconcile never
         #      earns, still dies by the edge sentence — three edges, not a
         #      hole;
@@ -2295,17 +2298,18 @@ def main() -> int:
         for ref, ch in (("member-fictional-10", "sms"),
                         ("member-fictional-11", "email"),
                         ("member-fictional-12", "sms"),
-                        ("member-fictional-13", "email")):
+                        ("member-fictional-13", "email"),
+                        ("member-fictional-14", "sms")):
             psql("INSERT INTO spine.delivery_projections (tenant_id, "
                  f"notice_id, recipient_ref, channel, state) VALUES "
                  f"('{TENANT}', '{notice}', '{ref}', '{ch}', "
                  "'outcome_ambiguous');", tenant=TENANT, user="spine_app")
-        for ref, to in (("member-fictional-10", "gateway_accepted"),
+        for ref, to in (("member-fictional-14", "dispatched"),
                         ("member-fictional-11", "dispatched")):
             psql(f"UPDATE spine.delivery_projections SET state = '{to}' "
                  f"WHERE tenant_id = '{TENANT}' AND recipient_ref = '{ref}';",
                  tenant=TENANT, user="spine_app")
-        for ref, to in (("member-fictional-12", "dispatched"),
+        for ref, to in (("member-fictional-10", "gateway_accepted"),
                         ("member-fictional-13", "gateway_accepted"),
                         ("member-fictional-12", "carrier_delivered")):
             psql(f"UPDATE spine.delivery_projections SET state = '{to}' "
@@ -2340,8 +2344,30 @@ def main() -> int:
                  "queued", "sending", "outcome_ambiguous", "queued"))
              + "ROLLBACK;", tenant=TENANT, user="spine_app",
              expect_fail=True, named="already resent on ambiguity once")
-        print("• the ambiguous send leaves (0130): reconciled onto its OWN "
-              "channel's rung and refused onto the other's BY NAME · "
+        # 0144's own refusal (#512): no accept earns the ceiling. An SMS row
+        # in `sending` may not move to `gateway_accepted` (the provider's
+        # accept is `dispatched`), refused BY NAME, and the same row's
+        # lawful accept is proven after it, so the refusal is not a row
+        # that never moves.
+        psql("INSERT INTO spine.delivery_projections (tenant_id, "
+             f"notice_id, recipient_ref, channel, state) VALUES ('{TENANT}',"
+             f" '{notice}', 'member-fictional-15', 'sms', 'sending');",
+             tenant=TENANT, user="spine_app")
+        psql("UPDATE spine.delivery_projections SET "
+             "state = 'gateway_accepted' WHERE tenant_id = "
+             f"'{TENANT}' AND recipient_ref = 'member-fictional-15';",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="no such edge")
+        psql("UPDATE spine.delivery_projections SET "
+             "state = 'dispatched' WHERE tenant_id = "
+             f"'{TENANT}' AND recipient_ref = 'member-fictional-15';",
+             tenant=TENANT, user="spine_app")
+        print("• no accept earns the ceiling (0144): `sending → "
+              "gateway_accepted` refused BY NAME, `sending → dispatched` "
+              "lawful on the same SMS row")
+        print("• the ambiguous send leaves (0130, 0144): reconciled onto "
+              "`dispatched` on each channel and refused onto "
+              "`gateway_accepted` on each BY NAME · "
               "`→ carrier_delivered` still refused BY NAME · the resend "
               "refused under a notice that may not be served, lawful once "
               "under a live one with its seal staged by the schema, and the "

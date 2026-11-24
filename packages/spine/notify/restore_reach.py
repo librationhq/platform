@@ -23,8 +23,8 @@ recorded on the task rather than in which worker found it.
 
 **THE TIMER'S ANCHOR IS `accepted_at` AND NOTHING ELSE (0089; canon:634
 — "the unreached timer runs from actual dispatch").** That column is
-stamped by `send.py::_move` at the FIRST accept-class rung — `_ACCEPT_
-STATE`, `gateway_accepted` for sms and `dispatched` for email — and 0089's
+stamped by `send.py::_move` at the FIRST accept rung — `_ACCEPT_STATE`,
+`dispatched` on both channels since #512 (founder ruling 161) — and 0089's
 schema guard refuses both a re-stamp and an erase, so it is the one
 timestamp on the row that means *the bytes left, at this moment*.
 `created_at` and `updated_at` both mean something else, and either would
@@ -44,7 +44,8 @@ derivation reads the refusal itself (a `failed` row) as a CLOSED channel;
 always was — it re-dates on every touch.
 
 **AND ITS TWIN, R6 FLAG 5:** *"a hard-failed SMS fast-paths"*. A carrier
-DLR that demotes `gateway_accepted → failed` (`send.py:946`) is the same
+DLR that fails the row (`dispatched → failed`, or since #512 a "failed"
+after its own "delivered", `gateway_accepted → failed`) is the same
 fact one rung later — the channel is DEAD — and waiting out the rest of a
 ratified window before telling a human is pure delay on a person nobody
 is going to reach that way. `failed` is the state that means dead, and it
@@ -52,16 +53,17 @@ is measured, not assumed: it is the only below-the-bar state the schema's
 edge list (0070) lets a row REST in after an accept, and it has no
 outbound edge except itself.
 
-**THE MEASURED CONSEQUENCE OF FLAG 5, STATED RATHER THAN DISCOVERED: the
-ratified SMS 30-minute window now governs no reachable row.** An SMS's
-accept rung IS `gateway_accepted` (`_ACCEPT_STATE`), which is AT the bar —
-so an SMS row that carries an `accepted_at` is either reached
-(`gateway_accepted`/`carrier_delivered`/`confirmed_read`) or `failed`, and
-`failed` now fast-paths. The 30 stays ratified and stays read (a missing
-row still refuses); it simply has nothing left to time. **Email's 60 is
-the live clock**, because `dispatched` — *"our ESP took it"* — is a real
-below-the-bar resting state and the recipient's own MX may answer at any
-minute. `outcome_ambiguous` is deliberately NOT dead (canon resends on
+~~**THE MEASURED CONSEQUENCE OF FLAG 5, STATED RATHER THAN DISCOVERED: the
+ratified SMS 30-minute window now governs no reachable row.**~~ **CORRECTED
+BY #512 (SMS-1, founder ruling 161): the SMS 30 times every text no carrier
+has confirmed.** That sentence was true while the send path wrote an SMS
+provider's accept at `gateway_accepted`, AT the bar, so the window had
+nothing to time and a text no carrier ever delivered counted as reaching
+its person for ever. Since #512 the accept is `dispatched`, a real
+below-the-bar resting state on BOTH channels — *"our vendor took it"* —
+and only the far side's own answer earns the bar: the carrier's DLR on
+SMS, the recipient's MX on email. **Both clocks are live**: SMS 30, email
+60, each from its own accept moment. `outcome_ambiguous` is deliberately NOT dead (canon resends on
 ambiguity); a person whose only row is ambiguous has no accept moment and
 so no clock — **that gap is the wire-refusal gap one state over, it is
 NOT ruled, and it is flagged rather than cured here.**
@@ -112,14 +114,14 @@ will resend, and the leg is closed at once: `_ENDED_UNKNOWN`.)*
 
 **WHAT THE STATES MEAN HERE, measured against the ladder as built.** The
 bar is `gateway-accepted-or-better` and the built rungs above it are
-`carrier_delivered` and `confirmed_read`. The asymmetry between channels
-is canon's evidence table, not an accident: an SMS provider's accept IS
-that channel's gateway fact, so an SMS row is at the bar the moment it is
-accepted and only a carrier DLR demotion (`gateway_accepted → failed`)
-can put it below; an ESP's accept is only `dispatched` — *"our vendor took
-it"* — and `gateway_accepted` belongs to the RECIPIENT's own MX, which
-answers later on a webhook or never. **The 60-minute email timeout exists
-precisely for that silence.**
+`carrier_delivered` (held only by SMS rows a carrier's report moved before
+#512) and `confirmed_read`. Since #512 both channels follow canon's
+evidence table the same way: a provider's accept is `dispatched` —
+*"our vendor took it"* — and `gateway_accepted` belongs to the far side's
+own answer, the carrier's DLR `delivered` on SMS and the RECIPIENT's MX
+on email, each arriving later on a webhook or never; a later "failed"
+moves the row below the bar again. **The 30-minute SMS and 60-minute
+email timeouts exist precisely for that silence.**
 
 **AND IT SEALS NOW — R6, FLAG 3.** This module used to say it sealed
 nothing, and that was right at the time: `spine.event_literals` is a
@@ -323,7 +325,36 @@ _RESEND_SEALED = ("(EXISTS (SELECT 1 FROM spine.event_staging s "
                   "  AND e.payload->>'delivery_id' = d.delivery_id::text))")
 _EXHAUSTED = ("(d.state = 'outcome_ambiguous' "
               "AND (d.attempt_count > %(resends)s OR " + _RESEND_SEALED + "))")
+#: **AND A FIFTH WAY SINCE #512: A SIBLING CANCELLED BECAUSE THE CARRIER
+#: SAID HER TEXT WAS DELIVERED.** The cascade cancels a held sibling on the
+#: carrier's "delivered" (`send.py::record_dlr`, why `sibling_delivered`,
+#: detail "… cancelled: sms delivered first"). Since #512 a carrier's later
+#: "failed" is recorded, and then that sibling will never be sent: it is a
+#: CLOSED leg, or the cascaded person the carrier failed is never tasked
+#: (the design attack's b6/b7). It can only matter for a person who is NOT
+#: reached (the reached check runs first), so it never tasks a person
+#: whose text the carrier still says was delivered.
+#: **How it reads beside #868's arm:** #868's leg (withdrawn by its
+#: notice's end, ": never sent") is NOT closed, only not live: it lets an
+#: ordinary clock finish but opens no task by itself, because nothing was
+#: ever attempted on it. This leg is closed: it was withheld only because
+#: an attempt on another channel was reported delivered, and that report
+#: has since been contradicted by the carrier.
+#: **ANCHORED ON THE CANCEL'S OWN MARK, NEVER ON FREE TEXT (#871's review).**
+#: The cancel writes `COALESCE(detail || ' — ', '') || 'cancelled: sms
+#: delivered first'` (`send.py::record_dlr`), so its mark is the whole
+#: detail or its END after " — ". A notice's end writes "… — notice
+#: resolved: never sent — <a seat's typed reason>", and a typed reason may
+#: say anything, "sms delivered first" included: an unanchored LIKE would
+#: read that END row as a closed channel and task a person for whom nothing
+#: was ever attempted. So the mark must be the detail's end, and a row
+#: carrying the end's own mark (": never sent") is never this leg.
+_SIBLING_CANCELLED = ("(d.state = 'endpoint_suppressed' "
+                      "AND (coalesce(d.detail, '') = %(cancel_mark)s "
+                      "  OR coalesce(d.detail, '') LIKE %(cancel_suffix)s) "
+                      "AND coalesce(d.detail, '') NOT LIKE %(its_end)s)")
 _CLOSED = ("(d.state = 'failed' OR " + _EXHAUSTED + " "
+           "OR " + _SIBLING_CANCELLED + " "
            "OR (d.accepted_at IS NOT NULL "
            "AND d.accepted_at + make_interval(mins => CASE d.channel "
            "  WHEN 'sms' THEN %(sms)s "
@@ -407,16 +438,32 @@ def reached_only_after_end(conn, *, tenant_id: str, notice_id: str) -> set[str]:
         return {r for (r,) in cur.fetchall()}
 
 
-_CONFESSION_ENDED = ("(cn.harm_correction "
-                     "AND cn.state NOT IN ('dispatching', 'notice_active'))")
+_NOTICE_ENDED = "cn.state NOT IN ('dispatching', 'notice_active')"
+_CONFESSION_ENDED = "(cn.harm_correction AND " + _NOTICE_ENDED + ")"
 #: `coalesce`: these sit under `bool_and`, which skips a NULL, and a NULL
 #: `detail` must not read as a closed leg.
 _WITHDRAWN_AT_END = ("(d.state = 'endpoint_suppressed' "
                      "AND coalesce(d.detail, '') LIKE ANY(%(ending)s))")
 _ENDED_UNKNOWN = ("(" + _CONFESSION_ENDED + " AND (d.state = 'outcome_ambiguous'"
                   " OR (" + _WITHDRAWN_AT_END + " AND " + _RESEND_SEALED + ")))")
-_ENDED_STOPPED = ("(" + _CONFESSION_ENDED + " AND (d.state = 'outcome_ambiguous'"
-                  " OR " + _WITHDRAWN_AT_END + "))")
+#: **AND ON ANY NOTICE THAT HAS ENDED, THE LEG ITS END WITHDREW (#868,
+#: 2026-11-24).** A resolve or an expiry withdraws every still-queued row
+#: (`lifecycle.py`, "notice resolved: never sent"), so nothing will ever send
+#: it. Until #868 that leg held an ordinary person's clock open for ever: her
+#: SMS failed (or, after #512, its window closed below the bar), her held
+#: email was withdrawn, and no human was asked to reach her, while a
+#: high-need person in the same shape, or an ordinary one who had only the
+#: SMS, was tasked. This leg is not live; it is not CLOSED either, so it
+#: opens no task by itself (`any_closed` is untouched: a person for whom
+#: nothing was attempted stays untasked) and changes no reason word. It reads
+#: only the end's own mark, never " delivered first" (the sibling cancel,
+#: which `_WITHDRAWN_AT_END` also takes for a confession) and never a mint or
+#: drive suppression's exact words. `_ENDED_UNKNOWN` stays confession-only.
+_WITHDRAWN_BY_ITS_END = ("(d.state = 'endpoint_suppressed' "
+                         "AND coalesce(d.detail, '') LIKE %(its_end)s)")
+_ENDED_STOPPED = ("((" + _CONFESSION_ENDED + " AND (d.state = 'outcome_ambiguous'"
+                  " OR " + _WITHDRAWN_AT_END + ")) OR (" + _NOTICE_ENDED
+                  + " AND " + _WITHDRAWN_BY_ITS_END + "))")
 
 #: `endpoint_suppressed` IS OVERLOADED and this module is the reader the
 #: repo's own docket warned would have to tell the meanings apart
@@ -461,26 +508,23 @@ _OBLIGATION_ENDED = ("declaration_revoked",)
 #: that survives, and `_WITHDRAWN_AT_END` reads the same marks to say the leg
 #: is not live, and closed under `outcome_unknown` where a resend seal stands.)*
 #:
-#: **THE SECOND MARK IS DEFENSIVE AND UNREACHABLE TODAY — said plainly,
-#: because a reader would otherwise take it for a live discriminator.**
-#: The cancel fires only from `record_dlr`'s `to == "carrier_delivered"`
-#: branch (`send.py:1138`), so the person always carries a
-#: `carrier_delivered` row of their own, and that rung's only outbound
-#: edge in the whole schema is `→ confirmed_read` (0089's guard) — it
-#: can never fall back below the bar. `derive_unreached`'s `if reached:
-#: continue` therefore drops that person one gate EARLIER, and the
-#: reached check — not this arm — is the live guard. MEASURED, not
-#: assumed: deleting `" delivered first"` from this tuple leaves all
-#: twelve witnesses in `test_restore_reach.py` green — including the one
-#: that seats the cancelled sibling. It stays because the day a cancel
-#: writes that fragment onto a row whose person is NOT reached — a
-#: cancel from a different rung, a backfill, a second writer — the
-#: reached check no longer covers it, and this arm is the difference
-#: between an obligation lawfully closed and a person chased for a
-#: notice they already hold. A defensive arm named as defensive costs
-#: nothing; an unreachable arm mistaken for a working one is how the
-#: next reader believes the wrong thing about what protects them.
+#: ~~**THE SECOND MARK IS DEFENSIVE AND UNREACHABLE TODAY**~~ **REACHABLE
+#: SINCE #512, AND READ FIRST ELSEWHERE.** The note this replaces said the
+#: cancel fired only at `carrier_delivered`, a rung with no way down, so a
+#: person carrying the mark was always reached. Since #512 the cancel fires
+#: when the carrier's "delivered" puts an SMS row at `gateway_accepted`
+#: (`send.py::_HANDED_TO_HER_DEVICE`), and a carrier's later "failed" is
+#: recorded, so a person carrying the mark can fall below the bar. She is
+#: not left to this arm: `_CLOSED` reads the cancelled sibling as a closed
+#: leg (`_SIBLING_CANCELLED`), her failed SMS is a dead channel, and R5's
+#: first branch tasks her `channel_failed` before the suppression branch is
+#: asked. This mark still reads as "no surviving obligation" here, which is
+#: true of the cancelled leg itself: the obligation is carried by the task.
 _ENDING_MARKS = (": never sent", " delivered first")
+#: The sibling cancel's whole mark for an SMS that was delivered first
+#: (`send.py::record_dlr`: f"cancelled: {channel} delivered first"); read
+#: anchored by `_SIBLING_CANCELLED`.
+_SIBLING_CANCEL_MARK = "cancelled: sms delivered first"
 
 
 def _policy(cur) -> dict[str, int]:
@@ -642,6 +686,9 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
              "sms": timeouts["sms"], "email": timeouts["email"],
              "resends": RESENDS_ON_AMBIGUITY,
              "ending": [f"%{mark}%" for mark in _ENDING_MARKS],
+             "its_end": f"%{_ENDING_MARKS[0]}%",
+             "cancel_mark": _SIBLING_CANCEL_MARK,
+             "cancel_suffix": f"% — {_SIBLING_CANCEL_MARK}",
              "t": tenant_id, "n": notice_id})
         rows = cur.fetchall()
         # A dispatch may expire before any row reaches a wire, including

@@ -217,10 +217,20 @@ class LedgerWithholdsMemberContact(unittest.TestCase):
         # the seat answering the standing question: a SEAT's act on a card
         # whose other line is a member's.
         cls.appeals_read = c.get("/api/console/appeals")
+        # (2026-11-22, issue #651: ~~SEAT answers it~~: the seat that holds
+        # the standing question, the on-call, answers it, naming the cards
+        # it was checked against (none); then SEAT reads on, as before)
+        r = c.post("/api/console/session/login",
+                   json={"handle": ONCALL, "password": PW})
+        assert r.status_code == 200, r.status_code
         r = c.post(f"/api/console/appeals/{cls.question['appeal_id']}/answer",
                    json={"outcome": "covered",
-                         "reason": "the outage notice reached the Annex"})
+                         "reason": "the outage notice reached the Annex",
+                         "checked_cards": []})
         cls.answer_status = r.status_code
+        r = c.post("/api/console/session/login",
+                   json={"handle": SEAT, "password": PW})
+        assert r.status_code == 200, r.status_code
         cls.folded.append(fold_staging(cls.conn, tenant_id=T1))
 
         cls.cards = sorted({row[0] for row in cls._q(
@@ -393,14 +403,17 @@ class LedgerWithholdsMemberContact(unittest.TestCase):
     def test_D_a_seats_own_acts_still_name_the_seat(self):
         readmitted = self._card(TEXT["dead"])
         asked = self._question_card(QUESTION)
-        for card, literal in ((readmitted, "quarantine.readmitted"),
-                              (asked, "appeal.answered")):
+        # (issue #651: ~~(asked, "appeal.answered") by SEAT~~: the holder,
+        # ONCALL, answers the standing question)
+        for card, literal, seat in (
+                (readmitted, "quarantine.readmitted", SEAT),
+                (asked, "appeal.answered", ONCALL)):
             for route in ("ledger", "as-recorded"):
                 [e] = [x for x in self._entries(card, route)
                        if x["literal"] == literal]
                 self.assertEqual(
                     (e["actor_type"], e["actor_ref"], e["actor_kind"]),
-                    ("human", SEAT, "seat"),
+                    ("human", seat, "seat"),
                     f"{route}: the seat's own {literal} lost its name")
 
     def test_D_a_machines_act_still_names_the_machine(self):
@@ -846,6 +859,10 @@ SQL_HUMAN_ACTOR_SITES = {
     # `delivery.resent_on_ambiguity`, staged by a trigger with a
     # `system_job` actor: no human.
     "0130_an_ambiguous_send_reconciles_or_resends.sql": (0, 1, frozenset()),
+    # (issue #651, 2026-11-25) the keeper of an appeal act's moment reads
+    # the actor's type (`'human'`) to tell a seat's take-over from the
+    # machine's route; it stages and seals nothing, so no literal here.
+    "0143_an_appeal_act_follows_its_appeal.sql": (1, 0, frozenset()),
 }
 SQL_HUMAN_LITERALS = frozenset().union(
     *(lits for _h, _s, lits in SQL_HUMAN_ACTOR_SITES.values()))

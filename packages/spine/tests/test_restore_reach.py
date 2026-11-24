@@ -37,9 +37,12 @@ rather than quietly re-seated:**
     open the task with NO clock. That MOVED the SMS half of
     `test_the_TIMEOUT_is_a_BOUNDARY_and_it_is_PER_CHANNEL`: a `failed` SMS
     29 minutes old used to be "inside the window, not yet unreached" and
-    is now unreached on sight. The migration-free consequence is measured
+    is now unreached on sight. ~~The migration-free consequence is measured
     and stated there — the ratified SMS window has nothing left to time,
-    because an SMS's accept rung IS the bar.
+    because an SMS's accept rung IS the bar.~~ *(Corrected by #512, SMS-1,
+    founder ruling 161: an SMS provider's accept is `dispatched`, below the
+    bar, so the SMS 30 times every text no carrier has confirmed;
+    `test_sms_accept_is_dispatched` witnesses it through the beat.)*
   * **R6 · FLAG 3** — the task-opening seals `restore_reach.opened`
     (minted in 0094), witnessed here through the fold into
     `spine.events`, because "staged" and "sealed" are different claims.
@@ -243,13 +246,13 @@ class RestoreReach(unittest.TestCase):
         does not wait out a window — so the 29-minute row is unreached on
         sight and the old assertion is now the opposite of the law.
 
-        **AND THE MEASURED CONSEQUENCE, STATED:** the ratified SMS
-        30-minute window now times NOTHING REACHABLE. An SMS's accept rung
-        IS `gateway_accepted` (`_ACCEPT_STATE`), which is AT canon's bar —
-        so an SMS row carrying an `accepted_at` is either reached or
-        `failed`, and `failed` fast-paths. There is no constructible SMS
-        row that waits an SMS clock, which is why no leg of this test
-        measures one any more. The row stays ratified and stays READ (an
+        ~~**AND THE MEASURED CONSEQUENCE, STATED:** the ratified SMS
+        30-minute window now times NOTHING REACHABLE.~~ *(Corrected by #512,
+        SMS-1, founder ruling 161: an SMS provider's accept is `dispatched`,
+        below canon's bar, so an SMS row waits its 30 minutes for the
+        carrier's report; the clock's two sides are witnessed through the
+        beat in `test_sms_accept_is_dispatched`, W1. This test keeps the
+        dead-channel fast path it pins.)* The row stays ratified and stays READ (an
         unseeded one still refuses, two tests down); it simply has nothing
         left to time. EMAIL's 60 is the live clock, and it is witnessed on
         both sides here.
@@ -261,11 +264,9 @@ class RestoreReach(unittest.TestCase):
         harness's own value pins are what hold the two numbers apart."""
         n = self._notice("main", members=[
             "rr-sms-early", "rr-sms-late", "rr-mail-early", "rr-mail-late"])
-        # SMS reaches its accept rung AT `gateway_accepted` (§5.6a: a
-        # provider accept IS that channel's gateway fact) and is demoted
-        # by the carrier's own DLR — so an unreached SMS is a row that
-        # WAS accepted and then failed. R6 flag 5: that row is DEAD, at
-        # 29 minutes exactly as much as at 31.
+        # An SMS the carrier failed is DEAD (R6 flag 5), at 29 minutes
+        # exactly as much as at 31. (Since #512 the provider's accept is
+        # `dispatched` and the carrier's "failed" moves it to `failed`.)
         self._row(n, "rr-sms-early", "sms", "failed", ago_minutes=29)
         self._row(n, "rr-sms-late", "sms", "failed", ago_minutes=31)
         # EMAIL's accept rung is `dispatched` — our ESP took it. The

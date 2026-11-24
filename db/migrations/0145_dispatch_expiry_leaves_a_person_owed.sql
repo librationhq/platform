@@ -1,4 +1,4 @@
--- 0141 — A DISPATCH THE CLOCK OVERTAKES ENDS, AND EVERY PERSON IT DID NOT
+-- 0145 — A DISPATCH THE CLOCK OVERTAKES ENDS, AND EVERY PERSON IT DID NOT
 -- REACH IS OWED A HUMAN'S LAST INCH (EX1, issue #483).
 --
 -- A notice's expiry is a named human's act (§5.6's triad). Until now the
@@ -66,10 +66,10 @@ COMMENT ON COLUMN spine.restore_reach_tasks.reason IS
     'nobody can know whether it arrived and the machine has stopped trying '
     '(outcome_unknown — ruling 131 of 2026-09-30, 0130), or the notice '
     'expired before its dispatch finished and the record does not confirm '
-    'reach for this person (dispatch_expired — issue #483, 0141). Never '
+    'reach for this person (dispatch_expired — issue #483, 0145). Never '
     'free text: each word is a founder''s question answered.';
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
-VALUES ('0141', '(computed by the apply harness at apply time)');
+VALUES ('0145', '(computed by the apply harness at apply time)');
 
 COMMIT;

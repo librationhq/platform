@@ -34,8 +34,8 @@ write the schema refuses.
 | leg | property | refusal |
 |---|---|---|
 | ① authorized (J-3) | the beat stops at a draft; the words the seat is shown before signing are the words the signature binds | a cookieless approve is 401; a body naming an approver is 422 |
-| ② the wire (J-3, J-3.delivery) | one beat, four fates, each recorded as what it is: Okafor `gateway_accepted`, Wren `failed` with the carrier's refusal, Tam `outcome_ambiguous`, Nadia `endpoint_suppressed` · `opted_out`; Okafor's phone carries exactly the signed words and her own link | Nadia's STOPped number never reaches the wire |
-| ③ the page (J-3, J-all.privacy) | the link off her phone opens §5.6's triad (owner, approver, validity), the 911 line, and the page's own statement that the notice's content is not published there; her tap inside the ruled ten seconds is not counted (Q-28) | an unknown token is a flat 404; the page names no other resident (ref, number or link) and not her own number or ref; the card's notices read — open by declared posture (Q-13) — carries no resident's ref, number or link |
+| ② the wire (J-3, J-3.delivery) | one beat, four fates, each recorded as what it is: Okafor `dispatched` (the provider's accept; #512, ruling 161), Wren `failed` with the carrier's refusal, Tam `outcome_ambiguous`, Nadia `endpoint_suppressed` · `opted_out`; Okafor's phone carries exactly the signed words and her own link | Nadia's STOPped number never reaches the wire |
+| ③ the page (J-3, J-all.privacy) | the link off her phone opens the words her phone got (the signed bytes, #833) and §5.6's triad (owner, approver, validity), the 911 line; her tap inside the ruled ten seconds is not counted (Q-28) | an unknown token is a flat 404; the page names no other resident (ref, number or link) and not her own number or ref; the card's notices read — open by declared posture (Q-13) — carries no resident's ref, number or link |
 | ④ the last inch (J-3.delivery) | the dispatching beat opened Wren's task — high-need, `channel_failed`, first on the seat's queue — and Nadia's (`endpoint_suppressed`); Tam is on no queue (the pin below); a named human closes Wren's | a cookieless queue read is 401 (R3); a body naming the resolver is 422 |
 | ⑤ the unknown (J-3.delivery, AC-10) | Tam's row is `outcome_ambiguous`, and inside the 15-minute window, with no provider message list, the beat neither reconciles nor resends it — no resend seal, and the row's attempt count still 1 | a move above an accept rung (`→ carrier_delivered`) is refused by the schema (0130's edge list) |
 | ⑥ one channel (ruling 116, R1) | Okafor texts STOP; a named human names her and Nadia harmed; the apology flies to Okafor's email — carrying ruling 116's opt-out link, which opens — and to no phone; the stopped channels open a last inch for each of them | a body naming the correction's human is 422; a harmed set that is not a list is 422 |
@@ -98,10 +98,13 @@ stubbed** (rows of `exchange/CAPABILITY_LEDGER.md`):
     first email carries; USING it — the POST that stops her routine email
     and nothing else — is not walked here
     (`test_notice_page.py::EmailStopLink` drives it).
-  * **What is known, on the page** (J-3): the message carries the signed
+  * ~~**What is known, on the page** (J-3): the message carries the signed
     words and a link (②); the page the link opens carries who authorized
     the notice and says the notice's own content is not published there
-    (③).
+    (③).~~ *(Corrected 2026-11-24, #833 slice one: ③ now walks it. The
+    page the link opens shows the signed words her phone got, then who
+    authorized the notice. What a correction's own page cannot yet say,
+    what changed, is not walked: #537 and #859 own it.)*
   * **A reply path and a real wire** (J-3): nothing threads a recipient's
     reply to the notice, and a running process wires no SMS or email
     provider.
@@ -121,7 +124,7 @@ stubbed** (rows of `exchange/CAPABILITY_LEDGER.md`):
     and the send freeze (the fence's other leg; the living loop walks it).
 
 **WHAT THIS CANNOT DO.** The model is a stub, and both wires are fakes
-(ruling 71): every `gateway_accepted` and `dispatched` here is a fake's
+(ruling 71): every `dispatched` here is a fake's
 accept. The anchoring authority is the local test-TSA; doors 4506 and 4510
 could not verify the verifier's OpenSSL path on CI's OpenSSL 3.0.x, and this
 file drives that same path. The export is the WHOLE tenant chain
@@ -177,6 +180,7 @@ none green.** By leg, what each broke and where the module went red:
     GREEN.
 """
 import collections
+import html
 import json
 import os
 import pathlib
@@ -328,7 +332,7 @@ class RecipientGuided(unittest.TestCase):
                          "a number reached the wire that the record does not "
                          "admit — Nadia's STOP did not stop it")
         self.assertEqual(self._rows(notice), {
-            OKAFOR: ("gateway_accepted", None),
+            OKAFOR: ("dispatched", None),
             WREN: ("failed", "the carrier refused this number"),
             TAM: ("outcome_ambiguous",
                   "the transport died after the bytes left"),
@@ -359,9 +363,17 @@ class RecipientGuided(unittest.TestCase):
         for mine in (OKAFOR, EP[OKAFOR]):
             self.assertNotIn(mine, page.text,
                              "her page prints her own ref or number")
+        # **CHANGED 2026-11-24 (#833):** the list held "The notice's own
+        # content is not published here yet.", the honest line for a page
+        # that carried none of what she was told. The same promise, that
+        # the page she opens carries what the message points her to, is
+        # now stated by the words themselves: the bytes her phone got,
+        # HTML-escaped, and the retired line gone.
+        self.assertIn(html.escape(said, quote=True), page.text,
+                      "her page does not carry the words her phone got")
+        self.assertNotIn("not published here", page.text)
         for line in (f"Owner: {DESK}.", f"Approved by {SEAT} on ",
                      "This notice is valid until ",
-                     "The notice's own content is not published here yet.",
                      "If this is an emergency, call 911.",
                      "Opening this page was not added to this notice's "
                      "delivery record."):
@@ -526,7 +538,7 @@ class RecipientGuided(unittest.TestCase):
                       "notice's delivery record. A fetch is not a claim that "
                       "anyone read it.", tap.text)
         self.assertEqual(self._rows(notice)[OKAFOR],
-                         ("gateway_accepted", None),
+                         ("dispatched", None),
                          "a page fetch moved her delivery")
 
         # ── ⑨ THE STRANGER. One beat folds and anchors the evening; the
@@ -563,7 +575,7 @@ class RecipientGuided(unittest.TestCase):
         self.assertEqual(
             {(p["channel"], p["to"], p["wire"]) for p in moved
              if p["from"] == "sending"},
-            {("sms", "gateway_accepted", "fake"), ("sms", "failed", "fake"),
+            {("sms", "dispatched", "fake"), ("sms", "failed", "fake"),
              ("sms", "outcome_ambiguous", "fake"),
              ("email", "dispatched", "fake")})
         self.assertEqual(

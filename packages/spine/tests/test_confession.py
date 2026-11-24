@@ -1667,8 +1667,9 @@ class Confession(unittest.TestCase):
         self.assertEqual(
             confession_reach(self.conn, tenant_id=T,
                              notice_id=first)["harmed"][harmed]["outcome"],
-            "reached",
-            "the one lawful confession stopped reading as reached")
+            "pending",
+            "the one lawful confession's tally moved under the refused "
+            "second one")
 
     def test_a_STRANDED_first_attempt_does_not_block_the_real_confession(self):
         """**THE DOCUMENTED STRAND MUST NOT BECOME A LOCKED DOOR.** C1c's
@@ -2258,7 +2259,7 @@ class Confession(unittest.TestCase):
         self.assertEqual(out["accepted"], 1)
         self.assertEqual(
             [(r[0], r[1], r[2]) for r in self._delivery_rows(cnotice)],
-            [(harmed, "sms", "gateway_accepted")],
+            [(harmed, "sms", "dispatched")],
             "the per-person delivery record is not tied to the CONFESSION's "
             "own notice, one row, the harmed person alone")
         with self.conn.cursor() as cur:
@@ -2389,8 +2390,8 @@ class Confession(unittest.TestCase):
                          "correction named — a harmed person missing from "
                          "the tally is the silent drop it exists to prevent")
         self.assertEqual(tally["harmed"][clean],
-                         {"outcome": "reached",
-                          "channels": {"sms": "gateway_accepted"}})
+                         {"outcome": "pending",
+                          "channels": {"sms": "dispatched"}})
         self.assertEqual(tally["harmed"][stopped],
                          {"outcome": "suppressed",
                           "channels": {"sms": "endpoint_suppressed"}},
@@ -2527,7 +2528,7 @@ class Confession(unittest.TestCase):
             "the refused confession left no honest row — a person not "
             "messaged must be recorded as withheld, with the reason")
         self.assertEqual(
-            rows[(clean, "sms")][0], "gateway_accepted",
+            rows[(clean, "sms")][0], "dispatched",
             "the clean harmed person was not reached either — the send is "
             "broken and the refusal above proves nothing")
         # ③ THE COVENANT SURFACE agrees: still NAMED, still owed, and never
