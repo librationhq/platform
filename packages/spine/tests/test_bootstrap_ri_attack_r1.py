@@ -46,7 +46,7 @@ class ClassBoundaryCount(unittest.TestCase):
         class A left nothing, however long db_util's own closed admin session
         takes to leave. It fails: `1 != 0 : a connection of class A is still
         open`, and the one connection is db_util's.
-        EXPECTED_FAILURE: #TBD-db-template-boundary-count, the class-boundary count waits for db_util's own closed sessions to leave (or counts only the class's database) before it blames class A
+        EXPECTED_FAILURE: #912, the class-boundary count waits for db_util's own closed sessions to leave (or counts only the class's database) before it blames class A
         EXPECTED_FAILURE_PATH: packages/spine/tests/test_db_template.py
         EXPECTED_FAILURE_PATH: packages/spine/tests/db_util.py
         """
