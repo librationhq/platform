@@ -102,10 +102,25 @@ jobs:
       # computes the whole partition and audits it whole before running one
       # slice, so CI's partition IS the local one rather than a second scheme.
       - name: Run the oracle
+        id: oracle_work
         env:
           SPINE_SHARDS: 6
           SPINE_SHARD_INDEX: ${{ matrix.shard }}
-        run: python evals/run_evals.py
+          SPINE_TEST_RECEIPT_DIR: ${{ runner.temp }}/oracle-receipt
+        run: |
+          # The observer anchors to shard startup. Oracle work retains the
+          # original 1,800-second command limit.
+          python road/suite_annotations.py checkpoint --tree . --commit "$GITHUB_SHA" \
+            --receipt-dir "$SPINE_TEST_RECEIPT_DIR" --after-plan 1740 &
+          observer="$!"
+          trap 'kill "$observer" 2>/dev/null || true; wait "$observer" 2>/dev/null || true' EXIT
+          python evals/run_evals.py
+      - name: Publish the oracle shard receipt
+        if: always() && steps.oracle_work.outcome != 'skipped'
+        continue-on-error: true
+        run: |
+          python road/suite_annotations.py publish --tree . --commit "$GITHUB_SHA" \
+            --receipt-dir "$RUNNER_TEMP/oracle-receipt"
 
   # THE CONSOLE'S OWN WITNESSES — wired 2026-08-29 by the Ninth Council's
   # ruling 2 (the maximal ceremony); his ruling, this hand's execution under
