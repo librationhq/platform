@@ -124,14 +124,22 @@ class HangGuardFired(RunnerTooSlow):
 #: The witnesses' hang guard: no statement of theirs runs longer. One
 #: statement on this fictional campus takes milliseconds; the guard only
 #: decides how soon a hang is reported, since its expiry is `HangGuardFired`.
-HANG_GUARD = "10s"
+HANG_GUARD_MS = 10_000
+HANG_GUARD = f"{HANG_GUARD_MS}ms"
 #: The connections whose statement the guard has cancelled.
 _GUARD_CANCELLED = weakref.WeakSet()
 
 
 class _GuardedCursor(psycopg.Cursor):
-    """Every cursor of a witness's connection: when the hang guard cancels
-    one of its statements, it marks the connection, then re-raises — the
+    """Every cursor of a witness's connection. When one of its statements is
+    cancelled by a statement timeout, it reads — before re-raising, while
+    its session sends nothing else, on a short connection of its own — the
+    session's `pg_stat_activity` row: the cancelled statement's start and
+    the moment it was cancelled, by the server's clock. The connection is
+    marked as the hang guard's ONLY if that statement ran at least
+    `HANG_GUARD_MS` on the server. A statement timeout shorter than the
+    guard — one the product set (#874, round three) — cannot produce that,
+    and the guard always does. The exception is re-raised either way: the
     product still sees its own exception, the fixture knows whose it was."""
 
     def execute(self, *args, **kwargs):
@@ -139,7 +147,14 @@ class _GuardedCursor(psycopg.Cursor):
             return super().execute(*args, **kwargs)
         except psycopg.errors.QueryCanceled as exc:
             if "statement timeout" in str(exc):
-                _GUARD_CANCELLED.add(self.connection)
+                with psycopg.connect(db_util.DSN, autocommit=True) as side:
+                    [ran] = side.execute(
+                        "SELECT extract(epoch FROM state_change - "
+                        "query_start) * 1000 FROM pg_stat_activity WHERE "
+                        "pid = %s", (self.connection.info.backend_pid,)
+                    ).fetchone()
+                if ran is not None and ran >= HANG_GUARD_MS:
+                    _GUARD_CANCELLED.add(self.connection)
             raise
 
 
