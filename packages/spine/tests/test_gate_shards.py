@@ -7,7 +7,7 @@
 # invisible in exactly the direction nobody audits, because the number
 # that moved is the number everybody wanted to move.
 #
-# So the ways this could lie or wreck each get a witness — TWENTY-EIGHT test
+# So the ways this could lie or wreck each get a witness — TWENTY-NINE test
 # methods now. **The count is written out because it rotted once:** this
 # header said "four witnesses" while five methods ran, and a header that
 # miscounts its own file is the smallest possible instance of the thing
@@ -22,7 +22,8 @@
 #      module moving no measured one; a malformed weights file REFUSED with
 #      its line; an unmeasured module at the MEDIAN of THIS tree, spread; a
 #      load tie to the shard with fewer modules; rows ended where
-#      road/suite.py ends them; ten methods in WeightedDealTest. **On the
+#      road/suite.py ends them; with NO module measured, a deal by count;
+#      eleven methods in WeightedDealTest. **On the
 #      REAL tree these assert only what the deal guarantees on every tree —
 #      never a fact of today's names or seconds, which an ordinary landing
 #      changes (#857's attack, round two).**)
@@ -705,6 +706,40 @@ class WeightedDealTest(unittest.TestCase):
                      if m in self.weights or m < "test_0_new"], [],
                     "adding one unmeasured module moved a MEASURED module, or "
                     "an unmeasured one that sorts before it")
+
+    def test_with_NO_module_measured_the_deal_is_BY_COUNT(self):
+        """When the weights name none of the tree's modules (only a scratch
+        root reaches this; the real gate refuses it), every module weighs the
+        same, so the deal is by count: no shard holds more than one module
+        more than another, every module is in exactly one shard, and the deal
+        is the same in any input order. The constant every module then weighs
+        cannot be observed (any non-negative value gives this same deal, the
+        count breaking every tie of loads); the property can. A scratch tree:
+        a weights file naming only modules elsewhere, module counts 1 to 13
+        at widths 1 to 6, most of them not divisible by the width."""
+        folder = pathlib.Path(tempfile.mkdtemp(prefix="libration-unweighed-"))
+        path = folder / "suite_weights.tsv"
+        path.write_text(_weights_text({"test_elsewhere": 9.0,
+                                       "test_elsewhere_too": 3.0}))
+        weights = statespec_shards.read_weights(path)
+        for count in range(1, 14):
+            modules = [f"test_scratch_{i:02d}" for i in range(count)]
+            for n in range(1, 7):
+                with self.subTest(modules=count, width=n):
+                    deal = statespec_shards.partition(modules, n, weights)
+                    self.assertEqual(
+                        statespec_shards.check_complete(modules, deal), [])
+                    sizes = [len(shard) for shard in deal]
+                    self.assertLessEqual(
+                        max(sizes) - min(sizes), 1,
+                        f"with no module measured the shards hold {sizes} "
+                        "modules: the deal is not by count")
+                    for seed in range(3):
+                        shuffled = list(modules)
+                        random.Random(seed).shuffle(shuffled)
+                        self.assertEqual(
+                            statespec_shards.partition(shuffled, n, weights),
+                            deal)
 
     def test_the_MEDIAN_is_of_THIS_TREE_and_is_the_MIDDLE_value(self):
         """Which weight an unmeasured module takes, both halves of the rule.
