@@ -192,7 +192,14 @@ def run(path, args):
 
             def loadTestsFromName(self, name, module=None):
                 with activity(name, "load"):
-                    tests = super().loadTestsFromName(name, module)
+                    try:
+                        tests = super().loadTestsFromName(name, module)
+                    except Exception:
+                        # A load can abort before unittest constructs a runner.
+                        failed_module = _requested_module(tree, name)
+                        identity = {"module": failed_module} if failed_module else {}
+                        record("failure", kind="error", test=None, assertion=None, **identity)
+                        raise
                 if type(tests) is Suite:
                     for test in tests:
                         if type(test) is unittest.loader._FailedTest:

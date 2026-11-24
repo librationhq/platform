@@ -167,7 +167,7 @@ def observe_failure(event, active, allowed):
     raw = event["test"]
     module = test_module(raw, allowed)
     test = raw if module else None
-    if raw is None and active and active["module"] and active["phase"] != "test":
+    if raw is None and active and active["module"] and active["phase"] not in {"load", "test"}:
         scope, module = "fixture", active["module"]
     else:
         scope = "test" if test else "unknown"
