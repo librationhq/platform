@@ -17,6 +17,7 @@ import tempfile
 from urllib.parse import urlsplit
 
 import recipe
+from artifact_metadata import REPOSITORY, WORKFLOW
 from recipe import checked, digest, sha, write_json
 
 
@@ -55,13 +56,14 @@ def git(repo, *args, env=GIT_ENV):
 
 
 def hosted(revision, env):
-    expected = {'GITHUB_ACTIONS': 'true', 'RUNNER_ENVIRONMENT': 'github-hosted',
-                'GITHUB_REPOSITORY': 'librationhq/platform', 'GITHUB_REF': 'refs/heads/main',
-                'GITHUB_SHA': revision}
+    expected = {'GITHUB_ACTIONS': 'true', 'RUNNER_ENVIRONMENT': 'github-hosted', 'RUNNER_ARCH': 'ARM64',
+                'GITHUB_REPOSITORY': REPOSITORY, 'GITHUB_REF': 'refs/heads/main', 'GITHUB_SHA': revision,
+                'GITHUB_EVENT_NAME': 'push', 'GITHUB_REF_PROTECTED': 'true', 'PLATFORM_BUILDER_PRIVATE': 'true',
+                'GITHUB_WORKFLOW_REF': REPOSITORY + '/' + WORKFLOW + '@refs/heads/main'}
     checked(all(env.get(key) == value for key, value in expected.items()) and
             all(re.fullmatch(r'[1-9][0-9]*', env.get(key, '')) for key in ('GITHUB_RUN_ID', 'GITHUB_RUN_ATTEMPT')),
             'protected platform main on a GitHub-hosted runner is required')
-    return {'run': env['GITHUB_RUN_ID'], 'attempt': env['GITHUB_RUN_ATTEMPT'], 'revision': revision}
+    return {'run': env['GITHUB_RUN_ID'], 'attempt': env['GITHUB_RUN_ATTEMPT'], 'revision': revision, 'workflow': WORKFLOW}
 
 
 def require_ancestor(repo, ref, head):
@@ -102,7 +104,7 @@ def prefetch(repo):
     hosted(revision, os.environ)
     plan, _ = read_selection(repo, revision)
     origin = git(repo, 'remote', 'get-url', 'origin').decode().strip()
-    checked(origin in {'https://github.com/librationhq/platform', 'https://github.com/librationhq/platform.git'},
+    checked(origin in {'https://github.com/' + REPOSITORY, 'https://github.com/' + REPOSITORY + '.git'},
             'protected prefetch requires the platform GitHub origin')
     access = os.environ.pop('PLATFORM_BUILDER_GIT_ACCESS', '')
     checked(access, 'prefetch requires the protected checkout step credential')

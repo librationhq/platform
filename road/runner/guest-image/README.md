@@ -4,7 +4,7 @@ This recipe builds one Debian ARM64 guest for the #881 launcher. The image conta
 
 ## Protected build
 
-Use the separately reviewed standard `ubuntu-26.04-arm` GitHub-hosted job from protected `main`. GitHub lists this label for private repositories. Ubuntu 26.04 provides e2fsprogs 1.47.2. Importing a tar filesystem into `mke2fs` needs version 1.47.1 or later and libarchive support. The command proves that support on a small fictional filesystem before fetching guest payloads. It also checks unprivileged user namespaces and free disk. The job obtains exact `mmdebstrap` and `umoci` Debian packages from the signed Ubuntu 26.04 ARM archive, validates their bytes against the indexes, and extracts them into a private directory. It uses the runner's native Skopeo and never needs the builder's Docker engine. [GitHub runner classes](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#standard-runners-for-private-repositories) · [Ubuntu e2fsprogs](https://packages.ubuntu.com/resolute/e2fsprogs) · [Upstream tar support](https://github.com/tytso/e2fsprogs/blob/master/doc/RelNotes/v1.47.1.txt)
+Use the separately reviewed standard `ubuntu-26.04-arm` GitHub-hosted job. It starts after a protected `main` push in the private platform repository that changes `.github/workflows/runner-guest-image.yml` or `road/runner/guest-image/selection.json`. Publish the final selection with that workflow through the protected route. GitHub lists this label for private repositories. Ubuntu 26.04 provides e2fsprogs 1.47.2. Importing a tar filesystem into `mke2fs` needs version 1.47.1 or later and libarchive support. The command proves that support on a small fictional filesystem before fetching guest payloads. It also checks unprivileged user namespaces and free disk. The job obtains exact `mmdebstrap` and `umoci` Debian packages from the signed Ubuntu 26.04 ARM archive, validates their bytes against the indexes, and extracts them into a private directory. It uses the runner's native Skopeo and never needs the builder's Docker engine. [GitHub runner classes](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#standard-runners-for-private-repositories) · [Ubuntu e2fsprogs](https://packages.ubuntu.com/resolute/e2fsprogs) · [Upstream tar support](https://github.com/tytso/e2fsprogs/blob/master/doc/RelNotes/v1.47.1.txt)
 
 The protected `road/runner/guest-image/selection.json` supplies this reviewed source selection. A missing, incomplete or unlanded selection fails before fetching guest assets.
 
@@ -28,14 +28,26 @@ python -E -s -B road/runner/guest-image/provision_image.py build "$RUNNER_TEMP/l
 
 The command acquires OCI indexes by approved digest, verifies the unique Linux ARM64 child and hashes its exact configuration and layer bytes. The Python and Node prefixes come from those same verified bytes. Pip collects native wheels using the shared hashes and npm uses the exact lockfile's public registry URLs and SHA-512 integrities. Both caches are used offline inside the image build. npm lifecycle scripts remain disabled. The one-use input directory and its `pins.json` are generated and consumed by the protected process. There is no manual manifest or archive assembly. [OCI image format](https://github.com/opencontainers/image-spec) · [Skopeo copy](https://github.com/containers/skopeo/blob/main/docs/skopeo-copy.1.md) · [pip hash checking](https://pip.pypa.io/en/stable/topics/secure-installs/) · [npm ci](https://docs.npmjs.com/cli/commands/npm-ci)
 
-The private artifact `libration-guest-image` contains `kernel.img`, `initrd.img`, `root.raw.zst`, `build.json` and `provision.json`. `build.json` contains the compressed and uncompressed hashes, package and runtime versions, dependency file hashes and OCI identifiers. `provision.json` binds the resolved selection and build hashes to the exact protected revision, workflow run and run attempt. It records the signed package records and APT release file hashes. The 8 GiB sparse guest disk, 3 GiB input limit, 12 GiB admission threshold for free builder disk and 3 GiB compressed transfer limit are configured bounds. Record the actual storage, time and hosted minutes from the approved run. A failed command never promotes the requested output directory.
+The private `libration-guest-image-<squash>-<attempt>-<inner-sha256>` artifact contains `kernel.img`, `initrd.img`, `root.raw.zst`, `build.json` and `provision.json`. `build.json` contains the compressed and uncompressed hashes, package and runtime versions, dependency file hashes and OCI identifiers. `provision.json` binds the resolved selection and build hashes to the exact protected revision, workflow, run and attempt. Its SHA-256 is the artifact name’s inner digest. It records the signed package records and APT release file hashes. The 8 GiB sparse guest disk, 3 GiB input limit, 12 GiB admission threshold for free builder disk and 3 GiB compressed transfer limit are configured bounds. Record the actual storage, time and hosted minutes from the approved run. A failed command never promotes the requested output directory.
 
-For delivery, use the private artifact from the exact approved run and attempt, tied to its immutable artifact ID and GitHub artifact digest. Transfer it directly to the dedicated installation route on the Mac. Verify the file hashes against the protected build receipt, decompress the root and verify the three uncompressed launcher hashes before sealing the files into the trusted installed assets. An agents' checkout or decoder session is outside this transfer path. [GitHub workflow artifacts](https://docs.github.com/en/actions/concepts/workflows-and-actions/workflow-artifacts) · [Immutable upload artifact outputs](https://github.com/actions/upload-artifact#outputs)
+Use the private artifact from the exact verified protected squash and run attempt. Take the attempt metadata and full artifact listing from GitHub’s read-only Actions API. The receipt command selects exactly one unexpired artifact ID bound to the main push and recovers the inner SHA-256 from its immutable name. The GitHub wrapper digest is independent metadata. [Workflow run attempt API](https://docs.github.com/en/rest/actions/workflow-runs#get-a-workflow-run-attempt) · [Workflow run artifact API](https://docs.github.com/en/rest/actions/artifacts#list-workflow-run-artifacts)
+
+```sh
+python3 road/runner/guest-image/artifact_metadata.py receipt "$run_id" "$attempt" "$protected_squash" \
+  "$attempt_metadata" "$complete_listing" > "$receipt"
+```
+
+Transfer that artifact directly to the dedicated Mac installation route, together with the separately verified metadata receipt. Verify the five extracted files on that route. The SHA-256 chain goes from the inner digest to `provision.json`, `build.json` and all three compressed-transfer assets. Decompress the root and verify the three uncompressed launcher hashes from `build.json` before sealing the files in the installed assets. The agents' checkout handles metadata only. [GitHub workflow artifacts](https://docs.github.com/en/actions/concepts/workflows-and-actions/workflow-artifacts)
+
+```sh
+python3 artifact_metadata.py verify-files "$dedicated_delivery" "$receipt"
+```
 
 Run the offline fixture tests with:
 
 ```sh
 python3 -m unittest discover -s road/runner/guest-image -v
+ruby road/runner/guest-image/test_workflow.rb "$reviewed_workflow_file"
 ```
 
 ## First boot evidence

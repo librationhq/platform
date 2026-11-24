@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import artifact_metadata
 import provision_image as provision
 import recipe
 
@@ -16,6 +17,20 @@ class ProvisionImageTests(unittest.TestCase):
         with patch.object(provision, 'git', side_effect=subprocess.CalledProcessError(1, 'git')):
             with self.assertRaises(ValueError):
                 provision.require_ancestor(Path('.'), 'a' * 40, 'b' * 40)
+
+    def test_dispatch_or_nonprivate_event_cannot_build(self):
+        revision = 'a' * 40
+        env = {'GITHUB_ACTIONS': 'true', 'RUNNER_ENVIRONMENT': 'github-hosted', 'RUNNER_ARCH': 'ARM64',
+               'GITHUB_REPOSITORY': 'librationhq/platform', 'GITHUB_REF': 'refs/heads/main', 'GITHUB_SHA': revision,
+               'GITHUB_EVENT_NAME': 'push', 'GITHUB_REF_PROTECTED': 'true', 'PLATFORM_BUILDER_PRIVATE': 'true',
+               'GITHUB_WORKFLOW_REF': 'librationhq/platform/.github/workflows/runner-guest-image.yml@refs/heads/main',
+               'GITHUB_RUN_ID': '71', 'GITHUB_RUN_ATTEMPT': '2'}
+        self.assertEqual(provision.hosted(revision, env)['attempt'], '2')
+        for key, value in (('GITHUB_EVENT_NAME', 'workflow_dispatch'), ('GITHUB_REF_PROTECTED', 'false'),
+                           ('PLATFORM_BUILDER_PRIVATE', 'false'), ('RUNNER_ARCH', 'X64'),
+                           ('GITHUB_WORKFLOW_REF', 'fictional')):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                provision.hosted(revision, env | {key: value})
 
     def test_prefetch_reads_only_reviewed_source_paths(self):
         refs = {'workload_revision': 'a' * 40, 'dependency_revision': 'b' * 40, 'wheel_lock_revision': 'c' * 40}
@@ -27,6 +42,44 @@ class ProvisionImageTests(unittest.TestCase):
         self.assertIn(refs['dependency_revision'] + ':web/package-lock.json', calls)
         self.assertIn(refs['wheel_lock_revision'] + ':Dockerfile', calls)
         self.assertTrue(all(call.args[1] == 'show' for call in git.call_args_list))
+
+    def test_receipt_binds_attempt_and_inner_digest_without_wrapper_digest(self):
+        revision, inner = 'a' * 40, 'd' * 64
+        repo = {'id': 81, 'full_name': 'librationhq/platform', 'private': True}
+        run = {'id': 71, 'run_attempt': 2, 'path': '.github/workflows/runner-guest-image.yml', 'event': 'push',
+               'head_branch': 'main', 'head_sha': revision, 'status': 'completed', 'conclusion': 'success',
+               'repository': repo, 'head_repository': repo}
+        linked = {'id': 71, 'repository_id': 81, 'head_repository_id': 81, 'head_branch': 'main', 'head_sha': revision}
+        old = {'id': 76, 'name': f'libration-guest-image-{revision}-1-' + 'b' * 64, 'expired': False, 'workflow_run': linked}
+        wanted = {'id': 77, 'name': f'libration-guest-image-{revision}-2-{inner}', 'expired': False, 'workflow_run': linked}
+        listing = {'total_count': 2, 'artifacts': [old, wanted]}
+        answer = artifact_metadata.receipt(71, 2, revision, run, listing)
+        self.assertEqual((answer['artifact_id'], answer['run_attempt'], answer['inner_sha256']), (77, 2, inner))
+        with self.assertRaises(ValueError):
+            artifact_metadata.receipt(71, 1, revision, run, listing)
+        with self.assertRaises(ValueError):
+            artifact_metadata.receipt(71, 2, revision, run | {'head_repository': repo | {'private': False}}, listing)
+        with self.assertRaises(ValueError):
+            artifact_metadata.receipt(71, 2, revision, run, listing | {'artifacts': [old, wanted | {'expired': True}]})
+        changed = listing | {'artifacts': [old, wanted | {'digest': 'sha256:' + 'e' * 64}]}
+        self.assertEqual(artifact_metadata.receipt(71, 2, revision, run, changed)['inner_sha256'], inner)
+
+    def test_delivery_checks_the_sealed_manifest_and_every_payload(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            folder = Path(scratch)
+            expected = {}
+            for name in ('kernel.img', 'initrd.img', 'root.raw.zst'):
+                (folder / name).write_text('fictional ' + name)
+                expected[name] = recipe.sha(folder / name)
+            recipe.write_json(folder / 'build.json', {'transfer': expected})
+            recipe.write_json(folder / 'provision.json', {'build_sha256': recipe.sha(folder / 'build.json'),
+                'run': '71', 'attempt': '2', 'revision': 'a' * 40, 'workflow': artifact_metadata.WORKFLOW})
+            receipt = {'run_id': 71, 'run_attempt': 2, 'head_sha': 'a' * 40,
+                       'inner_sha256': recipe.sha(folder / 'provision.json')}
+            artifact_metadata.verify_files(folder, receipt)
+            (folder / 'root.raw.zst').write_text('different fictional root')
+            with self.assertRaisesRegex(ValueError, 'transfer digest'):
+                artifact_metadata.verify_files(folder, receipt)
 
     def test_requires_unique_arm64_child_and_exact_config_bytes(self):
         with tempfile.TemporaryDirectory() as scratch:
