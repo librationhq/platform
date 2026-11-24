@@ -11,6 +11,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { FREEZE_HOLD_MS } from './ConsoleShell'
 import { router } from '../router'
 
 const DEAN = {
@@ -197,4 +198,72 @@ describe('the session seam answers late, out of order, or not at all', () => {
     expect(masthead(again.container)).toBe(DEAN.seat)
     expect(screen.queryByRole('alert')).toBeNull()
   })
+})
+
+describe('an act refused for want of a session', () => {
+  /** A console whose freeze switch is refused 401 once the session ends,
+   *  whose seam then answers 401, and whose sign-in seats `next`. */
+  function world(next: typeof DEAN) {
+    const state = { ended: false, who: DEAN }
+    const calls: Array<{ url: string; method: string }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input)
+      calls.push({ url, method: init?.method ?? 'GET' })
+      if (url.endsWith('/session/login')) {
+        state.ended = false
+        state.who = next
+        return Promise.resolve(json(next))
+      }
+      if (url.endsWith('/session/whoami')) {
+        return Promise.resolve(state.ended ? json({ detail: SEAM }, 401) : json(state.who))
+      }
+      if (state.ended) return Promise.resolve(json({ detail: SEAM }, 401))
+      return Promise.resolve(seated(url))
+    })
+    return { state, calls }
+  }
+
+  async function throwAfterTheEnd(view: ReturnType<typeof render>, w: ReturnType<typeof world>) {
+    await waitFor(() => expect(view.container.querySelector('.freezebox .freezecover')).toBeTruthy())
+    w.state.ended = true
+    fireEvent.click(view.container.querySelector('.freezebox .freezecover')!)
+    fireEvent.change(view.container.querySelector('.freezebox .reasonin')!,
+      { target: { value: 'a burst main in Cadwell Commons' } })
+    fireEvent.pointerDown(view.container.querySelector('.freezebox .signhold')!)
+    await screen.findByRole('alert', {}, { timeout: FREEZE_HOLD_MS * 3 })
+  }
+
+  const throws = (calls: Array<{ url: string; method: string }>) =>
+    calls.filter((c) => c.url.endsWith('/send-posture/freeze') && c.method === 'POST')
+
+  it('after signing in again she can tell the act did not happen, nothing was '
+     + 're-sent, and her reason is back in the box', async () => {
+    const w = world(DEAN)
+    const view = await at('/console')
+    await throwAfterTheEnd(view, w)
+    expect(masthead(view.container)).toBe('no operator signed in')
+    signIn(DEAN.handle)
+    await waitFor(() => expect(masthead(view.container)).toBe(DEAN.seat))
+    // the rail's own read: the campus was not stopped
+    await waitFor(() => expect(view.container.querySelector('.rail .kv .v')?.textContent).toBe('open'))
+    expect(view.container.textContent).not.toContain('Thrown by')
+    // the console never replays a named human's act
+    expect(throws(w.calls)).toHaveLength(1)
+    // her words, kept in the page's memory for her seat, are where she left them
+    fireEvent.click(view.container.querySelector('.freezebox .freezecover')!)
+    expect((view.container.querySelector('.freezebox .reasonin') as HTMLInputElement).value)
+      .toBe('a burst main in Cadwell Commons')
+  }, 20000)
+
+  it('a DIFFERENT seat signing in is not handed her typed reason', async () => {
+    const w = world(LEAD)
+    const view = await at('/console')
+    await throwAfterTheEnd(view, w)
+    signIn(LEAD.handle)
+    await waitFor(() => expect(masthead(view.container)).toBe(LEAD.seat))
+    await waitFor(() => expect(view.container.querySelector('.freezebox .freezecover')).toBeTruthy())
+    fireEvent.click(view.container.querySelector('.freezebox .freezecover')!)
+    expect((view.container.querySelector('.freezebox .reasonin') as HTMLInputElement).value).toBe('')
+    expect(view.container.textContent).not.toContain('a burst main in Cadwell Commons')
+  }, 20000)
 })
