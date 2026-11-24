@@ -56,6 +56,24 @@ UNKEPT = ("The record could not date this act in its appeal's order. Nothing "
           "was written; an operator must repair how the record dates acts.")
 
 
+def _owner_session(*, dbname=None, untracked=False, in_transaction=False):
+    """A new owner's session on the class's own cluster (`base._Campus`
+    builds the class's database): on this database or `dbname`, tracking
+    off when `untracked`. Module-level, for the fixtures below."""
+    dsn = make_conninfo(db_util.DSN, **({"dbname": dbname} if dbname else {}),
+                        **({"options": "-c track_activities=off"}
+                           if untracked else {}))
+    return psycopg.connect(dsn, autocommit=not in_transaction)
+
+
+def _a_new_session_shows(setting):
+    """What a session started now reads for `setting`: the server's value
+    once the postmaster has reloaded (it signals every backend as it
+    does)."""
+    with _owner_session() as fresh:
+        return fresh.execute(f"SHOW {setting}").fetchone()[0]
+
+
 class _Keeper(base._Campus):
 
     def _held(self, tag):
@@ -344,9 +362,8 @@ class BlindWait(_Keeper):
         """FIXTURE: a session of the owner's that tracks nothing (started
         with `track_activities` off), on this database or another, idle or
         inside a transaction begun now."""
-        dsn = make_conninfo(db_util.DSN, options="-c track_activities=off",
-                            **({"dbname": dbname} if dbname else {}))
-        conn = psycopg.connect(dsn, autocommit=not in_transaction)
+        conn = _owner_session(dbname=dbname, untracked=True,
+                              in_transaction=in_transaction)
         self.addCleanup(conn.close)
         conn.execute("SELECT now()")
         [(pid,)] = conn.execute("SELECT pg_backend_pid()").fetchall()
@@ -396,12 +413,7 @@ class BlindWait(_Keeper):
             # once a session it starts reads the new setting (a state that
             # holds, read until it holds)
             deadline = time.monotonic() + base.BOUND
-            while True:
-                with psycopg.connect(db_util.DSN, autocommit=True) as fresh:
-                    shown = fresh.execute(
-                        "SHOW track_activities").fetchone()[0]
-                if shown == "off":
-                    break
+            while _a_new_session_shows("track_activities") != "off":
                 self.assertLess(time.monotonic(), deadline,
                                 "fixture: the server never reloaded")
             go.set()
