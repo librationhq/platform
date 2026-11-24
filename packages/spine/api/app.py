@@ -984,7 +984,10 @@ UNKNOWN_STATE = ("The status of this notice could not be determined, so "
 #: `rejected` are not here: their banners say a message should not have gone
 #: out, and the page does not carry on a message nobody should have sent; an
 #: unknown state is not here either, because its words would read as current.
-SHOWN_WHEN_OVER = frozenset({"notice_resolved", "expired"})
+#: `dispatch_expired` (#483) is here: the notice was approved and sent, and
+#: the clock a human set ended it, as it ends `expired`, whose banner it
+#: carries; she holds the message, and what it said stays under that banner.
+SHOWN_WHEN_OVER = frozenset({"notice_resolved", "expired", "dispatch_expired"})
 
 #: THE HAND'S DRAFTS FOR THE NOTICE PAGE (#833; ruling 201: a sentence false
 #: on main is corrected to a true draft by its owning unit without waiting).
