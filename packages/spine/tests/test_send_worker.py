@@ -1065,7 +1065,8 @@ class SendWorker(unittest.TestCase):
         notice ends while it is in flight. Its later answer stays truthful,
         while the second selected row never reaches the adapter."""
         for suffix, ambiguous, expected in (
-                ("fexaccept", False, "gateway_accepted"),
+                # #512 (ruling 161): the provider's accept is `dispatched`
+                ("fexaccept", False, "dispatched"),
                 ("fexunknown", True, "outcome_ambiguous")):
             with self.subTest(outcome=suffix):
                 card, notice, outbox = self._authorized(suffix, people=2)

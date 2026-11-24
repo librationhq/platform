@@ -1657,14 +1657,16 @@ class Lifecycle(unittest.TestCase):
             if r[0].get("notice_id") == notice]
         self.assertEqual(len(sealed_rows), 1)
         self.assertEqual(sealed_rows[0]["member_ref"], ref)
+        # #512 (ruling 161): the provider's accept of the text in flight is
+        # `dispatched`; 0144 refuses `sending → gateway_accepted`
         _move(self.conn, tenant_id=T1, card_id=card, delivery_id=in_flight,
-              expect="sending", to="gateway_accepted", provider_ref="fake-accept")
+              expect="sending", to="dispatched", provider_ref="fake-accept")
         with self.conn.cursor() as cur:
             cur.execute("SELECT state,receipt_ref,page_token FROM spine.delivery_projections "
                         "WHERE delivery_id = %s", (in_flight,))
             state, receipt, token = cur.fetchone()
             self.assertEqual((state, receipt),
-                             ("gateway_accepted", "fake-accept"))
+                             ("dispatched", "fake-accept"))
             cur.execute("INSERT INTO spine.delivery_projections "
                         "(tenant_id,notice_id,recipient_ref,channel,endpoint,state) "
                         "VALUES (%s,%s,%s,'sms','+15550191','queued') "
