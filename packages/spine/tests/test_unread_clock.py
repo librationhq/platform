@@ -330,6 +330,14 @@ class ReadsOpenNothing(_Campus):
         self.beat(BUSINESS)
         pages = self.unread_pages()
         self.assertEqual(len(pages), 1, "a read stopped the clock")
+        # the lane while the page stands: it lists her card, and reading it
+        # (as the console does on mount and after every act) opens nothing
+        for _ in range(2):
+            lane = self.client.get("/api/console/dispatch")
+            self.assertEqual(lane.status_code, 200, lane.text)
+            listed = [c["card_id"] for u in lane.json()["unread"]
+                      for c in u["cards"]]
+            self.assertEqual(listed, [card])
         r = self.client.post(f"/api/console/pages/{pages[0][0]}/acknowledge",
                              json={})
         self.assertEqual(r.status_code, 200, r.text)
