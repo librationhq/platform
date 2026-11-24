@@ -156,6 +156,14 @@ class Page(html.parser.HTMLParser):
             self._open = (tag, [], a, [])
 
     def handle_endtag(self, tag):
+        if self._open is None:
+            if tag in ("p", "h1", "blockquote"):
+                # a paragraph or quotation closed with none open: the
+                # served bytes carried markup of their own (escaping
+                # failed). Recorded, so the structure check names it,
+                # never a parser crash.
+                self.tags.append((f"/{tag} (unopened)", {}))
+            return
         if tag == "blockquote":
             self._depth -= 1
             kind, parts, a, inner = self._open
@@ -352,6 +360,7 @@ class _Witness:
         Returns nothing; fails on the first difference."""
         fictional = self._fictional()
         kinds = [k for k, _, _, _ in page.units]
+        self.assertIn("quote", kinds, "the words are not on the page")
         q = kinds.index("quote")
         kind, text, attrs, inner = page.units[q]
         self.assertEqual(text, words, "the page's words are not the signed "
@@ -363,7 +372,7 @@ class _Witness:
             self.assertFalse(any(p.match(t) for p in TODAY),
                              f"{t!r} precedes the words")
         if fictional:
-            self.assertEqual(before[-1], f"{LABEL} {MARK}",
+            self.assertEqual(before[-1:], [f"{LABEL} {MARK}"],
                              "the label does not lead the quotation")
             self.assertEqual(attrs.get("aria-labelledby"), "words")
             self.assertIn(("span", {"id": "words"}), page.tags)
