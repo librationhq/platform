@@ -21,6 +21,9 @@ export const calm = {
   '/api/console/escalations': { escalations: [] },
   '/api/console/quarantine': { quarantined: [] },
   '/api/console/dispatch': { pages: [], assignments: [] },
+  // Issue 892: the always-mounted unread line, which a SIGNED-IN seat's
+  // console reads (whoami above answers a seat); its calm answer is no line.
+  '/api/console/unread': { unpaged: 0, line: null },
 }
 export const admitted = (extra: Record<string, unknown> = {}) => ({ disposition: 'admitted', card_id: CARD, report_id: REPORT, emergency_redirect: false, ...extra })
 export const response = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
