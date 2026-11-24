@@ -14,9 +14,10 @@ under a valid hash, or an approval from before signed words stays exactly
 that. The wire refuses each by name (`send.verified_signed_words`: `seal`,
 `belt`, `legacy`). The cure isolates those refusals, by their type, from
 every other notice. It writes the refusal onto the refused notice's own rows
-once, and seals it once under the word the stale-epoch refusal already uses
-(`delivery.release_refused`, ruled Q-34). A database error is not a refusal
-and is never swallowed as one.
+once, and seals nothing: `delivery.release_refused`'s ratified meaning is
+the stale-epoch refusal (0079's note), and widening it is the founder's
+(#873, decision 3). A database error is not a refusal and is never
+swallowed as one.
 
 **HAND-MINTED, because no route can produce them:** the approve route always
 computes the hash over the bytes it seals. Each refused seal here is the
@@ -148,13 +149,13 @@ class HeldBesideEachRefusal(_Refused, unittest.TestCase):
         - At the campus's noon the held notice reaches her phone, and the
           beat reports no error.
         - Each refused notice's queued rows say, in `detail`, exactly what
-          the wire says of it, and one `delivery.release_refused` seal names
-          it.
-        - A second noon beat changes nothing more: no second seal, the same
-          detail, no error.
-        - The card's ledger, the console's own read, carries that one seal,
-          and the notices read shows the refused notice still in flight
-          with queued rows."""
+          the wire says of it, and the refusal adds no seal: the one word
+          that could carry it is ruled for the stale epoch alone.
+        - A second noon beat changes nothing more: the same detail, still
+          no seal.
+        - The card's ledger, the console's own read, carries no refusal
+          seal, and the notices read shows the refused notice still in
+          flight with queued rows."""
         held_card, held = self._drafted_at("held", "routine")
         refused = [(cls, mutate, *self._drafted(f"refused-{cls}"))
                    for cls, mutate in REFUSALS]
@@ -185,9 +186,9 @@ class HeldBesideEachRefusal(_Refused, unittest.TestCase):
         for cls, _, _, notice in refused:
             with self.subTest(refused=cls):
                 self.assertEqual(self._record(notice),
-                                 ([f"release refused: {said[notice]}"], 1),
-                                 "the refusal is not on its rows once and "
-                                 "sealed once")
+                                 ([f"release refused: {said[notice]}"], 0),
+                                 "the refusal is not on its rows, or the "
+                                 "refusal added a seal")
         released = {r["notice_id"]: r for r in out["dispatch"]["released"]}
         for cls, _, _, notice in refused:
             self.assertEqual(released.get(notice, {}).get("words_refused"),
@@ -200,8 +201,8 @@ class HeldBesideEachRefusal(_Refused, unittest.TestCase):
         for cls, _, _, notice in refused:
             with self.subTest(again=cls):
                 self.assertEqual(self._record(notice),
-                                 ([f"release refused: {said[notice]}"], 1),
-                                 "a second beat wrote or sealed again")
+                                 ([f"release refused: {said[notice]}"], 0),
+                                 "a second beat wrote or sealed")
         # what a human reads: the card's ledger and its notices.
         self._sign_in()
         for cls, _, card, notice in refused:
@@ -211,8 +212,8 @@ class HeldBesideEachRefusal(_Refused, unittest.TestCase):
                 self.assertEqual(ledger.status_code, 200, ledger.text)
                 seals = [e for e in ledger.json()["entries"]
                          if e["literal"] == RELEASE_REFUSED]
-                self.assertEqual(len(seals), 1, "the operator's ledger "
-                                 "does not carry the refusal once")
+                self.assertEqual(seals, [], "the refusal added a seal "
+                                 "under a word ruled for the stale epoch")
                 read = self.client.get(f"/api/console/cards/{card}/notices")
                 self.assertEqual(read.status_code, 200, read.text)
                 [mine] = [n for n in read.json()["notices"]
@@ -244,7 +245,7 @@ class StrandedResumeBesideARefusal(_Refused, unittest.TestCase):
         refused one (by id) was never resumed, and the beat's report carried
         the error on every beat. Cured: the refused notice is counted
         `refused`, as an epoch refusal is, and recorded once, whichever of
-        the resume and the release meets it first."""
+        the resume and the release meets it first, with no seal."""
         card, notice = self._drafted("stranded-refused")
         self._hand_mint(card, notice, _legacy)
         s0 = datetime.now(timezone.utc).replace(microsecond=0)
@@ -260,8 +261,9 @@ class StrandedResumeBesideARefusal(_Refused, unittest.TestCase):
                          "the resume reported the refused notice as an "
                          "error, not a refusal")
         details, seals = self._record(notice)
-        self.assertEqual((len(details), seals), (1, 1),
-                         "recorded more than once across the two organs")
+        self.assertEqual((len(details), seals), (1, 0),
+                         "not recorded once across the two organs, or the "
+                         "refusal added a seal")
         self.assertTrue(details[0].startswith("release refused: "),
                         details)
 
