@@ -5,6 +5,7 @@ import gzip
 import io
 import json
 from pathlib import Path
+import shlex
 import subprocess
 import tarfile
 import tempfile
@@ -110,6 +111,9 @@ class ImageRecipeTests(unittest.TestCase):
         preflight = (target / "usr/local/libexec/libration-boot-job").read_text()
         self.assertLess(preflight.index('test "$job_uid" = 1000'), preflight.index('systemctl start "$user_manager"'))
         self.assertIn("/run/user/1000/docker.sock", engine)
+        exec_start, = (line.removeprefix("ExecStart=") for line in engine.splitlines() if line.startswith("ExecStart="))
+        group_flags = [arg for arg in shlex.split(exec_start) if arg == "--group" or arg.startswith("--group=")]
+        self.assertEqual(group_flags, ["--group=0"], "RootlessKit maps daemon GID 0 to the required guest socket GID 1000")
         self.assertIn("Delegate=yes", engine)
         self.assertIn("--feature=containerd-snapshotter=true", engine)
         self.assertLess(preflight.index(".RepoDigests"), preflight.index("docker create --pull=never"))
