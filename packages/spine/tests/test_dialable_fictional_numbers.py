@@ -7,11 +7,14 @@ product's own, `is_dialable_fictional_number`; this module holds no copy of it. 
 `555-01xx`) is refused by the adapter as a real provider would refuse it, and a page to a refused number is never
 sent again: a fixture in that form would teach the tree a number the product cannot reach.
 
-WHAT IS A VALUE. In a tracked `.py` or `.sql` file under `packages/` or `db/` (where the product's doors, seeds and
-fixtures live), a match of the register's own patterns (`pii.PHONE`, `pii.FICTIONAL_LOCAL_PHONE`) is a value when it
-is the whole of a string literal, or the whole of a quoted segment inside one (a SQL or JSON value embedded in a
-string). Python is read through `ast`, so comments never reach the check, and a docstring or any other bare string
-statement is prose. SQL comments (`--`, `/* */`) are prose.
+WHAT IS A VALUE. In a tracked `.py`, `.pyi`, `.sql` or `.json` file under `packages/`, `db/` or `tools/` (where the
+product's doors, seeds, fixtures and scripts live), a match of the register's own patterns (`pii.PHONE`,
+`pii.FICTIONAL_LOCAL_PHONE`) is a value when it is the whole of a string literal, the whole of a quoted segment inside
+one (a SQL or JSON value embedded in a string), or the target a `tel:` URI ends on. Python is read through `ast`, so
+comments never reach the check, and a docstring or any other bare string statement is prose. SQL is read by its own
+quoting: `''` inside a literal, a backslash escape after `E'`, and a dollar-quoted body, which is read again as SQL
+and is a value itself only when it is wholly the number; `--` and `/* */` outside quotes are prose. JSON is read by
+`json`: every string in it is data.
 
 WHAT IS NOT CHECKED, EACH BY STRUCTURE, NEVER BY A LIST OF FILES:
 1. Prose: comments, docstrings, bare string statements; documents are not scanned at all. The law's own text
@@ -21,14 +24,35 @@ WHAT IS NOT CHECKED, EACH BY STRUCTURE, NEVER BY A LIST OF FILES:
    for a change only the keeper may make.
 4. Migrations numbered at or below `LANDED_THROUGH`, every migration on the tree this check landed with: migrations
    are append-only, so a later one is checked.
-5. The governed emergency handoff's ruled endpoint form, exactly `555-01xx`, and only in a file that drives the
-   handoff (it names `triage.handoff`, `handoff_fake`, `emergency-handoff` or `emergency_handoff`). The handoff's
-   route, its landed migration 0127 and its fixture fake hold that form; #836 owns moving it, and deletes this
-   clause when it does. Every other spelling in such a file is checked.
+5. The governed emergency handoff's ruled endpoint form, exactly `555-01xx`, in ONE place only: a literal that is a
+   contact's endpoint (the value of an `endpoint` key or keyword, a constant inside a `contacts` key or keyword, or
+   a quoted value right after `"endpoint":` inside a string), in a file whose CODE drives the handoff
+   (`drives_the_handoff`: an import, a name or attribute chain, or a string constant that is not prose, carrying
+   `triage.handoff`, `handoff_fake`, `emergency-handoff` or `emergency_handoff`; in SQL, a mark outside comments).
+   A comment or a docstring never opens it. A roster number, a bare constant or a SQL column value in that form is
+   checked even in a handoff file, and so is every other spelling. The handoff's route, its landed migration 0127
+   and its fixture fake hold that form; #836 owns moving it, and deletes this clause when it does.
 
 A test that feeds a malformed number on purpose builds it at run time (`"+1" + "555" + "0142"`), as `test_pii.py`
 and the fictional register already require for shapes outside the register. So no list of exempt tests ever grows,
 and a new module with no phone-shaped value is silent.
+
+WHAT THIS LAW CANNOT SEE (none of it exists in the tree it landed with; each is a door for a later change to watch):
+- A number built at run time: an f-string, a concatenation, a formatted or encoded string. By design: that is how a
+  spelling test keeps its malformed spellings.
+- A number inside a CSV row, a form-encoded body (`%2B...`), or any other format packed into a string: no structure
+  separates its fields from prose.
+- `.yaml` files (no reader without a new dependency); web `.ts` and `.tsx` (the founder's displayed safety line
+  lives there; no product door reads them); `evals/` (an eval case's sender is an inbound number, which need not be
+  dialable: ruling 322's Q-001 gives every inbound text an owner); any folder outside `SCANNED`.
+- The handoff clause's residue: a roster's number written as a contact's `endpoint` (that key or keyword, or
+  `contacts`) in the handoff's form, in a file whose code also drives the handoff, passes. Telling it from the
+  handoff's own contact would need the value's flow, not its place.
+WHAT IT HOLDS WRONGLY RED (the safe direction; each is written at run time instead):
+- A test needle that reads back the displayed safety line (`assertIn("555-0199", page)`).
+- A number in quotes inside prose (`'call "555-0161" now'`): the quoted segment reads as a value.
+- A file that drives the handoff only through a helper in another module: its code carries no mark, so its
+  `555-01xx` contact is red.
 
 NON-VACUITY IS PROVED ON PLANTED FILES ONLY. The one assertion over the real tree is the rule itself (each value is
 dialable fictional), never a count: a later change that honestly removes fixtures must not turn this red.
@@ -48,13 +72,17 @@ from packages.spine.notify.twilio_shape import GEOGRAPHIC_AREA_CODES, is_dialabl
 from road import tier
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
-SCANNED = ("packages/", "db/")
+SCANNED = ("packages/", "db/", "tools/")
+#: The file kinds read: Python (and its stubs) through `ast`, SQL by its own quoting rules, JSON by `json`.
+READ = (".py", ".pyi", ".sql", ".json")
 #: Every migration on the tree this check landed with. Never raised by hand: a migration added later is checked.
 LANDED_THROUGH = 143
 #: The area code a short form is suggested under (the code slice one's tests already use).
 DEFAULT_AREA = "201"
 HANDOFF_FORM = re.compile(r"\A555-01\d\d\Z")
 HANDOFF_MARKS = ("triage.handoff", "handoff_fake", "emergency-handoff", "emergency_handoff")
+#: Inside a string (a JSON body handed to the handoff), a quoted value right after this key is a contact's endpoint.
+_JSON_ENDPOINT = re.compile(r"""["']endpoint["']\s*:\s*\Z""")
 _MIGRATION = re.compile(r"\Adb/migrations/(\d{4})_[^/]+\.sql\Z")
 _QUOTES = "'\""
 
@@ -93,20 +121,53 @@ def _values_in(literal: str):
         whole = literal.strip() == hit
         before, after = literal[at - 1:at], literal[at + len(hit):at + len(hit) + 1]
         quoted = bool(before) and before == after and before in _QUOTES
-        if whole or quoted:
+        # A `tel:` URI's target is handed to a dialer: a value when the URI ends there (a quote or the literal's end).
+        dialled = literal[:at].endswith("tel:") and (after == "" or after in _QUOTES)
+        if whole or quoted or dialled:
             out.append((at, hit))
     return out
 
 
-def python_values(text: str):
-    """[(line, number)] for every value in a Python source. Comments are not in the tree `ast` builds; docstrings
-    and bare string statements are prose."""
-    tree = ast.parse(text)
-    prose = set()
+def _in_contact(literal: str, at: int) -> bool:
+    """Inside a string: is the value at `at` quoted right after an `"endpoint":` key (a contact in a JSON body)?"""
+    return at > 0 and literal[at - 1] in _QUOTES and bool(_JSON_ENDPOINT.search(literal[:at - 1]))
+
+
+def _contact_constants(tree) -> set:
+    """ids of the string constants that ARE a contact's endpoint by their place in the code: the value of an
+    `endpoint` key or keyword, or any constant inside a `contacts` key's or keyword's value. The governed handoff's
+    contacts are written only so; a roster's `primary_endpoint`, a bare constant, or a SQL column value is not."""
+    found = set()
+
+    def every_constant(node):
+        return {id(n) for n in ast.walk(node) if isinstance(n, ast.Constant)}
     for node in ast.walk(tree):
-        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) \
-                and isinstance(node.value.value, (str, bytes)):
-            prose.add(id(node.value))
+        if isinstance(node, ast.Dict):
+            for key, value in zip(node.keys, node.values):
+                name = key.value if isinstance(key, ast.Constant) else None
+                if name == "endpoint" and isinstance(value, ast.Constant):
+                    found.add(id(value))
+                elif name == "contacts":
+                    found |= every_constant(value)
+        elif isinstance(node, ast.keyword):
+            if node.arg == "endpoint" and isinstance(node.value, ast.Constant):
+                found.add(id(node.value))
+            elif node.arg == "contacts":
+                found |= every_constant(node.value)
+    return found
+
+
+def _prose(tree) -> set:
+    """ids of the string constants that are prose: docstrings and every other bare string statement."""
+    return {id(node.value) for node in ast.walk(tree)
+            if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
+            and isinstance(node.value.value, (str, bytes))}
+
+
+def _python_values(text: str, tree=None):
+    """[(line, number, is_contact_endpoint)] for every value in a Python source."""
+    tree = tree or ast.parse(text)
+    prose, contacts = _prose(tree), _contact_constants(tree)
     out = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.Constant) or id(node) in prose:
@@ -117,13 +178,26 @@ def python_values(text: str):
         if not isinstance(value, str):
             continue
         for at, hit in _values_in(value):
-            out.append((node.lineno + value[:at].count("\n"), hit))
+            contact = (id(node) in contacts and value.strip() == hit) or _in_contact(value, at)
+            out.append((node.lineno + value[:at].count("\n"), hit, contact))
     return out
 
 
-def sql_values(text: str):
-    """[(line, number)] for every value in SQL: each single-quoted literal (comments outside quotes are prose)."""
-    out, i, n = [], 0, len(text)
+def python_values(text: str):
+    """[(line, number)] for every value in a Python source. Comments are not in the tree `ast` builds; docstrings
+    and bare string statements are prose."""
+    return [(line, hit) for line, hit, _ in _python_values(text)]
+
+
+_DOLLAR = re.compile(r"\$([A-Za-z_][A-Za-z_0-9]*)?\$")
+
+
+def _sql_scan(text: str, base: int = 0):
+    """Walk SQL once: [(offset, literal_text)] for each string literal, and the code outside comments (for marks).
+    A single-quoted literal ends at a lone quote (`''` is a quote inside it; after `E`, a backslash escapes the next
+    character); a dollar-quoted body (`$$...$$`, `$tag$...$tag$`) is itself SQL, walked again, and is also a literal
+    of its own (a bare `$$value$$`). `--` and `/* */` outside quotes are comments, which are prose."""
+    literals, code, i, n = [], [], 0, len(text)
     while i < n:
         if text.startswith("--", i):
             j = text.find("\n", i)
@@ -131,34 +205,128 @@ def sql_values(text: str):
         elif text.startswith("/*", i):
             j = text.find("*/", i + 2)
             i = n if j < 0 else j + 2
+        elif text[i] == "$" and _DOLLAR.match(text, i) and not (i and (text[i - 1].isalnum() or text[i - 1] == "_")):
+            tag = _DOLLAR.match(text, i).group(0)
+            j = text.find(tag, i + len(tag))
+            j = n if j < 0 else j
+            body = text[i + len(tag):j]
+            literals.append((base + i + len(tag), body))
+            inner_literals, inner_code = _sql_scan(body, base + i + len(tag))
+            literals += inner_literals
+            code.append(inner_code)
+            i = j + len(tag)
         elif text[i] == "'":
+            escaped = i and text[i - 1] in "Ee" and not (i > 1 and (text[i - 2].isalnum() or text[i - 2] == "_"))
             j = i + 1
             while j < n:
+                if escaped and text[j] == "\\":
+                    j += 2
+                    continue
                 if text[j] == "'" and text[j + 1:j + 2] == "'":
                     j += 2
                     continue
                 if text[j] == "'":
                     break
                 j += 1
-            literal = text[i + 1:j]
-            for at, hit in _values_in(literal):
-                out.append((text.count("\n", 0, i + 1 + at) + 1, hit))
+            literals.append((base + i + 1, text[i + 1:j]))
+            code.append(text[i:j + 1])
             i = j + 1
         else:
+            code.append(text[i])
             i += 1
+    return literals, "".join(code)
+
+
+def _sql_values(text: str):
+    """[(line, number, is_contact_endpoint)] for every value in SQL: in each string literal, the whole of it or a
+    quoted segment inside it. A dollar-quoted body counts only when it is wholly the number (inside, its own literals
+    are read as literals)."""
+    literals, _ = _sql_scan(text)
+    out = []
+    for start, literal in literals:
+        dollar = start > 0 and text[start - 1] == "$"
+        for at, hit in _values_in(literal):
+            if dollar and literal.strip() != hit:
+                continue
+            out.append((text.count("\n", 0, start + at) + 1, hit, _in_contact(literal, at)))
+    return out
+
+
+def sql_values(text: str):
+    """[(line, number)] for every value in SQL: each string literal (comments outside quotes are prose)."""
+    return [(line, hit) for line, hit, _ in _sql_values(text)]
+
+
+def _json_values(text: str):
+    """[(line, number, is_contact_endpoint)] for every value in a JSON document: each string, key or value, read by
+    `json` (a JSON file has no comments, and every string in it is data)."""
+    import json
+    out, seen = [], {}
+
+    def walk(node, key=None):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                walk(k)
+                walk(v, k)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v, key)
+        elif isinstance(node, str):
+            for at, hit in _values_in(node):
+                where = text.find(hit, seen.get(hit, 0))
+                seen[hit] = where + 1 if where >= 0 else 0
+                line = text.count("\n", 0, max(where, 0)) + 1
+                out.append((line, hit, key == "endpoint" and node.strip() == hit))
+    walk(json.loads(text))
     return out
 
 
 def checked(path: str, the_map) -> bool:
-    """Is `path` under the law? (`.py` or `.sql` under `packages/` or `db/`, not a founder path, not a landed
+    """Is `path` under the law? (a file kind in `READ`, under `SCANNED`, not a founder path, not a landed
     migration.)"""
-    if not path.startswith(SCANNED) or not path.endswith((".py", ".sql")):
+    if not path.startswith(SCANNED) or not path.endswith(READ):
         return False
     klass, _ = tier.classify(path, the_map)
     if "founder" in tier.NEEDS.get(klass, ()):
         return False
     migration = _MIGRATION.match(path)
     return not (migration and int(migration.group(1)) <= LANDED_THROUGH)
+
+
+def _carries(name: str) -> bool:
+    return any(mark in name for mark in HANDOFF_MARKS)
+
+
+def drives_the_handoff(path: str, text: str, tree=None) -> bool:
+    """Does the CODE of this file reach the governed handoff? Python, by `ast`: an import of a module or name that
+    carries a mark (`from packages.spine.triage import handoff` is read as `packages.spine.triage.handoff`), a name
+    or attribute chain that carries one, or a string constant that is not prose (a route path, a module name handed
+    to an importer). SQL: a mark in the code outside comments. A comment or a docstring never opens the clause."""
+    if path.endswith(".sql"):
+        return _carries(_sql_scan(text)[1])
+    if path.endswith(".json"):
+        return False
+    tree = tree or ast.parse(text)
+    prose = _prose(tree)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            if any(_carries(alias.name) for alias in node.names):
+                return True
+        elif isinstance(node, ast.ImportFrom):
+            module = node.module or ""
+            if _carries(module) or any(_carries(f"{module}.{alias.name}") for alias in node.names):
+                return True
+        elif isinstance(node, ast.Name):
+            if _carries(node.id):
+                return True
+        elif isinstance(node, ast.Attribute):
+            if _carries(ast.unparse(node)):
+                return True
+        elif isinstance(node, ast.Constant) and id(node) not in prose:
+            value = node.value.decode("utf-8", "replace") if isinstance(node.value, bytes) else node.value
+            if isinstance(value, str) and _carries(value):
+                return True
+    return False
 
 
 def violations(root, paths, the_map=None):
@@ -172,14 +340,34 @@ def violations(root, paths, the_map=None):
         if not os.path.isfile(full):
             continue
         text = open(full, encoding="utf-8").read()
-        values = python_values(text) if path.endswith(".py") else sql_values(text)
-        handoff = any(mark in text for mark in HANDOFF_MARKS)
-        for line, hit in values:
+        if path.endswith((".py", ".pyi")):
+            tree = ast.parse(text)
+            values = _python_values(text, tree)
+        else:
+            tree = None
+            values = _sql_values(text) if path.endswith(".sql") else _json_values(text)
+        handoff = None
+        for line, hit, contact in values:
             if is_dialable_fictional_number(hit):
                 continue
-            if handoff and HANDOFF_FORM.match(hit):
-                continue
+            if contact and HANDOFF_FORM.match(hit):
+                if handoff is None:
+                    handoff = drives_the_handoff(path, text, tree)
+                if handoff:
+                    continue
             out.append((path, line, hit))
+    return out
+
+
+def handoff_files(root, paths, the_map=None):
+    """The files under the law whose code drives the handoff (the clause's gate), for the record."""
+    the_map = the_map or tier.load_map()
+    out = []
+    for path in sorted(paths):
+        full = os.path.join(root, path)
+        if checked(path, the_map) and os.path.isfile(full):
+            if drives_the_handoff(path, open(full, encoding="utf-8").read()):
+                out.append(path)
     return out
 
 
@@ -212,6 +400,16 @@ FORMATTED = "(" + "212" + ") 555" + "-0161"
 OFF_LIST = "+1" + "911" + "555" + "0161"
 DIALABLE = "+1" + "201" + "555" + "0161"
 TEST_PATH = "packages/spine/tests/test_planted.py"
+#: Each mark as CODE carries it: an import, a joined `from` import, a route string, a call by name.
+IN_CODE = {"triage.handoff": "from packages.spine.triage import handoff\n",
+           "handoff_fake": "from packages.spine.triage.handoff_fake import GovernedHandoffFake\n",
+           "emergency-handoff": "ROUTE = '/api/console/cards/x/emergency-handoff'\n",
+           "emergency_handoff": "emergency_handoff(card)\n"}
+#: Each place the handoff's code writes a contact's endpoint.
+CONTACT_PLACES = {"an endpoint key": "CONTACT = {{'contact_ref': 'desk', 'endpoint': {n!r}}}\n",
+                  "an endpoint keyword": "fake.send(endpoint={n!r}, body='Fictional SMS')\n",
+                  "a contacts keyword": "replace(rendered, contacts=(('desk', {n!r}),))\n",
+                  "a JSON body": "RAW = '{{\"contacts\": [{{\"endpoint\": \"{n}\"}}]}}'\n"}
 
 
 class ThePlantedFiles(unittest.TestCase):
@@ -253,7 +451,45 @@ class ThePlantedFiles(unittest.TestCase):
         self.assertRed({later: f"INSERT INTO t VALUES ('{SHORT}');\n"}, SHORT)
 
     def test_in_a_HANDOFF_file_every_spelling_but_the_handoffs_own_is_red(self):
-        self.assertRed({TEST_PATH: f"# drives emergency_handoff\nA = {LOCAL!r}\nB = {SHORT!r}\n"}, SHORT)
+        head = IN_CODE["handoff_fake"]
+        self.assertRed({TEST_PATH: head + CONTACT_PLACES["an endpoint key"].format(n=SHORT)}, SHORT)
+
+    def test_in_a_HANDOFF_file_the_handoffs_own_form_OUTSIDE_a_contact_is_red(self):
+        """The exemption is per literal: a roster's number, a bare constant or a SQL column value in the local form
+        is checked even in a file whose code drives the handoff."""
+        head = IN_CODE["triage.handoff"]
+        for body in (f"EP = {LOCAL!r}\n", f"ROSTER = {{'primary_endpoint': {LOCAL!r}}}\n",
+                     f"SQL = \"INSERT INTO spine.oncall_roster (endpoint) VALUES ('{LOCAL}')\"\n"):
+            with self.subTest(body=body):
+                self.assertRed({TEST_PATH: head + body}, LOCAL)
+
+    def test_a_mark_in_a_COMMENT_or_a_DOCSTRING_opens_nothing(self):
+        contact = CONTACT_PLACES["an endpoint key"].format(n=LOCAL)
+        for mark in HANDOFF_MARKS:
+            for prose in (f"# unlike {mark}\n", f'"""Not {mark}."""\n'):
+                with self.subTest(prose=prose):
+                    self.assertRed({TEST_PATH: prose + contact}, LOCAL)
+
+    def test_in_SQL_a_mark_counts_only_OUTSIDE_comments_and_only_a_contact_in_a_body_is_exempt(self):
+        body = "INSERT INTO t (kind, payload) VALUES ('emergency_handoff', '{\"endpoint\": \"" + LOCAL + "\"}');\n"
+        self.assertSilent({"db/fixtures/planted.sql": body})
+        self.assertRed({"db/fixtures/planted.sql": "-- emergency_handoff\nINSERT INTO t (payload) VALUES "
+                        "('{\"endpoint\": \"" + LOCAL + "\"}');\n"}, LOCAL)
+        self.assertRed({"db/fixtures/planted.sql": "INSERT INTO t (kind, endpoint) VALUES ('emergency_handoff', '"
+                        + LOCAL + "');\n"}, LOCAL)
+
+    def test_the_kinds_the_law_reads_beside_Python_and_SQL(self):
+        """JSON, stubs, `tools/`, a `tel:` target, a value after an `E'...'` escape, and a bare dollar-quoted value."""
+        dollar = "$" + "$"
+        cases = {"packages/spine/tests/fixtures/planted.json": '{"to": "' + SHORT + '"}\n',
+                 "packages/spine/planted.pyi": f"ENDPOINT: str = {SHORT!r}\n",
+                 "tools/planted.py": f"ENDPOINT = {SHORT!r}\n",
+                 TEST_PATH: f"LINK = 'tel:{SHORT}'\n",
+                 "db/fixtures/planted.sql": "INSERT INTO t VALUES (E'it" + "\\" + "'s', '" + SHORT + "');\n",
+                 "db/fixtures/dollar.sql": "INSERT INTO t VALUES (" + dollar + SHORT + dollar + ");\n"}
+        for path, text in cases.items():
+            with self.subTest(path=path, text=text):
+                self.assertRed({path: text}, SHORT)
 
     def test_the_handoffs_own_form_OUTSIDE_a_handoff_file_is_red(self):
         self.assertRed({TEST_PATH: f"A = {LOCAL!r}\n"}, LOCAL)
@@ -292,9 +528,16 @@ class ThePlantedFiles(unittest.TestCase):
         self.assertRed({founder: f"ENDPOINT = {SHORT!r}\n", TEST_PATH: f"ENDPOINT = {SHORT!r}\n"}, SHORT)
 
     def test_the_handoffs_own_form_in_a_HANDOFF_file_is_silent(self):
-        for mark in HANDOFF_MARKS:
-            with self.subTest(mark=mark):
-                self.assertSilent({TEST_PATH: f"# {mark}\nCONTACT = {{'contact_ref': 'desk', 'endpoint': {LOCAL!r}}}\n"})
+        self.assertEqual(sorted(IN_CODE), sorted(HANDOFF_MARKS))
+        for mark, head in IN_CODE.items():
+            for place, contact in CONTACT_PLACES.items():
+                with self.subTest(mark=mark, place=place):
+                    self.assertSilent({TEST_PATH: head + contact.format(n=LOCAL)})
+
+    def test_a_JSON_value_and_a_tel_target_in_WORDS_or_DIALABLE_are_silent(self):
+        self.assertSilent({"packages/spine/tests/fixtures/planted.json": '{"to": "' + DIALABLE + '", '
+                           '"text": "call ' + SHORT + ' after six"}\n',
+                           TEST_PATH: f"LINK = 'tel:{DIALABLE}'\nTEXT = 'tel:{SHORT} is a demo line'\n"})
 
     def test_an_EMPTY_new_module_and_a_file_outside_the_law_are_silent(self):
         self.assertSilent({TEST_PATH: "", "web/src/planted.ts": f"const A = '{SHORT}'\n",
