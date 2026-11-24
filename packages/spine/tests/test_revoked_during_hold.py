@@ -74,7 +74,7 @@ NOW = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
 # register, above arc 5's 60–66.
 SUFFIXES = ("release", "resume", "moved", "pair", "mint", "urgent",
             "confess")
-PHONE = {s: f"+155501{70 + i}" for i, s in enumerate(SUFFIXES)}
+PHONE = {s: f"+120155501{70 + i}" for i, s in enumerate(SUFFIXES)}
 MOVED_TO = "+12015550177"      # c1: the roster's NEW number
 PAIR_STAYS = "+12015550178"    # (iv): the other member's own number
 

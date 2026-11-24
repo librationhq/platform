@@ -215,7 +215,7 @@ class NoticePage(unittest.TestCase):
                     # 555-01xx register only. Endpoints may repeat across
                     # fixtures — the one-live-contact index keys on the
                     # member, not the number.
-                    "%s,%s)", (T1, ref, f"+1555010{i}",
+                    "%s,%s)", (T1, ref, f"+1201555010{i}",
                                NOW - timedelta(hours=1), NOW))
                 if email:
                     cur.execute(

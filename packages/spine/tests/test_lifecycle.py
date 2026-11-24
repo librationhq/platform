@@ -1166,7 +1166,7 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         for i, base in enumerate(("resolved_pending_proof", "resolved")):
             draft, card, _ = self._drafted(
-                f"left{i}", phone=f"+1555016{i + 1}", routed=True)
+                f"left{i}", phone=f"+1201555016{i + 1}", routed=True)
             self.assertEqual(self._protect(card), ("guiding", ["unserved"]))
             discharge_audience(self.conn, tenant_id=T1, card_id=card,
                                audience_idx=0, actor_ref="dean-rivera",
