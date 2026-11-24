@@ -439,8 +439,14 @@ class _Witness:
 
 class NoticePageContent(_Witness, unittest.TestCase):
     """Every witness but W2, on one campus database."""
-    setUpClass = loop.LivingLoop.__dict__["setUpClass"]
     tearDownClass = loop.LivingLoop.__dict__["tearDownClass"]
+
+    @classmethod
+    def setUpClass(cls):
+        # the living loop's own two lines, spelled here so the class
+        # visibly builds its own database (`test_suite_integrity`).
+        db_util.start_db()
+        loop.prepare_living_campus(cls)
 
     def setUp(self):
         self.sign, _, _ = self._authority()
@@ -807,8 +813,14 @@ class SealRefused(_Witness, unittest.TestCase):
     can produce them: the approve route always computes the hash over the
     bytes it seals, and an INSERT-only store holds a tamper only as an
     inserted row (`test_send_worker.py:737-827`)."""
-    setUpClass = loop.LivingLoop.__dict__["setUpClass"]
     tearDownClass = loop.LivingLoop.__dict__["tearDownClass"]
+
+    @classmethod
+    def setUpClass(cls):
+        # the living loop's own two lines, spelled here so the class
+        # visibly builds its own database (`test_suite_integrity`).
+        db_util.start_db()
+        loop.prepare_living_campus(cls)
 
     def setUp(self):
         self.sign, _, _ = self._authority()
