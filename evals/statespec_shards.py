@@ -297,6 +297,12 @@ def read_weights(path: pathlib.Path = WEIGHTS) -> dict[str, float]:
     shard, a module named twice has two weights. Blank lines and `#` lines
     are skipped; a module the tree no longer has is kept here and simply
     never dealt.
+
+    **A ROW ENDS WHERE `road/suite.py` ENDS IT.** Both read the file in text
+    mode, where a carriage return (alone or before a line feed) ends a line,
+    and both split at the line feed and nowhere else. `str.splitlines` would
+    also split at U+2028, `\\x1c` and their kin, making two rows of what
+    `road/suite.py` reads as one misshapen row; such a row is refused here.
     """
     def refuse(why: str):
         raise SystemExit(
@@ -311,7 +317,7 @@ def read_weights(path: pathlib.Path = WEIGHTS) -> dict[str, float]:
     except (OSError, UnicodeDecodeError) as error:
         refuse(f"cannot be read ({type(error).__name__}: {error})")
     weights: dict[str, float] = {}
-    for number, line in enumerate(text.splitlines(), 1):
+    for number, line in enumerate(text.split("\n"), 1):
         if not line.strip() or line.startswith("#"):
             continue
         fields = line.split("\t")
@@ -343,8 +349,9 @@ def partition(modules: list[str], n: int,
               weights: dict[str, float] | None = None) -> list[list[str]]:
     """Deterministic deal by measured seconds (`read_weights`, unless given):
     the measured modules longest first (name as the tie-break), then the
-    unmeasured ones by name, each to the lightest shard so far (the lowest
-    shard on a tie). Each shard then runs its modules in name order, the
+    unmeasured ones by name, each to the lightest shard so far; on a tie of
+    loads, to the shard with FEWER modules, then the lower number. Each
+    shard then runs its modules in name order, the
     order `unittest discover` uses, so the deal decides WHERE a module runs
     and never what runs before it beyond that order.
 
@@ -353,6 +360,17 @@ def partition(modules: list[str], n: int,
     after it. A greedy deal keeps every shard within the even share plus the
     heaviest single module; longest-first keeps it within 4/3 of the best any
     deal could do.
+
+    **WHY THE COUNT BREAKS A LOAD TIE.** A module of 0.0 s (the file holds
+    such rows) leaves its shard's load unchanged; broken by number alone,
+    every zero-weight module after it returned to that same shard, and with
+    fewer modules above zero than shards a shard was dealt NOTHING. A shard
+    with no module is a leg that runs `python -m unittest` with nothing
+    named: discovery of the whole tree under a verdict of "0 modules". With
+    the count first, an empty shard (load 0, no module) is always the
+    lightest, so while there are at least as many modules as shards — the
+    clamp in `main` sees to that — every shard is dealt one. The count
+    decides only an exact tie of loads; the arithmetic is unchanged.
 
     Deterministic on purpose — the same tree must produce the same shards on
     every run and on every machine, or a flake becomes unreproducible and a
@@ -369,7 +387,7 @@ def partition(modules: list[str], n: int,
     shards: list[list[str]] = [[] for _ in range(n)]
     load = [0.0] * n
     for module in order:
-        k = load.index(min(load))
+        k = min(range(n), key=lambda i: (load[i], len(shards[i]), i))
         shards[k].append(module)
         load[k] += each[module]
     return [sorted(shard) for shard in shards]
@@ -440,7 +458,16 @@ def take_the_lock() -> None:
 def run_shard(worker: int, modules: list[str]):
     """One worker: its own process, its own container, its own port — and
     its own SESSION, so `killpg` reaches everything it spawned (unittest,
-    psql, the docker CLI) and not only its first child."""
+    psql, the docker CLI) and not only its first child.
+
+    **NEVER FOR NO MODULE.** `python -m unittest` with no module named runs
+    DISCOVERY from `ROOT` — the whole tree — so an empty list is refused here,
+    whoever the caller, before any process starts."""
+    if not modules:
+        raise SystemExit(
+            f"statespec-shards: ✗ REFUSING TO RUN — shard {worker} was handed "
+            "no module, and `python -m unittest` with no module named runs "
+            "every test of the tree. The deal must give every shard a module.")
     env = dict(os.environ, SPINE_TEST_WORKER=str(worker))
     started = time.monotonic()
     proc = subprocess.Popen(
@@ -589,6 +616,21 @@ def main() -> int:
         chosen = [(k, shards[k - 1])]
     else:
         chosen = list(enumerate(shards, 1))
+
+    # **A SHARD DEALT NOTHING NEVER STARTS — in ANY leg, before the lock.**
+    # Audited on the WHOLE partition, like `check_complete` above, so the
+    # single-leg path and the all-shards path meet the same refusal, and so
+    # every leg of a matrix agrees. `partition` deals every shard a module
+    # while there are modules enough; this stands behind it.
+    if empty := [k for k, shard in enumerate(shards, 1) if not shard]:
+        which = (f"shard {empty[0]} of {n} was" if len(empty) == 1 else
+                 f"shards {', '.join(map(str, empty))} of {n} were")
+        raise SystemExit(
+            f"statespec-shards: ✗ REFUSING TO RUN — {which} dealt no module "
+            f"({len(modules)} modules across {n} shards). A leg with no module "
+            "would run `python -m unittest` with nothing named, which is the "
+            "whole tree under a verdict of no modules. Look at the weights "
+            f"the deal stands on, {WEIGHTS}.")
 
     if REAL_SUITE:
         take_the_lock()
