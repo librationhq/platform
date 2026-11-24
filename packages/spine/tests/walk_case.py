@@ -53,11 +53,11 @@ STOPPED = "walk-stopped"                        # texted STOP beforehand
 #: her text in flight (never takes it) while the worker sending it dies:
 #: the send the carrier's list does NOT hold, beside HARMED's that it does.
 LOST = "walk-lost"
-PHONE = {HARMED: "+15550171", REFUSED: "+15550172", STOPPED: "+15550173",
-         LOST: "+15550176"}
+PHONE = {HARMED: "+12015550171", REFUSED: "+12015550172", STOPPED: "+12015550173",
+         LOST: "+12015550176"}
 MAIL = {ref: f"{ref}@example.edu" for ref in PHONE}
-TEXTER = "+15550174"                            # danger words, by text
-PAGER = "+15550175"                             # the on-call's phone
+TEXTER = "+12015550174"                            # danger words, by text
+PAGER = "+12015550175"                             # the on-call's phone
 #: (#892) a person who texts danger in no word the matcher holds, and is
 #: answered as a light bulb is: the unread-report clock is her net (2.5)
 UNHEARD = "+12015550177"

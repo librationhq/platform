@@ -60,8 +60,8 @@ OTHER_SEAT = "ledger-other-campus-seat"
 WEB_A = "ledger-web-a@example.edu"        # two web reports + a question
 WEB_QUEUED = "ledger-web-q@example.edu"   # queued report + queued question
 WEB_DEAD = "ledger-web-dead@example.edu"  # dead-lettered, re-admitted
-PHONE_B = "+15550147"                     # two texts
-PHONE_Q = "+15550148"                     # a queued text
+PHONE_B = "+12015550147"                     # two texts
+PHONE_Q = "+12015550148"                     # a queued text
 CONTACTS = {
     WEB_A: "a web reporter's self-typed address",
     WEB_QUEUED: "a queued-then-drained member's self-typed address",
@@ -511,7 +511,7 @@ class ASeatsHandoffActsStillNameTheSeat(unittest.TestCase):
     fold, and both ledger routes for the card."""
 
     longMessage = False
-    PHONE = "+15550149"                 # a fictional texter in danger
+    PHONE = "+12015550149"                 # a fictional texter in danger
     DANGER = "There is smoke in the Loop Hall stairwell, ledger witness."
 
     @classmethod

@@ -47,8 +47,8 @@ import { hasVisibleCharacter } from './reason'
 // When no one is signed in the seat has no name, and DON'T 11 ("no act without
 // a name on it") is still met — the room offers the one thing that is NOT an
 // act, signing in, and this shell takes no acts at all yet. `ReportPage.tsx`
-// keeps its own `DEV_MEMBER`: the member surface's session is a separate seam,
-// not this arc's.
+// names no member at all since issue 504: the member surface's session is
+// a separate seam, not this arc's.
 type WhoAmI = {
   operator_id: string
   handle: string

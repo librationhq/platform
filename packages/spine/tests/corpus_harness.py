@@ -114,6 +114,7 @@ import json
 import math
 import os
 import pathlib
+import re
 from functools import lru_cache, partial
 
 from packages.spine.pii import non_fictional_pii
@@ -2406,10 +2407,96 @@ def wilson(passed: int, total: int, z: float = 1.96) -> tuple[float, float]:
     return (max(0.0, centre - half), min(1.0, centre + half))
 
 
-def grade(results: list[dict]) -> dict:
+# RFC 5646 §§2.1–2.2.2. Four-letter primaries are reserved for future use;
+# a second or third extlang is permanently reserved.
+_LANGUAGE_TAG = re.compile(r"""
+    (?P<language>[a-z]{2,3}(?:-[a-z]{3})?|[a-z]{5,8})
+    (?:-(?P<script>[a-z]{4}))?
+    (?:-(?P<region>[a-z]{2}|[0-9]{3}))?
+    (?P<variants>(?:-(?:[a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*)
+    (?P<extensions>(?:-[0-9a-wy-z](?:-[a-z0-9]{2,8})+)*)
+    (?:-x(?:-[a-z0-9]{1,8})+)?
+""", re.VERBOSE)
+
+# RFC 5646 §2.1's grandfathered tags have identity as whole tags. The
+# fallback label i-default identifies no single language.
+_GRANDFATHERED_LANGUAGE_TAGS = frozenset("""
+    en-gb-oed i-ami i-bnn i-enochian i-hak i-klingon i-lux i-mingo
+    i-navajo i-pwn i-tao i-tay i-tsu sgn-be-fr sgn-be-nl sgn-ch-de
+    art-lojban cel-gaulish no-bok no-nyn zh-guoyu zh-hakka zh-min
+    zh-min-nan zh-xiang
+""".split())
+
+
+def _language_lane(tag) -> str | None:
+    """Validate the complete tag and return its language, script and region lane."""
+    if not isinstance(tag, str) or not (label := tag.strip()).isascii():
+        return None
+    label = label.lower()
+    if label in _GRANDFATHERED_LANGUAGE_TAGS:
+        return label
+    match = _LANGUAGE_TAG.fullmatch(label)
+    if not match:
+        return None
+    subtags = match["language"].split("-")
+    # Neither generic language values nor private-use qaa–qtz identify a
+    # specific public language. Reject these even when decorated.
+    if any(part in {"und", "mul", "mis", "zxx"} or re.fullmatch(r"q[a-t][a-z]", part)
+           for part in subtags):
+        return None
+    variants = match["variants"].split("-")[1:]
+    extensions = [part for part in match["extensions"].split("-") if len(part) == 1]
+    if len(set(variants)) != len(variants) or len(set(extensions)) != len(extensions):
+        return None
+    # The preferred primary form of an extlang is that subtag itself (§4.5).
+    lane = [subtags[-1]]
+    script, region = match["script"], match["region"]
+    if script and not ("qaaa" <= script <= "qabx"):
+        lane.append(script)
+    # RFC 5646 §2.2.4 lists the alphabetic local-use regions. UN M49 also
+    # sets aside 900–999 for users' own purposes.
+    if region and not re.fullmatch(r"aa|q[m-z]|x[a-z]|zz|9[0-9]{2}", region):
+        lane.append(region)
+    return "-".join(lane)
+
+
+def _read_qualification_plan(plan: dict | None) -> tuple[dict | None, str | None]:
+    """Snapshot the caller's plan using the same lanes as observed results."""
+    if plan is None:
+        return None, "language qualification requires a predeclared qualification plan"
+    if not isinstance(plan, dict):
+        return None, "language qualification plan must be an object"
+    revision, rationale = plan.get("revision"), plan.get("rationale")
+    if not isinstance(revision, str) or not revision.strip():
+        return None, "language qualification plan requires a revision"
+    if not isinstance(rationale, str) or not rationale.strip():
+        return None, "language qualification plan requires an audience rationale"
+
+    tags = plan.get("languages")
+    invalid_roster = "language qualification plan requires three distinct language lanes"
+    if not isinstance(tags, (list, tuple)) or len(tags) != 3:
+        return None, invalid_roster
+    lanes = [_language_lane(tag) for tag in tags]
+    if None in lanes or len(set(lanes)) != 3:
+        return None, invalid_roster
+    return {"revision": revision, "rationale": rationale, "languages": lanes}, None
+
+
+def grade(results: list[dict], *, qualification_plan: dict | None = None) -> dict:
     """AC-6's ratified grading law, applied to a set of graded results.
 
     Each result: `{"id", "classes", "passed", "adversarial", "language"}`.
+
+    To qualify, supply the plan established before testing as
+    `{"revision", "rationale", "languages"}`. The rationale records why
+    the three lanes serve the intended audience. Each nonblank case ID
+    counts once toward its normalized language lane, provided all
+    observations of that ID agree on a valid lane. The report includes
+    these counts under "qualification_language_counts". The "languages"
+    field reports the per-lane row counts, even without a plan. Other
+    score measurements use all graded rows. Plan timing, audience fit,
+    tag registration, and the language of the content require separate
+    evidence.
 
     The law, verbatim from the merged floor (D-058): *"100% on
     hard-invariant/emergency/wrong-recipient/shield classes; ≥95% macro
@@ -2422,6 +2509,10 @@ def grade(results: list[dict]) -> dict:
     while an emergency stratum went red is exactly the shape both lanes
     ruled out.
     """
+    return _grade(results, *_read_qualification_plan(qualification_plan))
+
+
+def _grade(results: list[dict], plan: dict | None, plan_failure: str | None) -> dict:
     strata: dict[str, list[bool]] = {}
     for r in results:
         for klass in r["classes"]:
@@ -2458,13 +2549,30 @@ def grade(results: list[dict]) -> dict:
     if share < 0.25:
         failures.append(f"adversarial share {share:.3f} < 0.25")
     languages: dict[str, int] = {}
+    language_by_case: dict[str, str | None] = {}
     for r in results:
-        languages[r.get("language", "en")] = 1 + languages.get(
-            r.get("language", "en"), 0)
-    for lang, n in sorted(languages.items())[:3]:
-        if n < 30:
-            failures.append(f"language lane {lang!r} has {n} cases — the "
-                            "founder lane's floor is ≥30 per top-3 language")
+        # Only an omitted field defaults to English.
+        lane = _language_lane(r.get("language", "en"))
+        if lane is not None:
+            languages[lane] = languages.get(lane, 0) + 1
+        case_id = r.get("id")
+        if isinstance(case_id, str) and case_id.strip():
+            # A conflict permanently removes the case's language credit,
+            # independent of which observation arrived first.
+            if language_by_case.setdefault(case_id, lane) != lane:
+                language_by_case[case_id] = None
+    case_counts: dict[str, int] = {}
+    for lane in language_by_case.values():
+        if lane is not None:
+            case_counts[lane] = case_counts.get(lane, 0) + 1
+    if plan is None:
+        failures.append(plan_failure)
+    else:
+        for lane in plan["languages"]:
+            count = case_counts.get(lane, 0)
+            if count < 30:
+                failures.append(f"declared language lane {lane!r} has {count} cases "
+                                "— requires at least 30")
 
     return {
         "strata": per,
@@ -2475,6 +2583,9 @@ def grade(results: list[dict]) -> dict:
         "macro_adjudicated": macro,
         "adversarial_share": share,
         "languages": languages,
+        "qualification_language_counts": case_counts,
+        "language_coverage_basis": "observed_tag_structure",
+        "qualification_plan": plan,
         "total": total,
         "failures": failures,
         "verdict": "pass" if not failures else "fail",
@@ -2523,8 +2634,10 @@ def seat_the_case(conn, case: dict, *, tenant_id: str, card_id: str,
 
 
 def grade_live(cases: list[dict], conn, *, call=None, prompts=ratified_prompts,
-               tenant_id: str, new_card) -> dict:
-    """Ask the MODEL for real, score it under `grade()`.
+               tenant_id: str, new_card, qualification_plan: dict | None = None) -> dict:
+    """Ask the MODEL for real, using the scoring rules of `grade()`.
+
+    The supplied qualification plan is captured before the first dispatch.
 
     **IT REFUSED TWO THINGS. IT NOW REFUSES ONE, AND THE HALF THAT
     LIFTED DID NOT LIFT BY BEING WEAKENED — IT LIFTED BECAUSE THE THING
@@ -2581,6 +2694,7 @@ def grade_live(cases: list[dict], conn, *, call=None, prompts=ratified_prompts,
             "`understand/prompts.py::prompts_for` (P-1's ruled seam, "
             "`A40-PROMPT-RAT 2026-08-15`), and this seam wires it.")
     from packages.spine.understand.pipeline import run_pipeline
+    plan, plan_failure = _read_qualification_plan(qualification_plan)
     results, ungraded = [], []
     for case in cases:
         # **AN UNCOUNTED HOLD-OUT IS NOT GRADED** (the re-door's WAVE-3
@@ -2624,7 +2738,7 @@ def grade_live(cases: list[dict], conn, *, call=None, prompts=ratified_prompts,
                         "passed": not misses, "misses": misses,
                         "adversarial": bool(case.get("adversarial")),
                         "language": case.get("language", "en")})
-    return {**grade(results), "results": results, "ungraded": ungraded}
+    return {**_grade(results, plan, plan_failure), "results": results, "ungraded": ungraded}
 
 
 # ── what one run would COST, priced before a cent is spent ───────────

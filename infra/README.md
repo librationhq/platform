@@ -212,6 +212,13 @@ release corpus and verified ledger, never from the historical runbook numbers
 quoted above. This documentation review does not verify a real release host,
 owner-role permissions, or RDS operation.
 
+**2026-11-25 — Migration 0127.** The `NOT APPLIED` header is from the
+September 2026 PR89 draft. For the target database, check the
+`spine.schema_migrations` row for `version = '0127'`. Compare its
+`file_sha256` with the SHA-256 of
+`db/migrations/0127_governed_emergency_handoff.sql` in the matching release.
+A matching ledger entry records application on that database.
+
 F-B1 bootstrap provenance: pending0046 runs one separately identified bridge
 under the existing release lock before the original migration bytes. It requires
 an actual PostgreSQL superuser to enable internal constraint triggers; table

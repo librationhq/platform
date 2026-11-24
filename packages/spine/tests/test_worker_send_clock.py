@@ -33,7 +33,11 @@ class WorkerNoticeClock(unittest.TestCase):
             _unread_clock=DEFAULT,
             _arm_approved=DEFAULT, _pending_items=DEFAULT, run_send=DEFAULT,
             resume_send=DEFAULT, mark_ambiguous=DEFAULT, reconcile_ambiguous=DEFAULT,
-            release_deferred=DEFAULT))
+            release_deferred=DEFAULT,
+            # #873: the resume asks the epoch, then the words, before it
+            # resumes; both are dispatch boundaries, stubbed like their siblings
+            verify_hold_epoch=DEFAULT, check_sendable=DEFAULT,
+            record_unsendable=DEFAULT))
         for name, value in {
             "_arm_approved": 1, "_pending_items": [OUTBOX], "run_send": {"accepted": 1},
             "mark_ambiguous": 1, "reconcile_ambiguous": {"waiting": 1}, "release_deferred": [],

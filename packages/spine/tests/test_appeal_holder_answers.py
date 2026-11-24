@@ -44,7 +44,7 @@ DEAN, OPS, OKAFOR = "dean-rivera", "ops-lead", "r-okafor"
 #: the registry's two shield seats (section 1): sign-in seats outside the
 #: dispatch and approval chain
 SHIELDS = ("shield-officer", "shield-backup")
-EP_PRIMARY, EP_BACKUP = "+15550171", "+15550172"
+EP_PRIMARY, EP_BACKUP = "+12015550171", "+12015550172"
 REASON = "Fictional: the notice log shows it reached her building."
 TAKE = "Fictional: the holder is away this week."
 #: a second fictional campus, one human deep (its one seat is added here)
