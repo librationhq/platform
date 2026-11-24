@@ -381,7 +381,7 @@ class DispatchExpiryReach(unittest.TestCase):
         node, tag = self._hall()
         mail_ref, sms_ref = f"{tag}-a-mail", f"{tag}-b-sms"
         self._member(node, mail_ref, email=f"{tag}-a@example.edu")
-        self._member(node, sms_ref, sms="+15550193")
+        self._member(node, sms_ref, sms="+12015550193")
         card, notice = self._signed_notice(node)
         # the mail goes first (recipient order); the SMS carries the clock
         with self.assertRaisesRegex(ValueError, "unexpired"):
@@ -691,7 +691,7 @@ class DispatchExpiryReach(unittest.TestCase):
         `(card, notice, ref, (delivery_id, updated_at, attempt_count))`."""
         node, tag = self._hall()
         ref = f"{tag}-edge"
-        self._member(node, ref, sms="+15550194")
+        self._member(node, ref, sms="+12015550194")
         card, notice = self._signed_notice(node)
         leg = None
         with self.conn.cursor() as cur:
@@ -702,7 +702,7 @@ class DispatchExpiryReach(unittest.TestCase):
                 cur.execute(
                     "INSERT INTO spine.delivery_projections (tenant_id, "
                     "notice_id, recipient_ref, channel, endpoint, state) "
-                    "VALUES (%s,%s,%s,'sms','+15550194',%s) RETURNING "
+                    "VALUES (%s,%s,%s,'sms','+12015550194',%s) RETURNING "
                     "delivery_id::text, updated_at, attempt_count",
                     (T, notice, ref, row))
                 leg = cur.fetchone()

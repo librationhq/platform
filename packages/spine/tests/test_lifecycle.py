@@ -1634,7 +1634,7 @@ class Lifecycle(unittest.TestCase):
                         (notice,))
             cur.execute("INSERT INTO spine.delivery_projections "
                         "(tenant_id,notice_id,recipient_ref,channel,endpoint,state) "
-                        "VALUES (%s,%s,%s,'sms','+15550191','sending') "
+                        "VALUES (%s,%s,%s,'sms','+12015550191','sending') "
                         "RETURNING delivery_id", (T1, notice, ref))
             in_flight = cur.fetchone()[0]
             cur.execute("INSERT INTO spine.delivery_projections "
@@ -1669,7 +1669,7 @@ class Lifecycle(unittest.TestCase):
                              ("dispatched", "fake-accept"))
             cur.execute("INSERT INTO spine.delivery_projections "
                         "(tenant_id,notice_id,recipient_ref,channel,endpoint,state) "
-                        "VALUES (%s,%s,%s,'sms','+15550191','queued') "
+                        "VALUES (%s,%s,%s,'sms','+12015550191','queued') "
                         "RETURNING delivery_id", (T1, notice, ref + "-late"))
             after_end = cur.fetchone()[0]
         page = self.client.get(f"/n/{token}")

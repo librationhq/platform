@@ -312,12 +312,12 @@ class DispatchExpiryAttackR2(unittest.TestCase):
         a, b, c, d, e, f = (f"{tag}-a-reached", f"{tag}-b-crash",
                             f"{tag}-c-queued", f"{tag}-d-nocontact",
                             f"{tag}-e-mail", f"{tag}-f-both")
-        self._member(node, a, sms="+15550161")
-        self._member(node, b, sms="+15550162")
-        self._member(node, c, sms="+15550163")
+        self._member(node, a, sms="+12015550161")
+        self._member(node, b, sms="+12015550162")
+        self._member(node, c, sms="+12015550163")
         self._member(node, d)
         self._member(node, e, email=f"{tag}-e@example.edu")
-        self._member(node, f, sms="+15550165", email=f"{tag}-f@example.edu")
+        self._member(node, f, sms="+12015550165", email=f"{tag}-f@example.edu")
         card = self._card()
         notice = self._draft(node, card)
         self._sign_in()
@@ -327,7 +327,7 @@ class DispatchExpiryAttackR2(unittest.TestCase):
 
         # beat 1: the worker dies inside b's provider call
         w1 = self._app("ex1r2-w1")
-        carrier = Carrier({"+15550162": lambda: self._kill(w1)})
+        carrier = Carrier({"+12015550162": lambda: self._kill(w1)})
         with self.assertRaises(psycopg.OperationalError):
             worker.beat(w1, tenant_id=T, adapter=carrier,
                         email_adapter=Mail(), now=NOW)
@@ -481,9 +481,9 @@ class DispatchExpiryAttackR2(unittest.TestCase):
         from packages.spine.store.fold import fold_staging
         node, tag = self._hall()
         a, b, c = f"{tag}-a", f"{tag}-b", f"{tag}-c"
-        self._member(node, a, sms="+15550171")
-        self._member(node, b, sms="+15550172")
-        self._member(node, c, sms="+15550173")
+        self._member(node, a, sms="+12015550171")
+        self._member(node, b, sms="+12015550172")
+        self._member(node, c, sms="+12015550173")
         card = self._card(("active", "owner_assigned", "impact_assessing"))
         notice = self._draft(node, card)
         self._sign_in()
@@ -492,7 +492,7 @@ class DispatchExpiryAttackR2(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         w = self._app("ex1r2-live-worker")
         out = worker.beat(w, tenant_id=T, now=NOW, email_adapter=Mail(),
-                          adapter=Carrier({"+15550172": self._end_mid_flight(
+                          adapter=Carrier({"+12015550172": self._end_mid_flight(
                               notice, self._app("ex1r2-live-ender-1"),
                               delivered=[a])}))
         self.assertNotIn("last_inch", out["errors"], out["errors"])
@@ -539,7 +539,7 @@ class DispatchExpiryAttackR2(unittest.TestCase):
         self.assertEqual(self._slots(card), ["served", "unserved"])
 
         out = worker.beat(w, tenant_id=T, now=NOW, email_adapter=Mail(),
-                          adapter=Carrier({"+15550172": self._end_mid_flight(
+                          adapter=Carrier({"+12015550172": self._end_mid_flight(
                               confession, self._app("ex1r2-live-ender-2"),
                               delivered=[a])}))
         self.assertNotIn("last_inch", out["errors"], out["errors"])
@@ -591,8 +591,8 @@ class DispatchExpiryAttackR2(unittest.TestCase):
         from concurrent.futures import ThreadPoolExecutor
         node, tag = self._hall()
         p, q = f"{tag}-p-queued", f"{tag}-q-sending"
-        self._member(node, p, sms="+15550191")
-        self._member(node, q, sms="+15550192")
+        self._member(node, p, sms="+12015550191")
+        self._member(node, q, sms="+12015550192")
         card = self._card(("active", "owner_assigned", "impact_assessing"))
         notice = self._draft(node, card)
         record_approval(self.conn, tenant_id=T, notice_id=notice,
@@ -601,8 +601,8 @@ class DispatchExpiryAttackR2(unittest.TestCase):
             cur.execute("UPDATE spine.notices SET state = 'dispatching', "
                         "expiry = clock_timestamp() WHERE tenant_id = %s "
                         "AND notice_id = %s", (T, notice))
-            for ref, phone, state in ((p, "+15550191", "queued"),
-                                      (q, "+15550192", "sending")):
+            for ref, phone, state in ((p, "+12015550191", "queued"),
+                                      (q, "+12015550192", "sending")):
                 cur.execute(
                     "INSERT INTO spine.delivery_projections (tenant_id, "
                     "notice_id, recipient_ref, channel, endpoint, state) "
@@ -670,7 +670,7 @@ class DispatchExpiryAttackR2(unittest.TestCase):
             with self.subTest(order=order):
                 node, tag = self._hall()
                 ref = f"{tag}-race"
-                self._member(node, ref, sms="+15550193")
+                self._member(node, ref, sms="+12015550193")
                 card = self._card()
                 notice = self._draft(node, card)
                 record_approval(self.conn, tenant_id=T, notice_id=notice,
@@ -683,7 +683,7 @@ class DispatchExpiryAttackR2(unittest.TestCase):
                     cur.execute(
                         "INSERT INTO spine.delivery_projections (tenant_id, "
                         "notice_id, recipient_ref, channel, endpoint, state) "
-                        "VALUES (%s,%s,%s,'sms','+15550193','queued')",
+                        "VALUES (%s,%s,%s,'sms','+12015550193','queued')",
                         (T, notice, ref))
                 ender = self._app(f"ex1r2-race-{order}")
                 self._sign_in()
@@ -744,7 +744,7 @@ class DispatchExpiryAttackR2(unittest.TestCase):
         """
         node, tag = self._hall()
         signed = f"{tag}-signed"
-        self._member(node, signed, sms="+15550164")
+        self._member(node, signed, sms="+12015550164")
         card = self._card()
         draft = self._draft(node, card)
         withdraw_notice(self.conn, tenant_id=T, notice_id=draft,
@@ -767,7 +767,7 @@ class DispatchExpiryAttackR2(unittest.TestCase):
             cur.execute(
                 "INSERT INTO spine.delivery_projections (tenant_id, "
                 "notice_id, recipient_ref, channel, endpoint, state) VALUES "
-                "(%s,%s,%s,'sms','+15550164','sending')",
+                "(%s,%s,%s,'sms','+12015550164','sending')",
                 (T, notice, signed))
         w = self._app("ex1r2-unreadable")
         out = worker.beat(w, tenant_id=T, adapter=Carrier({}),

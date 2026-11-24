@@ -281,14 +281,14 @@ class DispatchExpiryAttack(unittest.TestCase):
         dispatch. Returns (card, notice, reached_ref, in_flight_ref)."""
         node, tag = self._hall()
         reached, flying = f"{tag}-a-reached", f"{tag}-b-flying"
-        self._member(node, reached, sms="+15550121")
-        self._member(node, flying, sms="+15550122")
+        self._member(node, reached, sms="+12015550121")
+        self._member(node, flying, sms="+12015550122")
         card, notice = self._draft(node)
         self._sign_in()
         r = self.client.post(f"/api/console/notices/{notice}/approve",
                              json={"reason": "the outage affects the hall"})
         self.assertEqual(r.status_code, 200, r.text)
-        carrier = Carrier({"+15550122": self._expire_on_the_db_clock(
+        carrier = Carrier({"+12015550122": self._expire_on_the_db_clock(
             notice, self._app(f"ex1att-ender-{tag}"), delivered=[reached])})
         self._beat(conn, carrier, Mail())
         self.assertEqual(self._state(notice), "dispatch_expired")
