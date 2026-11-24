@@ -38,6 +38,13 @@ from packages.spine.tests import test_withdrawn_fallback as wf  # noqa: E402
 T1 = wf.T1
 
 
+def _DAYTIME(moment):
+    """The campus window seam (`window.assemble_window`'s shape): business
+    hours, so the page lane's after-hours arms stay quiet and only its
+    any-hour arm, the unreached high-need person, pages."""
+    return "business_hours"
+
+
 class Ambiguous(wf.Phones):
     """A wire that dies after the bytes left, and whose provider's message
     list holds every send it was handed (`reconcile_ambiguous`'s seam)."""
@@ -64,21 +71,29 @@ class SmsAcceptIsDispatched(unittest.TestCase):
 
     # ── helpers of this unit ─────────────────────────────────────────
     def _texted(self, people, *, urgency="urgent", minutes_ago=0,
-                sweep=True):
+                sweep=True, mail=False, wire=None, window_at=None):
         """Draft, approve at the console, and text `people` with the send
-        clock `minutes_ago` back (the accept moment's age). `sweep=True` is
-        one whole beat; `sweep=False` runs only the beat's dispatch organ,
-        so a carrier's report can land before the sweep, as it would land
+        clock `minutes_ago` back (the accept moment's age). `mail=False`
+        gives the beat no email seam, so the notice plans SMS alone
+        (`send.py`: email joins the plan only when its seam is wired):
+        SMS-only people, with no email row at all. `sweep=True` is one whole
+        beat; `sweep=False` runs only the beat's dispatch organ, so a
+        carrier's report can land before the sweep, as it would land
         seconds after the send in real time."""
         notice, phone = self._drafted(urgency, people)
         self._approve(notice)
-        wire = wf.Phones()
+        wire = wire or wf.Phones()
         clock = self._db_now() - timedelta(minutes=minutes_ago)
+        email = wf.Mail() if mail else None
         if sweep:
-            out = self._beat(wire, send_clock=clock)
+            out = worker.beat(self.conn, tenant_id=T1, adapter=wire,
+                              email_adapter=email, now=wf.NOW,
+                              send_clock=clock, window_at=window_at)
+            for organ in ("dispatch", "last_inch"):
+                self.assertNotIn(organ, out["errors"], out["errors"])
         else:
             out = worker._dispatch(self.conn, tenant_id=T1, adapter=wire,
-                                   email_adapter=wf.Mail(), claimant="sms1",
+                                   email_adapter=email, claimant="sms1",
                                    send_clock=clock)
         return notice, phone, wire, out
 
@@ -189,8 +204,9 @@ class SmsAcceptIsDispatched(unittest.TestCase):
         notice, _ = self._drafted("elevated", {hal: {"high_need": True},
                                                ada: {}})
         self._approve(notice)
-        self._beat(wf.Phones(), send_clock=s0)
-        self._beat(wf.Phones(), send_clock=s0 + timedelta(minutes=15))
+        self._beat(wf.Phones(), send_clock=s0, window_at=_DAYTIME)
+        self._beat(wf.Phones(), send_clock=s0 + timedelta(minutes=15),
+                   window_at=_DAYTIME)
         self.assertEqual(self._row(notice, ada, "email")[0], "dispatched")
         self.assertEqual(self._tasks(notice),
                          {hal: [("unreached_timeout", True, True)]})
@@ -283,14 +299,10 @@ class SmsAcceptIsDispatched(unittest.TestCase):
         to `dispatched` carrying the receipt (0144's channel-checked edge),
         never to the carrier's rung; the carrier's report then lands on it."""
         fay = f"wf-fay-{wf._letters()}"
-        notice, _ = self._drafted("urgent", {fay: {"email": False}})
-        self._approve(notice)
-        wire = Ambiguous()
-        # one beat: the drive leaves the row ambiguous and the same dispatch
+        # one beat: the drive leaves her row ambiguous and the same dispatch
         # organ's reconcile asks the provider's list (`worker._dispatch`)
-        out = self._beat(wire)
-        self.assertEqual(out["dispatch"]["reconcile"]["reconciled"], 1,
-                         out["dispatch"])
+        notice, _, wire, _ = self._texted({fay: {"email": False}},
+                                          wire=Ambiguous())
         state, detail, receipt, accepted = self._row(notice, fay, "sms")
         self.assertEqual((state, receipt), ("dispatched", wire.lookup(
             client_ref=self._delivery(notice, fay))))
@@ -304,7 +316,8 @@ class SmsAcceptIsDispatched(unittest.TestCase):
         delivered (at the store): her held email is cancelled, sealed
         `why: sibling_delivered`."""
         gus = f"wf-gus-{wf._letters()}"
-        notice, _, _, _ = self._texted({gus: {}}, urgency="elevated")
+        notice, _, _, _ = self._texted({gus: {}}, urgency="elevated",
+                                       mail=True)
         self.assertEqual(self._row(notice, gus, "email")[0], "queued")
         self._carrier(notice, gus, "delivered")
         state, detail, _, _ = self._row(notice, gus, "email")
@@ -350,9 +363,10 @@ class SmsAcceptIsDispatched(unittest.TestCase):
                          f"wf-kit-{wf._letters()}")
         solo, _, _, _ = self._texted({ida: {"email": False}}, minutes_ago=5,
                                      sweep=False)
-        pair, _, _, _ = self._texted({jon: {}}, minutes_ago=61, sweep=False)
+        pair, _, _, _ = self._texted({jon: {}}, minutes_ago=61, sweep=False,
+                                     mail=True)
         cascade, _, _, _ = self._texted({kit: {}}, urgency="elevated",
-                                        minutes_ago=5, sweep=False)
+                                        minutes_ago=5, sweep=False, mail=True)
         for notice, who in ((solo, ida), (pair, jon), (cascade, kit)):
             self._carrier(notice, who, "delivered")
             self.assertEqual(self._row(notice, who, "sms")[0],
@@ -400,7 +414,7 @@ class SmsAcceptIsDispatched(unittest.TestCase):
                          send_mod.RECONCILIATION_WINDOW + unknown,
                          send_mod.RECONCILIATION_WINDOW + 2 * unknown):
                 worker.beat(self.conn, tenant_id=T1, adapter=wire,
-                            email_adapter=wf.Mail(), now=wf.NOW,
+                            email_adapter=None, now=wf.NOW,
                             send_clock=s0 + step)
         self.assertEqual(len(wire.sent), 2, "the resend is the duplicate "
                          "canon tolerates; more is a loop")
@@ -427,7 +441,8 @@ class SmsAcceptIsDispatched(unittest.TestCase):
                                               "high_need": i < high}
                   for i in range(n)}
         self._oncall()
-        notice, _, _, _ = self._texted(people, minutes_ago=31)
+        notice, _, _, _ = self._texted(people, minutes_ago=31,
+                                       window_at=_DAYTIME)
         tasks = self._tasks(notice)
         self.assertEqual(len(tasks), n)
         self.assertEqual(sorted(m for m, [t] in tasks.items() if t[1]),
