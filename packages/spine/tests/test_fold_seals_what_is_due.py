@@ -133,8 +133,8 @@ class FoldSealsWhatIsDue(unittest.TestCase):
         automatic contact, never a manual page for a `source_incompatible`
         callback; the held fold must not seal a row dated after its own
         start, and the next fold seals it."""
-        gh.handoff_ratify(self)
-        self._fold()
+        gh.cutc_ratify(self)           # the real route, then the real fold
+        _path, fake = gh.cutc_fake(self)   # the governed handoff's own seam
         self._q("INSERT INTO spine.oncall_contacts (tenant_id, contact_ref) "
                 "VALUES (%s, %s)", db_util.TENANT, ONCALL)
         mine = self._emergency_report()
@@ -181,7 +181,7 @@ class FoldSealsWhatIsDue(unittest.TestCase):
 
         # the worker's beats discover her episode (the first may still see
         # her callback unsealed; the second always sees it sealed)
-        beats = [gh.cutc_beat(self, None, "fictional-due-d1") for _ in range(2)]
+        beats = [gh.cutc_beat(self, fake, "fictional-due-d1") for _ in range(2)]
         [(status,)] = self._q("SELECT spine.eh_predecessor(%s, %s)->>'status'",
                               db_util.TENANT, card)
         episode = gh.cutc_episode(self, card)
@@ -200,12 +200,14 @@ class FoldSealsWhatIsDue(unittest.TestCase):
         print("D1:", seen, flush=True)
         # PROPERTY: her callback, a valid ratified predecessor, reaches the
         # automatic handoff (0127: an eligible predecessor queues the
-        # episode); a manual page for it would be the defect.
-        self.assertEqual((status, episode and episode["phase"],
-                          episode and episode["manual_reason"]),
-                         ("eligible", "queued", None),
+        # episode, and the seam then carries it on); a manual episode for it
+        # would be the defect.
+        self.assertEqual((status, episode and episode["manual_reason"],
+                          episode and episode["origin_basis"]),
+                         ("eligible", None, "callback_stage"),
                          "her confirmed callback was classed by the fold's "
                          "window, not by what she did: " + seen)
+        self.assertNotEqual(episode["phase"], "manual_required", seen)
         self.assertEqual(pages, [], "a manual page was raised for her "
                          "automatic handoff: " + seen)
         # PROPERTY: a fold seals only rows dated at or before its own start
