@@ -88,6 +88,75 @@ describe('the receipt offers the contest', () => {
     expect(JSON.stringify({ ...window.localStorage, ...window.sessionStorage })).not.toContain(RENDER_TOKEN)
   })
 
+  // Issue #504, slice D: no session exists, so the page claims nobody. It
+  // once filed every report under one fictional address, which sealed every
+  // web report on a campus as one "person" and linked them all; and it told
+  // her "Reporting as …", which was untrue. Driven through the page as she
+  // uses it: the help first, the report, her receipt's contest.
+  it('claims nobody: no reference in the report body, no address on the page, help still first', async () => {
+    const calls: { url: string; raw: string | null }[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      const raw = init?.body ? String(init.body) : null
+      calls.push({ url, raw })
+      const body = raw ? JSON.parse(raw) : null
+      // the posture read gives no explicit `false`, so the help stays up
+      const reply = url === '/api/intake/safety-posture'
+        ? {}
+        : body?.appeal
+          ? { disposition: 'appealed', card_id: 'c-1', report_id: 'r-1',
+              appeal_id: 'a-1', words: HELD, mark: 'DRAFT, not locked',
+              emergency_redirect: false }
+          : { disposition: 'admitted', card_id: 'c-1', report_id: 'r-1',
+              receipt: RECEIPT, render_token: RENDER_TOKEN, emergency_redirect: false }
+      return new Response(JSON.stringify(reply), {
+        status: 200, headers: { 'Content-Type': 'application/json' } })
+    })
+    router.update({ history: createMemoryHistory({ initialEntries: ['/'] }) })
+    const { container } = render(<RouterProvider router={router} />)
+    const field = await screen.findByLabelText('What is happening, and where?')
+    const main = container.querySelector('main')!
+    const help = () => screen.getByRole('region', { name: 'If someone may be in danger' })
+    // the emergency guidance comes first: the standing line before the page,
+    // and the page's own help before the form she types into
+    const standing = screen.getByRole('banner')
+    expect(standing.querySelector('.safety-line')).not.toBeNull()
+    expect(standing.compareDocumentPosition(main)
+      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(help().compareDocumentPosition(container.querySelector('form')!)
+      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // the false line is gone, and no address stands in for her
+    expect(document.body.textContent).not.toContain('Reporting as')
+    expect(document.body.textContent).not.toContain('member-demo@example.edu')
+    expect(document.body.innerHTML).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.-]+/)
+
+    fireEvent.change(field, { target: { value: 'The fictional north ramp is blocked.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toContain('Received'))
+    const report = calls.find((c) => c.url === '/api/reports')!
+    const sent = JSON.parse(report.raw ?? 'null') as Record<string, unknown>
+    // the key itself is absent: not an empty string, not null
+    expect(Object.hasOwn(sent, 'reporter_ref')).toBe(false)
+    expect(sent).toEqual({ content_text: 'The fictional north ramp is blocked.' })
+    expect(document.body.textContent).not.toContain('Reporting as')
+    expect(help().compareDocumentPosition(screen.getByText('Received.'))
+      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    fireEvent.change(screen.getByLabelText(/what is wrong/i),
+      { target: { value: 'Nobody came to clear the ramp.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Say this is wrong' }))
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toContain(HELD))
+    // her contest is unchanged: her words and her receipt, naming nobody
+    const contest = calls.find((c) => c.raw?.includes('"appeal"'))!
+    expect(JSON.parse(contest.raw ?? 'null')).toEqual({
+      content_text: 'Nobody came to clear the ramp.', appeal: { receipt: RECEIPT } })
+    // nothing the page sent, at any step, carries an address
+    expect(calls.every((c) => !/@/.test(c.url + (c.raw ?? '')))).toBe(true)
+    expect(document.body.innerHTML).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.-]+/)
+  })
+
   it('renders the 911 deflection when the contest names an emergency', async () => {
     // doors 5063 and 5064, B2: the contest's own `emergency_redirect` was
     // dropped — no §5.8 deflection, no render seal, a hold no sweep takes
