@@ -433,7 +433,7 @@ class DispatchExpiryAttackR6(unittest.TestCase):
         one sentence, "they texted STOP — honored ahead of the roster". The
         property: that sentence is shown over no more rows, per channel,
         than the record shows said STOP.
-        EXPECTED_FAILURE: #TBD-withheld-fate-words, the case room's ladder tells a withheld fate by its cause (her STOP, no address on file, a notice's end that withdrew it), so a message the clock withdrew is never shown as a STOP; the words are the founder's
+        EXPECTED_FAILURE: #515, the case room's ladder tells a withheld fate by its cause (her STOP, no address on file, a notice's end that withdrew it), so a message the clock withdrew is never shown as a STOP; the words are the founder's
         EXPECTED_FAILURE_PATH: packages/spine/console/notice_read.py
         EXPECTED_FAILURE_PATH: web/src/console/CaseRoom.tsx
         EXPECTED_FAILURE_PATH: web/src/console/lexicon.ts
