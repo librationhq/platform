@@ -1,0 +1,202 @@
+"""Exercise the suite receipt CLI with fictional worker files and Checks API replies."""
+import json
+import random
+import re
+import string
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+CLI = Path(__file__).with_name("suite_annotations.py")
+PACKAGE = "packages.spine.tests"
+
+
+class SuiteAnnotations(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.receipts = self.root / "receipts"
+        self.receipts.mkdir()
+        first = "packages/spine/tests/test_example.py"
+        second = "packages/spine/tests/test_other.py"
+        for source in (first, second):
+            path = self.root / source
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("\n" * 20, encoding="ascii")
+        self.git("init", "--quiet")
+        self.git("add", first, second)
+        self.git("-c", "user.name=Example", "-c", "user.email=example@example.edu",
+                 "commit", "--quiet", "-m", "Fictional test coordinates")
+        self.commit = self.git("rev-parse", "HEAD").strip()
+        self.module = PACKAGE + ".test_example"
+        self.other = PACKAGE + ".test_other"
+        self.source = first
+
+    def git(self, *args):
+        return subprocess.run(["git", "-C", str(self.root), *args], check=True,
+                              capture_output=True, text=True).stdout
+
+    def receipt(self, worker, events, tail=""):
+        lines = "".join(json.dumps(dict(event=name, **data)) + "\n" for name, data in events)
+        (self.receipts / f"worker-{worker}.jsonl").write_text(lines + tail, encoding="utf-8")
+
+    def command(self, command, *args, payload=None):
+        return subprocess.run([sys.executable, str(CLI), command, "--commit", self.commit, *args],
+                              input=payload, capture_output=True, text=True)
+
+    def publish(self, *lanes):
+        args = ["--tree", str(self.root), "--receipt-dir", str(self.receipts)]
+        for lane in lanes:
+            args += ["--lane", lane]
+        result = self.command("publish", *args)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        annotation_rows = []
+        for line in result.stdout.splitlines():
+            matched = re.fullmatch(r"::(notice|error) (.*?)::([^\r\n]*)", line)
+            self.assertIsNotNone(matched, line)
+            level, fields, message = matched.groups()
+            def unescape(value):
+                return (value.replace("%0D", "\r").replace("%0A", "\n")
+                        .replace("%3A", ":").replace("%2C", ",").replace("%25", "%"))
+
+            row = {name: unescape(value) for name, value in
+                   (field.split("=", 1) for field in fields.split(","))}
+            message = message.replace("%0D", "\r").replace("%0A", "\n").replace("%25", "%")
+            self.assertLessEqual(len(message), 4096)
+            self.assertNotIn("FICTIONAL_PRIVATE", message)
+            annotation_rows.append(dict(title=row["title"], path=row.get("file", ".github"),
+                                        start_line=int(row.get("line", "1")), message=message,
+                                        annotation_level={"error": "failure", "notice": "notice"}[level]))
+        self.assertLessEqual(sum(row["annotation_level"] == "notice" for row in annotation_rows), 10)
+        self.assertLessEqual(sum(row["annotation_level"] == "failure" for row in annotation_rows), 10)
+        return annotation_rows
+
+    def read(self, annotations, code=0):
+        result = self.command("read", payload=json.dumps(annotations))
+        self.assertEqual(result.returncode, code, result.stderr or result.stdout)
+        return json.loads(result.stdout)
+
+    def test_small_report_exposes_outer_failure_and_fixture(self):
+        test = self.module + ".Example.test_reports"
+        self.receipt(1, [
+            ("start", dict(worker=1, modules=[self.module])),
+            ("module", dict(module=self.module, phase="test")),
+            ("failure", dict(test=test, kind="error", assertion=None)),
+            ("failure", dict(test=test, kind="assertion", assertion=dict(path=self.source, line=14),
+                             text="FICTIONAL_PRIVATE")),
+            ("module_end", dict(module=self.module, phase="test")),
+            ("module", dict(module=self.module, phase="module_teardown")),
+            ("failure", dict(test=None, kind="error", assertion=None)),
+            ("module_end", dict(module=self.module, phase="module_teardown")),
+            ("result", dict(tests=1, success=False)),
+            ("exit", dict(code=1)),
+        ])
+        self.receipt(2, [
+            ("start", dict(worker=2, modules=[self.other])),
+            ("result", dict(tests=1, success=True)),
+            ("exit", dict(code=0)),
+        ])
+        annotations = self.publish(f"1:{self.module}", f"2:{self.other}")
+        direct = next(row for row in annotations if row["annotation_level"] == "failure")
+        self.assertIn(test, direct["message"])
+        self.assertEqual((direct["path"], direct["start_line"]), (self.source, 14))
+        report = self.read([annotations[:1], list(reversed(annotations[1:]))])
+        self.assertEqual(report["transport"], "complete")
+        self.assertEqual(report["receipt"]["commit"], self.commit)
+        first, second = report["receipt"]["lanes"]
+        self.assertEqual(first["state"], "completed")
+        self.assertEqual(first["failures"], [
+            dict(test=test, scope="test", module=self.module, kind="assertion",
+                 assertion=dict(path=self.source, line=14)),
+            dict(test=None, scope="fixture", module=self.module, kind="error", assertion=None),
+        ])
+        self.assertEqual(second["result"], dict(success=True, tests=1))
+
+    def test_truncation_reports_last_unfinished_phase_in_oracle_lane(self):
+        self.receipt(6, [
+            ("start", dict(worker=6, modules=[self.module, self.other])),
+            ("module", dict(module=self.module, phase="load")),
+            ("module_end", dict(module=self.module, phase="load")),
+            ("module", dict(module=self.other, phase="module_setup")),
+            ("module", dict(module=self.other, phase="class_setup")),
+            ("module_end", dict(module=self.other, phase="class_setup")),
+        ], tail='{"event":"result","tests":1,"success":true}')
+        result = self.read(self.publish(f"6:{self.module},{self.other}", f"7:{self.module}"))
+        interrupted, missing = result["receipt"]["lanes"]
+        self.assertEqual(interrupted["state"], "interrupted")
+        self.assertEqual(interrupted["activity"], dict(module=self.other, phase="module_setup", open=True))
+        self.assertEqual(interrupted["failures"], [])
+        self.assertIsNone(interrupted["result"])
+        self.assertEqual(missing["state"], "missing")
+        self.assertIsNone(missing["activity"])
+
+    def test_unknown_and_interrupted_worker_states_stay_distinct(self):
+        self.receipt(1, [
+            ("start", dict(worker=1, modules=[self.module])),
+            ("module", dict(module=self.module, phase="test")),
+            ("failure", dict(test=self.module + ".Outer.Nested.test_asserts", kind="assertion",
+                             assertion=dict(path="packages/spine/tests/FICTIONAL_PRIVATE.py", line=1))),
+            ("failure", dict(test="unknown.FICTIONAL_PRIVATE.Test.test_missing", kind="error", assertion=None)),
+            ("exit", dict(code=-9)),
+        ])
+        self.receipt(2, [
+            ("start", dict(worker=2, modules=[self.other])),
+            ("exit", dict(code=0)),
+        ])
+        self.receipt(3, [
+            ("start", dict(worker=1, modules=[self.other])),
+            ("result", dict(tests=1, success=True)),
+            ("exit", dict(code=0)),
+        ])
+        report = self.read(self.publish(f"1:{self.module}", f"2:{self.other}", f"3:{self.other}"))["receipt"]
+        first, second, third = report["lanes"]
+        self.assertEqual((first["state"], first["exit"]), ("interrupted", -9))
+        self.assertEqual(first["failures"], [
+            dict(test=self.module + ".Outer.Nested.test_asserts", scope="test", module=self.module,
+                 kind="assertion", assertion=None),
+            dict(test=None, scope="unknown", module=None, kind="error", assertion=None),
+        ])
+        self.assertEqual((second["state"], second["exit"]), ("no_result", 0))
+        self.assertEqual((third["state"], third["exit"]), ("invalid", None))
+
+    def test_chunk_loss_and_capacity_cannot_look_complete(self):
+        def all_red(size):
+            letters = random.Random(832)
+            cases = [
+                ("failure", dict(test=self.module + ".Example.test_" +
+                                 "".join(letters.choices(string.ascii_letters, k=95)),
+                                 kind="assertion", assertion=dict(path=self.source, line=9)))
+                for _ in range(size)
+            ]
+            self.receipt(1, [
+                ("start", dict(worker=1, modules=[self.module])),
+                ("module", dict(module=self.module, phase="test")),
+                *cases,
+                ("module_end", dict(module=self.module, phase="test")),
+                ("result", dict(tests=size, success=False)),
+                ("exit", dict(code=1)),
+            ])
+            return self.publish(f"1:{self.module}")
+
+        annotations = all_red(150)
+        self.assertGreater(len(annotations), 2)
+        self.assertEqual(len(self.read(annotations)["receipt"]["lanes"][0]["failures"]), 150)
+        corrupted = dict(annotations[-1])
+        corrupted["message"] = corrupted["message"][:-1] + "!"
+        for damaged in (annotations[:-1], annotations + annotations[-1:], annotations[:-1] + [corrupted]):
+            result = self.read(damaged, code=1)
+            self.assertEqual(result["transport"], "incomplete")
+            self.assertIsNone(result["receipt"])
+        compressed = all_red(270)
+        self.assertIn(" zlib ", compressed[0]["message"])
+        self.assertEqual(len(self.read(compressed)["receipt"]["lanes"][0]["failures"]), 270)
+        over = self.read(all_red(800), code=1)
+        self.assertEqual(over["reason"], "capacity")
+        self.assertIsNone(over["receipt"])
+
+
+if __name__ == "__main__":
+    unittest.main()
