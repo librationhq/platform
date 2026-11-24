@@ -208,6 +208,7 @@ import logging
 
 from psycopg.pq import TransactionStatus
 
+from packages.spine.notify.cascade import OVERRIDES_QUIET
 from packages.spine.notify.send import RESENDS_ON_AMBIGUITY
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
@@ -485,6 +486,22 @@ _ENDING_MARKS = (": never sent", " delivered first")
 #: no email on file, stay followed up as before; #872 owns the rest).
 _NEVER_SENDS = ("(NOT cn.harm_correction AND d.state = 'endpoint_suppressed' "
                 "AND coalesce(d.detail, '') = ANY(%(survives)s))")
+#: **THE MISSING PHONE IS ITSELF THE LAPSE (the founder, 24 November 2026,
+#: recorded on #563 and #512; his chosen label, verbatim: "At once, at the
+#: send (Recommended)").** A high-need person whose text leg is `no_endpoint`
+#: at the mint (no phone on file), on a notice that overrides quiet hours
+#: (`cascade.plan_channels`' own predicate: safety-adjacent, or an urgency in
+#: `OVERRIDES_QUIET`) and is not a confession, is followed up at the send,
+#: while her email is still live, under the suppression's word; the page
+#: lane pages that task once, and her email's own lapse later opens nothing
+#: (one open task per person, a resolved one never reopened). Not in his
+#: answer, so not here: a text she opted out of, a person who is not
+#: high-need, a routine notice (held or not). A confession keeps R1.
+_NO_PHONE_AT_THE_SEND = (
+    "(NOT cn.harm_correction "
+    "AND (cn.safety_adjacent OR cn.urgency = ANY(%(overrides)s)) "
+    "AND d.channel = 'sms' AND d.state = 'endpoint_suppressed' "
+    "AND coalesce(d.detail, '') = 'no_endpoint')")
 #: `_CLOSED` and `_ENDED_STOPPED` are read here after their definitions
 #: above; a row is live when none of these is true of it.
 _LIVE = ("NOT (cn.harm_correction OR d.state = 'endpoint_suppressed' "
@@ -637,7 +654,10 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
             # confession always (R1); otherwise only when nothing of hers is
             # live (#512, round one's F1).
             "  bool_or(" + _LIVE.format(closed=_CLOSED, stopped=_ENDED_STOPPED)
-            + ") "
+            + "), "
+            # …and whether her missing phone is itself the lapse, which
+            # tasks a HIGH-NEED person at the send (the founder, 24 Nov).
+            f"  bool_or({_NO_PHONE_AT_THE_SEND}) "
             "FROM spine.delivery_projections d "
             "JOIN spine.notices cn ON cn.tenant_id = d.tenant_id "
             "  AND cn.notice_id = d.notice_id "
@@ -653,11 +673,12 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
              "cancel_mark": _SIBLING_CANCEL_MARK,
              "cancel_suffix": f"% — {_SIBLING_CANCEL_MARK}",
              "survives": list(_OBLIGATION_SURVIVES),
+             "overrides": sorted(OVERRIDES_QUIET),
              "t": tenant_id, "n": notice_id})
         rows = cur.fetchall()
         candidates = []
         for (nid, member_ref, reached, any_closed, all_closed, any_dead,
-             any_unknown, suppressions, unknown, live) in rows:
+             any_unknown, suppressions, unknown, live, no_phone) in rows:
             if reached:
                 continue
             if unknown:
@@ -670,17 +691,19 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
                     "which has no ratified channel-timeout — refusing to "
                     "decide whether they are unreached on a clock nobody "
                     f"set (ratified today: {sorted(_TIMEOUT_ROW)})")
-            if live:
+            if live and not no_phone:
                 # a channel of hers is still live: a suppression beside it is
                 # not her moment (#512, round one's F1); only a closed channel
-                # can task her now, under R5's clock.
+                # can task her now, under R5's clock. A missing phone on an
+                # overriding notice stays a candidate: whether it tasks her
+                # now turns on her need, known below.
                 suppressions = None
             if not any_closed and not suppressions:
                 # every channel still live and nothing suppressed: the
                 # machine is still working, under either leg of R5.
                 continue
             candidates.append((str(nid), member_ref, any_closed, all_closed,
-                               any_dead, any_unknown, suppressions))
+                               any_dead, any_unknown, suppressions, live))
         if not candidates:
             return []
         owed: dict[str, set[str]] = {}
@@ -741,7 +764,7 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
                 refused[nid] = str(exc)
     unreached = []
     for (nid, member_ref, any_closed, all_closed, any_dead, any_unknown,
-         suppressions) in candidates:
+         suppressions, live) in candidates:
         if nid in refused:
             # **THE REFUSAL SURFACES ITS PEOPLE, AND ALL OF THEM.** Not the
             # named ghost alone: with `_high_need` refused there is no
@@ -771,7 +794,11 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
             reason = ("channel_failed" if any_dead else
                       "outcome_unknown" if any_unknown else
                       "unreached_timeout")
-        elif suppressions and _obligation_survives(suppressions, member_ref):
+        elif (suppressions and (mark or not live)
+              and _obligation_survives(suppressions, member_ref)):
+            # beside a live channel only for the high-need person whose
+            # missing phone is the lapse (the founder, 24 Nov); otherwise
+            # only when nothing of hers is live (#512, round one's F1)
             reason = "endpoint_suppressed"
         else:
             continue
