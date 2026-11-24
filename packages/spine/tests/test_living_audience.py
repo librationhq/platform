@@ -496,8 +496,8 @@ class LivingAudienceJourney(_Campus, unittest.TestCase):
     #: (1 × 20 ≥ 20) where the strict guard does not (door 4774's A2).
     RESIDENTS = tuple(f"loop-res{chr(97 + i)}" for i in range(15))
     DECLARED = "loop-decl"
-    NEWCOMERS = {"loop-newa": "+15550190", "loop-newb": "+15550191",
-                 "loop-newc": "+15550192"}
+    NEWCOMERS = {"loop-newa": "+12015550190", "loop-newb": "+12015550191",
+                 "loop-newc": "+12015550192"}
 
     @classmethod
     def setUpClass(cls):

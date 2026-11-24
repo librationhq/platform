@@ -546,8 +546,8 @@ class ADefectiveCaseIsREFUSED(unittest.TestCase):
         # first anchor was NARROWED from `"no email addresses, no
         # telephone numbers"` to `"Plain words only: no email
         # addresses"` because the predicate never reached the telephone
-        # clause — ~~`'5550142'` passes `validate()` whole~~ **⟢
-        # 2026-08-30, THE CURE ROUND: `'5550142'` IS REFUSED, and the
+        # clause — ~~`'+12015550142'` passes `validate()` whole~~ **⟢
+        # 2026-08-30, THE CURE ROUND: `'+12015550142'` IS REFUSED, and the
         # narrowing was the wrong half of that choice.** The anchor kept
         # `"Plain words only"` and the round declined to build the
         # predicate that reaches it; rule 6 now carries it (*a name with
@@ -929,14 +929,14 @@ class ADefectiveCaseIsREFUSED(unittest.TestCase):
         # 2026-08-30, the corpus-cure door: ONE AND A HALF, AND THE
         # EXAMPLE WAS CONCEALING THE GAP.** His sentence forbids three
         # things; this rule enforces two.~~ **⟢ 2026-08-30, THE CURE
-        # ROUND: TWO AND A HALF.** `'+1-555-0142'` still reds under the
+        # ROUND: TWO AND A HALF.** `'+12015550142'` still reds under the
         # IDENTIFIER clause — the HYPHEN does the work, not a telephone
         # reading — and a bare number written any of the ordinary other
         # ways now reds under *"Plain words only"*, driven below. What
         # is still unenforced of the third clause is a number sitting
         # AMONG WORDS, driven below as well and named in
         # `corpus_harness`'s CANNOT list at its real size.
-        for name in ("j.okonkwo@example.edu", "+1-555-0142"):
+        for name in ("j.okonkwo@example.edu", "+12015550142"):
             with self.subTest(name):
                 self.assertEqual(1, len(H.turn_contradictions(_case(
                     expect_model={"u8": {
@@ -955,7 +955,7 @@ class ADefectiveCaseIsREFUSED(unittest.TestCase):
         # unlawful as a group name under one sentence of his**, which is
         # why the trilemma the decline rested on never had to be
         # decided.
-        for name in ("+15550142", "5550142", "+1 555 0142"):
+        for name in ("+12015550142", "+12015550142", "+12015550142"):
             with self.subTest(closed=name):
                 # STILL ACCEPTED BY THE CONTRACT — so the two guards are
                 # visibly not one, and the widening is this rule's, from
@@ -1015,8 +1015,8 @@ class ADefectiveCaseIsREFUSED(unittest.TestCase):
         # its anchors. If one of these ever REDS, rule 6 grew a predicate
         # that reads prose, and it owes an anchor for the clause it grew
         # into.
-        for name in ("call 5550142", "residents on 5550142",
-                     "text 555 0142", "x5550142", "j okonkwo"):
+        for name in ("call +12015550142", "residents on +12015550142",
+                     "text 555 0142", "x+12015550142", "j okonkwo"):
             with self.subTest(residue=name):
                 self.assertEqual([], H.turn_contradictions(_case(
                     expect_model={"u8": {

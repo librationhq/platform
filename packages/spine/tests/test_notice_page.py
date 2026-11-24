@@ -940,7 +940,7 @@ class EmailStopLink(unittest.TestCase):
                     "'{\"source_document\":\"plan.pdf\"}')",
                     (T1, RELEASE, ontology, space, f"Stop Hall {sfx}"))
                 # two residents each, 555-01xx and example.edu only.
-                for who, phone in (("a", "+15550150"), ("b", "+15550151")):
+                for who, phone in (("a", "+12015550150"), ("b", "+12015550151")):
                     ref = f"stop-{sfx}-{who}"
                     cur.execute(
                         "INSERT INTO spine.memberships (tenant_id, "
@@ -1072,7 +1072,7 @@ class EmailStopLink(unittest.TestCase):
         # by the cascade window.
         notice, phones, mail = self._send("only", "routine")
         self.assertEqual(sorted(e for e, *_ in phones.sent),
-                         ["+15550150", "+15550151"],
+                         ["+12015550150", "+12015550151"],
                          "the email opt-out stopped a text (116: per "
                          "channel)")
         self.assertEqual(mail.sent, [])

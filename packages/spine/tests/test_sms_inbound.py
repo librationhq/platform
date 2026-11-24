@@ -67,7 +67,7 @@ class SmsInbound(unittest.TestCase):
             cur.execute(
                 "INSERT INTO spine.member_contacts (tenant_id, member_ref, "
                 "channel, endpoint, source, as_of, mirrored_at) "
-                "SELECT %s,'d4-matched-00','sms','+15550140','sis.contacts',"
+                "SELECT %s,'d4-matched-00','sms','+12015550140','sis.contacts',"
                 "%s,%s WHERE NOT EXISTS (SELECT 1 FROM "
                 "spine.member_contacts WHERE member_ref = 'd4-matched-00' "
                 "AND superseded_at IS NULL)",
@@ -83,7 +83,7 @@ class SmsInbound(unittest.TestCase):
                                       "body": body})
 
     def test_an_inbound_report_walks_the_SAME_damped_path(self):
-        r = self._post("+15550140", "the elevator in Wire Hall is stuck "
+        r = self._post("+12015550140", "the elevator in Wire Hall is stuck "
                                     "between floors with nobody inside")
         self.assertEqual(r.status_code, 200, r.text)
         out = r.json()
@@ -94,7 +94,7 @@ class SmsInbound(unittest.TestCase):
         with self.conn.cursor() as cur:
             cur.execute(
                 "SELECT source_channel, verification_tier, provenance "
-                "FROM spine.reports WHERE reporter_ref = '+15550140' "
+                "FROM spine.reports WHERE reporter_ref = '+12015550140' "
                 "ORDER BY received_at DESC LIMIT 1")
             channel, tier, provenance = cur.fetchone()
         self.assertEqual(channel, "member_sms",
@@ -112,14 +112,14 @@ class SmsInbound(unittest.TestCase):
 
     def test_an_UNMATCHED_sender_still_enters_as_a_low_reliability_signal(
             self):
-        r = self._post("+15550149", "water leaking through the ceiling "
+        r = self._post("+12015550149", "water leaking through the ceiling "
                                     "of the north stairwell")
         self.assertEqual(r.status_code, 200)
         self.assertIn(r.json()["disposition"], ("admitted", "queued"))
         with self.conn.cursor() as cur:
             cur.execute(
                 "SELECT verification_tier, provenance FROM spine.reports "
-                "WHERE reporter_ref = '+15550149' "
+                "WHERE reporter_ref = '+12015550149' "
                 "ORDER BY received_at DESC LIMIT 1")
             tier, provenance = cur.fetchone()
         self.assertEqual(tier, "unverified")
@@ -131,7 +131,7 @@ class SmsInbound(unittest.TestCase):
         reversed order dies on the one-live index — witnessed directly,
         because a law only witnessed by its obedient caller is a
         convention, not a law."""
-        r = self._post("+15550140", "STOP")
+        r = self._post("+12015550140", "STOP")
         self.assertEqual(r.status_code, 200)
         with self.conn.cursor() as cur:
             cur.execute(
@@ -151,20 +151,20 @@ class SmsInbound(unittest.TestCase):
                     "INSERT INTO spine.member_contacts (tenant_id, "
                     "member_ref, channel, endpoint, source, as_of, "
                     "mirrored_at, opted_out) VALUES (%s,'d4-matched-00',"
-                    "'sms','+15550140','probe',now(),now(),true)", (T1,))
+                    "'sms','+12015550140','probe',now(),now(),true)", (T1,))
 
     def test_a_repeated_STOP_is_IDEMPOTENT_no_undeletable_churn(self):
         """The door's P1-6: member_contacts is append-only and
         undeletable; a repeated STOP that re-superseded and re-inserted an
         identical row would grow unbounded churn from an unauthenticated
         port. The write happens once until consent changes."""
-        self._post("+15550140", "STOP")
+        self._post("+12015550140", "STOP")
         with self.conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM spine.member_contacts WHERE "
                         "member_ref = 'd4-matched-00' AND channel = 'sms'")
             after_first = cur.fetchone()[0]
-        self._post("+15550140", "STOP")
-        self._post("+15550140", "STOP")
+        self._post("+12015550140", "STOP")
+        self._post("+12015550140", "STOP")
         with self.conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM spine.member_contacts WHERE "
                         "member_ref = 'd4-matched-00' AND channel = 'sms'")
@@ -177,16 +177,16 @@ class SmsInbound(unittest.TestCase):
     def test_the_STOP_reply_is_an_ANTI_ORACLE(self):
         """A confirmation that varies by match is a member-directory
         lookup for anyone with a phone."""
-        matched = self._post("+15550140", "STOP").json()["reply"]
-        stranger = self._post("+15550148", "STOP").json()["reply"]
+        matched = self._post("+12015550140", "STOP").json()["reply"]
+        stranger = self._post("+12015550148", "STOP").json()["reply"]
         self.assertEqual(matched, stranger,
                          "the STOP reply differs for a member vs a "
                          "stranger — an enumeration oracle over the "
                          "member directory")
 
     def test_START_re_enables_by_the_same_two_step(self):
-        self._post("+15550140", "STOP")
-        r = self._post("+15550140", "START")
+        self._post("+12015550140", "STOP")
+        r = self._post("+12015550140", "START")
         self.assertEqual(r.status_code, 200)
         with self.conn.cursor() as cur:
             cur.execute(
@@ -205,7 +205,7 @@ class SmsInbound(unittest.TestCase):
                              "— a stop that produced a consent")
 
     def test_a_TRIPWIRE_body_gets_the_emergency_redirect_in_the_reply(self):
-        r = self._post("+15550147", "there is a fire in the stairwell")
+        r = self._post("+12015550147", "there is a fire in the stairwell")
         out = r.json()
         self.assertTrue(out["emergency_redirect"],
                         "the tripwire did not fire on its own lexicon")
@@ -220,11 +220,11 @@ class SmsInbound(unittest.TestCase):
         HELP in distress must not read 911 after a consent menu — so the
         line does not merely ride, it LEADS. All five shapes."""
         shapes = {
-            "STOP": self._post("+15550146", "STOP"),
-            "START": self._post("+15550146", "START"),
-            "HELP": self._post("+15550146", "HELP"),
-            "report": self._post("+15550146", "the lobby door is broken"),
-            "emergency": self._post("+15550146", "there is smoke"),
+            "STOP": self._post("+12015550146", "STOP"),
+            "START": self._post("+12015550146", "START"),
+            "HELP": self._post("+12015550146", "HELP"),
+            "report": self._post("+12015550146", "the lobby door is broken"),
+            "emergency": self._post("+12015550146", "there is smoke"),
         }
         for name, r in shapes.items():
             reply = r.json()["reply"]
@@ -238,7 +238,7 @@ class SmsInbound(unittest.TestCase):
         nothing, so the reply must not ASSERT an opt-out that did not
         happen. Conditional wording is true in both branches and leaks
         nothing (still an anti-oracle)."""
-        stop = self._post("+15550148", "STOP").json()["reply"]
+        stop = self._post("+12015550148", "STOP").json()["reply"]
         self.assertIn("if this number is registered", stop.lower(),
                       "the STOP reply asserts a state change that may not "
                       "have happened for an unmatched number")
@@ -252,13 +252,13 @@ class SmsInbound(unittest.TestCase):
         A reserved word routes to the redirect AND is recorded — a person
         naming an emergency is a report, never only a redirect, and 'no
         report is ever silently lost'."""
-        before = self._report_count("+15550143")
-        out = self._post("+15550143", "EMERGENCY").json()
+        before = self._report_count("+12015550143")
+        out = self._post("+12015550143", "EMERGENCY").json()
         self.assertTrue(out["emergency_redirect"],
                         "a reserved emergency word did not force the "
                         "redirect")
         self.assertLess(out["reply"].index("911"), 90)
-        self.assertEqual(self._report_count("+15550143"), before + 1,
+        self.assertEqual(self._report_count("+12015550143"), before + 1,
                          "a bare EMERGENCY text was dropped — the exact "
                          "silent-intake-loss the damper law forbids")
 
@@ -321,15 +321,15 @@ class SmsInbound(unittest.TestCase):
             cur.execute(
                 "INSERT INTO spine.member_contacts (tenant_id, member_ref, "
                 "channel, endpoint, source, as_of, mirrored_at) VALUES "
-                "(%s,'u2e-member-00','sms','+15550142','sis.contacts',%s,%s)",
+                "(%s,'u2e-member-00','sms','+12015550142','sis.contacts',%s,%s)",
                 (T1, NOW - timedelta(hours=1), NOW))
         for from_number, body, mark in (
-                ("+15550142", "STOP\x00u2e-nul-body", "u2e-nul-body"),
-                ("+15550142\x00", "STOP", "+15550142")):
+                ("+12015550142", "STOP\x00u2e-nul-body", "u2e-nul-body"),
+                ("+12015550142\x00", "STOP", "+12015550142")):
             with self.subTest(mark=mark):
                 self._refused(json.dumps({"from_number": from_number,
                                           "body": body}).encode(), mark)
-        r = self._post("+15550142", "STOP")
+        r = self._post("+12015550142", "STOP")
         self.assertEqual(r.json()["disposition"], "consent", r.text)
         with self.conn.cursor() as cur:
             cur.execute(
@@ -340,7 +340,7 @@ class SmsInbound(unittest.TestCase):
             cur.execute(
                 "SELECT suppressed, source FROM spine.channel_suppressions "
                 "WHERE tenant_id = %s AND channel = 'sms' AND endpoint = %s "
-                "AND superseded_at IS NULL", (T1, "+15550142"))
+                "AND superseded_at IS NULL", (T1, "+12015550142"))
             self.assertEqual(cur.fetchall(), [(True, "sms_stop")])
 
     def test_a_LONE_SURROGATE_is_REFUSED_400_nothing_echoed_nothing_written(
@@ -350,12 +350,12 @@ class SmsInbound(unittest.TestCase):
         as a lone surrogate. The default refusal tried to echo it, could
         not encode it, and answered 500."""
         for raw, mark in (
-                (b'{"from_number":"+15550142",'
+                (b'{"from_number":"+12015550142",'
                  b'"body":"STOP\xed\xa0\x80u2e-sur-raw"}', "u2e-sur-raw"),
-                (b'{"from_number":"+15550142",'
+                (b'{"from_number":"+12015550142",'
                  b'"body":"STOP\\ud800u2e-sur-esc"}', "u2e-sur-esc"),
-                (b'{"from_number":"+15550142\xed\xb0\x80","body":"STOP"}',
-                 "+15550142")):
+                (b'{"from_number":"+12015550142\xed\xb0\x80","body":"STOP"}',
+                 "+12015550142")):
             with self.subTest(mark=mark):
                 self._refused(raw, mark)
 
@@ -372,24 +372,24 @@ class SmsInbound(unittest.TestCase):
         all gets FastAPI's own constant 400 before validation. Nothing is
         echoed or written either way."""
         probes = (
-            (b'{"from_number":"+15550142","body":"STOP\\u0000u2f-nul"}',
+            (b'{"from_number":"+12015550142","body":"STOP\\u0000u2f-nul"}',
              "u2f-nul"),
             (b'{"from_number":"+1555\\u0000u2f-nulfrom","body":"STOP"}',
              "u2f-nulfrom"),
-            (b'{"from_number":"+15550142","body":"STOP\xed\xa0\x80u2f-raw"}',
+            (b'{"from_number":"+12015550142","body":"STOP\xed\xa0\x80u2f-raw"}',
              "u2f-raw"),
             (b'{"from_number":"+1555\xed\xa0\x80u2f-rawfrom","body":"STOP"}',
              "u2f-rawfrom"),
-            (b'{"from_number":"+15550142","body":"STOP\\ud800u2f-esc"}',
+            (b'{"from_number":"+12015550142","body":"STOP\\ud800u2f-esc"}',
              "u2f-esc"),
             (b'{"from_number":"+1555\\ud800u2f-escfrom","body":"STOP"}',
              "u2f-escfrom"),
-            (b'{"from_number":"+15550142","body":"STOP",'
+            (b'{"from_number":"+12015550142","body":"STOP",'
              b'"u2f-extra":"\\ud800u2f-extraval"}', "u2f-extra"),
-            (b'{"from_number":"+15550142","body":"STOP u2f-json",',
+            (b'{"from_number":"+12015550142","body":"STOP u2f-json",',
              "u2f-json"),
         )
-        well_formed = b'{"from_number":"+15550142","body":"STOP u2f-ct"}'
+        well_formed = b'{"from_number":"+12015550142","body":"STOP u2f-ct"}'
         for root_path in ("", "/spine"):
             for raw, mark in probes:
                 with self.subTest(root_path=root_path, mark=mark):
@@ -401,7 +401,7 @@ class SmsInbound(unittest.TestCase):
                                   content_type=content_type)
             with self.subTest(root_path=root_path, undecodable=True):
                 self._refused(
-                    b'{"from_number":"+15550142","body":"STOP\xffu2f-ff"}',
+                    b'{"from_number":"+12015550142","body":"STOP\xffu2f-ff"}',
                     "u2f-ff", root_path=root_path,
                     detail="There was an error parsing the body")
 
@@ -439,13 +439,13 @@ class SmsInbound(unittest.TestCase):
                  "emergency_redirect": False}
         info = {"reply": api.SMS_HELP_REPLY, "disposition": "help",
                 "emergency_redirect": False}
-        cases = (("+15550107", "STOP", stop), ("+15550108", "STOPALL", stop),
-                 ("+15550109", "UNSUBSCRIBE", stop),
-                 ("+15550118", "CANCEL", stop), ("+15550119", "END", stop),
-                 ("+15550124", "QUIT", stop), ("+15550125", "START", start),
-                 ("+15550126", "UNSTOP", start), ("+15550127", "YES", start),
-                 ("+15550128", "INFO", info), ("+15550129", " stop ", stop),
-                 ("+15550132", "Info", info))
+        cases = (("+12015550107", "STOP", stop), ("+12015550108", "STOPALL", stop),
+                 ("+12015550109", "UNSUBSCRIBE", stop),
+                 ("+12015550118", "CANCEL", stop), ("+12015550119", "END", stop),
+                 ("+12015550124", "QUIT", stop), ("+12015550125", "START", start),
+                 ("+12015550126", "UNSTOP", start), ("+12015550127", "YES", start),
+                 ("+12015550128", "INFO", info), ("+12015550129", " stop ", stop),
+                 ("+12015550132", "Info", info))
         for number, body, answer in cases:
             with self.subTest(body=body):
                 r = self._post(number, body)
@@ -509,7 +509,7 @@ from packages.spine.tests import test_overlay_release as orl  # noqa: E402
 #: them against the product under both interpreters. No row's answer depends
 #: on the Unicode table (15.0.0 vs 16.0.0): the ones that do — U+1C89 beside
 #: the word, eight digit scripts new at 16.0.0 — are left out (plan 4729
-#: §1.1, door 4738 charge 2). "911-555-0100" stands for the door's own
+#: §1.1, door 4738 charge 2). "+12015550100" stands for the door's own
 #: phone-shaped case (911 as the middle group), whose digits the
 #: person-data register refuses: the same token structure — 911 its own
 #: group in a number — inside the 555-01xx fiction range.
@@ -563,7 +563,7 @@ _RESERVED_WORD_CASES = (
     ("member_sms", "911_", True),
     ("member_sms", "sos_help", True),
     ("member_sms", "sos@example.edu", True),
-    ("member_sms", "911-555-0100", True),
+    ("member_sms", "+12015550100", True),
     # HELD — beside a keyword, 911 and SOS still hold
     ("member_sms", "HELP 911", True),
     ("member_sms", "SOS HELP", True),
@@ -824,10 +824,10 @@ class ReservedWordTextIsHeldAndPaged(unittest.TestCase):
         self.conn.execute("INSERT INTO spine.oncall_contacts(tenant_id,contact_ref) "
                           "VALUES(%s,%s)", (seed, "fictional-reserved-oncall"))
         label = orl._label()
-        texts = {"a": ("+15550151", "SOS"),
-                 "b": ("+15550152", " emergency! "),
-                 "c": ("+15550153", "Call 911 for the fictional lift " + label),
-                 "d": ("+15550154", "URGENT: the fictional printer " + label
+        texts = {"a": ("+12015550151", "SOS"),
+                 "b": ("+12015550152", " emergency! "),
+                 "c": ("+12015550153", "Call 911 for the fictional lift " + label),
+                 "d": ("+12015550154", "URGENT: the fictional printer " + label
                        + " is out of toner")}
         replies, cards = {}, {}
         for key, (number, words) in texts.items():
@@ -942,7 +942,7 @@ class ReservedWordTextIsHeldAndPaged(unittest.TestCase):
         """
         gh.handoff_isolated_store_fixture(self)
         answers = [self._sms(number, "SOS")
-                   for number in ("+15550155", "+15550156", "+15550157")]
+                   for number in ("+12015550155", "+12015550156", "+12015550157")]
         self.assertEqual(
             [(x["disposition"], x["emergency_redirect"]) for x in answers],
             [("admitted", True)] * 3,
@@ -979,7 +979,7 @@ class ReservedWordTextIsHeldAndPaged(unittest.TestCase):
         gh.handoff_isolated_store_fixture(self)
         for _ in range(25):
             lamp = "The fictional lamp in hall " + orl._label() + " is out"
-            if self._sms("+15550158", lamp)["disposition"] == "queued":
+            if self._sms("+12015550158", lamp)["disposition"] == "queued":
                 break
         else:
             self.fail("FIXTURE: 25 distinct texts never reached the cap")
@@ -987,7 +987,7 @@ class ReservedWordTextIsHeldAndPaged(unittest.TestCase):
                          "FIXTURE: the control is not an undeferred "
                          "ordinary row")
         words = "Fictional SOS by the " + orl._label() + " east door"
-        answer = self._sms("+15550159", words)
+        answer = self._sms("+12015550159", words)
         self.assertEqual(self._queued(words), ("tripwire_lexicon", None),
                          "a queued SOS waits behind ordinary rows")
         self.assertEqual(answer, {
@@ -1024,7 +1024,7 @@ class ReservedWordTextIsHeldAndPaged(unittest.TestCase):
             "INSERT INTO spine.intake_overflow (tenant_id, payload, priority) "
             "VALUES (%s, %s, 'normal')",
             (db_util.TENANT, json.dumps({
-                "source_channel": "member_sms", "reporter_ref": "+15550160",
+                "source_channel": "member_sms", "reporter_ref": "+12015550160",
                 "verification_tier": "unverified", "content_text": "SOS",
                 "provenance": {"source": "member_sms", "chain": "relay"}})))
         landed = damper.drain_overflow(self.conn, tenant_id=db_util.TENANT,
@@ -1168,7 +1168,7 @@ class ReservedWordTextIsHeldAndPaged(unittest.TestCase):
                 mock.patch.dict(damper.BURST, {"identical_tolerance": lifted}):
             for words in texts:
                 with self.subTest(text=words):
-                    reply, card = self._text("+15550161", words)
+                    reply, card = self._text("+12015550161", words)
                     held = intake_module.engages(words, "member_sms")
                     lane = self.conn.execute(
                         "SELECT intake_priority FROM spine.reports "
@@ -1220,7 +1220,7 @@ class ReservedWordTextIsHeldAndPaged(unittest.TestCase):
         self.conn.execute("INSERT INTO spine.oncall_contacts(tenant_id,contact_ref) "
                           "VALUES(%s,%s) ON CONFLICT (tenant_id) DO NOTHING",
                           (db_util.TENANT, "fictional-reserved-w7-oncall"))
-        reply, card = self._text("+15550162", "911")
+        reply, card = self._text("+12015550162", "911")
         self.assertEqual(reply, {
             "reply": self.api.SMS_EMERGENCY_REDIRECT + " Your report was received.",
             "disposition": "admitted", "emergency_redirect": True})
@@ -1289,8 +1289,8 @@ class ReservedWordTextIsHeldAndPaged(unittest.TestCase):
         self.conn.execute("INSERT INTO spine.oncall_contacts(tenant_id,contact_ref) "
                           "VALUES(%s,%s) ON CONFLICT (tenant_id) DO NOTHING",
                           (db_util.TENANT, "fictional-bare-help-oncall"))
-        texts = (("+15550103", "HELP"), ("+15550104", " help "),
-                 ("+15550105", "Help!"), ("+15550106", "help desk hours?"))
+        texts = (("+12015550103", "HELP"), ("+12015550104", " help "),
+                 ("+12015550105", "Help!"), ("+12015550106", "help desk hours?"))
         replies = [self._sms(number, words) for number, words in texts]
 
         def card_of(words):
@@ -1450,13 +1450,13 @@ class GravePhrasesAreHeldAndPaged(unittest.TestCase):
                           "VALUES(%s,%s)", (seed, "fictional-grave-oncall"))
         label = orl._label()
         texts = {
-            "C-S": ("+15550151", "there is smoke in the cedar hallway " + label),
-            "S1": ("+15550152", "i want to die " + label),
-            "S2": ("+15550153",
+            "C-S": ("+12015550151", "there is smoke in the cedar hallway " + label),
+            "S1": ("+12015550152", "i want to die " + label),
+            "S2": ("+12015550153",
                    "my friend said he is going to kill himself " + label),
-            "S3": ("+15550154", "he wont let me leave his room " + label),
-            "S4": ("+15550155", "i think someone spiked my drink " + label),
-            "B-S": ("+15550156",
+            "S3": ("+12015550154", "he wont let me leave his room " + label),
+            "S4": ("+12015550155", "i think someone spiked my drink " + label),
+            "B-S": ("+12015550156",
                     "this printer in the cedar lab is killing me " + label)}
         words = {key: text for key, (_number, text) in texts.items()}
         words.update({

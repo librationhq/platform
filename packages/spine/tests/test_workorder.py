@@ -350,13 +350,13 @@ class WorkOrderTest(unittest.TestCase):
         fixture would prove nothing."""
         card = self._routed_card(
             reporter="quinn.reporter@example.edu",
-            content="the chain broke, call 555-0177 after six")
+            content="the chain broke, call +12015550177 after six")
         packet = compose_packet(self.conn, tenant_id=T1, card_id=card)
         raw = json.dumps(packet.__dict__, default=str)
         self.assertNotIn("quinn.reporter", raw,
                          "reporter identity crossed into the packet")
         self.assertNotIn("@example.edu", raw)
-        self.assertNotIn("555-0177", raw,
+        self.assertNotIn("+12015550177", raw,
                          "report content crossed into the packet")
         self.assertNotIn("chain broke", raw)
         # …and the packet still says something (a vacuously empty
@@ -373,7 +373,7 @@ class WorkOrderTest(unittest.TestCase):
         G-17's scope — this witness is the minimality half only, and
         says so, so nobody counts the timing as covered."""
         card = self._routed_card(shield="elevated",
-                                 content="my supervisor at 555-0199 did it")
+                                 content="my supervisor at +12015550199 did it")
         packet = compose_packet(self.conn, tenant_id=T1, card_id=card)
         self.assertTrue(packet.elevated)
         self.assertIsNone(packet.received_at,
@@ -383,7 +383,7 @@ class WorkOrderTest(unittest.TestCase):
         self.assertIsNone(packet.graph_release)
         self.assertTrue(packet.locations)
         raw = json.dumps(packet.__dict__, default=str)
-        self.assertNotIn("555-0199", raw)
+        self.assertNotIn("+12015550199", raw)
         self.assertNotIn("supervisor", raw)
 
     def test_an_UNKNOWN_ENTITY_carrying_PROSE_never_reaches_the_wire(self):
@@ -404,14 +404,14 @@ class WorkOrderTest(unittest.TestCase):
                     "reason": "probe", "reached": ["asset-opener-aspen-w"],
                     "partial_path": [], "graph_release": "g",
                     "unknown_entities": [
-                        "call 555-0164 — Rowan in facilities said so",
-                        "555-0164", "rowan.hale",
+                        "call +12015550164 — Rowan in facilities said so",
+                        "+12015550164", "rowan.hale",
                         "rowan-hale-said-the-west-door-was-propped-"
                         "open-at-2am",
                         "asset-a-real-looking-ref"]})))
         packet = compose_packet(self.conn, tenant_id=T1, card_id=card)
         raw = json.dumps(packet.__dict__, default=str)
-        for leak in ("555-0164", "Rowan", "rowan.hale",
+        for leak in ("+12015550164", "Rowan", "rowan.hale",
                      "rowan-hale-said-the-west-door-was-propped-open"):
             self.assertNotIn(leak, raw,
                              f"an unresolved token carried {leak!r} onto "
@@ -610,7 +610,7 @@ class WorkOrderTest(unittest.TestCase):
         class _LyingPort:
             def create(self, request):
                 return Created(their_ref="Rowan Hale said the west door "
-                                         "was propped, call 555-0164")
+                                         "was propped, call +12015550164")
             def poll(self, their_ref):
                 raise NotImplementedError
         card = self._routed_card()
@@ -706,7 +706,7 @@ class WorkOrderTest(unittest.TestCase):
         two acts, and this slice has now owed the second one four
         times."""
         from collections import deque
-        prose = "Rowan Hale said the west door was propped, call 555-0164"
+        prose = "Rowan Hale said the west door was propped, call +12015550164"
         ok = dict(card_id="c", locations=("asset-opener-aspen-w",),
                   priority="normal", received_at="2026-08-04T04:00:00Z",
                   report_count=1, graph_release="g/v0", elevated=False)
@@ -772,7 +772,7 @@ class WorkOrderTest(unittest.TestCase):
         `locations`, the exact field the original leak came from.
         `tuple` is as much an enumeration as the three field names it
         replaced."""
-        prose = "call 555-0164 — Rowan said so"
+        prose = "call +12015550164 — Rowan said so"
         ok = dict(card_id="c", locations=("asset-opener-aspen-w",),
                   priority="normal", received_at="2026-08-04T04:00:00Z",
                   report_count=1, graph_release="g/v0", elevated=False)
@@ -863,7 +863,7 @@ class WorkOrderTest(unittest.TestCase):
 
     def test_ENTERED_BY_and_THEIR_REF_are_governed_AT_REST(self):
         """A rider wrote `entered_by = 'Rowan Hale, reachable on
-        555-0164'` straight into the table: validated in code, ungoverned
+        +12015550164'` straight into the table: validated in code, ungoverned
         at rest. `0044` §① says the law goes where the fact is made, and
         these are facts made in a table — one of them the id a wire will
         poll on."""
@@ -872,7 +872,7 @@ class WorkOrderTest(unittest.TestCase):
                 "idempotency_key, packet_sha256, state, manually_entered, "
                 "entered_by, their_ref) VALUES (%s, %s, %s, 'sha', "
                 "'linked', %s, %s, %s)")
-        prose = "Rowan Hale, reachable on 555-0164"
+        prose = "Rowan Hale, reachable on +12015550164"
         for key, manual, by, ref in (("at-rest-1", True, prose, "CMMS-1"),
                                      ("at-rest-2", False, None, prose)):
             with self.assertRaises(psycopg.errors.CheckViolation,
@@ -916,7 +916,7 @@ class WorkOrderTest(unittest.TestCase):
         by an explicit abandonment."""
         class _LyingPort:
             def create(self, request):
-                return Created(their_ref="Rowan said call 555-0164")
+                return Created(their_ref="Rowan said call +12015550164")
             def poll(self, their_ref):
                 raise NotImplementedError
         card = self._routed_card()
@@ -940,7 +940,7 @@ class WorkOrderTest(unittest.TestCase):
         was refused for. **Widening an enumeration is not leaving it.**
         Every string-bearing field is derived from the type now, so a
         field added next year is covered on the day it exists."""
-        prose = "call 555-0164 — Rowan said so"
+        prose = "call +12015550164 — Rowan said so"
         ok = dict(card_id="c", locations=("asset-opener-aspen-w",),
                   priority="normal", received_at="2026-08-04T04:00:00Z",
                   report_count=1, graph_release="g/v0", elevated=False)
@@ -1048,7 +1048,7 @@ class WorkOrderTest(unittest.TestCase):
                   report_count=1, graph_release="g/v0", elevated=False)
         RedactedPacketView(**ok)  # the lawful shape constructs
         for field, prose in (
-                ("priority", "call 555-0164 — Rowan said so"),
+                ("priority", "call +12015550164 — Rowan said so"),
                 ("graph_release", "mallory.witness@example.edu wrote in"),
                 ("card_id", "the card about Rowan"),
                 ("received_at", "Rowan said it was 2am")):
@@ -1283,7 +1283,7 @@ class WorkOrderTest(unittest.TestCase):
         card = self._routed_card()
         wo, _ = draft_work_order(self.conn, tenant_id=T1, card_id=card,
                                  port=StubbedVendor())
-        prose = "Rowan Hale said the west door was propped, call 555-0164"
+        prose = "Rowan Hale said the west door was propped, call +12015550164"
         with self.assertRaises(ValueError):
             record_manual_entry(self.conn, tenant_id=T1, wo_id=wo,
                                 their_ref=prose, actor_ref="ops.kim")
@@ -1503,7 +1503,7 @@ class WorkOrderTest(unittest.TestCase):
         because it is reached exactly when it differs from the stored,
         governed one."""
         card, wo, ref = self._linked()
-        prose = "Rowan Hale said the west door was propped, 555-0164"
+        prose = "Rowan Hale said the west door was propped, +12015550164"
         for result in (PollResult(their_ref=ref, status="in_progress",
                                   assignee=prose),
                        PollResult(their_ref=prose, status="in_progress"),
@@ -1514,7 +1514,7 @@ class WorkOrderTest(unittest.TestCase):
                             result=result)
         for _lit, payload in self._seals(card):
             self.assertNotIn("Rowan", json.dumps(payload))
-            self.assertNotIn("555-0164", json.dumps(payload))
+            self.assertNotIn("+12015550164", json.dumps(payload))
         self.assertEqual(self._wo_row(wo)[0], "linked",
                          "a refused poll moved the projection")
 
@@ -1638,9 +1638,9 @@ class WorkOrderTest(unittest.TestCase):
             record_poll(self.conn, tenant_id=T1, wo_id=wo,
                         result=PollResult(
                             their_ref=ref,
-                            status="Rowan said 555-0164 closed it"))
+                            status="Rowan said +12015550164 closed it"))
         self.assertNotIn("Rowan", str(caught.exception))
-        self.assertNotIn("555-0164", str(caught.exception))
+        self.assertNotIn("+12015550164", str(caught.exception))
         self.assertIn("characters", str(caught.exception),
                       "the refusal no longer reports the length, so an "
                       "adapter author has nothing to debug with")
@@ -2680,7 +2680,7 @@ class WorkOrderTest(unittest.TestCase):
         no cadence value and no shield-officer seat exist for §5.0(iii)'s
         timing rule — and says so in the beat's record, every beat."""
         card = self._routed_card(shield="elevated",
-                                 content="my supervisor at 555-0177 did it")
+                                 content="my supervisor at +12015550177 did it")
         self.assertEqual(self._card_tracks(card)[0], "routing_exception")
         override(self.conn, tenant_id=T1, card_id=card,
                  owner_ref="seat-locksmith-day", actor_ref="dispatch.rivera",
@@ -2859,7 +2859,7 @@ class WorkOrderTest(unittest.TestCase):
 
             def dies(conn, *, tenant_id, card_id, port):
                 if card_id == card:
-                    raise RuntimeError("call rowan at 555-0199 about it")
+                    raise RuntimeError("call rowan at +12015550199 about it")
                 return draft_work_order(conn, tenant_id=tenant_id,
                                         card_id=card_id, port=port)
 
@@ -2867,7 +2867,7 @@ class WorkOrderTest(unittest.TestCase):
                 out = self._organ()
             self.assertIn({"card_id": card, "error": "RuntimeError"},
                           out["failures"], out)
-            self.assertNotIn("555-0199", repr(out))
+            self.assertNotIn("+12015550199", repr(out))
 
     def test_a_HUMAN_seat_named_like_the_POLL_cannot_walk_the_card_with_a_RELEASE(
             self):

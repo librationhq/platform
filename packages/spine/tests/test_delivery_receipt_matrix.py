@@ -195,7 +195,7 @@ class DeliveryReceiptMatrix(unittest.TestCase):
         key = uuid.uuid4().hex.translate(str.maketrans("0123456789", "ghijklmnop"))
         ref = f"receipt-{key}"
         space = f"space-{key}"
-        members = members or [(ref, "+15550123", key+"@example.edu")]
+        members = members or [(ref, "+12015550123", key+"@example.edu")]
         with self.conn.cursor() as cur:
             cur.execute("INSERT INTO spine.graph_nodes (tenant_id,release_id,"
                         "ontology_release,node_id,node_type,label,epistemic_class,"
@@ -243,7 +243,7 @@ class DeliveryReceiptMatrix(unittest.TestCase):
         key = uuid.uuid4().hex.translate(str.maketrans("0123456789", "ghijklmnop"))
         ref = ref or key
         receipt = receipt or "seed-"+key
-        endpoint = key+"@example.edu" if channel == "email" else "+15550123"
+        endpoint = key+"@example.edu" if channel == "email" else "+12015550123"
         with self.conn.cursor() as cur:
             cur.execute("INSERT INTO spine.delivery_projections (tenant_id,notice_id,"
                         "recipient_ref,channel,endpoint,state,receipt_ref,accepted_at) "
