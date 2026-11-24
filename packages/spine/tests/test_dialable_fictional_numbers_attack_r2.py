@@ -45,7 +45,6 @@ class TheClauseOpensOnlyForTheHandoffsCode(unittest.TestCase):
         """Not a finding: the control for the one below. With no mark in the file the value is red."""
         self.assertEqual(self.found(_BODY), [_local("82")])
 
-    @unittest.expectedFailure
     def test_naming_the_handoff_IN_PASSING_exempts_no_members_number(self):
         """FINDING H2 (OPEN). Round one's H1 is cured: a comment or a docstring opens nothing, and the clause is per
         literal. But the gate (`drives_the_handoff`, `test_dialable_fictional_numbers.py:300-329`) opens on any
@@ -58,8 +57,6 @@ class TheClauseOpensOnlyForTheHandoffsCode(unittest.TestCase):
         drives the handoff", which is narrower than what passes. None of this is on today's tree. Of the 27 files the
         gate opens, the only contact-position values are the governed handoff's 14, in the four files that drive it.
         The clause is temporary: #836 moves the handoff to the dialable form and deletes it.
-        EXPECTED_FAILURE: #836 deletes the law's handoff clause, or the gate stops opening on a mark named in passing
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_dialable_fictional_numbers.py
         """
         opened = []
         for name, code in _IN_PASSING.items():
