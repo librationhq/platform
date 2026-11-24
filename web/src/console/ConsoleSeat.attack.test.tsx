@@ -180,16 +180,24 @@ describe('issue 534 attack r1 — a session that ends while the console is open'
     fireEvent.pointerDown(view.container.querySelector('.freezebox .signhold')!)
     await waitFor(() => expect(calls.some((u) => u.endsWith('/send-posture/freeze'))).toBe(true),
       { timeout: FREEZE_HOLD_MS * 3 })
-    await waitFor(() => expect(view.container.querySelector('.freezebox .refused')?.textContent)
-      .toContain(SEAM))
-
-    // What holds today, and is not the defect: the act is NOT shown as done.
-    // The switch is where it was and the server's own sentence says why.
-    expect(view.container.querySelector('.freezebox .signhold')).toBeTruthy()
+    // ~~await waitFor(() => expect(view.container.querySelector('.freezebox
+    // .refused')?.textContent).toContain(SEAM)); expect(view.container
+    // .querySelector('.freezebox .signhold')).toBeTruthy()~~ — round two (the
+    // maker, issue 534): with the cure the seam confirms the end at once and
+    // the rail, the switch and its refusal line are replaced by the sign-in,
+    // as every read's panel is, so a check of the switch's own refusal line
+    // can only race the seam. What it held, that the act is NOT shown as
+    // done, is held here by the absence of any thrown state and one send
+    // only, and after she signs in again by `ConsoleSession.test.tsx`'s
+    // freeze journey (the rail's own read says the campus was not stopped,
+    // nothing was re-sent, her reason is back in the box).
 
     // The defect: the console still names her as the seat, offers no way to
     // sign in, and never asked the seam whether the session ended.
     await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy(), { timeout: 500 })
+    expect(calls.filter((u) => u.endsWith('/send-posture/freeze'))).toHaveLength(1)
+    expect(view.container.textContent).not.toContain('Thrown by')
+    expect(view.container.textContent).not.toContain('frozen')
     expect(masthead(view.container)).toBe('no operator signed in')
     expect(screen.getByLabelText('Operator handle')).toBeTruthy()
   }, 20000)
