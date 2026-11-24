@@ -77,9 +77,18 @@ def _legacy(art):
     return {k: art[k] for k in LEGACY_KEYS}, b"\x00" * 32
 
 
-#: the three refusals waiting never cures, each by its hand-minted shape
+def _malformed(art):
+    """Its signed words are there, but a field the seal's hash reads is not
+    (#873 round one, the attack's P1: `artifact_hash` raises KeyError over
+    the immutable row, which nothing classed)."""
+    art = dict(art)
+    del art["link_rule"]
+    return art, b"\x00" * 32
+
+
+#: the four refusals waiting never cures, each by its hand-minted shape
 REFUSALS = (("seal", _other_bytes), ("belt", _re_pointed),
-            ("legacy", _legacy))
+            ("legacy", _legacy), ("malformed", _malformed))
 
 
 class _Refused(npc._Witness):
@@ -147,7 +156,7 @@ class _Refused(npc._Witness):
 
 class HeldBesideEachRefusal(_Refused, unittest.TestCase):
     """Its own campus database: the held notice and one refused notice of
-    each kind, four reports, under the intake damper's window."""
+    each kind, five reports, under the intake damper's window."""
     tearDownClass = loop.LivingLoop.__dict__["tearDownClass"]
 
     @classmethod
@@ -163,7 +172,7 @@ class HeldBesideEachRefusal(_Refused, unittest.TestCase):
         """Done-when 1 and 2, and the record a human reads.
         - A routine notice is approved and dispatched at night: held.
         - Beside it, one notice of each refused kind (`seal`, `belt`,
-          `legacy`) reaches the wire and is refused.
+          `legacy`, `malformed`) reaches the wire and is refused.
         - At the campus's noon the held notice reaches her phone, and the
           beat still raises its alarm, naming each refused notice and its
           kind (today's only alarm for those people is kept).
