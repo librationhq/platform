@@ -174,6 +174,14 @@ _LOG = logging.getLogger(__name__)
 #: the policy reads in `run_send` carry).
 _ACCEPT_STATE = {"sms": "dispatched", "email": "dispatched"}
 
+#: THE RUNGS WHOSE FIRST ARRIVAL STAMPS `accepted_at` (0089), kept as they
+#: were before #512 rather than derived from `_ACCEPT_STATE`: `dispatched`
+#: is every accept now, and `gateway_accepted` stays so that a row whose
+#: accept predates 0089 (NULL anchor) is anchored at its first answer, as
+#: the delivery-receipt matrix's legacy witness pins. The COALESCE in
+#: `_move` and 0089's guard make every later arrival a no-op on the stamp.
+_ACCEPT_STAMPED = ("dispatched", "gateway_accepted")
+
 
 def wall_clock() -> datetime:
     """THE SEND CLOCK'S ONE SOURCE: the process wall clock, aware UTC.
@@ -230,11 +238,11 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
     Q-28's prefetch window has to measure from the moment the bytes left,
     and every timestamp on the row before this one MOVED: `updated_at` is
     the mover's clock, and the state the old filter keyed on is a state
-    the record leaves. So the first move to an accept rung —
-    `_ACCEPT_STATE`'s own value, `dispatched` on both channels since #512 —
-    records `accepted_at`, and the far side's answer later
-    (`dispatched → gateway_accepted`: the carrier's DLR on SMS, the MX's
-    250 on email) cannot re-date it: it is not in the stamped set, the
+    the record leaves. So the first move to an accept-class rung
+    (`_ACCEPT_STAMPED`) records `accepted_at`. Since #512 a provider's
+    accept is `dispatched` on both channels, so that is where the stamp
+    lands; the far side's answer later (`dispatched → gateway_accepted`:
+    the carrier's DLR on SMS, the MX's 250 on email) cannot re-date it: the
     COALESCE never asks, and the schema refuses a re-stamp anyway.
 
     **BOTH STAMPS TAKE THE CALLER'S SEND CLOCK WHEN ONE IS PASSED.** Every
@@ -275,7 +283,7 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
                 + (" AND updated_at = %(since)s AND attempt_count = %(read_attempts)s"
                    if observed_attempt is not None else ""),
                 {"to": to, "detail": detail, "ref": provider_ref,
-                 "accept": sorted(set(_ACCEPT_STATE.values())),
+                 "accept": list(_ACCEPT_STAMPED),
                  "t": tenant_id, "d": delivery_id, "expect": expect,
                  "since": since, "read_attempts": read_attempts, "clock": send_clock})
             if cur.rowcount != 1:
