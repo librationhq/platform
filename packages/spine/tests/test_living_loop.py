@@ -1323,6 +1323,10 @@ class LivingLoop(unittest.TestCase):
              # stale organ, before the page lane that pages what it
              # escalates; it honours a stop like every sibling.
              "appeal_clock",
+             # a record request's own clock and scrub (2026-11-25, issue
+             # #528): after the appeal's, before the page lane that pages
+             # what it escalates; it honours a stop like every sibling.
+             "record_request_clock",
              # organ 8 (2026-08-28): the page lane — it only READS what
              # organ 7 left, and it honours a stop like every sibling.
              "page",
