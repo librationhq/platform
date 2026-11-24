@@ -276,7 +276,7 @@ class StrandedResumeBesideARefusal(_Refused, unittest.TestCase):
         kind."""
         card, notice = self._drafted("stranded-refused")
         self._hand_mint(card, notice, _legacy)
-        s0 = datetime.now(timezone.utc).replace(microsecond=0)
+        s0 = _campus_at(12, 0)
         self._beat_at(s0, j3.Phones())
         self.assertEqual(self._tokens(notice)[OKAFOR][2], "queued",
                          "precondition: the notice was minted and refused")
