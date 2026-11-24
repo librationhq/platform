@@ -96,4 +96,63 @@ In the authorized administrator terminal, repeat the exact verified bootstrap co
 /usr/bin/env -i /usr/bin/perl '/Library/Application Support/LibrationRunner/runner-service.pl' verify-registered
 ```
 
-Confirm GitHub reports the intended runner routing and offline state. Keep activation, disposable guest boot, production caller approval and rollback on their existing #657 gates. The reviewed service instructions cover activation, interruption, retirement and removal. [Runner acceptance](https://github.com/librationhq/platform/issues/657)
+Confirm GitHub reports the intended runner routing and offline state. Compare the numeric ID on the owner's exact organization runner detail page with the installed `agentId` below. Record only the matching ID, organization `librationhq`, group `platform-isolated`, name `platform-mac-01`, label `platform-guest`, approved full reusable workflow SHA, installed configuration SHA-256 and selected launchd domain in the screened #657 receipt. [Runner acceptance](https://github.com/librationhq/platform/issues/657)
+
+```sh
+/usr/bin/plutil -extract agentId raw -expect integer -o - \
+  '/Library/Application Support/LibrationRunner/app/.runner'
+```
+
+## Roll back and retire the runner
+
+1. **Restore hosted routing.** The road owner records the approved hosted route and its protected squash. If Mac routing is in use, restore the hosted route through protected publication and verify the required checks and independent x86-64 post-landing suite on the exact protected commit. During advisory observation, verify those hosted jobs are still authoritative. Retire the advisory caller through the same protected route so it stops sending work to this runner.
+2. **Stop the recorded service and VM.** With the Mac accessible, the operator waits for or cancels the admitted job, verifies its conclusion and clean slot, and uses the chosen launchd domain only. For a user trial, as `libration-ci` use `/bin/launchctl bootout "gui/$(/usr/bin/id -u)/org.libration.platform-runner"`. For a persistent install, the administrator uses `/bin/launchctl bootout system/org.libration.platform-runner` and retires the verified `/Library/LaunchDaemons/org.libration.platform-runner.plist` so it cannot reload on boot. Use `launchctl print` on the same domain/label to confirm absence. Record the listener and VM stop and the exact runner's offline state. If the Mac remains inaccessible, record the missing local stop evidence and leave local retirement pending. [Launchd job lifecycle](https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/CreatingLaunchdJobs.html)
+3. **Reconcile the exact GitHub record.** The organization owner verifies the numeric ID and the organization, group and runner name against the receipt before selecting **Remove** on that runner. With the Mac accessible, use the interactive procedure below for the remote deletion. With the Mac inaccessible, the owner uses **Force remove this runner** on that same record. After either route, independently verify the exact ID is absent. If the Mac is inaccessible, keep local retirement pending until the authorized operator checks the stopped domain, job teardown and exact files when access returns. [GitHub runner removal](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/remove-runners#removing-a-runner-from-an-organization)
+
+### Interactive removal on a reachable Mac
+
+Run in `libration-ci`'s physical, unrecorded terminal once the stopped state is verified. Set `runner_id` to the recorded, owner-confirmed positive numeric ID. The installed reader checks the sealed application and saved registration route. The command prepares a fresh private writable copy from the pinned #881 stage archive and copies the three registration records into it. The vendor command uses that copy's stored ID and only mutates its local configuration. Type the one-time value from the owner's GitHub screen only at **Enter runner remove token:** in that command. Keep the value out of arguments, environment variables, chat, recordings and receipts. [Pinned remove implementation](https://github.com/actions/runner/blob/d1eb12d4b115c301201de27d667284e1a80f2ab5/src/Runner.Listener/Configuration/ConfigurationManager.cs#L527-L609) · [Masked prompt](https://github.com/actions/runner/blob/d1eb12d4b115c301201de27d667284e1a80f2ab5/src/Runner.Listener/CommandSettings.cs#L280-L286)
+
+```sh
+(
+  set -eu
+  umask 077
+  test "$(/usr/bin/id -un)" = libration-ci && test -t 0 && test -t 1 || exit 1
+  case "$runner_id" in ''|0*|*[!0-9]*) exit 1 ;; esac
+  base='/Library/Application Support/LibrationRunner'
+  local_home=/Users/libration-ci
+  stage_root=$local_home/.libration-runner
+  archive=$stage_root/2.338.2/release.tar.gz
+  /usr/bin/env -i /usr/bin/perl "$base/runner-service.pl" verify-registered
+  test "$(/usr/bin/plutil -extract agentId raw -expect integer -o - "$base/app/.runner")" = "$runner_id" || exit 1
+  test -d "$stage_root" && test ! -L "$stage_root" || exit 1
+  test "$(/usr/bin/stat -f '%u:%Lp' "$stage_root")" = "$(/usr/bin/id -u):700" || exit 1
+  test -f "$archive" && test ! -L "$archive" || exit 1
+  scratch=$(/usr/bin/mktemp -d "$stage_root/removal-$runner_id.XXXXXXXX")
+  listing=$(/bin/ls -lde "$stage_root" "$scratch")
+  if printf '%s\n' "$listing" | /usr/bin/grep -q '^[[:space:]]*[0-9][0-9]*:'; then exit 1; fi
+  printf 'Private removal copy %s\n' "$scratch"
+  /usr/bin/install -m 0600 "$archive" "$scratch/release.tar.gz"
+  actual=$(/usr/bin/shasum -a 256 < "$scratch/release.tar.gz")
+  test "${actual%% *}" = 25a065af409ffa317ab4d5a3b614dd15fc9c40f2172bc1b35a1b1258e919a388 || exit 1
+  /bin/mkdir -m 0700 "$scratch/app"
+  /usr/bin/bsdtar -xf "$scratch/release.tar.gz" -C "$scratch/app" \
+    --no-same-owner --no-same-permissions --no-acls --no-xattrs --no-fflags --no-mac-metadata
+  test ! -e "$scratch/app/.service" && test ! -L "$scratch/app/.service" || exit 1
+  for record in .runner .credentials .credentials_rsaparams; do
+    test ! -e "$scratch/app/$record" && test ! -L "$scratch/app/$record" || exit 1
+    /usr/bin/install -m 0600 "$base/app/$record" "$scratch/app/$record"
+    /usr/bin/cmp -s "$base/app/$record" "$scratch/app/$record" || exit 1
+  done
+  test "$(/usr/bin/plutil -extract agentId raw -expect integer -o - "$scratch/app/.runner")" = "$runner_id" || exit 1
+  cd "$scratch/app"
+  exec /usr/bin/env -i HOME="$local_home" PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C \
+    /bin/bash ./config.sh remove
+)
+```
+
+### Reconcile interruption and clean up
+
+- If the command stops early, check the exact remote ID before doing anything further. If it is absent, remote removal is complete and only local retirement remains. If the same ID is still present, wait for the old process to exit, verify the sealed installed state and stop evidence again, then use a fresh copy and a newly issued removal value for that runner. Preserve the earlier working directory until reconciliation. If identity or remote state is uncertain, leave the service stopped and preserve all copies. Force removal is the alternative for an inaccessible host. A same-name replacement is a different registration. [Pinned local and remote ordering](https://github.com/actions/runner/blob/d1eb12d4b115c301201de27d667284e1a80f2ab5/src/Runner.Listener/Configuration/ConfigurationManager.cs#L552-L613)
+- After the owner confirms remote absence and the operator confirms no job, VM, listener or removal command remains, reconcile local state separately. The removal command acts on its scratch app. The sealed install, original registration and retry copies, and inert #881 stage have separate records. Use the approved `bundle.json` inventory for installed files and the pinned archive inventory for the extracted copies. Include only the recorded three registration files, generated wrapper files, work/diagnostic entries, launcher plist, locks and scratch entries that belong to this install. For each known file or symlink, verify the recorded path, type, owner and available digest, then unlink the exact entry. Use `rmdir` on recorded directories deepest first, which leaves any unexpected content in place. Preserve changed, unowned or unrecorded contents for the owner. Keep the dedicated account. Record any pending cleanup and follow it to a screened disposition.
+- Keep the #657 receipt with the road owner and Mac operator. During operation, keep the approved routing, hashes, runner ID, launchd domain, version and update deadline reproducible at each change. Keep the existing hosted evidence and the ability to stop the service current. At retirement, record the protected hosted squash and successful run, offline and teardown evidence, owner-confirmed remote absence, and the disposition of each local copy. Close only after the independent acceptance and any pending local cleanup are recorded. [Runner acceptance](https://github.com/librationhq/platform/issues/657)
