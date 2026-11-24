@@ -17,7 +17,7 @@ obliging than the provider. There is no `lookup` (slice 4 adds one that matches 
 
 | What happened | Raised | Why |
 |---|---|---|
-| the endpoint is outside the fictional register, or not a dialable `+1` number whose area code passes `_dialable_area` (a conservative list: general knowledge, not verified against the numbering authority) | `SendRefused`, before any byte is built | the product's own wall; a provider would refuse the second too |
+| the endpoint is outside the fictional register, or not a dialable `+1` number whose area code is on `GEOGRAPHIC_AREA_CODES` (an allow-list: general knowledge, not verified against the numbering authority; #550 and #855 own establishing it) | `SendRefused`, before any byte is built | the product's own wall; a provider would refuse the second too |
 | the request could not be built; the provider could not be reached (nothing written) | `SendNotAttempted` | provably never left: safe to try again |
 | a complete 2xx carrying a well-formed `sid` | returns the `sid` | the provider said yes |
 | a complete 2xx without one | `SendAmbiguous` | an accept-shaped answer with nothing to hold it to |
@@ -86,7 +86,7 @@ DEADLINE_FLOOR = 0.25
 DEADLINE_CEILING = 30.0
 
 #: The shape of a dialable North American number: `+1`, a three-digit area code, a seven-digit number whose
-#: exchange starts 2-9. The area code is then checked by `_dialable_area` below.
+#: exchange starts 2-9. The area code is then checked against `GEOGRAPHIC_AREA_CODES` below.
 _E164_NANP = re.compile(r"\A\+1(\d{3})[2-9]\d{6}\Z")
 _ACCOUNT = re.compile(r"\A[A-Za-z0-9_-]{1,64}\Z")
 _CREDENTIAL = re.compile(r"\A[\x21-\x7e]{1,256}\Z")
@@ -105,23 +105,33 @@ def _fictional(endpoint) -> bool:
     return pii.ALLOWED_PHONE.match(endpoint.encode("ascii")) is not None
 
 
+#: THE AREA CODES THE DIALABLE FICTIONAL FORM MAY USE: an ALLOW-LIST, and every other code is refused before any
+#: byte. Each is a plainly geographic code of the North American plan, where `555 0100` to `0199` is reserved for
+#: fiction. The repository's fixtures already use 201, 415, 617, 818 and 909 in the dialable form; the rest are
+#: room for the fixtures slice. GENERAL KNOWLEDGE, NOT VERIFIED AGAINST THE NUMBERING AUTHORITY: #550 (the
+#: provider's real semantics) and #855 (which codes are safe for fiction) own establishing it. The list is
+#: turned around from round two's (refuse a few classes, admit the rest) because a refused class can be
+#: forgotten (toll-free was listed; premium-rate 900, government 710 and the personal-communications 5XX codes
+#: were not, #855) and an allow-list cannot forget anything: a code nobody chose is not dialable.
+GEOGRAPHIC_AREA_CODES = frozenset({
+    "201", "202", "206", "212", "213", "303", "312", "415", "512", "617", "818", "909"})
+
+
 def _dialable_area(npa: str) -> bool:
-    """CONSERVATIVE, AND GENERAL KNOWLEDGE, NOT VERIFIED AGAINST THE NUMBERING AUTHORITY (#550 owns the provider's
-    real semantics). An area code the dialable fictional form may use: not one beginning 0 or 1; not a service
-    code (N11); not one whose middle digit is 9 (held for expansion); not 555; and not a toll-free code (8 then a
-    repeated digit: 800, 822, 833, 844, 855, 866, 877, 888), because it is not established that `555 01xx` is
-    reserved for fiction under toll-free codes as it is under geographic ones. Refusing a code that is really
-    dialable costs a fictional test a number; admitting one that is not would be the adapter's wall failing."""
-    return (npa[0] not in "01"
-            and npa[1:] != "11"
-            and npa[1] != "9"
-            and npa != "555"
-            and not (npa[0] == "8" and npa[1] == npa[2]))
+    return npa in GEOGRAPHIC_AREA_CODES
 
 
 def _dialable(endpoint: str) -> bool:
     shape = _E164_NANP.match(endpoint)
     return shape is not None and _dialable_area(shape.group(1))
+
+
+def is_dialable_fictional_number(endpoint) -> bool:
+    """THE RULE, BY ITS PUBLIC NAME: is `endpoint` a number this adapter will text? It must be in the product's
+    fictional register (`pii.ALLOWED_PHONE`), written `+1` then ten digits, under an area code on
+    `GEOGRAPHIC_AREA_CODES`. For the on-call roster's door (the fixtures slice), so that the door admits exactly
+    the numbers the adapter sends to, and a number it admits can never page as a final refusal."""
+    return _fictional(endpoint) and _dialable(endpoint)
 
 
 def _seconds(value) -> bool:

@@ -705,36 +705,61 @@ class TheFakeIsAsStrictAsAProvider(_Case):
 
 
 class TheAreaCodeIsDialable(_Case):
-    """The product's own gate, before any byte: a conservative list of area codes the dialable fictional form may
-    not use (general knowledge, not verified against the numbering authority)."""
+    """The product's own gate, before any byte: an ALLOW-LIST of geographic area codes
+    (`twilio_shape.GEOGRAPHIC_AREA_CODES`), and every other code refused (general knowledge, not verified against
+    the numbering authority; #550 and #855 own establishing it). Numbers are built at run time from the area code
+    and the fictional `555 0142`."""
 
-    NOT_DIALABLE_AREAS = {
-        "begins with 0": "+10015550142", "begins with 1": "+11015550142",
-        "a service code (N11)": "+19115550142", "another N11": "+12115550142",
-        "middle digit 9": "+12915550142", "the code 555": "+15555550142",
-        "toll-free 800": "+18005550142", "toll-free 833": "+18335550142",
-        "toll-free 888": "+18885550142", "toll-free-shaped 822": "+18225550142",
+    #: A sample of every class the allow-list refuses.
+    REFUSED_AREAS = {
+        "toll-free 800": "800", "toll-free 833": "833", "toll-free 888": "888",
+        "premium rate 900": "900",
+        "personal communications 500": "500", "personal communications 521": "521",
+        "personal communications 533": "533",
+        "government 710": "710", "interexchange carrier 700": "700", "inbound international 456": "456",
+        "Canadian non-geographic 600": "600", "Canadian non-geographic 622": "622",
+        "service code 211": "211", "service code 911": "911",
+        "middle digit 9 (291)": "291", "the code 555": "555",
+        "begins with 0": "001", "begins with 1": "101",
+        "unassigned 200": "200", "unassigned 370": "370",
+        "geographic but not chosen (305)": "305",
     }
 
-    def test_an_area_code_that_cannot_be_dialed_is_refused_before_a_byte(self):
+    @staticmethod
+    def number(area, line="0142"):
+        return "+1" + area + "555" + line
+
+    def test_EVERY_admitted_area_code_is_texted(self):
+        from packages.spine.notify.twilio_shape import GEOGRAPHIC_AREA_CODES, is_dialable_fictional_number
+        self.assertEqual(len(GEOGRAPHIC_AREA_CODES), 12)
         fake = self.fake()
-        for name, endpoint in self.NOT_DIALABLE_AREAS.items():
+        for area in sorted(GEOGRAPHIC_AREA_CODES):
+            with self.subTest(area=area):
+                self.assertTrue(is_dialable_fictional_number(self.number(area)))
+                ref, exc, _ = self.send(self.adapter(fake.port), endpoint=self.number(area))
+                self.assertIsNone(exc, f"{type(exc).__name__}: {exc}")
+                self.assertEqual(ref, fake.rows()[-1]["sid"])
+
+    def test_every_REFUSED_class_is_refused_before_a_byte(self):
+        from packages.spine.notify.twilio_shape import is_dialable_fictional_number
+        fake = self.fake()
+        for name, area in self.REFUSED_AREAS.items():
             with self.subTest(name):
-                ref, exc, _ = self.send(self.adapter(fake.port), endpoint=endpoint)
+                self.assertFalse(is_dialable_fictional_number(self.number(area)))
+                ref, exc, _ = self.send(self.adapter(fake.port), endpoint=self.number(area))
                 self.assertRaisedExactly(exc, SendRefused, NOT_DIALABLE)
         self.assertEqual((fake.rows(), fake.connections()), ([], 0))
 
-    def test_a_dialable_area_code_is_taken(self):
-        for endpoint in ("+12015550142", "+19095550142", "+18185550142", "+14155550142"):
-            with self.subTest(endpoint=endpoint):
-                fake = self.fated("accept") if endpoint == TO else self.fake()
-                ref, exc, _ = self.send(self.adapter(fake.port), endpoint=endpoint)
-                self.assertIsNone(exc, f"{type(exc).__name__}: {exc}")
+    def test_the_PUBLIC_rule_refuses_what_the_register_refuses(self):
+        from packages.spine.notify.twilio_shape import is_dialable_fictional_number
+        for endpoint in (NOT_FICTIONAL, "+15550142", "555-0142", None, b"+12015550142", "\uff0b" + TO[1:]):
+            with self.subTest(endpoint=repr(endpoint)):
+                self.assertFalse(is_dialable_fictional_number(endpoint))
 
-    def test_a_SENDER_whose_area_code_cannot_be_dialed_is_refused_at_construction(self):
-        for name, sender in self.NOT_DIALABLE_AREAS.items():
+    def test_a_SENDER_whose_area_code_is_not_admitted_is_refused_at_construction(self):
+        for name, area in self.REFUSED_AREAS.items():
             with self.subTest(name):
-                self.refused_at_construction(sender=sender.replace("0142", "0100"))
+                self.refused_at_construction(sender=self.number(area, "0100"))
 
     def test_an_endpoint_that_is_NOT_ASCII_is_refused_before_a_byte_never_as_a_library_exception(self):
         fake = self.fake()
