@@ -37,7 +37,6 @@ class TheFoldsReaderIsBlindNotRefused(keeper._Keeper):
             cur.execute(appeal._POLL, (ahead,))
             return cur.fetchone()
 
-    @unittest.expectedFailure
     def test_F1_a_reader_without_read_all_stats_waits_for_or_refuses_another_login_s_transaction(self):  # noqa: E501
         """OPEN (#482, slice F; condition: the wait reads as a login without
         `pg_read_all_stats`, as the Fold's application login would; in this
@@ -55,8 +54,6 @@ class TheFoldsReaderIsBlindNotRefused(keeper._Keeper):
         (False, [], False) is not a poll that waits or refuses`. A cure for slice F: run the
         read with the grant, and refuse when any session of this database
         holding a transaction reads with no backend type.
-        EXPECTED_FAILURE: #482, the answer's wait reads every session of this database whole, or refuses, whatever its login may read
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
         """
         self._q(f"CREATE ROLE {READER} NOLOGIN")
         self.addCleanup(self._q, f"DROP ROLE {READER}")
