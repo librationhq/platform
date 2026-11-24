@@ -16,9 +16,10 @@ in the unit's FAILURE-MODES list (F-numbers below).
 
 THE CLOCK RUNS ON THE DATABASE'S CLOCK, BY CONSTRUCTION, never by sleeping:
 her arrival is LEAST(provenance.time, received_at) and a page's re-due is
-measured from its `sent_at`, so a witness stands in elapsed time by moving
-those stamps earlier through the test's owner connection
-(`test_appeal_clock.py`'s precedent, #634). Nothing here waits on a wall
+measured from the newest of its row's `sent_at` and its texts' delivery
+attempts (`created_at`), so a witness stands in elapsed time by moving those
+stamps earlier through the test's owner connection (`test_appeal_clock.py`'s
+precedent, #634). Nothing here waits on a wall
 clock; the beat's own clock (`now`, `send_clock`) is passed in.
 
 Every identity, campus, seat and number here is fictional.
@@ -37,6 +38,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
+from packages.spine.notify.freeze import send_frozen, set_freeze  # noqa: E402
+from packages.spine.notify.provider import SendRefused  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT                      # Meridian Ridge (0001 seed), fictional
@@ -63,6 +66,14 @@ class FakeWire:
     def send(self, *, endpoint, body, client_ref):
         self.sent.append((endpoint, body))
         return f"SM-{client_ref[:8]}"
+
+
+class RefusingWire(FakeWire):
+    """A wire that refuses every text it is handed (`SendRefused`: the
+    provider said no before accepting). Nothing reaches the on-call."""
+
+    def send(self, *, endpoint, body, client_ref):
+        raise SendRefused("refused (a stand-in)")
 
 
 class _Campus(unittest.TestCase):
@@ -156,10 +167,41 @@ class _Campus(unittest.TestCase):
                 minutes, minutes, T1, card_id)
 
     def age_unread_pages(self, minutes):
+        """Every unread page, and every text tried for it, `minutes`
+        earlier: the page row's stamps and its delivery attempts' own."""
         self._q("UPDATE spine.pages SET sent_at = sent_at - make_interval("
                 "mins => %s), ack_deadline = ack_deadline - make_interval("
                 "mins => %s) WHERE tenant_id = %s AND subject_kind = "
                 "'unread_reports'", minutes, minutes, T1)
+        self._q("UPDATE spine.page_delivery_attempts a SET created_at = "
+                "a.created_at - make_interval(mins => %s), observed_at = "
+                "a.observed_at - make_interval(mins => %s) FROM spine.pages p "
+                "WHERE a.tenant_id = %s AND p.tenant_id = a.tenant_id AND "
+                "p.page_id = a.page_id AND p.subject_kind = 'unread_reports'",
+                minutes, minutes, T1)
+
+    def age_queued(self, minutes, content=None):
+        """A queued report (still in the door's overflow) `minutes` earlier:
+        both of the stamps the queue's count reads; every queued row when
+        `content` is None."""
+        self._q("UPDATE spine.intake_overflow SET enqueued_at = enqueued_at - "
+                "make_interval(mins => %s), payload = jsonb_set(payload, "
+                "'{provenance,time}', to_jsonb(((payload->'provenance'->>"
+                "'time')::timestamptz - make_interval(mins => %s))::text)) "
+                "WHERE tenant_id = %s AND drained_at IS NULL AND "
+                "(%s::text IS NULL OR payload->>'content_text' = %s)",
+                minutes, minutes, T1, content, content)
+
+    def open_card(self, card_id):
+        """A signed-in seat opens her card (the explicit act)."""
+        self._sign_in()
+        r = self.client.post(f"/api/console/cards/{card_id}/open", json={})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.client.cookies.clear()
+
+    def batch_of(self, page):
+        """The cards the page's batch names (`unread_pages()` row)."""
+        return self.batch_cards(page[1])
 
     def second_connection(self):
         """Another worker's connection to this class's database (the class
@@ -169,8 +211,9 @@ class _Campus(unittest.TestCase):
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
         return c
 
-    def beat(self, window=BUSINESS, conn=None):
-        return worker.beat(conn or self.conn, tenant_id=T1, adapter=self.wire,
+    def beat(self, window=BUSINESS, conn=None, wire="the pager"):
+        return worker.beat(conn or self.conn, tenant_id=T1,
+                           adapter=self.wire if wire == "the pager" else wire,
                            window_at=(None if window is None
                                       else (lambda _now: window)),
                            now=BEAT_AT, send_clock=BEAT_AT)
@@ -273,34 +316,217 @@ class RepagedAtRWithNoWindowSeam(_Campus):
         self.assertEqual(len(self.unread_texts()), 2)
 
 
-# ── F13 · at most one text per R; never absorbed into an old batch ────────
-class OneTextPerR(_Campus):
-    def test_F13_at_most_one_text_per_R_and_never_absorbed_into_an_old_batch(self):
-        """PROPERTY: a card due while a page sent less than R ago stands is
-        absorbed into it (no new text); after R a new batch and one new
-        text carry every still-unopened card."""
+# ── F13 · the same reports wait R; each newly due report gets its own beat ──
+class OneTextPerBeat(_Campus):
+    def test_F13_the_same_reports_wait_R_and_each_newly_due_report_gets_its_own_beat(self):
+        """PROPERTY (the founder's rule, 24 November: one page per beat that
+        names the count; at night every unopened report pages once): a
+        report no sent text has named is texted at the beat it falls due,
+        whatever text stands; a report a text has named is texted again
+        only once R has passed since the newest text that named it, never
+        every beat; a beat where both happen sends ONE text that names both
+        groups, its count being every report it names."""
         first = self.web(who="first@example.edu")
         self.age(first, M + 1)
         self.beat(BUSINESS)
-        self.assertEqual(len(self.unread_texts()), 1)
+        self.beat(BUSINESS)
+        self.assertEqual(len(self.unread_texts()), 1,
+                         "the same report texted again inside R")
         self.age_unread_pages(R - 20)
         second = self.web(who="second@example.edu")
         self.age(second, M + 1)
         self.beat(BUSINESS)
         pages = self.unread_pages()
-        self.assertEqual(len(pages), 1, "a second page inside R")
-        self.assertEqual(len(self.unread_texts()), 1, "a second text inside R")
-        self.assertEqual(self.batch_cards(pages[0][1]), {first, second},
-                         "the due card was not absorbed into the standing batch")
+        texts = self.unread_texts()
+        self.assertEqual(len(texts), 2,
+                         "a newly due report waited behind a standing text")
+        self.assertIn("1 member report(s)", texts[1])
+        self.assertEqual([self.batch_of(p) for p in pages],
+                         [{first}, {second}],
+                         "a text named a report it was not sent for")
+        self.beat(BUSINESS)
+        self.assertEqual(len(self.unread_texts()), 2,
+                         "the same reports texted again at the next beat")
+        # R has passed since the first text, not since the second: the
+        # first report is paged again in the very beat a third falls due
         self.age_unread_pages(21)
         third = self.web(who="third@example.edu")
         self.age(third, M + 1)
         self.beat(BUSINESS)
         pages = self.unread_pages()
-        self.assertEqual(len(pages), 2)
+        texts = self.unread_texts()
+        self.assertEqual(len(texts), 3, "one text for the beat, not two")
+        self.assertEqual(self.batch_of(pages[-1]), {first, third})
+        self.assertIn("2 member report(s)", texts[2],
+                      "the beat's text must count every report it names")
+        self.beat(BUSINESS)
+        self.assertEqual(len(self.unread_texts()), 3)
+        # and the second report's own R, from its own text
+        self.age_unread_pages(10)
+        self.beat(BUSINESS)
+        pages = self.unread_pages()
+        self.assertEqual(len(self.unread_texts()), 4)
+        self.assertEqual(self.batch_of(pages[-1]), {second})
+
+
+# ── F27 · the night case: a report due after a text gets its own text ─────
+class TheNightCase(_Campus):
+    def test_F27_a_report_due_after_a_text_gets_its_own_text_at_its_own_beat(self):
+        """PROPERTY: at 02:00 the on-call is texted for a routine report and
+        opens it at 02:03; a report in danger words that falls due at 02:04
+        is texted at 02:04, in a text of its own that names it, never folded
+        into the 02:00 text to wait for its re-page at 02:30."""
+        routine = self.web("The hallway light is out", who="routine@example.edu")
+        self.age(routine, M + 1)
+        self.beat(BUSINESS)
+        self.assertEqual(len(self.unread_texts()), 1)
+        self.age_unread_pages(3)
+        self.open_card(routine)
+        self.age_unread_pages(1)
+        danger = self.sms(self._fresh("He hit me last night and he is outside now"),
+                          number="+12015550133")
+        self.age(danger, M + 1)
+        self.beat(BUSINESS)
+        texts = self.unread_texts()
+        self.assertEqual(len(texts), 2,
+                         "the 02:04 report waited behind the 02:00 text")
+        self.assertIn("1 member report(s)", texts[0])
+        self.assertIn("1 member report(s)", texts[1])
+        pages = self.unread_pages()
+        self.assertEqual([self.batch_of(p) for p in pages],
+                         [{routine}, {danger}],
+                         "each text must name its own report")
+        self.assertIn(pages[1][0], texts[1], "the second text names another page")
+
+
+# ── F17b · two workers after a text: one new text ─────────────────────────
+class TwoWorkersAfterAText(_Campus):
+    def test_F17b_two_workers_after_a_text_one_new_text(self):
+        """PROPERTY: with a text standing, a report that falls due while two
+        workers beat at once is texted once: one new batch, one new text,
+        one seal."""
+        first = self.web(who="first@example.edu")
+        self.age(first, M + 1)
+        self.beat(BUSINESS)
+        second = self.web(who="second@example.edu")
+        self.age(second, M + 1)
+        conns = [self.second_connection() for _ in range(2)]
+        errors = []
+
+        def run(c):
+            try:
+                self.beat(BUSINESS, conn=c)
+            except Exception as exc:  # noqa: BLE001 — reported below
+                errors.append(repr(exc))
+        threads = [threading.Thread(target=run, args=(c,)) for c in conns]
+        for th in threads:
+            th.start()
+        for th in threads:
+            th.join(120)
+        for c in conns:
+            c.close()
+        self.assertEqual(errors, [])
+        pages = self.unread_pages()
+        self.assertEqual([self.batch_of(p) for p in pages],
+                         [{first}, {second}])
         self.assertEqual(len(self.unread_texts()), 2)
-        self.assertEqual(self.batch_cards(pages[1][1]), {first, second, third},
-                         "a new batch must carry every still-unopened card")
+        self.assertEqual(len(self.staged(second, "report.stale_escalated")), 1)
+
+
+# ── F28 · a page no delivery has tried takes in the next due report ───────
+class APageNotYetTried(_Campus):
+    def test_F28_a_page_no_delivery_tried_takes_in_the_next_report_and_one_text_names_both(self):
+        """PROPERTY: a page whose text no delivery has tried (here: the beat
+        ran with no SMS seam, the same state a beat that died between the
+        page and its delivery leaves) has named nobody yet: the next report
+        that falls due joins it, and the first beat that can send sends ONE
+        text naming both."""
+        first = self.web(who="first@example.edu")
+        self.age(first, M + 1)
+        self.beat(BUSINESS, wire=None)
+        self.assertEqual(len(self.unread_pages()), 1)
+        self.assertEqual(self.unread_texts(), [])
+        second = self.web(who="second@example.edu")
+        self.age(second, M + 1)
+        self.beat(BUSINESS)
+        pages = self.unread_pages()
+        self.assertEqual([self.batch_of(p) for p in pages], [{first, second}])
+        texts = self.unread_texts()
+        self.assertEqual(len(texts), 1, "two texts where one could name both")
+        self.assertIn("2 member report(s)", texts[0])
+
+
+# ── F29 · a text the wire refused takes in nothing ────────────────────────
+class ARefusedText(_Campus):
+    def test_F29_a_refused_text_takes_in_nothing_and_its_reports_are_paged_again_at_R(self):
+        """PROPERTY: a refusal is never re-sent, so a refused page must not
+        take in the next report (it would never be texted): that report is
+        texted at its own beat, and the refused page's report is paged
+        again R after the refusal."""
+        refused = self.web(who="refused@example.edu")
+        self.age(refused, M + 1)
+        self.beat(BUSINESS, wire=RefusingWire())
+        self.assertEqual(self._q(
+            "SELECT a.state FROM spine.page_delivery_attempts a JOIN "
+            "spine.pages p ON p.tenant_id = a.tenant_id AND p.page_id = "
+            "a.page_id WHERE a.tenant_id = %s AND p.subject_kind = "
+            "'unread_reports'", T1), [("refused",)])
+        later = self.web(who="later@example.edu")
+        self.age(later, M + 1)
+        self.beat(BUSINESS)
+        texts = self.unread_texts()
+        self.assertEqual(len(texts), 1,
+                         "the next report was folded into a refused page")
+        pages = self.unread_pages()
+        self.assertEqual(self.batch_of(pages[-1]), {later})
+        self.beat(BUSINESS)
+        self.assertEqual(len(self.unread_texts()), 1)
+        self.age_unread_pages(R + 1)
+        self.beat(BUSINESS)
+        texts = self.unread_texts()
+        self.assertEqual(len(texts), 2, "the refused report went silent")
+        self.assertEqual(self.batch_of(self.unread_pages()[-1]),
+                         {refused, later})
+
+
+# ── F30 · a held page takes reports in; after the lift one text, then R ───
+class AHeldPage(_Campus):
+    def _freeze(self, frozen):
+        with self.conn.cursor() as cur:
+            _platform, campus = send_frozen(cur, T1)
+        if campus != frozen:
+            set_freeze(self.conn, actor_ref=SEAT, reason="unread witness",
+                       frozen=frozen, tenant_id=T1)
+
+    def test_F30_a_held_page_takes_in_reports_and_after_the_lift_one_text_names_all_and_waits_R(self):
+        """PROPERTY: while a send freeze holds a page, reports falling due
+        join it; at the lift one text names them all; and the re-page waits
+        R from that text, not from the page row, however long the hold."""
+        self.addCleanup(self._freeze, False)
+        self._freeze(True)
+        first = self.web(who="first@example.edu")
+        self.age(first, M + 1)
+        self.beat(BUSINESS)
+        self.assertEqual(len(self.unread_pages()), 1)
+        self.age_unread_pages(R + 5)  # the hold outlasts R
+        second = self.web(who="second@example.edu")
+        self.age(second, M + 1)
+        self.beat(BUSINESS)
+        pages = self.unread_pages()
+        self.assertEqual([self.batch_of(p) for p in pages], [{first, second}],
+                         "a held page stopped taking in reports")
+        self.assertEqual(self.unread_texts(), [])
+        self._freeze(False)
+        self.beat(BUSINESS)
+        texts = self.unread_texts()
+        self.assertEqual(len(texts), 1)
+        self.assertIn("2 member report(s)", texts[0])
+        self.beat(BUSINESS)
+        self.assertEqual(len(self.unread_texts()), 1,
+                         "re-paged a beat after the text: R ran from the page row")
+        self.age_unread_pages(R + 1)
+        self.beat(BUSINESS)
+        self.assertEqual(len(self.unread_texts()), 2)
 
 
 # ── F11 · forty reports, one text ─────────────────────────────────────────
@@ -561,6 +787,11 @@ class OnePoisonedCard(_Campus):
         self.assertEqual(len(self.unread_texts()), 1)
         self.assertTrue(self.staged(good, "report.stale_escalated"))
         self.assertIn(bad, out["unread"]["failed"])
+        # the text named her all the same: her failed seal is no reason to
+        # text the on-call about her again at every beat
+        self.beat(BUSINESS)
+        self.assertEqual(len(self.unread_texts()), 1,
+                         "a card whose seal failed was texted again inside R")
 
 
 # ── F17 · two workers, one page ───────────────────────────────────────────
@@ -625,18 +856,26 @@ class NoContact(_Campus):
         self.assertEqual(self.unread_pages(), [])
         self.assertEqual(out["unread"].get("unconfigured"), "oncall_contact")
         self.assertTrue(self.staged(card, "report.stale_escalated"))
+        # a second report falls due on a later beat, still with no contact:
+        # it joins the batch nobody could be paged about
+        later = self.web(who="later@example.edu")
+        self.age(later, M + 1)
+        self.beat(BUSINESS)
+        self.assertTrue(self.staged(later, "report.stale_escalated"))
         self._sign_in()
         line = self.client.get("/api/console/unread")
         self.assertEqual(line.status_code, 200, line.text)
-        self.assertEqual(line.json()["unpaged"], 1)
-        self.assertIn("1 report", line.json()["line"])
+        self.assertEqual(line.json()["unpaged"], 2)
+        self.assertIn("2 report", line.json()["line"])
         r = self.client.put("/api/console/oncall/roster",
                             json={"primary_ref": ONCALL,
                                   "primary_endpoint": ONCALL_EP})
         self.assertEqual(r.status_code, 200, r.text)
         self.beat(BUSINESS)
-        self.assertEqual(self.paged_cards(), {card})
-        self.assertEqual(len(self.unread_texts()), 1)
+        self.assertEqual(self.paged_cards(), {card, later})
+        texts = self.unread_texts()
+        self.assertEqual(len(texts), 1)
+        self.assertIn("2 member report(s)", texts[0])
         self.assertIsNone(self.client.get("/api/console/unread").json()["line"])
         self.client.cookies.clear()
         self.assertEqual(self.client.get("/api/console/unread").status_code, 401)
@@ -761,6 +1000,48 @@ class QueuedAreCounted(_Campus):
         texts = self.unread_texts()
         self.assertEqual(len(texts), 1)
         self.assertIn("1 more", texts[0])
+
+
+class QueuedAreTextedOncePerR(_Campus):
+    def test_F3b_a_queued_report_is_texted_once_and_a_newly_due_one_at_its_own_beat(self):
+        """PROPERTY: a report still in the door's queue carries no card, so
+        no batch names it by id: a text counts it once, it is not counted
+        on a new text at every beat, a queued report that falls due later
+        causes a text at its own beat, and R after the newest text the
+        queue is counted again."""
+        for i in range(20):
+            self.web(f"filler {i}", who=f"q{i}@example.edu")
+        for n in ("q1", "q2"):
+            r = self.client.post("/api/reports",
+                                 json={"reporter_ref": f"{n}@example.edu",
+                                       "content_text": f"He is hitting me now {n}"})
+            self.assertEqual(r.json()["disposition"], "queued", r.text)
+        self.age_queued(M + 1, "He is hitting me now q1")
+        self.beat(BUSINESS)
+        texts = self.unread_texts()
+        self.assertEqual(len(texts), 1)
+        self.assertIn("1 more", texts[0])
+        self.beat(BUSINESS)
+        self.assertEqual(len(self.unread_texts()), 1,
+                         "the same queued report texted again at the next beat")
+        # five minutes on (every stamp of the world so far), and the second
+        # queued report falls due
+        self.age_unread_pages(5)
+        self.age_queued(5, "He is hitting me now q1")
+        self.age_queued(M + 1, "He is hitting me now q2")
+        self.beat(BUSINESS)
+        texts = self.unread_texts()
+        self.assertEqual(len(texts), 2,
+                         "a newly due queued report waited behind a standing text")
+        self.assertIn("2 more", texts[1])
+        self.beat(BUSINESS)
+        self.assertEqual(len(self.unread_texts()), 2)
+        self.age_unread_pages(R + 1)
+        self.age_queued(R + 1)
+        self.beat(BUSINESS)
+        texts = self.unread_texts()
+        self.assertEqual(len(texts), 3, "the queue went silent after its text")
+        self.assertIn("2 more", texts[2])
 
 
 # ── F25 · an open cannot be taken back; a clock row cannot be removed ─────
