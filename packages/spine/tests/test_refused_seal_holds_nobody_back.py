@@ -313,6 +313,65 @@ class StrandedResumeBesideARefusal(_Refused, unittest.TestCase):
                         details)
 
 
+class EpochFirstInBothLoops(_Refused, unittest.TestCase):
+    """Its own campus database. A GUARD, green before the cure: the release
+    and the stranded resume both ask the hold's epoch before the seal, so a
+    refused notice that is ALSO epoch-stale (here, past its own expiry,
+    which nothing ends while it stays `dispatching`) is met by the epoch's
+    refusal in both, and this change writes nothing for it. Under a resume
+    that asks the seal first (the design sketch the attack measured, P2)
+    the two organs overwrite each other's detail on every beat; this goes
+    red there."""
+    tearDownClass = loop.LivingLoop.__dict__["tearDownClass"]
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        loop.prepare_living_campus(cls)
+
+    def setUp(self):
+        self.sign, _, _ = self._authority()
+
+    def test_a_refused_notice_PAST_ITS_EXPIRY_gets_nothing_from_this_change_on_three_beats(  # noqa: E501
+            self):
+        """Measures this change's own contribution, never the stale-epoch
+        arm's (#890: that arm re-writes and re-seals on every beat, on main
+        before this change, and is left byte-identical): the refusal's
+        recorder is never called on any of three beats, by either loop, and
+        the rows' detail is the same after each beat."""
+        card, notice = self._drafted("expired-refused")
+        self._hand_mint(card, notice, _legacy)
+        s0 = _campus_at(12, 0)
+        self._beat_at(s0, j3.Phones())
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET expiry = now() - interval "
+                        "'1 day' WHERE tenant_id = %s AND notice_id = %s "
+                        "AND state = 'dispatching'", (T1, notice))
+            self.assertEqual(cur.rowcount, 1, "precondition: the refused "
+                             "notice is in flight")
+        wraps = getattr(send, "record_unsendable", None)
+        step = timedelta(seconds=send.SEND_UNKNOWN_SECONDS + 1)
+        details = []
+        with mock.patch.object(send, "record_unsendable", wraps=wraps,
+                               create=True) as in_release, \
+                mock.patch.object(loop.worker, "record_unsendable",
+                                  wraps=wraps, create=True) as in_resume:
+            for n in (1, 2, 3):
+                out = self._beat_at(s0 + n * step, j3.Phones())
+                self.assertEqual(out.get("dispatch", {}).get("resumed"),
+                                 {"resumed": 0, "refused": 1},
+                                 f"beat {n}: the resume did not meet the "
+                                 "notice's epoch refusal")
+                details.append(self._record(notice)[0])
+        self.assertEqual((in_release.call_count, in_resume.call_count),
+                         (0, 0), "this change wrote for a notice whose "
+                         "epoch already refused it")
+        self.assertEqual(len({tuple(d) for d in details}), 1,
+                         f"the rows' detail moved between beats: {details}")
+        self.assertTrue(all(d.startswith("release refused: ")
+                            for d in details[0]), details[0])
+
+
 class ADatabaseErrorIsNotARefusal(_Refused, unittest.TestCase):
     """Its own campus database. A GUARD, green before the cure and kept
     green by it: the cure isolates refusals by their TYPE, never by a bare
