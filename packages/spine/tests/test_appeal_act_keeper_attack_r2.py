@@ -24,7 +24,6 @@ campus and seat is fictional (the fictional campus registry's seats;
 `example.edu`)."""
 import json
 import time
-import unittest
 import uuid
 from unittest import mock
 

@@ -545,6 +545,128 @@ class BlindWait(_Keeper):
                          "ended between two polls refused her holder: "
                          + r.text)
 
+    class _Bound:
+        """FIXTURE: an injected clock for the wait's bound. Each of the
+        wait's sleeps between polls advances it one second, so the bound is
+        reached after a known number of polls, never by real seconds."""
+
+        def __init__(self):
+            self.now, self.sleeps = 0.0, 0
+
+        def monotonic(self):
+            return self.now
+
+        def sleep(self, seconds):
+            self.sleeps += 1
+            self.now += 1.0
+
+    def _poll_hook(self, act, churn):
+        """FIXTURE: a hook at the wait's own poll statement (the one that
+        reads `_UNSEEN`). With `churn`, right after each poll's read the
+        untracked session `act` ends its transaction and begins another, so
+        every poll sees a DIFFERENT transaction with no start. Returns the
+        patch and the list of polls seen, each `act`'s virtual transaction
+        as it stood at that poll."""
+        from packages.spine import appeal
+        real, polls = psycopg.Cursor.execute, []
+
+        def vxid():
+            return act.execute(
+                "SELECT virtualtransaction FROM pg_locks WHERE pid = "
+                "pg_backend_pid() AND locktype = 'virtualxid'").fetchone()[0]
+
+        def execute(cur, query, params=None, **kw):
+            hit = isinstance(query, str) and appeal._UNSEEN in query
+            if hit:
+                polls.append(vxid())
+            result = real(cur, query, params, **kw)
+            if hit and churn:
+                act.rollback()
+                act.execute("SELECT 1")   # a new transaction, no start
+            return result
+        return mock.patch.object(psycopg.Cursor, "execute", execute), polls
+
+    def _at_the_bound(self, tag, *, older, churn):
+        """Her contest held by the on-call; an untracked session holds a
+        transaction (churned or held); an older tracked transaction in
+        flight or not. The answer runs under the injected bound and the
+        poll hook. Returns the reply, the polls, the clock, and what was
+        written before."""
+        from packages.spine import appeal
+        self._on_call(OPS)
+        mine = self._report(tag)
+        if older:
+            prior = self._connection(autocommit=False)
+            prior.execute("SELECT now()")   # begun before her contest
+            self.addCleanup(prior.rollback)
+        act = _owner_session(untracked=True, in_transaction=True)
+        self.addCleanup(act.close)
+        act.execute("SELECT now()")
+        aid = self._contest(mine)["appeal_id"]
+        self.assertEqual(self._row(aid)[:2], ("routed", OPS),
+                         "fixture: not held by the on-call")
+        before, clock = self._written(), self._Bound()
+        hook, polls = self._poll_hook(act, churn)
+        with mock.patch.object(appeal, "time", clock), hook:
+            r = self._answer(OPS, aid)
+        self.assertEqual(self._written(), before, "a refusal wrote")
+        self.assertIsNotNone(self._listed(OPS, aid),
+                             "her appeal left the seats' list")
+        return r, polls, clock
+
+    def test_W8_churning_transactions_with_no_start_refuse_at_the_bound(self):  # noqa: E501
+        """THE BOUND'S OWN BRANCH: no older transaction is in flight, but
+        at every poll some session holds a transaction with no start, a
+        DIFFERENT one each time, so the re-read never refuses and the wait
+        cannot settle. At its bound it refuses, `start_unread`, with
+        `Retry-After`, writing nothing; her appeal stays listed.
+        WHY REFUSE AND NOT SETTLE: each of those transactions' starts is
+        unreadable, so any one could be an act dated before her appeal;
+        settling would be the unsafe choice. The refusal writes nothing
+        and is retried. An honest busy campus reaches this only if EVERY
+        poll of the bound sees some transaction with no start (round
+        three's probe saw one in 27 of 358 polls at 50 ms, so every one of
+        the bound's hundred polls is improbable, though possible); then a
+        seat waits one retry, never a wrong answer."""
+        from packages.spine import appeal
+        r, polls, clock = self._at_the_bound("w8-churn", older=False,
+                                             churn=True)
+        self.assertGreaterEqual(clock.now, appeal.SETTLE_SECONDS,
+                                "fixture: the wait did not reach its bound")
+        self.assertGreater(len(polls), 1, "fixture: one poll only")
+        self.assertEqual(len(set(polls)), len(polls),
+                         "fixture: a poll saw the same transaction twice")
+        self._refused_unread(r)
+
+    def test_W8b_churning_with_an_older_transaction_in_flight_is_unsettled_at_the_bound(self):  # noqa: E501
+        """With an older tracked transaction also in flight at the bound,
+        `record_unsettled` wins: its words (a transaction that began
+        before this appeal has not finished) are then true, and it carries
+        the same `Retry-After`."""
+        from packages.spine import appeal
+        r, polls, clock = self._at_the_bound("w8b-churn-older", older=True,
+                                             churn=True)
+        self.assertGreaterEqual(clock.now, appeal.SETTLE_SECONDS,
+                                "fixture: the wait did not reach its bound")
+        self.assertEqual(len(set(polls)), len(polls),
+                         "fixture: a poll saw the same transaction twice")
+        self.assertEqual(r.status_code, 503, r.text)
+        self.assertEqual(r.json()["detail"],
+                         {"code": "record_unsettled", "message": UNSETTLED})
+        self.assertEqual(r.headers.get("retry-after"),
+                         str(int(appeal.SETTLE_SECONDS)))
+
+    def test_W8c_the_same_transaction_with_no_start_refuses_before_the_bound(self):  # noqa: E501
+        """The same transaction with no start still held, with an older
+        transaction also in flight, never reaches the bound: the second
+        poll that sees it refuses, `start_unread`, after one sleep."""
+        r, polls, clock = self._at_the_bound("w8c-held-older", older=True,
+                                             churn=False)
+        self.assertEqual(len(polls), 2, "refused at its second sighting")
+        self.assertEqual(polls[0], polls[1])
+        self.assertEqual(clock.sleeps, 1)
+        self._refused_unread(r)
+
     def test_W5_untracked_an_answered_or_unknown_appeal_keeps_its_reply(self):  # noqa: E501
         """The guard runs where the wait reads the record, after the appeal
         is found: an answered appeal is still 409 and an id this campus
