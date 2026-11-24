@@ -29,10 +29,26 @@ WHAT IS NOT CHECKED, EACH BY STRUCTURE, NEVER BY A LIST OF FILES:
    a quoted value right after `"endpoint":` inside a string), in a file whose CODE reaches the handoff
    (`drives_the_handoff`): a mark (`triage.handoff`, `handoff_fake`, `emergency-handoff`, `emergency_handoff`) as a
    WHOLE token of an import, a name or an attribute chain; a string that is a route or a dotted path holding a mark
-   as a whole token; or SQL that writes one of the handoff's own `spine.emergency_handoff...` tables. A comment, a
-   docstring, an assertion message, an error text, a bare organ word and a SQL read of those tables open nothing. A roster number, a bare constant or a SQL column value in that form is
-   checked even in a handoff file, and so is every other spelling. The handoff's route, its landed migration 0127
-   and its fixture fake hold that form; #836 owns moving it, and deletes this clause when it does.
+   as a whole token; or SQL that, outside its comments, writes one of the handoff's own `spine.emergency_handoff...`
+   tables. A name or attribute chain is read by its names only. A comment, a docstring, an assertion message or an
+   error text with white space, a bare organ word (alone, or as a string inside a chain), a SQL read of those tables
+   and a write named only in a SQL comment do not open the gate by themselves. A roster number, a bare constant or a
+   SQL column value in that form is checked even in a handoff file, and so is every other spelling. The handoff's
+   route, its landed migration 0127 and its fixture fake hold that form; #836 owns moving it, and deletes this
+   clause when it does.
+
+   THE GATE JUDGES BY PLACE, NOT BY FLOW. It reads where a mark stands in the code, never what the code does with
+   it, so it errs both ways:
+   - Some code that truly drives the handoff does not open it. Its own `555-01xx` contact then turns red, the safe
+     direction: write that contact at run time. Examples: a sibling relative import inside `triage/`
+     (`from .handoff import x`); a route built by concatenation from a bare segment; a table name built in pieces; a
+     write to quoted identifiers, through a SQL function or after `SET search_path`; a write through a helper in
+     another module; `getattr`, `__import__` or an f-string module path.
+   - Some files that merely mention a route, a dotted path, a name or a write open it: a needle asserting a route was
+     NOT called, a dotted event name in a needle, a URL in a log line, a SQL write in a list of refused statements, a
+     class attribute named exactly `handoff_fake`. In such a file any number in the handoff's form at a contact
+     position passes.
+   Neither error holds a wrong value on the tree this law landed with; #836 deletes the clause.
 
 A test that feeds a malformed number on purpose builds it at run time (`"+1" + "555" + "0142"`), as `test_pii.py`
 and the fictional register already require for shapes outside the register. So no list of exempt tests ever grows,
@@ -58,8 +74,8 @@ WHAT IT HOLDS WRONGLY RED (the safe direction; each is written at run time inste
 - A `.json` file that is not one JSON document (a byte-order mark, or JSON Lines): the law fails with a sentence
   naming the file and what to do.
 - A number in quotes inside prose (`'call "555-0161" now'`): the quoted segment reads as a value.
-- A file that drives the handoff only through a helper in another module, only by a bare organ word, or only by
-  reading its tables: its code carries no mark the gate counts, so its `555-01xx` contact is red.
+- A file that drives the handoff only in a way the gate does not read (the first list under "THE GATE JUDGES BY
+  PLACE"), only by a bare organ word, or only by reading its tables: its `555-01xx` contact is red.
 
 NON-VACUITY IS PROVED ON PLANTED FILES ONLY. The one assertion over the real tree is the rule itself (each value is
 dialable fictional), never a count: a later change that honestly removes fixtures must not turn this red.
@@ -334,25 +350,40 @@ def _carries(text: str) -> bool:
     return False
 
 
+def _names(node) -> str:
+    """A name or attribute chain read by its NAMES only: `a.b.c` reads `a.b.c`; a chain that starts from a subscript
+    or a call (`out['errors']['emergency_handoff'].startswith`) reads only the attribute names after it, never the
+    strings inside it."""
+    names = []
+    while isinstance(node, ast.Attribute):
+        names.append(node.attr)
+        node = node.value
+    if isinstance(node, ast.Name):
+        names.append(node.id)
+    return ".".join(reversed(names))
+
+
 def _string_reaches(value: str) -> bool:
     """Does a string constant reach the handoff? Only in two shapes:
     1. it holds no white space and is a route or a dotted path (it has a `/` or a `.`) in which a mark is a whole
        token: `/api/console/cards/x/emergency-handoff`, `packages.spine.triage.handoff` handed to an importer or a
        patch;
-    2. it is SQL that writes one of the handoff's own tables.
-    A bare word (`'emergency_handoff'` as a dict key or an event kind), an assertion message, an error text and a SQL
-    read of the handoff's tables reach nothing: those are the shapes a file uses to say the handoff did NOT fire."""
+    2. it is SQL that, outside its own comments, writes one of the handoff's own tables.
+    So a bare word (`'emergency_handoff'` as a dict key or an event kind), an assertion message, an error text, a SQL
+    read of the handoff's tables and a write named only in a SQL comment do not open the gate through this string."""
     if re.search(r"\s", value):
-        return bool(_WRITES_THE_HANDOFF.search(value))
+        return bool(_WRITES_THE_HANDOFF.search(_sql_scan(value)[1]))
     return ("/" in value or "." in value) and _carries(value)
 
 
 def drives_the_handoff(path: str, text: str, tree=None) -> bool:
     """Does the CODE of this file reach the governed handoff? Python, by `ast`, a mark as a whole token (`_carries`)
-    of: an import (`import`, `from ... import`, joined to its module, so a relative, aliased or star import counts),
-    a name, or an attribute chain; or a string constant that is not prose, in one of `_string_reaches`' two shapes
-    (which also covers `importlib.import_module("...triage.handoff")`). SQL: a statement, outside comments, that
-    writes the handoff's tables. A comment or a docstring never opens the clause."""
+    of: an import (`import`, `from ... import`, joined to the module as written, so an aliased or star import counts,
+    and a relative one when its written module names the mark: `from ..triage import handoff`), a name, or an
+    attribute chain read by its names (`_names`); or a string constant that is not prose, in one of
+    `_string_reaches`' two shapes (which also covers `importlib.import_module("...triage.handoff")`). SQL: a
+    statement, outside comments, that writes the handoff's tables. It judges by PLACE, not by flow (see the header).
+    A comment or a docstring never opens the clause."""
     if path.endswith(".sql"):
         return bool(_WRITES_THE_HANDOFF.search(_sql_scan(text)[1]))
     if path.endswith(".json"):
@@ -368,7 +399,7 @@ def drives_the_handoff(path: str, text: str, tree=None) -> bool:
             if _carries(module) or any(_carries(f"{module}.{alias.name}") for alias in node.names):
                 return True
         elif isinstance(node, (ast.Name, ast.Attribute)):
-            if _carries(ast.unparse(node)):
+            if _carries(_names(node)):
                 return True
         elif isinstance(node, ast.Constant) and id(node) not in prose:
             value = node.value.decode("utf-8", "replace") if isinstance(node.value, bytes) else node.value
@@ -562,7 +593,9 @@ class ThePlantedFiles(unittest.TestCase):
             with self.subTest(opened=code):
                 self.assertSilent({TEST_PATH: code + contact})
 
-    def test_every_IMPORT_spelling_of_the_handoff_opens_the_clause(self):
+    def test_these_IMPORT_spellings_open_the_clause_absolute_aliased_relative_with_its_module_star_importlib(self):
+        """Not every spelling: a sibling relative import inside `triage/` (`from .handoff import x`) names no mark as
+        written, and does not open the gate (declared in the header, the safe direction)."""
         contact = CONTACT_PLACES["an endpoint keyword"].format(n=LOCAL)
         for code in ("from packages.spine.triage.handoff import load_authority\n",
                      "from packages.spine.triage import handoff as H\n",
