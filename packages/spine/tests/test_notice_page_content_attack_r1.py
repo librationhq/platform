@@ -637,7 +637,7 @@ class HeldReleaseBesideARefusedSeal(_Attack, unittest.TestCase):
     @unittest.expectedFailure
     def test_a_REFUSED_seal_does_not_hold_back_another_notices_MORNING_release(  # noqa: E501
             self):
-        """EXPECTED_FAILURE: #TBD-release-isolates-a-refused-seal: release_deferred isolates every per-notice refusal of the wire, not only EpochStale, so one notice whose seal does not hold cannot keep another notice's held rows from their release.
+        """EXPECTED_FAILURE: #873: release_deferred isolates every per-notice refusal of the wire, not only EpochStale, so one notice whose seal does not hold cannot keep another notice's held rows from their release.
         EXPECTED_FAILURE_PATH: packages/spine/notify/send.py
         """
         # a routine notice, approved and dispatched at night: held.
