@@ -465,6 +465,31 @@ _OBLIGATION_ENDED = ("declaration_revoked",)
 #: asked. This mark still reads as "no surviving obligation" here, which is
 #: true of the cancelled leg itself: the obligation is carried by the task.
 _ENDING_MARKS = (": never sent", " delivered first")
+
+#: **A LIVE CHANNEL IS NOT A SUPPRESSION'S MOMENT (#512, round one's F1).**
+#: Since SMS-1 a provider's accept is `dispatched`, below the bar, so the
+#: suppression road below (`_obligation_survives`) began to task a texted
+#: person AT THE ACCEPT whenever her other endpoint was `no_endpoint` or
+#: `opted_out`, and to page the on-call for a high-need one: before SMS-1
+#: the reached check had dropped her first. THE RULE: on a notice that is
+#: not a confession, a person is never tasked while any channel of hers is
+#: still live (queued, sending, dispatched inside its window, or ambiguous
+#: and not yet resent while her notice is in effect); a surviving
+#: suppression will never send, so it never holds her last channel open
+#: (`_NEVER_SENDS`, read only by the every-channel-closed leg) and it tasks
+#: her at once only when nothing of hers is live (`_LIVE`). A confession
+#: keeps its immediate task (ruling R1, and the R1 NOTE in this module's
+#: docstring): neither term moves on a `harm_correction` notice.
+#: An ambiguous row on a notice that has ended is not live: the reconcile
+#: counts it `ended` and resends nothing (#868's S1, whose Abe and Hugo, with
+#: no email on file, stay followed up as before; #872 owns the rest).
+_NEVER_SENDS = ("(NOT cn.harm_correction AND d.state = 'endpoint_suppressed' "
+                "AND coalesce(d.detail, '') = ANY(%(survives)s))")
+#: `_CLOSED` and `_ENDED_STOPPED` are read here after their definitions
+#: above; a row is live when none of these is true of it.
+_LIVE = ("NOT (cn.harm_correction OR d.state = 'endpoint_suppressed' "
+         "OR (" + _NOTICE_ENDED + " AND d.state = 'outcome_ambiguous') "
+         "OR {closed} OR {stopped})")
 #: The sibling cancel's whole mark for an SMS that was delivered first
 #: (`send.py::record_dlr`: f"cancelled: {channel} delivered first"); read
 #: anchored by `_SIBLING_CANCELLED`.
@@ -597,7 +622,7 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
             # the need is known: ANY channel closed (the high-need leg)
             # and EVERY channel closed (the ordinary leg).
             f"  bool_or({_CLOSED} OR {_ENDED_UNKNOWN}), "
-            f"  bool_and({_CLOSED} OR {_ENDED_STOPPED}), "
+            f"  bool_and({_CLOSED} OR {_ENDED_STOPPED} OR {_NEVER_SENDS}), "
             # …and whether any of it was a DEAD channel rather than a
             # clock, which is the difference between two honest reasons.
             "  bool_or(d.state = 'failed'), "
@@ -607,7 +632,12 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
             "  array_agg(DISTINCT coalesce(d.detail,'')) FILTER "
             "    (WHERE d.state = 'endpoint_suppressed'), "
             "  array_agg(DISTINCT d.channel) FILTER "
-            "    (WHERE NOT d.channel = ANY(%(known)s)) "
+            "    (WHERE NOT d.channel = ANY(%(known)s)), "
+            # …and whether the suppression road may task her now: on a
+            # confession always (R1); otherwise only when nothing of hers is
+            # live (#512, round one's F1).
+            "  bool_or(" + _LIVE.format(closed=_CLOSED, stopped=_ENDED_STOPPED)
+            + ") "
             "FROM spine.delivery_projections d "
             "JOIN spine.notices cn ON cn.tenant_id = d.tenant_id "
             "  AND cn.notice_id = d.notice_id "
@@ -622,11 +652,12 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
              "its_end": f"%{_ENDING_MARKS[0]}%",
              "cancel_mark": _SIBLING_CANCEL_MARK,
              "cancel_suffix": f"% — {_SIBLING_CANCEL_MARK}",
+             "survives": list(_OBLIGATION_SURVIVES),
              "t": tenant_id, "n": notice_id})
         rows = cur.fetchall()
         candidates = []
         for (nid, member_ref, reached, any_closed, all_closed, any_dead,
-             any_unknown, suppressions, unknown) in rows:
+             any_unknown, suppressions, unknown, live) in rows:
             if reached:
                 continue
             if unknown:
@@ -639,6 +670,11 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
                     "which has no ratified channel-timeout — refusing to "
                     "decide whether they are unreached on a clock nobody "
                     f"set (ratified today: {sorted(_TIMEOUT_ROW)})")
+            if live:
+                # a channel of hers is still live: a suppression beside it is
+                # not her moment (#512, round one's F1); only a closed channel
+                # can task her now, under R5's clock.
+                suppressions = None
             if not any_closed and not suppressions:
                 # every channel still live and nothing suppressed: the
                 # machine is still working, under either leg of R5.
