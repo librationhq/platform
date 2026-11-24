@@ -1,0 +1,661 @@
+"""EX1 (#483), design A (the founder's decision of 2026-11-24): A DISPATCH
+THE CLOCK ENDS SERVES ITS AUDIENCE, AND EVERY PERSON IT DID NOT REACH IS
+CARRIED BY A NAMED HUMAN'S LAST INCH. Read from the receiving side: the
+operator's signed-in console and the member's own page.
+
+*"The obligation to the audience ends with the notice, as it does today when
+any notice expires, and every person the record does not show reached is
+carried by a named human's last inch."* The audience's slot ends `served` at
+that end, exactly as when a notice expires after its dispatch finished; each
+signed person not shown reached at the end gets a follow-up under
+`dispatch_expired`; people whose queued messages were withdrawn at the end
+are tasked too.
+
+Failure modes, named before these tests and the code were written
+(`ex1/r4/FAILURE-MODES.md` in the session's scratch carries the table):
+  (F1) the case room still offers a told audience as never told (the
+       reviewer's finding 1);
+  (F2) the discharge seals "never owed" over a told audience (finding 2),
+       in the worst case too, when nobody was reached;
+  (F3) the slot serves but a person not shown reached is not carried:
+       no row, a queued row withdrawn at the end, a row in flight;
+  (F4) a card is left that no person and no clock can move, or a routed
+       card's protect track stays `guiding` with every obligation met;
+  (F5) the serve re-spells a slot a named human DISCHARGED;
+  (F7) the end's seal says `served` (false, or misread as reach);
+  (F8) a live card's confession that the clock ends leaves its fresh slot
+       owed;
+  (F11) the operator cannot tell, person by person, an attempted send from
+       a reach the end proved, nor who owes each follow-up.
+
+The worker connects as the application's runtime role (`spine_app`, 0116),
+logging in as Gate A grants it, as the reviewer's own witnesses do. State is
+held by construction (rows, or a provider call that has not returned), never
+by speed. Fixtures are fictional (555-01xx, example.edu).
+"""
+import os
+import pathlib
+import sys
+import unittest
+from datetime import datetime, timedelta, timezone
+from unittest import mock
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+
+from packages.spine import worker  # noqa: E402
+from packages.spine.notify.compose import record_approval  # noqa: E402
+from packages.spine.notify.confession import (  # noqa: E402
+    compose_and_approve_confession, mint_correction_audience)
+from packages.spine.notify.draft import assess_and_draft  # noqa: E402
+from packages.spine.notify.lifecycle import withdraw_notice  # noqa: E402
+from packages.spine.notify.provider import (  # noqa: E402
+    SendAmbiguous, SendRefused)
+from packages.spine.tests import db_util  # noqa: E402
+
+T = db_util.TENANT
+NOW = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
+RELEASE = "dispatch-expiry-serves-graph/v1"
+NAMED = "dean-rivera"
+SEAT = {"handle": NAMED, "password": "meridian-sandbox"}
+OWNER = "ops-lead"
+REASON = "dispatch_expired"
+APP_LOGIN = "ex1srv_gate_a"
+APP_PASSWORD = "ex1srv-fictional"
+#: 0003's routed shape, as `test_lifecycle.py` seats it: drafting moves its
+#: protect track to `guiding`
+ROUTED = ("active", "owner_assigned", "impact_assessing")
+
+
+class Carrier:
+    """The stand-in SMS carrier (the reviewer's): `fates` maps an endpoint
+    to `accept`, `refuse`, `ambiguous`, or a callable run INSIDE the
+    provider call (the bytes handed over, the answer not yet back)."""
+    wire = "fake"
+
+    def __init__(self, fates):
+        self.fates, self.sent = fates, []
+
+    def send(self, *, endpoint, body, client_ref):
+        self.sent.append(endpoint)
+        fate = self.fates.get(endpoint, "accept")
+        if fate == "refuse":
+            raise SendRefused("the carrier refused this number")
+        if fate == "ambiguous":
+            raise SendAmbiguous("the transport died after the bytes left")
+        if callable(fate):
+            fate()
+        return f"SM-{client_ref[:12]}"
+
+    def lookup(self, *, client_ref):
+        return None
+
+
+class Mail:
+    """Our own ESP: its id is `dispatched`, never reach."""
+    wire = "fake"
+
+    def __init__(self):
+        self.sent = []
+
+    def send(self, *, endpoint, subject, body, client_ref):
+        self.sent.append(endpoint)
+        return f"SES-{client_ref[:12]}"
+
+    def lookup(self, *, client_ref):
+        return None
+
+
+class DispatchExpiryServes(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        env = mock.patch.dict(os.environ)
+        env.start()
+        cls.addClassCleanup(env.stop)
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_TENANT_ID"] = T
+        os.environ["SPINE_SESSION_SECRET"] = "dispatch-expiry-serves-secret"
+        cls.conn = cls._connect("ex1srv-owner")
+        cls.addClassCleanup(cls.conn.close)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT release_id FROM spine.ontology_types "
+                        "WHERE kind='edge' LIMIT 1")
+            cls.ontology = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+                "ratified_at, note) VALUES (%s,'graph','founder (fixture)',"
+                "'2026-08-10','the dispatch-expiry serving campus')",
+                (RELEASE,))
+            cur.execute(
+                "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+                "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
+                (T, RELEASE, cls.ontology,
+                 '{"source":"synthetic fixture","ingestion_run":"ex1srv"}'))
+            # THE APPLICATION'S RUNTIME ROLE (0116: NOSUPERUSER NOBYPASSRLS),
+            # through a login that is a member of it and SETs it.
+            cur.execute(f"DROP ROLE IF EXISTS {APP_LOGIN}")
+            cur.execute(f"CREATE ROLE {APP_LOGIN} LOGIN PASSWORD "
+                        f"'{APP_PASSWORD}' NOSUPERUSER NOBYPASSRLS")
+            cur.execute(f"GRANT spine_app TO {APP_LOGIN}")
+        cls.addClassCleanup(cls._drop_login)
+        from fastapi.testclient import TestClient
+
+        from packages.spine.api.app import app
+        cls.client = TestClient(app)
+        cls.addClassCleanup(cls.client.close)
+
+    @classmethod
+    def _drop_login(cls):
+        with psycopg.connect(db_util.DSN, autocommit=True) as c:
+            c.execute("SELECT pg_terminate_backend(pid) FROM "
+                      "pg_stat_activity WHERE usename = %s", (APP_LOGIN,))
+            c.execute(f"DROP ROLE IF EXISTS {APP_LOGIN}")
+
+    @staticmethod
+    def _connect(name):
+        conn = psycopg.connect(db_util.DSN, autocommit=True,
+                               application_name=name)
+        with conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T,))
+        return conn
+
+    def _app(self, name):
+        """A connection as the product's runtime role (worker `_connect`'s
+        shape: autocommit, the tenant GUC set at connect)."""
+        dsn = db_util.DSN.replace("postgres:test@",
+                                  f"{APP_LOGIN}:{APP_PASSWORD}@")
+        conn = psycopg.connect(dsn, autocommit=True, application_name=name)
+        self.addCleanup(conn.close)
+        with conn.cursor() as cur:
+            cur.execute("SET ROLE spine_app")
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T,))
+            cur.execute("SELECT current_user, "
+                        "(SELECT rolsuper OR rolbypassrls FROM pg_roles "
+                        " WHERE rolname = current_user)")
+            who, privileged = cur.fetchone()
+        assert (who, privileged) == ("spine_app", False), (who, privileged)
+        return conn
+
+    _n = 0
+
+    # ── fixtures ─────────────────────────────────────────────────────────
+    def _hall(self):
+        type(self)._n += 1
+        node = f"space-ex1srv-{self._n:03d}"
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                "ontology_release, node_id, node_type, label, epistemic_class,"
+                " provenance) VALUES (%s,%s,%s,%s,'space',%s,'asserted_fact',"
+                "'{\"source_document\":\"plan.pdf\"}')",
+                (T, RELEASE, self.ontology, node, f"Serving Hall {self._n}"))
+        return node, f"s{self._n:02d}"
+
+    def _member(self, node, ref, sms=None, email=None):
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                "entity_ref, relation, valid_from, source, as_of, mirrored_at)"
+                " VALUES (%s,%s,%s,'residence',%s,'sis.housing',%s,%s)",
+                (T, ref, node, NOW - timedelta(days=30),
+                 NOW - timedelta(hours=1), NOW))
+            for channel, endpoint in (("sms", sms), ("email", email)):
+                if endpoint:
+                    cur.execute(
+                        "INSERT INTO spine.member_contacts (tenant_id, "
+                        "member_ref, channel, endpoint, source, as_of, "
+                        "mirrored_at, opted_out) VALUES (%s,%s,%s,%s,"
+                        "'sis.contacts',%s,%s,false)",
+                        (T, ref, channel, endpoint,
+                         NOW - timedelta(hours=1), NOW))
+
+    def _card(self, shape=("triaged", "none", "none")):
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base, resolve, "
+                        "protect) VALUES (%s,%s,%s,%s) RETURNING "
+                        "card_id::text", (T, *shape))
+            return cur.fetchone()[0]
+
+    def _draft(self, node, card):
+        d = assess_and_draft(self.conn, tenant_id=T, card_id=card,
+                             entities=[node], owner_ref=OWNER, now=NOW,
+                             urgency="urgent")
+        return str(d["notice_id"])
+
+    def _due_dispatching(self, node, card, rows=()):
+        """A notice over `node` approved by a named human, then DISPATCHING
+        with its own expiry at the database's clock (due), carrying the
+        delivery rows `rows` = [(ref, channel, endpoint, state)]: the state
+        a dispatch the clock overtook is in, by construction."""
+        notice = self._draft(node, card)
+        record_approval(self.conn, tenant_id=T, notice_id=notice,
+                        approver_ref=NAMED,
+                        reason="the outage affects Serving Hall")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET state = 'dispatching', "
+                        "expiry = clock_timestamp() WHERE tenant_id = %s "
+                        "AND notice_id = %s", (T, notice))
+            for ref, channel, endpoint, state in rows:
+                cur.execute(
+                    "INSERT INTO spine.delivery_projections (tenant_id, "
+                    "notice_id, recipient_ref, channel, endpoint, state) "
+                    "VALUES (%s,%s,%s,%s,%s,%s)",
+                    (T, notice, ref, channel, endpoint, state))
+        return notice
+
+    def _end_and_sweep(self, conn):
+        """The beat's two organs, as the runtime role: the clock a human set
+        ends the dispatch, then the last inch is derived."""
+        ended = worker._expire(conn, tenant_id=T)
+        self.assertGreaterEqual(ended.get("dispatch_expired", 0), 1, ended)
+        self.assertNotIn("expiry_refused", ended, ended)
+        swept = worker._sweep(conn, tenant_id=T, now=NOW)
+        self.assertNotIn("unreadable_notices", swept, swept)
+        return ended
+
+    def _state(self, notice):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.notices WHERE tenant_id=%s "
+                        "AND notice_id=%s", (T, notice))
+            return cur.fetchone()[0]
+
+    def _track(self, card):
+        """The card's protect track and its slots, in order (a table read,
+        beside the routes, never instead of them)."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT protect FROM spine.cards WHERE tenant_id=%s "
+                        "AND card_id=%s", (T, card))
+            protect = cur.fetchone()[0]
+            cur.execute("SELECT status FROM spine.audiences WHERE "
+                        "tenant_id=%s AND card_id=%s ORDER BY audience_idx",
+                        (T, card))
+            return protect, [r[0] for r in cur.fetchall()]
+
+    def _seal(self, card, notice):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT payload FROM spine.event_staging WHERE "
+                        "tenant_id=%s AND card_id=%s AND "
+                        "literal='notice.expired' AND "
+                        "payload->>'notice_id'=%s", (T, card, notice))
+            (seal,) = [p for (p,) in cur.fetchall()]
+        return seal
+
+    def _discharges(self, card):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
+                        "tenant_id=%s AND card_id=%s AND "
+                        "literal='protect.obligation_discharged'", (T, card))
+            return cur.fetchone()[0]
+
+    # ── the routes, signed in ────────────────────────────────────────────
+    def _sign_in(self):
+        self.client.cookies.clear()
+        self.addCleanup(self.client.cookies.clear)
+        r = self.client.post("/api/console/session/login", json=SEAT)
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def _get(self, path):
+        self._sign_in()
+        r = self.client.get(path)
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+    def _holds(self, card):
+        return self._get(f"/api/console/cards/{card}/holds")
+
+    def _disposition(self, card):
+        return self._get(f"/api/console/cards/{card}/late-disposition")
+
+    def _follow_up(self, notice):
+        """`{member_ref: (reason, notice_state, owner, harm, task_id)}`:
+        the open last inch on `notice`, as the signed-in seat reads it."""
+        return {e["member_ref"]: (e["reason"], e["notice_state"],
+                                  e["notice_owner_ref"],
+                                  e["notice_harm_correction"], e["task_id"])
+                for e in self._get("/api/console/escalations")["escalations"]
+                if e["notice_id"] == notice}
+
+    def _expire_mid_flight(self, notice, as_conn):
+        """The injected clock (the reviewer's): the notice's own expiry is
+        brought to the database's clock and a SECOND worker's lifecycle
+        organ ends the dispatch while this provider call is open."""
+        def during():
+            with self.conn.cursor() as cur:
+                cur.execute("UPDATE spine.notices SET expiry = "
+                            "clock_timestamp() WHERE tenant_id = %s "
+                            "AND notice_id = %s", (T, notice))
+            out = worker._expire(as_conn, tenant_id=T)
+            self.assertEqual(out.get("dispatch_expired"), 1, out)
+        return during
+
+    def _beat(self, conn, carrier, mail):
+        out = worker.beat(conn, tenant_id=T, adapter=carrier,
+                          email_adapter=mail, now=NOW)
+        for organ in ("lifecycle", "last_inch"):
+            self.assertNotIn(organ, out["errors"], out["errors"])
+        return out
+
+    def _approved_through_the_route(self, node):
+        card = self._card()
+        notice = self._draft(node, card)
+        self._sign_in()
+        r = self.client.post(f"/api/console/notices/{notice}/approve",
+                             json={"reason": "the outage affects the hall"})
+        self.assertEqual(r.status_code, 200, r.text)
+        return card, notice
+
+    # ── (F1) the case room ───────────────────────────────────────────────
+    def test_a_told_audience_is_not_offered_as_never_told_and_a_never_told_one_still_is(
+            self):
+        """The reviewer's finding 1, as its claim: the case room's holds
+        read must tell a dispatch that reached a person before its clock
+        ended it from a notice that never went out. Through the whole road:
+        one person's SMS is accepted, a second's is in the carrier's hands
+        when the clock ends the dispatch. The told card carries NO owed
+        audience and nothing in flight (Holds.tsx then has no row to print
+        "this campus has not told these people" on, and no discharge to
+        offer); the never-told card, a draft withdrawn, still carries its
+        owed slot, which is that sentence's true case."""
+        app = self._app("ex1srv-f1-worker")
+        node, tag = self._hall()
+        reached, flying = f"{tag}-a-reached", f"{tag}-b-flying"
+        self._member(node, reached, sms="+15550141")
+        self._member(node, flying, sms="+15550142")
+        told, notice = self._approved_through_the_route(node)
+        self._beat(app, Carrier({"+15550142": self._expire_mid_flight(
+            notice, self._app("ex1srv-f1-ender"))}), Mail())
+        self.assertEqual(self._state(notice), "dispatch_expired")
+        self.assertEqual(len(self._seal(told, notice)["reached_at_end"]), 1)
+
+        node2, tag2 = self._hall()
+        self._member(node2, f"{tag2}-never", sms="+15550143")
+        never = self._card()
+        never_notice = self._draft(node2, never)
+        withdraw_notice(self.conn, tenant_id=T, notice_id=never_notice,
+                        actor_ref=NAMED, reason="drafted for the wrong hall")
+
+        holds = self._holds(told)
+        self.assertEqual((holds["unserved"], holds["in_flight"]), ([], []),
+                         "the case room offers an audience the dispatch "
+                         "told as one this campus never told (F1)")
+        self.assertEqual(self._holds(never)["unserved"],
+                         [{"audience_idx": 0, "status": "unserved"}],
+                         "a notice that never went out no longer holds its "
+                         "audience owed")
+        (slot,) = self._disposition(told)["audiences"]
+        self.assertEqual((slot["status"], slot["dispatch_class"]),
+                         ("served", "lifecycle_dispatched"))
+        # the people the end did not show reached are carried, by name
+        self.assertEqual({m: v[:3] for m, v in
+                          self._follow_up(notice).items()},
+                         {flying: (REASON, "dispatch_expired", OWNER)})
+
+    # ── (F2, F3, F7) nobody reached ──────────────────────────────────────
+    def test_nobody_reached_still_serves_the_slot_tasks_every_signed_person_and_refuses_the_discharge(
+            self):
+        """The worst case design A must hold: nobody was reached at the
+        end. One person's SMS was still queued (withdrawn at the end, never
+        sent), one's was in the carrier's hands (`sending`), one had no row
+        minted at all. The slot serves; every one of the three is a named
+        human's last inch under `dispatch_expired`; the discharge — "never
+        told, no longer owed" — is refused and nothing is sealed; and the
+        end's own seal says what is known (from, to, the clock, the reach it
+        proved: none, the rows it withdrew) and nothing it is not (`served`
+        is not a word the seal carries)."""
+        app = self._app("ex1srv-f2-worker")
+        node, tag = self._hall()
+        queued, sending, norow = (f"{tag}-a-queued", f"{tag}-b-sending",
+                                  f"{tag}-c-norow")
+        self._member(node, queued, sms="+15550144")
+        self._member(node, sending, sms="+15550145")
+        self._member(node, norow, email=f"{tag}-c@example.edu")
+        card = self._card()
+        notice = self._due_dispatching(node, card, rows=[
+            (queued, "sms", "+15550144", "queued"),
+            (sending, "sms", "+15550145", "sending")])
+        self._end_and_sweep(app)
+        self.assertEqual(self._state(notice), "dispatch_expired")
+
+        self.assertEqual({m: v[:3] for m, v in
+                          self._follow_up(notice).items()},
+                         {queued: (REASON, "dispatch_expired", OWNER),
+                          sending: (REASON, "dispatch_expired", OWNER),
+                          norow: (REASON, "dispatch_expired", OWNER)},
+                         "a signed person the end did not show reached is "
+                         "carried by nobody (F3)")
+        holds = self._holds(card)
+        self.assertEqual((holds["unserved"], holds["in_flight"]), ([], []))
+        self._sign_in()
+        r = self.client.post(
+            f"/api/console/cards/{card}/audiences/0/discharge",
+            json={"reason": "the campus never told them; the outage is over"})
+        self.assertEqual((r.status_code, self._discharges(card)), (409, 0),
+                         "the discharge sealed 'never told' over an audience "
+                         f"a dispatch was sent to (F2): {r.text}")
+        self.assertIn("already 'served'", r.json()["detail"])
+        (slot,) = self._disposition(card)["audiences"]
+        self.assertEqual((slot["status"], slot["discharged_by"]),
+                         ("served", None))
+
+        seal = self._seal(card, notice)
+        self.assertNotIn("served", seal,
+                         "the end's seal carries `served` (F7)")
+        self.assertEqual(
+            {k: seal[k] for k in ("from_state", "to_state",
+                                  "reached_at_end", "held_rows_withdrawn")},
+            {"from_state": "dispatching", "to_state": "dispatch_expired",
+             "reached_at_end": [], "held_rows_withdrawn": 1})
+        self.assertIn("expiry", seal)
+
+    # ── (F4) nothing is left that no person and no clock can move ────────
+    def test_a_card_the_clock_ended_can_be_moved_by_a_named_human_and_a_guiding_track_completes(
+            self):
+        """A triaged card whose only notice the clock ended mid-dispatch is
+        not held: a named operator's own exit (`not-campus`) is admitted
+        through the console, where an owed slot would refuse it with
+        nothing able to serve or discharge that slot. And a routed card
+        whose protect track is `guiding` completes it at the end, in the
+        same act, as `expired` does."""
+        app = self._app("ex1srv-f4-worker")
+        node, tag = self._hall()
+        self._member(node, f"{tag}-a", sms="+15550146")
+        triaged = self._card()
+        self._due_dispatching(node, triaged, rows=[
+            (f"{tag}-a", "sms", "+15550146", "sending")])
+        node2, tag2 = self._hall()
+        self._member(node2, f"{tag2}-a", sms="+15550147")
+        routed = self._card(ROUTED)
+        notice2 = self._due_dispatching(node2, routed)
+        self.assertEqual(self._track(routed), ("guiding", ["unserved"]))
+        self._end_and_sweep(app)
+
+        self._sign_in()
+        r = self.client.post(f"/api/console/cards/{triaged}/not-campus",
+                             json={"reason": "a contractor's line, not ours"})
+        self.assertEqual(r.status_code, 200,
+                         "a named human cannot move a card whose dispatch "
+                         f"the clock ended (F4): {r.text}")
+        self.assertEqual(self._state(notice2), "dispatch_expired")
+        self.assertEqual(self._track(routed), ("protect_complete", ["served"]),
+                         "the end served the routed card's only slot and its "
+                         "track stayed `guiding` (F4)")
+        holds = self._holds(routed)
+        self.assertEqual((holds["unserved"], holds["in_flight"]), ([], []))
+
+    # ── (F5) a discharge is a named human's, and stays so ────────────────
+    def test_a_discharged_slot_is_never_respelled_served_by_the_clock(self):
+        """No product act discharges a slot whose notice is in flight
+        (`protect.py`'s CAS) or approves one toward a discharged slot
+        (`record_approval`), so this state is built by rows: a dispatching
+        notice on a slot a named human discharged. When the clock ends the
+        dispatch, the slot stays `discharged`, under that human's name: the
+        serve moves only an `unserved` slot (F5)."""
+        app = self._app("ex1srv-f5-worker")
+        node, tag = self._hall()
+        self._member(node, f"{tag}-a", sms="+15550148")
+        card = self._card()
+        self._due_dispatching(node, card)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.audiences SET status = 'discharged', "
+                        "discharge_reason = 'the hall was empty all week', "
+                        "discharged_by = %s WHERE tenant_id = %s AND "
+                        "card_id = %s AND audience_idx = 0", (NAMED, T, card))
+        self._end_and_sweep(app)
+        (slot,) = self._disposition(card)["audiences"]
+        self.assertEqual((slot["status"], slot["discharged_by"],
+                          slot["discharge_reason_recorded"]),
+                         ("discharged", NAMED, True),
+                         "the clock re-spelled a named human's discharge as "
+                         "a machine's serve (F5)")
+
+    # ── (F8) a live card's confession ────────────────────────────────────
+    def test_a_live_confession_that_the_clock_ends_serves_its_fresh_slot_and_tasks_the_harmed(
+            self):
+        """On a LIVE card a confession seats a fresh owed slot and puts a
+        completed track back to `guiding` (`audience_added`). When the
+        confession's own clock ends its dispatch, that slot serves and the
+        track completes again, as a confession that finished and expired
+        does; the harmed person is a named human's last inch, marked as a
+        harm correction on the seat."""
+        app = self._app("ex1srv-f8-worker")
+        node, tag = self._hall()
+        harmed = f"{tag}-harmed"
+        self._member(node, harmed, sms="+15550149")
+        card = self._card(ROUTED)
+        notice = self._draft(node, card)
+        record_approval(self.conn, tenant_id=T, notice_id=notice,
+                        approver_ref=NAMED,
+                        reason="the outage affects Serving Hall")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET state = 'dispatching', "
+                        "expiry = now() + interval '7 days' WHERE "
+                        "tenant_id = %s AND notice_id = %s", (T, notice))
+            cur.execute("UPDATE spine.notices SET state = 'notice_active' "
+                        "WHERE tenant_id = %s AND notice_id = %s",
+                        (T, notice))
+        self._sign_in()
+        r = self.client.post(f"/api/console/notices/{notice}/resolve",
+                             json={"reason": "the lifts are back"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._track(card), ("protect_complete", ["served"]))
+        snapshot = mint_correction_audience(
+            self.conn, tenant_id=T, card_id=card,
+            corrected_notice_id=notice, harmed_recipients=[harmed])
+        confession = compose_and_approve_confession(
+            self.conn, tenant_id=T, card_id=card,
+            confession_snapshot_id=snapshot, approver_ref=NAMED,
+            reason="the notice sent residents toward the closed stair")
+        self.assertEqual(self._track(card), ("guiding", ["served", "unserved"]))
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET state = 'dispatching', "
+                        "expiry = clock_timestamp() WHERE tenant_id = %s "
+                        "AND notice_id = %s", (T, confession))
+        self._end_and_sweep(app)
+        self.assertEqual(self._state(str(confession)), "dispatch_expired")
+        self.assertEqual(self._track(card),
+                         ("protect_complete", ["served", "served"]),
+                         "the confession's fresh slot stayed owed after its "
+                         "clock ended it (F8)")
+        holds = self._holds(card)
+        self.assertEqual((holds["unserved"], holds["in_flight"]), ([], []))
+        self.assertEqual({m: v[:4] for m, v in
+                          self._follow_up(str(confession)).items()},
+                         {harmed: (REASON, "dispatch_expired", OWNER, True)})
+
+    # ── (F11) the goal's own question ────────────────────────────────────
+    def test_the_operator_tells_an_attempt_from_a_reach_person_by_person_and_sees_who_owes_each(
+            self):
+        """When a notice's own clock ends its dispatch, can the operator
+        tell an attempted send from a confirmed reach, person by person, and
+        see who owes each follow-up? Through the whole road, as the
+        runtime role: the carrier accepts one SMS (at the bar, sealed as the
+        end's reach), refuses one, answers one ambiguously, and holds one in
+        its hands while the clock ends the dispatch; one person's mail
+        reaches only our own ESP; one person has no contact. The carrier's
+        late answer then lands. On the signed-in seat: every person the end
+        did not show reached is listed, under `dispatch_expired` (whose
+        approved sentence says the record does not confirm reach), with the
+        notice's accountable owner; the reached person is not; the card's
+        ladder shows the attempted rungs, none of them claiming a read; the
+        member's own page says the notice has expired; and a named human's
+        walk takes that person off the seat, recorded under their name."""
+        app = self._app("ex1srv-f11-worker")
+        node, tag = self._hall()
+        people = {
+            "reached": (f"{tag}-a-reached", "+15550150"),
+            "refused": (f"{tag}-b-refused", "+15550151"),
+            "ambiguous": (f"{tag}-c-ambiguous", "+15550152"),
+            "flying": (f"{tag}-d-flying", "+15550153"),
+        }
+        for ref, phone in people.values():
+            self._member(node, ref, sms=phone)
+        mail_ref, nobody = f"{tag}-e-mail", f"{tag}-f-nocontact"
+        self._member(node, mail_ref, email=f"{tag}-e@example.edu")
+        self._member(node, nobody)
+        card, notice = self._approved_through_the_route(node)
+        carrier = Carrier({
+            people["refused"][1]: "refuse",
+            people["ambiguous"][1]: "ambiguous",
+            people["flying"][1]: self._expire_mid_flight(
+                notice, self._app("ex1srv-f11-ender"))})
+        self._beat(app, carrier, Mail())
+        self.assertEqual(self._state(notice), "dispatch_expired")
+        # the carrier's answer to the bytes in flight at the end lands late
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.delivery_projections WHERE "
+                        "tenant_id=%s AND notice_id=%s AND recipient_ref=%s "
+                        "AND channel='sms'", (T, notice, people["flying"][0]))
+            self.assertEqual(cur.fetchone()[0], "gateway_accepted",
+                             "the late answer was not recorded")
+        worker._sweep(app, tenant_id=T, now=NOW)
+
+        owed = self._follow_up(notice)
+        not_reached = {people[k][0] for k in ("refused", "ambiguous",
+                                              "flying")} | {mail_ref, nobody}
+        self.assertEqual({m: v[:3] for m, v in owed.items()},
+                         {m: (REASON, "dispatch_expired", OWNER)
+                          for m in not_reached},
+                         "person by person, the seat does not show who the "
+                         "end proved reached and who is owed, or who owns it")
+        self.assertNotIn(people["reached"][0], owed)
+        (shown,) = [n for n in self._get(
+            f"/api/console/cards/{card}/notices")["notices"]
+            if n["notice_id"] == notice]
+        self.assertEqual((shown["state"], shown["owner_ref"]),
+                         ("dispatch_expired", OWNER))
+        rungs = {(d["channel"], d["state"]): (d["count"], d["honesty"],
+                                              d["claims_read"])
+                 for d in shown["deliveries"]}
+        self.assertEqual(rungs[("sms", "gateway_accepted")],
+                         (2, "presumed", False))
+        self.assertEqual(rungs[("sms", "failed")], (1, "did_not_go", False))
+        self.assertFalse(any(c for _, _, c in rungs.values()),
+                         "a rung claims a read")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT page_token FROM spine.delivery_projections "
+                        "WHERE tenant_id=%s AND notice_id=%s AND "
+                        "recipient_ref=%s AND channel='email'",
+                        (T, notice, mail_ref))
+            token = cur.fetchone()[0]
+        page = self.client.get(f"/n/{token}")
+        self.assertEqual(page.status_code, 200, page.text)
+        self.assertIn("This notice has expired.", page.text)
+
+        task = owed[people["flying"][0]][4]
+        self._sign_in()
+        r = self.client.post(f"/api/console/escalations/{task}/resolve",
+                             json={"reason": "called the resident; they had "
+                                             "the message"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertNotIn(people["flying"][0], self._follow_up(notice))
+        walked = [t for t in self._disposition(card)["last_inch"]
+                  if t["task_id"] == task]
+        self.assertEqual([(t["resolved_by"], t["evidence"]) for t in walked],
+                         [(NAMED, "human_claim")])
+
+
+if __name__ == "__main__":
+    unittest.main()
