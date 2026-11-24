@@ -165,7 +165,7 @@ def run_metrics(run, jobs, timings=None):
             "heavy_elapsed_seconds": sum(job["elapsed_seconds"] for job in heavy.values()), "heavy_jobs": heavy}
 
 
-def ref_update(folder, sha, parent, merged, earliest_run):
+def ref_update(folder, sha, parent, earliest_run):
     path = folder / "activity.json"
     if not os.path.lexists(path):
         return None
@@ -174,7 +174,7 @@ def ref_update(folder, sha, parent, merged, earliest_run):
             and activity.get("ref") == "refs/heads/main" and activity.get("before") == parent
             and activity.get("after") == sha, "GitHub ref update does not match this protected squash")
     pushed = timestamp(activity["timestamp"])
-    require(merged <= pushed <= earliest_run, "GitHub ref update timestamps conflict with the merge or push runs")
+    require(pushed <= earliest_run, "GitHub ref update timestamps conflict with the push runs")
     return activity, pushed
 
 
@@ -232,7 +232,7 @@ def count_pair(args, folder, sha, parents, pair, pr):
             "deciding result predates a required hosted job")
     shadow_at = max(timestamp(job.record["completed_at"]) for job in shadow_jobs.values())
     normal_created = timestamp(normal["created_at"])
-    update = ref_update(folder, sha, parents[0], merged, min(normal_created, timestamp(shadow["created_at"])))
+    update = ref_update(folder, sha, parents[0], min(normal_created, timestamp(shadow["created_at"])))
     report = {"sha": sha, "merged_at": pr["merged_at"], "pr_number": pr["number"],
               "matched": True, "supplemental": supplemental, "deciding": dict(official, checks_completed_at=verdict_at.isoformat()),
               "hosted_comparison": reference, "shadow": mac,

@@ -227,6 +227,22 @@ class Window(unittest.TestCase):
                 report = self.observe(workflow=workflow)["landings"][0]
                 self.assertEqual(report["matched"], accepted, report)
 
+    def test_ref_update_one_second_before_github_pr_stamp_still_counts(self):
+        self.make(1)
+        sha = self.landings[0]
+        pr = self.read(f"{sha}/pr.json")
+        pr["merged_at"] = stamp(BASE_TIME + timedelta(seconds=1))
+        self.write(f"{sha}/pr.json", pr)
+        self.write(f"{sha}/activity.json", {"id": 49, "activity_type": "pr_merge", "ref": "refs/heads/main",
+                                            "before": self.base, "after": sha, "timestamp": stamp(BASE_TIME)})
+        report = self.observe()
+        self.assertEqual(report["current_streak"]["landings"], 1, report["landings"])
+        self.assertFalse(report["eligible"])
+        landing = report["landings"][0]
+        self.assertEqual(landing["push_to_deciding_seconds"], 80)
+        self.assertEqual(landing["merged_to_deciding_seconds"], 79)
+        self.assertNotIn("push_substitute_to_deciding_seconds", landing)
+
     def test_ref_activity_measures_push_and_wrong_ref_update_cannot_fall_back(self):
         self.make(4)
         measured, fallback, wrong_parent, wrong_time = self.landings
