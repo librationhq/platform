@@ -239,12 +239,13 @@ class DispatchExpiryServes(unittest.TestCase):
             cur.execute("UPDATE spine.notices SET state = 'dispatching', "
                         "expiry = clock_timestamp() WHERE tenant_id = %s "
                         "AND notice_id = %s", (T, notice))
-            for ref, channel, endpoint, state in rows:
+            for ref, channel, endpoint, state, *detail in rows:
                 cur.execute(
                     "INSERT INTO spine.delivery_projections (tenant_id, "
-                    "notice_id, recipient_ref, channel, endpoint, state) "
-                    "VALUES (%s,%s,%s,%s,%s,%s)",
-                    (T, notice, ref, channel, endpoint, state))
+                    "notice_id, recipient_ref, channel, endpoint, state, "
+                    "detail) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                    (T, notice, ref, channel, endpoint, state,
+                     detail[0] if detail else None))
         return notice
 
     def _end_and_sweep(self, conn):
@@ -691,6 +692,153 @@ class DispatchExpiryServes(unittest.TestCase):
                   if t["task_id"] == task]
         self.assertEqual([(t["resolved_by"], t["evidence"]) for t in walked],
                          [(NAMED, "human_claim")])
+
+
+    # ── (W11) a text in flight under ruling 161 when the clock ends it ────
+    def _tasks(self, notice):
+        """`{member_ref: (task rows, restore_reach.opened seals, reasons)}`
+        on `notice`: the record's own count of follow-ups, beside the
+        signed seat's list."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT member_ref, count(*), "
+                        "array_agg(DISTINCT reason) FROM "
+                        "spine.restore_reach_tasks WHERE tenant_id=%s AND "
+                        "notice_id=%s GROUP BY member_ref", (T, notice))
+            tasks = {m: (n, sorted(r)) for m, n, r in cur.fetchall()}
+            cur.execute("SELECT payload->>'member_ref', count(*) FROM "
+                        "spine.event_staging WHERE tenant_id=%s AND "
+                        "literal='restore_reach.opened' AND "
+                        "payload->>'notice_id'=%s GROUP BY 1", (T, notice))
+            seals = dict(cur.fetchall())
+        return {m: (tasks.get(m, (0, []))[0], seals.get(m, 0),
+                    tasks.get(m, (0, []))[1])
+                for m in set(tasks) | set(seals)}
+
+    def test_w11_a_text_the_provider_took_and_no_carrier_reported_is_owed_once_at_the_clocks_end(
+            self):
+        """W11 (#483 composed on #512). Under ruling 161 a provider's accept
+        is `dispatched` and only the carrier's "delivered" counts as
+        reached. Her text is taken by the provider and no carrier reports
+        it; the clock ends the dispatch while a neighbour's text is in the
+        provider's hands. Then the carrier's "delivered" for HER text lands,
+        after the end and before the follow-ups are derived. She is not in
+        the end's sealed reach; she is a `dispatch_expired` follow-up on the
+        signed seat with the notice's owner, exactly once (one task row, one
+        `restore_reach.opened` seal, across two sweeps); the late report is
+        recorded (`gateway_accepted`) and releases nobody; the notice stays
+        `dispatch_expired`, its slot `served`, and her own page says it has
+        expired. The carrier's report enters at the store: SMS-1 has no
+        carrier door."""
+        app = self._app("ex1srv-w11-worker")
+        node, tag = self._hall()
+        her, flying = f"{tag}-a-taken", f"{tag}-b-flying"
+        self._member(node, her, sms="+12015550160",
+                     email=f"{tag}-a@example.edu")
+        self._member(node, flying, sms="+12015550161")
+        card, notice = self._approved_through_the_route(node)
+        clock = self._expire_mid_flight(notice, self._app("ex1srv-w11-ender"))
+
+        def during():
+            # her text is with the provider, `dispatched`, no report
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT state FROM spine.delivery_projections "
+                            "WHERE tenant_id=%s AND notice_id=%s AND "
+                            "recipient_ref=%s AND channel='sms'",
+                            (T, notice, her))
+                self.assertEqual(cur.fetchone()[0], "dispatched")
+            clock()
+            # after the end: the carrier says her text was delivered
+            self._carrier_delivered(notice, her)
+        self._beat(app, Carrier({"+12015550161": during}), Mail())
+        self.assertEqual(self._state(notice), "dispatch_expired")
+        legs = {}
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT channel, delivery_id::text, state FROM "
+                        "spine.delivery_projections WHERE tenant_id=%s AND "
+                        "notice_id=%s AND recipient_ref=%s", (T, notice, her))
+            legs = {c: (d, st) for c, d, st in cur.fetchall()}
+        self.assertEqual(legs["sms"][1], "gateway_accepted",
+                         "the carrier's late report was not recorded")
+        seal = self._seal(card, notice)
+        self.assertNotIn(legs["sms"][0], seal["reached_at_end"],
+                         "a text the provider took and no carrier reported "
+                         "was sealed as reached at the end")
+        self.assertEqual(seal["reached_at_end"], [])
+        worker._sweep(app, tenant_id=T, now=NOW)
+        self.assertEqual({m: v[:3] for m, v in
+                          self._follow_up(notice).items()},
+                         {her: (REASON, "dispatch_expired", OWNER),
+                          flying: (REASON, "dispatch_expired", OWNER)},
+                         "the late report released her, or she is not on "
+                         "the seat with the notice's owner")
+        self.assertEqual(self._tasks(notice)[her], (1, 1, [REASON]),
+                         "she is not followed up exactly once")
+        self.assertEqual(self._track(card)[1], ["served"])
+        self.assertEqual(self._state(notice), "dispatch_expired")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT page_token FROM spine.delivery_projections "
+                        "WHERE tenant_id=%s AND notice_id=%s AND "
+                        "recipient_ref=%s AND channel='email'",
+                        (T, notice, her))
+            token = cur.fetchone()[0]
+        page = self.client.get(f"/n/{token}")
+        self.assertEqual(page.status_code, 200, page.text)
+        self.assertIn("This notice has expired.", page.text)
+
+    # ── (C2) three rules read one clock-ended person: tasked once ────────
+    def test_each_person_at_a_clocks_end_is_followed_up_once_whatever_her_legs_say(
+            self):
+        """Three rules in `restore_reach.py` read a person on a notice the
+        clock ended mid-dispatch: EX1's (every signed person the end did
+        not prove reached is a `dispatch_expired` follow-up), #871's (a leg
+        her notice's end withdrew, ": never sent", is not live and opens no
+        task by itself) and SMS-1's (a sibling cancelled because the carrier
+        said "delivered first", and then failed, is a closed leg). Built by
+        rows, the shapes the three rules read: `failed-sms` has a refused
+        text (a closed leg, which alone would task her `channel_failed`) and
+        a queued mail the end withdraws; `cancelled` has a text the carrier
+        reported delivered and then failed and the mail it cancelled;
+        `withdrawn` has only a queued mail the end withdraws. Each is
+        followed up exactly once, under `dispatch_expired`, on the signed
+        seat and in the record."""
+        app = self._app("ex1srv-once-worker")
+        node, tag = self._hall()
+        failed, cancelled, withdrawn = (f"{tag}-a-failed-sms",
+                                        f"{tag}-b-cancelled",
+                                        f"{tag}-c-withdrawn")
+        self._member(node, failed, sms="+12015550162",
+                     email=f"{tag}-a@example.edu")
+        self._member(node, cancelled, sms="+12015550163",
+                     email=f"{tag}-b@example.edu")
+        self._member(node, withdrawn, email=f"{tag}-c@example.edu")
+        card = self._card()
+        notice = self._due_dispatching(node, card, rows=[
+            (failed, "sms", "+12015550162", "failed"),
+            (failed, "email", f"{tag}-a@example.edu", "queued"),
+            (cancelled, "sms", "+12015550163", "failed"),
+            (cancelled, "email", f"{tag}-b@example.edu",
+             "endpoint_suppressed", "cancelled: sms delivered first"),
+            (withdrawn, "email", f"{tag}-c@example.edu", "queued")])
+        self._end_and_sweep(app)
+        worker._sweep(app, tenant_id=T, now=NOW)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT recipient_ref, detail FROM "
+                        "spine.delivery_projections WHERE tenant_id=%s AND "
+                        "notice_id=%s AND channel='email' AND "
+                        "recipient_ref IN (%s,%s)",
+                        (T, notice, failed, withdrawn))
+            for ref, detail in cur.fetchall():
+                self.assertIn(": never sent", detail or "",
+                              f"{ref}'s mail was not withdrawn by the end")
+        self.assertEqual({m: v[:3] for m, v in
+                          self._follow_up(notice).items()},
+                         {m: (REASON, "dispatch_expired", OWNER)
+                          for m in (failed, cancelled, withdrawn)})
+        self.assertEqual(self._tasks(notice),
+                         {m: (1, 1, [REASON])
+                          for m in (failed, cancelled, withdrawn)},
+                         "a person at the clock's end was followed up other "
+                         "than exactly once, or under another reason")
 
 
 class TheModelAndTheStoreServeOnTheSameEnds(unittest.TestCase):
