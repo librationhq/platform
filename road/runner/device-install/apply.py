@@ -1,6 +1,7 @@
 """Seal an already approved offline packet. The public entry never starts a service."""
 
 import argparse
+import base64
 from contextlib import contextmanager
 import fcntl
 import grp
@@ -16,6 +17,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import tarfile
 import tempfile
 
 
@@ -24,12 +26,15 @@ ACCOUNT = "libration-ci"
 HOME = Path("/Users/libration-ci")
 APPLE_PYTHON = Path("/Library/Developer/CommandLineTools/usr/bin/python3")
 RUNNER_ARCHIVE = "25a065af409ffa317ab4d5a3b614dd15fc9c40f2172bc1b35a1b1258e919a388"
+PYTHON_ARCHIVE = "167ad04069d3c43f087d995336e36b879ec2ad8dfcf99112c034350240d9ecdb"
+PYTHON_ARCHIVE_LIMIT = 64 * 1024**2
 REGISTRATION = "registration-2.338.2"
 CONFIG = "libexec/host-v1/config.json"
 RECORDS = (".runner", ".credentials", ".credentials_rsaparams")
 PRIVATE = ("app/_diag", "app/_work", "app/_tmp", "state/slot")
 MARKER = b"libration-device-incoming-v1\n"
 LIMIT = 16 * 1024**2
+ASSEMBLY_PATHS = ("runner_archive", "python_archive", "launcher", "image", "output")
 FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
 DIR = FLAGS | os.O_DIRECTORY
 
@@ -222,6 +227,91 @@ def copy_verified(src, dest, expected, max_size=8 * 1024**3):
         os.fsync(output.fileno())
 
 
+def unpack_python(archive, destination):
+    # Apple Python 3.9 has no tar extraction filter. Screen the inventory and
+    # let system bsdtar handle extraction in the private operator directory.
+    entries = {}
+    total = 0
+    with tarfile.open(archive, "r:gz") as source:
+        for member in source:
+            name = member.name.removeprefix("./").rstrip("/")
+            key = name.casefold()
+            total += member.size
+            require(len(entries) < 22000 and 0 <= member.size and total <= 1024**3,
+                    "release archive inventory exceeds its bound")
+            require(path_safe(name) and (name.startswith("python/") or (name == "python" and member.isdir())) and
+                    key not in entries and (member.isfile() or member.isdir() or member.issym()),
+                    "unexpected vendor archive entry")
+            entries[key] = member.isdir()
+            if member.issym():
+                link = member.linkname
+                resolved = posixpath.normpath(posixpath.join(posixpath.dirname(name), link))
+                require(link and not link.startswith("/") and path_safe(resolved) and resolved.startswith("python/"),
+                        "unsafe vendor archive link")
+    require(entries and all(entries.get(parent.as_posix(), True) for key in entries
+                            for parent in PurePosixPath(key).parents), "archive traverses a vendor link or file")
+    destination.mkdir(mode=0o700)
+    subprocess.run(["/usr/bin/bsdtar", "-xf", archive, "-C", destination, "--no-same-owner", "--no-same-permissions",
+                    "--no-acls", "--no-xattrs", "--no-fflags", "--no-mac-metadata"],
+                   env={"LC_ALL": "C"}, check=True, timeout=180)
+
+
+ASSEMBLY_ENTRY = """
+import sys
+
+runtime, kit = sys.argv[1:3]
+if (sys.version_info[:3] != (3, 14, 10) or
+        not (sys.flags.isolated and sys.flags.no_site and sys.flags.dont_write_bytecode) or
+        sys.executable != runtime + '/bin/python3.14' or
+        any(prefix != runtime for prefix in (sys.prefix, sys.exec_prefix, sys.base_prefix, sys.base_exec_prefix)) or
+        any(not path.startswith(runtime + '/') or '..' in path.split('/') for path in sys.path)):
+    raise SystemExit('private Python version, prefix or standard library differs')
+
+import pathlib
+from compression import zstd
+from runpy import run_path
+
+stdlib = pathlib.Path(runtime) / 'lib/python3.14'
+if not all(pathlib.Path(module.__file__).resolve().is_relative_to(stdlib) for module in (pathlib, zstd)):
+    raise SystemExit('private Python standard library differs')
+
+script = kit + '/prepare.py'
+sys.path.append(kit)
+sys.argv = [script, 'assemble', kit, *sys.argv[3:]]
+run_path(script, run_name='__main__')
+"""
+
+
+def bootstrap_assemble(args, python_pin=PYTHON_ARCHIVE, *, launch=subprocess.run):
+    uid = os.geteuid()
+    checked_ancestors(args.output.parent, uid)
+    parent_info = args.output.parent.lstat()
+    require(parent_info.st_uid == uid and stat.S_IMODE(parent_info.st_mode) == 0o700,
+            "assembly needs an operator-owned mode-0700 output parent")
+    acl([args.output.parent])
+    require(not os.path.lexists(args.output), "output already exists")
+    with tempfile.TemporaryDirectory(prefix="device-bootstrap-", dir=args.output.parent) as path:
+        scratch = Path(path)
+        kit = scratch / "kit"
+        kit.mkdir(mode=0o700)
+        copy_verified(args.kit / "kit.json", kit / "kit.json", args.kit_sha256, LIMIT)
+        plan = json.loads((kit / "kit.json").read_bytes())
+        require(plan["schema"] == "libration-device-kit-v1", "unexpected protected source kit schema")
+        for name in ("apply.py", "prepare.py"):
+            projected = base64.b64decode(plan["blobs"][f"road/runner/device-install/{name}"], validate=True)
+            copy_verified(args.kit / name, kit / name, hashlib.sha256(projected).hexdigest(), 64 * 1024)
+        archive = scratch / "python.tar.gz"
+        copy_verified(args.python_archive, archive, python_pin, PYTHON_ARCHIVE_LIMIT)
+        unpack_python(archive, scratch / "runtime")
+        runtime = scratch / "runtime/python"
+        python = runtime / "bin/python3.14"
+        with ordinary(python) as (_, info):
+            require(info.st_mode & stat.S_IXUSR, "private Python executable is missing or lacks execute permission")
+        launch([python, "-I", "-S", "-B", "-c", ASSEMBLY_ENTRY, runtime, kit, args.kit_sha256,
+                args.runner_archive, archive, args.launcher, args.image, args.output], cwd=scratch,
+               env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"}, check=True)
+
+
 def verify_installed(root, inventory, owner, gid, uid, runner_gid, *, registered=False):
     require(stat.S_ISDIR(root.lstat().st_mode), "installed prefix is not a direct directory")
     ignored = {"listener.lock", *PRIVATE}
@@ -388,9 +478,22 @@ def main():
         privileged.add_argument("sha256")
     registration = commands.add_parser("prepare-registration")
     registration.add_argument("--preserve-unregistered", action="store_true")
+    assembly = commands.add_parser("bootstrap-assemble")
+    assembly.add_argument("kit", type=Path)
+    assembly.add_argument("kit_sha256")
+    for name in ASSEMBLY_PATHS:
+        assembly.add_argument(name, type=Path)
     args = parser.parse_args()
     os.umask(0o077)
     try:
+        if args.stage == "bootstrap-assemble":
+            require(os.geteuid() != 0 and sys.flags.isolated and sys.flags.no_site and sys.flags.dont_write_bytecode
+                    and Path(sys.executable) == APPLE_PYTHON and sys.platform == "darwin" and platform.machine() == "arm64",
+                    "requires the isolated Apple Python on ARM64 under the physical operator")
+            for name in ("kit", *ASSEMBLY_PATHS):
+                setattr(args, name, getattr(args, name).absolute())
+            bootstrap_assemble(args)
+            return
         if args.stage == "prepare-registration":
             user = pwd.getpwuid(os.geteuid())
             require(sys.flags.isolated and user.pw_name == ACCOUNT and Path(user.pw_dir) == HOME,
@@ -406,7 +509,9 @@ def main():
         else:
             import_registration(args.folder.absolute(), args.sha256, uid, gid)
             print("Registration state copied. Run the installed verify-registered reader as libration-ci.")
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+    except KeyboardInterrupt:
+        parser.exit(130, "device install interrupted\n")
+    except (OSError, ValueError, KeyError, TypeError, tarfile.TarError, subprocess.SubprocessError) as error:
         reason = str(error) if type(error) is ValueError else "missing, invalid or busy prerequisite"
         parser.exit(1, f"device install: {reason}\n")
 

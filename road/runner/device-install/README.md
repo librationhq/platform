@@ -22,18 +22,33 @@ python3.14 road/runner/device-install/prepare.py project \
   "$repo" "$plan" "$run_metadata" "$artifact_listing" "$kit"
 ```
 
-The three-file kit contains `kit.json`, `prepare.py` and `apply.py`. Transfer the exact three printed SHA-256 values from the protected handoff. Keep the complete run responses and Git checkout with the agents. The kit contains neither. The physical operator checks all three hashes before executing the consumer. Assembly checks the kit hash and the consumer script bytes again. It needs only local files, with no clone, GitHub sign-in or App credential.
+The three-file kit contains `kit.json`, `prepare.py` and `apply.py`. Transfer the three printed SHA-256 values from the protected handoff. Keep the complete run responses and Git checkout with the agents. The physical bootstrap checks the `apply.py` digest before interpreting its bytes. It then copies and checks every kit file against the approved kit and verifies the archived Python before extraction. Assembly uses local files. A clone, GitHub sign-in and App credential stay outside the physical handoff.
 
 ## Assemble the physical packet
 
 Use official runner `2.338.2` for Darwin ARM64 and the exact Astral CPython `3.14.10` Darwin ARM64 install-only gzip from release `20261123`. The preparer checks the published SHA-256 values before opening either archive. The official Astral generator moves members from `python/install/` to `python/`, and the packet requires a real `python/bin/python3.14` plus its private library. The real archives and installed interpreter must still pass their first device check. Use the protected JobVM build and sign steps to prepare the launcher. The preparer verifies that binary's hash and strict signature, then uses the reviewed service inventory and plist generator. [GitHub runner release](https://github.com/actions/runner/releases/tag/v2.338.2) · [Astral release](https://github.com/astral-sh/python-build-standalone/releases/tag/20261123) · [Astral archive construction](https://github.com/astral-sh/python-build-standalone/blob/20261123/src/release.rs)
 
+Use the existing Apple Command Line Tools Python in the unprivileged physical operator's terminal. The protected handoff supplies `apply_sha` and `kit_sha`. Supply absolute direct paths, with the packet's output parent owned by that operator at mode `0700`.
+
 ```sh
-/usr/bin/env -i "$operator_python" "$kit/prepare.py" assemble "$kit" "$kit_sha" \
+/usr/bin/env -i /Library/Developer/CommandLineTools/usr/bin/python3 -I -S -B -c '
+import hashlib, os, stat, sys
+with os.fdopen(os.open(sys.argv[1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as script:
+    info = os.fstat(script.fileno())
+    if not stat.S_ISREG(info.st_mode) or not 0 < info.st_size <= 65536:
+        raise SystemExit("invalid device installer file")
+    data = script.read(65537)
+if hashlib.sha256(data).hexdigest() != sys.argv[2]:
+    raise SystemExit("device installer digest differs")
+sys.argv = sys.argv[1:2] + sys.argv[3:]
+exec(compile(data, "device-install/apply.py", "exec"), {"__name__": "__main__"})
+' "$kit/apply.py" "$apply_sha" bootstrap-assemble "$kit" "$kit_sha" \
   "$runner_archive" "$python_archive" "$signed_launcher" "$image_files" "$packet"
 ```
 
-Use the physical operator's trusted Python 3.14 and a private output parent. The exact product image files and official release payloads reach this side through the approved transfer. Keep them on the physical side. The resulting `payload/` tree includes an 8 GiB logical sparse disk. Preserve the holes if transferring that directory. Keep the packet outside the runner's writable paths. Give the dedicated account read access to the stage archive, signed probe, and screened scripts through the agreed transfer. The printed `bundle.json` digest and script checksums bind the physical handoff. A missing or mismatched input leaves the packet unpublished.
+Apple Python 3.9 checks and copies the kit and pinned Astral gzip into fresh operator-private scratch. It screens the archive's inventory and uses Apple's `bsdtar` for extraction. The temporary Astral interpreter starts with a cleared environment and checks its exact version, executable, prefixes and private standard library before loading the copied consumer. Normal terminal interruption discards the temporary bootstrap scratch. After an abrupt stop, a retry picks fresh scratch. Preserve any packet already published and verify its manifest before use. Retire an orphaned `device-bootstrap-*` directory only after verifying its operator ownership and that the prior command has stopped.
+
+Keep the exact product image and official releases on the physical side. The resulting `payload/` tree includes an 8 GiB logical sparse disk. Preserve the holes if transferring that directory. Keep the packet outside the runner's writable paths. Give the dedicated account read access to the stage archive, signed probe, and screened scripts through the agreed transfer. The printed `bundle.json` digest and script checksums bind the physical handoff. A missing or mismatched input leaves the packet unpublished.
 
 ## Stage under the standard account
 

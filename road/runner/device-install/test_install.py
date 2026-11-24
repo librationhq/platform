@@ -1,11 +1,15 @@
 """Fictional device delivery through the same copy and commit operation."""
 import hashlib
 import importlib.util
+import base64
 import io
 import os
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import tarfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -172,6 +176,101 @@ class Installation(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "existing registration state was preserved"):
             stage(preserve=True)
         self.assertTrue((target / ".runner").exists())
+
+    def bootstrap_fixture(self):
+        kit = self.folder / "fictional-kit"
+        kit.mkdir()
+        scripts = {name: b"fictional script bytes\n" for name in ("apply.py", "prepare.py")}
+        for name, data in scripts.items():
+            (kit / name).write_bytes(data)
+        receipt = self.app.encoded({"schema": "libration-device-kit-v1", "blobs": {
+            f"road/runner/device-install/{name}": base64.b64encode(data).decode("ascii")
+            for name, data in scripts.items()}, "receipt": {}})
+        (kit / "kit.json").write_bytes(receipt)
+        archive = self.folder / "fictional-python.tar.gz"
+        with tarfile.open(archive, "w:gz") as output:
+            for name in ("python/bin/python3.14", "python/lib/python3.14/pathlib/__init__.py"):
+                data = b"ordinary fictional runtime\n"
+                entry = tarfile.TarInfo(name)
+                entry.mode, entry.size = 0o755, len(data)
+                output.addfile(entry, io.BytesIO(data))
+        pin = hashlib.sha256(archive.read_bytes()).hexdigest()
+        args = SimpleNamespace(kit=kit, kit_sha256=hashlib.sha256(receipt).hexdigest(), python_archive=archive,
+                               runner_archive=self.folder / "runner", launcher=self.folder / "launcher",
+                               image=self.folder / "image", output=self.folder / "output")
+        return args, pin
+
+    def test_offline_bootstrap_copies_verified_inputs_and_discards_interrupted_scratch(self):
+        args, pin = self.bootstrap_fixture()
+        paths = []
+
+        def child(command, **options):
+            runtime, kit = map(Path, command[6:8])
+            paths.append(runtime.parent.parent)
+            self.assertEqual(command[:5], [runtime / "bin/python3.14", "-I", "-S", "-B", "-c"])
+            self.assertEqual(options["env"], {"PATH": "/usr/bin:/bin", "LC_ALL": "C"})
+            self.assertEqual((kit / "kit.json").read_bytes(), (args.kit / "kit.json").read_bytes())
+            self.assertEqual((kit / "apply.py").read_bytes(), (args.kit / "apply.py").read_bytes())
+            self.assertEqual(Path(command[10]).read_bytes(), args.python_archive.read_bytes())
+            self.assertEqual(options["cwd"].stat().st_mode & 0o777, 0o700)
+            if len(paths) == 1:
+                raise KeyboardInterrupt
+
+        with self.assertRaises(KeyboardInterrupt):
+            self.app.bootstrap_assemble(args, pin, launch=child)
+        self.assertFalse(paths[0].exists())
+        self.assertFalse(args.output.exists())
+        self.app.bootstrap_assemble(args, pin, launch=child)
+        self.assertNotEqual(paths[0], paths[1])
+        self.assertFalse(paths[1].exists())
+
+    def test_offline_bootstrap_refuses_changed_script_or_archive_before_launch(self):
+        args, pin = self.bootstrap_fixture()
+        script = args.kit / "prepare.py"
+        previous = script.read_bytes()
+        for path in (script, args.python_archive):
+            with self.subTest(path=path.name), patch.object(self.app, "unpack_python") as unpack:
+                path.write_bytes(b"changed fictional bytes")
+                with self.assertRaisesRegex(ValueError, "delivery digest differs"):
+                    self.app.bootstrap_assemble(args, pin, launch=self.fail)
+                unpack.assert_not_called()
+                self.assertFalse(list(self.folder.glob("device-bootstrap-*")))
+                script.write_bytes(previous)
+
+    def test_apple_entry_refuses_bad_pins_and_child_rejects_an_external_prefix(self):
+        args, _ = self.bootstrap_fixture()
+        marker = self.folder / "fictional-script-ran"
+        (args.kit / "prepare.py").write_text(f"open({str(marker)!r}, 'w').close()\n")
+        command = [self.app.APPLE_PYTHON, "-I", "-S", "-B", HERE / "apply.py", "bootstrap-assemble",
+                   args.kit, args.kit_sha256, *(getattr(args, name) for name in self.app.ASSEMBLY_PATHS)]
+        result = subprocess.run(command, capture_output=True, text=True, env={}, timeout=10)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("delivery digest differs", result.stderr)
+        result = subprocess.run([sys.executable, "-I", "-S", "-B", "-c", self.app.ASSEMBLY_ENTRY,
+                                 self.folder / "private-runtime", args.kit],
+                                capture_output=True, text=True, env={}, timeout=10)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("private Python version, prefix or standard library differs", result.stderr)
+        self.assertFalse(marker.exists())
+        self.assertFalse(args.output.exists())
+
+    def test_documented_apple_entry_checks_the_script_before_interpreting_its_bytes(self):
+        readme = (HERE / "README.md").read_text().split("## Assemble the physical packet", 1)[1]
+        bootstrap = readme.split(" -I -S -B -c '\n", 1)[1].split("\n' ", 1)[0]
+        script = self.folder / "fictional-apply.py"
+        marker = self.folder / "fictional-script-ran"
+        original = b"print('verified fictional entry')\n"
+        script.write_bytes(original + f"open({str(marker)!r}, 'w').close()\n".encode())
+        command = [self.app.APPLE_PYTHON, "-I", "-S", "-B", "-c", bootstrap, script,
+                   hashlib.sha256(original).hexdigest()]
+        result = subprocess.run(command, capture_output=True, text=True, env={}, timeout=10)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("device installer digest differs", result.stderr)
+        self.assertFalse(marker.exists())
+        script.write_bytes(original)
+        result = subprocess.run(command, capture_output=True, text=True, env={}, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "verified fictional entry\n")
 
 
 if __name__ == "__main__":

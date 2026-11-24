@@ -14,10 +14,10 @@ import tarfile
 import tempfile
 import types
 
-from apply import CONFIG, RUNNER_ARCHIVE, copy_verified, digest, encoded, file_digest, make_manifest, ordinary, require, tree
+from apply import (ASSEMBLY_PATHS, CONFIG, PYTHON_ARCHIVE, PYTHON_ARCHIVE_LIMIT, RUNNER_ARCHIVE, copy_verified,
+                   digest, encoded, file_digest, make_manifest, ordinary, require, tree, unpack_python)
 
 
-PYTHON_ARCHIVE = "167ad04069d3c43f087d995336e36b879ec2ad8dfcf99112c034350240d9ecdb"
 GIT = {"PATH": "/usr/bin:/bin", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null",
        "GIT_NO_LAZY_FETCH": "1", "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"}
 HOST = "libexec/host-v1"
@@ -80,26 +80,6 @@ def trusted_module(name, raw):
     result = types.ModuleType(name)
     exec(compile(raw, name, "exec"), result.__dict__)
     return result
-
-
-def unpack(path, output, prefix=None):
-    with tarfile.open(path, "r:gz") as archive:
-        members = archive.getmembers()
-        require(0 < len(members) <= 22000 and sum(entry.size for entry in members) <= 1024**3,
-                "release archive inventory exceeds its bound")
-        names = set()
-        for member in members:
-            # The data filter verifies each link during extraction.
-            name = member.name.removeprefix("./").rstrip("/")
-            if name in {"", "."} and member.isdir() and prefix is None:
-                continue
-            require(name and not name.startswith("/") and all(part not in {"", ".", ".."} for part in name.split("/"))
-                    and not any(ord(char) < 32 or ord(char) == 127 for char in name) and
-                    name.casefold() not in names and (prefix is None or name == prefix or name.startswith(prefix + "/"))
-                    and (member.isfile() or member.isdir() or member.issym()), "unexpected vendor archive entry")
-            names.add(name.casefold())
-        output.mkdir(mode=0o700)
-        archive.extractall(output, members=members, filter="data")
 
 
 def restore_root(compressed, output, expected, size):
@@ -187,7 +167,7 @@ def prepare(args, folder, plan, accepted, blobs):
         (packet / name).write_bytes(value)
         scripts[name] = hashlib.sha256(value).hexdigest()
     copy_verified(args.runner_archive, stage / "release.tar.gz", RUNNER_ARCHIVE, 512 * 1024**2)
-    copy_verified(args.python_archive, work / "python.tar.gz", PYTHON_ARCHIVE, 64 * 1024**2)
+    copy_verified(args.python_archive, work / "python.tar.gz", PYTHON_ARCHIVE, PYTHON_ARCHIVE_LIMIT)
     (payload / "state").mkdir(parents=True)
     guard = blobs["road/runner/service/runner-service.pl"]
     (payload / "runner-service.pl").write_bytes(guard)
@@ -208,7 +188,7 @@ def prepare(args, folder, plan, accepted, blobs):
     (payload / "libration-job-vm").chmod(0o755)
     subprocess.run(["/usr/bin/codesign", "--verify", "--strict", payload / "libration-job-vm"], check=True, timeout=30,
                    env={"LC_ALL": "C"})
-    unpack(work / "python.tar.gz", work / "runtime", "python")
+    unpack_python(work / "python.tar.gz", work / "runtime")
     host.parent.mkdir()
     (work / "runtime/python").rename(host)
     with ordinary(host / "bin/python3.14"):
@@ -260,7 +240,7 @@ def main():
     assembly = commands.add_parser("assemble")
     assembly.add_argument("kit", type=Path)
     assembly.add_argument("kit_sha256")
-    for name in ("runner_archive", "python_archive", "launcher", "image", "output"):
+    for name in ASSEMBLY_PATHS:
         assembly.add_argument(name, type=Path)
     args = parser.parse_args()
     os.umask(0o077)
@@ -269,6 +249,11 @@ def main():
         for key, path in vars(args).items():
             if isinstance(path, Path):
                 setattr(args, key, path.absolute())
+        if args.command == "assemble":
+            runtime = args.kit.parent / "runtime/python"
+            require(sys.flags.isolated and sys.flags.no_site and sys.flags.dont_write_bytecode and
+                    Path(sys.executable) == runtime / "bin/python3.14" and Path(sys.base_prefix) == runtime,
+                    "assembly requires the verified private bootstrap runtime")
         require(not os.path.lexists(args.output), "output already exists")
         with tempfile.TemporaryDirectory(prefix="device-prepare-", dir=args.output.parent) as temporary:
             prepared = Path(temporary)

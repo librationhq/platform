@@ -171,7 +171,7 @@ class Packet(unittest.TestCase):
             archive = root / "release.tgz"
             release(archive, {"another/bin/python3.14": b"fictional bytes"})
             with self.assertRaisesRegex(ValueError, "unexpected vendor archive entry"):
-                prepare.unpack(archive, root / "runtime", "python")
+                apply.unpack_python(archive, root / "runtime")
             self.assertFalse((root / "runtime").exists())
             compressed = root / "disk.zst"
             compressed.write_bytes(zstd.compress(b"1234"))
