@@ -171,6 +171,8 @@ def observe_failure(event, active, allowed):
         scope, module = "fixture", active["module"]
     else:
         scope = "test" if test else "unknown"
+        if raw is None:
+            module = observed_module(event.get("module"), allowed)
     kind, site = event["kind"], event["assertion"]
     require(isinstance(kind, str) and kind in KINDS)
     if kind != "assertion" or not coordinate(site) or site["path"] not in allowed:
@@ -311,7 +313,8 @@ def publish(receipt):
             name = row["test"] or row["module"] or "unknown"
             site = row["assertion"]
             location = f"{site['path']}:{site['line']}" if site else "assertion location unavailable"
-            message = f"Worker {worker} {row['scope']} {row['kind']}: {name} ({location})"
+            scope = "module" if row["scope"] == "unknown" and row["module"] else row["scope"]
+            message = f"Worker {worker} {scope} {row['kind']}: {name} ({location})"
             yield command("error", FAILURE_TITLE, message, site)
 
 

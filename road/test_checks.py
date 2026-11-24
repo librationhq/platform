@@ -257,7 +257,10 @@ class Suite(Tmp):
         self.assertEqual(by_test[prefix + "test_real_failure"]["assertion"], {"path": source, "line": 16})
         self.assertEqual(by_test[prefix + "test_repeated_failure"]["assertion"], {"path": source, "line": 26})
         self.assertEqual(len(failures[0]), 3)
-        self.assertEqual(failures[1], [{"event": "failure", "kind": "error", "test": None, "assertion": None}])
+        self.assertEqual(failures[1], [{
+            "event": "failure", "kind": "error", "test": None,
+            "module": "packages.spine.tests.test_receipt_b", "assertion": None,
+        }])
 
     def test_the_suite_receipt_distinguishes_exit_without_a_result_from_an_empty_run(self):
         tree = self.make(

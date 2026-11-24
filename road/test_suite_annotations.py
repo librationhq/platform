@@ -126,6 +126,24 @@ class SuiteAnnotations(unittest.TestCase):
         ])
         self.assertEqual(second["result"], dict(success=True, tests=1))
 
+    def test_a_nameless_failure_can_name_only_a_tracked_module(self):
+        hidden = PACKAGE + ".FICTIONAL_PRIVATE"
+        self.receipt(1, [
+            ("start", dict(worker=1, modules=[self.module, self.other])),
+            ("module", dict(module="unittest.loader", phase="test")),
+            ("failure", dict(test=None, module=self.other, kind="error", assertion=None)),
+            ("failure", dict(test=None, module=hidden, kind="error", assertion=None)),
+            ("module_end", dict(module="unittest.loader", phase="test")),
+            ("result", dict(tests=2, success=False)),
+            ("exit", dict(code=1)),
+        ])
+        annotations = self.publish(f"1:{self.module},{self.other}")
+        messages = [row["message"] for row in annotations if row["annotation_level"] == "failure"]
+        self.assertIn(f"Worker 1 module error: {self.other} (assertion location unavailable)", messages)
+        row, withheld = self.read(annotations)["receipt"]["lanes"][0]["failures"]
+        self.assertEqual(row, dict(test=None, module=self.other, scope="unknown", kind="error", assertion=None))
+        self.assertIsNone(withheld["module"])
+
     def test_truncation_reports_last_unfinished_phase_in_oracle_lane(self):
         self.receipt(6, [
             ("start", dict(worker=6, modules=[self.module, self.other])),

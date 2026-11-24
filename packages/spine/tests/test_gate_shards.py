@@ -629,6 +629,26 @@ class Example(unittest.TestCase):
         self.assertIn({"event": "result", "tests": 2, "success": False}, events)
         self.assertEqual(events[-1], {"event": "exit", "code": 1})
 
+    def test_actual_oracle_slice_names_a_module_fixture_without_its_prose(self):
+        self.module.write_text("""import unittest
+
+def setUpModule():
+    raise RuntimeError("FICTIONAL_MODULE_FIXTURE")
+
+class Example(unittest.TestCase):
+    def test_never_runs(self):
+        pass
+""")
+        ran = _run(self.root, **self.receipt_env())
+        self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)
+        module = "packages.spine.tests.test_scratch"
+        self.assertIn(f"ERROR: {module}", ran.stdout)
+        self.assertNotRegex(ran.stdout + ran.stderr, r"FICTIONAL_MODULE_FIXTURE|Traceback")
+        failures = [event for event in self.read_receipt() if event["event"] == "failure"]
+        self.assertEqual(failures, [
+            {"event": "failure", "kind": "error", "test": None, "module": module, "assertion": None},
+        ])
+
     def test_actual_oracle_slice_reports_an_active_fixture_before_signal_cleanup(self):
         ready, release = self.root / "ready", self.root / "release"
         self.module.write_text("""import os

@@ -34,7 +34,8 @@ def log_lines(stream, *, failures_only=False):
             kind = event["kind"]
             if kind not in _FAILURE_LABELS:
                 continue
-            label = f"{name.rsplit('.', 1)[-1]} ({name})" if name else "outer fixture or loader"
+            module = _name(event.get("module"))
+            label = f"{name.rsplit('.', 1)[-1]} ({name})" if name else module or "outer fixture or loader"
             site = event["assertion"]
             if (isinstance(site, dict)
                     and isinstance(path := site.get("path"), str) and _SOURCE.fullmatch(path)
@@ -67,6 +68,18 @@ def _test_name(test):
     # Fixture holders and loader placeholders never ran as tests.
     if isinstance(test, unittest.TestCase) and type(test).__module__ != "unittest.loader":
         return _name(unittest.TestCase.id(test))
+    return None
+
+
+def _requested_module(tree, name):
+    # A loader placeholder can keep only the failed component of a dotted
+    # name. The original request is the evidence of which file was selected.
+    module = _name(name)
+    while module and "." in module:
+        source = tree.joinpath(*module.split(".")).with_suffix(".py")
+        if source.is_file() and source.resolve().is_relative_to(tree):
+            return module
+        module, _, _ = module.rpartition(".")
     return None
 
 
@@ -129,13 +142,17 @@ def run(path, args):
         def record(event, **fields):
             _write(stream, event, **fields)
 
+        active_modules = []
+
         @contextmanager
         def activity(module, phase):
             name = _name(module)
             record("module", module=name, phase=phase)
+            active_modules.append(name)
             try:
                 yield
             finally:
+                active_modules.pop()
                 record("module_end", module=name, phase=phase)
 
         class Suite(unittest.TestSuite):
@@ -175,7 +192,12 @@ def run(path, args):
 
             def loadTestsFromName(self, name, module=None):
                 with activity(name, "load"):
-                    return super().loadTestsFromName(name, module)
+                    tests = super().loadTestsFromName(name, module)
+                if type(tests) is Suite:
+                    for test in tests:
+                        if type(test) is unittest.loader._FailedTest:
+                            test._road_receipt_module = _requested_module(tree, name)
+                return tests
 
         class Result(unittest.TextTestResult):
             def __init__(self, *args, **kwargs):
@@ -217,7 +239,16 @@ def run(path, args):
                         if self.failures_seen[name] or assertion is None:
                             return
                     self.failures_seen[name] = assertion is not None
-                record("failure", kind=kind, test=name, assertion=assertion)
+                identity = {}
+                if name is None:
+                    if type(test) is unittest.loader._FailedTest:
+                        module = getattr(test, "_road_receipt_module", None)
+                    else:
+                        fixture = active_modules[-1] if active_modules else None
+                        module = fixture if _requested_module(tree, fixture) == fixture else None
+                    if module is not None:
+                        identity["module"] = module
+                record("failure", kind=kind, test=name, assertion=assertion, **identity)
 
             def addFailure(self, test, error):
                 self.observe_failure(test, "assertion", _assertion(tree, error))
