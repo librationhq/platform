@@ -184,11 +184,14 @@ def _judged_inside_the_hang_guard(test):
 
 
 class _StampedWrite:
-    """The organ's cursor, handed on to its park write. Right after that
-    write's INSERT returns or raises, and before its next statement, it
-    reads the organ's own `pg_stat_activity` row on another connection: the
-    server's start of that very INSERT (`query_start`), its end and its
-    text — the database's record of when the park write began."""
+    """The organ's cursor, handed on to its park write. Immediately BEFORE
+    that write's INSERT it reads, on the same cursor inside the organ's own
+    transaction, the lock timeout in force for the INSERT — whatever the
+    record step or `open_task` itself set — which is what PostgreSQL will
+    enforce on it (#874, round three). Right AFTER the INSERT returns or
+    raises, and before its next statement, it reads the organ's own
+    `pg_stat_activity` row on another connection: the server's start of
+    that very INSERT (`query_start`), its end and its text."""
 
     def __init__(self, cur, *, clock, pid, steps):
         self._cur, self._clock, self._pid, self._steps = cur, clock, pid, steps
@@ -197,20 +200,24 @@ class _StampedWrite:
         return getattr(self._cur, name)
 
     def execute(self, query, *args, **kwargs):
+        if ("write" in self._steps.marked or not str(query).lstrip()
+                .startswith("INSERT INTO spine.escalation_tasks")):
+            return self._cur.execute(query, *args, **kwargs)
+        [lt] = self._cur.execute(
+            "SELECT setting::int FROM pg_settings WHERE name = "
+            "'lock_timeout'").fetchone()
         granted = False
         try:
             out = self._cur.execute(query, *args, **kwargs)
             granted = True
             return out
         finally:
-            if ("write" not in self._steps.marked and str(query).lstrip()
-                    .startswith("INSERT INTO spine.escalation_tasks")):
-                start, end, text = self._clock.execute(
-                    "SELECT query_start, state_change, query FROM "
-                    "pg_stat_activity WHERE pid = %s",
-                    (self._pid,)).fetchone()
-                self._steps.mark("write", {"start": start, "end": end,
-                                           "text": text, "granted": granted})
+            start, end, text = self._clock.execute(
+                "SELECT query_start, state_change, query FROM "
+                "pg_stat_activity WHERE pid = %s", (self._pid,)).fetchone()
+            self._steps.mark("write", {
+                "start": start, "end": end, "text": text,
+                "granted": granted, "lock_timeout_ms": lt})
 
 
 class _Steps:
@@ -538,8 +545,10 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         human's deadlock check runs `dt` after the human began waiting; the
         organ yields `lt` after its park write began to wait. So the race can
         be judged only when the park write began within `dt - lt` of the
-        human's wait. `lt` is read from the organ's own session at the write
-        (what PostgreSQL enforces), `dt` from the server, the human's wait
+        human's wait. `lt` is read on the organ's own cursor, inside its own
+        transaction, immediately before the park write's INSERT — whatever
+        the record step or `open_task` set, what PostgreSQL enforces on that
+        statement (#874, round three) — `dt` from the server, the human's wait
         from `pg_locks`, and the park write's start from the organ's own
         `pg_stat_activity` row (`_StampedWrite`). A park write that began
         later — a stalled runner, whoever spent the time — is
@@ -597,12 +606,6 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         def paused(cur, **kwargs):
             if kwargs.get("card_id") != card:
                 return real_open(cur, **kwargs)
-            # The lock timeout the organ's record step runs under, read from
-            # its own session inside its own transaction: what PostgreSQL
-            # will enforce on the park write (ms; 0 = none).
-            [lt] = cur.execute("SELECT setting::int FROM pg_settings WHERE "
-                               "name = 'lock_timeout'").fetchone()
-            steps.mark("lock_timeout_ms", lt)
             steps.mark("holding")
             steps.until("release")
             return real_open(_StampedWrite(cur, clock=clock, pid=organ_pid,
@@ -691,7 +694,8 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         # when the park write began within `dt - lt` of the human's wait.
         [dt] = watch.execute("SELECT setting::int FROM pg_settings WHERE "
                              "name = 'deadlock_timeout'").fetchone()
-        lt, write = steps.marked["lock_timeout_ms"], steps.marked.get("write")
+        write = steps.marked.get("write")
+        lt = None if write is None else write["lock_timeout_ms"]
         if write is not None and 0 < lt < dt:
             if not write["text"].lstrip().startswith(
                     "INSERT INTO spine.escalation_tasks"):
