@@ -99,7 +99,7 @@ describe('record requests for the shield seats', () => {
     await waitFor(() => expect(screen.getByRole('status').textContent)
       .toContain('Flood ffffffff closed; 2 requests answered'))
     expect(calls.some(c => c.startsWith(
-      'POST /api/console/record-requests/floods/ffffffff-0000-4000-8000-000000000001/close'
+      'POST /api/console/record-requests/floods/ffffffff-0000-4000-8000-000000000001/end'
       ) && c.includes('"answer_all_not_a_record_request":true'))).toBe(true)
   })
 })

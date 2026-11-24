@@ -12,7 +12,7 @@ Any other seat gets one fixed 403; no session gets the guard's 401.
   * `POST …/{request_id}/pass {reason}`: the officer passes a request to the
     backup, with a reason from a closed set; it never returns to her, and she
     cannot answer it after.
-  * `POST …/floods/{flood_id}/close {answer_all_not_a_record_request}`: a seat
+  * `POST …/floods/{flood_id}/end {answer_all_not_a_record_request}`: a seat
     closes a flood episode, and may give the set it marked one bulk
     `not_a_record_request`.
 
@@ -125,7 +125,7 @@ def pass_request(request_id: uuid.UUID, body: PassIn,
             "passed_by": operator.handle, "reason": body.reason}
 
 
-@router.post("/floods/{flood_id}/close")
+@router.post("/floods/{flood_id}/end")
 def close_flood(flood_id: uuid.UUID, body: FloodCloseIn,
                 operator: WitnessedOperator = Depends(require_operator)):
     tenant_id = os.environ["SPINE_TENANT_ID"]

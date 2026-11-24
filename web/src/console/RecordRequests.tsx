@@ -75,7 +75,7 @@ export function RecordRequests({ seat }: { seat: { handle: string } | null }) {
     const r = await fetch(url, { method: 'POST',
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     if (!r.ok) { setSaid(REFUSED[r.status] || `The act was refused (${r.status}).`); return }
-    if (url.endsWith('/close')) {
+    if (url.endsWith('/end')) {
       const reply: unknown = await r.json()
       const n = reply && typeof reply === 'object' && 'answered' in reply
         ? Number(reply.answered) : 0
@@ -96,11 +96,11 @@ export function RecordRequests({ seat }: { seat: { handle: string } | null }) {
       {read.floods.map(f => <div key={f.flood_id} className="card esccard">
         <p>Flood {f.reference}: {f.marked} requests marked, {f.unanswered} unanswered.</p>
         <button type="button" onClick={() => { void act(
-          `/api/console/record-requests/floods/${f.flood_id}/close`,
+          `/api/console/record-requests/floods/${f.flood_id}/end`,
           { answer_all_not_a_record_request: false }, `Flood ${f.reference} closed`) }}>
           Close the flood</button>{' '}
         <button type="button" onClick={() => { void act(
-          `/api/console/record-requests/floods/${f.flood_id}/close`,
+          `/api/console/record-requests/floods/${f.flood_id}/end`,
           { answer_all_not_a_record_request: true }, `Flood ${f.reference} closed`) }}>
           Close the flood and answer every marked request: not a record request</button>
       </div>)}

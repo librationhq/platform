@@ -840,7 +840,7 @@ class FloodPage(_Flooding):
         self.assertEqual((flood["flood_id"], flood["marked"]), (opener, 2))
         self._sign_in(BACKUP)
         r = self.client.post(f"/api/console/record-requests/floods/{opener}"
-                             "/close",
+                             "/end",
                              json={"answer_all_not_a_record_request": False})
         self.client.cookies.clear()
         self.assertEqual(r.status_code, 200, r.text)
@@ -862,7 +862,7 @@ class FloodBulk(_Flooding):
         self.assertEqual(self._pass(asked[22][1]).status_code, 200)
         self._sign_in(OFFICER)
         r = self.client.post(f"/api/console/record-requests/floods/{opener}"
-                             "/close",
+                             "/end",
                              json={"answer_all_not_a_record_request": True})
         self.client.cookies.clear()
         self.assertEqual((r.status_code, r.json()["answered"]), (200, 2),
