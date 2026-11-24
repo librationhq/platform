@@ -323,12 +323,9 @@ class ProxyAckAttackR1(unittest.TestCase):
                       "him again")
 
     # ── 2. OPEN: the same fault when the reassignment lands first ────────
-    @unittest.expectedFailure
     def test_OPEN_a_PROXY_press_overtaken_by_a_committed_REASSIGN_acknowledges_nobody_it_was_not_aimed_at(
             self):
-        """EXPECTED_FAILURE: #TBD-ack-acts-on-the-live-row, the ack store keys its CAS on the CARD and the routes check the named row outside the store's lock, so a reassignment that commits between the route's live-row guard and the store's lock is answered by acknowledging the NEW seat's assignment (on main too, before this change; the change adds the opening of resolution to it).
-        EXPECTED_FAILURE_PATH: packages/spine/assign/store.py
-        EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
+        """Was OPEN as #849 (cured by #487's round two: the store writes only the named assignment): the ack store keys its CAS on the CARD and the routes check the named row outside the store's lock, so a reassignment that commits between the route's live-row guard and the store's lock is answered by acknowledging the NEW seat's assignment (on main too, before this change; the change adds the opening of resolution to it).
 
         Deterministic: the reassignment runs to its commit through its own
         route at the store's door, after the on-behalf route's guard."""
@@ -353,12 +350,9 @@ class ProxyAckAttackR1(unittest.TestCase):
         self.assertEqual(self._row(bob), ("assigned", None, BOB))
         self.assertEqual(pressed.status_code, 409, pressed.text)
 
-    @unittest.expectedFailure
     def test_OPEN_a_DIRECT_press_overtaken_by_a_committed_REASSIGN_never_mints_the_new_seats_statement(
             self):
-        """EXPECTED_FAILURE: #TBD-ack-acts-on-the-live-row, Alice's own press on her assignment, overtaken by a reassignment to Bob that commits between the route's assignee guard and the store's lock, seals `assign.acknowledged` with BOB as its human actor: a statement Bob never made (on main, untouched by this change).
-        EXPECTED_FAILURE_PATH: packages/spine/assign/store.py
-        EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
+        """Was OPEN as #849 (cured by #487's round two: the store writes only the named assignment): Alice's own press on her assignment, overtaken by a reassignment to Bob that commits between the route's assignee guard and the store's lock, seals `assign.acknowledged` with BOB as its human actor: a statement Bob never made (on main, untouched by this change).
         """
         from packages.spine.api import console_api
         self._signed_in()
@@ -566,7 +560,7 @@ class ProxyAckAttackR1(unittest.TestCase):
     @unittest.expectedFailure
     def test_OPEN_the_SWEEP_never_escalates_an_assignment_ALREADY_acknowledged_on_behalf(
             self):
-        """EXPECTED_FAILURE: #TBD-ack-sweep-stale-read, the escalation sweep's ack arm reads `assigned` rows in one statement and opens each task later without re-reading the row under the card's lock, so an acknowledgment that commits in between is escalated as unanswered (on main too, for both kinds of ack; not touched by this change).
+        """EXPECTED_FAILURE: #850, the escalation sweep's ack arm reads `assigned` rows in one statement and opens each task later without re-reading the row under the card's lock, so an acknowledgment that commits in between is escalated as unanswered (on main too, for both kinds of ack; not touched by this change).
         EXPECTED_FAILURE_PATH: packages/spine/escalation.py
 
         The press is parked after its seal, holding the card; the sweep
