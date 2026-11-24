@@ -374,10 +374,15 @@ def run_shard(worker: int, modules: list[str], receipt_dir: pathlib.Path | None 
     finally:
         _CHILD_PIDS.discard(proc.pid)
     seconds = time.monotonic() - started
-    if receipt is not None:
-        unittest_receipt.finish(receipt, proc.returncode)
+    if receipt is None:
+        count = sum(int(m) for m in _RAN.findall(out + err))
+    else:
+        count = unittest_receipt.finish(receipt, proc.returncode)
+        # Hosted receipt mode uses the outer result count. The shard's child
+        # output can contain arbitrary text, including workflow commands.
+        out, err = "", ""
     done = subprocess.CompletedProcess(proc.args, proc.returncode, out, err)
-    return worker, modules, done, seconds
+    return worker, modules, done, seconds, count
 
 
 def sweep() -> None:
@@ -435,6 +440,7 @@ def _die(signum, _frame) -> None:
 
 
 def main() -> int:
+    started_at = int(time.time())
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, _die)
 
@@ -515,8 +521,11 @@ def main() -> int:
     receipt_dir = None
     if directory := os.environ.get("SPINE_TEST_RECEIPT_DIR"):
         receipt_dir = pathlib.Path(directory).resolve()
-        receipt_dir.mkdir(mode=0o700)
         sys.path.insert(0, str(REPO))
+        from road import unittest_receipt
+
+        lanes = [(worker, [f"{PKG}.{m}" for m in shard]) for worker, shard in chosen]
+        unittest_receipt.prepare(receipt_dir, lanes, started_at)
 
     print(f"statespec-shards: {len(modules)} modules across {n} workers "
           f"(containers spine-intake-test-pg-1..{n}, ports 5502..{5501 + n})")
@@ -539,8 +548,7 @@ def main() -> int:
             futures = [pool.submit(run_shard, worker, shard, receipt_dir)
                        for worker, shard in chosen]
             for future in as_completed(futures):
-                worker, mods, proc, seconds = future.result()
-                ran = sum(int(m) for m in _RAN.findall(proc.stdout + proc.stderr))
+                worker, mods, proc, seconds, ran = future.result()
                 ok = proc.returncode == 0
                 print(f"• shard {worker}/{n}: {len(mods):>2} modules  "
                       f"{ran:>4} tests  {seconds:7.1f}s  "

@@ -61,6 +61,15 @@ def _assertion(tree, error):
     return site
 
 
+def prepare(directory, lanes, started_at):
+    directory.mkdir(mode=0o700)
+    plan = dict(started_at=started_at, lanes=[f"{worker}:" + ",".join(modules) for worker, modules in lanes])
+    pending = directory / "lanes.tmp"
+    with pending.open("x", encoding="ascii") as stream:
+        json.dump(plan, stream, ensure_ascii=True)
+    pending.rename(directory / "lanes.json")
+
+
 def begin(path, worker, modules):
     with path.open("xb") as stream:
         _write(stream, "start", worker=worker, modules=[_name(module) for module in modules])

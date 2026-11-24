@@ -582,12 +582,22 @@ class ReceiptWitnessTest(unittest.TestCase):
         return dict(SPINE_TEST_RECEIPT_DIR=str(self.receipts), SPINE_SHARDS="2", SPINE_SHARD_INDEX="2", **extra)
 
     def read_receipt(self):
-        self.assertEqual(sorted(p.name for p in self.receipts.iterdir()), ["worker-2.jsonl"])
+        self.assertEqual(sorted(p.name for p in self.receipts.iterdir()), ["lanes.json", "worker-2.jsonl"])
+        plan = json.loads((self.receipts / "lanes.json").read_text())
+        self.assertGreater(plan["started_at"], 0)
+        self.assertEqual(plan["lanes"], ["2:packages.spine.tests.test_scratch"])
         data = (self.receipts / "worker-2.jsonl").read_text()
         self.assertNotRegex(data, r"FICTIONAL_|Traceback|test_inner|test_other")
         return [json.loads(line) for line in data.splitlines(keepends=True) if line.endswith("\n")]
 
-    def test_actual_oracle_slice_reports_only_outer_failure_and_keeps_the_log(self):
+    def test_actual_oracle_slice_keeps_a_green_outer_result_in_receipt_mode(self):
+        self.module.write_text(PASSING_MODULE)
+        ran = _run(self.root, **self.receipt_env())
+        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        self.assertIn("GREEN", ran.stdout)
+        self.assertIn({"event": "result", "tests": 1, "success": True}, self.read_receipt())
+
+    def test_actual_oracle_slice_reports_only_outer_failure_and_withholds_test_output(self):
         self.module.write_text("""import sys
 import unittest
 
@@ -608,7 +618,7 @@ class Example(unittest.TestCase):
         self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)
         self.assertIn("RED", ran.stdout)
         self.assertIn("SHARD 2/2 ONLY", ran.stdout)
-        self.assertIn("FICTIONAL_OUTER", ran.stdout)
+        self.assertNotIn("FICTIONAL_", ran.stdout + ran.stderr)
         events = self.read_receipt()
         module = "packages.spine.tests.test_scratch"
         self.assertEqual(events[0], {"event": "start", "worker": 2, "modules": [module]})

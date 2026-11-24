@@ -170,13 +170,15 @@ def run_group(tree, modules, worker=1, echo="", receipt_dir=None):
 
 
 def cmd_run(tree, text, workers=1, receipt_dir=None):
+    started_at = int(time.time())
     k, n = job(text)
     mine = [g for g in job_groups(discover(tree), read_weights(), k, n, workers) if g]
     if not mine:
         raise SystemExit(f"suite: job {k} of {n} is empty: more groups than modules")
     if receipt_dir is not None:
         receipt_dir = Path(receipt_dir).resolve()
-        receipt_dir.mkdir(mode=0o700)
+        lanes = [(w, [f"{PKG}.{m}" for m in group]) for w, group in enumerate(mine, 1)]
+        unittest_receipt.prepare(receipt_dir, lanes, started_at)
     for w, g in enumerate(mine, 1):
         print(f"suite: job {k} of {n}, process {w} of {len(mine)}: {len(g)} modules: {' '.join(g)}", flush=True)
     started = time.monotonic()

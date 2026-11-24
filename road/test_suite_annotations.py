@@ -1,11 +1,13 @@
 """Exercise the suite receipt CLI with fictional worker files and Checks API replies."""
 import json
+import os
 import random
 import re
 import string
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -51,7 +53,9 @@ class SuiteAnnotations(unittest.TestCase):
         args = ["--tree", str(self.root), "--receipt-dir", str(self.receipts)]
         for lane in lanes:
             args += ["--lane", lane]
-        result = self.command("publish", *args)
+        return self.api_shape(self.command("publish", *args))
+
+    def api_shape(self, result):
         self.assertEqual(result.returncode, 0, result.stderr)
         annotation_rows = []
         for line in result.stdout.splitlines():
@@ -161,6 +165,58 @@ class SuiteAnnotations(unittest.TestCase):
         ])
         self.assertEqual((second["state"], second["exit"]), ("no_result", 0))
         self.assertEqual((third["state"], third["exit"]), ("invalid", None))
+
+    def test_live_checkpoint_preserves_the_later_green_result(self):
+        release = self.root / "release"
+        (self.root / self.source).write_text('''import os
+from pathlib import Path
+import time
+import unittest
+
+def setUpModule():
+    deadline = time.monotonic() + 10
+    while not Path(os.environ["RELEASE"]).exists() and time.monotonic() < deadline:
+        time.sleep(0.02)
+
+class Example(unittest.TestCase):
+    def test_green_after_checkpoint(self):
+        self.assertTrue(Path(os.environ["RELEASE"]).is_file())
+''', encoding="ascii")
+        self.git("add", self.source)
+        self.git("-c", "user.name=Example", "-c", "user.email=example@example.edu", "commit", "--quiet",
+                 "-m", "Fictional checkpoint fixture")
+        self.commit = self.git("rev-parse", "HEAD").strip()
+        receipts = self.root / "live"
+        cli = CLI.with_name("suite.py")
+        with subprocess.Popen([sys.executable, str(cli), "run", "--tree", str(self.root),
+                               "--receipt-dir", str(receipts)], text=True, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, env=dict(os.environ, RELEASE=str(release))) as work:
+            try:
+                spool = receipts / "worker-1.jsonl"
+                until = time.monotonic() + 5
+                while time.monotonic() < until:
+                    if spool.exists() and '"phase": "module_setup"' in spool.read_text():
+                        break
+                    time.sleep(0.02)
+                checkpoint = self.api_shape(self.command("checkpoint", "--tree", str(self.root),
+                                                         "--receipt-dir", str(receipts), "--after", "0"))
+                pending = self.read(checkpoint, code=1)
+                self.assertEqual(pending["reason"], "missing")
+                lane, = pending["checkpoint"]["lanes"]
+                self.assertEqual(lane, dict(worker=1, state="unfinished",
+                                            activity=dict(module=self.module, phase="module_setup", open=True)))
+                self.assertGreater(pending["checkpoint"]["observed_at"], 0)
+                self.assertIsNone(work.poll())
+            finally:
+                release.touch()
+            stdout, stderr = work.communicate(timeout=12)
+            self.assertEqual(work.returncode, 0, stdout + stderr)
+        final = self.api_shape(self.command("publish", "--tree", str(self.root), "--receipt-dir", str(receipts)))
+        report = self.read([checkpoint, final])
+        self.assertEqual(report["transport"], "complete")
+        self.assertEqual(report["checkpoint"], pending["checkpoint"])
+        lane, = report["receipt"]["lanes"]
+        self.assertEqual(lane["result"], dict(tests=1, success=True))
 
     def test_chunk_loss_and_capacity_cannot_look_complete(self):
         def all_red(size):

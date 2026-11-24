@@ -9,6 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import attack_status, codeowners, decide, scan, suite, tier, weekly  # noqa: E402
+from test_suite_annotations import SuiteAnnotations  # noqa: E402,F401
 
 _loader = importlib.machinery.SourceFileLoader("check_fast", os.path.join(HERE, "check-fast"))
 fast = importlib.util.module_from_spec(importlib.util.spec_from_loader("check_fast", _loader))
@@ -300,13 +301,18 @@ class Suite(Tmp):
         )
         self.assertEqual(result.returncode, exit_code, result.stderr)
         self.assertEqual(result.stderr, "")
-        self.assertEqual(sorted(os.listdir(receipt)), [f"worker-{w}.jsonl" for w in range(1, workers + 1)])
+        names = [f"worker-{w}.jsonl" for w in range(1, workers + 1)]
+        self.assertEqual(sorted(os.listdir(receipt)), ["lanes.json", *names])
+        with open(os.path.join(receipt, "lanes.json"), encoding="ascii") as stream:
+            plan = json.load(stream)
         reports = []
-        for name in sorted(os.listdir(receipt)):
+        for name in names:
             with open(os.path.join(receipt, name), encoding="utf-8") as fh:
                 data = fh.read()
             self.assertNotRegex(data, r"FICTIONAL_|Traceback|test_never_ran")
             reports.append([json.loads(line) for line in data.splitlines()])
+        self.assertGreater(plan["started_at"], 0)
+        self.assertEqual(plan["lanes"], [f"{rows[0]['worker']}:" + ",".join(rows[0]["modules"]) for rows in reports])
         self.assertNotRegex(result.stdout, r"FICTIONAL_|Traceback")
         return result.stdout, reports
 
@@ -1479,6 +1485,8 @@ class Workflows(Tmp):
     def test_no_expression_is_written_into_a_script_and_the_workflows_own_token_is_none(self):
         for name, scripts in (("road.yml", 5), ("checks.yml", 14)):
             text = workflow(name)
+            if name == "checks.yml" and "      - name: Publish the suite receipt\n" in text:
+                scripts += 2  # the progress clock and the final reporting step
             runs = [run_of(step) for step in steps(text)]
             self.assertEqual(sum(1 for r in runs if r), scripts, name)
             self.assertEqual(sum(1 for r in runs if r), len(re.findall(r"^ +(?:- )?run:", text, re.M)), name)  # every script was read

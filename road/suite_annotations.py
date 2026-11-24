@@ -17,6 +17,7 @@ import re
 import stat
 import subprocess
 import sys
+import time
 import zlib
 
 try:
@@ -27,6 +28,7 @@ except ImportError:
 
 TRANSPORT_TITLE = "Road suite receipt v1"
 FAILURE_TITLE = "Road suite failure"
+CHECKPOINT_TITLE = "Road suite progress checkpoint"
 # The job permits 50 annotations. This dedicated step uses at most 10 notices
 # (one header and nine chunks) and 10 errors. The runner limits an issue's
 # message to 4,096 characters. Wire messages are ASCII, including their labels.
@@ -44,6 +46,7 @@ MODULE = re.compile(r"packages[.]spine[.]tests[.]test[A-Za-z0-9_]*")
 PHASES = {"load", "module_setup", "class_setup", "test", "class_teardown", "module_teardown"}
 KINDS = {"assertion", "error", "unexpected_success"}
 STATES = {"missing", "interrupted", "no_result", "invalid", "completed"}
+PROGRESS_STATES = (STATES - {"interrupted"}) | {"unfinished"}
 
 
 def json_bytes(data):
@@ -82,14 +85,15 @@ def sources(tree, commit):
     git = ["git", "-C", str(tree)]
     head = subprocess.run([*git, "rev-parse", "HEAD"], capture_output=True, check=True)
     require(head.stdout.strip() == commit.encode("ascii"))
-    listed = subprocess.run([*git, "ls-files", "-t", "--stage", "-z", "--", "*.py"],
-                            capture_output=True, check=True)
+    indexed = subprocess.run([*git, "ls-files", "-t", "-z", "--", "*.py"], capture_output=True, check=True)
+    checked_out = {entry[2:] for entry in indexed.stdout.split(b"\0") if entry.startswith(b"H ")}
+    listed = subprocess.run([*git, "ls-tree", "-r", "-z", "--full-tree", commit], capture_output=True, check=True)
     path_map = tier.load_map()
     allowed = set()
     for entry in listed.stdout.split(b"\0"):
         meta, _, value = entry.partition(b"\t")
         fields = meta.split()
-        if len(fields) != 4 or fields[0] != b"H" or fields[1] not in {b"100644", b"100755"} or fields[3] != b"0":
+        if value not in checked_out or len(fields) != 3 or fields[0] not in {b"100644", b"100755"}:
             continue
         name = os.fsdecode(value)
         if source_name(name) and tier.classify(name, path_map)[0] != "WALL-FOUNDER":
@@ -98,8 +102,10 @@ def sources(tree, commit):
 
 
 def lane_catalog(entries, allowed):
+    require(type(entries) is list and 1 <= len(entries) <= MAX_WORKERS)
     lanes = {}
     for entry in entries:
+        require(isinstance(entry, str))
         worker, _, names = entry.partition(":")
         require(worker.isascii() and worker.isdecimal() and len(worker) <= 2)
         worker = int(worker)
@@ -240,9 +246,22 @@ def observe_lane(worker, modules, stream, size, allowed):
     return lane
 
 
+def read_plan(folder):
+    require(not folder.is_symlink())
+    with ExitStack() as stack:
+        stream, size = snapshot(stack, folder / "lanes.json")
+        if stream is None:
+            raise FileNotFoundError
+        require(size <= 128 * 1024)
+        plan = json.loads(stream.read(size))
+    require(type(plan) is dict and set(plan) == {"started_at", "lanes"}
+            and number(plan["started_at"], 1, 2**53 - 1))
+    return plan
+
+
 def collect(tree, folder, commit, entries):
     allowed = sources(tree, commit)
-    expected = lane_catalog(entries, allowed)
+    expected = lane_catalog(read_plan(folder)["lanes"] if entries is None else entries, allowed)
     require(not folder.is_symlink())
     lanes = []
     with ExitStack() as stack:
@@ -252,13 +271,14 @@ def collect(tree, folder, commit, entries):
                 snapshots[worker] = snapshot(stack, folder / f"worker-{worker}.jsonl")
             except (OSError, ValueError):
                 snapshots[worker] = None
+        observed_at = int(time.time())
         for worker, view in snapshots.items():
             if view is None:
                 lanes.append(dict(worker=worker, state="invalid", activity=None, failures=[], result=None, exit=None))
             else:
                 stream, size = view
                 lanes.append(observe_lane(worker, expected[worker], stream, size, allowed))
-    return dict(commit=commit, lanes=lanes, version=1)
+    return dict(commit=commit, lanes=lanes, version=1), observed_at
 
 
 def command(level, title, message, site=None):
@@ -295,6 +315,54 @@ def publish(receipt):
             yield command("error", FAILURE_TITLE, message, site)
 
 
+def checkpoint(tree, folder, commit, after, after_plan):
+    if after_plan is not None:
+        # The oracle may run other gates before creating its shard plan.
+        while True:
+            try:
+                started_at = read_plan(folder)["started_at"]
+                break
+            except FileNotFoundError:
+                time.sleep(1)
+        after = max(0, started_at + after_plan - time.time())
+    time.sleep(after)
+    receipt, observed_at = collect(tree, folder, commit, None)
+    lanes = []
+    for lane in receipt["lanes"]:
+        state = "unfinished" if lane["state"] == "interrupted" else lane["state"]
+        lanes.append(dict(worker=lane["worker"], state=state, activity=lane["activity"]))
+    message = json_bytes(dict(commit=commit, observed_at=observed_at, lanes=lanes))
+    require(len(message) <= 4000)
+    print(command("notice", CHECKPOINT_TITLE, message.decode("ascii")), flush=True)
+
+
+def check_activity(active):
+    if active is not None:
+        require(type(active) is dict and set(active) == {"module", "phase", "open"} and active["phase"] in PHASES
+                and type(active["open"]) is bool and (active["module"] is None or qualified_name(active["module"])))
+
+
+def read_checkpoint(annotations, commit):
+    rows = [row.get("message") for row in annotations
+            if type(row) is dict and row.get("title") == CHECKPOINT_TITLE and row.get("annotation_level") == "notice"]
+    if len(rows) != 1 or not isinstance(rows[0], str) or len(rows[0]) > 4000:
+        return None
+    try:
+        data = json.loads(rows[0])
+        require(type(data) is dict and set(data) == {"commit", "observed_at", "lanes"} and data["commit"] == commit)
+        require(number(data["observed_at"], 1, 2**53 - 1) and type(data["lanes"]) is list
+                and 1 <= len(data["lanes"]) <= MAX_WORKERS)
+        previous = 0
+        for lane in data["lanes"]:
+            require(type(lane) is dict and set(lane) == {"worker", "state", "activity"}
+                    and number(lane["worker"], previous + 1, MAX_WORKERS) and lane["state"] in PROGRESS_STATES)
+            previous = lane["worker"]
+            check_activity(lane["activity"])
+        return data
+    except (ValueError, TypeError, RecursionError):
+        return None
+
+
 def report_shape(receipt, commit):
     """Check the wire projection before returning data to the caller."""
     require(type(receipt) is dict and set(receipt) == {"commit", "lanes", "version"}
@@ -308,9 +376,7 @@ def report_shape(receipt, commit):
         previous = lane["worker"]
         active, result = lane["activity"], lane["result"]
         require(lane["exit"] is None or number(lane["exit"], -MAX_NUMBER))
-        if active is not None:
-            require(set(active) == {"module", "phase", "open"} and active["phase"] in PHASES
-                    and type(active["open"]) is bool and (active["module"] is None or qualified_name(active["module"])))
+        check_activity(active)
         if result is not None:
             require(set(result) == {"tests", "success"} and number(result["tests"]) and type(result["success"]) is bool)
         require(type(lane["failures"]) is list)
@@ -323,13 +389,21 @@ def report_shape(receipt, commit):
 
 
 def read_annotations(annotations, commit):
+    progress = None
+
+    def envelope(**fields):
+        if progress is not None:
+            fields["checkpoint"] = progress
+        return fields
+
     def incomplete(reason):
-        return dict(transport="incomplete", reason=reason, receipt=None)
+        return envelope(transport="incomplete", reason=reason, receipt=None)
 
     try:
         require(type(annotations) is list)
         if annotations and all(type(page) is list for page in annotations):
             annotations = [row for page in annotations for row in page]
+        progress = read_checkpoint(annotations, commit)
         headers, chunks = [], {}
         for row in annotations:
             require(type(row) is dict)
@@ -367,7 +441,7 @@ def read_annotations(annotations, commit):
         require(len(raw) == size and hashlib.sha256(raw).hexdigest() == header[5])
         receipt = json.loads(raw)
         report_shape(receipt, commit)
-        return dict(transport="complete", receipt=receipt)
+        return envelope(transport="complete", receipt=receipt)
     except (binascii.Error, KeyError, TypeError, ValueError, RecursionError, zlib.error):
         return incomplete("invalid")
 
@@ -377,17 +451,31 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     writer = commands.add_parser("publish", help="emit native runner annotation commands")
     reader = commands.add_parser("read", help="read Checks API JSON on stdin")
-    for sub in (writer, reader):
+    watcher = commands.add_parser("checkpoint", help="emit one progress observation while the suite continues")
+    for sub in (writer, reader, watcher):
         sub.add_argument("--commit", required=True, help="the tested commit from the job")
-    writer.add_argument("--tree", required=True, type=Path, help="trusted index for the tested commit")
-    writer.add_argument("--receipt-dir", required=True, type=Path)
-    writer.add_argument("--lane", action="append", required=True, metavar="WORKER:MODULE[,MODULE...]")
+    for sub in (writer, watcher):
+        sub.add_argument("--tree", required=True, type=Path, help="trusted index for the tested commit")
+        sub.add_argument("--receipt-dir", required=True, type=Path)
+    writer.add_argument("--lane", action="append", metavar="WORKER:MODULE[,MODULE...]")
+    timing = watcher.add_mutually_exclusive_group(required=True)
+    timing.add_argument("--after", type=int, help="seconds from this process's start")
+    timing.add_argument("--after-plan", type=int, help="seconds from the suite supervisor's start")
     args = parser.parse_args()
     if not matches(SHA, args.commit):
         parser.error("--commit must be a full Git commit ID")
+    if args.command == "checkpoint":
+        if not number(args.after if args.after_plan is None else args.after_plan, 0, 1800):
+            parser.error("checkpoint delay must be between 0 and 1,800 seconds")
+        try:
+            checkpoint(args.tree, args.receipt_dir, args.commit, args.after, args.after_plan)
+        except (OSError, subprocess.CalledProcessError, ValueError, RecursionError):
+            print("suite annotations: progress checkpoint unavailable", file=sys.stderr)
+            return 2
+        return 0
     if args.command == "publish":
         try:
-            receipt = collect(args.tree, args.receipt_dir, args.commit, args.lane)
+            receipt, _ = collect(args.tree, args.receipt_dir, args.commit, args.lane)
         except (OSError, subprocess.CalledProcessError, ValueError):
             print("suite annotations: could not validate the publishing inputs", file=sys.stderr)
             return 2
