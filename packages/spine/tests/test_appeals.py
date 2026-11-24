@@ -252,8 +252,11 @@ class Appeals(unittest.TestCase):
 
     # ── B1 (door 5011) · a guess at a receipt ────────────────────────────
     def test_a_GUESS_at_a_receipt_learns_NOTHING_and_writes_NOTHING(self):
-        """Door 5011's B1, driven again. The open queue serves her report's
-        id (Q-13). Three callers guess who filed it — the door's drive —
+        """Door 5011's B1, driven again. ~~The open queue serves her report's
+        id (Q-13).~~ A seat's queue serves her report's id; until ruling 213
+        (2026-10-01, landed with #534) the queue served it to anyone, and
+        since then a caller with no session is refused it, so the guesses
+        below are made with the real id a seat could read. Three callers guess who filed it — the door's drive —
         and ~~three guess her receipt's token, one with no token and one
         naming a report that does not exist~~ four guess her receipt (round
         5b): her report id where the receipt goes, a receipt-shaped string
@@ -266,8 +269,17 @@ class Appeals(unittest.TestCase):
         receipt opens her appeal, sealed as the receipt's holder with the
         tier the report was witnessed at and the proof the door took."""
         dana = self._report("dana@example.edu")
+        # ~~self.assertIn(dana["report_id"],
+        #                self.client.get("/api/console/queue").text)~~ —
+        # that held the open queue (Q-13). Ruling 213 gates it: refused
+        # with no session, served to a seat, and the jar is emptied again
+        # so every guess below is a stranger's.
+        self.assertEqual(
+            self.client.get("/api/console/queue").status_code, 401)
+        self._sign_in()
         self.assertIn(dana["report_id"],
                       self.client.get("/api/console/queue").text)
+        self.client.cookies.clear()
 
         def rows():
             return self._q(

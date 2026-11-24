@@ -109,8 +109,24 @@ class DeflectionCapability(unittest.TestCase):
         self.assertEqual(receipt_door.read(body["render_token"], self.tenant,
                                            domain=self.api._RENDER_DOMAIN), body["report_id"])
         self.assertNotEqual(body["render_token"], body["receipt"])
-        # The public queue exposes the report ID, never its capability.
-        queue = self.client.get("/api/console/queue")
+        # ~~The public queue exposes the report ID, never its capability.~~
+        # Ruling 213 (#534): the queue is no longer public. A caller with no
+        # session is refused it; a seat of this campus reads the report ID
+        # there, and never its capability. The seat signs in through the
+        # real login on its own client, so `self.client` stays a stranger's.
+        self.assertEqual(self.client.get("/api/console/queue").status_code,
+                         401)
+        self.conn.execute(
+            "INSERT INTO spine.operators (tenant_id, handle, display_name, "
+            "password_hash) VALUES (%s,'receipt-desk','Receipt Desk',"
+            "crypt('fictional-desk-password',gen_salt('bf')))",
+            (self.tenant,))
+        seat = TestClient(self.api.app)
+        self.addCleanup(seat.close)
+        signed = seat.post("/api/console/session/login", json={
+            "handle": "receipt-desk", "password": "fictional-desk-password"})
+        self.assertEqual(signed.status_code, 200, signed.text)
+        queue = seat.get("/api/console/queue")
         self.assertEqual(queue.status_code, 200, queue.text)
         self.assertIn(body["report_id"], queue.text)
         self.assertNotIn(body["render_token"], queue.text)
