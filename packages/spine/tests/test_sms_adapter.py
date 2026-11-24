@@ -13,7 +13,7 @@ shows. The honesty rule they hold together:
 - everything else is `SendAmbiguous`.
 
 Nothing here is wired: no product code constructs the adapter (slice 2). No database. Fictional data only:
-numbers `+1 201 555 01xx`, a placeholder credential that is not a key.
+numbers `+1 201 555 0100` to `+1 201 555 0199`, a placeholder credential that is not a key.
 """
 import base64
 import contextlib
@@ -21,7 +21,6 @@ import io
 import logging
 import os
 import socket
-import sqlite3
 import time
 import traceback
 import unittest
@@ -52,6 +51,9 @@ def _asm(*parts):
 
 #: 555, but not 01xx: outside the fictional register, so a real person's shape.
 NOT_FICTIONAL = _asm("+1", "201", "555", "12", "34")
+#: The attacker's P7: a loopback-looking configuration whose real host is elsewhere.
+SMUGGLED_PORT = _asm("8080", "@", "evil", ".example")
+SMUGGLED_URL = _asm("http://127.0.0.1:8080", "@", "evil", ".example/")
 
 # The adapter's closed vocabulary, as the tests expect it.
 NOT_REACHED = "not attempted: the provider could not be reached"
@@ -345,12 +347,12 @@ class TheProductsOwnWalls(_Case):
 
     def test_the_configuration_carries_a_PORT_and_nothing_that_could_name_a_host(self):
         fake = self.fake()
-        for bad in ("8080", "8080@evil.example", 0, 65536, -1, 8080.0, True, None):
+        for bad in ("8080", SMUGGLED_PORT, 0, 65536, -1, 8080.0, True, None):
             with self.subTest(port=bad):
                 self.refused_at_construction(port=bad)
         for name in ("host", "url", "endpoint", "base_url"):
             with self.subTest(keyword=name), self.assertRaises(TypeError):
-                self.adapter(fake.port, **{name: "http://127.0.0.1:8080@evil.example/"})
+                self.adapter(fake.port, **{name: SMUGGLED_URL})
 
     def test_a_SENDER_outside_the_register_or_without_an_area_code_is_refused_at_construction(self):
         for sender in (NOT_FICTIONAL, "+15550100", "555-0100"):
@@ -411,9 +413,11 @@ class Secrets(_Case):
         """Every fate, every raised text with its traceback, everything printed and logged, and the fake's
         ledger file are searched for the placeholder raw, for base64 of `account:secret` (what Basic auth
         actually carries), and for the number in its raw, digits-only and form-encoded spellings."""
-        endpoints = {f"+120155501{n:02d}": fate for n, fate in enumerate((
-            "accept", "refuse", "refuse_string_code", "throttle", "server_error", "stall",
-            "close_mid_body", "wrong_shape", "garbage", "twice", "accept_then_die"), start=40)}
+        endpoints = {
+            "+12015550140": "accept", "+12015550141": "refuse", "+12015550142": "refuse_string_code",
+            "+12015550143": "throttle", "+12015550144": "server_error", "+12015550145": "stall",
+            "+12015550146": "close_mid_body", "+12015550147": "wrong_shape", "+12015550148": "garbage",
+            "+12015550149": "twice", "+12015550150": "accept_then_die"}
         fake = self.fake({e: {"fate": f} for e, f in endpoints.items()})
         adapter = self.adapter(fake.port)
         wrong = self.adapter(fake.port, secret="fictional-other-placeholder")
@@ -466,13 +470,14 @@ class Secrets(_Case):
         joined = "\n".join(texts)
         for needle in forbidden:
             self.assertNotIn(needle, joined)
-        db = sqlite3.connect(f"file:{fake.ledger_path}?mode=ro", uri=True)
-        self.addCleanup(db.close)
-        for table, in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'"):
-            for row in db.execute(f"SELECT * FROM {table}"):
-                cells = " ".join(str(c) for c in row)
-                self.assertNotIn(SECRET, cells)
-                self.assertNotIn(basic, cells)
+        ledger = fake.every_cell()
+        self.assertIn("refused", ledger)  # not vacuous: the ledger was read
+        self.assertNotIn(SECRET, ledger)
+        self.assertNotIn(basic, ledger)
+        with open(fake.ledger_path, "rb") as f:
+            raw = f.read()
+        self.assertNotIn(SECRET.encode(), raw)
+        self.assertNotIn(basic.encode(), raw)
 
 
 if __name__ == "__main__":

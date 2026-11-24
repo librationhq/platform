@@ -511,6 +511,19 @@ class FakeProvider:
         finally:
             db.close()
 
+    def every_cell(self) -> str:
+        """Every cell of every ledger table, as one text, for a test that
+        searches the ledger for what must never be in it."""
+        db = sqlite3.connect(f"file:{self.ledger_path}?mode=ro", uri=True)
+        try:
+            tables = [t for (t,) in db.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'")]
+            return "\n".join(" ".join(str(c) for c in row)
+                             for t in tables
+                             for row in db.execute(f"SELECT * FROM {t}"))
+        finally:
+            db.close()
+
     def connections(self) -> int:
         db = sqlite3.connect(f"file:{self.ledger_path}?mode=ro", uri=True)
         try:
