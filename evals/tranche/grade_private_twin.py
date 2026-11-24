@@ -146,7 +146,7 @@ def recorded_field_grade(case, raw, harness, grade_case_model):
 
 def recorded_pipeline_grade(expect, record, claims, raw, harness):
     """Evaluate the route, structural skip and reconciled result from the evidence each needs."""
-    from evals.tranche.whole_pass import interpret
+    from evals.tranche.whole_pass import _UNATTEMPTED, interpret
     from packages.spine.understand.pipeline import _structurally_skipped
 
     route = record.get("route")
@@ -181,8 +181,11 @@ def recorded_pipeline_grade(expect, record, claims, raw, harness):
         # omitted receipt or field leaves the stop unconfirmed.
         complete = complete and not fields_missing and claims.keys() == harness.CLAIM_TYPES.keys()
     else:
-        if complete and "not_dispatched" in causes:
-            # A cause list does not identify which degraded step failed to launch.
+        if complete and _UNATTEMPTED.intersection(causes):
+            # The runner lists every step it sealed with an outage in `degraded`
+            # and publishes only the set of their causes, so the list does not
+            # identify which degraded step failed to launch or met the open
+            # breaker. Either claim needs every degraded step's own receipt.
             complete = all(step in claims and (getattr(claims[step], "cause", None) != "not_dispatched"
                                                or "failure_kind" in raw[step])
                            for step in degraded)

@@ -113,6 +113,28 @@ class WholePass(unittest.TestCase):
                         recorded["route"] = route
                     self.assertEqual(grade("composer.model_down", expect, recorded, model), mark)
 
+    def test_an_open_breaker_missing_a_degraded_receipt_is_unobserved(self):
+        # The breaker opens after U2's provider error: the cause list names both,
+        # and does not say which degraded step either one sealed.
+        mixed = ordinary()
+        stopped = ["u2", "u3", "u4", "u6", "u7", "u8"]
+        mixed.update(route="triage_review", degraded=stopped, causes=["breaker_open", "transport_error"])
+        mixed["claims"].update({step: bare("breaker_open") for step in stopped[1:]})
+        mixed["claims"]["u2"] = bare("transport_error", failure_kind="overloaded_error",
+                                     detail="provider:overloaded_error")
+        expect = {"route": "triage_review", "degraded": stopped, "abstained": {"u7": {"cause": "breaker_open"}}}
+        model = {"u1": {"campus_relevant": True}}
+        self.assertEqual(grade("composer.model_down", expect, mixed, model), "passed")
+        for kept in ([step for step in STEPS if step != "u2"], [step for step in STEPS if step != "u6"],
+                     ["u1", "u5", "u7"]):
+            with self.subTest(receipts=kept):
+                partial = copy.deepcopy(mixed)
+                partial["claims"] = {step: partial["claims"][step] for step in kept}
+                self.assertEqual(grade("composer.model_down", expect, partial, model), "unobserved")
+                # A measured contradiction in another trial still fails the case.
+                self.assertEqual(grade("composer.model_down", expect, partial, model,
+                                       others=[partial, {**mixed, "route": "continue"}]), "failed")
+
     def test_a_failed_launch_publishes_its_outage_beside_the_structural_skip(self):
         outage = ordinary()
         outage.update(route="triage_review", degraded=["u7"], causes=["not_dispatched"])
