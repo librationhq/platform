@@ -1,4 +1,4 @@
-/** THE UNREAD-REPORT CLOCK ON THE CONSOLE (#892, slice one) — the surface's
+/** THE UNREAD-REPORT CLOCK ON THE CONSOLE (issue 892, slice one) — the surface's
  *  witnesses. The property each rests on is named in its title:
  *   - mounting the dispatch lane, and re-reading it after an act, never
  *     sends the open (a read that opened would mark every waiting report
@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { Dispatch } from './Dispatch'
 import type { OpenDispatch, Seat } from './Dispatch'
-import { UnreadLine } from './UnreadBatch'
+import { UnreadLine } from './Dispatch'
 
 const PAGE = 'cccccccc-0000-4000-8000-0000000000a1'
 const CARD = 'eeeeeeee-0000-4000-8000-0000000000a1'
@@ -72,7 +72,7 @@ const opens = (calls: Array<{ url: string; init?: RequestInit }>) =>
 
 afterEach(() => { vi.restoreAllMocks() })
 
-describe('#892 — the dispatch lane lists unread reports and opens only on a click', () => {
+describe('issue 892 — the dispatch lane lists unread reports and opens only on a click', () => {
   it('mounting and re-reading never sends the open; no words are shown', async () => {
     const calls = wire()
     const view = render(<main className="console"><Dispatch seat={SEAT} /></main>)
@@ -112,22 +112,29 @@ describe('#892 — the dispatch lane lists unread reports and opens only on a cl
   })
 })
 
-describe('#892 — the always-mounted line', () => {
+describe('issue 892 — the always-mounted line', () => {
   it('shows the server’s D9 when it sends one', async () => {
     const line = 'No on-call is set: 1 report(s) wait with nobody opening them, and nobody can be paged.'
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(
       JSON.stringify({ unpaged: 1, line }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }))
-    const view = render(<UnreadLine />)
+    const view = render(<UnreadLine signedIn />)
     await waitFor(() => expect(view.getByRole('status').textContent).toBe(line))
   })
 
   it('shows nothing when the server sends no line', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(
+    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(
       JSON.stringify({ unpaged: 0, line: null }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }))
-    const view = render(<UnreadLine />)
-    await new Promise((r) => setTimeout(r, 0))
+    const view = render(<UnreadLine signedIn />)
+    await waitFor(() => expect(spy).toHaveBeenCalledWith('/api/console/unread'))
+    expect(view.container.textContent).toBe('')
+  })
+
+  it('reads nothing and shows nothing for a browser with no seat', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch')
+    const view = render(<UnreadLine signedIn={false} />)
+    expect(spy).not.toHaveBeenCalled()
     expect(view.container.textContent).toBe('')
   })
 })

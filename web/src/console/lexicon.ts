@@ -175,6 +175,7 @@ export const LEXICON: Record<string, string | null> = {
   'event:card.merged': null,
   'event:card.proof_finalized': null,
   'event:card.reopened': null,
+  'event:card.opened': null,
   'event:card.reterminalized': null,
   'event:claim.ratified': null,
   // The supersession word (founder-ratified 2026-08-29, his ruling on the

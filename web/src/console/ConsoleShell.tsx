@@ -3,14 +3,13 @@ import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } fr
 import './console-tokens.css'
 import './console-shell.css'
 import { CaseRoom } from './CaseRoom'
-import { Dispatch } from './Dispatch'
+import { Dispatch, UnreadLine } from './Dispatch'
 import { Escalations } from './Escalations'
 import { Holds } from './Holds'
 import { LateDisposition } from './LateDisposition'
 import { Ledger } from './Ledger'
 import { Quarantine } from './Quarantine'
 import { Storm } from './Storm'
-import { UnreadLine } from './UnreadBatch'
 import { hasVisibleCharacter } from './reason'
 
 // THE OPERATOR CONSOLE'S SHELL — pilot arc A · phase 1B, the first React
@@ -818,11 +817,11 @@ export function ConsoleShell() {
               from this prop. (This read is itself gated (R3), so a signed-out
               browser meets the amber admission rather than a row; the prop
               still travels because the seat can go while the page is open.) */}
-          {/* (#892) THE UNREAD LINE, for a signed-in seat: member reports
+          {/* (issue 892) THE UNREAD LINE, for a signed-in seat: member reports
               waiting with nobody opening them and no on-call to page (D9,
               served by the API). Silent otherwise. */}
           <SessionRead session={seat}>
-            {seat.at === 'in' && <UnreadLine />}
+            <UnreadLine signedIn={seat.at === 'in'} />
           </SessionRead>
           <SessionRead session={seat}>
             <Escalations seat={seat.at === 'in' ? seat.who : null} />

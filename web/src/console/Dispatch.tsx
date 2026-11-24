@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { hasVisibleCharacter } from './reason'
-import { UnreadBatch, type DispatchUnread } from './UnreadBatch'
 
 // THE DISPATCHER LANE — the console surface where a named human sees and
 // ANSWERS the pages and the assignments (founder ruling, 2026-08-29 council:
@@ -75,6 +74,147 @@ import { UnreadBatch, type DispatchUnread } from './UnreadBatch'
 // council's two acts, 2026-08-29 — the sheet's register grew with them).
 // Chrome, not wire words; none claims a person was told anything.
 
+
+// THE UNREAD-REPORT CLOCK ON THE CONSOLE (issue 892, slice one).
+//
+// Two pieces, both small:
+//
+//  * `UnreadBatch` — inside the dispatch lane, under an `unread_reports`
+//    page: the batch's cards as the dispatch read serves them (ids, channel,
+//    minutes waited, D2, and whether a seat has opened each). NO WORDS: the
+//    dispatch read is member-data-free by its own law. A seat OPENS one card
+//    with a click: the click alone sends `POST /api/console/cards/{id}/open`
+//    (the act that stops the clock, sealed in the seat's name), then reads
+//    her words from `GET /api/console/cards/{id}/report`, which writes
+//    nothing. **NEVER ON MOUNT, RELOAD, TAB RESTORE OR RE-READ**: the open is
+//    in the click handler and nowhere else, because a read that recorded an
+//    open would mark forty reports read the moment the on-call signed in.
+//
+//  * `UnreadLine` — the always-mounted line for a signed-in seat: when member
+//    reports wait in a batch that could not be paged (no on-call contact),
+//    it shows D9 with the count, as the server words it.
+//
+// D2 and D9 are the founder's sentences, served by the API from ONE place
+// (`packages/spine/unread.py`, marked DRAFT (A6)); this lane renders them
+// verbatim and authors none. Its own words here are routine labels, on
+// this docketed surface (`UNRULED_SURFACES`' Dispatch.tsx entry).
+
+export type DispatchUnreadCard = {
+  card_id: string
+  channel: string | null
+  waited_minutes: number | null
+  opened: boolean
+  reason: string
+}
+export type DispatchUnread = {
+  page_id: string
+  batch_id: string
+  queued: number
+  cards: DispatchUnreadCard[]
+}
+type Words = {
+  words: string | null
+  withheld: boolean
+  shredded: boolean
+}
+
+function UnreadCard(
+  { c, signedIn }: { c: DispatchUnreadCard; signedIn: boolean },
+) {
+  const [opened, setOpened] = useState(c.opened)
+  const [words, setWords] = useState<Words | null>(null)
+  const [said, setSaid] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  // THE ONE PLACE THE OPEN IS SENT: this handler, run by the seat's click
+  // (or Enter/Space on the button, the same event).
+  async function open() {
+    setBusy(true)
+    setSaid('')
+    try {
+      // the lane's own act wire (`post`, below): the server's own detail
+      // surfaced whole, the honest fallback otherwise
+      await post(`/api/console/cards/${c.card_id}/open`, {},
+                 'the open was refused')
+      setOpened(true)
+      const w = await fetch(`/api/console/cards/${c.card_id}/report`)
+      if (!w.ok) throw new Error(`the report could not be read (${w.status})`)
+      setWords(await w.json() as Words)
+      setSaid('Opened. The report is shown below.')
+    } catch (err) {
+      setSaid((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <li className="unread-card">
+      <span className="mono">{c.card_id}</span>
+      {c.channel && <> {'·'} <span className="mono">{c.channel}</span></>}
+      {' · '}
+      <span>{c.reason}</span>
+      {opened && <> {'·'} <span>opened</span></>}
+      {signedIn && !words && (
+        <>
+          {' '}
+          <button type="button" onClick={open} disabled={busy}>
+            Open this report
+          </button>
+        </>
+      )}
+      <p role="status" aria-live="polite" className="unread-said">
+        {said}
+      </p>
+      {words && (words.words !== null
+        ? <blockquote className="unread-words">{words.words}</blockquote>
+        : <p className="unread-words">
+            {words.withheld
+              ? 'Its words are withheld by the reporter shield.'
+              : 'Its words were destroyed at the reporter’s request.'}
+          </p>)}
+    </li>
+  )
+}
+
+export function UnreadBatch(
+  { batch, signedIn }: { batch: DispatchUnread; signedIn: boolean },
+) {
+  return (
+    <div className="unread-batch">
+      <ul aria-label="Reports nobody has opened">
+        {batch.cards.map((c) => (
+          <UnreadCard key={c.card_id} c={c} signedIn={signedIn} />
+        ))}
+      </ul>
+      {batch.queued > 0 && (
+        <p>{`${batch.queued} more wait in the door's queue.`}</p>
+      )}
+    </div>
+  )
+}
+
+export function UnreadLine({ signedIn }: { signedIn: boolean }) {
+  const [line, setLine] = useState<string | null>(null)
+  useEffect(() => {
+    if (!signedIn) return
+    let live = true
+    fetch('/api/console/unread')
+      .then(async (r) => (r.ok ? r.json() : null))
+      .then((got) => {
+        if (live && got && typeof got.line === 'string') setLine(got.line)
+      })
+      .catch(() => {})
+    return () => { live = false }
+  }, [signedIn])
+  if (!signedIn || !line) return null
+  return (
+    <p className="escrefused" role="status">
+      <b>{line}</b>
+    </p>
+  )
+}
+
 /** The wire contract, mirroring `console/dispatch_read.py`'s models — typed
  *  so a field the read renames breaks this file rather than blanking the
  *  surface (the siblings' fixture-honesty rule). */
@@ -100,7 +240,7 @@ export type DispatchAssignment = {
 export type OpenDispatch = {
   pages: DispatchPage[]
   assignments: DispatchAssignment[]
-  /** (#892) the batch under each `unread_reports` page: ids, minutes,
+  /** (issue 892) the batch under each `unread_reports` page: ids, minutes,
    *  D2 — never words. Absent on a read that predates the clock. */
   unread?: DispatchUnread[]
 }
@@ -770,7 +910,7 @@ function PageRow(
         {' · '}
         {ackState(p.ack_deadline)}
       </div>
-      {/* (#892) the reports nobody has opened, by id — her words only
+      {/* (issue 892) the reports nobody has opened, by id — her words only
           after a seat's click opens one card. */}
       {unread && <UnreadBatch batch={unread} signedIn={seat !== null} />}
       <AckPageAct p={p} seat={seat} onActed={onActed} />

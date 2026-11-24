@@ -706,8 +706,7 @@ SCREENS = {
         ("web", "the dispatch lane", DISPATCH,
          ["GET /api/console/dispatch",
           "POST /api/console/pages/{}/acknowledge"]),
-        ("web", "the dispatch lane's unread reports",
-         "web/src/console/UnreadBatch.tsx",
+        ("web", "the dispatch lane's unread reports", DISPATCH,
          ["POST /api/console/cards/{}/open",
           "GET /api/console/cards/{}/report"])],
     "test_30_she_returns_on_another_client_in_a_second_api_process": [
