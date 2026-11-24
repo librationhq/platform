@@ -851,5 +851,39 @@ class TheTerminalPassIsHeldToo(unittest.TestCase):
         self.assertEqual(self.store.state, self.rb.CLOSED)
 
 
+    def test_A10_a_failing_proof_check_holds_where_it_held_before(self):
+        """A-10 (#826 round one, R2; #842). The seal's payload (the proof
+        check) now runs before the door's lock is tried. Its failure must
+        surface exactly where it did: a card the hold refuses holds at
+        `guard` (the worker's own rule: "a held card holds at `guard`, never
+        at `seal`"), and only an admitted card holds at `seal`. Nothing is
+        written either way. And the proof check runs before the door's try
+        (the order the double records)."""
+        from packages.spine import worker
+        start = self.store.state
+        order = self.store.order
+
+        def unsealable(*_a, **_k):
+            order.append("proof check")
+            raise worker._Unsealable("fictional: no checkpoint verifies")
+        self.checkpoint.side_effect = unsealable
+        self.store.alarm_waits = True
+        order.clear()
+        held = self._beat()
+        self.assertEqual(held["held"], [{"card_id": self.rb.CARD,
+                                         "layer": "guard",
+                                         "detail": "close_unverified"}])
+        self.assertEqual((self.store.state, self.store.events), (start, []))
+        self.assertLess(order.index("proof check"), order.index("door try"))
+        self.assertFalse(self.store.door_held)
+        self.store.alarm_waits = False
+        held = self._beat()
+        self.assertEqual(held["held"], [{"card_id": self.rb.CARD,
+                                         "layer": "seal",
+                                         "detail": "fictional: no checkpoint "
+                                                   "verifies"}])
+        self.assertEqual((self.store.state, self.store.events), (start, []))
+        self.assertFalse(self.store.door_held)
+
 if __name__ == "__main__":
     unittest.main()
