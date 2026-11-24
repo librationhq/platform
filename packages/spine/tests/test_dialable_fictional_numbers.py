@@ -26,10 +26,11 @@ WHAT IS NOT CHECKED, EACH BY STRUCTURE, NEVER BY A LIST OF FILES:
    are append-only, so a later one is checked.
 5. The governed emergency handoff's ruled endpoint form, exactly `555-01xx`, in ONE place only: a literal that is a
    contact's endpoint (the value of an `endpoint` key or keyword, a constant inside a `contacts` key or keyword, or
-   a quoted value right after `"endpoint":` inside a string), in a file whose CODE drives the handoff
-   (`drives_the_handoff`: an import, a name or attribute chain, or a string constant that is not prose, carrying
-   `triage.handoff`, `handoff_fake`, `emergency-handoff` or `emergency_handoff`; in SQL, a mark outside comments).
-   A comment or a docstring never opens it. A roster number, a bare constant or a SQL column value in that form is
+   a quoted value right after `"endpoint":` inside a string), in a file whose CODE reaches the handoff
+   (`drives_the_handoff`): a mark (`triage.handoff`, `handoff_fake`, `emergency-handoff`, `emergency_handoff`) as a
+   WHOLE token of an import, a name or an attribute chain; a string that is a route or a dotted path holding a mark
+   as a whole token; or SQL that writes one of the handoff's own `spine.emergency_handoff...` tables. A comment, a
+   docstring, an assertion message, an error text, a bare organ word and a SQL read of those tables open nothing. A roster number, a bare constant or a SQL column value in that form is
    checked even in a handoff file, and so is every other spelling. The handoff's route, its landed migration 0127
    and its fixture fake hold that form; #836 owns moving it, and deletes this clause when it does.
 
@@ -45,14 +46,20 @@ WHAT THIS LAW CANNOT SEE (none of it exists in the tree it landed with; each is 
 - `.yaml` files (no reader without a new dependency); web `.ts` and `.tsx` (the founder's displayed safety line
   lives there; no product door reads them); `evals/` (an eval case's sender is an inbound number, which need not be
   dialable: ruling 322's Q-001 gives every inbound text an owner); any folder outside `SCANNED`.
-- The handoff clause's residue: a roster's number written as a contact's `endpoint` (that key or keyword, or
-  `contacts`) in the handoff's form, in a file whose code also drives the handoff, passes. Telling it from the
-  handoff's own contact would need the value's flow, not its place.
+- The handoff clause's residue, until #836 deletes the clause: ANY number in the handoff's form at a contact
+  position (an `endpoint` key or keyword, inside `contacts`, or after `"endpoint":` in a string), in ANY file the
+  gate opens, passes, whoever's number it is: a member's, a pager's or the handoff's own. The law cannot tell them
+  apart: the handoff's own code defines only the pattern, not the numbers, so the difference is the value's flow,
+  not its place. What the law does hold, by property and never by a list: a literal in that form anywhere else is
+  red, and so is any other spelling, in every file.
 WHAT IT HOLDS WRONGLY RED (the safe direction; each is written at run time instead):
-- A test needle that reads back the displayed safety line (`assertIn("555-0199", page)`).
+- A test needle that reads back the displayed safety line (`assertIn("555-0199", page)`), and the displayed line
+  written as a `tel:` link in a page a Python module renders.
+- A `.json` file that is not one JSON document (a byte-order mark, or JSON Lines): the law fails with a sentence
+  naming the file and what to do.
 - A number in quotes inside prose (`'call "555-0161" now'`): the quoted segment reads as a value.
-- A file that drives the handoff only through a helper in another module: its code carries no mark, so its
-  `555-01xx` contact is red.
+- A file that drives the handoff only through a helper in another module, only by a bare organ word, or only by
+  reading its tables: its code carries no mark the gate counts, so its `555-01xx` contact is red.
 
 NON-VACUITY IS PROVED ON PLANTED FILES ONLY. The one assertion over the real tree is the rule itself (each value is
 dialable fictional), never a count: a later change that honestly removes fixtures must not turn this red.
@@ -277,8 +284,24 @@ def _json_values(text: str):
                 seen[hit] = where + 1 if where >= 0 else 0
                 line = text.count("\n", 0, max(where, 0)) + 1
                 out.append((line, hit, key == "endpoint" and node.strip() == hit))
-    walk(json.loads(text))
+    try:
+        document = json.loads(text)
+    except ValueError as e:
+        raise Unreadable(getattr(e, "lineno", 1)) from None
+    walk(document)
     return out
+
+
+class Unreadable(Exception):
+    """A `.json` file the law cannot read as one JSON document."""
+
+    def __init__(self, line):
+        super().__init__(line)
+        self.line = line
+
+
+#: What `violations` reports for a file it cannot read, in place of a number.
+UNREADABLE = "<not one JSON document>"
 
 
 def checked(path: str, the_map) -> bool:
@@ -293,17 +316,45 @@ def checked(path: str, the_map) -> bool:
     return not (migration and int(migration.group(1)) <= LANDED_THROUGH)
 
 
-def _carries(name: str) -> bool:
-    return any(mark in name for mark in HANDOFF_MARKS)
+_TOKEN = re.compile(r"[A-Za-z0-9_-]+")
+#: A SQL statement that WRITES one of the handoff's own tables (`spine.emergency_handoff...`). A read does not count.
+_WRITES_THE_HANDOFF = re.compile(
+    r"\b(?:insert\s+into|update|delete\s+from|merge\s+into)\s+spine\.emergency_handoff\w*", re.IGNORECASE)
+
+
+def _carries(text: str) -> bool:
+    """Does `text` hold a mark as WHOLE tokens of code? A token is a run of letters, digits, `_` and `-`; the mark
+    `triage.handoff` is the two tokens `triage`, `handoff` in a row. `emergency_handoffs_seen`,
+    `no_emergency_handoff` and `emergency_handoff_report_tools` hold no mark."""
+    tokens = _TOKEN.findall(text)
+    for mark in HANDOFF_MARKS:
+        parts = mark.split(".")
+        if any(tokens[i:i + len(parts)] == parts for i in range(len(tokens) - len(parts) + 1)):
+            return True
+    return False
+
+
+def _string_reaches(value: str) -> bool:
+    """Does a string constant reach the handoff? Only in two shapes:
+    1. it holds no white space and is a route or a dotted path (it has a `/` or a `.`) in which a mark is a whole
+       token: `/api/console/cards/x/emergency-handoff`, `packages.spine.triage.handoff` handed to an importer or a
+       patch;
+    2. it is SQL that writes one of the handoff's own tables.
+    A bare word (`'emergency_handoff'` as a dict key or an event kind), an assertion message, an error text and a SQL
+    read of the handoff's tables reach nothing: those are the shapes a file uses to say the handoff did NOT fire."""
+    if re.search(r"\s", value):
+        return bool(_WRITES_THE_HANDOFF.search(value))
+    return ("/" in value or "." in value) and _carries(value)
 
 
 def drives_the_handoff(path: str, text: str, tree=None) -> bool:
-    """Does the CODE of this file reach the governed handoff? Python, by `ast`: an import of a module or name that
-    carries a mark (`from packages.spine.triage import handoff` is read as `packages.spine.triage.handoff`), a name
-    or attribute chain that carries one, or a string constant that is not prose (a route path, a module name handed
-    to an importer). SQL: a mark in the code outside comments. A comment or a docstring never opens the clause."""
+    """Does the CODE of this file reach the governed handoff? Python, by `ast`, a mark as a whole token (`_carries`)
+    of: an import (`import`, `from ... import`, joined to its module, so a relative, aliased or star import counts),
+    a name, or an attribute chain; or a string constant that is not prose, in one of `_string_reaches`' two shapes
+    (which also covers `importlib.import_module("...triage.handoff")`). SQL: a statement, outside comments, that
+    writes the handoff's tables. A comment or a docstring never opens the clause."""
     if path.endswith(".sql"):
-        return _carries(_sql_scan(text)[1])
+        return bool(_WRITES_THE_HANDOFF.search(_sql_scan(text)[1]))
     if path.endswith(".json"):
         return False
     tree = tree or ast.parse(text)
@@ -316,15 +367,12 @@ def drives_the_handoff(path: str, text: str, tree=None) -> bool:
             module = node.module or ""
             if _carries(module) or any(_carries(f"{module}.{alias.name}") for alias in node.names):
                 return True
-        elif isinstance(node, ast.Name):
-            if _carries(node.id):
-                return True
-        elif isinstance(node, ast.Attribute):
+        elif isinstance(node, (ast.Name, ast.Attribute)):
             if _carries(ast.unparse(node)):
                 return True
         elif isinstance(node, ast.Constant) and id(node) not in prose:
             value = node.value.decode("utf-8", "replace") if isinstance(node.value, bytes) else node.value
-            if isinstance(value, str) and _carries(value):
+            if isinstance(value, str) and _string_reaches(value):
                 return True
     return False
 
@@ -345,7 +393,11 @@ def violations(root, paths, the_map=None):
             values = _python_values(text, tree)
         else:
             tree = None
-            values = _sql_values(text) if path.endswith(".sql") else _json_values(text)
+            try:
+                values = _sql_values(text) if path.endswith(".sql") else _json_values(text)
+            except Unreadable as e:
+                out.append((path, e.line, UNREADABLE))
+                continue
         handoff = None
         for line, hit, contact in values:
             if is_dialable_fictional_number(hit):
@@ -373,6 +425,9 @@ def handoff_files(root, paths, the_map=None):
 
 def report(found) -> str:
     return "\n".join(
+        f"{path}:{line}: this .json file is not one JSON document (a byte-order mark, JSON Lines, or a syntax error), "
+        "so the law cannot read its values. Save it as UTF-8 with no byte-order mark, as one JSON document; JSON "
+        "Lines belongs in a .jsonl file." if hit == UNREADABLE else
         f"{path}:{line}: '{hit}' is a phone number the adapter refuses (no area code, or an area code off the "
         f"allow-list). Write '{suggestion(hit)}' instead: +1, an area code from GEOGRAPHIC_AREA_CODES ({DEFAULT_AREA} "
         "unless the number has its own), 555, a line from 0100 to 0199. If this test feeds a malformed number on "
@@ -400,7 +455,7 @@ FORMATTED = "(" + "212" + ") 555" + "-0161"
 OFF_LIST = "+1" + "911" + "555" + "0161"
 DIALABLE = "+1" + "201" + "555" + "0161"
 TEST_PATH = "packages/spine/tests/test_planted.py"
-#: Each mark as CODE carries it: an import, a joined `from` import, a route string, a call by name.
+#: Each mark as CODE carries it, a whole token: an import, a joined `from` import, a route string, a call by name.
 IN_CODE = {"triage.handoff": "from packages.spine.triage import handoff\n",
            "handoff_fake": "from packages.spine.triage.handoff_fake import GovernedHandoffFake\n",
            "emergency-handoff": "ROUTE = '/api/console/cards/x/emergency-handoff'\n",
@@ -470,13 +525,73 @@ class ThePlantedFiles(unittest.TestCase):
                 with self.subTest(prose=prose):
                     self.assertRed({TEST_PATH: prose + contact}, LOCAL)
 
-    def test_in_SQL_a_mark_counts_only_OUTSIDE_comments_and_only_a_contact_in_a_body_is_exempt(self):
-        body = "INSERT INTO t (kind, payload) VALUES ('emergency_handoff', '{\"endpoint\": \"" + LOCAL + "\"}');\n"
-        self.assertSilent({"db/fixtures/planted.sql": body})
-        self.assertRed({"db/fixtures/planted.sql": "-- emergency_handoff\nINSERT INTO t (payload) VALUES "
-                        "('{\"endpoint\": \"" + LOCAL + "\"}');\n"}, LOCAL)
-        self.assertRed({"db/fixtures/planted.sql": "INSERT INTO t (kind, endpoint) VALUES ('emergency_handoff', '"
-                        + LOCAL + "');\n"}, LOCAL)
+    def test_in_SQL_only_a_WRITE_to_the_handoffs_tables_opens_and_only_a_contact_in_a_body_is_exempt(self):
+        writes = "INSERT INTO spine.emergency_handoff_artifacts (payload) VALUES ("
+        self.assertSilent({"db/fixtures/planted.sql": writes + "'{\"endpoint\": \"" + LOCAL + "\"}');\n"})
+        for sql in ("-- " + writes + "\nINSERT INTO t (payload) VALUES (",           # the write only in a comment
+                    "SELECT count(*) FROM spine.emergency_handoffs;\nINSERT INTO t (payload) VALUES (",  # a read
+                    "INSERT INTO t (kind, payload) VALUES ('emergency_handoff', "):  # the organ's word as data
+            with self.subTest(sql=sql):
+                self.assertRed({"db/fixtures/planted.sql": sql + "'{\"endpoint\": \"" + LOCAL + "\"}');\n"},
+                               LOCAL)
+        self.assertRed({"db/fixtures/planted.sql": writes + "'" + LOCAL + "');\n"}, LOCAL)
+
+    def test_a_mark_counts_only_as_a_WHOLE_TOKEN_of_code(self):
+        """A name, an attribute or an import whose text merely CONTAINS a mark opens nothing (round two's H2)."""
+        contact = CONTACT_PLACES["an endpoint keyword"].format(n=LOCAL)
+        for code in ("emergency_handoffs_seen = 0\n", "def _a(self):\n    return self.no_emergency_handoff\n",
+                     "import emergency_handoff_report_tools\n", "from packages.spine.triage import handoffs\n",
+                     "from packages.spine.triage_handoff import x\n"):
+            with self.subTest(code=code):
+                self.assertRed({TEST_PATH: code + contact}, LOCAL)
+
+    def test_a_STRING_opens_only_as_a_route_a_dotted_path_or_SQL_writing_the_handoffs_tables(self):
+        contact = CONTACT_PLACES["an endpoint keyword"].format(n=LOCAL)
+        closed = ("def _m(t):\n    t.assertTrue(True, 'a reply never opens an emergency_handoff')\n",
+                  "def _e():\n    raise AssertionError('an emergency_handoff was opened by a reply')\n",
+                  "SEEN = {'emergency_handoff': 0}\n",
+                  "KINDS = ['emergency_handoff']\n",
+                  "SQL = 'SELECT count(*) FROM spine.emergency_handoffs WHERE tenant_id = %s'\n")
+        for code in closed:
+            with self.subTest(closed=code):
+                self.assertRed({TEST_PATH: code + contact}, LOCAL)
+        opened = ("ROUTE = '/api/console/cards/x/emergency-handoff'\n",
+                  "TARGET = 'packages.spine.triage.handoff.load_authority'\n",
+                  "SQL = 'INSERT INTO spine.emergency_handoff_artifacts (payload) VALUES (%s)'\n")
+        for code in opened:
+            with self.subTest(opened=code):
+                self.assertSilent({TEST_PATH: code + contact})
+
+    def test_every_IMPORT_spelling_of_the_handoff_opens_the_clause(self):
+        contact = CONTACT_PLACES["an endpoint keyword"].format(n=LOCAL)
+        for code in ("from packages.spine.triage.handoff import load_authority\n",
+                     "from packages.spine.triage import handoff as H\n",
+                     "import packages.spine.triage.handoff as H\n",
+                     "from ..triage import handoff\n",
+                     "from .handoff_fake import GovernedHandoffFake\n",
+                     "from packages.spine.triage.handoff_fake import *\n",
+                     "import importlib\nH = importlib.import_module('packages.spine.triage.handoff')\n"):
+            with self.subTest(code=code):
+                self.assertSilent({TEST_PATH: code + contact})
+
+    def test_the_FOUNDERS_SAFETY_LINE_as_a_tel_link_in_a_rendered_page_is_red(self):
+        """The safe direction, declared in the header: a page a Python module renders with the displayed line's
+        `tel:` link holds it as a value. Such a module builds the link at run time from the displayed line."""
+        line = "555" + "-0199"
+        self.assertRed({"packages/spine/api/planted_page.py": f"LINK = '<a href=\"tel:{line}\">{line}</a>'\n"},
+                       line)
+
+    def test_a_JSON_file_that_is_not_ONE_DOCUMENT_fails_with_a_sentence(self):
+        path = "packages/spine/tests/fixtures/planted.json"
+        for name, text in {"a byte-order mark": "\ufeff" + '{"to": "' + DIALABLE + '"}\n',
+                           "JSON Lines": '{"to": "' + DIALABLE + '"}\n{"to": "' + DIALABLE + '"}\n'}.items():
+            with self.subTest(name):
+                found = self.found({path: text})
+                self.assertEqual([(p, hit) for p, _, hit in found], [(path, UNREADABLE)])
+                said = report(found)
+                self.assertIn(path, said)
+                self.assertIn("not one JSON document", said)
+                self.assertIn("Save it as UTF-8 with no byte-order mark", said)
 
     def test_the_kinds_the_law_reads_beside_Python_and_SQL(self):
         """JSON, stubs, `tools/`, a `tel:` target, a value after an `E'...'` escape, and a bare dollar-quoted value."""
