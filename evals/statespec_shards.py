@@ -97,10 +97,12 @@ from __future__ import annotations
 
 import ast
 import fcntl
+import math
 import os
 import pathlib
 import re
 import signal
+import statistics
 import subprocess
 import sys
 import time
@@ -111,7 +113,7 @@ REPO = pathlib.Path(__file__).resolve().parents[1]
 #: an identity test: REPO is resolved, so an unresolved SPINE_TESTS_ROOT
 #: naming the same directory through a symlink (macOS `/var` →
 #: `/private/var` is the one that caught this) would compare unequal and
-#: quietly turn the lock, the sweep and the HEAVY guard OFF for a real run.
+#: quietly turn the lock, the sweep and the weights guard OFF for a real run.
 ROOT = pathlib.Path(os.environ.get("SPINE_TESTS_ROOT", REPO)).resolve()
 TESTS = ROOT / "packages" / "spine" / "tests"
 PKG = "packages.spine.tests"
@@ -119,11 +121,11 @@ LOCK = pathlib.Path(os.environ.get("SPINE_SHARD_LOCK",
                                   "/tmp/spine-shard-gate.lock"))
 
 #: **AM I THE REAL GATE?** Three behaviours hang on this one question — the
-#: container sweep, the concurrency lock, and the HEAVY guard — and all three
-#: are wrong for a scratch-root run, which builds no container, owns no lock
-#: and has no heavy modules. The witnesses in `test_gate_shards.py` spawn
-#: scratch-root runs FROM INSIDE A SHARD, so this predicate is what stops a
-#: witness wrecking the run that is witnessing it.
+#: container sweep, the concurrency lock, and the weights guard — and all
+#: three are wrong for a scratch-root run, which builds no container, owns no
+#: lock and has no measured modules. The witnesses in `test_gate_shards.py`
+#: spawn scratch-root runs FROM INSIDE A SHARD, so this predicate is what
+#: stops a witness wrecking the run that is witnessing it.
 REAL_SUITE = ROOT == REPO
 
 #: A hard ceiling on workers. Each one is a postgres container, not a
@@ -139,21 +141,33 @@ MAX_SHARDS = 16
 #: to make impossible.
 GLOB = "test*.py"
 
-#: Seeded first, largest first, so the known-heavy modules land on DIFFERENT
-#: workers instead of stacking behind one another.
+#: **THE DEAL IS BY MEASURED SECONDS (#856):** each module's seconds on
+#: GitHub's runner, as `road/suite.py weights` writes them from the suite's
+#: own timed runs — the file the suite's eight jobs are already dealt by.
+#: Longest first, each to the lightest shard so far, so the slow modules land
+#: on DIFFERENT workers instead of stacking behind one another. Until #856
+#: the deal was five hand-named HEAVY modules (largest FILE first) and then
+#: every other module by NAME, round-robin; on the hosted run of 24 November
+#: that gave shards of 553/673/987/1586/1054/847 s under the 1800 s cap, and
+#: every new module shifted every module after it in the alphabet.
 #:
-#: **MEASURED — and it corrects the assumption this list was built on.** At
-#: six workers the wall is NOT set by the slowest single module. It is set by
-#: a worker's share of the 64 container builds — about 11 modules at ~20s of
-#: setup apiece — so the floor is roughly (64 × 20s) / N, not the length of
-#: `test_pipeline`. Spreading the heavy modules still earns its keep (it is
-#: what stops one shard carrying two of them), but the way to go materially
-#: faster from here is more workers or fewer rebuilds, never a cleverer order.
-#: File size is also only a proxy for cost; the honest weight would be each
-#: module's `start_db()` count, which is left for the founder to rule on
-#: rather than swapped in silently.
-HEAVY = ("test_pipeline", "test_workorder", "test_console", "test_damper",
-         "test_confession")
+#: **MEASURED BEFORE #856 — and it corrected the assumption the HEAVY list
+#: was built on.** At six workers on the founder's machine the wall was NOT
+#: set by the slowest single module. It was set by a worker's share of the
+#: 64 container builds — about 11 modules at ~20s of setup apiece — so the
+#: floor was roughly (64 × 20s) / N, not the length of `test_pipeline`. That
+#: made more workers or fewer rebuilds the way to go faster there; on the
+#: hosted legs of 24 November the slowest shard was 1.7 times the even one,
+#: so the deal itself now decides how near a leg runs to the cap. File size
+#: was only a proxy for cost; the honest weight was named here as each
+#: module's `start_db()` count and "left for the founder to rule on rather
+#: than swapped in silently". The measured seconds are brought to him for
+#: exactly that ruling (#856), and this deal lands only with his approval.
+#:
+#: Read here, in a few lines, rather than imported from `road/suite.py`: the
+#: oracle stays a standard-library program that loads none of the road's
+#: code, and it reads the file STRICTLY (see `read_weights`).
+WEIGHTS = REPO / "road" / "suite_weights.tsv"
 
 _RAN = re.compile(r"^Ran (\d+) tests? in ", re.M)
 
@@ -265,21 +279,100 @@ def discover() -> list[str]:
     return modules
 
 
-def partition(modules: list[str], n: int) -> list[list[str]]:
-    """Deterministic split: heavy modules first (largest first, name as the
-    tie-break), then the rest alphabetically, dealt round-robin.
+def read_weights(path: pathlib.Path = WEIGHTS) -> dict[str, float]:
+    """module → seconds, from the file `road/suite.py weights` writes — or a
+    REFUSAL that names the file, the line and the fault.
+
+    **REFUSE, NOT FALL BACK.** A weights file that cannot be read leaves the
+    deal without its ground truth, and this runner's answer to a deal hint
+    that rots was already a refusal (the HEAVY guard, which this replaces). A
+    fallback's warning would be silent where it matters: `run_evals` prints a
+    gate's output only when the gate FAILS, so a passing leg on a changed
+    deal reads exactly like a passing leg on the right one. And the refusal
+    stops only the change that broke the file: it is tracked in this same
+    tree, and `road/suite.py` cannot read a missing or misshapen one either.
+
+    STRICT, because a row that parses as garbage still deals: a NaN sorts
+    differently on every comparison, a negative weight pulls modules onto one
+    shard, a module named twice has two weights. Blank lines and `#` lines
+    are skipped; a module the tree no longer has is kept here and simply
+    never dealt.
+    """
+    def refuse(why: str):
+        raise SystemExit(
+            f"statespec-shards: ✗ REFUSING TO RUN — the weights the shards "
+            f"are dealt by, {path}, {why}. Without them every shard's length "
+            "is a guess, and a guess can put the slow modules in one shard "
+            "past the 1800 s cap with nothing wrong in the change. The file "
+            "is written by `road/suite.py weights`, never by hand: restore it.")
+
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        refuse(f"cannot be read ({type(error).__name__}: {error})")
+    weights: dict[str, float] = {}
+    for number, line in enumerate(text.splitlines(), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        fields = line.split("\t")
+        try:
+            seconds = float(fields[1]) if len(fields) == 2 else math.nan
+        except ValueError:
+            seconds = math.nan
+        if not (fields[0].strip() and math.isfinite(seconds) and seconds >= 0):
+            refuse(f"line {number} is not `module<TAB>seconds` with a "
+                   f"finite, non-negative number of seconds: {line!r}")
+        if fields[0] in weights:
+            refuse(f"line {number} names {fields[0]} a second time")
+        weights[fields[0]] = seconds
+    if not weights:
+        refuse("names no module at all")
+    return weights
+
+
+def weigh(modules: list[str], weights: dict[str, float]) -> dict[str, float]:
+    """Each module's weight: its measured seconds, or — for a module the file
+    does not name yet — the MEDIAN of the measured modules OF THIS TREE (a
+    row for a module the tree no longer has moves nothing)."""
+    measured = [weights[m] for m in set(modules) if m in weights]
+    middle = statistics.median(measured) if measured else 1.0
+    return {m: weights.get(m, middle) for m in modules}
+
+
+def partition(modules: list[str], n: int,
+              weights: dict[str, float] | None = None) -> list[list[str]]:
+    """Deterministic deal by measured seconds (`read_weights`, unless given):
+    the measured modules longest first (name as the tie-break), then the
+    unmeasured ones by name, each to the lightest shard so far (the lowest
+    shard on a tie). Each shard then runs its modules in name order, the
+    order `unittest discover` uses, so the deal decides WHERE a module runs
+    and never what runs before it beyond that order.
+
+    Unmeasured modules come LAST so that a new one, unmeasured until the file
+    is regenerated, moves no measured module: at most the unmeasured ones
+    after it. A greedy deal keeps every shard within the even share plus the
+    heaviest single module; longest-first keeps it within 4/3 of the best any
+    deal could do.
 
     Deterministic on purpose — the same tree must produce the same shards on
     every run and on every machine, or a flake becomes unreproducible and a
-    green run stops meaning the same thing twice.
+    green run stops meaning the same thing twice. Hence the sorts on names,
+    never on a set's order; the weights are parsed from the tree's own text,
+    so every machine adds the same numbers in the same order.
     """
-    heavy = sorted((m for m in HEAVY if m in modules),
-                   key=lambda m: (-(TESTS / f"{m}.py").stat().st_size, m))
-    rest = sorted(set(modules) - set(heavy))
+    if weights is None:
+        weights = read_weights()
+    each = weigh(modules, weights)
+    measured = {m for m in modules if m in weights}
+    order = (sorted(measured, key=lambda m: (-each[m], m))
+             + sorted(set(modules) - measured))
     shards: list[list[str]] = [[] for _ in range(n)]
-    for i, module in enumerate(heavy + rest):
-        shards[i % n].append(module)
-    return shards
+    load = [0.0] * n
+    for module in order:
+        k = load.index(min(load))
+        shards[k].append(module)
+        load[k] += each[module]
+    return [sorted(shard) for shard in shards]
 
 
 def check_complete(modules: list[str], shards: list[list[str]]) -> list[str]:
@@ -423,22 +516,26 @@ def main() -> int:
         signal.signal(sig, _die)
 
     modules = discover()
-    # **A RENAMED HEAVY MODULE FAILS NOTHING — it just stops being spread,
-    # and the shard ceiling rises with nobody told.** The list is a hint,
-    # which is exactly why it rots silently; a hint that is checked cannot.
-    # **THIS CHECK IS ONE-DIRECTIONAL, AND THE OTHER DIRECTION IS THE
-    # LIKELIER ROT (named, not fixed):** it catches a HEAVY name the suite
-    # LOST, but a NEW slow module nobody added to HEAVY is silent — it just
-    # stacks behind another slow one and lengthens a shard. Catching that
-    # needs a ground truth for "slow" (a per-module start_db() count or a
-    # timing budget), which is a founder call, not a proxy this file may
-    # invent; owned here rather than left to be re-discovered.
-    if REAL_SUITE and (lost := sorted(set(HEAVY) - set(modules))):
+    # **LOST WEIGHTS FAIL NOTHING — the slow modules just stop being spread,
+    # and the shard ceiling rises with nobody told.** Until #856 the hint was
+    # the HEAVY list, refused here when it named a module the suite had
+    # lost; its other direction (a NEW slow module nobody added) was silent.
+    # The measured seconds are the ground truth that list lacked, brought for
+    # the founder's ruling; a weights file that cannot be read refuses in
+    # `read_weights`, and one that names NONE of the suite's modules would
+    # deal them all at one weight — the alphabet again — so the real gate
+    # refuses that too. A module the file does not name yet takes the median
+    # and is counted in the line below; that is the file growing stale, not
+    # lost, and the suite's own runs are what regenerate it.
+    weights = read_weights()
+    measured = [m for m in modules if m in weights]
+    if REAL_SUITE and not measured:
         raise SystemExit(
-            f"statespec-shards: ✗ REFUSING TO RUN — HEAVY names {lost}, "
-            "which the suite no longer has. Renaming a heavy module breaks "
-            "no test and prints no warning; it only makes one shard carry "
-            "two of the slow ones. Update HEAVY in this file.")
+            f"statespec-shards: ✗ REFUSING TO RUN — the weights {WEIGHTS} "
+            f"name none of the suite's {len(modules)} modules, so every "
+            "module would be dealt at one weight: the alphabetical deal "
+            "again, with nobody told. Regenerate the file with "
+            "`road/suite.py weights` from a suite run of this tree.")
 
     requested = os.environ.get("SPINE_SHARDS")
     n = int(requested) if requested else min(6, (os.cpu_count() or 3) - 2)
@@ -448,7 +545,7 @@ def main() -> int:
               f"({len(modules)} modules, hard cap {MAX_SHARDS} — a worker is "
               "a postgres container, not a thread)", file=sys.stderr)
 
-    shards = partition(modules, n)
+    shards = partition(modules, n, weights)
     if problems := check_complete(modules, shards):
         print("statespec-shards: ✗ REFUSING TO RUN — the partition is not "
               "the suite:")
@@ -498,6 +595,12 @@ def main() -> int:
 
     print(f"statespec-shards: {len(modules)} modules across {n} workers "
           f"(containers spine-intake-test-pg-1..{n}, ports 5502..{5501 + n})")
+    each = weigh(modules, weights)
+    print(f"statespec-shards: dealt by measured seconds ({WEIGHTS.name}: "
+          f"{len(measured)} of {len(modules)} modules measured, the other "
+          f"{len(modules) - len(measured)} at their median) — the file's "
+          f"seconds per shard "
+          f"{'/'.join(f'{sum(each[m] for m in s):.0f}' for s in shards)}")
     if only:
         print(f"statespec-shards: RUNNING SHARD {chosen[0][0]} OF {n} ONLY "
               f"({len(chosen[0][1])} modules) — this process's verdict covers "
