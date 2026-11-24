@@ -1,0 +1,79 @@
+name: Assemble the isolated runner guest image
+
+"on":
+  push:
+    branches: [main]
+    paths:
+      - road/runner/guest-image/selection.json
+
+permissions: {}
+
+jobs:
+  protected-arm64-image:
+    if: ${{ github.event_name == 'push' && github.repository == 'librationhq/platform' && github.event.repository.private && github.ref == 'refs/heads/main' && github.ref_protected }}
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      PLATFORM_BUILDER_PRIVATE: ${{ github.event.repository.private }}
+    steps:
+      - name: Read protected builder files and source history
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: |
+            /road/runner/guest-image/
+            !/sheets/
+            !/exchange/founder-lane/
+            !/exchange/sealed-lane/
+            !*DOSSIER*
+            !/crucible/ANSWERS*
+            !.env*
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '26'
+      - name: Read the allowlisted protected source objects
+        env:
+          PLATFORM_BUILDER_GIT_ACCESS: ${{ github.token }}
+        run: python -E -s -B road/runner/guest-image/provision_image.py prefetch
+      - name: Build and seal the guest image
+        id: build
+        shell: bash
+        run: |
+          image="$RUNNER_TEMP/libration-guest-image"
+          python -E -s -B road/runner/guest-image/provision_image.py build "$image"
+          checksum=$(sha256sum "$image/provision.json")
+          inner_sha=${checksum%% *}
+          [[ "$inner_sha" =~ ^[0-9a-f]{64}$ ]]
+          printf 'inner_sha256=%s\n' "$inner_sha" >> "$GITHUB_OUTPUT"
+      - name: Retain the image for the dedicated Mac
+        id: image
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: libration-guest-image-${{ github.sha }}-${{ github.run_attempt }}-${{ steps.build.outputs.inner_sha256 }}
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/libration-guest-image/kernel.img
+            ${{ runner.temp }}/libration-guest-image/initrd.img
+            ${{ runner.temp }}/libration-guest-image/root.raw.zst
+            ${{ runner.temp }}/libration-guest-image/build.json
+            ${{ runner.temp }}/libration-guest-image/provision.json
+      - name: Record the inner digest and immutable artifact
+        shell: bash
+        env:
+          ARTIFACT_ID: ${{ steps.image.outputs.artifact-id }}
+          INNER_SHA256: ${{ steps.build.outputs.inner_sha256 }}
+        run: |
+          [[ "$ARTIFACT_ID" =~ ^[0-9]+$ && "$INNER_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          printf 'Run %s, attempt %s, artifact %s\n\nProvision manifest SHA-256 `%s`\n' \
+            "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$ARTIFACT_ID" "$INNER_SHA256" >> "$GITHUB_STEP_SUMMARY"
