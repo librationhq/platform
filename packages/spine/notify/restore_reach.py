@@ -351,16 +351,32 @@ _CLOSED = ("(d.state = 'failed' OR " + _EXHAUSTED + " "
 #: with no arm here. This arm releases nobody either way.
 #: `sending` is neither: the wire may yet answer, and `mark_ambiguous` moves it.
 #: Over alias `cn`, the notice each row belongs to (0006's foreign key).
-_CONFESSION_ENDED = ("(cn.harm_correction "
-                     "AND cn.state NOT IN ('dispatching', 'notice_active'))")
+_NOTICE_ENDED = "cn.state NOT IN ('dispatching', 'notice_active')"
+_CONFESSION_ENDED = "(cn.harm_correction AND " + _NOTICE_ENDED + ")"
 #: `coalesce`: these sit under `bool_and`, which skips a NULL, and a NULL
 #: `detail` must not read as a closed leg.
 _WITHDRAWN_AT_END = ("(d.state = 'endpoint_suppressed' "
                      "AND coalesce(d.detail, '') LIKE ANY(%(ending)s))")
 _ENDED_UNKNOWN = ("(" + _CONFESSION_ENDED + " AND (d.state = 'outcome_ambiguous'"
                   " OR (" + _WITHDRAWN_AT_END + " AND " + _RESEND_SEALED + ")))")
-_ENDED_STOPPED = ("(" + _CONFESSION_ENDED + " AND (d.state = 'outcome_ambiguous'"
-                  " OR " + _WITHDRAWN_AT_END + "))")
+#: **AND ON ANY NOTICE THAT HAS ENDED, THE LEG ITS END WITHDREW (#868,
+#: 2026-11-24).** A resolve or an expiry withdraws every still-queued row
+#: (`lifecycle.py`, "notice resolved: never sent"), so nothing will ever send
+#: it. Until #868 that leg held an ordinary person's clock open for ever: her
+#: SMS failed (or, after #512, its window closed below the bar), her held
+#: email was withdrawn, and no human was asked to reach her, while a
+#: high-need person in the same shape, or an ordinary one who had only the
+#: SMS, was tasked. This leg is not live; it is not CLOSED either, so it
+#: opens no task by itself (`any_closed` is untouched: a person for whom
+#: nothing was attempted stays untasked) and changes no reason word. It reads
+#: only the end's own mark, never " delivered first" (the sibling cancel,
+#: which `_WITHDRAWN_AT_END` also takes for a confession) and never a mint or
+#: drive suppression's exact words. `_ENDED_UNKNOWN` stays confession-only.
+_WITHDRAWN_BY_ITS_END = ("(d.state = 'endpoint_suppressed' "
+                         "AND coalesce(d.detail, '') LIKE %(its_end)s)")
+_ENDED_STOPPED = ("((" + _CONFESSION_ENDED + " AND (d.state = 'outcome_ambiguous'"
+                  " OR " + _WITHDRAWN_AT_END + ")) OR (" + _NOTICE_ENDED
+                  + " AND " + _WITHDRAWN_BY_ITS_END + "))")
 
 #: `endpoint_suppressed` IS OVERLOADED and this module is the reader the
 #: repo's own docket warned would have to tell the meanings apart
@@ -575,6 +591,7 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
              "sms": timeouts["sms"], "email": timeouts["email"],
              "resends": RESENDS_ON_AMBIGUITY,
              "ending": [f"%{mark}%" for mark in _ENDING_MARKS],
+             "its_end": f"%{_ENDING_MARKS[0]}%",
              "t": tenant_id, "n": notice_id})
         rows = cur.fetchall()
         candidates = []
