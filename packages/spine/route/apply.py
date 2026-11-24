@@ -25,14 +25,15 @@ decoration.
 """
 from __future__ import annotations
 
+import dataclasses
 import json
 
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.resolve import Assignment, RoutingException, resolve
 from packages.spine.statespec.model import (
     Aud, Base, CardState, INTERNAL_ACTIONS, NOTICE_IN_FLIGHT, Notice,
-    NoticeObj, OVERLAY_LIVE, Overlay, Protect, Resolve, REFINEMENT, actions,
-    live_notice, obligations_met)
+    NoticeObj, OVERLAY_LIVE, Overlay, Protect, Resolve, REFINEMENT,
+    TERMINALS, actions, live_notice, obligations_met)
 from packages.spine.tenancy import assert_session_tenant
 
 
@@ -116,6 +117,162 @@ def _real_state(cur, tenant_id, card_id) -> CardState | None:
         audiences=tuple(Aud(status) for _idx, status in slots),
         notices=notices, prior_terminal=Base(prior) if prior else None,
         stale_pending=stale or cur.fetchone()[0])
+
+
+#: A WAITING ALARM COUNTS AS A HOLD (#690, slice one, after #808 was closed
+#: at its third review round). An alarm the web door could not open at once
+#: waits in `spine.intake_overflow` as a tripwire-lane appeal row naming her
+#: report: on main, an alarm past the web door's cap in a flood. The drain
+#: will open it and, on a card that can take `overlay_engage`, hold the
+#: card. Until then the card reads `none`, and an act a live hold would
+#: refuse could overtake her alarm: admitted now, it leaves the drain a
+#: closed card that nothing holds. So, after an act's own guard (and belt)
+#: has admitted it and before anything is written, an act a live hold would
+#: refuse is refused while such an alarm waits: exactly those the
+#: statespec's own guards admit on the card as read (overlay `none`, base
+#: not a terminal) and refuse on the same card with its overlay `engaged`,
+#: never one that itself sets a live overlay. Computed from the guards,
+#: never listed: today `early_not_campus`, `late_not_campus`,
+#: `close_unverified`, `merge`, `reterminalize` and `seal_proof`. A card
+#: that cannot hold now is not asked: the real hold refuses on one already
+#: held, and on a terminal the alarm will hold nothing when it lands.
+#:
+#: THE READ NEVER WAITS, AND ITS LOCK CANNOT OUTLIVE THE ACT. To see an alarm
+#: whose door has written its queue row and not yet committed, the read is
+#: made under the web door's channel lock (`{campus}:member_web`, which
+#: every door holds, exclusively, while it writes a member's submission,
+#: and every drain while it lands one). The act asks for it SHARED, with a
+#: TRY at TRANSACTION level (`pg_try_advisory_xact_lock_shared`):
+#:   * it never waits: holding a card's row, the act waits on nothing of
+#:     the door's, so no cycle can pass through it (#808's rounds two and
+#:     three found the cycles a wait here makes); no lock timeout is set;
+#:   * it cannot be left held: the database gives a transaction-level lock
+#:     back when the act's transaction ends, commit or rollback, a cancelled
+#:     statement, an exception anywhere, a savepoint's rollback, on any
+#:     connection however long it lives (the worker's, from beat to beat).
+#:     No statement of ours has to run for it to go: #808's round three
+#:     found a session lock kept after a cancelled grant;
+#:   * shared, so acts never refuse each other: only a door holding it, or
+#:     a door already waiting for it, makes the try fail;
+#:   * held to the act's end, a door that wants the lock waits for the act's
+#:     last statements (its card write and its seal's staging), holding
+#:     nothing itself while it waits.
+#: Not had: a door is writing a member's submission at this moment, and the
+#: act cannot know whether an alarm for this card is in it: refused, nothing
+#: written, the seat tries again (`DOOR_BUSY_REFUSAL`).
+ALARM_WAITING_REFUSAL = (
+    "A member's alarm about this report is waiting in the door's queue, so "
+    "this act is refused. Nothing was written.")
+DOOR_BUSY_REFUSAL = (
+    "The web door is saving a member's submission at this moment, so this "
+    "act cannot be checked. Nothing was written; try again.")
+_ALARM_WAITS_SQL = (
+    "SELECT EXISTS (SELECT 1 FROM spine.intake_overflow o "
+    "JOIN spine.reports r ON r.tenant_id = o.tenant_id "
+    "AND r.report_id::text = o.payload->'appeal'->>'report_id' "
+    "WHERE o.tenant_id = %s AND o.drained_at IS NULL "
+    "AND o.priority = 'tripwire_lexicon' AND o.payload ? 'appeal' "
+    "AND r.card_id = %s)")
+
+
+def card_can_hold(overlay, base) -> bool:
+    """Whether a card can take `overlay_engage` now (overlay `none`, base
+    not a terminal): the only card a waiting alarm holds. Takes the
+    statespec's values or their names (`console/holds.py` reads names)."""
+    return (Overlay(overlay) is Overlay.NONE
+            and Base(base) not in TERMINALS)
+
+
+def alarm_waits_for(cur, tenant_id, card_id) -> bool:
+    """Whether a member's alarm for a report on this card waits in the web
+    door's queue (`_ALARM_WAITS_SQL`), on the caller's cursor, reading
+    committed rows. The act calls it under the door's lock
+    (`_an_alarm_waits`); the seat's holds read calls it with no lock
+    (`waiting_alarm_holds`)."""
+    cur.execute(_ALARM_WAITS_SQL, (tenant_id, card_id))
+    return cur.fetchone()[0]
+
+
+def waiting_alarm_holds(cur, tenant_id, card_id, overlay, base) -> bool:
+    """THE SEAT'S READ OF THE SAME HOLD (#690 slice one, round two; #826
+    round one, R4): true when a waiting alarm holds this card, by the act's
+    own two tests (`card_can_hold`, `alarm_waits_for`), so the read and the
+    act never disagree. It takes NO lock: a seat's page view must never make
+    a member's submission wait at the door. It therefore reads committed
+    rows only: for the moment a door has written her row and not committed
+    it (milliseconds), the read cannot see it, while the act, which asks for
+    the door's lock, answers busy."""
+    return (card_can_hold(overlay, base)
+            and alarm_waits_for(cur, tenant_id, card_id))
+
+
+class _Early:
+    """A seal's payload computed before the hold's try: its value, or the
+    exception it raised, kept for the point where `payload(before)` runs."""
+
+    def __init__(self):
+        self.value, self.error = None, None
+
+    def take(self):
+        if self.error is not None:
+            raise self.error
+        return self.value
+
+
+def _payload_before_the_try(conn, action_name, literal, rides, payload,
+                            before):
+    """#690 slice one, round two (#842; #826 round one, R2): the seal's
+    payload, computed BEFORE the act asks for the web door's lock, so a
+    door never waits for it. For the worker's terminal pass that payload is
+    the proof check (`worker._checkpoint_over`: a read of the card's chain
+    and its checkpoints, then `openssl` over temporary files), which writes
+    nothing in the database. It is computed exactly as it was, under the
+    card's lock, only earlier: in its own savepoint, so a fault in it cannot
+    spoil the try; and its value, or its exception, is kept and used, or
+    raised again, at the point it runs today, after the hold's decision. A
+    payload computed for an act the hold then refuses is thrown away.
+    None when there is nothing to compute (a dict payload, or no seal)."""
+    if not callable(payload):
+        return None
+    try:
+        word = _seal_word(action_name, literal, rides)
+    except ValueError:
+        return None   # raised again, at its own point, below
+    if word is None:
+        return None
+    early = _Early()
+    try:
+        with conn.transaction():
+            early.value = payload(before)
+    except Exception as exc:  # noqa: BLE001 - raised again where it was
+        early.error = exc
+    return early
+
+
+def _a_live_hold_would_refuse(action_name, before) -> bool:
+    """True when `action_name` is admitted on `before` as read and refused
+    on the same card with its overlay `engaged` (and does not itself set a
+    live overlay), on a card that can take `overlay_engage` now."""
+    if not card_can_hold(before.overlay, before.base):
+        return False
+    act = _action(action_name, len(before.audiences) + 1,
+                  len(before.notices) + 1)
+    if not act.guard(before):
+        return False
+    if act.guard(dataclasses.replace(before, overlay=Overlay.ENGAGED)):
+        return False
+    return act.effect(before).overlay not in OVERLAY_LIVE
+
+
+def _an_alarm_waits(cur, tenant_id, card_id) -> bool | None:
+    """Under the card's lock, inside the act's transaction: whether an alarm
+    for a report on this card waits in the web door's queue. None when the
+    door's channel lock cannot be had at once (a door is writing now)."""
+    cur.execute("SELECT pg_try_advisory_xact_lock_shared(hashtext(%s))",
+                (f"{tenant_id}:member_web",))
+    if not cur.fetchone()[0]:
+        return None
+    return alarm_waits_for(cur, tenant_id, card_id)
 
 
 def _guard_and_effect(action_name, before, belt=None):
@@ -298,7 +455,7 @@ def commit_action(conn, tenant_id, card_id, action_name, payload,
     the same hole. `triage/ratify.py` is that writer today, and it is
     the only one.
     """
-    refused = None
+    refused, early = None, None
     with conn.transaction():
         with conn.cursor() as cur:
             # the card is READ WHOLE now — slots and notices are sets — so
@@ -328,11 +485,24 @@ def commit_action(conn, tenant_id, card_id, action_name, payload,
                     after = _guard_and_effect(action_name, before, belt)
                 except ActionRefused as exc:
                     refused = exc
+                # #690 slice one: a waiting alarm counts as a hold
+                if (refused is None
+                        and _a_live_hold_would_refuse(action_name, before)):
+                    early = _payload_before_the_try(
+                        conn, action_name, literal, rides, payload, before)
+                    waits = _an_alarm_waits(cur, tenant_id, card_id)
+                    if waits is None:
+                        refused = ActionRefused(DOOR_BUSY_REFUSAL, before,
+                                                ("door_busy",))
+                    elif waits:
+                        refused = ActionRefused(ALARM_WAITING_REFUSAL, before,
+                                                ("waiting_alarm",))
             if refused is None:
                 added = _added_slots(action_name, before, after)
                 literal = _seal_word(action_name, literal, rides)
                 if literal is not None and callable(payload):
-                    payload = payload(before)
+                    payload = (early.take() if early is not None
+                               else payload(before))
                 _write(cur, tenant_id, card_id, action_name, before, after,
                        implicated_refs, added)
                 if literal is not None:
