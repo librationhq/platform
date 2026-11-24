@@ -69,6 +69,7 @@ class SmsAcceptIsDispatched(unittest.TestCase):
     _tasks, _escalations = _wf["_tasks"], _wf["_escalations"]
     _active_with_rows = _wf["_active_with_rows"]
     _quiet_over, _notice_state = _wf["_quiet_over"], _wf["_notice_state"]
+    _resolve = _wf["_resolve"]
 
     # ── helpers of this unit ─────────────────────────────────────────
     def _texted(self, people, *, urgency="urgent", minutes_ago=0,
@@ -482,6 +483,137 @@ class SmsAcceptIsDispatched(unittest.TestCase):
                              f"a typed reason ({reason!r}) read as the "
                              "sibling cancel's mark tasked a person for "
                              "whom nothing was ever attempted")
+
+    # ── round one's F1: a live text is not a suppression's moment ─────────
+    # The rule (#512 round one): on a notice that is not a confession, a
+    # person is never tasked while any channel of hers is still live; a
+    # surviving suppression (`no_endpoint`, `opted_out`) will never send, so
+    # it never holds her last channel open, and it tasks her at once only
+    # when nothing else of hers is live. A confession keeps its immediate
+    # task (ruling R1). The reviewer's F1a-F1d hold the accept's moment;
+    # these hold the rule's other edges.
+    def _delivery_of(self, notice, ref, channel):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT delivery_id::text FROM "
+                        "spine.delivery_projections WHERE tenant_id = %s AND "
+                        "notice_id = %s AND recipient_ref = %s AND channel = %s",
+                        (T1, notice, ref, channel))
+            return cur.fetchone()[0]
+
+    def test_w16_ONLY_a_suppression_tasks_her_AT_ONCE(self):
+        """G2, G3 (seated: a person with no phone and no email, and one who
+        opted out of both): nothing of hers is live, so the surviving
+        suppression tasks her on the first beat, `endpoint_suppressed`, as
+        before SMS-1."""
+        una, duo = f"wf-una-{wf._letters()}", f"wf-duo-{wf._letters()}"
+        notice = self._active_with_rows([
+            (una, "sms", "endpoint_suppressed", "no_endpoint", None),
+            (una, "email", "endpoint_suppressed", "no_endpoint", None),
+            (duo, "sms", "endpoint_suppressed", "opted_out", None),
+            (duo, "email", "endpoint_suppressed", "opted_out", None)])
+        self._beat()
+        self.assertEqual(self._tasks(notice), {
+            una: [("endpoint_suppressed", False, True)],
+            duo: [("endpoint_suppressed", False, True)]},
+            "a person with no live channel at all waited for nothing")
+
+    def test_w17_her_TEXT_S_WINDOW_closes_and_the_CLOCK_tasks_her(self):
+        """G4. Through the product: a two-seam beat texts Ola, who has no
+        email on file, with the send clock 31 minutes back. Her text's
+        window has closed with no carrier report; her email will never send.
+        She is tasked by the clock road, `unreached_timeout`."""
+        ola = f"wf-ola-{wf._letters()}"
+        notice, _, _, _ = self._texted({ola: {"email": False}}, mail=True,
+                                       minutes_ago=31)
+        self.assertEqual(self._row(notice, ola, "email")[:2],
+                         ("endpoint_suppressed", "no_endpoint"))
+        self.assertEqual(self._tasks(notice),
+                         {ola: [("unreached_timeout", False, True)]})
+
+    def test_w18_HIGH_NEED_with_no_email_is_PAGED_at_her_first_lapse(self):
+        """G5, the other side of F1b: a high-need person with no email on
+        file, her text sent 31 minutes ago: tasked and paged once at her
+        first lapse."""
+        hob = f"wf-hob-{wf._letters()}"
+        self._oncall()
+        notice, _, _, _ = self._texted(
+            {hob: {"email": False, "high_need": True}}, mail=True,
+            minutes_ago=31, window_at=_DAYTIME)
+        self.assertEqual(self._tasks(notice),
+                         {hob: [("unreached_timeout", True, True)]})
+        self.assertEqual(self._pages_for(notice), [hob])
+
+    def _stop_her_email(self, notice, ref):
+        """Her own STOP through the public email stop link (the token names
+        her held email row; `send.email_stop_token`)."""
+        token = send_mod.email_stop_token(T1, self._delivery_of(
+            notice, ref, "email"))
+        r = self.client.post(f"/stop-email/{token}")
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def test_w19_a_STOP_inside_her_window_waits_for_the_window(self):
+        """G6. An elevated notice cascades; Pia's text leaves, her email is
+        held; she stops email at the public link, and the release withholds
+        it `opted_out`. At minute 5 her text is live: not tasked. Quin, the
+        same shape at minute 31: tasked `unreached_timeout`."""
+        for who, minutes, want in (("pia", 5, {}), ("quin", 31, None)):
+            ref = f"wf-{who}-{wf._letters()}"
+            s0 = self._db_now() - timedelta(minutes=minutes)
+            notice, _ = self._drafted("elevated", {ref: {}})
+            self._approve(notice)
+            self._beat(wf.Phones(), send_clock=s0)
+            self.assertEqual(self._row(notice, ref, "email")[0], "queued")
+            self._stop_her_email(notice, ref)
+            self._beat(wf.Phones(), send_clock=s0 + timedelta(minutes=15))
+            self.assertEqual(self._row(notice, ref, "email")[:2],
+                             ("endpoint_suppressed", "opted_out"))
+            self._beat()
+            self.assertEqual(self._tasks(notice), want if want is not None
+                             else {ref: [("unreached_timeout", False, True)]},
+                             f"{who} at minute {minutes}")
+
+    def test_w20_a_text_REFUSED_at_the_wire_beside_no_email_is_channel_failed(
+            self):
+        """G7. Ray's text is refused at the wire and he has no email on
+        file: nothing of his is live and his one attempted channel is dead,
+        so he is tasked on the same beat under the dead channel's word,
+        `channel_failed` (before this cure, `endpoint_suppressed`)."""
+        ray = f"wf-ray-{wf._letters()}"
+        notice, phone = self._drafted("urgent", {ray: {"email": False}})
+        self._approve(notice)
+        self._beat(wf.Phones(refuse={phone[ray]}))
+        self.assertEqual(self._tasks(notice),
+                         {ray: [("channel_failed", False, True)]})
+
+    def test_w21_the_MIRROR_an_EMAIL_live_beside_a_suppressed_SMS(self):
+        """G8 (seated: no product fixture plans an email without an SMS
+        row). Sal has no phone on file and her email was taken by the ESP
+        59 minutes ago: live, not tasked. Tod, the same at 61 minutes:
+        tasked `unreached_timeout` by the email's own clock."""
+        sal, tod = f"wf-sal-{wf._letters()}", f"wf-tod-{wf._letters()}"
+        notice = self._active_with_rows([
+            (sal, "sms", "endpoint_suppressed", "no_endpoint", None),
+            (sal, "email", "dispatched", None, 59),
+            (tod, "sms", "endpoint_suppressed", "no_endpoint", None),
+            (tod, "email", "dispatched", None, 61)])
+        self._beat()
+        self.assertEqual(self._tasks(notice),
+                         {tod: [("unreached_timeout", False, True)]})
+
+    def test_w22_a_notice_ENDED_inside_her_window_waits_for_the_window(self):
+        """G9. Uma, no email on file, texted 5 minutes ago; a seat resolves
+        the notice: her text is still live, not tasked. Vic, the same at 31
+        minutes: tasked `unreached_timeout`."""
+        for who, minutes, want in (("uma", 5, {}), ("vic", 31, None)):
+            ref = f"wf-{who}-{wf._letters()}"
+            notice, _, _, _ = self._texted({ref: {"email": False}},
+                                           mail=True, minutes_ago=minutes,
+                                           sweep=False)
+            self._resolve(notice)
+            self._beat()
+            self.assertEqual(self._tasks(notice), want if want is not None
+                             else {ref: [("unreached_timeout", False, True)]},
+                             f"{who} at minute {minutes}")
 
 
 if __name__ == "__main__":
