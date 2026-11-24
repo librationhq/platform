@@ -3,6 +3,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -78,8 +79,8 @@ class GuestWorkload(unittest.TestCase):
                                         "-c", "user.email=runner@example.edu", "-c", "commit.gpgsign=false",
                                         "-c", "core.hooksPath=/dev/null", *args], text=True, stderr=subprocess.DEVNULL)
 
-    def cli(self, script, *args, cwd=None):
-        return subprocess.run([sys.executable, "-I", str(script), *map(str, args)], cwd=cwd,
+    def cli(self, script, *args, cwd=None, env=None):
+        return subprocess.run([sys.executable, "-I", str(script), *map(str, args)], cwd=cwd, env=env,
                               capture_output=True, text=True)
 
     def pack(self, group=3):
@@ -147,9 +148,17 @@ class GuestWorkload(unittest.TestCase):
         oracle = self.cli(DRIVER, "oracle", "--database-reference", DATABASE, "--node-modules", NODE_MODULES, cwd=tree)
         self.assertEqual(oracle.returncode, 0, oracle.stderr)
         self.assertIn("fictional phase fixed", oracle.stdout)
-        vitest = self.cli(DRIVER, "vitest", "--node-modules", NODE_MODULES, cwd=tree)
-        self.assertEqual(vitest.returncode, 0, vitest.stdout + vitest.stderr)
-        self.assertRegex(vitest.stdout, r"Tests\s+1 passed")
+        base_env = {key: value for key, value in os.environ.items() if key not in {"FORCE_COLOR", "NO_COLOR"}}
+        sgr = re.compile(r"\x1b\[[0-9;]*m")
+        for color_setting in ("FORCE_COLOR", "NO_COLOR"):
+            with self.subTest(color_setting=color_setting):
+                vitest = self.cli(DRIVER, "vitest", "--node-modules", NODE_MODULES, cwd=tree,
+                                  env={**base_env, "CI": "true", color_setting: "1"})
+                self.assertEqual(vitest.returncode, 0, vitest.stdout + vitest.stderr)
+                self.assertEqual(bool(sgr.search(vitest.stdout)), color_setting == "FORCE_COLOR")
+                visible = sgr.sub("", vitest.stdout)
+                rows = [line.split() for line in visible.splitlines() if re.match(r"\s*(?:Test Files|Tests)\s", line)]
+                self.assertEqual(rows, [["Test", "Files", "1", "passed", "(1)"], ["Tests", "1", "passed", "(1)"]])
 
     def exercise_database_source(self, reference, oracle):
         shutil.copyfile(HERE.parents[1] / "suite.py", self.checkout / "road/suite.py")
