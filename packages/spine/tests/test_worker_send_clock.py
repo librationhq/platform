@@ -29,6 +29,8 @@ class WorkerNoticeClock(unittest.TestCase):
             _draft_work_orders=DEFAULT, sweep_stale=DEFAULT, _mark_beat=DEFAULT,
             # issue #634: the appeal clock's organ, stubbed like its siblings
             _appeal_clock=DEFAULT,
+            # issue #892: the unread-report clock's organ, stubbed likewise
+            _unread_clock=DEFAULT,
             _arm_approved=DEFAULT, _pending_items=DEFAULT, run_send=DEFAULT,
             resume_send=DEFAULT, mark_ambiguous=DEFAULT, reconcile_ambiguous=DEFAULT,
             release_deferred=DEFAULT))
