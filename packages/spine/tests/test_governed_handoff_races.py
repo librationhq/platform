@@ -843,9 +843,11 @@ class GovernedHandoffCutCProcessDeath(unittest.TestCase):
         second connection holding `LOCK TABLE spine.event_staging IN SHARE
         MODE`, then makes the real call; the outcome's staging insert waits
         the fence's 250-ms lock_timeout and the fence rolls back. Door 4659
-        A10's release is named: a `threading.Timer` closes that connection
-        1.5 s after it locked, so the child's later organs (the fold) are
-        never blocked by its own apparatus. Expected after the lease: the
+        A10's release is named: the child closes that connection as the
+        fence returns (#912: formerly a 1.5-s `threading.Timer`, which raced
+        the outcome write), so the outcome write always meets it and the
+        child's later organs (the fold) are never blocked by its own
+        apparatus. Expected after the lease: the
         receipt recorded from the lookup, calls 1 accepted and 0 replay.
         σ: on an outcome-write error, call `accept` again → asserts on STATE
         (a `replay` row). Role: owner DSN. Real wait: one 10-s lease.
