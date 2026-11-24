@@ -16,7 +16,9 @@ SHADOW = ".github/workflows/runner-shadow.yml"
 SUPPLEMENT = ".github/workflows/runner-shadow-hosted.yml"
 CALLEE = "a" * 40
 INSTALL = "b" * 64
-WORKFLOW = (f"    uses: librationhq/platform/.github/workflows/runner-guest-jobs.yml@{CALLEE}\n"
+WORKFLOW = ("name: Runner shadow\non:\n  push:\n    branches: [main]\npermissions: {}\n"
+            "jobs:\n  shadow:\n    name: shadow\n    permissions:\n      contents: read\n"
+            f"    uses: librationhq/platform/.github/workflows/runner-guest-jobs.yml@{CALLEE}\n"
             f"    with:\n      installation_config_sha256: {INSTALL}\n")
 CHECKOUT = "Record checked-out commit"
 SUITE = "One job of the suite"
@@ -140,9 +142,9 @@ class Window(unittest.TestCase):
                                                         "queue_seconds": 10, "elapsed_seconds": 60} for j in timed}}
             self.write(f"{sha}/comparison.json", pair)
 
-    def observe(self, installation=INSTALL):
+    def observe(self, installation=INSTALL, workflow=WORKFLOW):
         result = subprocess.run([sys.executable, str(TOOL), "--base", self.base, "--tip", self.landings[-1],
-                                 "--repo-tree", str(self.repo), "--caller-sha256", hashlib.sha256(WORKFLOW.encode()).hexdigest(),
+                                 "--repo-tree", str(self.repo), "--caller-sha256", hashlib.sha256(workflow.encode()).hexdigest(),
                                  "--callee-sha", CALLEE, "--installation-config-sha256", installation, "--shadow-runner", "23:fictional-mac",
                                  "--shadow-group", "42", "--shadow-label", "fictional-shadow", "--shadow-prefix", "shadow / ",
                                  str(self.evidence)], capture_output=True, text=True)
@@ -208,6 +210,46 @@ class Window(unittest.TestCase):
         wrong_pin = self.observe(installation="e" * 64)
         self.assertIn("installation pins", wrong_pin["landings"][2]["reason"])
         self.assertEqual(wrong_pin["current_streak"]["landings"], 0)
+
+    def test_materialized_caller_accepts_only_unambiguous_literal_config_pins(self):
+        for literal, accepted in ((f"'{INSTALL}'", True), (f'"{INSTALL}"', True),
+                                  ("${{ inputs.config }}", False),
+                                  (f"'{INSTALL}'\n      installation_config_sha256: '{INSTALL}'", False)):
+            with self.subTest(accepted=accepted, shape=literal[:4]):
+                if self.landings:
+                    self.base = self.landings[-1]
+                    self.landings = []
+                workflow = WORKFLOW.replace(f"installation_config_sha256: {INSTALL}",
+                                            f"installation_config_sha256: {literal}")
+                (self.repo / SHADOW).write_text(workflow)
+                self.git("add", SHADOW)
+                self.make(1)
+                report = self.observe(workflow=workflow)["landings"][0]
+                self.assertEqual(report["matched"], accepted, report)
+
+    def test_ref_activity_measures_push_and_wrong_ref_update_cannot_fall_back(self):
+        self.make(4)
+        measured, fallback, wrong_parent, wrong_time = self.landings
+        for idx, sha, before in ((0, measured, self.base), (2, wrong_parent, measured), (3, wrong_time, wrong_parent)):
+            self.write(f"{sha}/activity.json", {"id": 50 + idx, "activity_type": "pr_merge", "ref": "refs/heads/main",
+                                                "before": before, "after": sha,
+                                                "timestamp": stamp(BASE_TIME + timedelta(hours=idx * 9,
+                                                                                       seconds=6 if idx == 3 else 1))})
+        out = self.observe()
+        actual, proxy, conflicting, late = out["landings"]
+        self.assertEqual(actual["push_activity_id"], 50)
+        self.assertEqual(actual["push_at"], stamp(BASE_TIME + timedelta(seconds=1)))
+        self.assertEqual(actual["push_to_deciding_seconds"], 79)
+        self.assertEqual(actual["push_to_shadow_seconds"], 79)
+        self.assertNotIn("push_substitute_to_deciding_seconds", actual)
+        self.assertEqual(proxy["sha"], fallback)
+        self.assertEqual(proxy["push_substitute_to_deciding_seconds"], 75)
+        self.assertNotIn("push_at", proxy)
+        self.assertIn("ref update", conflicting["reason"])
+        self.assertIn("timestamps", late["reason"])
+        self.assertNotIn("push_substitute_to_deciding_seconds", conflicting)
+        self.assertNotIn("push_substitute_to_deciding_seconds", late)
+        self.assertEqual(out["current_streak"]["landings"], 0)
 
     def test_skipped_job_and_mismatched_pr_squash_reset(self):
         self.make(3)

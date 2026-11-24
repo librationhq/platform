@@ -24,7 +24,8 @@ SUPPLEMENT_ADMISSION = "hosted supplement admission"
 LANDINGS = 20
 SPAN = 168 * 3600
 HEX_DIGEST = r"[0-9a-f]{64}"
-BASIS = "The protected deciding workflow's GitHub creation time is a substitute for the push timestamp."
+BASIS = ("GitHub protected ref activity measures the push when separately supplied and consistent. "
+         "Otherwise the deciding workflow's creation time is a substitute for the push timestamp.")
 
 
 def git(tree, *args):
@@ -61,8 +62,11 @@ def pins(args, sha):
     caller = git(args.repo_tree, "show", f"{sha}:{SHADOW}")
     require(hashlib.sha256(caller).hexdigest() == args.caller_sha256, "protected caller differs from the approved pin")
     lines = caller.decode("utf-8").splitlines()
+    config_key = r"""(?:installation_config_sha256|'installation_config_sha256'|"installation_config_sha256")"""
+    values = [match[1] for line in lines if (match := re.fullmatch(rf"\s*{config_key}\s*:\s*(.*?)\s*", line))]
+    digest = args.installation_config_sha256
     require(sum(line.strip() == f"uses: {CALLEE}@{args.callee_sha}" for line in lines) == 1
-            and sum(line.strip() == f"installation_config_sha256: {args.installation_config_sha256}" for line in lines) == 1,
+            and len(values) == 1 and values[0] in {digest, f"'{digest}'", f'"{digest}"'},
             "protected caller does not contain the approved callee and installation pins")
 
 
@@ -161,6 +165,19 @@ def run_metrics(run, jobs, timings=None):
             "heavy_elapsed_seconds": sum(job["elapsed_seconds"] for job in heavy.values()), "heavy_jobs": heavy}
 
 
+def ref_update(folder, sha, parent, merged, earliest_run):
+    path = folder / "activity.json"
+    if not os.path.lexists(path):
+        return None
+    activity = read_json(path)
+    require(positive(activity.get("id")) and activity.get("activity_type") == "pr_merge"
+            and activity.get("ref") == "refs/heads/main" and activity.get("before") == parent
+            and activity.get("after") == sha, "GitHub ref update does not match this protected squash")
+    pushed = timestamp(activity["timestamp"])
+    require(merged <= pushed <= earliest_run, "GitHub ref update timestamps conflict with the merge or push runs")
+    return activity, pushed
+
+
 def count_pair(args, folder, sha, parents, pair, pr):
     merged = squash(pr, sha, parents)
     pins(args, sha)
@@ -215,12 +232,19 @@ def count_pair(args, folder, sha, parents, pair, pr):
             "deciding result predates a required hosted job")
     shadow_at = max(timestamp(job.record["completed_at"]) for job in shadow_jobs.values())
     normal_created = timestamp(normal["created_at"])
-    return {"sha": sha, "merged_at": pr["merged_at"], "pr_number": pr["number"],
-            "matched": True, "supplemental": supplemental, "deciding": dict(official, checks_completed_at=verdict_at.isoformat()),
-            "hosted_comparison": reference, "shadow": mac,
-            "merged_to_deciding_seconds": seconds(merged, verdict_at), "merged_to_shadow_seconds": seconds(merged, shadow_at),
-            "push_substitute_to_deciding_seconds": seconds(normal_created, verdict_at),
-            "push_substitute_to_shadow_seconds": None if shadow_at < normal_created else seconds(normal_created, shadow_at)}
+    update = ref_update(folder, sha, parents[0], merged, min(normal_created, timestamp(shadow["created_at"])))
+    report = {"sha": sha, "merged_at": pr["merged_at"], "pr_number": pr["number"],
+              "matched": True, "supplemental": supplemental, "deciding": dict(official, checks_completed_at=verdict_at.isoformat()),
+              "hosted_comparison": reference, "shadow": mac,
+              "merged_to_deciding_seconds": seconds(merged, verdict_at), "merged_to_shadow_seconds": seconds(merged, shadow_at)}
+    if update:
+        activity, pushed = update
+        report.update(push_activity_id=activity["id"], push_at=activity["timestamp"],
+                      push_to_deciding_seconds=seconds(pushed, verdict_at), push_to_shadow_seconds=seconds(pushed, shadow_at))
+    else:
+        report.update(push_substitute_at=normal["created_at"], push_substitute_to_deciding_seconds=seconds(normal_created, verdict_at),
+                      push_substitute_to_shadow_seconds=None if shadow_at < normal_created else seconds(normal_created, shadow_at))
+    return report
 
 
 def input_pair(folder):
