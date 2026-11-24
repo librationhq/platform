@@ -21,6 +21,8 @@ export const calm = {
   '/api/console/escalations': { escalations: [] },
   '/api/console/quarantine': { quarantined: [] },
   '/api/console/dispatch': { pages: [], assignments: [] },
+  // issue 528: the shield seats' record requests, none waiting
+  '/api/console/record-requests': { requests: [], floods: [], reference_is: 'a reference for finding the request, never proof of identity' },
 }
 export const admitted = (extra: Record<string, unknown> = {}) => ({ disposition: 'admitted', card_id: CARD, report_id: REPORT, emergency_redirect: false, ...extra })
 export const response = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
