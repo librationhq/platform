@@ -83,11 +83,13 @@ rules = [
   { glob = "packages/spine/tests/test_notice_templates.py", class = "WALL-WORDS" },
   { glob = "packages/spine/tests/test_console_panel_sentences.py", class = "WALL-WORDS" },
   { glob = "packages/spine/tests/test_console_lexicon.py", class = "WALL-WORDS" },
+  { glob = "web/src/review_response_words.json", class = "WALL-WORDS" },
 
   # FLOOR-TEST: the floors' own probes: four test modules and the schema's harness, which holds the schema's
   # refusal probes. Any change needs the suite, attack and the founder. (Owed: the harness is split, so that a
   # new migration's probes go to a new file and only a change of an existing probe file needs him.)
   { glob = "db/apply_harness.py", class = "FLOOR-TEST" },
+  { glob = "packages/spine/tests/test_review_response_words.py", class = "FLOOR-TEST" },
   { glob = "packages/spine/tests/test_appeal_permanence.py", class = "FLOOR-TEST" },
   { glob = "packages/spine/tests/test_fictional_register.py", class = "FLOOR-TEST" },
   { glob = "packages/spine/tests/test_policy_floors.py", class = "FLOOR-TEST" },

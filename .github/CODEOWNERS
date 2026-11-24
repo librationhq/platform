@@ -56,7 +56,9 @@
 /packages/spine/tests/test_notice_templates.py                 @librationhq/keepers
 /packages/spine/tests/test_console_panel_sentences.py          @librationhq/keepers
 /packages/spine/tests/test_console_lexicon.py                  @librationhq/keepers
+/web/src/review_response_words.json                            @librationhq/keepers
 /db/apply_harness.py                                           @librationhq/keepers
+/packages/spine/tests/test_review_response_words.py            @librationhq/keepers
 /packages/spine/tests/test_appeal_permanence.py                @librationhq/keepers
 /packages/spine/tests/test_fictional_register.py               @librationhq/keepers
 /packages/spine/tests/test_policy_floors.py                    @librationhq/keepers
