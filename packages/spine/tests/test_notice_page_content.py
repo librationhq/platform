@@ -338,6 +338,8 @@ class _Witness:
                          ("1rem/1.5 system-ui", "0 1rem"))
         self.assertNotIn("color", r.text.lower(),
                          "information carried by colour")
+        self.assertNotRegex(r.text, r"(?<![-\w])width:\s*\d+px",
+                            "a fixed width a 320-pixel phone scrolls past")
         # the headers: today's three kept, and the slice's three added
         # (F14), on every 200 the notice page serves.
         for k, v in {**HEADERS_KEPT, **HEADERS_ADDED}.items():
