@@ -53,7 +53,6 @@ class LoadTieWitnessTest(unittest.TestCase):
             "it asserts that today's tree has no exact load tie at width 6, "
             "which an ordinary rename or a regenerated weights file undoes")
 
-    @unittest.expectedFailure
     def test_CUTTING_a_heavy_module_on_a_GROWN_tree_leaves_the_median_witness_GREEN(self):
         """The cure the record gives for a heavy shard is to cut a long module
         into smaller ones (the walk, 23 November). On a tree about thirty
@@ -66,8 +65,6 @@ class LoadTieWitnessTest(unittest.TestCase):
         bound is a fact of today's tree, not of the deal.
         OPEN, not blocking: today's tree does not reach it; a tree grown by
         about thirty unmeasured modules does, the Fold's among them.
-        EXPECTED_FAILURE: #TBD-median-witness-bound, the median witness asserts on the real tree only what the deal guarantees, so a heavy module cut in two on a grown tree leaves it green
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_gate_shards.py
         """
         from packages.spine.tests import test_gate_shards as witnesses
         runner = witnesses.statespec_shards

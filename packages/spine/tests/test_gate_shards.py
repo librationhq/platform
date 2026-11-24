@@ -7,7 +7,7 @@
 # invisible in exactly the direction nobody audits, because the number
 # that moved is the number everybody wanted to move.
 #
-# So the ways this could lie or wreck each get a witness — TWENTY-SEVEN test
+# So the ways this could lie or wreck each get a witness — TWENTY-EIGHT test
 # methods now. **The count is written out because it rotted once:** this
 # header said "four witnesses" while five methods ran, and a header that
 # miscounts its own file is the smallest possible instance of the thing
@@ -17,12 +17,15 @@
 #   3. a partition that drifts between runs  → a flake nobody can reproduce
 #      (and, since #856, the deal by MEASURED SECONDS: a module in exactly
 #      one shard at every width; the same shards in any input order, in any
-#      process, with ties broken by name; every shard within its bounds and
-#      below the alphabetical deal on the real tree; a new module moving no
-#      measured one; a malformed weights file REFUSED with its line; an
-#      unmeasured module at the MEDIAN, spread; a load tie to the shard with
-#      fewer modules; rows ended where road/suite.py ends them; nine methods
-#      in WeightedDealTest)
+#      process, with ties broken by name; every shard within the greedy
+#      bound; the alphabet's stacking shown on a constructed tree; a new
+#      module moving no measured one; a malformed weights file REFUSED with
+#      its line; an unmeasured module at the MEDIAN of THIS tree, spread; a
+#      load tie to the shard with fewer modules; rows ended where
+#      road/suite.py ends them; ten methods in WeightedDealTest. **On the
+#      REAL tree these assert only what the deal guarantees on every tree —
+#      never a fact of today's names or seconds, which an ordinary landing
+#      changes (#857's attack, round two).**)
 #   4. worker 0 drifting off the legacy DB   → the un-sharded path breaking
 #      silently under a change that claimed to leave it alone (two methods)
 #   5. a module the flat glob CANNOT SEE that `unittest discover` RUNS —
@@ -77,6 +80,7 @@ import pathlib
 import random
 import shutil
 import signal
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -524,14 +528,29 @@ class WeightedDealTest(unittest.TestCase):
         """An unmeasured module weighs the median of the measured ones, which
         is what spreads the unmeasured modules. Weighed at zero, each would
         leave its shard the lightest and they would all land in one shard (on
-        the Fold's tree all 50, one leg past the cap). Constructed: three
-        measured modules of 30, 20 and 10 s and four unmeasured ones, three
-        shards; at the median (20 s) the four go 1-1-2 exactly as stated, at
-        zero all four would go to the third shard. On the real tree, at the CI
-        width and every narrower one: no shard holds more than its share of
-        the unmeasured modules plus one. (Wider than six it does not hold on
-        the Fold's tree, where the measured loads differ by more than the
-        median and the lightest shard takes several; the CI width is six.)"""
+        the Fold's tree all 50, one leg past the cap).
+
+        Constructed, the sharp expectation: three measured modules of 30, 20
+        and 10 s and four unmeasured ones, three shards; at the median (20 s)
+        the four go 1-1-2 exactly as stated, at zero all four would go to the
+        third shard.
+
+        On the real tree, at every width, only what the deal GUARANTEES: no
+        shard that holds an unmeasured module ends more than one median above
+        the lightest shard. Proof, from how the tail is dealt: every
+        unmeasured module weighs the same median `mu` and is dealt after every
+        measured one, each to a shard of LEAST load at that moment (the count
+        and the number only choose among shards of least load). Take a shard
+        that received one, and its last: just before, its load was at most
+        every shard's load at that moment, and loads only grow; it then grows
+        by exactly `mu` and never again. So its final load is at most any
+        shard's final load plus `mu` — on every tree, every weights file,
+        every width. (Rounding is monotone, so the same holds of the computed
+        sums; 1e-6 absorbs this test summing each shard in name order rather
+        than in deal order.) The loads here are weighed at the tree's median,
+        computed in this test, so a deal that weighed the unmeasured at zero
+        and stacked them fails it wherever the stack outgrows the next shard.
+        """
         weights = {"test_m30": 30.0, "test_m20": 20.0, "test_m10": 10.0}
         modules = sorted(weights) + ["test_u1", "test_u2", "test_u3",
                                      "test_u4"]
@@ -542,17 +561,22 @@ class WeightedDealTest(unittest.TestCase):
             [["test_m30", "test_u3"], ["test_m20", "test_u2"],
              ["test_m10", "test_u1", "test_u4"]],
             "the unmeasured modules were not dealt at the median")
-        unmeasured = [m for m in self.modules if m not in self.weights]
-        for n in range(1, 7):
+        measured = [self.weights[m] for m in self.modules if m in self.weights]
+        mu = statistics.median(measured) if measured else 1.0
+        each = {m: self.weights.get(m, mu) for m in self.modules}
+        for n in range(1, statespec_shards.MAX_SHARDS + 1):
             with self.subTest(width=n):
                 shards = statespec_shards.partition(self.modules, n,
                                                     self.weights)
-                most = max(sum(m not in self.weights for m in s)
-                           for s in shards)
-                self.assertLessEqual(
-                    most, -(-len(unmeasured) // n) + 1,
-                    f"{most} of the {len(unmeasured)} unmeasured modules are "
-                    f"in one of {n} shards: they are stacked, not spread")
+                loads = [sum(each[m] for m in shard) for shard in shards]
+                for shard, load in zip(shards, loads):
+                    if any(m not in self.weights for m in shard):
+                        self.assertLessEqual(
+                            load, min(loads) + mu + 1e-6,
+                            f"a shard holding unmeasured modules ends at "
+                            f"{load:.1f}s, more than one median ({mu}s) above "
+                            f"the lightest ({min(loads):.1f}s): they were "
+                            "stacked, not dealt at the median")
 
     def test_a_LOAD_TIE_goes_to_the_shard_with_FEWER_modules(self):
         """**NO SHARD IS DEALT NOTHING WHILE THERE ARE MODULES ENOUGH.** A
@@ -562,10 +586,13 @@ class WeightedDealTest(unittest.TestCase):
         (the attack of round one, `test_gate_shards_attack_r1`). A load tie
         now goes to the shard with fewer modules, then the lower number:
         one module of 5 s and five of 0.0 s over six shards give one each.
-        On the real tree the count decides ONLY an exact tie of loads: at
-        every width, the deal equals the number-only deal unless that deal
-        met such a tie; and at the CI width (6) it met none, so today's CI
-        deal does not move."""
+        On the real tree, the property only: the count decides ONLY an exact
+        tie of loads. At every width the deal equals the number-only deal
+        unless that deal met an exact tie on which the count chooses another
+        shard (by induction: the same state and no such tie give the same
+        choice at every step). Whether a given tree meets such a tie is a fact
+        of its float sums, not of the deal, and is not asserted: renaming one
+        module can put one at any width (#857's attack, round two)."""
         weights = {"test_m1": 5.0, "test_m2": 0.0, "test_m3": 0.0,
                    "test_m4": 0.0, "test_m5": 0.0, "test_m6": 0.0}
         self.assertEqual(
@@ -579,11 +606,6 @@ class WeightedDealTest(unittest.TestCase):
                 deal = statespec_shards.partition(self.modules, n,
                                                   self.weights)
                 if not tied:
-                    self.assertEqual(deal, by_number)
-                if n == 6:
-                    self.assertFalse(
-                        tied, "the real weights now put an exact load tie at "
-                        "the CI width, so the count moves today's CI deal")
                     self.assertEqual(deal, by_number)
 
     def test_ROWS_end_where_road_suite_py_ends_them(self):
@@ -630,54 +652,86 @@ class WeightedDealTest(unittest.TestCase):
                                   "a row road/suite.py cannot read was not "
                                   "refused with its line")
 
-    def test_the_REAL_deal_is_within_its_bounds_and_below_the_ALPHABET(self):
-        """The reason for #856, as numbers this test computes on the real
-        tree and the real weights: the even share, the heaviest module, the
-        heaviest shard of the weighted deal, and the heaviest shard the
-        alphabetical deal gives on the SAME input. The weighted deal must be
-        within the greedy guarantee (even share + heaviest module) and the
-        longest-first one (4/3 of the best any deal could do, which is at
-        least the larger of the even share and the heaviest module), and
-        below the alphabet."""
-        each = statespec_shards.weigh(self.modules, self.weights)
-        even = sum(each.values()) / 6
-        heaviest = max(each.values())
-        new = max(_seconds(statespec_shards.partition(
-            self.modules, 6, self.weights), self.weights))
-        old = max(_seconds(_alphabetical_deal(self.modules, 6), self.weights))
-        numbers = (f"even share {even:.1f}s, heaviest module {heaviest:.1f}s, "
-                   f"heaviest shard weighted {new:.1f}s, alphabetical {old:.1f}s")
-        self.assertLessEqual(new, even + heaviest, numbers)
-        self.assertLessEqual(new, 4 / 3 * max(even, heaviest), numbers)
-        self.assertLess(new, old, "the weighted deal is no better than the "
-                        f"alphabet it replaces: {numbers}")
+    def test_the_weighted_deal_SPREADS_what_the_ALPHABET_stacks(self):
+        """The reason for #856, on a constructed tree, because on a real one
+        it is a fact of that tree's names and seconds, not of the deal (the
+        alphabet can deal evenly by luck). Six modules, two of 100 s whose
+        names sit three apart, three shards. The alphabet, round-robin, puts
+        both long ones in shard 1 (200 s); the weighted deal gives each its
+        own shard (100 s), the small ones to the lightest. And a new module
+        that sorts first moves every module under the alphabet, none under
+        the weighted deal. (Today's real numbers are in the pull request:
+        the heaviest shard 509.3 s under the alphabet, 366.8 s weighted.)"""
+        weights = {"test_a": 100.0, "test_b": 1.0, "test_c": 1.0,
+                   "test_d": 100.0, "test_e": 1.0, "test_f": 1.0}
+        modules = sorted(weights)
+        deal = statespec_shards.partition(modules, 3, weights)
+        self.assertEqual(
+            deal, [["test_a"], ["test_d"],
+                   ["test_b", "test_c", "test_e", "test_f"]],
+            "the modules were not each dealt to the lightest shard, longest "
+            "first")
+        alphabet = _alphabetical_deal(modules, 3)
+        self.assertEqual(max(_seconds(alphabet, weights)), 200.0)
+        self.assertEqual(max(_seconds(deal, weights)), 100.0)
+        grown = modules + ["test_0"]
+        moved = [m for m in modules if _homes(deal)[m] != _homes(
+            statespec_shards.partition(grown, 3, weights))[m]]
+        moved_by_alphabet = [m for m in modules if _homes(alphabet)[m] != _homes(
+            _alphabetical_deal(grown, 3))[m]]
+        self.assertEqual((moved, len(moved_by_alphabet)), ([], 6))
 
     def test_a_NEW_unmeasured_module_moves_no_measured_one(self):
-        """Today a new module shifts every module whose name sorts after it
-        into another shard, and so can stack the long ones together with no
-        fault in the change. A new module is unmeasured until the weights are
-        regenerated, so the weighted deal places it after every measured
-        module: no measured module may move, and at most the modules that are
-        themselves unmeasured. `test_0_new` sorts first, the worst case for
-        both deals; both counts are computed."""
+        """Under the alphabet a new module shifts every module whose name
+        sorts after it into another shard (the constructed tree above shows
+        it). A new module is unmeasured until the weights are regenerated,
+        and unmeasured modules are dealt after every measured one, at a
+        median taken over the measured modules only, which the new module
+        does not change. So the measured modules are dealt exactly as before,
+        and only an unmeasured module whose name sorts after the new one can
+        move. On the real tree, with `test_0_new` (it sorts first, the worst
+        case), at every width."""
         grown = self.modules + ["test_0_new"]
-        before = _homes(statespec_shards.partition(self.modules, 6,
-                                                   self.weights))
-        after = _homes(statespec_shards.partition(grown, 6, self.weights))
-        moved = sorted(m for m in self.modules if before[m] != after[m])
-        unmeasured = [m for m in self.modules if m not in self.weights]
-        old_before = _homes(_alphabetical_deal(self.modules, 6))
-        old_after = _homes(_alphabetical_deal(grown, 6))
-        old_moved = [m for m in self.modules if old_before[m] != old_after[m]]
-        self.assertEqual([m for m in moved if m in self.weights], [],
-                         "adding one unmeasured module moved MEASURED ones")
-        self.assertLessEqual(
-            len(moved), len(unmeasured),
-            f"{len(moved)} modules moved; at most the {len(unmeasured)} "
-            "unmeasured ones may")
-        self.assertLess(len(moved), len(old_moved),
-                        f"weighted moved {len(moved)}, alphabetical "
-                        f"{len(old_moved)} of {len(self.modules)}")
+        for n in range(1, statespec_shards.MAX_SHARDS + 1):
+            with self.subTest(width=n):
+                before = _homes(statespec_shards.partition(self.modules, n,
+                                                           self.weights))
+                after = _homes(statespec_shards.partition(grown, n,
+                                                          self.weights))
+                moved = sorted(m for m in self.modules
+                               if before[m] != after[m])
+                self.assertEqual(
+                    [m for m in moved
+                     if m in self.weights or m < "test_0_new"], [],
+                    "adding one unmeasured module moved a MEASURED module, or "
+                    "an unmeasured one that sorts before it")
+
+    def test_the_MEDIAN_is_of_THIS_TREE_and_is_the_MIDDLE_value(self):
+        """Which weight an unmeasured module takes, both halves of the rule.
+        OF THIS TREE: rows for modules the tree no longer has are kept in the
+        file but never weigh; here five stale rows of 1.0 s would pull the
+        median of every row to 1.0, and the three unmeasured modules would
+        all go to one shard, where the tree's median (80 s) spreads them. THE
+        MIDDLE VALUE: `statistics.median`, the mean of the two middle values
+        on an even count; on 10 and 30 s that is 20 s, where `median_low`
+        gives 10 s and `median_high` 30 s; at 10 s the second and third
+        unmeasured modules would trade shards."""
+        stale = {f"test_gone_{i}": 1.0 for i in range(5)}
+        weights = {"test_m100": 100.0, "test_m60": 60.0} | stale
+        modules = ["test_m100", "test_m60", "test_u1", "test_u2", "test_u3"]
+        self.assertEqual(statespec_shards.weigh(modules, weights)["test_u1"],
+                         80.0, "the median was taken over rows the tree does "
+                         "not have")
+        self.assertEqual(statespec_shards.partition(modules, 2, weights),
+                         [["test_m100", "test_u2"],
+                          ["test_m60", "test_u1", "test_u3"]])
+        weights = {"test_m30": 30.0, "test_m10": 10.0}
+        modules = ["test_m10", "test_m30", "test_u1", "test_u2", "test_u3"]
+        self.assertEqual(statespec_shards.weigh(modules, weights)["test_u1"],
+                         20.0, "not the middle value of an even count")
+        self.assertEqual(statespec_shards.partition(modules, 2, weights),
+                         [["test_m30", "test_u2"],
+                          ["test_m10", "test_u1", "test_u3"]])
 
     def test_a_MALFORMED_weights_file_REFUSES_and_says_where(self):
         """**THE DEAL'S GROUND TRUTH IS CHECKED, NOT TRUSTED.** A weights
