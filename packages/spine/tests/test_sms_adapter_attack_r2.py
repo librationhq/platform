@@ -105,10 +105,8 @@ def _number(area: str) -> str:
 
 
 class TheAreaCodeGateKeepsItsOwnRule(_Case):
-    @unittest.expectedFailure
     def test_a_NON_GEOGRAPHIC_service_area_code_is_refused_before_a_byte_as_toll_free_is(self):
-        """EXPECTED_FAILURE: #TBD-nongeo-area, the adapter's area-code gate refuses the non-geographic service codes (456, 5XX, 600, 622, 700, 710, 900) on the ground it already gives for toll-free, or #550 establishes against the numbering authority that 555 0100 to 0199 is fictional under them.
-        EXPECTED_FAILURE_PATH: packages/spine/notify/twilio_shape.py
+        """
 
         FINDING A2-NONGEO-AREA (OPEN: waits for a real provider, #550; nothing is wired). `_dialable_area`
         (`packages/spine/notify/twilio_shape.py:108`) refuses the toll-free codes because it is not established that the
