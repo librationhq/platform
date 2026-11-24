@@ -5,84 +5,16 @@ Each test here is a finding: it fails on the candidate (BLOCKING) or is marked a
 waits for (OPEN). The provider is the candidate's own fake, in its own process. Every number is built at run time
 from a three-digit area code and the fictional `555 0142`, so this file holds no telephone number.
 
+Round two's linearity test (`TheLinearityWitnessHoldsOnABusyRunner`) was removed at the reviewer's word in round
+three: it had become vacuous, and the guard
+`test_sms_adapter_attack_r3.TheTimingWitnessReadsNoWallClock` replaces it.
+
 No database. Fictional data only.
 """
-import time
 import unittest
-from unittest import mock
 
 from packages.spine.notify.provider import SendRefused
-from packages.spine.tests import test_sms_transport_parse as parse_tests
 from packages.spine.tests.test_sms_adapter import NOT_DIALABLE, _Case
-
-#: How much slower than its own CPU time a loaded runner ran the LARGER size of the trickled family, while the
-#: smaller size ran at its idle speed. Measured on the attacker's machine (10 cores; 6 copies under 8 CPU burners,
-#: and 10 copies under 12): in the six failing runs the smaller size took 1.06 to 1.12 ms (1.06 idle) and the larger
-#: 36 to 57 ms (16.4 idle), so 2.2x to 3.5x. Ten runs under the second load, read through the thread's CPU clock,
-#: gave ratios of 14.1 to 22.7 (15.7 idle) where the wall clock gave 9.1 to 40.9.
-SLOWDOWN = 2.5
-
-
-class _BusierWhileTheLargerSizeRuns:
-    """The `time` module the candidate's parse test reads, as a busy runner shows it to that test. Its
-    `perf_counter` advances with this thread's CPU time, which a busy runner does not stretch (measured), times
-    `SLOWDOWN` while `busy` is set, which is what a busy runner did to the wall clock (measured). Every other name
-    is the real `time` module's."""
-
-    def __init__(self, slowdown):
-        self.slowdown, self.busy = slowdown, False
-        self._cpu, self._now = time.thread_time(), 0.0
-
-    def perf_counter(self):
-        cpu = time.thread_time()
-        self._now += (cpu - self._cpu) * (self.slowdown if self.busy else 1.0)
-        self._cpu = cpu
-        return self._now
-
-    def __getattr__(self, name):
-        return getattr(time, name)
-
-
-class TheLinearityWitnessHoldsOnABusyRunner(unittest.TestCase):
-    def test_the_TRICKLED_HEAD_witness_holds_when_the_runner_is_busier_while_the_larger_size_runs(self):
-        """FINDING A3-LINEARITY-UNDER-LOAD (BLOCKING). `TheWorkIsLinear._cost`
-        (`packages/spine/tests/test_sms_transport_parse.py:195`) times each size on the wall clock, and the trickled
-        family (`:242`) allows 32-fold growth against an idle 15.5-fold: a margin of 2x. On a loaded machine the
-        larger size's wall time grows while the smaller's does not, and the witness fails with no fault in the
-        parser. Measured: 0 of 17 runs without CPU burners failed; 2 of 6 runs failed with 6 copies under 8
-        burners (34x, 34x), and 4 of 10 with 10 copies under 12 burners (34x, 38x, 46x, 52x). The PR says "a busy machine slows both
-        sizes alike and the ratio stays put". The hosted suite runs two processes per job beside a database.
-
-        This test runs the candidate's own witness, unchanged, through the clock such a runner shows it: the larger
-        size's measurement 2.5x slower than its CPU time, the smaller at its CPU time. A witness that measures the
-        work, not the wall clock (the thread's CPU clock held the ratio at 14.1 to 22.7 under the same load), or one
-        whose allowance covers the measured slowdown, passes. If a cure removes `_cost` or the wall clock, replace
-        this test with one that injects the same slowdown into the cure's measurement."""
-        clock = _BusierWhileTheLargerSizeRuns(SLOWDOWN)
-        real_cost = parse_tests.TheWorkIsLinear._cost
-        measured = []
-
-        def cost(case, steps):
-            clock.busy = len(measured) == 1  # the second size measured is the larger
-            measured.append(len(steps))
-            try:
-                return real_cost(case, steps)
-            finally:
-                clock.busy = False
-
-        name = "test_a_HEAD_that_arrives_ONE_BYTE_AT_A_TIME_is_scanned_once"
-        case = parse_tests.TheWorkIsLinear(name)
-        with mock.patch.object(parse_tests, "time", clock), \
-                mock.patch.object(parse_tests.TheWorkIsLinear, "_cost", cost):
-            try:
-                getattr(case, name)()
-            except AssertionError as exc:
-                self.fail(f"the candidate's linearity witness failed on a busier runner, with no fault in the "
-                          f"parser: {exc}")
-        # Not vacuous: both sizes were measured, the larger second.
-        self.assertEqual(len(measured), 2)
-        self.assertGreater(measured[1], measured[0])
-
 
 #: Non-geographic service area codes of the North American plan (general knowledge, not verified against the
 #: numbering authority): none is a place, so none is covered by the reasoning that makes `555 0100` to `0199`
