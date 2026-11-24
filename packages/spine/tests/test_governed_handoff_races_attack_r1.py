@@ -48,7 +48,6 @@ import unittest
 from unittest.mock import patch
 
 import psycopg
-from psycopg.conninfo import make_conninfo
 
 from packages.spine.tests import db_util
 from packages.spine.tests import test_governed_handoff as gh
@@ -56,6 +55,10 @@ from packages.spine.tests import test_governed_handoff_races as R
 
 # Never a TestCase class at module scope (the loader would collect it): its namespace and its methods only.
 _PD = vars(R.GovernedHandoffCutCPerformerCure)
+
+# #912 round two deleted the excuse: an excuse that no longer exists is still
+# never accepted (an empty tuple catches nothing).
+_EXCUSE = getattr(R, 'RunnerTooSlow', ())
 
 # 300 ms more of the product's own work: the stand-in for a slow product.
 _SLOW = ('CREATE OR REPLACE FUNCTION spine.attack_r1_slow() RETURNS trigger LANGUAGE plpgsql '
@@ -107,7 +110,7 @@ class AttackR1TheExcuseIsReachableByABrokenProduct(unittest.TestCase):
         the judge's FAIL on the waiter's 55P03. Never `RunnerTooSlow`."""
         try:
             drive()
-        except R.RunnerTooSlow as exc:
+        except _EXCUSE as exc:
             self.fail(f"{what}: a product whose own work inside the locker's window takes 300 ms longer is "
                       f"reported as this machine's slowness, which 'says nothing of the product': {exc}")
         except AssertionError as exc:
@@ -161,18 +164,21 @@ class AttackR1TheExcuseIsReachableByABrokenProduct(unittest.TestCase):
         server slow to read a closed socket. The bound's breach must be a
         FAIL; it is raised as RunnerTooSlow ("this says nothing of the
         product"). Bound 2 s here; the cure's is 15 s."""
-        name = R.cutc_child_name()
+        # (#912 round two: the races module knows a child's sessions by the
+        # server's (pid, backend_start); the worker reports its own.)
         worker = ('import os, subprocess, sys, psycopg\n'
                   'conn = psycopg.connect(sys.argv[1])\n'
                   "conn.execute('SELECT 1 FROM spine.tenants WHERE tenant_id=%s FOR UPDATE', (sys.argv[2],))\n"
+                  "who = conn.execute('SELECT pid, backend_start::text FROM pg_stat_activity WHERE pid=pg_backend_pid()').fetchone()\n"
                   "helper = subprocess.Popen(['sleep', '60'], pass_fds=(conn.pgconn.socket,), stdin=subprocess.DEVNULL,\n"
                   '                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n'
-                  'print(helper.pid, flush=True)\n'
+                  "print(helper.pid, who[0], who[1], sep='|', flush=True)\n"
                   'os._exit(0)\n')
-        done = subprocess.run([sys.executable, '-c', worker, make_conninfo(db_util.DSN, application_name=name),
+        done = subprocess.run([sys.executable, '-c', worker, db_util.DSN,
                                db_util.TENANT], capture_output=True, text=True, timeout=60)
         self.assertEqual(done.returncode, 0, done.stderr[-2000:])
-        helper = int(done.stdout.split()[0])
+        helper, pid, started = done.stdout.strip().split('|')
+        helper = int(helper)
 
         def reap():
             try:
@@ -181,8 +187,8 @@ class AttackR1TheExcuseIsReachableByABrokenProduct(unittest.TestCase):
                 pass
         self.addCleanup(reap)
         try:
-            R.cutc_sessions_ended(self, name, bound=2)
-        except R.RunnerTooSlow as exc:
+            R.cutc_sessions_ended(self, [(int(pid), started)], bound=2)
+        except _EXCUSE as exc:
             self.fail('a dead worker whose session a leftover process keeps open (its locks with it) is reported '
                       f'as a server that has not read a closed socket: {exc}')
         except AssertionError:
@@ -209,12 +215,14 @@ class AttackR1TheChildIsKnownByAName(unittest.TestCase):
         carries the child's name; under the same worker, C-W14's fence check
         finds no session and fails a correct product.
         """
-        name = R.cutc_child_name()
-        child = psycopg.connect(make_conninfo(db_util.DSN, application_name=name))  # not autocommit
+        child = psycopg.connect(db_util.DSN)  # not autocommit
         self.addCleanup(child.close)
+        # what the child's session hook records (#912 round two): the server's own identity
+        who = child.pgconn.exec_(b'SELECT pid, backend_start::text FROM pg_stat_activity WHERE pid = pg_backend_pid()')
+        sessions = [(int(who.get_value(0, 0)), who.get_value(0, 1).decode())]
         child.execute("SET application_name = 'fictional-spine-worker'")  # what a worker naming its sessions does
         child.execute('SELECT 1 FROM spine.tenants WHERE tenant_id=%s FOR UPDATE', (db_util.TENANT,))
-        with self.assertRaises((R.RunnerTooSlow, self.failureException),
+        with self.assertRaises((_EXCUSE, self.failureException),
                                msg="the dead-child wait returned while a session the child opened still holds its "
                                    'lock: it knows the child only by a name the worker changed'):
-            R.cutc_sessions_ended(self, name, bound=1)
+            R.cutc_sessions_ended(self, sessions, bound=1)
