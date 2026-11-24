@@ -376,10 +376,21 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
             # order to the values they drew, and the meaningful order of two
             # different transactions is the clock. Within one transaction the
             # clock is a constant and the sequence is the whole answer.
+            #
+            # **ONLY WHAT IS DUE (#482, slice W).** Every event this fold
+            # seals carries `recorded_at` = this transaction's `now()`
+            # (0002), and 0127 refuses for good a sealed row whose staged
+            # moment is later than its event's `recorded_at`
+            # (`eh_predecessor_stage`, `eh_artifact_proof`). A row dated
+            # after this fold began (a staging transaction that began after
+            # it and committed before this read; a moment a loader named
+            # ahead of the clock) waits for the next fold. Equal moments are
+            # due: a pass that stages and folds in one transaction seals.
             cur.execute(
                 "SELECT staging_id, card_id, literal, payload "
                 "FROM spine.event_staging WHERE tenant_id = %s "
-                "AND folded = false ORDER BY created_at, staging_seq",
+                "AND folded = false AND created_at <= now() "
+                "ORDER BY created_at, staging_seq",
                 (tenant_id,))
             rows = cur.fetchall()
             for staging_id, card_id, literal, payload in rows:
