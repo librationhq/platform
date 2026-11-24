@@ -72,6 +72,7 @@ from packages.spine.console import queue as console_queue
 from packages.spine.intake import damper
 from packages.spine.intake import intake
 from packages.spine.intake.intake import engages
+from packages.spine.notify import restore_reach
 from packages.spine.notify import send
 from packages.spine.tests import db_util
 from packages.spine.tests import test_completion_walk as walk
@@ -657,6 +658,15 @@ def _fold_stops_part_way(conn, **kwargs):
 
 
 _expire = worker._expire
+_derive_unreached = restore_reach.derive_unreached
+
+
+def _clocks_end_hands_nobody(conn, **kwargs):
+    """5.2 (#483): when the clock ends a dispatch, the sweep opens no
+    follow-up under `dispatch_expired`: the people it did not reach are
+    handed to nobody. Every other follow-up is derived as before."""
+    return [u for u in _derive_unreached(conn, **kwargs)
+            if u.get("reason") != "dispatch_expired"]
 
 
 def _nothing_expires(conn, **kwargs):
