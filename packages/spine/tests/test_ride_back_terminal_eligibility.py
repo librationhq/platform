@@ -132,6 +132,8 @@ class FictionalTerminalEligibility(unittest.TestCase):
             ("_draft_work_orders", {}), ("sweep_stale", {}), ("_mark_beat", None),
             # issue #634: the appeal clock's organ, stubbed like its siblings
             ("_appeal_clock", {}),
+            # issue #528: the record request's clock organ, the same
+            ("_record_request_clock", {}),
             ("complete_recalls", 0), ("_corrected", {}), ("_verdict_errors", []),
             ("rest_holds", []), ("_stop_requested", False),
         ):

@@ -1430,6 +1430,14 @@ def _appeal_clock(conn, *, tenant_id: str) -> dict:
         raise _Partial(exc.report, str(exc)) from exc
 
 
+def _record_request_clock(conn, *, tenant_id: str) -> dict:
+    """The record request's clock-and-scrub organ (issue #528):
+    `record_requests.sweep`, a module-level seam like its siblings so the
+    beat's in-memory witnesses stub it by name."""
+    from packages.spine import record_requests  # ponytail: local; the import block is a hot file
+    return record_requests.sweep(conn, tenant_id=tenant_id)
+
+
 def _seal(conn, *, tenant_id: str, sign) -> dict:
     """Fold, then anchor. Folding always runs; anchoring runs only when a
     TSA signer is configured (`anchor.py`: which authority is trusted is a
@@ -2118,9 +2126,8 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # its OWN organ, beside the appeal's and for its reasons: before the page
     # lane, which pages on this beat what it escalates; a missing policy row
     # refuses here alone. No seam: the policy row is its configuration.
-    from packages.spine import record_requests  # ponytail: local; the import block is a hot file
     organ("record_request_clock",
-          lambda: record_requests.sweep(conn, tenant_id=tenant_id))
+          lambda: _record_request_clock(conn, tenant_id=tenant_id))
     # ── organ 8: the page lane (the "Prep + on-call page" ruling) ──
     # AFTER the stale organ, deliberately: the breaches it pages are the
     # tasks that organ just opened, so paging before sweeping would
