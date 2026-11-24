@@ -221,7 +221,7 @@ class NoticePage(unittest.TestCase):
                     # 555-01xx register only. Endpoints may repeat across
                     # fixtures — the one-live-contact index keys on the
                     # member, not the number.
-                    "%s,%s)", (T1, ref, f"+1555010{i}",
+                    "%s,%s)", (T1, ref, "+1201" + f"555010{i}",
                                NOW - timedelta(hours=1), NOW))
                 if email:
                     cur.execute(
@@ -320,7 +320,7 @@ class NoticePage(unittest.TestCase):
                          "a page fetch re-dated the mover's clock")
         # ...and it is NOT a read: the state never moved, and the DATABASE
         # still refuses confirmed_read on an sms row.
-        self.assertEqual(state, "gateway_accepted",
+        self.assertEqual(state, "dispatched",
                          "a fetch moved the delivery state")
         with self.assertRaises(psycopg.errors.CheckViolation):
             with self.conn.cursor() as cur:
@@ -717,9 +717,11 @@ class NoticePage(unittest.TestCase):
         token, delivery_id = rows[0]
         self._window(10)
         self.addCleanup(self._window, 0)
+        # the carrier's fast report, which since #512 moves the SMS row
+        # `dispatched → gateway_accepted` (`carrier_delivered` until then)
         with self.conn.cursor() as cur:
             cur.execute("UPDATE spine.delivery_projections SET state = "
-                        "'carrier_delivered', updated_at = now() "
+                        "'gateway_accepted', updated_at = now() "
                         "WHERE delivery_id = %s", (delivery_id,))
         r = self.client.get(f"/n/{token}")
         self.assertEqual(r.status_code, 200, "the record cost the page")
@@ -977,7 +979,7 @@ class EmailStopLink(unittest.TestCase):
                     "'{\"source_document\":\"plan.pdf\"}')",
                     (T1, RELEASE, ontology, space, f"Stop Hall {sfx}"))
                 # two residents each, 555-01xx and example.edu only.
-                for who, phone in (("a", "+15550150"), ("b", "+15550151")):
+                for who, phone in (("a", "+12015550150"), ("b", "+12015550151")):
                     ref = f"stop-{sfx}-{who}"
                     cur.execute(
                         "INSERT INTO spine.memberships (tenant_id, "
@@ -1109,7 +1111,7 @@ class EmailStopLink(unittest.TestCase):
         # by the cascade window.
         notice, phones, mail = self._send("only", "routine")
         self.assertEqual(sorted(e for e, *_ in phones.sent),
-                         ["+15550150", "+15550151"],
+                         ["+12015550150", "+12015550151"],
                          "the email opt-out stopped a text (116: per "
                          "channel)")
         self.assertEqual(mail.sent, [])

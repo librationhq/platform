@@ -523,11 +523,13 @@ class SealRefusedAttack(_Attack, unittest.TestCase):
         phones = j3.Phones()
         out = self._beat(wire=phones, sign=self.sign)
         self.assertEqual(phones.sent, [])
-        # the beat's own report: its dispatch organ names the first refusal
-        # its release meets (`release_deferred` isolates only EpochStale).
-        first = out["errors"].get("dispatch", "")
-        self.assertTrue(any(first == f"ValueError: notice {n!r}{tail}"
-                            for _, tail, _, n in drafted), first)
+        # the beat's own report: its dispatch organ names EVERY refused
+        # notice and the refusal's kind, on every beat (#873: the release
+        # and the resume go on past a refused notice, and keep its alarm;
+        # this read the first refusal alone while the release stopped at it).
+        alarm = out["errors"].get("dispatch", "")
+        for cls, _, _, n in drafted:
+            self.assertIn(f"notice {n!r} ({cls})", alarm)
         # and the wire itself, for each: a PLAIN ValueError, the sentence
         # the wire has always raised, through its public resume.
         from packages.spine.notify.send import resume_send
@@ -634,12 +636,8 @@ class HeldReleaseBesideARefusedSeal(_Attack, unittest.TestCase):
     def setUp(self):
         self.sign, _, _ = self._authority()
 
-    @unittest.expectedFailure
     def test_a_REFUSED_seal_does_not_hold_back_another_notices_MORNING_release(  # noqa: E501
             self):
-        """EXPECTED_FAILURE: #873: release_deferred isolates every per-notice refusal of the wire, not only EpochStale, so one notice whose seal does not hold cannot keep another notice's held rows from their release.
-        EXPECTED_FAILURE_PATH: packages/spine/notify/send.py
-        """
         # a routine notice, approved and dispatched at night: held.
         card, notice = self._drafted_at("held-routine", "routine")
         self._approve(notice)

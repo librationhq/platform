@@ -84,8 +84,8 @@ from packages.spine.notify.restore_reach import (
     derive_unreached, open_restore_reach_tasks, resolve_restore_reach_task)
 from packages.spine.notify.send import (
     RECONCILIATION_WINDOW, email_stop_token, mark_ambiguous,
-    reconcile_ambiguous, release_deferred, resume_send, run_send,
-    signed_words)
+    reconcile_ambiguous, record_dlr, release_deferred, resume_send,
+    run_send, signed_words)
 from packages.spine.notify.sms import SendAmbiguous, SendRefused
 from packages.spine.notify.token import issue_token
 from packages.spine.store.anchor import checkpoint_card, local_tsa_signer
@@ -334,10 +334,40 @@ class ConfessionToldFirst(unittest.TestCase):
             self.conn, tenant_id=T, card_id=card, correction_event_id=event,
             expiry=EXPIRY))
 
-    def _fly(self, cnotice, wire, mail=None):
-        return run_send(self.conn, tenant_id=T,
-                        outbox_id=self._armed(cnotice), claimant="hr2-wire",
-                        adapter=wire, email_adapter=mail)
+    def _fly(self, cnotice, wire, mail=None, carrier=True):
+        """The confession's send, and — since #512 (founder ruling 161: only
+        the carrier's delivery report earns `gateway_accepted` and counts as
+        reached) — THE FAKE CARRIER'S REPORT AT THE STORE, said plainly:
+        every text the provider accepted is reported delivered, because this
+        module's subject is the told-first hold over people the record shows
+        reached, and SMS-1 has no SMS carrier door (#512's next slice).
+        `carrier=False` leaves the provider's accept alone, `dispatched`."""
+        out = run_send(self.conn, tenant_id=T,
+                       outbox_id=self._armed(cnotice), claimant="hr2-wire",
+                       adapter=wire, email_adapter=mail)
+        if carrier:
+            self._carrier_delivers(cnotice)
+        return out
+
+    def _carrier_delivers(self, cnotice=None):
+        """THE FAKE CARRIER, AT THE STORE (#512): "delivered" for every SMS a
+        provider accepted on a confession (`cnotice`, or every confession on
+        the campus), as a carrier would report it seconds after the send.
+        Ordinary notices are left alone: their cascades are not this
+        module's subject."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT d.receipt_ref FROM spine.delivery_projections d "
+                        "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
+                        "AND n.notice_id = d.notice_id "
+                        "WHERE d.tenant_id = %s AND n.harm_correction "
+                        "AND (%s::uuid IS NULL OR d.notice_id = %s::uuid) "
+                        "AND d.channel = 'sms' AND d.state = 'dispatched' "
+                        "AND d.receipt_ref IS NOT NULL",
+                        (T, cnotice, cnotice))
+            receipts = [r for (r,) in cur.fetchall()]
+        for receipt in receipts:
+            record_dlr(self.conn, tenant_id=T, provider_ref=receipt,
+                       status="delivered", channel="sms")
 
     def _open_tasks(self, notice):
         with self.conn.cursor() as cur:
@@ -1069,6 +1099,7 @@ class ConfessionToldFirst(unittest.TestCase):
         out = worker.beat(self.conn, tenant_id=T, sign=cls.beat_sign,
                           trusted_ca_pem=cls.beat_ca, **seams)
         self.assertEqual(out["errors"], {})
+        self._carrier_delivers()   # #512: the fake carrier reports after the beat
         return out
 
     def _since(self, notice):
@@ -1696,6 +1727,7 @@ class ConfessionToldFirst(unittest.TestCase):
         good = Wire()
         resume_send(self.conn, tenant_id=T, notice_id=cnotice, adapter=good)
         self.assertEqual(good.sent, [lost], "the resend was not driven")
+        self._carrier_delivers(cnotice)   # #512: the carrier reports it
         self._nobody_tasked(card, cnotice, {
             "told_first": False, "holding": {"unreached": 1}},
             [("awaiting_confession", 2)])
@@ -2102,7 +2134,7 @@ class ConfessionToldFirst(unittest.TestCase):
             thread.join(120)
         self.assertNotIn("error", done, done.get("error"))
         self.assertEqual(self._shape(cnotice),
-                         [("sms", "gateway_accepted", 1)])
+                         [("sms", "dispatched", 1)])
         self._beat(adapter=wire)
         self.assertEqual(wire.sent.count(phone), 1,
                          "the harmed person was not told exactly once")

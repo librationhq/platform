@@ -1212,66 +1212,66 @@ class RideBack(unittest.TestCase):
     #: that person's SMS contact — who is also the one who texts the report)
     SLOTS = {
         "e1": ("entr-rb-e1", "Alder Hall north entrance", "rb-e1",
-               "+15550161"),
+               "+12015550161"),
         "nw": ("entr-rb-nw", "Birch Hall east entrance", "rb-nw",
-               "+15550162"),
+               "+12015550162"),
         "at": ("entr-rb-at", "Cedar Hall south entrance", "rb-at",
-               "+15550163"),
+               "+12015550163"),
         "tok": ("entr-rb-tok", "Dogwood Hall west entrance", "rb-tok",
-                "+15550164"),
+                "+12015550164"),
         "no": ("entr-rb-no", "Elm Hall north entrance", "rb-no",
-               "+15550165"),
+               "+12015550165"),
         "unsure": ("entr-rb-unsure", "Fir Hall east entrance", "rb-unsure",
-                   "+15550166"),
+                   "+12015550166"),
         "freeze": ("entr-rb-freeze", "Ginkgo Hall south entrance",
-                   "rb-freeze", "+15550167"),
+                   "rb-freeze", "+12015550167"),
         "race": ("entr-rb-race", "Hazel Hall west entrance", "rb-race",
-                 "+15550168"),
+                 "+12015550168"),
         "recover": ("entr-rb-recover", "Ironwood Hall north entrance",
-                    "rb-recover", "+15550169"),
+                    "rb-recover", "+12015550169"),
         "lapse": ("entr-rb-lapse", "Juniper Hall east entrance", "rb-lapse",
-                  "+15550170"),
+                  "+12015550170"),
         "withdraw": ("entr-rb-withdraw", "Larch Hall south entrance",
-                     "rb-withdraw", "+15550171"),
+                     "rb-withdraw", "+12015550171"),
         "priv": ("entr-rb-priv", "Maple Hall west entrance", "rb-priv",
-                 "+15550172"),
+                 "+12015550172"),
         "words": ("entr-rb-words", "Oak Hall north entrance", "rb-words",
-                  "+15550173"),
+                  "+12015550173"),
         "encl": ("entr-rb-encl", "Pine Hall east entrance", "rb-encl",
-                 "+15550174"),
+                 "+12015550174"),
         "wchg": ("entr-rb-wchg", "Quince Hall south entrance", "rb-wchg",
-                 "+15550175"),
+                 "+12015550175"),
         "who": ("entr-rb-who", "Rowan Hall west entrance", "rb-who",
-                "+15550176"),
+                "+12015550176"),
         "holds": ("entr-rb-holds", "Spruce Hall north entrance", "rb-holds",
-                  "+15550177"),
+                  "+12015550177"),
         "stop1": ("entr-rb-stop1", "Tamarack Hall east entrance", "rb-stop1",
-                  "+15550178"),
+                  "+12015550178"),
         "stop2": ("entr-rb-stop2", "Tupelo Hall south entrance", "rb-stop2",
-                  "+15550179"),
+                  "+12015550179"),
         "quiet": ("entr-rb-quiet", "Willow Hall west entrance", "rb-quiet",
-                  "+15550180"),
+                  "+12015550180"),
         "reask": ("entr-rb-reask", "Hickory Hall north entrance",
-                  "rb-reask", "+15550181"),
+                  "rb-reask", "+12015550181"),
         "escalate": ("entr-rb-escalate", "Sassafras Hall east entrance",
-                     "rb-escalate", "+15550182"),
+                     "rb-escalate", "+12015550182"),
         "reopened": ("entr-rb-reopened", "Buckeye Hall west entrance",
-                     "rb-reopened", "+15550183"),
+                     "rb-reopened", "+12015550183"),
         "moved": ("entr-rb-moved", "Catalpa Hall north entrance", "rb-moved",
-                  "+15550185"),
+                  "+12015550185"),
         # Mapped, but with NO SMS contact on the roster when the text
         # arrives: the intake records `endpoint_matched: false` (ruling 137).
         "unmatched": ("entr-rb-unmatched", "Vine Hall south entrance",
-                      "rb-unmatched", "+15550184"),
+                      "rb-unmatched", "+12015550184"),
         # NOBODY is mapped here: a report about it assesses to zero people.
         "empty": ("entr-rb-empty", "Yew Hall loading entrance", None,
-                  "+15550190"),
+                  "+12015550190"),
     }
     #: The slot whose person has no SMS contact at intake (W-WHO's
     #: ruling-137 row): `setUpClass` seats that person's email only.
     UNMATCHED = "unmatched"
     #: A second texter, for the card that carries two reports.
-    SECOND = "+15550191"
+    SECOND = "+12015550191"
     #: The campus's one fictional on-call contact (0120), seated by N3 as
     #: `test_journey_2_operator_accepts.py` seats its own.
     ONCALL = "rb-oncall"
@@ -1946,7 +1946,7 @@ class RideBack(unittest.TestCase):
             {"ask_id": ask["ask_id"], "approval_id": ask["approval_id"],
              "leaf": "access.entrance", "class": "reporter_ride_back",
              "channel": "sms", "wire": "fake",
-             "outcome": "gateway_accepted"})
+             "outcome": "dispatched"})
         self.assertEqual(datetime.fromisoformat(sent["window_ends_at"]),
                          ask["window_ends_at"])
         # ── THE PAGE, BY GET: one question, three answers, nothing written.
@@ -3719,15 +3719,15 @@ class RideBackWindowsEnd(RideBack):
     #: that person's SMS contact — who is also the one who texts the report)
     SLOTS = {
         "c1": ("entr-rb-c1", "Linden Hall north entrance", "rb-c1",
-               "+15550192"),
+               "+12015550192"),
         "eligibility": ("entr-rb-eligibility", "Maple Hall east entrance",
-                        "rb-eligibility", "+15550196"),
+                        "rb-eligibility", "+12015550196"),
         "c2": ("entr-rb-c2", "Magnolia Hall east entrance", "rb-c2",
-               "+15550193"),
+               "+12015550193"),
         "c3": ("entr-rb-c3", "Poplar Hall south entrance", "rb-c3",
-               "+15550194"),
+               "+12015550194"),
         "c4": ("entr-rb-c4", "Redwood Hall west entrance", "rb-c4",
-               "+15550195"),
+               "+12015550195"),
     }
     #: C4's discharge body: a named human's one plain line.
     DISCHARGE = {"reason": "the one person this slot names was told at the "

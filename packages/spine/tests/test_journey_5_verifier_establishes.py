@@ -151,10 +151,11 @@ class VerifierEstablishes(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.workdir, True)
         waiting = {"resolved": 0, "returned": 0, "held": []}
 
-        def beat(wire=None):
+        def beat(wire=None, send_clock=None):
             out = worker.beat(self.conn, tenant_id=loop.T1,
                               adapter=wire or loop.FakeWire(), sign=sign,
-                              trusted_ca_pem=ca, now=loop.NOW)
+                              trusted_ca_pem=ca, now=loop.NOW,
+                              send_clock=send_clock)
             self.assertEqual(out["errors"], {})
             return out["terminal"]
 
@@ -192,9 +193,24 @@ class VerifierEstablishes(unittest.TestCase):
                              + timedelta(days=2)).isoformat()})
         self.assertEqual(confessed.status_code, 200, confessed.text)
         confession, _ = self._notice_of(card, harm=True)
+        # Since #512 (founder ruling 161) the provider's accept is
+        # `dispatched`, not reach: the confession flies with the beat's send
+        # clock 31 minutes back, the same beat's sweep opens her follow-up,
+        # and a named human walks her (ruling 123 re-binding; never a
+        # store-level carrier call).
         reaching = loop.FakeWire()
-        self.assertEqual(beat(reaching), waiting)
+        self.assertEqual(beat(reaching, send_clock=datetime.now(timezone.utc)
+                              - timedelta(minutes=31)), waiting)
         self.assertEqual(reaching.sent, [loop.EP[loop.OKAFOR]])
+        [her] = [e for e in self.client.get(
+            "/api/console/escalations").json()["escalations"]
+            if e["notice_id"] == confession]
+        self.assertEqual((her["member_ref"], her["reason"]),
+                         (loop.OKAFOR, "unreached_timeout"))
+        walked = self.client.post(
+            f"/api/console/escalations/{her['task_id']}/resolve",
+            json={"reason": "told the resident at the hall desk"})
+        self.assertEqual(walked.status_code, 200, walked.text)
         ended = self.client.post(
             f"/api/console/notices/{confession}/resolve",
             json={"reason": "the resident was told by the apology"})
