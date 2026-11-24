@@ -1,0 +1,440 @@
+"""#512 · SMS-1 — A PROVIDER'S ACCEPT IS `dispatched`; ONLY THE CARRIER'S
+REPORT EARNS `gateway_accepted` (founder ruling 161: *"A provider's accept
+becomes "dispatched"; only the carrier's delivery report earns
+"gateway-accepted" and counts as reached."*).
+
+§5.6a's evidence table (ARCHITECTURE.md:843) grounds SMS `gateway-accepted` in
+the carrier's DLR `delivered`. Until SMS-1 the send path wrote that rung at the
+provider's accept, the last-inch sweep counted it as reach, and the ratified
+30-minute SMS window timed nothing: a texted person no carrier ever reached
+was "reached" for ever and no human was asked to reach her.
+
+Every act here is a public entry where the product has one: a signed-in seat
+approves, resolves and walks through the console's routes; `worker.beat`
+sends through the fake wire, sweeps and pages; the email events door is
+`POST /webhooks/email/events`; the reads are the signed escalations list and
+the case room. SMS-1 has NO SMS carrier-report door (that is #512's next
+slice, with #561's authentication), so the carrier's report enters at the
+store, `send.record_dlr(channel="sms")`, and every such witness says so. Shapes
+the product never makes are seated directly and say so.
+
+Fixtures are fictional: example.edu mail, dialable 201-555-01xx numbers. The
+campus and its helpers are `test_withdrawn_fallback`'s, borrowed whole (the
+journey 5 precedent), so the two units read one fixture.
+"""
+import pathlib
+import sys
+import unittest
+from datetime import timedelta
+from unittest import mock
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+from packages.spine import worker  # noqa: E402
+from packages.spine.notify import send as send_mod  # noqa: E402
+# A module, not its class: a TestCase imported here would be run here too.
+from packages.spine.tests import test_withdrawn_fallback as wf  # noqa: E402
+
+T1 = wf.T1
+
+
+class Ambiguous(wf.Phones):
+    """A wire that dies after the bytes left, and whose provider's message
+    list holds every send it was handed (`reconcile_ambiguous`'s seam)."""
+
+    def send(self, *, endpoint, body, client_ref):
+        self.sent.append(endpoint)
+        raise send_mod.SendAmbiguous("the transport died after the bytes left")
+
+    def lookup(self, *, client_ref):
+        return f"SM-wf-{client_ref[:8]}"
+
+
+class SmsAcceptIsDispatched(unittest.TestCase):
+    # BORROWED WHOLE from `test_withdrawn_fallback`, never re-typed and never
+    # inherited (a subclass of its TestCase would run its tests here too).
+    _wf = wf.WithdrawnFallback.__dict__
+    setUpClass = _wf["setUpClass"]
+    _number, _person, _drafted = _wf["_number"], _wf["_person"], _wf["_drafted"]
+    _sign_in, _approve, _resolve = (_wf["_sign_in"], _wf["_approve"],
+                                    _wf["_resolve"])
+    _beat, _db_now, _rows = _wf["_beat"], _wf["_db_now"], _wf["_rows"]
+    _tasks, _escalations = _wf["_tasks"], _wf["_escalations"]
+    _active_with_rows = _wf["_active_with_rows"]
+
+    # ── helpers of this unit ─────────────────────────────────────────
+    def _texted(self, people, *, urgency="urgent", minutes_ago=0,
+                sweep=True):
+        """Draft, approve at the console, and text `people` with the send
+        clock `minutes_ago` back (the accept moment's age). `sweep=True` is
+        one whole beat; `sweep=False` runs only the beat's dispatch organ,
+        so a carrier's report can land before the sweep, as it would land
+        seconds after the send in real time."""
+        notice, phone = self._drafted(urgency, people)
+        self._approve(notice)
+        wire = wf.Phones()
+        clock = self._db_now() - timedelta(minutes=minutes_ago)
+        if sweep:
+            out = self._beat(wire, send_clock=clock)
+        else:
+            out = worker._dispatch(self.conn, tenant_id=T1, adapter=wire,
+                                   email_adapter=wf.Mail(), claimant="sms1",
+                                   send_clock=clock)
+        return notice, phone, wire, out
+
+    def _card(self, notice):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT card_id FROM spine.notices WHERE "
+                        "tenant_id = %s AND notice_id = %s", (T1, notice))
+            return str(cur.fetchone()[0])
+
+    def _row(self, notice, ref, channel):
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT state, coalesce(detail,''), receipt_ref, accepted_at "
+                "FROM spine.delivery_projections WHERE tenant_id = %s AND "
+                "notice_id = %s AND recipient_ref = %s AND channel = %s",
+                (T1, notice, ref, channel))
+            return cur.fetchone()
+
+    def _carrier(self, notice, ref, status):
+        """THE CARRIER'S REPORT, AT THE STORE — said plainly: SMS-1 has no
+        SMS status door (#512's next slice, with #561)."""
+        receipt = self._row(notice, ref, "sms")[2]
+        send_mod.record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
+                            status=status, channel="sms")
+
+    def _delivery(self, notice, ref):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT delivery_id::text FROM "
+                        "spine.delivery_projections WHERE tenant_id = %s AND "
+                        "notice_id = %s AND recipient_ref = %s AND "
+                        "channel = 'sms'", (T1, notice, ref))
+            return cur.fetchone()[0]
+
+    def _rungs(self, card):
+        """The case room's per-channel rungs for this card's notice."""
+        r = self.client.get(f"/api/console/cards/{card}/notices")
+        self.assertEqual(r.status_code, 200, r.text)
+        [n] = r.json()["notices"]
+        return {(d["channel"], d["state"]): (d["count"], d["honesty"],
+                                             d["claims_read"])
+                for d in n["deliveries"]}
+
+    def _seals(self, card, literal):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT payload FROM spine.event_staging WHERE "
+                        "tenant_id = %s AND card_id = %s AND literal = %s",
+                        (T1, card, literal))
+            return [p for (p,) in cur.fetchall()]
+
+    def _suppressions(self, endpoint):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.channel_suppressions "
+                        "WHERE tenant_id = %s AND endpoint = %s",
+                        (T1, endpoint))
+            return cur.fetchone()[0]
+
+    def _pages_for(self, notice):
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT r.member_ref FROM spine.pages p "
+                "JOIN spine.restore_reach_tasks r ON r.tenant_id = p.tenant_id "
+                "  AND r.task_id = p.subject_id "
+                "WHERE p.tenant_id = %s AND p.subject_kind = "
+                "'restore_reach_high_need' AND r.notice_id = %s",
+                (T1, notice))
+            return sorted(m for (m,) in cur.fetchall())
+
+    # ── W1 · the provider's accept is dispatched, and the clock times it ──
+    def test_w1_a_TEXT_NO_CARRIER_CONFIRMED_is_a_FOLLOW_UP_at_31_not_29(self):
+        """Ruling 161 and ruling 4's 30-minute SMS window. Ann is texted 29
+        minutes ago, Ben 31: both rows are `dispatched` (the provider took
+        it), each with its accept moment; Ben's window has closed, so the
+        same beat opens his follow-up, `unreached_timeout`, on the signed
+        list with the notice's owner. The case room reads `sms ·
+        dispatched`, presumed, never read."""
+        ann, ben = f"wf-ann-{wf._letters()}", f"wf-ben-{wf._letters()}"
+        early, _, _, _ = self._texted({ann: {"email": False}}, minutes_ago=29)
+        late, _, _, _ = self._texted({ben: {"email": False}}, minutes_ago=31)
+        for notice, who, minutes in ((early, ann, 29), (late, ben, 31)):
+            state, _, receipt, accepted = self._row(notice, who, "sms")
+            self.assertEqual(state, "dispatched",
+                             "a provider's accept was recorded as reach")
+            self.assertTrue(receipt)
+            age = (self._db_now() - accepted).total_seconds() / 60
+            self.assertAlmostEqual(age, minutes, delta=1)
+        self.assertEqual(self._tasks(early), {},
+                         "29 minutes is inside the ratified SMS window")
+        self.assertEqual(self._tasks(late),
+                         {ben: [("unreached_timeout", False, True)]},
+                         "the SMS window closed on a text no carrier "
+                         "confirmed, and nobody was asked to reach him")
+        _, listed = self._escalations(late)
+        self.assertEqual(listed, {ben: ("unreached_timeout", False,
+                                        wf.OWNER, "notice_active")})
+        self.assertEqual(self._rungs(self._card(late)),
+                         {("sms", "dispatched"): (1, "presumed", False)})
+
+    # ── W2 · the high-need person at her first lapse, paged ──────────────
+    def test_w2_HIGH_NEED_is_tasked_and_PAGED_at_her_first_lapse(self):
+        """R5: high-need at the earliest lapse, ordinary at the last. An
+        elevated notice cascades (email fifteen minutes behind). At minute
+        31 Hal's (high-need) SMS window has closed: tasked and paged at any
+        hour (`paging.py` arm 3); Ada's email was accepted sixteen minutes
+        ago and is still inside its 60: not yet."""
+        hal, ada = f"wf-hal-{wf._letters()}", f"wf-ada-{wf._letters()}"
+        self._oncall()
+        s0 = self._db_now() - timedelta(minutes=31)
+        notice, _ = self._drafted("elevated", {hal: {"high_need": True},
+                                               ada: {}})
+        self._approve(notice)
+        self._beat(wf.Phones(), send_clock=s0)
+        self._beat(wf.Phones(), send_clock=s0 + timedelta(minutes=15))
+        self.assertEqual(self._row(notice, ada, "email")[0], "dispatched")
+        self.assertEqual(self._tasks(notice),
+                         {hal: [("unreached_timeout", True, True)]})
+        self.assertEqual(self._pages_for(notice), [hal])
+
+    def _oncall(self):
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.oncall_contacts (tenant_id, "
+                        "contact_ref) VALUES (%s,%s) ON CONFLICT DO NOTHING",
+                        (T1, "oncall-fictional"))
+
+    # ── W3 · only the carrier's report earns the ceiling ─────────────────
+    def test_w3_the_CARRIER_S_DELIVERED_earns_gateway_accepted_ONLY(self):
+        """At the store (no SMS door in SMS-1). Cal is texted 31 minutes ago
+        and the carrier reports "delivered" before the sweep: `dispatched →
+        gateway_accepted`, detail `dlr:delivered`, the accept moment
+        unchanged; no follow-up; the case room reads `gateway_accepted`. A
+        repeated "delivered" writes nothing and seals nothing."""
+        cal = f"wf-cal-{wf._letters()}"
+        notice, _, _, out = self._texted({cal: {"email": False}},
+                                         minutes_ago=31, sweep=False)
+        self.assertEqual(out["dispatched"][0]["accepted"], 1, out)
+        accepted = self._row(notice, cal, "sms")[3]
+        self._carrier(notice, cal, "delivered")
+        state, detail, _, still = self._row(notice, cal, "sms")
+        self.assertEqual((state, detail, still),
+                         ("gateway_accepted", "dlr:delivered", accepted))
+        card = self._card(notice)
+        moves = len(self._seals(card, "delivery.state_changed"))
+        self._carrier(notice, cal, "delivered")
+        self.assertEqual(len(self._seals(card, "delivery.state_changed")),
+                         moves, "a repeated report grew the chain")
+        self._beat()
+        self.assertEqual(self._tasks(notice), {})
+        self.assertEqual(self._rungs(card),
+                         {("sms", "gateway_accepted"): (1, "presumed", False)})
+
+    # ── W4 · the email door cannot touch an SMS row ──────────────────────
+    def test_w4_the_EMAIL_DOOR_given_an_SMS_receipt_moves_NOTHING(self):
+        """`POST /webhooks/email/events` with an SMS row's receipt: Delivery,
+        Bounce and Complaint each answer 200 (the anti-oracle), and the SMS
+        row, its card's seals and the suppression store are unchanged. Until
+        SMS-1 the receipt was found by its reference alone, and the email
+        door moved the SMS row (and, after SMS-1's writer, would have lifted
+        a texted person to `gateway_accepted`)."""
+        dee = f"wf-dee-{wf._letters()}"
+        notice, phone, _, _ = self._texted({dee: {"email": False}},
+                                           minutes_ago=5)
+        card = self._card(notice)
+        before = (self._row(notice, dee, "sms"),
+                  len(self._seals(card, "delivery.state_changed")),
+                  self._suppressions(phone[dee]))
+        receipt = before[0][2]
+        for event in ("Delivery", "Bounce", "Complaint"):
+            r = self.client.post("/webhooks/email/events", json={
+                "provider_ref": receipt, "event": event})
+            self.assertEqual((r.status_code, r.json()),
+                             (200, {"disposition": "accepted"}), event)
+        self.assertEqual((self._row(notice, dee, "sms"),
+                          len(self._seals(card, "delivery.state_changed")),
+                          self._suppressions(phone[dee])), before)
+
+    # ── W5 · two providers, one reference ────────────────────────────────
+    def test_w5_ONE_REFERENCE_on_her_SMS_and_her_EMAIL_moves_only_its_door_s(
+            self):
+        """Seated (no fake issues colliding ids): her SMS row and her email
+        row carry the same receipt. The email door's Bounce fails her email
+        row only. Until SMS-1 both rows matched and the bounce was refused
+        on every retry ("2 deliveries carry ref")."""
+        eli = f"wf-eli-{wf._letters()}"
+        notice = self._active_with_rows([
+            (eli, "sms", "dispatched", None, 5),
+            (eli, "email", "dispatched", None, 5)])
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.delivery_projections SET receipt_ref = "
+                        "'SHARED-wf-ref' WHERE tenant_id = %s AND "
+                        "notice_id = %s", (T1, notice))
+        r = self.client.post("/webhooks/email/events", json={
+            "provider_ref": "SHARED-wf-ref", "event": "Bounce"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((self._row(notice, eli, "email")[0],
+                          self._row(notice, eli, "sms")[0]),
+                         ("failed", "dispatched"))
+
+    # ── W6 · the reconcile lands on the provider's rung ──────────────────
+    def test_w6_an_AMBIGUOUS_send_the_provider_holds_RECONCILES_to_dispatched(
+            self):
+        """The wire dies after the bytes left; the beat's reconcile asks the
+        provider's message list, which holds the send: the row is reconciled
+        to `dispatched` carrying the receipt (0144's channel-checked edge),
+        never to the carrier's rung; the carrier's report then lands on it."""
+        fay = f"wf-fay-{wf._letters()}"
+        notice, _ = self._drafted("urgent", {fay: {"email": False}})
+        self._approve(notice)
+        wire = Ambiguous()
+        # one beat: the drive leaves the row ambiguous and the same dispatch
+        # organ's reconcile asks the provider's list (`worker._dispatch`)
+        out = self._beat(wire)
+        self.assertEqual(out["dispatch"]["reconcile"]["reconciled"], 1,
+                         out["dispatch"])
+        state, detail, receipt, accepted = self._row(notice, fay, "sms")
+        self.assertEqual((state, receipt), ("dispatched", wire.lookup(
+            client_ref=self._delivery(notice, fay))))
+        self.assertIsNotNone(accepted)
+        self._carrier(notice, fay, "delivered")
+        self.assertEqual(self._row(notice, fay, "sms")[0], "gateway_accepted")
+
+    # ── W7 · the sibling cancel, on the carrier's word only ──────────────
+    def test_w7_the_CARRIER_S_DELIVERED_cancels_her_held_EMAIL(self):
+        """An elevated notice cascades; the carrier reports her SMS
+        delivered (at the store): her held email is cancelled, sealed
+        `why: sibling_delivered`."""
+        gus = f"wf-gus-{wf._letters()}"
+        notice, _, _, _ = self._texted({gus: {}}, urgency="elevated")
+        self.assertEqual(self._row(notice, gus, "email")[0], "queued")
+        self._carrier(notice, gus, "delivered")
+        state, detail, _, _ = self._row(notice, gus, "email")
+        self.assertEqual(state, "endpoint_suppressed")
+        self.assertIn("delivered first", detail)
+        self.assertEqual([p["why"] for p in self._seals(
+            self._card(notice), "delivery.endpoint_suppressed")
+            if p["member_ref"] == gus], ["sibling_delivered"])
+
+    def test_w7b_an_EMAIL_S_MX_250_never_cancels_a_held_SMS(self):
+        """SEATED, and said plainly: the product never makes a queued SMS
+        behind a sent email (`cascade.py`: `CASCADE_ORDER = ("sms",
+        "email")`). Her email is at `dispatched` with a receipt, her SMS
+        held; the email door's Delivery (the recipient's MX answered 250)
+        moves her email to `gateway_accepted` and leaves her SMS queued: an
+        MX is not her device, and cancelling on it trades a duplicate for a
+        possible drop."""
+        hob = f"wf-hob-{wf._letters()}"
+        notice = self._active_with_rows([
+            (hob, "email", "dispatched", None, 5),
+            (hob, "sms", "queued", None, None)])
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.delivery_projections SET receipt_ref = "
+                        "'EM-wf-hob' WHERE tenant_id = %s AND notice_id = %s "
+                        "AND channel = 'email'", (T1, notice))
+        r = self.client.post("/webhooks/email/events", json={
+            "provider_ref": "EM-wf-hob", "event": "Delivery"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((self._row(notice, hob, "email")[0],
+                          self._row(notice, hob, "sms")[0]),
+                         ("gateway_accepted", "queued"))
+
+    # ── W8 · a carrier's "failed" after its "delivered" is recorded ──────
+    def test_w8_FAILED_after_DELIVERED_is_RECORDED_and_she_is_FOLLOWED_UP(
+            self):
+        """The carrier said delivered, then failed (at the store). The
+        record keeps the later fact and a human is asked to reach her, in
+        each of three shapes: SMS only; SMS and email in parallel, the
+        email's window closed; and the cascade, whose held email the
+        "delivered" cancelled (a sibling cancelled "delivered first" is a
+        CLOSED leg for a person not reached: it will never be sent)."""
+        ida, jon, kit = (f"wf-ida-{wf._letters()}", f"wf-jon-{wf._letters()}",
+                         f"wf-kit-{wf._letters()}")
+        solo, _, _, _ = self._texted({ida: {"email": False}}, minutes_ago=5,
+                                     sweep=False)
+        pair, _, _, _ = self._texted({jon: {}}, minutes_ago=61, sweep=False)
+        cascade, _, _, _ = self._texted({kit: {}}, urgency="elevated",
+                                        minutes_ago=5, sweep=False)
+        for notice, who in ((solo, ida), (pair, jon), (cascade, kit)):
+            self._carrier(notice, who, "delivered")
+            self.assertEqual(self._row(notice, who, "sms")[0],
+                             "gateway_accepted")
+            self._carrier(notice, who, "failed")
+            self.assertEqual(self._row(notice, who, "sms")[0], "failed",
+                             "the carrier's later failure was not recorded")
+        self.assertEqual(self._row(cascade, kit, "email")[0],
+                         "endpoint_suppressed")
+        self._beat()
+        for notice, who in ((solo, ida), (pair, jon), (cascade, kit)):
+            self.assertEqual(self._tasks(notice),
+                             {who: [("channel_failed", False, True)]}, who)
+
+    def test_w8b_DELIVERED_after_FAILED_is_REFUSED_and_her_task_stands(self):
+        """The other order is a late contradiction to a dead channel and is
+        refused loudly; the row stays `failed` and her follow-up stands."""
+        lia = f"wf-lia-{wf._letters()}"
+        notice, _, _, _ = self._texted({lia: {"email": False}}, minutes_ago=5)
+        self._carrier(notice, lia, "failed")
+        self._beat()
+        with self.assertRaisesRegex(ValueError, "no lawful move"):
+            self._carrier(notice, lia, "delivered")
+        self.assertEqual(self._row(notice, lia, "sms")[0], "failed")
+        self.assertEqual(self._tasks(notice),
+                         {lia: [("channel_failed", False, True)]})
+
+    # ── the old writer against the new schema ───────────────────────────
+    def test_w13_an_ACCEPT_that_claims_the_CEILING_is_refused_by_the_SCHEMA(
+            self):
+        """0144 removes `sending → gateway_accepted`: no writer earns the
+        ceiling at an accept, on either channel. A reverted or second writer
+        (the old `_ACCEPT_STATE`, patched here) is refused by the schema;
+        the row is swept ambiguous, resent once, refused again, and ends as
+        a named human's `outcome_unknown` task: a duplicate and a human,
+        never a false reach."""
+        max_ = f"wf-max-{wf._letters()}"
+        notice, _ = self._drafted("urgent", {max_: {"email": False}})
+        self._approve(notice)
+        wire = wf.Phones()
+        s0 = self._db_now() - timedelta(minutes=20)
+        unknown = timedelta(seconds=send_mod.SEND_UNKNOWN_SECONDS + 1)
+        with mock.patch.dict(send_mod._ACCEPT_STATE, {"sms": "gateway_accepted"}):
+            for step in (timedelta(0), unknown,
+                         send_mod.RECONCILIATION_WINDOW + unknown,
+                         send_mod.RECONCILIATION_WINDOW + 2 * unknown):
+                worker.beat(self.conn, tenant_id=T1, adapter=wire,
+                            email_adapter=wf.Mail(), now=wf.NOW,
+                            send_clock=s0 + step)
+        self.assertEqual(len(wire.sent), 2, "the resend is the duplicate "
+                         "canon tolerates; more is a loop")
+        self.assertNotIn("gateway_accepted", [
+            p["to"] for p in self._seals(self._card(notice),
+                                         "delivery.state_changed")],
+            "a provider's accept reached the carrier's rung")
+        self.assertEqual(self._row(notice, max_, "sms")[0],
+                         "outcome_ambiguous")
+        self._beat()
+        self.assertEqual(self._tasks(notice),
+                         {max_: [("outcome_unknown", False, True)]})
+
+    # ── the storm, as a count ────────────────────────────────────────────
+    def test_w14_N_texted_and_no_carrier_report_open_EXACTLY_N_follow_ups(
+            self):
+        """A notice of N texted people (SMS only), no carrier report, the
+        send clock 31 minutes back: the same beat opens exactly N follow-ups
+        and pages exactly the high-need ones, one page each (#525's storm
+        hold is not built; until it lands this is one page per high-need
+        person with one generic body). A COUNT, never a time."""
+        n, high = 24, 6
+        people = {f"wf-vol-{wf._letters()}": {"email": False,
+                                              "high_need": i < high}
+                  for i in range(n)}
+        self._oncall()
+        notice, _, _, _ = self._texted(people, minutes_ago=31)
+        tasks = self._tasks(notice)
+        self.assertEqual(len(tasks), n)
+        self.assertEqual(sorted(m for m, [t] in tasks.items() if t[1]),
+                         sorted(m for m, h in people.items() if h["high_need"]))
+        self.assertEqual(self._pages_for(notice),
+                         sorted(m for m, h in people.items() if h["high_need"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
