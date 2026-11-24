@@ -112,7 +112,7 @@ PW = "meridian-sandbox"
 #: channel; the contact is the fictional register (555-01xx, no separators so
 #: it is a handle and not a rendered number).
 SMOKE = "There is smoke in the east stairwell."
-REPORTER = "+15550188"
+REPORTER = "+12015550188"
 
 
 class Quarantine(unittest.TestCase):

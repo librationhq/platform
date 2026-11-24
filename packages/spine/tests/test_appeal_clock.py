@@ -59,7 +59,7 @@ from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT                              # Meridian Ridge (0001 seed)
 SEAT, ONCALL, PW = "dean-rivera", "ops-lead", "meridian-sandbox"
-EP_ONCALL, EP_BACKUP = "+15550178", "+15550179"
+EP_ONCALL, EP_BACKUP = "+12015550178", "+12015550179"
 AFTER_HOURS = lambda now: "after_hours"  # noqa: E731
 KIND = "appeal_unanswered"
 VERIFIER = str(pathlib.Path(__file__).resolve().parents[3]

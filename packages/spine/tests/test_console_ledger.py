@@ -78,7 +78,7 @@ OPEN_TENANT = "00000000-0000-4000-8000-0000000000d5"
 #: gated 2026-08-27, and since #675 (2026-11-22) withheld from a witnessed
 #: seat too (`actor_ref: null`, `actor_kind: member`); the export still
 #: carries it.
-REPORTER = "+15550142"
+REPORTER = "+12015550142"
 #: The seeded sandbox password (migration 0092, documented there in the open).
 PW = "meridian-sandbox"
 #: TEN NAMED PEOPLE, all fictional, sealed into one card's payloads. Ten and

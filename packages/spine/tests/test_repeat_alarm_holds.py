@@ -53,7 +53,7 @@ from packages.spine.tests import db_util  # noqa: E402
 
 SEAT = "dean-rivera"   # 0092's fictional seeded seat
 ONCALL = "ops-lead"    # 0092's fictional seeded seat, the campus's on-call
-EP_ONCALL = "+15550166"
+EP_ONCALL = "+12015550166"
 #: another fictional campus, claimed nowhere else in this module
 OTHER = "00000000-0000-4000-8000-000000006690"
 #: the bound on a wait for a state this test constructs (a lock observed,
