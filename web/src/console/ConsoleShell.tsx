@@ -817,6 +817,22 @@ export function ConsoleShell() {
     ? JSON.stringify([seat.who.tenant_id, seat.who.operator_id, seat.who.handle])
     : null
   const roomKey = typist === null ? seat.at : typist
+  // TWO TABS, TWO SEATS. Another tab's sign-in replaces the cookie and gives
+  // this tab no 401 at all, so the console asks the seam whenever the tab
+  // comes back into view: the name in the masthead must be the seat the
+  // server will record ("no act without a name on it" needs the true name).
+  useEffect(() => {
+    if (seat.at !== 'in') return
+    const look = () => {
+      if (document.visibilityState !== 'hidden') recheck(seat, false)
+    }
+    window.addEventListener('focus', look)
+    document.addEventListener('visibilitychange', look)
+    return () => {
+      window.removeEventListener('focus', look)
+      document.removeEventListener('visibilitychange', look)
+    }
+  }, [seat, recheck])
   // HER TYPED WORDS, in this page's memory only (never browser storage: a
   // reason can hold a person's words), under the seat that typed them. They
   // outlive a session that ended, so the same seat signing in again gets
@@ -890,7 +906,10 @@ export function ConsoleShell() {
       <div className="surface">
         <header className="mast">
           <span className="wordmark">LIBRATION</span>
-          <span className="meta">{seatLabel(seat)}</span>
+          {/* aria-live: when the seat at this console changes (a session
+              that ended, another tab's seat) a screen reader is told the
+              name the masthead now carries. */}
+          <span className="meta" aria-live="polite">{seatLabel(seat)}</span>
         </header>
         {/* THE RAIL IS HERE UNCONDITIONALLY, AND §11-A4 SAYS IT MIGHT NOT
             BELONG. The candidate draws the rail on the storm screen only

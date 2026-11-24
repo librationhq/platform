@@ -300,6 +300,9 @@ describe('two tabs, two seats', () => {
     c.state.swapped = true
     await act(async () => { window.dispatchEvent(new Event('focus')) })
     await waitFor(() => expect(masthead(view.container)).toBe(LEAD.seat))
+    // a screen reader is told the name the masthead now carries
+    expect(view.container.querySelector('.console .mast .meta')!.getAttribute('aria-live'))
+      .toBe('polite')
     // the room was read again under the seat now at it
     await waitFor(() => expect(c.calls.filter((u) => u.endsWith('/queue')).length)
       .toBeGreaterThan(queueReads))
