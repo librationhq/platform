@@ -64,10 +64,13 @@ fakes — nothing leaves this machine (the founder's ruling 71 of 2026-09-24).
 Every person is fictional: letter-only refs, 555-01xx, example.edu. The
 mirror's changes are fixture writes (no product writer of `spine.memberships`
 or of a declaration's `revoked_at` exists). W5's yield rests on PostgreSQL's
-default `deadlock_timeout` of 1 s, which nothing in the repo sets; W5 fails
-and says so when the machine is too slow to set the race up, rather than
-attributing the result to the product. No E* admission and no SIGNAL/S2
-claim is made by this file.
+default `deadlock_timeout` of 1 s, which nothing in the repo sets. W4 and W5
+force their order of events instead of catching it (#874): each step waits
+on an event the step before it raises, and W5 releases the organ only when
+`pg_locks` shows the human waiting. When a runner is too slow to set a race
+up, the fixture raises `RunnerTooSlow`, an ERROR by name, never a product
+assertion and never a pass. No E* admission and no SIGNAL/S2 claim is made
+by this file.
 """
 import concurrent.futures
 import json
@@ -96,6 +99,38 @@ SEAL_KEYS = ["approval_id", "approved_count", "cause", "classification",
              "delta", "notice_id", "observed_count", "task_id"]
 #: Row 6's numbers, read from the ONE copy the build reuses (D-14).
 P, Q, ABSOLUTE = _SEEDS["D048-row6"]
+#: How long a fixture waits for a runner to reach a step it has already been
+#: told to take. A bound on the MACHINE, never on the product: its expiry
+#: raises `RunnerTooSlow`, which says nothing of what the product does.
+SLOW_BOUND = 120
+
+
+class RunnerTooSlow(Exception):
+    """Raised by a fixture, never by the product: this runner did not set
+    the witness's state up within `SLOW_BOUND` (or within the timing the
+    race itself requires), so the run judges nothing. It is not an
+    `AssertionError`, so unittest reports it as an ERROR, never a FAIL."""
+
+
+class _Steps:
+    """Named steps that threads mark and others wait on — a condition, not
+    a sleep: a waiter wakes the moment a step it waits for is marked."""
+
+    def __init__(self):
+        self._moved, self.marked = threading.Condition(), {}
+
+    def mark(self, step, value=True):
+        with self._moved:
+            self.marked[step] = value
+            self._moved.notify_all()
+
+    def until(self, *steps, every=False, bound=None):
+        """Block until one of `steps` (or `every` one) is marked; returns
+        whether that happened before `bound` seconds (None: no bound)."""
+        test = all if every else any
+        with self._moved:
+            return self._moved.wait_for(
+                lambda: test(s in self.marked for s in steps), timeout=bound)
 
 
 def _cause(added, dropped, owed):
@@ -278,29 +313,60 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
                          "a notice with no recorded seeds parked")
 
     def test_b_TWO_WORKERS_record_one_delta_ONCE(self):
-        """W4. Two workers compute the same over-guard delta together (a
-        barrier after each one's real observation), then both go to record
-        it."""
+        """W4. Two workers compute the same over-guard delta together (after
+        its real observation, each waits until the other has observed too),
+        then both go to record it.
+
+        The wait is on the other worker's STEP, not on a clock (#874): it
+        ends when the other worker observes, or when the other worker's
+        pass ENDS without observing (then this one records alone, and the
+        `passed` assertion below fails for the product's reason). Only a
+        runner that brings neither about within `SLOW_BOUND` ends the test,
+        and it ends it with `RunnerTooSlow`."""
         from packages.spine.notify import living_audience
 
         card, notice = self._own_notice(self.PLACES["b"])
         self._newcomers("b", "abc")
-        barrier, passed = threading.Barrier(2), []
+        steps, passed, who = _Steps(), [], threading.local()
         real = living_audience.acquire_candidate
 
         def together(*args, **kwargs):
             answer = real(*args, **kwargs)
-            barrier.wait(timeout=10)
-            passed.append(True)
+            mine, other = who.worker, 1 - who.worker
+            steps.mark(f"observed-{mine}")
+            if not steps.until(f"observed-{other}", f"ended-{other}",
+                               bound=SLOW_BOUND):
+                steps.mark("too_slow")
+                raise RunnerTooSlow(
+                    f"worker {other} neither observed nor ended within "
+                    f"{SLOW_BOUND} s of worker {mine}'s observation")
+            if f"observed-{other}" in steps.marked:
+                passed.append(mine)
             return answer
+
+        def observe(worker, conn):
+            who.worker = worker
+            try:
+                return living_audience.observe_standing_notices(
+                    conn, tenant_id=T1, now=NOW)
+            finally:
+                steps.mark(f"ended-{worker}")
 
         workers = [self._connection(), self._connection()]
         with concurrent.futures.ThreadPoolExecutor(2) as pool:
             with mock.patch.object(living_audience, "acquire_candidate",
                                    together):
-                results = [f.result(timeout=30) for f in [
-                    pool.submit(living_audience.observe_standing_notices, c,
-                                tenant_id=T1, now=NOW) for c in workers]]
+                futures = [pool.submit(observe, i, c)
+                           for i, c in enumerate(workers)]
+                if not steps.until("ended-0", "ended-1", every=True,
+                                   bound=2 * SLOW_BOUND):
+                    raise RunnerTooSlow(
+                        f"the two workers' passes did not end within "
+                        f"{2 * SLOW_BOUND} s")
+                results = [f.result() for f in futures]
+        if "too_slow" in steps.marked:
+            raise RunnerTooSlow(
+                f"one worker never reached its observation: {results}")
         self.assertEqual(len(passed), 2,
                          f"the two workers never observed together: {results}")
         self.assertEqual(len(self._seals(notice)), 1,
@@ -338,60 +404,119 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         signed = client.post("/api/console/session/login",
                              json={"handle": loop.SEAT, "password": loop.PW})
         self.assertEqual(signed.status_code, 200, signed.text)
-        organ_conn, watch = self._connection(), self._connection()
+        # THE ORDER IS FORCED, NOT CAUGHT (#874). (1) The organ, inside its
+        # record step and holding the card, marks `holding` and then BLOCKS
+        # on `release` — an event, no clock. (2) Only then is the human's
+        # request started, after the database itself refuses a NOWAIT lock
+        # on the card. (3) The organ is released only when `pg_locks` shows
+        # the human waiting behind it. PostgreSQL raises no notification
+        # when a backend BEGINS to wait, so step (3) has to read `pg_locks`
+        # again and again; between reads it waits on the human's own
+        # `ended` step, so a request that completes without ever waiting
+        # ends the watch at once, as a product failure. No deadline decides
+        # the verdict: `SLOW_BOUND` only turns a runner that never got there
+        # into `RunnerTooSlow`.
+        organ_conn, watch, clock = (self._connection(), self._connection(),
+                                    self._connection())
         organ_pid = organ_conn.info.backend_pid
-        holding, seen, result = threading.Event(), {}, {}
+        steps, result = _Steps(), {}
         real_open = living_audience.open_task
 
         def paused(cur, **kwargs):
             if kwargs.get("card_id") == card:
-                holding.set()
-                deadline = time.monotonic() + 10
-                while time.monotonic() < deadline:
-                    # How long the human has already waited, by the
-                    # database's own clock.
-                    [waited] = watch.execute(
-                        "SELECT max(extract(epoch FROM clock_timestamp() - "
-                        "l.waitstart)) FROM pg_locks l WHERE NOT l.granted "
-                        "AND %s = ANY(pg_blocking_pids(l.pid))",
-                        (organ_pid,)).fetchone()
-                    if waited is not None:
-                        seen["waited"] = float(waited)
-                        break
-                    time.sleep(0.01)
+                steps.mark("holding")
+                steps.until("release")
+                # The moment the organ goes on to its park write, by the
+                # database's own clock.
+                [went] = clock.execute("SELECT clock_timestamp()").fetchone()
+                steps.mark("went", went)
             return real_open(cur, **kwargs)
 
         def organ():
-            result["organ"] = living_audience.observe_standing_notices(
-                organ_conn, tenant_id=T1, now=NOW)
+            try:
+                result["organ"] = living_audience.observe_standing_notices(
+                    organ_conn, tenant_id=T1, now=NOW)
+            finally:
+                steps.mark("organ_ended")
 
         def human():
-            r = client.post(f"/api/console/stale/{first}/resolve",
-                            json={"reason": "checked the housing feed; the "
-                                            "newcomer is real"})
-            result["human"] = (r.status_code, r.text)
-
-        with mock.patch.object(living_audience, "open_task", paused):
-            a = threading.Thread(target=organ)
-            a.start()
             try:
-                self.assertTrue(holding.wait(20),
-                                "the organ never reached its park write")
-                b = threading.Thread(target=human)
-                b.start()
-                b.join(40)
+                r = client.post(f"/api/console/stale/{first}/resolve",
+                                json={"reason": "checked the housing feed; "
+                                                "the newcomer is real"})
+                result["human"] = (r.status_code, r.text)
             finally:
-                a.join(40)
-        self.assertIn("waited", seen,
-                      "the human's resolve never blocked behind the organ: "
-                      "the race was not set up, which says nothing of the "
-                      "product")
-        self.assertLessEqual(
-            seen["waited"], 0.7,
-            "this machine let the human wait more than 0.7 s before the "
-            "organ was released, so PostgreSQL's 1 s deadlock check could "
-            "outrun the 250 ms yield: too slow to witness the race, which "
-            "says nothing of the product")
+                steps.mark("human_ended")
+
+        def human_waits_since():
+            """When the human's request began waiting on a lock the organ
+            holds, by the database's clock, or None while nobody does."""
+            return watch.execute(
+                "SELECT min(l.waitstart) FROM pg_locks l WHERE NOT l.granted "
+                "AND %s = ANY(pg_blocking_pids(l.pid))",
+                (organ_pid,)).fetchone()[0]
+
+        human_started, waitstart = False, None
+        with mock.patch.object(living_audience, "open_task", paused):
+            threading.Thread(target=organ, daemon=True).start()
+            try:
+                if not steps.until("holding", "organ_ended",
+                                   bound=SLOW_BOUND):
+                    raise RunnerTooSlow(
+                        f"the organ did not reach its park write within "
+                        f"{SLOW_BOUND} s")
+                self.assertIn("holding", steps.marked,
+                              f"the organ's pass ended without reaching its "
+                              f"park write: {result}")
+                try:
+                    with watch.transaction():
+                        held = watch.execute(
+                            "SELECT 1 FROM spine.cards WHERE tenant_id=%s "
+                            "AND card_id=%s FOR NO KEY UPDATE NOWAIT",
+                            (T1, card)).fetchone()
+                except psycopg.errors.LockNotAvailable:
+                    pass
+                else:
+                    self.fail("the organ reached its park write NOT holding "
+                              "the card (another session locked it at once"
+                              f"{'' if held else '; the card was not read'}"
+                              "): a named person's resolve has nothing to "
+                              "wait on, and the yield is not witnessed")
+                threading.Thread(target=human, daemon=True).start()
+                human_started = True
+                bound = time.monotonic() + SLOW_BOUND
+                while True:
+                    waitstart = human_waits_since()
+                    if waitstart is not None:
+                        break
+                    if steps.until("human_ended", bound=0.002):
+                        self.fail(
+                            "the human's resolve completed while the organ "
+                            "held the card, and the database never showed "
+                            f"it waiting behind the organ: {result}")
+                    if time.monotonic() > bound:
+                        raise RunnerTooSlow(
+                            f"the human's request did not reach its lock "
+                            f"wait within {SLOW_BOUND} s")
+            finally:
+                steps.mark("release")
+                ended = steps.until(
+                    "organ_ended",
+                    *(("human_ended",) if human_started else ()),
+                    every=True, bound=SLOW_BOUND)
+        if not ended:
+            raise RunnerTooSlow(
+                f"the organ and the human did not finish within {SLOW_BOUND} "
+                f"s of the organ's release: {result}")
+        # How long the human had waited when the organ went on to its park
+        # write, by the database's own clock.
+        waited = (steps.marked["went"] - waitstart).total_seconds()
+        if waited > 0.7:
+            raise RunnerTooSlow(
+                f"this machine let the human wait {waited:.3f} s (more than "
+                "0.7 s) before the organ went on, so PostgreSQL's 1 s "
+                "deadlock check could outrun the 250 ms yield: too slow to "
+                "witness the race, which says nothing of the product")
         self.assertEqual(result.get("human", (None,))[0], 200,
                          f"a named person's answer did not get 200: {result}")
         self.assertIn({"notice_id": notice, "error": "LockNotAvailable"},
