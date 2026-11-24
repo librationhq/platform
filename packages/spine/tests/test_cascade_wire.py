@@ -177,11 +177,11 @@ class CascadeWire(unittest.TestCase):
     def test_ROUTINE_by_day_sends_SMS_now_and_holds_EMAIL_for_the_window(self):
         self._set_quiet(covers_now=False)
         notice, outbox = self._notice(
-            "day", "routine", [("a", "+15550160", "wa@example.edu")])
+            "day", "routine", [("a", "+12015550160", "wa@example.edu")])
         sms, email = SmsAdapter(), EmailAdapter()
         out = run_send(self.conn, tenant_id=T1, outbox_id=outbox,
                        claimant="w-day", adapter=sms, email_adapter=email)
-        self.assertEqual(sms.sent, ["+15550160"],
+        self.assertEqual(sms.sent, ["+12015550160"],
                          "the primary channel did not fire immediately")
         self.assertEqual(email.sent, [],
                          "the fallback fired at dispatch — the cascade "
@@ -246,7 +246,7 @@ class CascadeWire(unittest.TestCase):
     def test_ROUTINE_in_the_window_holds_BOTH_legs_to_the_windows_end(self):
         self._set_quiet(covers_now=True)
         notice, outbox = self._notice(
-            "night", "routine", [("a", "+15550161", "wn@example.edu")])
+            "night", "routine", [("a", "+12015550161", "wn@example.edu")])
         sms, email = SmsAdapter(), EmailAdapter()
         out = run_send(self.conn, tenant_id=T1, outbox_id=outbox,
                        claimant="w-night", adapter=sms, email_adapter=email)
@@ -292,7 +292,7 @@ class CascadeWire(unittest.TestCase):
         self._set_quiet(covers_now=True)
         harmed = "w-harm-h"
         notice, _ = self._notice(
-            "harm", "routine", [("h", "+15550166", "wh@example.edu")])
+            "harm", "routine", [("h", "+12015550166", "wh@example.edu")])
         with self.conn.cursor() as cur:
             cur.execute("SELECT card_id FROM spine.notices WHERE "
                         "notice_id = %s", (notice,))
@@ -322,7 +322,7 @@ class CascadeWire(unittest.TestCase):
         sms, email = SmsAdapter(), EmailAdapter()
         out = run_send(self.conn, tenant_id=T1, outbox_id=outbox,
                        claimant="w-harm", adapter=sms, email_adapter=email)
-        self.assertEqual(sms.sent, ["+15550166"],
+        self.assertEqual(sms.sent, ["+12015550166"],
                          "a harm_correction was held for morning — the "
                          "confession lost to the comfort feature")
         self.assertEqual([e for e, _ in email.sent], ["wh@example.edu"],
@@ -344,11 +344,11 @@ class CascadeWire(unittest.TestCase):
         window axis only — the channel axis still cascades."""
         self._set_quiet(covers_now=True)
         notice, outbox = self._notice(
-            "elev", "elevated", [("e", "+15550162", None)])
+            "elev", "elevated", [("e", "+12015550162", None)])
         sms = SmsAdapter()
         run_send(self.conn, tenant_id=T1, outbox_id=outbox,
                  claimant="w-elev", adapter=sms)
-        self.assertEqual(sms.sent, ["+15550162"],
+        self.assertEqual(sms.sent, ["+12015550162"],
                          "an elevated notice was held for morning — "
                          "against the founder's ruling")
 
@@ -356,8 +356,8 @@ class CascadeWire(unittest.TestCase):
         self._set_quiet(covers_now=False)
         notice, outbox = self._notice(
             "belt", "urgent",
-            [("both", "+15550163", "wb@example.edu"),
-             ("smsonly", "+15550164", None),
+            [("both", "+12015550163", "wb@example.edu"),
+             ("smsonly", "+12015550164", None),
              ("none", None, None)])
         sms, email = SmsAdapter(), EmailAdapter()
         out = run_send(self.conn, tenant_id=T1, outbox_id=outbox,
@@ -383,7 +383,7 @@ class CascadeWire(unittest.TestCase):
         nothing could ever drive it. Mint only where a seam exists."""
         self._set_quiet(covers_now=False)
         notice, outbox = self._notice(
-            "noem", "routine", [("a", "+15550165", "wm@example.edu")])
+            "noem", "routine", [("a", "+12015550165", "wm@example.edu")])
         sms = SmsAdapter()
         run_send(self.conn, tenant_id=T1, outbox_id=outbox,
                  claimant="w-noem", adapter=sms)
@@ -437,7 +437,7 @@ class CascadeWire(unittest.TestCase):
         item once a human fixes the clock."""
         self._set_quiet(covers_now=True)
         notice, outbox = self._notice(
-            "noclk", "routine", [("a", "+15550166", None)])
+            "noclk", "routine", [("a", "+12015550166", None)])
         with self.conn.cursor() as cur:
             cur.execute("UPDATE spine.tenants SET timezone = NULL "
                         "WHERE tenant_id = %s", (T1,))
@@ -495,7 +495,7 @@ class CascadeWire(unittest.TestCase):
         ep = "cmpl@example.edu"
         # ① a real urgent send puts a real email row on the wire...
         first, outbox = self._notice("cmpl", "urgent",
-                                     [("a", "+15550168", ep)])
+                                     [("a", "+12015550168", ep)])
         run_send(self.conn, tenant_id=T1, outbox_id=outbox,
                  claimant="w-cmpl-1", adapter=SmsAdapter(),
                  email_adapter=EmailAdapter())
@@ -504,7 +504,7 @@ class CascadeWire(unittest.TestCase):
                    provider_ref=self._receipt(first), status="complaint", channel="email")
         # ③ ...and the NEXT routine notice to that mailbox is not minted.
         notice, outbox = self._notice("cmpl2", "routine",
-                                      [("b", "+15550168", ep)])
+                                      [("b", "+12015550168", ep)])
         sms, email = SmsAdapter(), EmailAdapter()
         run_send(self.conn, tenant_id=T1, outbox_id=outbox,
                  claimant="w-cmpl-2", adapter=sms, email_adapter=email)
@@ -517,7 +517,7 @@ class CascadeWire(unittest.TestCase):
         self.assertEqual(email.sent, [],
                          "the routine mail went to the complaining "
                          "mailbox anyway")
-        self.assertEqual(sms.sent, ["+15550168"],
+        self.assertEqual(sms.sent, ["+12015550168"],
                          "a complaint about a MAILBOX silenced the "
                          "person's phone — the suppression is keyed on "
                          "the endpoint, never on the person")
@@ -544,7 +544,7 @@ class CascadeWire(unittest.TestCase):
         ep = "cmplu@example.edu"
         self._stop_the_endpoint(ep, "complaint")
         notice, outbox = self._notice("cmplu", "urgent",
-                                      [("a", "+15550169", ep)])
+                                      [("a", "+12015550169", ep)])
         sms, email = SmsAdapter(), EmailAdapter()
         run_send(self.conn, tenant_id=T1, outbox_id=outbox,
                  claimant="w-cmplu", adapter=sms, email_adapter=email)
@@ -573,7 +573,7 @@ class CascadeWire(unittest.TestCase):
         MOVER's clock still moves (so the two are not the same column
         wearing two names)."""
         notice, outbox = self._notice("anchor", "urgent",
-                                      [("a", "+15550170", "anc@example.edu")])
+                                      [("a", "+12015550170", "anc@example.edu")])
         sms, email = SmsAdapter(), EmailAdapter()
         run_send(self.conn, tenant_id=T1, outbox_id=outbox,
                  claimant="w-anchor", adapter=sms, email_adapter=email)

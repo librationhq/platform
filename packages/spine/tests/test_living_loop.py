@@ -126,8 +126,8 @@ WREN = "loop-wren"          # high-need; the carrier REFUSES the number
 OKAFOR = "loop-okafor"      # reached
 NADIA = "loop-nadia"        # said STOP, opted out of email; suppressed
 TAM = "loop-tam"            # reached
-EP = {WREN: "+15550151", OKAFOR: "+15550152", NADIA: "+15550153",
-      TAM: "+15550154"}
+EP = {WREN: "+12015550151", OKAFOR: "+12015550152", NADIA: "+12015550153",
+      TAM: "+12015550154"}
 #: The second wire's addresses (ruling 71).
 MAIL = {ref: f"{ref}@example.edu" for ref in EP}
 #: The campus's own clock (Q-31). One name for both readers: the fixture

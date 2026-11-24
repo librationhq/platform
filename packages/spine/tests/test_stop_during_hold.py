@@ -55,7 +55,7 @@ NOW = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
 # one-live per endpoint, so every fixture owns a number. 555-01xx register.
 SUFFIXES = ("release", "resume", "q37", "belief", "emergency", "confess",
             "start")
-PHONE = {s: f"+155501{60 + i}" for i, s in enumerate(SUFFIXES)}
+PHONE = {s: "+1201" + f"55501{60 + i}" for i, s in enumerate(SUFFIXES)}
 
 
 class Adapter:

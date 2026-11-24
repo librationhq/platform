@@ -42,6 +42,7 @@ from packages.spine.intake.intake import engages
 from packages.spine.intake.tripwire import tripwire_hit
 from packages.spine.notify.dispatch import EpochStale
 from packages.spine.notify.send import (BrokenSeal, ForeignSeal, LegacySeal,
+                                        MalformedSeal,
                                         read_email_stop_token, record_dlr,
                                         record_endpoint_suppression,
                                         stop_email_by_link,
@@ -1543,7 +1544,7 @@ _NOTICE_WORDS = (
 #: The class each refusal is logged under, read from its type (never from
 #: its sentence).
 _WITHHELD_CLASS = {LegacySeal: "legacy", BrokenSeal: "seal",
-                   ForeignSeal: "belt"}
+                   ForeignSeal: "belt", MalformedSeal: "malformed"}
 
 
 def _notice_words(conn, tenant_id: str, delivery_id, notice_state,

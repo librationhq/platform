@@ -223,8 +223,8 @@ TAM = "rehearsal-tam"          # reached
 #: Moves into the hall between the first notice and the follow-up (⑨), so
 #: the second assessment's number is genuinely a different one.
 IMANI = "rehearsal-imani"
-EP = {WREN: "+15550141", OKAFOR: "+15550142", NADIA: "+15550143",
-      TAM: "+15550144", IMANI: "+15550145"}
+EP = {WREN: "+12015550141", OKAFOR: "+12015550142", NADIA: "+12015550143",
+      TAM: "+12015550144", IMANI: "+12015550145"}
 
 
 class FakeWire:
