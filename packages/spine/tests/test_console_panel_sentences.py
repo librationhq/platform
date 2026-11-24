@@ -1031,6 +1031,12 @@ SHELL_DOCKET: set[str] = {
     "{state === 'failed' && (",
     "{state === 'retired' ? (",
     "{seat.at === 'out' &&",
+    # the stopped-beat alarm's rail rows (0143): DRAFT operator words,
+    # unseated, listed for seating; the two expression opens are machinery.
+    "Beat alarm",
+    "Observer looked",
+    "{typeof alarm.page_id === 'string' && (",
+    "{typeof alarm.observer_looked_at === 'string' && since(alarm.observer_looked_at) && (",
 }
 
 
@@ -1275,10 +1281,13 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         # many words. It read 29 on the A43 bound (`Quarantine.tsx` whole +
         # `CaseRoom.tsx`'s `RefusePanel`) and 79 on the three-surface one —
         # Quarantine 20 · CaseRoom 41 · Escalations 18. It reads **110** now
-        # that `ConsoleShell.tsx`'s 31 are scanned rather than exempt.
+        # that `ConsoleShell.tsx`'s 31 are scanned rather than exempt, and
+        # **116** since 0143's alarm rows added six shell strings (a DRAFT
+        # key twice, its admission, a second DRAFT key and two expression opens;
+        # each docketed above).
         self.assertEqual(
-            110, found, f"the JSX-text scan found {found} human-readable "
-            "strings across the ruled surfaces — it reads 110, so the regex "
+            116, found, f"the JSX-text scan found {found} human-readable "
+            "strings across the ruled surfaces — it reads 116, so the regex "
             "has gone deaf or a panel has lost its words")
         # AND THE DOCKET IS A LIST OF THINGS THAT ARE REALLY THERE. An
         # entry that stops matching is a sentence that moved — the exemption

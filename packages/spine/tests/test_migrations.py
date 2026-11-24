@@ -1517,6 +1517,11 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # word's own positive and negative probes are in test_appeal_clock.py.
     # The number is the next free on main; re-key with the migration.
     "0142": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
+    # 0143 adds stopped_beat and observer_silent to the five current page
+    # subjects. The CHECK is restated in the same transaction under its
+    # existing name. probe_stopped_beat_pages admits both new subjects and
+    # re-witnesses refusal using named="pages_subject_kind_check".
+    "0143": ["DROP CONSTRAINT"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
@@ -1673,6 +1678,7 @@ KNOWN_WIDENINGS = {
     ("0127", "spine.pages.subject_kind", "0121", ("emergency_handoff",)),
     # issue #634: the unanswered appeal's page joins 0127's four subjects.
     ("0142", "spine.pages.subject_kind", "0127", ("appeal_unanswered",)),
+    ("0143", "spine.pages.subject_kind", "0142", ("observer_silent", "stopped_beat")),
 
     ("0031", "spine.releases.kind", "0005", ("graph",)),
     ("0070", "spine.delivery_projections.state", "0006",
