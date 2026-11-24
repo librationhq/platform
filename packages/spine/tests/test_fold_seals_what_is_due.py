@@ -14,7 +14,7 @@ FAILURE MODES NAMED FIRST (the slice's FAILURE-MODES list):
       earlier than its staged moment, so 0127 classes it
       `source_incompatible` for good: the automatic handoff is lost and her
       episode is a manual page.
-  D2  a row dated ahead of the clock (a loader's named moment) is sealed
+  D2  a row dated after a fold began (a loader's named moment) is sealed
       before its moment, or, once the fold waits, holds back rows that are
       due, or is never sealed after its moment passes.
   D3  a row staged and folded in ONE transaction (equal moments) is left
@@ -217,53 +217,84 @@ class FoldSealsWhatIsDue(unittest.TestCase):
 
     # ── D2 ────────────────────────────────────────────────────────────────
     def test_D2_a_row_dated_ahead_waits_and_nothing_else_does(self):
-        """FIXTURE (a loader's named moment, written by the owner as a
-        data-only restore writes it): one staged row dated two seconds ahead
-        of the clock. Then rows the product stages for her report, dated by
-        their transaction. The first fold seals hers and leaves the ahead
-        row unfolded; after the row's own moment the first fold seals it,
-        after hers in the chain."""
+        """A fold is held after its chain-head lock, so its own start is
+        fixed. FIXTURE (a loader's named moments, written by the owner as a
+        data-only restore writes them), while it is held: one row dated two
+        seconds past the held fold's start, then, staged AFTER it, one row
+        dated before that start. Rows the product staged for her report
+        before the fold began are due too. Released, the held fold seals
+        every due row and leaves the row dated after its start, however long
+        the steps between took (the fold compares with its own start, not
+        with the clock). After that row's own moment, the first fold seals
+        it, after the rest in the chain."""
         mine = self._plain_report()
         card = mine["card_id"]
+        before = [sid for (sid,) in self._q(
+            "SELECT staging_id FROM spine.event_staging WHERE tenant_id = %s "
+            "AND folded = false", db_util.TENANT)]
+        self.assertTrue(before, "fixture: nothing is staged before the fold")
+        from packages.spine.store.fold import fold_staging
+        seam = _HeldAfterItsHeadLock()
+        box = {}
+
+        def fold():
+            with psycopg.connect(db_util.DSN, autocommit=True,
+                                 cursor_factory=seam.cursor) as f:
+                f.execute("SELECT set_config('app.tenant_id', %s, false)",
+                          (db_util.TENANT,))
+                box["out"] = fold_staging(f, tenant_id=db_util.TENANT)
+        held = threading.Thread(target=fold, daemon=True)
+        held.start()
+        self.addCleanup(seam.go.set)
+        self.assertTrue(seam.paused.wait(BOUND), "fixture: the fold never began")
+        began = seam.began
+        payload = {"_actor": {"type": "system_job", "ref": "fixture.loader"}}
         [(ahead, ahead_at)] = self._q(
             "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
             "payload, created_at) VALUES (%s, %s, 'report.stale_escalated', "
-            "%s, clock_timestamp() + interval '2 seconds') "
+            "%s, %s::timestamptz + interval '2 seconds') "
             "RETURNING staging_id, created_at", db_util.TENANT, card,
-            json.dumps({"kind": "fixture_dated_ahead",
-                        "_actor": {"type": "system_job",
-                                   "ref": "fixture.loader"}}))
-        later = self._plain_report()   # staged AFTER it, dated earlier
-        due = [sid for (sid,) in self._q(
-            "SELECT staging_id FROM spine.event_staging WHERE tenant_id = %s "
-            "AND folded = false AND staging_id <> %s", db_util.TENANT, ahead)]
-        self.assertTrue(due, "fixture: nothing else is staged")
-        first = self._fold()
+            json.dumps({"kind": "fixture_dated_after_the_fold", **payload}),
+            began)
+        [(earlier,)] = self._q(   # staged after it, dated before the fold
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+            "payload, created_at) VALUES (%s, %s, 'report.stale_escalated', "
+            "%s, %s::timestamptz - interval '1 millisecond') "
+            "RETURNING staging_id", db_util.TENANT, card,
+            json.dumps({"kind": "fixture_dated_before_the_fold", **payload}),
+            began)
+        seam.go.set()
+        held.join(BOUND)
+        self.assertFalse(held.is_alive(), "fixture: the held fold never ended")
+        self.assertIn("out", box, "fixture: the held fold raised")
+        first = box["out"]
+        due = before + [earlier]
         [(ahead_folded,)] = self._q(
             "SELECT folded FROM spine.event_staging WHERE tenant_id = %s "
             "AND staging_id = %s", db_util.TENANT, ahead)
         sealed_first = self._sealed(due)
-        print(f"D2: first fold {first}; ahead row folded {ahead_folded}; "
-              f"due rows sealed {len(sealed_first)}/{len(due)}", flush=True)
-        # PROPERTY: a row dated after the fold's start is not sealed by it
-        self.assertFalse(ahead_folded, "a row dated ahead was sealed before "
-                         f"its moment ({ahead_at}) by {first}")
-        # PROPERTY: nothing that is due waits behind it
-        self.assertEqual(len(sealed_first), len(due),
+        print(f"D2: held fold began {began}; first fold {first}; the row "
+              f"dated {ahead_at} folded {ahead_folded}; due rows sealed "
+              f"{len(sealed_first)}/{len(due)}", flush=True)
+        # PROPERTY: a row dated after the fold's own start is not sealed by it
+        self.assertFalse(ahead_folded, "a row dated after the fold's start "
+                         f"({began}) was sealed by it: {first}")
+        # PROPERTY: nothing that is due waits behind it, a row staged after
+        # it with an earlier moment included
+        self.assertEqual(sorted(map(str, sealed_first)), sorted(map(str, due)),
                          f"rows that were due were held back: {first}")
         # the row's own moment, waited for as a named instant (no poll)
         self.conn.execute("SELECT pg_sleep_until(%s)", (ahead_at,))
         second = self._fold()
         sealed = self._sealed([ahead])
-        print(f"D2: second fold {second}; ahead row sealed at seq {sealed}",
-              flush=True)
+        print(f"D2: second fold {second}; the waiting row sealed at seq "
+              f"{sealed}", flush=True)
         self.assertIn(ahead, sealed, "the row was not sealed by the first "
                       f"fold after its moment: {second}")
-        # PROPERTY: the chain keeps the staged order across folds
+        # PROPERTY: the chain keeps the order of the moments across folds
         self.assertGreater(sealed[ahead], max(sealed_first.values()),
                            "the waiting row was sealed before rows dated "
                            "earlier than it")
-        self.assertIsNotNone(later)
 
     # ── D3 ────────────────────────────────────────────────────────────────
     def test_D3_a_row_staged_and_folded_in_one_transaction_seals(self):
