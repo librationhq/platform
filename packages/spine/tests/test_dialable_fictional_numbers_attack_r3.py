@@ -48,7 +48,6 @@ class TheGateStaysShutWhereTheHeaderSaysItIs(unittest.TestCase):
         """Not a finding: the control for the one below. With no mark in the file the value is red."""
         self.assertEqual(self.found(_BODY), [_local("82")])
 
-    @unittest.expectedFailure
     def test_saying_the_handoff_did_NOT_fire_opens_nothing(self):
         """FINDING H3 (OPEN). Round two's H2 is cured: its five shapes open nothing. But the law's header (item 5)
         says "a comment, ... a bare organ word and a SQL read of those tables open nothing", and two of those shapes
@@ -62,8 +61,6 @@ class TheGateStaysShutWhereTheHeaderSaysItIs(unittest.TestCase):
         In a file so opened, a member's number in the handoff's form at an `endpoint` keyword passes. The header
         states that residue for files the gate opens. On today's tree no such file holds a contact-position value.
         The clause is temporary: #836 moves the handoff to the dialable form and deletes it.
-        EXPECTED_FAILURE: #836 deletes the law's handoff clause, or the gate reads a chain by its names and a string's SQL outside its comments
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_dialable_fictional_numbers.py
         """
         opened = [name for name, code in _SAYS_IT_DID_NOT_FIRE.items()
                   if self.found(code + "\n" + _BODY) != [_local("82")]]
