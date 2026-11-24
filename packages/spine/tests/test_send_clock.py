@@ -447,8 +447,10 @@ class SendClock(unittest.TestCase):
             cur.execute("UPDATE spine.send_policy SET value = %s "
                         "WHERE policy_key = 'quiet_hours'",
                         (json.dumps(window),))
-        # the window's end, from `instant` (a whole minute)
-        return instant + timedelta(minutes=60)
+        # the window's end as the campus clock reads it (a whole minute):
+        # on a daylight-saving change that is not `instant + 60 min` on the
+        # UTC timeline, and the product releases at the local end (#884).
+        return (local + timedelta(minutes=60)).astimezone(timezone.utc)
 
     def test_h_the_window_end_is_the_campus_clocks_on_a_fall_back_day(self):
         """#884: `_quiet_over`'s end is what tests b and c expect the
