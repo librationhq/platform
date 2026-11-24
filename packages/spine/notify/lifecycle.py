@@ -11,7 +11,9 @@ renderings. These are the acts.
 
 **THE EDGES ARE THE STATESPEC'S, NOT MINE**, quoted from `model.py`:
 resolve and expire from `notice_active` only — "the honest lifecycle end;
-its audience is SERVED"; withdraw AND reject (since D-081) both from
+its audience is SERVED" (and, since #483, the clock's end of a dispatch that
+never finished, `dispatching → dispatch_expired`, SERVED too, by the
+founder's design A); withdraw AND reject (since D-081) both from
 draft/pending_approval — "§5.9 (B-4): … a DRAFT-side terminal; terminates
 the draft, NEVER the audience obligation."
 
@@ -27,11 +29,30 @@ notice_active → expired when the human-set clock passes — actor
 human's act; the sweeper only makes it arrive on time.
 
 **THE SAME CLOCK MAY END A DISPATCH THAT NEVER FINISHED (#483).** A due
-`dispatching` notice moves to `dispatch_expired`: the signed audience is
+`dispatching` notice moves to `dispatch_expired`: ~~the signed audience is
 still unserved, even if a row already in `sending` later brings back provider
 truth. The same `notice.expired` literal carries the original clock and
 explicit from/to states, so the end does not claim the served meaning of
-active expiry. The sweeper decides due-ness on the DATABASE's clock,
+active expiry.~~ **its audience is SERVED at that end, in the same
+transaction, exactly as `expired` serves it (the founder's decision of
+2026-11-24, design A: *"the obligation to the audience ends with the notice,
+as it does today when any notice expires, and every person the record does
+not show reached is carried by a named human's last inch"*).** The struck
+words left a DISPATCHED slot `unserved` with nothing in flight, which is the
+shape "nobody was ever told" has always had: the case room told the operator
+this campus had not told people the end's own seal shows reached, the
+discharge sealed "never told, no longer owed" over them, and nothing could
+serve the slot, so a card could be held by nobody's act (the law's
+reviewer's two findings on #483). SERVED is the notice's lifecycle fact,
+never reach (§5.9; main already serves a slot whose every leg failed): reach
+is what the end's seal proves (`reached_at_end`, delivery ids), and every
+signed person it does not show reached is owed a `dispatch_expired`
+last-inch task (`restore_reach.py`), a person whose queued row this end
+withdrew included. A late provider answer is recorded and proves nothing
+about the end. The same `notice.expired` literal carries the original clock
+and explicit from/to states, and no `served` word: main's seal never carried
+one, and `to_state` with `reached_at_end` says exactly what is known. The
+sweeper decides due-ness on the DATABASE's clock,
 inclusively (`expiry <= clock_timestamp()`), under the notice's parent lock.
 
 **~~NOT DONE HERE, SAID PLAINLY:~~ DONE HERE SINCE 2026-08-30 (THE LAST
@@ -47,8 +68,9 @@ half-handshake this campaign exists to end.~~ **And the risk was measured:**
 ~~`spine.audiences` carries no trigger, no signed-immutability law and no
 INSERT-only rule anywhere in 0003–0123; the one CHECK on it
 (`discharge_is_sealed`) binds the DISCHARGED status alone.~~ This IS that
-measured slice. `_end_notice` now marks the audience SERVED on the two
-honest lifecycle ends and on nothing else (`_SERVES`, below), never
+measured slice. `_end_notice` now marks the audience SERVED on the ~~two~~
+honest lifecycle ends (three since #483: `dispatch_expired` with them) and on
+nothing else (`_SERVES`, below), never
 downgrading a DISCHARGED audience — that word is a named human's own ruling
 and lives one module over, in `packages/spine/protect.py`.
 
@@ -167,13 +189,18 @@ _ACTS = {
                           False, True),
 }
 
-#: **THE TWO HONEST LIFECYCLE ENDS — `model.py::_serve`'s own pair**, and
-#: the ONLY endings that mark an audience SERVED. Both leave `notice_active`
-#: (the `_ACTS` table above says so), which is what makes the marking true:
-#: a notice at `notice_active` has DISPATCHED. The draft-side terminals
+#: **THE ~~TWO~~ THREE HONEST LIFECYCLE ENDS — `model.py::_serve`'s own
+#: ~~pair~~ three**, and the ONLY endings that mark an audience SERVED.
+#: ~~Both leave `notice_active`~~ **Two leave `notice_active` and one,
+#: `dispatch_expired` (#483, design A, the founder's decision of 2026-11-24),
+#: leaves `dispatching`** (the `_ACTS` table above says so), which is what
+#: makes the marking true: a notice at `notice_active` ~~has~~ **or
+#: `dispatching` has** DISPATCHED. SERVED is that lifecycle fact and never
+#: reach; who was reached at a clock's end is its seal's `reached_at_end`, and
+#: everyone else signed is owed a last inch. The draft-side terminals
 #: (`withdrawn`, `rejected`) are deliberately absent — §5.9 B-4: they
 #: terminate the DRAFT, never the audience obligation.
-_SERVES = frozenset({"notice_resolved", "expired"})
+_SERVES = frozenset({"notice_resolved", "expired", "dispatch_expired"})
 _LOG = logging.getLogger(__name__)
 
 
@@ -389,8 +416,9 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
             # `status = 'unserved'` in the predicate is the whole guard: a
             # DISCHARGED audience — a named human's own ruling, sealed with
             # their name (`protect.py`) — is never quietly re-spelled as
-            # something a machine served. Only the two honest lifecycle
-            # ends reach here; the draft-side terminals terminate the
+            # something a machine served. Only the ~~two~~ three honest
+            # lifecycle ends reach here (`dispatch_expired` since #483's
+            # design A); the draft-side terminals terminate the
             # DRAFT, never the audience obligation (§5.9 B-4).
             if to_state in _SERVES:
                 cur.execute(
@@ -417,10 +445,12 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                 "_actor": {"type": actor_type, "ref": actor_ref.strip()},
             }
             if require_due:
+                # No `served` word (#483, design A): main's seal never
+                # carried one, both sweeper ends serve, and beside
+                # `reached_at_end: []` it would read as reach.
                 payload.update({"from_state": from_states[0],
                                 "to_state": to_state,
-                                "expiry": original_expiry.isoformat(),
-                                "served": to_state in _SERVES})
+                                "expiry": original_expiry.isoformat()})
             if to_state == "dispatch_expired":
                 # **THE REACH THIS END PROVES, SEALED WITH THE END (#483).**
                 # Read under the parent lock this act holds. Every move that
@@ -545,8 +575,10 @@ def expire_due_notices(conn, *, tenant_id: str, now=None,
     own wall clock (`worker._expire` passes it; Q-35's rule, unchanged; with
     no `now`, the database's clock decides, inclusively). A `dispatching`
     notice whose expiry reaches the DATABASE's clock, inclusively
-    (`expiry <= clock_timestamp()`), ends `dispatch_expired` (unserved, every
-    person it did not reach owed a human's last inch) whatever `now` says:
+    (`expiry <= clock_timestamp()`), ends `dispatch_expired` (~~unserved~~
+    **served, as `expired` is — #483's design A, the founder's decision of
+    2026-11-24 —** every person it did not reach owed a human's last inch)
+    whatever `now` says:
     the activation and the wire handoff it races read that clock
     (`dispatch.NOTICE_UNEXPIRED`), so under the notice's parent lock the
     sweep, the activation and a handoff cannot both win. Each end re-checks

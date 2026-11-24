@@ -1558,9 +1558,13 @@ class Lifecycle(unittest.TestCase):
                         "put on the rail toward the wire")
 
 
-    def test_due_dispatch_ends_nonserving_with_clock_seal_and_no_attempts(self):
+    def test_due_dispatch_ends_serving_with_clock_seal_and_no_attempts(self):
         """The existing expiry organ closes a stranded dispatch even if no
-        delivery row was ever minted; the audience remains owed."""
+        delivery row was ever minted. ~~the audience remains owed~~ Its
+        audience is served at that end and the routed card's protect track
+        completes, as `expired` does (#483, design A, the founder's decision
+        of 2026-11-24); the person it never reached is a named human's last
+        inch."""
         notice, card, ref = self._drafted("fexzero", routed=True)
         record_approval(self.conn, tenant_id=T1, notice_id=notice,
                         approver_ref="dean-rivera", reason="fictional hall")
@@ -1585,17 +1589,16 @@ class Lifecycle(unittest.TestCase):
                         "AND c.card_id = n.card_id WHERE n.notice_id = %s",
                         (notice,))
             self.assertEqual(cur.fetchone(),
-                             ("dispatch_expired", "unserved", "guiding"))
-        with self.conn.cursor() as cur:
-            self.assertFalse(complete_protect(cur, tenant_id=T1,
-                                              card_id=card))
+                             ("dispatch_expired", "served",
+                              "protect_complete"))
         seals = [r[0] for r in self._seal_of(card, "notice.expired")
                  if r[0].get("notice_id") == notice]
         self.assertEqual(len(seals), 1)
         self.assertEqual((seals[0]["from_state"], seals[0]["to_state"],
-                          seals[0]["expiry"], seals[0]["served"]),
+                          seals[0]["expiry"], seals[0]["reached_at_end"]),
                          ("dispatching", "dispatch_expired",
-                          original_expiry.isoformat(), False))
+                          original_expiry.isoformat(), []))
+        self.assertNotIn("served", seals[0])
         with self.conn.cursor() as cur:
             cur.execute("SELECT task_id,member_ref,reason FROM "
                         "spine.restore_reach_tasks WHERE tenant_id = %s "

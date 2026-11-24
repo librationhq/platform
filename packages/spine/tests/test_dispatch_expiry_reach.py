@@ -3,14 +3,15 @@ receiving side — the notice, the human follow-up as a signed-in fictional
 operator reads it, and the record.
 
 A notice whose own expiry reaches the database's clock before its dispatch
-finished ends `dispatch_expired` (0141): its audience is unserved, and every
+finished ends `dispatch_expired` (0141): its audience is served at that end
+(the founder's design A, 2026-11-24, as `expired` serves it), and every
 signed person the record did not show reached AT THAT END is owed a human's
 last inch under the reason `dispatch_expired`. The acceptance's own sentence:
 *"A late callback preserves expiry and cannot establish confirmed reach."*
 
 Failure modes, named before the tests were written:
   (a1) a provider answer arriving after the end moves the notice (activates
-       it, or lets a later sweep read it served): expiry not preserved;
+       it, or lets a later sweep end it `expired`): expiry not preserved;
   (a2) the late answer is dropped instead of recorded: a true fact lost;
   (a3) the late answer removes the person from the human follow-up:
        `derive_unreached` read reach off the live rows, so a carrier
@@ -399,9 +400,10 @@ class DispatchExpiryReach(unittest.TestCase):
         record_dlr(self.conn, tenant_id=T, provider_ref=legs[sms_leg][2],
                    status="delivered")
 
-        # (a1) expiry preserved, the audience unserved
+        # (a1) expiry preserved; the audience was served at the end (design
+        # A) and a late answer moves nothing
         self.assertEqual(self._state(notice), "dispatch_expired")
-        self.assertEqual(self._audience_status(notice), "unserved")
+        self.assertEqual(self._audience_status(notice), "served")
         page = self.client.get(f"/n/{self._token(notice, mail_ref)}")
         self.assertEqual(page.status_code, 200, page.text)
         self.assertIn("This notice has expired.", page.text)

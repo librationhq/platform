@@ -561,9 +561,11 @@ class DispatchExpiryServes(unittest.TestCase):
                          "clock ended it (F8)")
         holds = self._holds(card)
         self.assertEqual((holds["unserved"], holds["in_flight"]), ([], []))
+        # the confession's accountable owner is the human who approved it
+        # (`compose_and_approve_confession`), not the first notice's
         self.assertEqual({m: v[:4] for m, v in
                           self._follow_up(str(confession)).items()},
-                         {harmed: (REASON, "dispatch_expired", OWNER, True)})
+                         {harmed: (REASON, "dispatch_expired", NAMED, True)})
 
     # ── (F11) the goal's own question ────────────────────────────────────
     def test_the_operator_tells_an_attempt_from_a_reach_person_by_person_and_sees_who_owes_each(

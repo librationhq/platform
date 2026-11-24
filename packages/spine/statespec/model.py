@@ -97,7 +97,10 @@ class Aud(enum.Enum):
     """A ratified audience's obligation status — THE PROTECT-DISCHARGE LAW
     (§5.9, cures FX-1): protect_complete is a predicate over the OBLIGATIONS,
     not the drafts. SERVED = a notice for the audience dispatched and reached
-    its honest lifecycle end (notice_resolved | expired); DISCHARGED = the
+    its honest lifecycle end (notice_resolved | expired | dispatch_expired —
+    the last by #483's design A, the founder's decision of 2026-11-24: a
+    lifecycle fact, never reach; each person a clock's end did not show
+    reached is a named human's last inch); DISCHARGED = the
     named-human per-audience seal protect.obligation_discharged."""
 
     UNSERVED = "unserved"
@@ -116,7 +119,7 @@ class Notice(enum.Enum):
     WITHDRAWN = "withdrawn"  # draft-side terminal (B-4: never deadlocks the card)
     REJECTED = "rejected"  # draft-side terminal
     EXPIRED = "expired"  # honest lifecycle end → audience SERVED
-    DISPATCH_EXPIRED = "dispatch_expired"  # ended before activation; audience unserved
+    DISPATCH_EXPIRED = "dispatch_expired"  # its clock ended the dispatch → audience SERVED (#483, A)
     NOTICE_RESOLVED = "notice_resolved"  # honest lifecycle end → audience SERVED
 
 
@@ -670,9 +673,12 @@ def actions(max_audiences: int = 1, max_notices: int = 1) -> list[Action]:
                    _has(j, Notice.NOTICE_ACTIVE),
                    (lambda j: lambda s: _serve(s, j, Notice.EXPIRED))(j)))
         add(Action(f"notice_dispatch_expired_{j}",
-                   "#483: dispatching → dispatch_expired; no audience served",
+                   "#483: dispatching → dispatch_expired — the clock a named "
+                   "human set ends a dispatch that never finished; SERVED, as "
+                   "expired is (design A, the founder's decision of "
+                   "2026-11-24); each person not shown reached is a last inch",
                    _has(j, Notice.DISPATCHING),
-                   (lambda j: lambda s: _notice_set(s, j, Notice.DISPATCH_EXPIRED))(j)))
+                   (lambda j: lambda s: _serve(s, j, Notice.DISPATCH_EXPIRED))(j)))
 
     return acts
 
