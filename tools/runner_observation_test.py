@@ -1,0 +1,227 @@
+"""Synthetic CLI fixtures for the offline observation calculator."""
+from datetime import datetime, timedelta, timezone
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+TOOL = Path(__file__).with_name("runner_observation.py")
+REPO = {"full_name": "librationhq/platform", "id": 1315624832, "private": True}
+CHECKS = ".github/workflows/checks.yml"
+SHADOW = ".github/workflows/runner-shadow.yml"
+SUPPLEMENT = ".github/workflows/runner-shadow-hosted.yml"
+CALLEE = "a" * 40
+INSTALL = "b" * 64
+WORKFLOW = (f"    uses: librationhq/platform/.github/workflows/runner-guest-jobs.yml@{CALLEE}\n"
+            f"    with:\n      installation_config_sha256: {INSTALL}\n")
+CHECKOUT = "Record checked-out commit"
+SUITE = "One job of the suite"
+ORACLE = "The oracle's rows that need a database, once"
+VITEST = "The console's witnesses"
+TEST_ROLES = [*(f"suite {i} of 8" for i in range(1, 9)), "fixed"]
+BASE_TIME = datetime(2026, 11, 24, 12, tzinfo=timezone.utc)
+
+
+def stamp(value):
+    return value.isoformat().replace("+00:00", "Z")
+
+
+class Window(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        self.repo, self.evidence = root / "git", root / "evidence"
+        self.repo.mkdir()
+        self.evidence.mkdir()
+        self.git("init", "-q")
+        tests = self.repo / "packages/spine/tests"
+        tests.mkdir(parents=True)
+        workflow = self.repo / SHADOW
+        workflow.parent.mkdir(parents=True)
+        workflow.write_text(WORKFLOW)
+        for i in range(16):
+            (tests / f"test_fictional_{i:02}.py").touch()
+        self.git("add", ".")
+        self.base = self.commit()
+        self.landings = []
+
+    def git(self, *words):
+        return subprocess.check_output(["git", "-C", str(self.repo), "-c", "user.name=Fictional",
+                                       "-c", "user.email=runner@example.edu", "-c", "commit.gpgsign=false",
+                                       "-c", "core.hooksPath=/dev/null", *words], text=True).strip()
+
+    def commit(self):
+        self.git("commit", "-qm", "Fictional observation landing", "--allow-empty")
+        return self.git("rev-parse", "HEAD")
+
+    def write(self, relative, value):
+        target = self.evidence / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps(value))
+
+    def read(self, relative):
+        return json.loads((self.evidence / relative).read_text())
+
+    def jobs(self, sha, merged, role, roles, run_id):
+        path, event = {"hosted": (CHECKS, "push"), "shadow": (SHADOW, "push"), "supplement": (SUPPLEMENT, "workflow_run")}[role]
+        delay = 100 if role == "supplement" else 0
+        sec = lambda offset: stamp(merged + timedelta(seconds=offset + delay))
+        run = {"id": run_id, "run_attempt": 1, "workflow_id": 422382547 if path == CHECKS else 422382548,
+               "path": path, "event": event, "head_branch": "main", "head_sha": sha, "status": "completed",
+               "conclusion": "success", "created_at": sec(5), "run_started_at": sec(7),
+               "updated_at": sec(85), "repository": REPO, "head_repository": REPO}
+        result = []
+        for position, name in enumerate(roles, 1):
+            job_id = run_id * 100 + position
+            local = role == "shadow" and name in TEST_ROLES
+            runner = dict(runner_id=23, runner_name="fictional-mac", runner_group_id=42,
+                          runner_group_name="Fictional", labels=["fictional-shadow"]) if local else dict(
+                          runner_id=job_id, runner_name=f"GitHub Actions {job_id}", runner_group_id=0,
+                          runner_group_name="GitHub Actions", labels=["ubuntu-latest"])
+            skipped = name in {"suite ${{ matrix.group }} of 8", "fixed"} and "suite ${{ matrix.group }} of 8" in roles
+            steps = []
+            if not skipped:
+                names = [CHECKOUT, SUITE] if name.startswith("suite ") else [CHECKOUT, ORACLE, VITEST] if name == "fixed" else [
+                    "Record skipped hosted attempt" if name == "hosted supplement admission" else "Did every needed job pass?"
+                ]
+                steps = [{"number": i, "name": step, "status": "completed", "conclusion": "success"}
+                         for i, step in enumerate(names, 1)]
+            if skipped:
+                runner = dict(runner_id=None, runner_name=None, runner_group_id=None, runner_group_name=None,
+                              labels=["ubuntu-latest"])
+            result.append(dict(runner, id=job_id, run_id=run_id, run_attempt=1,
+                               name=f"shadow / {name}" if local else name, head_branch="main", head_sha=sha,
+                               status="completed", conclusion="skipped" if skipped else "success",
+                               created_at=sec(10), started_at=sec(20), completed_at=sec(80), steps=steps))
+        return run, result
+
+    def make(self, count, *, supplemental=(), span=None):
+        for i in range(count):
+            parent = self.landings[-1] if self.landings else self.base
+            sha = self.commit()
+            self.landings.append(sha)
+            elapsed = span * i // (count - 1) if span is not None else 9 * 3600 * i
+            merged = BASE_TIME + timedelta(seconds=elapsed)
+            self.write(f"{sha}/pr.json", {"number": i + 1, "merged": True, "state": "closed", "merged_at": stamp(merged),
+                                          "merge_commit_sha": sha, "head": {"sha": "c" * 40, "repo": REPO},
+                                          "base": {"ref": "main", "sha": parent, "repo": REPO}})
+            normal_roles = ["tier", "fast", "checks"]
+            if i in supplemental:
+                deciding, deciding_jobs = self.jobs(sha, merged, "hosted", [*normal_roles, "suite ${{ matrix.group }} of 8", "fixed"], 12 + i * 10)
+                hosted, hosted_jobs = self.jobs(sha, merged, "supplement", [*TEST_ROLES, "hosted supplement admission"], 10 + i * 10)
+                extra = {"deciding": {"run_id": deciding["id"], "attempt": 1}}
+                self.write(f"{sha}/deciding/run.json", deciding)
+                self.write(f"{sha}/deciding/jobs.json", {"total_count": len(deciding_jobs), "jobs": deciding_jobs})
+            else:
+                hosted, hosted_jobs = self.jobs(sha, merged, "hosted", [*normal_roles, *TEST_ROLES], 10 + i * 10)
+                extra = {}
+            shadow, shadow_jobs = self.jobs(sha, merged, "shadow", TEST_ROLES, 11 + i * 10)
+            for side, run, jobs in (("hosted", hosted, hosted_jobs), ("shadow", shadow, shadow_jobs)):
+                self.write(f"{sha}/{side}/run.json", run)
+                self.write(f"{sha}/{side}/jobs.json", {"total_count": len(jobs), "jobs": jobs})
+            suite = {}
+            for n, role in enumerate(TEST_ROLES[:-1]):
+                workers = []
+                for worker in range(2):
+                    module = f"test_fictional_{n * 2 + worker:02}"
+                    workers.append({"order": [module], "modules": {module: {"tests": 1, "verdict": "success"}}, "unittest": {}})
+                suite[role] = workers
+            pair = {"result": "matched", "checkout_sha": sha, **extra, "suite": suite,
+                    "fixed": {"oracle": {"db-apply": "success"}, "Vitest": {"Test Files": {"passed": 1}, "Tests": {"passed": 2}}}}
+            for side, run, jobs in (("hosted", hosted, hosted_jobs), ("shadow", shadow, shadow_jobs)):
+                timed = [j for j in jobs if j["name"].removeprefix("shadow / ") in TEST_ROLES]
+                pair[side] = {"run_id": run["id"], "attempt": 1, "jobs": {
+                    j["name"].removeprefix("shadow / "): {"job_id": j["id"], "runner_id": j["runner_id"],
+                                                        "queue_seconds": 10, "elapsed_seconds": 60} for j in timed}}
+            self.write(f"{sha}/comparison.json", pair)
+
+    def observe(self, installation=INSTALL):
+        result = subprocess.run([sys.executable, str(TOOL), "--base", self.base, "--tip", self.landings[-1],
+                                 "--repo-tree", str(self.repo), "--caller-sha256", hashlib.sha256(WORKFLOW.encode()).hexdigest(),
+                                 "--callee-sha", CALLEE, "--installation-config-sha256", installation, "--shadow-runner", "23:fictional-mac",
+                                 "--shadow-group", "42", "--shadow-label", "fictional-shadow", "--shadow-prefix", "shadow / ",
+                                 str(self.evidence)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout)
+
+    def test_twenty_consecutive_landings_and_exact_seven_day_boundary(self):
+        self.make(20, supplemental=(0,), span=168*3600 - 1)
+        short = self.observe()
+        self.assertFalse(short["eligible"])
+        self.assertEqual(short["current_streak"]["landings"], 20)
+        sha = self.landings[-1]
+        pr = self.read(f"{sha}/pr.json")
+        pr["merged_at"] = stamp(BASE_TIME + timedelta(hours=168))
+        self.write(f"{sha}/pr.json", pr)
+        out = self.observe()
+        self.assertTrue(out["eligible"])
+        self.assertEqual(out["current_streak"]["span_seconds"], 168 * 3600)
+        self.assertEqual(out["current_streak"]["potential_hosted_heavy_seconds"], 20 * 9 * 60)
+        self.assertEqual(out["current_streak"]["supplemental_hosted_heavy_seconds"], 9 * 60)
+        self.assertEqual(out["current_streak"]["actual_hosted_seconds_displaced_during_shadow"], 0)
+        self.assertEqual(out["landings"][0]["hosted_comparison"]["job_queue_seconds"], 90)
+        self.assertIn("substitute", out["timing_basis"])
+
+    def test_missing_landing_breaks_the_run_but_later_clean_twenty_can_qualify(self):
+        self.make(23)
+        missing = self.landings[2]
+        shutil.rmtree(self.evidence / missing)
+        out = self.observe()
+        self.assertTrue(out["eligible"])
+        self.assertFalse(out["landings"][2]["matched"])
+        self.assertEqual(out["current_streak"]["landings"], 20)
+        self.assertEqual(out["current_streak"]["first_sha"], self.landings[3])
+
+    def test_metadata_and_replay_cannot_turn_flags_into_eligibility(self):
+        self.make(4)
+        a, b, c, d = self.landings
+        pair = self.read(f"{a}/comparison.json")
+        pair["suite"] = {}
+        self.write(f"{a}/comparison.json", pair)
+        run = self.read(f"{b}/shadow/run.json")
+        run["head_branch"] = "fictional-pr"
+        run["event"] = "pull_request"
+        self.write(f"{b}/shadow/run.json", run)
+        c_pair = self.read(f"{c}/comparison.json")
+        d_pair = self.read(f"{d}/comparison.json")
+        d_pair["shadow"] = dict(c_pair["shadow"], attempt=2)
+        self.write(f"{d}/comparison.json", d_pair)
+        out = self.observe()
+        self.assertFalse(out["eligible"])
+        self.assertEqual([entry["matched"] for entry in out["landings"]], [False] * 4)
+        self.assertIn("reused", out["landings"][2]["reason"])
+
+    def test_caller_pin_and_duplicate_pr_are_checked_against_git_and_records(self):
+        self.make(3)
+        a, b, _c = self.landings
+        pr = self.read(f"{b}/pr.json")
+        pr["number"] = self.read(f"{a}/pr.json")["number"]
+        self.write(f"{b}/pr.json", pr)
+        out = self.observe()
+        self.assertEqual([entry["matched"] for entry in out["landings"]], [False, False, True])
+        self.assertIn("pull request reused", out["landings"][0]["reason"])
+        wrong_pin = self.observe(installation="e" * 64)
+        self.assertIn("installation pins", wrong_pin["landings"][2]["reason"])
+        self.assertEqual(wrong_pin["current_streak"]["landings"], 0)
+
+    def test_skipped_job_and_mismatched_pr_squash_reset(self):
+        self.make(3)
+        a, b, c = self.landings
+        jobs = self.read(f"{a}/shadow/jobs.json")
+        jobs["jobs"][0]["conclusion"] = "skipped"
+        self.write(f"{a}/shadow/jobs.json", jobs)
+        pr = self.read(f"{b}/pr.json")
+        pr["merge_commit_sha"] = a
+        self.write(f"{b}/pr.json", pr)
+        out = self.observe()
+        self.assertEqual([entry["matched"] for entry in out["landings"]], [False, False, True])
+        self.assertEqual(out["current_streak"]["first_sha"], c)
+
+
+if __name__ == "__main__":
+    unittest.main()
