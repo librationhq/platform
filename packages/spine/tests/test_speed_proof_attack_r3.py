@@ -67,7 +67,6 @@ def _human_refusals():
 
 class TheExcusesReadingsAtTheirStatement(unittest.TestCase):
 
-    @unittest.expectedFailure
     def test_a_the_HUMANS_OWN_DEADLOCK_CHECK_is_not_the_watchers(self):
         """OPEN, under a condition nobody has said we support: a
         `deadlock_timeout` set for the console's own sessions (nothing in
@@ -80,9 +79,6 @@ class TheExcusesReadingsAtTheirStatement(unittest.TestCase):
         check runs before the organ's 250 ms yield, so every named human who
         collides with the organ is refused. Main's W5 FAILs this at "a named
         person's answer did not get 200"; this head ends it `RunnerTooSlow`.
-        EXPECTED_FAILURE: #874, W5 excuses a deadlocked human only from what the database shows of the organ's own lock wait, never from the watch session's deadlock_timeout
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_living_audience.py
-        EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
         """
         real_dsn = console_api._dsn
         resolver, refused = _human_refusals()
