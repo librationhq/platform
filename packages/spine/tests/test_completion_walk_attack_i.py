@@ -56,7 +56,10 @@ class EveryStepAnotherBreakFirstRun(Breaks, unittest.TestCase):
         "R3": "the notice's approval names",
         "1.5b": "and the notice is still a draft: nothing was written",
         "4c": "her page does not show the answer given",
-        "4b.1": "her page does not show her contest held",
+        # (#640 with #651: ~~"her page does not show her contest held"~~:
+        # nobody holds her contest of B, so the break swaps the words for
+        # a contest nobody holds)
+        "4b.1": "her page does not show her contest unheld",
         "4b": "and her contest is still open: nothing was written",
         "5.2a": "no row was still in flight",
         "5.2": "does not list the follow-ups the walk caused",
@@ -64,8 +67,14 @@ class EveryStepAnotherBreakFirstRun(Breaks, unittest.TestCase):
         "F": "the floors' file names",
         "8c": "the restart sent to a phone of the case",
     }
-    MARKED = {"1.3", "R4", "R3", "1.5b", "4c", "4b", "5.2", "F"}
-    SPREAD: dict = {}
+    #: (#640 with #651: ~~"4b"~~: no longer marked)
+    MARKED = {"1.3", "R4", "R3", "1.5b", "4c", "5.2", "F"}
+    SPREAD = {
+        # 4b's break: the first answer by a seat she contests was answered
+        # and never written, so the step stops before any seat takes her
+        # contest of B over
+        "4b.2": "4b's break: no seat took her contest of B over",
+    }
 
     @classmethod
     def setUpClass(cls):
@@ -73,7 +82,11 @@ class EveryStepAnotherBreakFirstRun(Breaks, unittest.TestCase):
         floors = _a_floor_dropped()
         cls.addClassCleanup(shutil.rmtree, os.path.dirname(floors), True)
         cls.run_ = walk_under(_swap_words({
-            "4b.1": [(appeal, "HELD", None, "You said this was wrong.")],
+            # (#640 with #651: ~~(appeal, "HELD", None, "You said this was
+            # wrong.")~~: her page now says, of a contest nobody holds, that
+            # a named human holds it)
+            "4b.1": [(appeal, "UNHELD", None, "You said this was wrong. A "
+                      "named human holds that.")],
         }, after={"4c": _answer_left_off_her_page}) + [
             mock.patch.object(pathlib.Path, "read_text", _approve_posts_as_put),
             mock.patch.object(door, "read", _receipt_opens_nothing_then_hers),
