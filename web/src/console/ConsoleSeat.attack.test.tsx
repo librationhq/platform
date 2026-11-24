@@ -154,15 +154,9 @@ describe('issue 534 attack r1 — a session that ends while the console is open'
   // declares it as a limit. It matters because the console reads only on
   // mount and after an act, so the way a person meets a session that ended
   // while the console was open is almost always an ACT, not a read.
-  // EXPECTED_FAILURE: #TBD-console-act-401-asks-the-seam (an act answered 401 asks whoami, and a confirmed end takes her to the sign-in)
-  // EXPECTED_FAILURE_PATH: web/src/console/ConsoleShell.tsx
-  // EXPECTED_FAILURE_PATH: web/src/console/session.ts
-  // EXPECTED_FAILURE_PATH: web/src/console/CaseRoom.tsx
-  // EXPECTED_FAILURE_PATH: web/src/console/Dispatch.tsx
-  // EXPECTED_FAILURE_PATH: web/src/console/Holds.tsx
-  // EXPECTED_FAILURE_PATH: web/src/console/Escalations.tsx
-  // EXPECTED_FAILURE_PATH: web/src/console/Quarantine.tsx
-  it.fails('an act answered 401 when her session has ended takes her to the '
+  // (round two: the expected-failure mark came off here; the cure follows,
+  // by the coordinator's decision that this finding is cured in issue 534.)
+  it('an act answered 401 when her session has ended takes her to the '
            + 'sign-in, and the masthead stops naming her', async () => {
     let ended = false
     const calls: string[] = []
