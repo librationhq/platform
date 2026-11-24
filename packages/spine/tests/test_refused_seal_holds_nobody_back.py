@@ -118,6 +118,24 @@ class _Refused(npc._Witness):
                         (T1, RELEASE_REFUSED, notice))
             return details, cur.fetchone()[0]
 
+    def _alarm(self, out, refused):
+        """The beat still raises its alarm for each refused notice, on every
+        beat, and the organ is not stopped: the dispatch organ's report is
+        kept (its `released` list is there) and its error names every
+        refused notice and the refusal's kind. It names no resident: no
+        member ref, no number, no address."""
+        self.assertEqual(set(out["errors"]), {"dispatch"}, out["errors"])
+        alarm = out["errors"]["dispatch"]
+        self.assertIn("released", out.get("dispatch", {}),
+                      "the refusal stopped the dispatch organ")
+        for kind, notice in refused:
+            self.assertIn(f"notice {notice!r} ({kind})", alarm,
+                          "the beat's alarm does not name a refused notice "
+                          "and its kind")
+        for person in (WREN, OKAFOR, loop.NADIA, loop.TAM):
+            for nowhere in (person, EP[person], loop.MAIL[person]):
+                self.assertNotIn(nowhere, alarm, "the alarm names a person")
+
     def _wire_says(self, notice):
         """The sentence the wire itself raises for this notice, through its
         own public door (`resume_send`, which refuses before it writes)."""
@@ -147,12 +165,13 @@ class HeldBesideEachRefusal(_Refused, unittest.TestCase):
         - Beside it, one notice of each refused kind (`seal`, `belt`,
           `legacy`) reaches the wire and is refused.
         - At the campus's noon the held notice reaches her phone, and the
-          beat reports no error.
+          beat still raises its alarm, naming each refused notice and its
+          kind (today's only alarm for those people is kept).
         - Each refused notice's queued rows say, in `detail`, exactly what
           the wire says of it, and the refusal adds no seal: the one word
           that could carry it is ruled for the stale epoch alone.
         - A second noon beat changes nothing more: the same detail, still
-          no seal.
+          no seal, and the alarm raised again.
         - The card's ledger, the console's own read, carries no refusal
           seal, and the notices read shows the refused notice still in
           flight with queued rows."""
@@ -174,11 +193,10 @@ class HeldBesideEachRefusal(_Refused, unittest.TestCase):
                              f"precondition: the {cls} notice was minted "
                              "and refused at the wire")
         out = self._beat_at(noon, phones)
-        self.assertEqual(out["errors"], {},
-                         "a refused notice raised out of the beat")
         self.assertIn(EP[OKAFOR], phones.got,
                       "the held notice was never released beside a "
-                      "refused one")
+                      f"refused one: {out['errors']}")
+        self._alarm(out, [(cls, notice) for cls, _, _, notice in refused])
         self.assertEqual(self._said_to(phones, OKAFOR)[0],
                          self._signed(held)[0])
         said = {notice: self._wire_says(notice)
@@ -197,7 +215,7 @@ class HeldBesideEachRefusal(_Refused, unittest.TestCase):
             self.assertNotIn("epoch_refused", released.get(notice, {}))
         # a second noon: nothing more is written or sealed.
         again = self._beat_at(noon + timedelta(minutes=1), j3.Phones())
-        self.assertEqual(again["errors"], {})
+        self._alarm(again, [(cls, notice) for cls, _, _, notice in refused])
         for cls, _, _, notice in refused:
             with self.subTest(again=cls):
                 self.assertEqual(self._record(notice),
@@ -238,14 +256,15 @@ class StrandedResumeBesideARefusal(_Refused, unittest.TestCase):
     def setUp(self):
         self.sign, _, _ = self._authority()
 
-    def test_the_RESUME_counts_a_refused_notice_REFUSED_and_reports_no_error(
+    def test_the_RESUME_counts_a_refused_notice_REFUSED_and_the_ALARM_stays(
             self):
         """The sibling of the release's fault: the resume raised the wire's
         plain error out of its own loop, so every stranded notice after the
-        refused one (by id) was never resumed, and the beat's report carried
-        the error on every beat. Cured: the refused notice is counted
-        `refused`, as an epoch refusal is, and recorded once, whichever of
-        the resume and the release meets it first, with no seal."""
+        refused one (by id) was never resumed. Cured: the refused notice is
+        counted `refused`, as an epoch refusal is, and recorded once,
+        whichever of the resume and the release meets it first, with no
+        seal; and the beat still raises its alarm naming it and its
+        kind."""
         card, notice = self._drafted("stranded-refused")
         self._hand_mint(card, notice, _legacy)
         s0 = datetime.now(timezone.utc).replace(microsecond=0)
@@ -254,12 +273,11 @@ class StrandedResumeBesideARefusal(_Refused, unittest.TestCase):
                          "precondition: the notice was minted and refused")
         later = s0 + timedelta(seconds=send.SEND_UNKNOWN_SECONDS + 1)
         out = self._beat_at(later, j3.Phones())
-        self.assertEqual(out["errors"], {}, "the refusal raised out of the "
-                         "beat")
-        self.assertEqual(out["dispatch"].get("resumed"),
+        self.assertEqual(out.get("dispatch", {}).get("resumed"),
                          {"resumed": 0, "refused": 1},
                          "the resume reported the refused notice as an "
-                         "error, not a refusal")
+                         f"error, not a refusal: {out['errors']}")
+        self._alarm(out, [("legacy", notice)])
         details, seals = self._record(notice)
         self.assertEqual((len(details), seals), (1, 0),
                          "not recorded once across the two organs, or the "
