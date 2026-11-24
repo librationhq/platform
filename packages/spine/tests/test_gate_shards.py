@@ -7,7 +7,7 @@
 # invisible in exactly the direction nobody audits, because the number
 # that moved is the number everybody wanted to move.
 #
-# So the ways this could lie or wreck each get a witness — FIFTEEN test
+# So the ways this could lie or wreck each get a witness — TWENTY-ONE test
 # methods now. **The count is written out because it rotted once:** this
 # header said "four witnesses" while five methods ran, and a header that
 # miscounts its own file is the smallest possible instance of the thing
@@ -15,6 +15,12 @@
 #   1. a module assigned to NO shard         → the runner must REFUSE
 #   2. a failing test inside a shard         → the runner must exit RED
 #   3. a partition that drifts between runs  → a flake nobody can reproduce
+#      (and, since #856, the deal by MEASURED SECONDS: a module in exactly
+#      one shard at every width; the same shards in any input order, in any
+#      process, with ties broken by name; every shard within its bounds and
+#      below the alphabetical deal on the real tree; a new module moving no
+#      measured one; a malformed weights file REFUSED with its line; six
+#      methods in WeightedDealTest)
 #   4. worker 0 drifting off the legacy DB   → the un-sharded path breaking
 #      silently under a change that claimed to leave it alone (two methods)
 #   5. a module the flat glob CANNOT SEE that `unittest discover` RUNS —
@@ -30,8 +36,10 @@
 #      pid; AND a SIGKILLed holder must NOT wedge the gate, the kernel
 #      releases the flock (two methods; the refusal proven against a live
 #      acquirer, not a pid the witness planted into the file itself)
-#   8. a HEAVY name the suite LOST → REFUSE and name it, else the slow
-#      modules quietly stop being spread and one shard carries two
+#   8. the deal's ground truth LOST → REFUSE and name it, else the slow
+#      modules quietly stop being spread and one shard carries two (until
+#      #856 the HEAVY list, now the weights file: missing, or naming none of
+#      the suite's modules)
 #   9. SPINE_SHARDS past the module count or the hard cap → CLAMPED, with
 #      a note on stderr (a worker is a postgres container, not a thread)
 #  10. a shard child NOT in its own session → `_die`'s killpg would miss
@@ -53,8 +61,11 @@
 # container" must not be able to destroy a live container. The two
 # witnesses that send real signals spawn a child that self-caps and wait
 # on it with a timeout, so a cancel witness cannot itself hang.
+import itertools
+import json
 import os
 import pathlib
+import random
 import shutil
 import signal
 import subprocess
@@ -155,6 +166,19 @@ class BlockCase(unittest.TestCase):
 #: than waiting on the previous body's cap.
 PASSING_MODULE = SCRATCH.format(verdict="self.assertTrue(True)")
 
+#: The weights an `its_own_repo` scratch tree carries, in the shape
+#: `road/suite.py weights` writes: `test_scratch` plus five more passing
+#: modules, so the tree still holds the SIX modules the clamp witness counts
+#: (until #856 those five were the HEAVY names).
+SCRATCH_WEIGHTS = {"test_scratch": 1.0, "test_weighed_1": 5.0,
+                   "test_weighed_2": 4.0, "test_weighed_3": 3.0,
+                   "test_weighed_4": 2.0, "test_weighed_5": 2.0}
+
+
+def _weights_text(weights: dict) -> str:
+    return ("# road/suite_weights.tsv: module, seconds. A scratch copy.\n"
+            + "".join(f"{m}\t{s:.1f}\n" for m, s in weights.items()))
+
 
 def _scratch(verdict: str = "self.assertTrue(True)", *,
              its_own_repo: bool = False) -> pathlib.Path:
@@ -165,10 +189,11 @@ def _scratch(verdict: str = "self.assertTrue(True)", *,
     `its_own_repo` also drops a COPY of the runner at `<root>/evals/`, so
     that copy's own `REPO` (its parent's parent) IS this scratch tree —
     it therefore believes it is the real gate and takes the real gate's
-    three root-gated behaviours: the lock, the HEAVY guard, the sweep.
+    three root-gated behaviours: the lock, the weights guard, the sweep.
     That is the only honest way to watch the sweep fire without running
-    the real suite, and it is why the HEAVY-named modules are written
-    too — a real gate refuses when HEAVY names a module it cannot find.
+    the real suite, and it is why a weights file naming this tree's
+    modules is written too — a real gate refuses when its weights are
+    lost or name none of its modules.
     """
     root = pathlib.Path(tempfile.mkdtemp(prefix="libration-shards-"))
     tests = root / "packages" / "spine" / "tests"
@@ -179,10 +204,43 @@ def _scratch(verdict: str = "self.assertTrue(True)", *,
     if its_own_repo:
         (root / "evals").mkdir()
         shutil.copy(RUNNER, root / "evals" / RUNNER.name)
-        for heavy in statespec_shards.HEAVY:
-            (tests / f"{heavy}.py").write_text(
-                SCRATCH.format(verdict="self.assertTrue(True)"))
+        for module in SCRATCH_WEIGHTS:
+            if module != "test_scratch":
+                (tests / f"{module}.py").write_text(PASSING_MODULE)
+        (root / "road").mkdir()
+        (root / "road" / "suite_weights.tsv").write_text(
+            _weights_text(SCRATCH_WEIGHTS))
     return root
+
+
+#: The deal of main `9429c503`, reproduced HERE ONLY as the witness of what
+#: #856 replaced: five hand-named modules first (largest file first), then
+#: every other module by NAME, round-robin. The tests compute it on the same
+#: input as the weighted deal so that the reason for the change is a number
+#: this file asserts, not a sentence somebody once wrote.
+ALPHABET_HEAVY = ("test_pipeline", "test_workorder", "test_console",
+                  "test_damper", "test_confession")
+
+
+def _alphabetical_deal(modules, n):
+    size = lambda m: (statespec_shards.TESTS / f"{m}.py").stat().st_size
+    heavy = sorted((m for m in ALPHABET_HEAVY if m in modules),
+                   key=lambda m: (-size(m), m))
+    shards = [[] for _ in range(n)]
+    for i, module in enumerate(heavy + sorted(set(modules) - set(heavy))):
+        shards[i % n].append(module)
+    return shards
+
+
+def _seconds(shards, weights):
+    """Each shard's summed weight, an unmeasured module at the runner's own
+    median — the number a shard's length is dealt by."""
+    each = statespec_shards.weigh([m for s in shards for m in s], weights)
+    return [sum(each[m] for m in shard) for shard in shards]
+
+
+def _homes(shards):
+    return {m: i for i, shard in enumerate(shards) for m in shard}
 
 
 def _child_env(root: pathlib.Path, **extra) -> dict:
@@ -317,12 +375,188 @@ class PartitionTest(unittest.TestCase):
         self.assertEqual(len(assigned), len(set(assigned)))
         self.assertEqual(statespec_shards.check_complete(modules, shards), [])
 
+        # CHANGED BY #856, and why: this assertion read "the HEAVY names
+        # each in a different shard", which pinned the hand-named deal. The
+        # measured seconds say those five are not the heavy ones (one takes
+        # under a second), and the property it stood for is this one, on the
+        # measured weights: the six heaviest modules each lead their own shard.
+        weights = statespec_shards.read_weights()
+        heaviest = sorted((m for m in modules if m in weights),
+                          key=lambda m: (-weights[m], m))[:6]
         homes = [i for i, shard in enumerate(shards)
-                 for m in shard if m in statespec_shards.HEAVY]
+                 for m in shard if m in heaviest]
         self.assertEqual(len(homes), len(set(homes)),
-                         "two known-heavy modules share a worker, so one "
-                         "waits behind the other and the shard ceiling is "
-                         "higher than it needs to be")
+                         f"two of the six heaviest modules {heaviest} share a "
+                         "worker, so one waits behind the other and the shard "
+                         "ceiling is higher than it needs to be")
+
+
+class WeightedDealTest(unittest.TestCase):
+    """**THE DEAL BY MEASURED SECONDS (#856), BROUGHT FOR THE FOUNDER'S
+    RULING.** Alphabet is not weight: on the hosted run of 24 November the
+    six shards took 553/673/987/1586/1054/847 s under a cap of 1800, and
+    every new module reshuffled the long ones. These witnesses hold the deal
+    that replaces it to what it promises, with the repository's REAL module
+    list and REAL weights wherever a number is claimed."""
+
+    def setUp(self):
+        self.modules = statespec_shards.discover()
+        self.weights = statespec_shards.read_weights()
+
+    def test_every_module_in_EXACTLY_ONE_shard_at_EVERY_width(self):
+        """Six on CI, `min(6, cpus - 2)` on a laptop, up to MAX_SHARDS by
+        hand: whatever the width, the deal is a partition `check_complete`
+        accepts, and every shard is within the greedy deal's own guarantee
+        (the even share plus the heaviest single module)."""
+        for n in range(1, statespec_shards.MAX_SHARDS + 1):
+            with self.subTest(width=n):
+                shards = statespec_shards.partition(self.modules, n,
+                                                    self.weights)
+                self.assertEqual(len(shards), n)
+                self.assertEqual(
+                    statespec_shards.check_complete(self.modules, shards), [])
+                each = statespec_shards.weigh(self.modules, self.weights)
+                bound = sum(each.values()) / n + max(each.values())
+                self.assertLessEqual(max(_seconds(shards, self.weights)),
+                                     bound + 1e-6)
+
+    def test_the_SAME_tree_gives_the_SAME_shards_in_any_order_and_any_process(self):
+        """Two machines are two processes: string hashing, and so the order
+        of any set or dict built from module names, differs between them.
+        The deal is computed here in several input orders, and again in two
+        FRESH processes with different hash seeds, and must not move."""
+        here = statespec_shards.partition(self.modules, 6, self.weights)
+        for seed in range(5):
+            shuffled = list(self.modules)
+            random.Random(seed).shuffle(shuffled)
+            self.assertEqual(
+                statespec_shards.partition(shuffled, 6, self.weights), here,
+                f"the deal changed with the input order (shuffle {seed})")
+        self.assertEqual(statespec_shards.partition(
+            self.modules + self.modules[:5], 6, self.weights), here,
+            "a module named twice in the input changed the deal")
+        code = ("import json, statespec_shards as s; "
+                "print(json.dumps(s.partition(s.discover(), 6)))")
+        for hash_seed in ("1", "2"):
+            other = subprocess.run(
+                [sys.executable, "-c", code], cwd=REPO / "evals", text=True,
+                capture_output=True, timeout=60,
+                env=dict(os.environ, PYTHONHASHSEED=hash_seed,
+                         SPINE_TESTS_ROOT=str(REPO)))
+            self.assertEqual(other.returncode, 0, other.stderr)
+            self.assertEqual(
+                json.loads(other.stdout), here,
+                f"a fresh process with PYTHONHASHSEED={hash_seed} dealt "
+                "different shards: two machines would run two different gates")
+
+    def test_TIES_are_broken_by_NAME_and_by_SHARD_NUMBER(self):
+        """Equal seconds are common in the real file (fourteen modules at
+        0.3 s). A tie broken by position is a deal that depends on the input
+        order or the hash seed. Here everything ties: four measured modules
+        of 5 s and one unmeasured (the median, 5 s), two shards. By name,
+        each to the lightest shard and the lower number on equal load, and
+        the unmeasured one after the measured: exactly this, in every one of
+        the 120 input orders."""
+        weights = {"test_d": 5.0, "test_b": 5.0, "test_a": 5.0, "test_c": 5.0}
+        expected = [["test_a", "test_c", "test_e"], ["test_b", "test_d"]]
+        for order in itertools.permutations(
+                ["test_a", "test_b", "test_c", "test_d", "test_e"]):
+            self.assertEqual(
+                statespec_shards.partition(list(order), 2, weights), expected,
+                f"the tied deal depends on the input order {order}")
+
+    def test_the_REAL_deal_is_within_its_bounds_and_below_the_ALPHABET(self):
+        """The reason for #856, as numbers this test computes on the real
+        tree and the real weights: the even share, the heaviest module, the
+        heaviest shard of the weighted deal, and the heaviest shard the
+        alphabetical deal gives on the SAME input. The weighted deal must be
+        within the greedy guarantee (even share + heaviest module) and the
+        longest-first one (4/3 of the best any deal could do, which is at
+        least the larger of the even share and the heaviest module), and
+        below the alphabet."""
+        each = statespec_shards.weigh(self.modules, self.weights)
+        even = sum(each.values()) / 6
+        heaviest = max(each.values())
+        new = max(_seconds(statespec_shards.partition(
+            self.modules, 6, self.weights), self.weights))
+        old = max(_seconds(_alphabetical_deal(self.modules, 6), self.weights))
+        numbers = (f"even share {even:.1f}s, heaviest module {heaviest:.1f}s, "
+                   f"heaviest shard weighted {new:.1f}s, alphabetical {old:.1f}s")
+        self.assertLessEqual(new, even + heaviest, numbers)
+        self.assertLessEqual(new, 4 / 3 * max(even, heaviest), numbers)
+        self.assertLess(new, old, "the weighted deal is no better than the "
+                        f"alphabet it replaces: {numbers}")
+
+    def test_a_NEW_unmeasured_module_moves_no_measured_one(self):
+        """Today a new module shifts every module whose name sorts after it
+        into another shard, and so can stack the long ones together with no
+        fault in the change. A new module is unmeasured until the weights are
+        regenerated, so the weighted deal places it after every measured
+        module: no measured module may move, and at most the modules that are
+        themselves unmeasured. `test_0_new` sorts first, the worst case for
+        both deals; both counts are computed."""
+        grown = self.modules + ["test_0_new"]
+        before = _homes(statespec_shards.partition(self.modules, 6,
+                                                   self.weights))
+        after = _homes(statespec_shards.partition(grown, 6, self.weights))
+        moved = sorted(m for m in self.modules if before[m] != after[m])
+        unmeasured = [m for m in self.modules if m not in self.weights]
+        old_before = _homes(_alphabetical_deal(self.modules, 6))
+        old_after = _homes(_alphabetical_deal(grown, 6))
+        old_moved = [m for m in self.modules if old_before[m] != old_after[m]]
+        self.assertEqual([m for m in moved if m in self.weights], [],
+                         "adding one unmeasured module moved MEASURED ones")
+        self.assertLessEqual(
+            len(moved), len(unmeasured),
+            f"{len(moved)} modules moved; at most the {len(unmeasured)} "
+            "unmeasured ones may")
+        self.assertLess(len(moved), len(old_moved),
+                        f"weighted moved {len(moved)}, alphabetical "
+                        f"{len(old_moved)} of {len(self.modules)}")
+
+    def test_a_MALFORMED_weights_file_REFUSES_and_says_where(self):
+        """**THE DEAL'S GROUND TRUTH IS CHECKED, NOT TRUSTED.** A weights
+        file that is missing, unreadable, or not `module<TAB>seconds` makes
+        the runner REFUSE, naming the file, the line and the fault — never a
+        quiet fallback. A fallback's warning would be invisible: `run_evals`
+        prints a gate's output only when the gate FAILS, so a passing leg on
+        a changed deal would look exactly like a passing leg on the right one.
+        A well-formed file (comments, blank lines, a zero) reads exactly."""
+        folder = pathlib.Path(tempfile.mkdtemp(prefix="libration-weights-"))
+        good = folder / "good.tsv"
+        good.write_text("# a header\n\ntest_a\t2.5\ntest_b\t0.0\n")
+        self.assertEqual(statespec_shards.read_weights(good),
+                         {"test_a": 2.5, "test_b": 0.0})
+        cases = {
+            "missing": None,
+            "three columns": "# h\ntest_a\t1.0\textra\n",
+            "one column": "# h\ntest_a 1.0\n",
+            "not a number": "# h\ntest_a\tfast\n",
+            "not finite": "# h\ntest_a\tnan\n",
+            "infinite": "# h\ntest_a\tinf\n",
+            "negative": "# h\ntest_a\t-1.0\n",
+            "named twice": "# h\ntest_a\t1.0\ntest_a\t2.0\n",
+            "no module name": "# h\n\t1.0\n",
+            "no rows": "# only a header\n\n",
+        }
+        for label, text in cases.items():
+            with self.subTest(label):
+                path = folder / f"{label.replace(' ', '-')}.tsv"
+                if text is not None:
+                    path.write_text(text)
+                with self.assertRaises(SystemExit) as refused:
+                    statespec_shards.read_weights(path)
+                said = str(refused.exception.code)
+                self.assertIn("REFUSING TO RUN", said)
+                self.assertIn(str(path), said)
+                if text is not None and label != "no rows":
+                    self.assertIn("line", said,
+                                  f"the refusal does not say which line: {said}")
+        undecodable = folder / "undecodable.tsv"
+        undecodable.write_bytes(b"test_a\t1.0\n\xff\xfe\n")
+        with self.assertRaises(SystemExit) as refused:
+            statespec_shards.read_weights(undecodable)
+        self.assertIn("REFUSING TO RUN", str(refused.exception.code))
 
 
 class RunnerVerdictTest(unittest.TestCase):
@@ -570,8 +804,8 @@ class SweepGuardTest(unittest.TestCase):
 
 class GuardWitnessTest(unittest.TestCase):
     """**THE FOUR GUARDS THE RE-DOOR FOUND SHIPPING CAUGHT BY NOBODY**
-    (fix_plan, the sharded-gate re-door correction): the HEAVY guard, the
-    SPINE_SHARDS clamp, the `start_new_session` flag, and the signal
+    (fix_plan, the sharded-gate re-door correction): the HEAVY guard (since
+    #856, the weights guard), the SPINE_SHARDS clamp, the `start_new_session` flag, and the signal
     handler each shipped UNwitnessed — deleting any one passed green. Two
     of them are the only thing between a cancelled run and orphaned
     unittest processes and postgres containers, which is precisely the
@@ -579,26 +813,52 @@ class GuardWitnessTest(unittest.TestCase):
     guard removed → RED here.
     """
 
-    def test_a_LOST_heavy_module_makes_a_real_gate_REFUSE(self):
-        """HEAVY spreads the slow modules across workers so one shard does
-        not carry two; a name it lists that the suite no longer has rots
-        silently — nothing fails, the ceiling just rises. The guard refuses
-        and NAMES the lost module, for the REAL gate only, so this uses an
-        its_own_repo copy and DELETES one HEAVY file it would have written.
+    def test_LOST_weights_make_a_real_gate_REFUSE(self):
+        """The weights spread the slow modules across workers so one shard
+        does not carry two; weights that are lost, or that name none of the
+        suite's modules, would deal every module at one weight — the
+        alphabet again — and nothing would fail; the ceiling would just
+        rise. (Until #856 this witness deleted a HEAVY module; the guard it
+        witnessed went with the HEAVY list.) The guard refuses and NAMES the
+        file, before any container is built, so this uses an its_own_repo
+        copy: deleted → refused; naming none of its modules → refused (the
+        real gate only); restored → GREEN, and the deal is announced.
         """
         root = _scratch(its_own_repo=True)
-        lost = statespec_shards.HEAVY[0]
-        (root / "packages" / "spine" / "tests" / f"{lost}.py").unlink()
-        ran = _run(root, runner=root / "evals" / RUNNER.name,
-                   SPINE_SHARD_LOCK=str(root / "lock"))
+        weights = root / "road" / "suite_weights.tsv"
+        bin_dir, _log = _decoy_docker(root)
+        runner = root / "evals" / RUNNER.name
+        lock = str(root / "lock")
+
+        weights.unlink()
+        ran = _run(root, runner=runner, SPINE_SHARD_LOCK=lock,
+                   PATH=str(bin_dir))
         self.assertNotEqual(
             ran.returncode, 0,
-            "a real gate did NOT refuse when HEAVY named a module the suite "
-            f"no longer has:\n{ran.stdout}\n{ran.stderr}")
-        self.assertIn("HEAVY", ran.stdout + ran.stderr)
-        self.assertIn(lost, ran.stdout + ran.stderr,
-                      "the refusal does not name the lost module, so the "
+            "a real gate did NOT refuse when its weights file was gone:"
+            f"\n{ran.stdout}\n{ran.stderr}")
+        self.assertIn("REFUSING TO RUN", ran.stdout + ran.stderr)
+        self.assertIn("suite_weights.tsv", ran.stdout + ran.stderr,
+                      "the refusal does not name the lost file, so the "
                       "maintainer is told nothing to fix")
+
+        weights.write_text(_weights_text({"test_elsewhere": 9.0}))
+        ran = _run(root, runner=runner, SPINE_SHARD_LOCK=lock,
+                   PATH=str(bin_dir))
+        self.assertNotEqual(
+            ran.returncode, 0,
+            "a real gate did NOT refuse weights naming none of its modules:"
+            f"\n{ran.stdout}\n{ran.stderr}")
+        self.assertIn("none of", ran.stdout + ran.stderr)
+
+        weights.write_text(_weights_text(SCRATCH_WEIGHTS))
+        ran = _run(root, runner=runner, SPINE_SHARD_LOCK=lock,
+                   PATH=str(bin_dir))
+        self.assertEqual(ran.returncode, 0,
+                         f"the restored gate did not pass:\n{ran.stdout}"
+                         f"\n{ran.stderr}")
+        self.assertIn("dealt by measured seconds", ran.stdout,
+                      "the gate ran without saying how it dealt its shards")
 
     def test_SPINE_SHARDS_is_CLAMPED_to_the_module_count_with_a_note(self):
         """A worker is a postgres container, not a thread; SPINE_SHARDS past
