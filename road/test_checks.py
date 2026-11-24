@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """road/test_checks.py: tests of road/check-fast, road/suite.py, road/scan.py, road/codeowners.py,
-road/attack_status.py, road/decide.py, road/clone-for-agents, and of the two workflow files as text. No network;
+road/attack_status.py, road/decide.py, road/clone-for-agents, and of the workflow files as text. No network;
 small git repositories and small trees in a temporary folder.     python3 road/test_checks.py"""
 import contextlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
 from unittest.mock import patch
@@ -1345,8 +1345,55 @@ WALLS_OUT = ["!/sheets/", "!/exchange/founder-lane/", "!/exchange/sealed-lane/",
 
 
 class Workflows(Tmp):
-    """The two workflow files are read as text (the standard library has no YAML reader) and held to what the road
+    """Workflow files are read as text (the standard library has no YAML reader) and held to what the road
     rests on."""
+
+    def test_runner_guest_admission_and_fixture_provisioning(self):
+        callee = workflow("runner-guest-jobs.yml")
+        triggers = callee.split("\non:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertEqual(re.findall(r"^  (\w+):", triggers, re.M), ["workflow_call"])
+        self.assertIn("      installation_config_sha256:\n", triggers)
+        self.assertNotIn("secrets:", triggers)
+        jobs = re.split(r"^  ([a-z][\w-]*):\n", callee.split("\njobs:\n", 1)[1], flags=re.M)
+        self.assertEqual(jobs[1::2], ["admission", "suite", "fixed"])
+        admission, suite_job, fixed = jobs[2::2]
+        self.assertIn("    runs-on: ubuntu-latest\n", admission)
+        self.assertNotIn("      - uses:", admission)
+        for job in (suite_job, fixed):
+            self.assertIn("    needs: admission\n", job)
+            self.assertIn("    runs-on: {group: platform-isolated, labels: platform-guest}\n", job)
+            self.assertIn("      BRIDGE_CONFIG_SHA256: ${{ needs.admission.outputs.installation_config_sha256 }}", job)
+        self.assertIn("        with: &checkout\n          ref: ${{ needs.admission.outputs.sha }}\n", suite_job)
+        self.assertIn("        with: *checkout\n", fixed)
+        self.assertEqual(callee.count("group: platform-isolated"), 2)
+
+        provisioning = workflow("runner-fixture-provision.yml")
+        self.assertEqual(provisioning.split('\n"on":\n', 1)[1].split("\n\n", 1)[0].splitlines(),
+                         ["  push:", "    branches: [main]", "    paths:",
+                          "      - .github/workflows/runner-fixture-provision.yml",
+                          "      - 'road/runner/guest-fixture/**'"])
+        self.assertEqual(re.findall(r"^    runs-on: (.+)$", provisioning, re.M), ["ubuntu-24.04-arm"])
+        for guard in ("github.event_name == 'push'", "github.repository == 'librationhq/platform'",
+                      "github.event.repository.private", "github.ref == 'refs/heads/main'", "github.ref_protected"):
+            self.assertIn(guard, provisioning)
+        self.assertIn("          ref: ${{ github.sha }}\n", provisioning)
+        self.assertIn("            /road/runner/guest-fixture/\n", provisioning)
+        self.assertIn("          persist-credentials: false\n", provisioning)
+        self.assertIn('checksum=$(/usr/bin/sha256sum "$work/release/guest-fixture-arm64.tar.gz")', provisioning)
+        self.assertIn('[[ "$bundle_sha" =~ ^[0-9a-f]{64}$ ]]', provisioning)
+        self.assertIn('/usr/bin/cmp -s "$work/release/SHA256SUMS"', provisioning)
+        self.assertIn("${{ steps.bundle.outputs.bundle_sha256 }}", provisioning)
+        for text in (callee, provisioning):
+            self.assertIn("\npermissions: {}\n", text)
+        self.assertEqual(re.findall(r"^ +uses: (.+)$", callee, re.M),
+                         [f"actions/checkout@{ACTIONS['actions/checkout']}"] * 2)
+        self.assertEqual(re.findall(r"^ +uses: (.+)$", provisioning, re.M),
+                         [f"actions/checkout@{ACTIONS['actions/checkout']}",
+                          "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02"])
+
+        for witness in ("runner/test_watch_route.py", "runner/guest-fixture/provision/test_provision.py"):
+            result = subprocess.run([sys.executable, os.path.join(HERE, witness)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_every_action_is_named_by_a_commit_id(self):
         for name in ("road.yml", "checks.yml"):
