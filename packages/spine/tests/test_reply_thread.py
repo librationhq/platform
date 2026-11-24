@@ -392,7 +392,8 @@ class ReplyThread(_Helpers, unittest.TestCase):
         self.assertIn("UndefinedColumn", mine[0].getMessage())
         for rec in records:
             said = rec.getMessage() + repr(rec.args)
-            for secret in ("+12015550181", "+12015550181", text, delivery):
+            for secret in ("+12015550181", "+12015550181"[-7:], text,  # #502: tail
+                           delivery):
                 self.assertNotIn(secret, said)
 
     def test_W5_a_failed_thread_never_poisons_the_callers_transaction(self):

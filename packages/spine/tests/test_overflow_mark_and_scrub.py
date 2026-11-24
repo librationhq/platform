@@ -848,7 +848,7 @@ class OverflowMarkAndScrubTest(_Fixture):
         self.assertEqual(row["payload"], {"source_channel": "member_sms"})
         self.assertEqual(row["source_channel"], "member_sms")
         text = json.dumps(row)
-        for hers in (tag, number, "+12015550146", "relay"):
+        for hers in (tag, number, number[-7:], "relay"):  # #502: the bare tail too
             self.assertNotIn(hers, text, "the done row still holds it")
 
     def test_an_arrival_is_not_lost_when_the_drain_beside_it_lacks_a_right(
