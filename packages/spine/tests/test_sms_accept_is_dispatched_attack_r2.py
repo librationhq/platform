@@ -149,7 +149,7 @@ class SmsAcceptAttackR2(unittest.TestCase):
     # ── O3 · a held notice ended before it sent anything ──────────────────
     @unittest.expectedFailure
     def test_O3_a_HELD_notice_RESOLVED_before_it_sends_tasks_NOBODY(self):
-        """EXPECTED_FAILURE: #TBD-no-endpoint-after-end (owner: the last inch, `restore_reach.py`; older than SMS-1): a notice a seat ends before it sent anything tasks a person with no email on file under `endpoint_suppressed`, because `_obligation_survives` reads her mint's `no_endpoint` as an obligation that outlives the end that withdrew her only sendable leg; her neighbour, to whom nothing was sent either, is untasked (#868's M5)
+        """EXPECTED_FAILURE: #904 (owner: the last inch, `restore_reach.py`; older than SMS-1): a notice a seat ends before it sent anything tasks a person with no email on file under `endpoint_suppressed`, because `_obligation_survives` reads her mint's `no_endpoint` as an obligation that outlives the end that withdrew her only sendable leg; her neighbour, to whom nothing was sent either, is untasked (#868's M5)
         EXPECTED_FAILURE_PATH: packages/spine/notify/restore_reach.py
 
         OPEN: a fault older than SMS-1 (on main she is tasked even earlier,
