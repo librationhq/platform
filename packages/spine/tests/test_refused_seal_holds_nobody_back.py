@@ -145,6 +145,17 @@ class _Refused(npc._Witness):
             for nowhere in (person, EP[person], loop.MAIL[person]):
                 self.assertNotIn(nowhere, alarm, "the alarm names a person")
 
+    def _row_versions(self, notice):
+        """Each queued row's `xmin`: Postgres gives a row a new one on every
+        UPDATE, even one that writes the same value, so an unchanged set
+        means nothing wrote the rows."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT delivery_id::text, xmin::text FROM "
+                        "spine.delivery_projections WHERE tenant_id = %s "
+                        "AND notice_id = %s AND state = 'queued' "
+                        "ORDER BY delivery_id", (T1, notice))
+            return cur.fetchall()
+
     def _wire_says(self, notice):
         """The sentence the wire itself raises for this notice, through its
         own public door (`resume_send`, which refuses before it writes)."""
@@ -224,7 +235,13 @@ class HeldBesideEachRefusal(_Refused, unittest.TestCase):
                              "refusal by its kind")
             self.assertNotIn("epoch_refused", released.get(notice, {}))
         # a second noon: nothing more is written or sealed.
+        versions = {notice: self._row_versions(notice)
+                    for _, _, _, notice in refused}
         again = self._beat_at(noon + timedelta(minutes=1), j3.Phones())
+        for cls, _, _, notice in refused:
+            self.assertEqual(self._row_versions(notice), versions[notice],
+                             f"a second beat wrote the {cls} notice's rows "
+                             "again")
         self._alarm(again, [(cls, notice) for cls, _, _, notice in refused])
         for cls, _, _, notice in refused:
             with self.subTest(again=cls):
