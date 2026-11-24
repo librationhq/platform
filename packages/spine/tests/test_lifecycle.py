@@ -62,6 +62,7 @@ from packages.spine.protect import discharge_audience  # noqa: E402
 from packages.spine.route.apply import commit_action  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import install_app_login
 
 T1 = db_util.TENANT
 RELEASE = "lifecycle-graph/v1"
@@ -85,7 +86,7 @@ class Adapter:
 
 
 def initialize_lifecycle(cls):
-    os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+    os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
     os.environ["SPINE_TENANT_ID"] = T1
     # A FIXED signing secret so the acting-route tests (withdraw-from-
     # approved behind require_operator) can sign in deterministically.

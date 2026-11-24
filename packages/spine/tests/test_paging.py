@@ -29,6 +29,7 @@ from packages.spine.escalation import (  # noqa: E402
 from packages.spine.paging import acknowledge_page, sweep_pages  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import install_app_login
 from packages.spine.worker import beat  # noqa: E402
 
 # …f7 — minted HERE, claimed nowhere else (the tenant-squatting door).
@@ -43,7 +44,7 @@ class PageLane(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = TENANT
         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
@@ -357,10 +358,10 @@ class PageLane(unittest.TestCase):
         """The worker's beat runs the lane behind the window seam, and an
         unconfigured window skips it whole — a campus that cannot say
         'after hours' cannot lawfully page on it."""
-        out = beat(self.conn, tenant_id=TENANT, window_at=AFTER_HOURS)
+        out = beat(self.conn, fold_conn=self.conn, tenant_id=TENANT, window_at=AFTER_HOURS)
         self.assertIn("page", out)
         self.assertNotIn("page", out.get("errors", {}), out.get("errors"))
-        bare = beat(self.conn, tenant_id=TENANT)
+        bare = beat(self.conn, fold_conn=self.conn, tenant_id=TENANT)
         self.assertEqual(bare["page"], {"unconfigured":
                                         "calendar_window (the page fires "
                                         "after hours)"})

@@ -60,6 +60,7 @@ import pathlib
 import subprocess
 import sys
 import time
+from uuid import UUID
 
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parent))
@@ -253,15 +254,15 @@ def probe_0127_governed_handoff():
             return ('INSERT INTO spine.events(tenant_id,seq,card_id,literal,actor_type,actor_ref,payload,canonical_bytes,row_hash) VALUES('
                 +quoted(TENANT)+','+str(127000+offset)+','+('NULL' if cid is None else quoted(cid))+','+quoted(literal)
                 +",'human',"+quoted(actor['handle'])+','+js(content)+",decode('00','hex'),decode('00','hex')); ")
-        got=psql('BEGIN; SET LOCAL ROLE spine_app; '+event(None,payload)+
+        got=psql('BEGIN; SET LOCAL ROLE spine_fold; '+event(None,payload)+
             'SET CONSTRAINTS ALL IMMEDIATE; SELECT count(*) FROM spine.events WHERE tenant_id='+quoted(TENANT)+
             ' AND seq='+str(127000+offset)+'; ROLLBACK;',tenant=TENANT)
         assert got=='1', '0127 positive artifact predicate inserted no real row'
-        psql('SET ROLE spine_app; '+event(None,{k:v for k,v in payload.items() if k!='scope'}),
+        psql('SET ROLE spine_fold; '+event(None,{k:v for k,v in payload.items() if k!='scope'}),
              tenant=TENANT,expect_fail=True,named='card_scope')
-        psql('SET ROLE spine_app; '+event(None,{**payload,'scope':'system'}),
+        psql('SET ROLE spine_fold; '+event(None,{**payload,'scope':'system'}),
              tenant=TENANT,expect_fail=True,named='eh_artifact_event_shape')
-        psql('SET ROLE spine_app; '+event(card,payload),
+        psql('SET ROLE spine_fold; '+event(card,payload),
              tenant=TENANT,expect_fail=True,named='eh_artifact_event_shape')
     # A legitimate store-discovered manual episode, not fabricated send authority.
     episode=psql('SET ROLE spine_app; INSERT INTO spine.emergency_handoffs(tenant_id,card_id) VALUES('
@@ -325,7 +326,7 @@ def probe_0131_staged_event_is_kept():
              "'notice.drafted', '{\"notice_id\": \"n-harness-0131\", "
              "\"_actor\": {\"type\": \"system_job\", \"ref\": \"harness\"}}'); ")
     flip = f"UPDATE spine.event_staging SET folded = true WHERE {mine}; "
-    for who in ("spine_app", "postgres"):
+    for who in ("postgres",):
         for clause in ("literal = 'notice.approved'",
                        "payload = jsonb_set(payload, '{notice_id}', "
                        "'\"n-forged\"')",
@@ -359,16 +360,30 @@ def probe_0131_staged_event_is_kept():
                        + "ROLLBACK;", tenant=TENANT, user=who)
         assert flipped == "t", \
             f"0131: the fold's own flip returned {flipped!r} as {who}"
+    # The producer may construct the four fields but cannot consume its own
+    # staged fact or rewrite it. The fold's one-column UPDATE is separately
+    # driven after an administrator stages the same row in this transaction.
+    psql(stage + flip + "ROLLBACK;", tenant=TENANT, user="spine_app",
+         expect_fail=True, named="permission denied")
+    psql(stage + f"UPDATE spine.event_staging SET payload = '{{}}' "
+         f"WHERE {mine}; ROLLBACK;", tenant=TENANT, user="spine_app",
+         expect_fail=True, named="permission denied")
+    folded_as_fold = psql(stage + "SET LOCAL ROLE spine_fold; "
+                          + flip.replace("; ", " RETURNING folded; ")
+                          + "ROLLBACK;", tenant=TENANT)
+    assert folded_as_fold == "t", \
+        f"0131: spine_fold's one-column flip returned {folded_as_fold!r}"
     psql(stage + f"DELETE FROM spine.event_staging WHERE {mine}; ROLLBACK;",
          tenant=TENANT, expect_fail=True, named="staging_rows_are_kept")
     psql(stage + "TRUNCATE spine.event_staging; ROLLBACK;", tenant=TENANT,
          expect_fail=True, named="staging_never_truncated")
     print("• 0131: a staged event is kept — every rewrite of every column "
-          "but `folded` refused BY NAME for spine_app and the owner, a "
+          "but `folded` refused BY NAME for the privileged fixture, app "
+          "rewrite/flip denied by grant, a "
           "folded row's rewrite, the un-flip and the flip carrying a "
           "rewritten literal likewise, the owner's "
-          "DELETE and TRUNCATE refused BY NAME, and the fold's own flip "
-          "admitted for both")
+          "DELETE and TRUNCATE refused BY NAME, and spine_fold's own flip "
+          "admitted")
 
 
 def probe_0133_native_refusal_reaches_triage():
@@ -489,7 +504,7 @@ def probe_page_delivery_word():
          expect_fail=True, named="card_scope", user="postgres")
     psql(seal(999912, "notice.approved", '{"scope": "system"}'),
          expect_fail=True, named="card_scope", user="postgres")
-    got = psql("BEGIN; SET LOCAL ROLE spine_app; "
+    got = psql("BEGIN; SET LOCAL ROLE spine_fold; "
                + seal(999913, "page.delivery_attempted",
                       shape + ', "scope": "system"}')
                + " SET CONSTRAINTS ALL IMMEDIATE; SELECT count(*) FROM "
@@ -531,7 +546,7 @@ def probe_page_escalation_word():
          expect_fail=True, named="card_scope", user="postgres")
     psql(seal(999922, "notice.approved", '{"scope": "system"}'),
          expect_fail=True, named="card_scope", user="postgres")
-    got = psql("BEGIN; SET LOCAL ROLE spine_app; "
+    got = psql("BEGIN; SET LOCAL ROLE spine_fold; "
                + seal(999923, "page.manual_fallback_recorded",
                       shape + ', "scope": "system"}')
                + " SET CONSTRAINTS ALL IMMEDIATE; SELECT count(*) FROM "
@@ -881,28 +896,46 @@ def main() -> int:
                   "re-aimed, or made SECURITY DEFINER — every policy "
                   f"resolves through it:\n  {anchor!r}")
             return 1
-        # SECURITY DEFINER anywhere in spine is a wholesale RLS bypass:
-        # the function runs as its OWNER, and a superuser owner is not
-        # subject to any policy. The fourth door landed a five-line
-        # `spine.overflow_dashboard()` that returned every tenant's
-        # queue and printed GREEN — EXECUTE is granted to PUBLIC by
-        # default, so nothing else in this file even looked at it.
-        # EVERY non-system schema, mirroring the policy filter above. The
-        # first version of this said "SECURITY DEFINER anywhere is a
-        # wholesale bypass" and then enforced it in exactly two schemas;
-        # the fifth door moved the same attack into `public` and it
-        # printed GREEN. A function is also not a relation, so step 12's
-        # row-scan cannot see it either — the enumeration WAS the guard.
-        definers = psql(
-            "SELECT n.nspname || '.' || p.proname FROM pg_proc p"
+        # The FOLD-ROLE-1 handoff lock is the single audited exception to
+        # this census: a non-login owner with only MAINTAIN on tenants
+        # executes a fixed, tenant-checked SHARE lock. Pin the independent
+        # assertion's source/config first, then let it check the wrapper's
+        # body, owner, role membership and ACL. All other non-system
+        # definers remain refused, including the old public-schema bypass.
+        attestor = psql(
+            "SELECT count(*) FROM pg_proc p JOIN pg_namespace n "
+            "ON n.oid=p.pronamespace JOIN pg_language l ON l.oid=p.prolang "
+            "WHERE n.nspname='spine_guard' "
+            "AND p.proname='assert_protected_catalog' AND p.pronargs=0 "
+            "AND md5(p.prosrc)='3a42e00ad0107d1e4134e6833772b245' "
+            "AND NOT p.prosecdef "
+            "AND p.proconfig=ARRAY['search_path=pg_catalog, pg_temp'] "
+            "AND l.lanname='plpgsql' AND p.prorettype='void'::regtype "
+            "AND pg_get_userbyid(p.proowner)='postgres';")
+        if attestor != "1":
+            print("db-apply: ✗ handoff definer attestor body/owner/config drift")
+            return 1
+        psql("SELECT spine_guard.assert_protected_catalog();")
+        unaudited_definers_sql = (
+            "SELECT n.nspname || '.' || p.proname || '(' || "
+            "pg_get_function_identity_arguments(p.oid) || ')' FROM pg_proc p"
             " JOIN pg_namespace n ON n.oid = p.pronamespace"
             " WHERE p.prosecdef"
             "   AND n.nspname NOT IN ('pg_catalog','information_schema')"
-            "   AND n.nspname NOT LIKE 'pg\\_%';")
+            "   AND n.nspname NOT LIKE 'pg\\_%'"
+            "   AND p.oid <> 'spine_guard.lock_handoff_tenants(uuid)'::regprocedure;")
+        definers = psql(unaudited_definers_sql)
         if definers:
-            print("db-apply: ✗ SECURITY DEFINER function(s) in a "
-                  "tenant-scoped schema — these run as their owner and "
-                  "bypass every policy:", definers.splitlines())
+            print("db-apply: ✗ unaudited SECURITY DEFINER function(s) in "
+                  "non-system schemas:", definers.splitlines())
+            return 1
+        unrelated = psql(
+            "BEGIN; CREATE FUNCTION public.fold_9004_unreviewed() RETURNS void "
+            "LANGUAGE plpgsql SECURITY DEFINER AS $$ BEGIN RETURN; END $$; "
+            + unaudited_definers_sql + " ROLLBACK;")
+        if "public.fold_9004_unreviewed()" not in unrelated.splitlines():
+            print("db-apply: ✗ definer census missed an unrelated public "
+                  "function in the rollback-only negative control")
             return 1
         # EVERY schema, not the two we happened to think of. The fourth
         # door landed a `reporting.report_index` carrying
@@ -965,23 +998,17 @@ def main() -> int:
         # real one (NOLOGIN NOSUPERUSER NOBYPASSRLS, granted its
         # capability surface in the migration itself), so the probe's act
         # here is exactly the Gate-A deployment act, rehearsed: grant it
-        # LOGIN and a scratch password. The GRANTs that follow are now
-        # re-grants over 0116's — harmless, and kept so this probe stays
-        # self-sufficient about what it needs rather than trusting the
-        # migration's list.
-        psql("ALTER ROLE spine_app LOGIN PASSWORD 'app';"
-             "GRANT USAGE ON SCHEMA spine TO spine_app;"
-             # UPDATE included: domain transitions (a notice approving, a card
-             # advancing) are UPDATEs — the INSERT-only surfaces stay sealed
-             # by their ENABLE ALWAYS triggers, not by privilege absence
-             # (belt = trigger, proven by the probes even for superuser).
-             "GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA spine TO spine_app;")
+        # LOGIN and a scratch password. Do not re-grant 0116's old broad
+        # table capabilities: 0143 deliberately closes constructors and
+        # direct proof writes before any app session is admitted.
+        psql("ALTER ROLE spine_app LOGIN PASSWORD 'app';")
+        psql("ALTER ROLE spine_fold LOGIN PASSWORD 'fold';")
         assert psql("SELECT count(*) FROM spine.tenants;", tenant=TENANT,
                     user="spine_app") == "1", "app role with context must see its row"
         assert psql("SELECT count(*) FROM spine.tenants;",
                     user="spine_app") == "0", "fail-closed broken for the app role"
-        psql("INSERT INTO spine.tenants (tenant_id, slug, display_name) "
-             "VALUES (gen_random_uuid(), 'evil', 'Evil U');",
+        psql("INSERT INTO spine.cards (tenant_id) "
+             f"VALUES ('{TENANT}');",
              user="spine_app", expect_fail=True,
              named="row-level security policy")
         print("• behavior (spine_app, NOSUPERUSER): context sees 1 · no-context "
@@ -1231,13 +1258,19 @@ def main() -> int:
               "fresh-session no-claim sees the row (the COALESCE's NULL "
               "path, live) · fixture withdrawn behind itself")
 
-        # 5 · the sealed store's teeth — INSERT as the app role (RLS-real);
-        # UPDATE/DELETE as postgres (superuser bypasses RLS and privilege but
+        # 5 · the sealed store's teeth — the app cannot construct a chain
+        # row; the fold alone has the INSERT grant. UPDATE/DELETE still run
+        # as postgres (superuser bypasses RLS and privilege but
         # NOT the trigger — which is exactly the belt the trigger is).
         psql("INSERT INTO spine.events (tenant_id, seq, card_id, literal, actor_type,"
              " actor_ref, payload, canonical_bytes, row_hash) VALUES"
              f" ('{TENANT}', 1, gen_random_uuid(), 'report.received', 'system_job',"
-             " 'harness', '{}', '\\x00', '\\x00');", tenant=TENANT, user="spine_app")
+             " 'harness', '{}', '\\x00', '\\x00');", tenant=TENANT,
+             user="spine_app", expect_fail=True, named="permission denied")
+        psql("INSERT INTO spine.events (tenant_id, seq, card_id, literal, actor_type,"
+             " actor_ref, payload, canonical_bytes, row_hash) VALUES"
+             f" ('{TENANT}', 1, gen_random_uuid(), 'report.received', 'system_job',"
+             " 'harness', '{}', '\\x00', '\\x00');", tenant=TENANT, user="spine_fold")
         psql("UPDATE spine.events SET actor_ref='tamper';", expect_fail=True,
              named="INSERT-only")
         psql("DELETE FROM spine.events;", expect_fail=True, named="INSERT-only")
@@ -1252,13 +1285,13 @@ def main() -> int:
              " actor_ref, payload, canonical_bytes, row_hash) VALUES"
              f" ('{TENANT}', 2, gen_random_uuid(), 'made.up_literal', 'system_job',"
              " 'harness', '{}', '\\x00', '\\x00');", tenant=TENANT,
-             user="spine_app", expect_fail=True, named="events_literal_fkey")
+             user="spine_fold", expect_fail=True, named="events_literal_fkey")
         psql("INSERT INTO spine.events (tenant_id, seq, literal, actor_type,"
              " actor_ref, payload, canonical_bytes, row_hash) VALUES"
              f" ('{TENANT}', 3, 'report.received', 'system_job',"
              " 'harness', '{}', '\\x00', '\\x00');", tenant=TENANT,
-             user="spine_app", expect_fail=True, named="card_scope")
-        print("• sealed store: app-role INSERT lands · UPDATE raised · DELETE "
+             user="spine_fold", expect_fail=True, named="card_scope")
+        print("• sealed store: direct app INSERT denied, fold INSERT lands · UPDATE raised · DELETE "
               "raised · replica-mode UPDATE still raised (ENABLE ALWAYS) · "
               "unknown literal (with card) FK-refused BY NAME · card-scoped "
               "literal without card CHECK-refused BY NAME")
@@ -1286,17 +1319,17 @@ def main() -> int:
              " actor_ref, payload, canonical_bytes, row_hash) VALUES"
              f" ('{TENANT}', 4, 'degrade.entered', 'system_job',"
              " 'harness', '{}', '\\x00', '\\x00');", tenant=TENANT,
-             user="spine_app", expect_fail=True, named="card_scope")
+             user="spine_fold", expect_fail=True, named="card_scope")
         psql("INSERT INTO spine.events (tenant_id, seq, literal, actor_type,"
              " actor_ref, payload, canonical_bytes, row_hash) VALUES"
              f" ('{TENANT}', 5, 'degrade.entered', 'system_job',"
              ' \'harness\', \'{"scope": "tenant"}\', \'\\x00\', \'\\x00\');',
-             tenant=TENANT, user="spine_app")
+             tenant=TENANT, user="spine_fold")
         psql("INSERT INTO spine.events (tenant_id, seq, literal, actor_type,"
              " actor_ref, payload, canonical_bytes, row_hash) VALUES"
              f" ('{TENANT}', 6, 'access.export_generated', 'system_job',"
              ' \'harness\', \'{"scope": "x"}\', \'\\x00\', \'\\x00\');',
-             tenant=TENANT, user="spine_app", expect_fail=True,
+             tenant=TENANT, user="spine_fold", expect_fail=True,
              named="card_scope")
         print("• tuple (0003): bad combos refused BY NAME (resolved-without-"
               "verified · prior-without-reopened · unsealed discharge) · valid "
@@ -1316,18 +1349,18 @@ def main() -> int:
              " actor_type, actor_ref, payload, canonical_bytes, row_hash) VALUES"
              f" ('{TENANT}', 7, '{card}', 'degrade.entered', 'system_job',"
              ' \'harness\', \'{"scope": "x"}\', \'\\x00\', \'\\x00\');',
-             tenant=TENANT, user="spine_app", expect_fail=True,
+             tenant=TENANT, user="spine_fold", expect_fail=True,
              named="card_scope")
         psql("INSERT INTO spine.events (tenant_id, seq, literal, actor_type,"
              " actor_ref, payload, canonical_bytes, row_hash) VALUES"
              f" ('{TENANT}', 8, 'appeal.opened', 'system_job',"
              " 'harness', '{}', '\\x00', '\\x00');", tenant=TENANT,
-             user="spine_app", expect_fail=True, named="card_scope")
+             user="spine_fold", expect_fail=True, named="card_scope")
         psql("INSERT INTO spine.events (tenant_id, seq, literal, actor_type,"
              " actor_ref, payload, canonical_bytes, row_hash) VALUES"
              f" ('{TENANT}', 9, 'appeal.opened', 'system_job',"
              ' \'harness\', \'{"scope": "appeal"}\', \'\\x00\', \'\\x00\');',
-             tenant=TENANT, user="spine_app")
+             tenant=TENANT, user="spine_fold")
         psql("INSERT INTO spine.audiences (tenant_id, card_id, audience_idx)"
              f" VALUES ('{TENANT}', gen_random_uuid(), 0);", tenant=TENANT,
              user="spine_app", expect_fail=True,
@@ -1860,7 +1893,7 @@ def main() -> int:
              " actor_ref, payload, canonical_bytes, row_hash) VALUES"
              f" ('{TENANT}', 941, 'restore_reach.opened', 'system_job',"
              " 'harness', '{}', '\\x00', '\\x00');",
-             tenant=TENANT, user="spine_app", expect_fail=True,
+             tenant=TENANT, user="spine_fold", expect_fail=True,
              named="card_scope")
         print("• the last inch's word + widened reason (0094, R6 "
               "2026-08-12): `restore_reach.opened` is minted in its own "
@@ -1934,7 +1967,7 @@ def main() -> int:
              " actor_ref, payload, canonical_bytes, row_hash) VALUES"
              f" ('{TENANT}', 942, 'restore_reach.resolved', 'human',"
              " 'harness', '{}', '\\x00', '\\x00');",
-             tenant=TENANT, user="spine_app", expect_fail=True,
+             tenant=TENANT, user="spine_fold", expect_fail=True,
              named="card_scope")
         print("• the last inch is CLOSED BY A NAME (0095, R4a "
               "2026-08-12): `restore_reach.resolved` is minted beside the "
@@ -2303,6 +2336,15 @@ def main() -> int:
         # fold's one write, `folded` false → true, admitted. Each runs in a
         # rolled-back transaction that first resends the row, so the seal
         # exists to be tampered with.
+        delivery_ids = psql(
+            "SELECT delivery_id::text FROM spine.delivery_projections "
+            f"WHERE tenant_id = '{TENANT}' "
+            "AND recipient_ref = 'member-fictional-12';",
+            tenant=TENANT, user="spine_app").splitlines()
+        assert len(delivery_ids) == 1, (
+            "resend fixture must identify exactly one committed delivery: "
+            f"{delivery_ids!r}")
+        delivery_id = str(UUID(delivery_ids[0]))
         seal = ("spine.event_staging WHERE tenant_id = "
                 f"'{TENANT}' AND literal = 'delivery.resent_on_ambiguity' "
                 "AND payload->>'delivery_id' = (SELECT delivery_id::text "
@@ -2319,7 +2361,8 @@ def main() -> int:
                                "::text)) WHERE", 1)):
                 psql(resent + tamper + "; ROLLBACK;", tenant=TENANT,
                      user=who, expect_fail=True,
-                     named="resend_seal_immutable")
+                     named=("permission denied" if who == "spine_app"
+                            else "resend_seal_immutable"))
         psql(resent + "DELETE FROM " + seal + "; ROLLBACK;", tenant=TENANT,
              user="postgres", expect_fail=True, named="resend_seal_immutable")
         # …and `spine_app`'s DELETE, refused before the guard is asked: 0116
@@ -2327,16 +2370,24 @@ def main() -> int:
         # (42501), in its own words (round 5; door 5074's round-4 A-r4-2).
         psql(resent + "DELETE FROM " + seal + "; ROLLBACK;", tenant=TENANT,
              user="spine_app", expect_fail=True, named="permission denied")
-        flipped = psql(resent + "UPDATE " + seal.replace(
+        psql(resent + "UPDATE " + seal.replace(
+                     "WHERE", "SET folded = true WHERE", 1)
+             + "; ROLLBACK;", tenant=TENANT, user="spine_app",
+             expect_fail=True, named="permission denied")
+        fold_seal = ("spine.event_staging WHERE tenant_id = "
+                     f"'{TENANT}' AND literal = 'delivery.resent_on_ambiguity' "
+                     f"AND payload->>'delivery_id' = '{delivery_id}'")
+        flipped = psql(resent + "SET LOCAL ROLE spine_fold; UPDATE " + fold_seal.replace(
                            "WHERE", "SET folded = true WHERE", 1)
                        + " RETURNING folded; ROLLBACK;",
-                       tenant=TENANT, user="spine_app")
+                       tenant=TENANT)
         assert flipped == "t", \
             f"the fold's one write on a resend seal returned {flipped!r}"
         print("• the resend's seal is kept (0130 round 3): its literal and "
-              "its delivery_id rewritten refused BY NAME for spine_app and "
-              "the owner, the owner's DELETE refused BY NAME, spine_app's "
-              "refused by privilege (42501), and the fold's `folded` flip "
+              "its delivery_id rewritten refused by app privilege and "
+              "BY NAME for the privileged fixture, fixture DELETE refused "
+              "BY NAME, app DELETE/flip refused by privilege (42501), and "
+              "spine_fold's `folded` flip "
               "admitted")
         # 0090's re-witness — founder ruling 5, in the LIVE catalog rather
         # than in prose. A marker nobody reads is the same defect as the
@@ -3111,7 +3162,7 @@ def main() -> int:
              " actor_ref, payload, canonical_bytes, row_hash) VALUES"
              f" ('{TENANT}', 943, 'claim.reratified', 'human',"
              " 'harness', '{}', '\\x00', '\\x00');",
-             tenant=TENANT, user="spine_app", expect_fail=True,
+             tenant=TENANT, user="spine_fold", expect_fail=True,
              named="card_scope")
         print("• 0123: the supersession word (founder 2026-08-29, his "
               "ruling on the road walk's F-T1) is seated in `claim` with "

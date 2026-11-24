@@ -30,7 +30,8 @@ class SessionSeamTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        from packages.spine.tests.app_role_fixture import install_app_login
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = db_util.TENANT
         # A FIXED secret so the signing is deterministic and the sabotage test
         # can swap it. Unset, the module would sign with an ephemeral per-run

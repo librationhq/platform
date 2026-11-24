@@ -409,7 +409,7 @@ class SendClock(unittest.TestCase):
             return cur.fetchone()[0]
 
     def _beat(self, wire, **kw):
-        out = worker.beat(self.conn, tenant_id=T1, adapter=wire, **kw)
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T1, adapter=wire, **kw)
         self.assertNotIn("dispatch", out["errors"], out["errors"])
         return out["dispatch"]
 
@@ -532,7 +532,7 @@ class SendClock(unittest.TestCase):
         wire = Wire("killed")
         s0 = _minute_at_or_after(self._db_now())
         with self.assertRaises(ac10.Killed):
-            worker.beat(self.conn, tenant_id=T1, adapter=wire, send_clock=s0)
+            worker.beat(self.conn, fold_conn=self.conn, tenant_id=T1, adapter=wire, send_clock=s0)
         unknown = timedelta(seconds=send_mod.SEND_UNKNOWN_SECONDS)
         self.assertEqual((self._row(notice)["state"],
                           self._notice_row(notice)[0]),
@@ -572,7 +572,7 @@ class SendClock(unittest.TestCase):
                 if wire is not None:  # nothing left armed for a later leg
                     self._notice("urgent")
                 del reads[:]
-                out = worker.beat(self.conn, tenant_id=T1, adapter=wire, **kw)
+                out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T1, adapter=wire, **kw)
                 self.assertNotIn("dispatch", out["errors"], out["errors"])
                 counts[label] = (len(reads), len(wire.calls) if wire else None)
         self.assertEqual(counts, {"uninjected": (1, 1), "injected": (0, 1),
@@ -598,7 +598,7 @@ class SendClock(unittest.TestCase):
                         "WHERE tenant_id = %s", (T1,))
             before = cur.fetchone()[0]
         with self.assertRaises(ValueError):
-            worker.beat(self.conn, tenant_id=T1, adapter=Wire(),
+            worker.beat(self.conn, fold_conn=self.conn, tenant_id=T1, adapter=Wire(),
                         send_clock=datetime(2026, 10, 27, 12, 0))
         with self.conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM spine.event_staging "

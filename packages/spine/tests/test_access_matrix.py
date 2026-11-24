@@ -211,7 +211,7 @@ class AccessMatrixTest(unittest.TestCase):
         """The granted set, exactly. A new grant cannot appear silently,
         and removing one cannot pass unnoticed either — both directions,
         because a one-sided check is not a security test."""
-        # **THE RUNTIME ROLE IS EXCLUDED HERE AND RULED BY RULE INSTEAD**
+        # **THE RUNTIME ROLES ARE EXCLUDED HERE AND RULED BY RULE INSTEAD**
         # (test_the_RUNTIME_role_holds_exactly_its_RULE below). 0116's
         # spine_app is Q8's founder-ruled arc — "the app connects as a
         # NOBYPASSRLS role… the first thing that ever ships is the clean
@@ -219,10 +219,10 @@ class AccessMatrixTest(unittest.TestCase):
         # isolation by RLS), so pinning its hundreds of cells one reason
         # at a time would be a hand-list of a generated fact: exactly the
         # shape this file exists to avoid. The READER roles stay pinned
-        # cell by cell; the ONE runtime role is asserted against its own
-        # generated rule, both directions.
+        # cell by cell; the two runtime roles are asserted against their
+        # own generated rules, both directions.
         live = {cell for cell, ok in self.matrix.items() if ok
-                and cell[0] != "spine_app"
+                and cell[0] not in {"spine_app", "spine_fold"}
                 and not self._is_owner(cell)}
         pinned = set(GRANTED)
         appeared = live - pinned
@@ -382,10 +382,13 @@ class AccessMatrixTest(unittest.TestCase):
             "+ the orthogonal re-rule) — the six-class reference, GLOBAL "
             "+ GRANTED TO NO ROLE.)")
         self.assertEqual(
-            len(self.roles), 5,
+            len(self.roles), 8,
             f"the role count moved to {len(self.roles)}. A role is the "
             "widest possible change to who can reach anything; it does "
-            "not move without a decision record. (4→5 on 2026-08-27 is "
+            "not move without a decision record. (5→8 for 0143's "
+            "separate spine_fold writer, spine_protected_owner and "
+            "restricted spine_handoff_lock owner, all NOLOGIN by migration; "
+            "4→5 on 2026-08-27 is "
             "0116's spine_app — THE RUNTIME ROLE, Q8's founder-ruled arc "
             "executed by THE THIRTEENTH COUNCIL's Movement 3: NOLOGIN "
             "NOSUPERUSER NOBYPASSRLS, the identity the application "
@@ -403,25 +406,19 @@ class AccessMatrixTest(unittest.TestCase):
         # document written to be careful, was wrong.
 
     def test_NO_application_role_may_WRITE_anywhere(self):
-        """Every application role in this system is a READER. A writer
-        would be a design change, not a grant — the write paths run as
-        the migration/owner identity, and nothing that serves a request
-        holds INSERT, UPDATE or DELETE on anything.
+        """Reader roles stay read-only; app and fold writes are checked
+        against separate generated rules below.
 
         **Ownership is derived from `pg_class.relowner`, not from a name
         list**, because an owner holds every privilege implicitly and
         excluding owners by naming them would re-introduce the
         hand-maintained list this file exists to avoid."""
-        # spine_app is NOT in this sweep, by the ruled succession: it is
-        # the RUNTIME identity (Q8/0116), and the runtime's writes ARE the
-        # application's own — intake, the worker's organs, the seals —
-        # RLS-bound and refused cross-campus by the policy's WITH CHECK
-        # (proven live in the harness). The law this test keeps is
-        # untouched for every READER role: a reader that writes is still
-        # a design change needing a decision. spine_app's exact write
-        # surface (INSERT+UPDATE, never DELETE) is held by the RULE test.
+        # 0143 separates the producer and fold runtimes. Their exact table
+        # reaches are checked below; a reader acquiring a write remains
+        # a distinct change needing its own reason.
         writes = {cell for cell, ok in self.matrix.items()
-                  if ok and cell[2] != "SELECT" and cell[0] != "spine_app"
+                  if ok and cell[2] != "SELECT"
+                  and cell[0] not in {"spine_app", "spine_fold"}
                   and not self._is_owner(cell)}
         self.assertEqual(
             writes, set(),
@@ -430,23 +427,29 @@ class AccessMatrixTest(unittest.TestCase):
             "change that needs a decision, not a GRANT.")
 
     def test_the_RUNTIME_role_holds_exactly_its_RULE(self):
-        """**THE FIFTH ROLE, RULED BY RULE — generated, both directions.**
-        0116's design sentence is one line: capability broad, isolation
-        by RLS. This asserts that sentence as a fact over EVERY surface:
-        spine.* → SELECT+INSERT+UPDATE and NEVER DELETE (the stores are
-        INSERT-only by trigger, and a role that cannot DELETE at all is
-        one fewer thing a compromised app can try); intake_meta.* →
-        S/I/U/D (the damper's own person-blind cache, whose window reset
-        deletes by design); console.* and graph.* → SELECT only. Both directions, so a widening (a DELETE
-        appearing anywhere, a write appearing on a read surface) and a
-        narrowing (a spine table the app can no longer serve) each move
-        this test the day they happen."""
+        """The app keeps its 0116 reach except for 0143's seven protected
+        tables: spine.* SELECT+INSERT+UPDATE and NEVER DELETE (0116's rule;
+        ruling 160 and #482 D1: the intake queue is marked and scrubbed,
+        never deleted from); intake_meta.* S/I/U/D; console.* and graph.*
+        SELECT only. Every table-level cell is compared both ways; the
+        boundary module checks columns."""
         mismatches = []
         for surface, _kind, _owner in self.surfaces:
             schema = surface.split(".")[0]
             if schema == "spine":
                 want = {"SELECT": True, "INSERT": True,
                         "UPDATE": True, "DELETE": False}
+                if surface in {
+                    "spine.tenants", "spine.event_staging",
+                    "spine.staging_quarantine", "spine.events",
+                    "spine.chain_state", "spine.card_merkle",
+                    "spine.checkpoints",
+                }:
+                    # 0143's column-specific producer/status grants are
+                    # checked by the role boundary module. The matrix asks
+                    # only for table-level privileges.
+                    want["INSERT"] = False
+                    want["UPDATE"] = False
             elif schema == "intake_meta":
                 # the damper's own cache: dedup hashes that cannot
                 # identify a person (0011) and expiring device meta
@@ -464,12 +467,37 @@ class AccessMatrixTest(unittest.TestCase):
                     mismatches.append((surface, priv, got))
         self.assertEqual(
             mismatches, [],
-            "spine_app's reach drifted from 0116's ruled rule "
-            "(spine=S/I/U never DELETE; intake_meta=S/I/U/D; "
+            "spine_app's reach drifted from 0116 plus 0143's narrowed "
+            "producer/fold boundary (spine=S/I/U except seven protected "
+            "relations; never DELETE; intake_meta=S/I/U/D; "
             "console/graph=SELECT only): "
             f"{mismatches}. A widening is a new power needing its "
             "restraint in the same breath; a narrowing is an app that "
             "can no longer serve its own campus.")
+
+    def test_the_FOLD_role_holds_only_its_table_level_rule(self):
+        """0143's fold role reads staging/chain tables and writes proof
+        sinks. Artifact proof reads, folded, chain-head and poison grants
+        are column-specific and checked by the boundary module/guard."""
+        mismatches = []
+        readable = {
+            "spine.event_staging", "spine.events", "spine.chain_state",
+            "spine.card_merkle", "spine.checkpoints",
+        }
+        insertable = {
+            "spine.events", "spine.chain_state", "spine.card_merkle",
+            "spine.checkpoints",
+        }
+        for surface, _kind, _owner in self.surfaces:
+            for priv in PRIVILEGES:
+                want = (surface in readable if priv == "SELECT" else
+                        surface in insertable if priv == "INSERT" else
+                        False)
+                got = self.matrix[("spine_fold", surface, priv)]
+                if got != want:
+                    mismatches.append((surface, priv, got, want))
+        self.assertEqual(mismatches, [],
+                         f"spine_fold table-level reach drifted: {mismatches}")
 
     def test_the_ROUTING_READER_cannot_reach_the_BASE_TABLES_it_reads_through(self):
         """The matrix's own witness that the gate is structural.

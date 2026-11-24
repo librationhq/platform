@@ -63,6 +63,7 @@ import psycopg  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import install_app_login
 from packages.spine.understand.health_store import (  # noqa: E402
     HEALTH_PROVIDER, DbProviderHealth, health_provider)
 from packages.spine.understand.pipeline import BREAKER  # noqa: E402
@@ -116,7 +117,7 @@ class RoutedByRatifiedRows(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = T1
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
         with cls.conn.cursor() as cur:
@@ -424,7 +425,7 @@ class RoutedByRatifiedRows(unittest.TestCase):
         back to the documented constant; and a later ratification MOVES the
         key (an anthropic wildcard ratified a day later wins)."""
         factory = (lambda: psycopg.connect(db_util.DSN, autocommit=True))
-        writer = worker.durable_health(db_util.DSN, self.conn)
+        writer = worker.durable_health(os.environ["SPINE_DATABASE_URL"], self.conn)
         reader = DbProviderHealth(factory,
                                   provider=health_provider(self.conn))
         self.assertEqual(writer.provider, "fireworks")
@@ -434,7 +435,7 @@ class RoutedByRatifiedRows(unittest.TestCase):
         with self._bare():
             self.assertEqual(health_provider(self.conn), HEALTH_PROVIDER)
             self.assertEqual(
-                worker.durable_health(db_util.DSN, self.conn).provider,
+                worker.durable_health(os.environ["SPINE_DATABASE_URL"], self.conn).provider,
                 HEALTH_PROVIDER,
                 "with nothing ratified the key must be the documented "
                 "fallback — legacy readers keep their breaker")
@@ -457,7 +458,7 @@ class RatifiedFireworksCampus(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = T1
         from fastapi.testclient import TestClient
 
@@ -477,7 +478,7 @@ class RatifiedFireworksCampus(unittest.TestCase):
             cur.execute("DELETE FROM spine.provider_health")
 
     def test_an_outage_the_WORKERS_breaker_records_ELEVATES_the_911_line_under_the_ROUTED_key(self):
-        writer = worker.durable_health(db_util.DSN, self.conn)
+        writer = worker.durable_health(os.environ["SPINE_DATABASE_URL"], self.conn)
         self.assertEqual(writer.provider, "fireworks")
         r = self.client.get("/api/intake/safety-posture")
         self.assertEqual(r.status_code, 200, r.text)

@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from packages.spine.api.app import app
 from packages.spine.tests import db_util
+from packages.spine.tests.app_role_fixture import install_app_login
 from packages.spine.workorder.store import (OwnStore, close_work_order,
                                             draft_work_order)
 
@@ -22,7 +23,7 @@ class DispositionPreflight(unittest.TestCase):
     def setUpClass(cls):
         cls.addClassCleanup(db_util.stop_db)
         db_util.start_db()
-        os.environ['SPINE_DATABASE_URL'] = db_util.DSN
+        os.environ['SPINE_DATABASE_URL'] = install_app_login(cls)
         os.environ['SPINE_TENANT_ID'] = T
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
         cls.addClassCleanup(cls.conn.close)

@@ -63,6 +63,34 @@ records is that the class needs a mechanism that bounds it.
 from __future__ import annotations
 
 
+# Connection admission reads these two columns alongside the authenticated
+# role in one statement. Keep the projection and its strict comparison here.
+SESSION_TENANT_COLUMNS = (
+    "pg_catalog.current_setting('app.tenant_id', true), "
+    "spine.current_tenant()::text"
+)
+TENANT_POLICY_EXPRESSION = "(tenant_id = spine.current_tenant())"
+
+
+def matches_session_tenant(observed, expected: str) -> bool:
+    """Require the declared and resolved context to equal the intended tenant.
+
+    Compared as UUIDs (`_canonical`, below), never as the text a caller
+    happened to type (#482 G3, 2026-11-24): the law's attack of round one
+    configured a lawful upper-case campus id and every application socket
+    was refused, her report answering 500, while PostgreSQL matched the
+    row fine; `_canonical` exists because a door was once refused for
+    exactly this."""
+    if not (isinstance(expected, str) and expected):
+        return False
+    if not isinstance(observed, (tuple, list)) or len(observed) != 2:
+        return False
+    declared, resolved = observed
+    return (declared is not None and resolved is not None
+            and _canonical(declared) == _canonical(expected)
+            and _canonical(resolved) == _canonical(expected))
+
+
 def _canonical(value) -> str:
     """Compare tenants as UUIDs, not as strings a caller happened to
     type. A door passed an upper-case UUID and got a SPURIOUS refusal

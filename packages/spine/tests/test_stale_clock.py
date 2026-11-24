@@ -29,6 +29,7 @@ import psycopg  # noqa: E402
 from packages.spine.escalation import (  # noqa: E402
     resolve_stale_task, sweep_stale)
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import install_app_login
 
 # …ec — minted HERE, claimed nowhere else (a door caught the first
 # cut squatting …e2, test_console_notices' own campus).
@@ -41,7 +42,7 @@ class StaleClock(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = TENANT
         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)

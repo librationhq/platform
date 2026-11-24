@@ -56,6 +56,7 @@ from packages.spine.api import session
 from packages.spine.notify import send
 from packages.spine.statespec import model
 from packages.spine.tests import db_util
+from packages.spine.tests.enclosure_fixture import leave_fictional_enclosure
 from packages.spine.tests import test_living_loop as living
 from packages.spine.tests.test_journey_1_member_reports import (
     _page_headers, _page_html, _page_texts)
@@ -324,10 +325,12 @@ class MemberDoor(unittest.TestCase):
         # ── THE ENDING: the terminal organ, under the pinned authority.
         sign, ca, _ = self._authority()
         self._one_authority(sign)
-        out = worker.beat(self.conn, tenant_id=T1, adapter=living.FakeWire(),
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T1, adapter=living.FakeWire(),
                           sign=sign, trusted_ca_pem=ca, now=living.NOW)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"],
+        self.assertEqual(out["terminal"]["sealing"]["sealed"], 1)
+        self.assertEqual({k: v for k, v in out["terminal"].items()
+                          if k != "sealing"},
                          {"resolved": 1, "returned": 0, "held": []})
         last = says(_page(hall(door.SEATED["closed_verified"]), private),
                     "once the fix was proven")
@@ -433,10 +436,7 @@ class MemberDoor(unittest.TestCase):
             "The Loop Hall laundry room door will not latch.")
         from packages.spine.api import receipt_door as door
         self.assertEqual(self._get(f"/r/{receipt}").status_code, 200)
-        with self.conn.cursor() as cur:
-            cur.execute("UPDATE spine.tenants SET synthetic = false "
-                        "WHERE tenant_id = %s", (T1,))
-        self.addCleanup(self._fictional_again)
+        leave_fictional_enclosure(self, self.conn, T1)
         closed = self._get(f"/r/{receipt}")
         nowhere = self._get(NOWHERE)
         self.assertEqual((closed.status_code, closed.content),

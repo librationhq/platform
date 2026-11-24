@@ -70,7 +70,16 @@ no tenant-NULL row is seeded, so neither every campus reading them nor
 the write grant db-apply names is seen, and that policy narrowed to
 `false` passes. Views are out of scope as well; db-apply's anti-witness
 (§12) reads those.
+
+0143 addendum: the app no longer has broad writes to eight protected
+tables. This probe temporarily grants those writes inside its always-
+rolled-back administrator fixture so the RLS policy is still exercised
+independently of grants. The actual narrow privileges are checked by the
+role-boundary module and the generated access matrix. The 0143 event guard
+is suspended only during fixture DDL, restored before the app-role probe,
+and independently attested after each rollback.
 """
+import contextlib
 import pathlib
 import sys
 import unittest
@@ -80,11 +89,17 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.fold_guard_util import assert_guard_census  # noqa: E402
 from packages.spine.tests.test_migrations import GLOBAL_TABLES  # noqa: E402
 
 A = "00000000-0000-4000-8000-0000000000a1"   # fictional, rowless tenants
 B = "00000000-0000-4000-8000-0000000000b2"
 ROLE = "spine_app"
+PROTECTED = {
+    "spine.tenants", "spine.operator_roles", "spine.event_staging",
+    "spine.staging_quarantine", "spine.events", "spine.chain_state",
+    "spine.card_merkle", "spine.checkpoints",
+}
 
 #: A value for each type a NOT NULL column without a default carries today.
 #: ponytail: nine types, measured; a new type names its table not probed,
@@ -97,6 +112,24 @@ FILL = {"uuid": "gen_random_uuid()", "text": "'rls-probe'", "jsonb": "'{}'",
 
 class NotProbed(Exception):
     pass
+
+
+@contextlib.contextmanager
+def _admin_ddl(cur):
+    """Permit the original rollback-only policy/constraint sabotage.
+
+    0143's owner event guard must refuse weakened committed catalogs, so
+    only the privileged fixture suspends it while preparing a throwaway
+    transaction. Restore the session setting before switching to app role;
+    the surrounding transaction always rolls every change back.
+    """
+    cur.execute("SELECT current_setting('event_triggers')")
+    prior = cur.fetchone()[0]
+    cur.execute("SELECT set_config('event_triggers', 'off', true)")
+    try:
+        yield
+    finally:
+        cur.execute("SELECT set_config('event_triggers', %s, true)", (prior,))
 
 
 def _tables(cur):
@@ -136,6 +169,11 @@ def probe(conn, table):
     tenant, all as `spine_app`. Returns the defects (empty: it isolates);
     raises NotProbed when the probe cannot reach the question."""
     with conn.transaction(force_rollback=True), conn.cursor() as cur:
+        if table in PROTECTED:
+            # Grant before the inventory below: it records the reach this
+            # policy-only fixture actually drives, including UPDATE.
+            with _admin_ddl(cur):
+                cur.execute(f"GRANT INSERT, UPDATE ON {table} TO {ROLE}")
         for grant in ("SELECT", "INSERT"):
             cur.execute("SELECT has_table_privilege(%s, %s, %s)",
                         (ROLE, table, grant))
@@ -168,11 +206,12 @@ def probe(conn, table):
         # Foreign keys are DROPPED, not disabled: 0035's event trigger
         # (0047's predicate) puts every internal trigger back to ALWAYS
         # after any DDL, so `DISABLE TRIGGER ALL` does not hold them.
-        cur.execute(f"ALTER TABLE {table} DISABLE TRIGGER USER")
-        cur.execute("SELECT conname FROM pg_constraint WHERE conrelid ="
-                    " %s::regclass AND contype IN ('c', 'f')", (table,))
-        for (name,) in cur.fetchall():
-            cur.execute(f'ALTER TABLE {table} DROP CONSTRAINT "{name}"')
+        with _admin_ddl(cur):
+            cur.execute(f"ALTER TABLE {table} DISABLE TRIGGER USER")
+            cur.execute("SELECT conname FROM pg_constraint WHERE conrelid ="
+                        " %s::regclass AND contype IN ('c', 'f')", (table,))
+            for (name,) in cur.fetchall():
+                cur.execute(f'ALTER TABLE {table} DROP CONSTRAINT "{name}"')
         insert = _insert(cur, table)
         cur.execute(f"SET LOCAL ROLE {ROLE}")
         defects = []
@@ -273,6 +312,11 @@ class RowLevelSecurityProbe(unittest.TestCase):
         cls.conn.close()
         db_util.stop_db()
 
+    def tearDown(self):
+        # A committed weakening, disabled event trigger or changed trusted
+        # body must not survive the rollback-only probe.
+        assert_guard_census(self.conn)
+
     def test_the_TABLES_WITHOUT_RLS_are_exactly_the_DOCUMENTED_GLOBALS(self):
         self.assertEqual(
             {t for t, on in self.tables.items() if not on}, GLOBAL_TABLES,
@@ -331,8 +375,9 @@ class RowLevelSecurityProbe(unittest.TestCase):
             table, policy = cur.fetchone()
             self.assertEqual(probe(self.conn, table), [],
                              f"{table} leaks before the sabotage")
-            cur.execute(f'ALTER POLICY "{policy}" ON {table}'
-                        " USING (true) WITH CHECK (true)")
+            with _admin_ddl(cur):
+                cur.execute(f'ALTER POLICY "{policy}" ON {table}'
+                            " USING (true) WITH CHECK (true)")
             defects = probe(self.conn, table)
         self.assertIn("tenant B READS tenant A's row", defects, table)
         self.assertIn("tenant B WROTE a row carrying tenant A's id",
@@ -346,9 +391,10 @@ class RowLevelSecurityProbe(unittest.TestCase):
         table = self.rls[0]
         with self.conn.transaction(force_rollback=True), \
                 self.conn.cursor() as cur:
-            cur.execute(f"CREATE POLICY rls_probe_relabel ON {table} FOR"
-                        " UPDATE USING (tenant_id = spine.current_tenant())"
-                        " WITH CHECK (true)")
+            with _admin_ddl(cur):
+                cur.execute(f"CREATE POLICY rls_probe_relabel ON {table} FOR"
+                            " UPDATE USING (tenant_id = spine.current_tenant())"
+                            " WITH CHECK (true)")
             defects = probe(self.conn, table)
         self.assertEqual(
             defects, ["tenant B RELABELLED a row to tenant A (1)"], table)
@@ -361,11 +407,12 @@ class RowLevelSecurityProbe(unittest.TestCase):
         table = self.rls[0]
         with self.conn.transaction(force_rollback=True), \
                 self.conn.cursor() as cur:
-            cur.execute(f"CREATE POLICY rls_probe_seed ON {table} AS"
-                        " RESTRICTIVE FOR INSERT"
-                        f" WITH CHECK (tenant_id = '{A}')")
-            cur.execute(f"CREATE POLICY rls_probe_read ON {table} FOR"
-                        " SELECT USING (true)")
+            with _admin_ddl(cur):
+                cur.execute(f"CREATE POLICY rls_probe_seed ON {table} AS"
+                            " RESTRICTIVE FOR INSERT"
+                            f" WITH CHECK (tenant_id = '{A}')")
+                cur.execute(f"CREATE POLICY rls_probe_read ON {table} FOR"
+                            " SELECT USING (true)")
             defects = probe(self.conn, table)
         self.assertEqual(defects, ["tenant B READS tenant A's row",
                                    "no tenant context READS tenant A's row"],

@@ -24,6 +24,8 @@ from typing import Literal
 from urllib.parse import parse_qs
 
 import psycopg
+from packages.spine.runtime_identity import (ConsoleReaderRefused,
+                                             open_app_connection)
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
@@ -157,7 +159,7 @@ def _dsn() -> str:
 
 @contextmanager
 def _conn():
-    conn = psycopg.connect(_dsn(), autocommit=True)
+    conn = open_app_connection(_dsn(), os.environ["SPINE_TENANT_ID"])
     try:
         yield conn
     finally:
@@ -177,7 +179,7 @@ def _safety_line_elevated() -> bool:
     read explicitly returns false. The earlier "not built" description
     applied before this change. It does not consume the report response's
     `safety_line_elevated` field. Read from the DURABLE breaker
-    (piece 1) — a GLOBAL table this owner connection may read directly, no
+    (piece 1) — a GLOBAL table this app connection may read directly, no
     tenant scope.
 
     **FAIL TOWARD OPEN (the piece-1 door's rule):** ANY error reading the
@@ -195,9 +197,16 @@ def _safety_line_elevated() -> bool:
         # keeps its own factory (each op wants its own transaction).
         with _conn() as conn:
             return DbProviderHealth(
-                lambda: psycopg.connect(_dsn(), autocommit=True),
+                lambda: open_app_connection(
+                    _dsn(), os.environ["SPINE_TENANT_ID"]),
                 provider=health_provider(conn)).is_open
     except Exception:  # noqa: BLE001 — uncertainty elevates, never hides
+        # A REFUSED SOCKET ELEVATES TOO (#482 C4 ii, 2026-11-23): stage three
+        # re-raised `AppConnectionRefused` here, so a socket refused for
+        # drift answered the posture route 500 instead of the safe answer.
+        # The refusal is still loud where it belongs (every door that needs
+        # the socket refuses); this read only decides how prominent the 911
+        # line is, and on our uncertainty it is prominent.
         return True
 
 
@@ -770,7 +779,18 @@ def console_queue() -> QueuePage:
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
-        return read_queue(conn, tenant_id=tenant_id)
+        try:
+            return read_queue(conn, tenant_id=tenant_id)
+        except ConsoleReaderRefused as exc:
+            raise _reader_refused(exc) from None
+
+
+def _reader_refused(exc: ConsoleReaderRefused) -> HTTPException:
+    """#482 D4: a drift in the console reader's catalog refuses the
+    console's reads, with its cause named, and nothing else. The socket was
+    admitted (identity, campus, narrowed writes), so intake goes on."""
+    return HTTPException(503, detail={"refused": "console_reader",
+                                      "cause": str(exc)})
 
 
 @app.get("/api/console/cards/{card_id}/evidence",
@@ -798,8 +818,11 @@ def console_card_evidence(card_id: uuid.UUID) -> list[EvidenceRow]:
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
-        return read_evidence(conn, tenant_id=tenant_id,
-                             card_id=str(card_id))
+        try:
+            return read_evidence(conn, tenant_id=tenant_id,
+                                 card_id=str(card_id))
+        except ConsoleReaderRefused as exc:
+            raise _reader_refused(exc) from None
 
 
 @app.post("/api/reports", response_model=ReportOut, responses={

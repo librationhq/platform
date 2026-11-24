@@ -91,6 +91,7 @@ from packages.spine.protect import discharge_audience  # noqa: E402
 from packages.spine.reasons import has_visible_character  # noqa: E402
 from packages.spine.route.apply import override  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import install_app_login
 
 T1 = db_util.TENANT
 PW = "meridian-sandbox"
@@ -1271,7 +1272,7 @@ class Routes(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         os.environ["SPINE_TENANT_ID"] = T1
         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
         from fastapi.testclient import TestClient

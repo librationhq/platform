@@ -92,6 +92,8 @@ from packages.spine.console.posture import read_send_posture  # noqa: E402
 from packages.spine.notify.cascade import plan_channels  # noqa: E402
 from packages.spine.notify.sms import SendRefused  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import (install_app_login,
+                                                   install_fold_login)
 from packages.spine.understand.contracts import STEPS  # noqa: E402
 from packages.spine.understand.prompts import (  # noqa: E402
     prompts_for as ratified_prompts)
@@ -427,7 +429,7 @@ def prepare_living_campus(cls):
     # The TestClient's process IS this process, so the routes read the
     # same database the worker beats against. A FIXED signing secret
     # makes sign-in deterministic (`test_console_approve.py`'s protocol).
-    os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+    os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
     os.environ["SPINE_TENANT_ID"] = T1
     os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
     from fastapi.testclient import TestClient
@@ -577,7 +579,7 @@ class LivingLoop(unittest.TestCase):
         """ONE beat of the real worker, on a real autocommit connection —
         the same shape `run_forever` gives it."""
         return worker.beat(
-            self.conn, tenant_id=T1, adapter=wire, email_adapter=mail,
+            self.conn, fold_conn=self.conn, tenant_id=T1, adapter=wire, email_adapter=mail,
             understanding=(self._understanding(urgency) if understanding
                            else None),
             sign=sign, now=NOW)
@@ -1796,15 +1798,18 @@ class LivingLoop(unittest.TestCase):
                for s in (_signal.SIGTERM, _signal.SIGINT)}
         self.addCleanup(lambda: [_signal.signal(s, h)
                                  for s, h in old.items()])
+        fold_dsn = install_fold_login(self)
         with contextlib.redirect_stdout(io.StringIO()) as boot, \
-                mock.patch.dict(os.environ, {}):
+                mock.patch.dict(os.environ,
+                                {"SPINE_FOLD_DATABASE_URL": fold_dsn}):
             # NOTHING configured means no developer shell's local TSA either.
             os.environ.pop("SPINE_LOCAL_TSA_DIR", None)
             os.environ.pop("SPINE_TSA_CA", None)  # nor its pin (door 4470 A8)
             self.assertEqual(worker.main(["--once"]), 0)
         self.assertIn("wires unconfigured — sms (no provider), "
                       "email (no provider)", boot.getvalue())
-        out = worker.run_forever(db_util.DSN, tenant_id=T1, once=True)
+        out = worker.run_forever(os.environ["SPINE_DATABASE_URL"], fold_dsn=fold_dsn,
+                                 tenant_id=T1, once=True)
         self.assertIn("unconfigured", out["understanding"])
         self.assertIn("unconfigured", out["dispatch"])
         self.assertEqual(out["errors"], {})
@@ -1829,7 +1834,7 @@ class LivingLoop(unittest.TestCase):
         hole the interstitial-debt tripwire existed to catch.
         """
         import inspect
-        health = worker.durable_health(db_util.DSN, self.conn)
+        health = worker.durable_health(os.environ["SPINE_DATABASE_URL"], self.conn)
         self.assertIsInstance(health, DbProviderHealth)
         self.assertEqual(health.provider, health_provider(self.conn))
         self.assertEqual(health.provider, "fireworks",
@@ -1929,7 +1934,7 @@ class LivingLoop(unittest.TestCase):
         routed = self._report("The hallway lights in Loop Hall are out.")
         mind = self._assemble(fake)
         self.assertEqual(mind.provider, "anthropic")
-        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW)
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T1, understanding=mind, now=NOW)
         self.assertEqual(out["errors"], {})
         providers = self._run_providers(routed)
         self.assertEqual(len(providers), len(STEPS))
@@ -1987,7 +1992,7 @@ class LivingLoop(unittest.TestCase):
         card = self._report("The Loop Annex stairwell light is flickering "
                             "and the handrail is loose.")
         mind = self._assemble(fake)
-        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW)
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T1, understanding=mind, now=NOW)
         self.assertEqual(out["errors"], {})
 
         rows = self._run_served(card)
@@ -2046,7 +2051,7 @@ class LivingLoop(unittest.TestCase):
         self.addCleanup(fake.close)
         card = self._report("The annex bike room door is propped open again.")
         mind = self._assemble(fake)
-        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW)
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T1, understanding=mind, now=NOW)
         self.assertEqual(out["errors"], {})
 
         rows = self._run_served(card)
@@ -2108,7 +2113,7 @@ class LivingLoop(unittest.TestCase):
         # AND THE BEAT IS EXACTLY THE SHAPE IT IS TODAY: the organ says
         # `unconfigured` and drives nothing — never a zero that reads like a
         # quiet campus.
-        out = worker.beat(self.conn, tenant_id=T1, understanding=None, now=NOW)
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T1, understanding=None, now=NOW)
         self.assertIn("unconfigured", out["understanding"])
         self.assertEqual(out["errors"], {})
 
@@ -2224,7 +2229,7 @@ class LivingLoop(unittest.TestCase):
         mind = self._assemble(fake)
         self.assertIsNotNone(mind, "the assembler refused a complete bundle")
 
-        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW)
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T1, understanding=mind, now=NOW)
         self.assertEqual(out["errors"], {})
         self.assertEqual(out["understanding"]["failures"], [])
         self.assertGreaterEqual(out["understanding"]["understood"], 1)
@@ -2280,7 +2285,7 @@ class LivingLoop(unittest.TestCase):
         self.assertIsNotNone(mind)
         self._report("The annex lights are out and the door will not open.")
 
-        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW)
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T1, understanding=mind, now=NOW)
         self.assertEqual(out["errors"], {})
         outcomes = self._health_outcomes()
         self.assertTrue(
@@ -2324,7 +2329,7 @@ class LivingLoop(unittest.TestCase):
         self.addCleanup(fake.close)
         card = self._report("The east stair light is flickering badly.")
         mind = self._assemble(fake)
-        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW)
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T1, understanding=mind, now=NOW)
 
         self.assertEqual(out["errors"], {})
         self.assertGreaterEqual(out["understanding"]["to_a_human"], 1)
@@ -2400,7 +2405,7 @@ class LivingLoop(unittest.TestCase):
             "the mind is not carrying HIS builder, so this witness measures "
             "a stub's tolerance of an empty card and not the product's")
 
-        out = worker.beat(self.conn, tenant_id=T1, understanding=mind,
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T1, understanding=mind,
                           now=NOW)
         self.assertEqual(out["errors"], {})
         self.assertEqual(
@@ -2483,7 +2488,7 @@ class LivingLoop(unittest.TestCase):
                 worker.assemble_understanding(self.conn, model=model,
                                               window_at=window),
                 "the assembler built a mind with no funded key")
-            out = worker.beat(self.conn, tenant_id=T1, understanding=None,
+            out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T1, understanding=None,
                               now=NOW)
 
         self.assertEqual(out["understanding"], {"unconfigured": (
@@ -2622,7 +2627,7 @@ class LivingLoop(unittest.TestCase):
         for other in campus:
             checkpoint_card(self.conn, tenant_id=T1, card_id=other, sign=sign)
 
-    def _skeptic(self, card, ca_path):
+    def _skeptic(self, card, ca_path, *, proof_conn=None):
         """The route's export of `card`, verified by the standalone verifier
         in its own process with the CA and the head pinned. Returns the
         verified events in seal order."""
@@ -2632,7 +2637,7 @@ class LivingLoop(unittest.TestCase):
 
         from packages.spine.tests.test_third_party_verifier import VERIFIER
 
-        with self.conn.cursor() as cur:
+        with (proof_conn if proof_conn is not None else self.conn).cursor() as cur:
             cur.execute("SELECT head_seq, head_hash FROM spine.chain_state "
                         "WHERE tenant_id = %s", (T1,))
             head_seq, head_hash = cur.fetchone()
@@ -2694,7 +2699,7 @@ class LivingLoop(unittest.TestCase):
             "dark.")
 
         # ── NO PINNED AUTHORITY: the organ is `unconfigured`, nothing moves.
-        blind = worker.beat(self.conn, tenant_id=T1, adapter=FakeWire(),
+        blind = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T1, adapter=FakeWire(),
                             sign=sign, now=NOW)
         self.assertEqual(blind["errors"], {})
         self.assertEqual(set(blind["terminal"]), {"unconfigured"})
@@ -2706,10 +2711,13 @@ class LivingLoop(unittest.TestCase):
         self._one_authority(sign)
 
         # ── THE ENDING: one beat, the signer and its pinned CA.
-        out = worker.beat(self.conn, tenant_id=T1, adapter=FakeWire(),
+        out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T1, adapter=FakeWire(),
                           sign=sign, trusted_ca_pem=ca, now=NOW)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"], {"resolved": 1, "returned": 0, "held": []})
+        self.assertEqual(out["terminal"]["sealing"]["sealed"], 1)
+        self.assertEqual({k: v for k, v in out["terminal"].items()
+                          if k != "sealing"},
+                         {"resolved": 1, "returned": 0, "held": []})
         self.assertEqual(tuple_of(card),
                          ("resolved", "verified_resolved", "protect_complete"))
         [final] = self._payloads(card, "card.proof_finalized")
@@ -2788,11 +2796,32 @@ class LivingLoop(unittest.TestCase):
         waiting = {"resolved": 0, "returned": 0, "held": []}
 
         def beat(wire=None):
-            out = worker.beat(self.conn, tenant_id=T1,
+            def stored():
+                return self.conn.execute(
+                    "SELECT (SELECT count(*) FROM spine.events WHERE tenant_id=%s "
+                    "AND literal IN ('card.proof_finalized','card.reterminalized')), "
+                    "(SELECT count(*) FROM spine.checkpoints WHERE tenant_id=%s)",
+                    (T1, T1)).fetchone()
+            before = stored()
+            out = worker.beat(self.conn, fold_conn=self.conn, tenant_id=T1,
                               adapter=wire or FakeWire(), sign=sign,
                               trusted_ca_pem=ca, now=NOW)
             self.assertEqual(out["errors"], {})
-            return out["terminal"]
+            terminal = dict(out['terminal'])
+            moved = terminal['resolved'] + terminal['returned']
+            after = stored()
+            self.assertEqual(after[0] - before[0], moved)
+            if moved:
+                self.assertEqual(terminal.pop('sealing'), {
+                    'sealed': moved, 'quarantined': 0, 'anchored': moved,
+                    'anchoring': 'on', 'tenant_anchored': 1})
+                # Card and domain-separated tenant checkpoints share the one
+                # checkpoint store; the terminal seal owes both kinds.
+                self.assertGreaterEqual(after[1] - before[1], moved + 1)
+            else:
+                self.assertNotIn('sealing', terminal)
+            self.assertEqual(set(terminal), {'resolved', 'returned', 'held'})
+            return terminal
 
         def ledger(literal):
             return [e["event_id"] for e in self.client.get(

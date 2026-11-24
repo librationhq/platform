@@ -75,7 +75,9 @@ Both were RED as a failure (`Ran 1 test`, `FAILED (failures=1)`), each at
 ⑤'s assertion that the operator's read shows a beat later than `down`,
 after ① to ④ had passed; the module was green again once both were
 restored. The code below this docstring is unchanged since it was
-measured.**
+measured, except the logins: since FOLD-ROLE-1 (#482) the routes and the
+worker sign in as the application and the fold roles, not as the owner;
+the sabotages were not re-measured after that change.**
 
   * **S1, the cure removed:** `if conn.closed: raise
     psycopg.OperationalError(...)` deleted from `beat`'s `organ()` helper.
@@ -102,6 +104,8 @@ import psycopg
 
 from packages.spine import worker
 from packages.spine.tests import db_util
+from packages.spine.tests.app_role_fixture import (install_app_login,
+                                                   install_fold_login)
 from packages.spine.tests.local_tsa import _generate_local_tsa
 # Modules, not classes: a TestCase imported here would be run here too.
 from packages.spine.tests import test_living_loop as loop
@@ -109,7 +113,10 @@ from packages.spine.tests import test_worker_seams as seams
 
 REPO = Path(__file__).resolve().parents[3]
 VERIFIER = REPO / "verifier" / "verify_libration_export.py"
-RECONNECTING = "the world failed (OperationalError) — reconnecting"
+# FOLD-ROLE-1 (#482): a connection seen closed inside an organ is raised as
+# `worker._WorldFailure` (an OperationalError) and the reconnect line names
+# that class, as `test_worker_seams.StandingWorkerReconnects` reads it.
+RECONNECTING = "the world failed (_WorldFailure) — reconnecting"
 
 
 class StandingWorkerAcrossADatabaseRestart(unittest.TestCase):
@@ -126,6 +133,11 @@ class StandingWorkerAcrossADatabaseRestart(unittest.TestCase):
     def setUpClass(cls):
         cls.addClassCleanup(db_util.stop_db)  # even if database setup fails
         db_util.start_db()
+        # The application and the fold each sign in as their own role, as in
+        # `test_worker_seams.StandingWorkerReconnects`; the owner DSN stays
+        # for this test's own reads of the mark and the head.
+        cls.app_dsn = install_app_login(cls)
+        cls.fold_dsn = install_fold_login(cls)
         tsa = tempfile.TemporaryDirectory(prefix="j4-interrupted-tsa-")
         cls.addClassCleanup(tsa.cleanup)
         _generate_local_tsa(tsa.name)
@@ -133,7 +145,7 @@ class StandingWorkerAcrossADatabaseRestart(unittest.TestCase):
         # What the routes read, seated as the living loop's campus seats it,
         # and restored when the class ends.
         env = mock.patch.dict(os.environ, {
-            "SPINE_DATABASE_URL": db_util.DSN,
+            "SPINE_DATABASE_URL": cls.app_dsn,
             "SPINE_TENANT_ID": db_util.TENANT,
             "SPINE_SESSION_SECRET": "test-session-secret"})
         env.start()
@@ -186,7 +198,8 @@ class StandingWorkerAcrossADatabaseRestart(unittest.TestCase):
             [sys.executable, "-m", "packages.spine.worker", "--interval", "1"],
             cwd=REPO, stdout=out, stderr=subprocess.STDOUT, text=True,
             env={"PATH": os.environ["PATH"],
-                 "SPINE_DATABASE_URL": db_util.DSN,
+                 "SPINE_DATABASE_URL": self.app_dsn,
+                 "SPINE_FOLD_DATABASE_URL": self.fold_dsn,
                  "SPINE_TENANT_ID": db_util.TENANT,
                  "SPINE_LOCAL_TSA_DIR": self.tsa,
                  "SPINE_TSA_CA": self.ca})

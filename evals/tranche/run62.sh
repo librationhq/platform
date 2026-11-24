@@ -56,11 +56,28 @@ for f in "$REPO"/db/migrations/*.sql; do
 done
 echo "migrations applied: $(ls "$REPO"/db/migrations/*.sql | wc -l | tr -d ' ') (scratch cluster $C)"
 
+# 2b · THE APPLICATION'S LOGIN (#482 D8, 2026-11-22). Under the Fold the
+# runner is the application, never the owner: `run_tranche.py` admits its
+# socket through `runtime_identity.open_app_connection`, which refuses any
+# role but `spine_app`. This scratch cluster's `spine_app` gets a LOGIN with
+# a password made here and used only here (it is never printed or stored),
+# and the campus id is read once by the owner, which the app role cannot.
+# The password reaches psql on STANDARD INPUT, never in an argument: an
+# argument is readable in the host's process table while psql runs (#482
+# C4 iii). `printf` is the shell's builtin, so it forks no process either.
+APP_PW="$(openssl rand -hex 24)"
+printf '\\set pw %s\nALTER ROLE spine_app LOGIN PASSWORD :'"'"'pw'"'"';\n' \
+  "$APP_PW" | docker exec -i "$C" psql -U postgres -v ON_ERROR_STOP=1 -q
+TENANT="$(docker exec "$C" psql -U postgres -tAq -v ON_ERROR_STOP=1 \
+  -c "SELECT tenant_id FROM spine.tenants LIMIT 1")"
+[ -n "$TENANT" ] || { echo "NO CAMPUS: spine.tenants is empty"; exit 3; }
+
 # 3 · the key enters the process env only (never printed, never read aloud)
 set -a; . "$REPO/.env"; set +a
 
 # 4 · the run
-export SPINE_DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:5601/postgres"
+export SPINE_DATABASE_URL="postgresql://spine_app:${APP_PW}@127.0.0.1:5601/postgres"
+export SPINE_TENANT_ID="$TENANT"
 export TRANCHE_FILES="danger_silence.json,tripwire_lanes.json,urgency_boundaries.json,duplicate_adjacent.json,channel_shapes.json,packet_blanks.json"
 export TRANCHE_OUT="$OUT"
 echo "out: $OUT"

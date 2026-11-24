@@ -23,8 +23,10 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import install_app_login  # noqa: E402
 from packages.spine.intake import damper, worker  # noqa: E402
 from packages.spine.intake.damper import ADMISSION, submit_report  # noqa: E402
+from packages.spine.runtime_identity import open_app_connection  # noqa: E402
 
 T = db_util.TENANT
 CAP = ADMISSION["unverified_per_window"]
@@ -107,6 +109,107 @@ class DrainWorkerTest(unittest.TestCase):
             cur.execute("UPDATE spine.reports SET received_at = "
                         "received_at - make_interval(secs => %s)",
                         (ADMISSION["window_seconds"] * 5,))
+
+    # FOLD-ROLE-1: the production worker now opens a direct spine_app
+    # socket. These paths must work through that socket, not the owner
+    # connection used above to seed and inspect the isolated fixture.
+    # Replayed onto #510 (2026-11-22, #482 stage three): the drain MARKS a
+    # finished row and removes its words, never deletes it (ruling 160), so
+    # each witness reads what is still WAITING and requires every done row
+    # to stay, scrubbed. ~~"deletes a normally drained overflow row"~~.
+    def test_app_role_marks_a_normally_drained_overflow_row(self):
+        queued = self._flood(CAP + 2)
+        self.assertGreater(queued, 0)
+        total = self._q("SELECT count(*) FROM spine.intake_overflow")
+        self._roll_the_window()
+        with open_app_connection(install_app_login(self), T) as app:
+            out = worker.drain_tick(app, tenant_id=T)
+        self.assertGreater(out["drained"], 0)
+        self.assertLess(self._waiting(), queued)
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.intake_overflow"), total,
+            "the app's drain deleted a row instead of marking it")
+        self.assertTrue(self._done_rows_hold_no_words())
+
+    def test_app_role_quarantines_and_marks_poison(self):
+        self._flood(CAP + 2)
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.intake_overflow (tenant_id, payload, "
+                "priority) VALUES (%s, %s, 'tripwire_lexicon')",
+                (T, '{"source_channel": "member_web"}'))
+        self._roll_the_window()
+        with open_app_connection(install_app_login(self), T) as app:
+            out = worker.drain_tick(app, tenant_id=T)
+        self.assertGreater(out["drained"], 0)
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.staging_quarantine"), 1)
+        self.assertEqual(
+            self._waiting("priority = 'tripwire_lexicon'"), 0)
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.intake_overflow WHERE "
+                    "priority = 'tripwire_lexicon' AND drained_at IS NOT NULL"),
+            1, "the poison row was deleted instead of marked")
+        self.assertTrue(self._done_rows_hold_no_words())
+
+    def test_app_role_sweeps_an_unchanneled_overflow_row(self):
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.intake_overflow (tenant_id, payload) "
+                "VALUES (%s, '{}')", (T,))
+        with open_app_connection(install_app_login(self), T) as app:
+            out = worker.drain_tick(app, tenant_id=T)
+        self.assertEqual(out["swept"], 1)
+        self.assertEqual(self._waiting(), 0)
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.intake_overflow WHERE "
+                    "drained_at IS NOT NULL AND payload = '{}'::jsonb"), 1,
+            "the unchanneled row was deleted instead of marked")
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.staging_quarantine"), 1)
+
+    def test_app_role_cannot_delete_another_tenants_overflow_row(self):
+        """#482 D1: the app holds no DELETE on the queue at all (ruling
+        160), so a DELETE naming another campus's row is refused by the
+        privilege before RLS is consulted, and the drain leaves that row
+        alone."""
+        other = "00000000-0000-4000-8000-000000000902"
+
+        def clean_other():
+            with psycopg.connect(db_util.DSN, autocommit=True) as owner:
+                owner.execute("SELECT set_config('app.tenant_id', %s, false)",
+                              (other,))
+                owner.execute("DELETE FROM spine.intake_overflow WHERE "
+                              "tenant_id = %s", (other,))
+                owner.execute("DELETE FROM spine.tenants WHERE tenant_id = %s",
+                              (other,))
+
+        self.addCleanup(clean_other)
+        with psycopg.connect(db_util.DSN, autocommit=True) as owner:
+            owner.execute("SELECT set_config('app.tenant_id', %s, false)",
+                          (other,))
+            owner.execute(
+                "INSERT INTO spine.tenants "
+                "(tenant_id, slug, display_name, synthetic) "
+                "VALUES (%s, 'overflow-other-902', "
+                "'Other fictional overflow tenant', true)", (other,))
+            foreign_id = owner.execute(
+                "INSERT INTO spine.intake_overflow (tenant_id, payload) "
+                "VALUES (%s, '{}') RETURNING overflow_id",
+                (other,)).fetchone()[0]
+        with open_app_connection(install_app_login(self), T) as app:
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                app.execute(
+                    "DELETE FROM spine.intake_overflow WHERE overflow_id = %s "
+                    "RETURNING overflow_id", (foreign_id,))
+            out = worker.drain_tick(app, tenant_id=T)
+            self.assertEqual(out["swept"], 0)
+        with psycopg.connect(db_util.DSN, autocommit=True) as owner:
+            owner.execute("SELECT set_config('app.tenant_id', %s, false)",
+                          (other,))
+            self.assertEqual(owner.execute(
+                "SELECT count(*) FROM spine.intake_overflow WHERE "
+                "overflow_id = %s", (foreign_id,)).fetchone()[0], 1)
 
     # ── the gap this leg exists to close ──────────────────────────────
     def test_a_standing_tick_drains_a_queue_no_arrival_would_touch(self):

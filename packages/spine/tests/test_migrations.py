@@ -1517,6 +1517,43 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # word's own positive and negative probes are in test_appeal_clock.py.
     # The number is the next free on main; re-key with the migration.
     "0142": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
+    # FOLD-ROLE-1 (0143): three NOLOGIN/non-bypass principals separate the
+    # fold, protected ownership and handoff's fixed table-lock capability.
+    # The new app-to-reader edge permits SET only; the exact membership
+    # options are pinned below and by the actual-app socket witness.
+    # The GRANT spellings are reviewed individually in 0143's source:
+    # app four-column staging/heartbeat/mutable quarantine, fold proof
+    # writes/reads, protected-owner temporary schema CREATE while ownership
+    # is moved. (The candidate's app DELETE on intake_overflow is gone:
+    # #482 D1, 2026-11-22; ruling 160, the drain marks and scrubs, #510.)
+    # ~~Ten~~ Eleven ALTER
+    # FUNCTION spellings move keeper ownership to the protected non-login
+    # role (the eleventh, #482 with #651, 2026-11-24: the keeper of an
+    # appeal act's moment, so no role the runtime or a non-superuser
+    # installer can become may replace its body); a twelfth moves the
+    # handoff helper to its inert limited owner.
+    # Three OR REPLACE statements narrow artifact-proof reads to the four
+    # and six columns actually compared, strengthen shield serialization,
+    # and preserve the 0127 handoff lock's position through that wrapper.
+    # Transient schema CREATE and installer SET access for non-superuser
+    # ownership transfer are revoked in the same migration transaction.
+    # The wrapper's definer body/owner/ACL and role privileges are checked
+    # independently after apply and restore; an unrelated definer refuses.
+    # Named role/owner/column/guard refusals and source body hashes are
+    # re-witnessed by test_fold_role_boundary and the full apply harness.
+    # The real acts are three role creations, 28 grants, three replacements
+    # and twelve ownership alterations. The scanner also retains nine
+    # inert "grant " occurrences inside assert_protected_catalog's dollar
+    # body (comments and refusal messages); they confer no privilege. Keep
+    # them explicit in this conservative lexical inventory, without changing
+    # the scanner or the guard's tested refusal messages/body attestations.
+    # The final eleven lexical GRANTs are those nine followed by the two
+    # real PUBLIC EXECUTEs on the read-only invoker guard functions.
+    "0143": (["CREATE ROLE"] * 3 + ["GRANT"] * 17
+             + ["CREATE OR REPLACE FUNCTION"] * 2 + ["GRANT"] * 3
+             + ["ALTER FUNCTION"] * 11 + ["GRANT"] * 6
+             + ["ALTER FUNCTION", "CREATE OR REPLACE FUNCTION"]
+             + ["GRANT"] * 11),
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
@@ -1592,7 +1629,9 @@ _WEAKENING = re.compile(
     # F-B1 itself creates no new catalog trigger or RLS table.
     # Re-measured 2026-11-22 (issue #634, 0142): the appeal clock's row and
     # truncate guards make 118 ALWAYS, and spine.appeal_clocks 70 RLS; 116
-    # and 69 are history.
+    # and 69 are history. FOLD-ROLE-1's shield guard then makes 119 ALWAYS;
+    # RLS stays 70. Its keeper of an appeal act's moment makes 120 (#482
+    # with #651, 2026-11-24).
     # **NOT WIDENED BEYOND HIS WORDS:** bare `ALTER TABLE … ENABLE
     # TRIGGER` also downgrades an ALWAYS trigger to origin-only and is
     # the same harm; he ruled REPLICA, the corpus carries the bare form
@@ -1722,6 +1761,19 @@ def _authorization_comments() -> dict[str, str]:
 
 
 class TestMigrationCorpus(unittest.TestCase):
+    def test_fold_console_membership_is_set_only(self):
+        migration = next(p for p in MIGRATIONS if p.name.startswith("0143_"))
+        sql = strip_comments(migration.read_text())
+        statements = [" ".join(part.split()).upper()
+                      for part in sql.split(";")]
+        edges = [statement for statement in statements
+                 if statement.startswith("GRANT SPINE_CONSOLE_READER TO ")]
+        self.assertEqual(
+            edges,
+            ["GRANT SPINE_CONSOLE_READER TO SPINE_APP "
+             "WITH ADMIN FALSE, INHERIT FALSE, SET TRUE"],
+            "0143 must grant the actual app only SET on the console reader")
+
     def test_migrations_exist_and_gapless(self):
         self.assertTrue(MIGRATIONS, "db/migrations is empty")
         numbers = [int(p.name.split("_")[0]) for p in MIGRATIONS]
@@ -2022,6 +2074,16 @@ class TestMigrationCorpus(unittest.TestCase):
         REG-1, planned provisional0137, adds its enclosure ALWAYS trigger
         and operator_roles RLS table; planned 0138 only replaces the zone
         CHECK. The full 138-file union therefore carries 116 and 69.
+        **FOLD-ROLE-1, 0143 (after AP1's 0140, #703's index-only 0141 and
+        #634's 0142):** one new named
+        `tenants_synthetic_shield_guard` ALWAYS row trigger raises the
+        comment-stripped count from 116 to 117; the event trigger's
+        `ENABLE ALWAYS` spelling is different and does not enter this
+        row-trigger count. No new table or ENABLE RLS statement. Over the
+        union with #634's appeal clock (118 ALWAYS, 70 RLS) the anchors are
+        ~~119 and 70~~ 120 and 70: 0143 also carries the keeper of an appeal
+        act's moment, one more ALWAYS row trigger (#482 with #651,
+        2026-11-24).
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -2060,9 +2122,15 @@ class TestMigrationCorpus(unittest.TestCase):
         # Re-measured 2026-11-22 (issue #634, 0142): 118 = 116 plus the
         # appeal clock's two ENABLE ALWAYS guards (its row trigger and its
         # truncate trigger); ENABLE RLS 70 = 69 plus spine.appeal_clocks.
+        # FOLD-ROLE-1 (after AP1's index-only 0140, #703's index-only 0141
+        # and #634's 0142) adds the one `tenants_synthetic_shield_guard`
+        # ALWAYS row trigger: 119 = 118 + 1; RLS stays 70.
+        # Re-measured 2026-11-24 (#482 with #651): 0143's keeper of an
+        # appeal act's moment, `an_appeal_act_follows_its_appeal`, is one
+        # more ALWAYS row trigger: 120 = 119 + 1; RLS stays 70.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 118,
+                for s in stripped), 120,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")

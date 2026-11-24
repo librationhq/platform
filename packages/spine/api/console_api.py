@@ -123,7 +123,9 @@ RE-MEASURED 2026-09-24 (U11g)~~ ~~TWENTY-NINE, RE-MEASURED 2026-09-30
 (U-CU, maker 4721)~~ ~~THIRTY, RE-MEASURED 2026-10-01 (EM-1, maker 4788)~~
 ~~THIRTY, RE-MEASURED 2026-10-11 (ruling 252, maker 4976)~~ THIRTY-ONE,
 RE-MEASURED 2026-10-25 (EM-1 re-cut onto main, maker 6340: each of those
-two THIRTYs was true of its own tree, and the re-cut carries both routes)**
+two THIRTYs was true of its own tree, and the re-cut carries both routes)** (2026-11-22, issue #651: ~~THIRTY-ONE~~ THIRTY-TWO,
+re-measured by the same anchored count: **appeal-take-over** joins
+appeal-answer, a seat's own recorded act that makes an appeal its own)
 (by counting `^@router.post(` lines,
 anchored — an unanchored grep also catches this docstring's own prose
 mentions of the decorator and misleads; a number is measured or it is
@@ -153,7 +155,9 @@ emergency-handoff claim** (the governed emergency handoff, 2026-09-29 —
 2026-09-30 — a named operator approves one ride-back ask, ruling 136) ·
 **appeal-answer** (ruling 252, 2026-10-11 — a witnessed seat answers an
 appeal the report door opened; its gated read, `GET /appeals`, came with
-it) · **contact-attempted** (EM-1, 2026-10-01 — a named human logs their
+it; and **appeal-take-over**, issue #651, 2026-11-22 — another seat makes an
+appeal its own by a recorded act with a reason) · **contact-attempted**
+(EM-1, 2026-10-01 — a named human logs their
 own try at reaching someone who had texted a danger word, ruling 126) —
 every
 `@router.post` on this router, every one behind
@@ -213,11 +217,14 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated, Literal
 
 import psycopg
+from packages.spine.runtime_identity import open_app_connection
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from packages.spine import ride_back
-from packages.spine.appeal import answer_appeal, open_appeals
+from packages.spine.appeal import (
+    SETTLE_SECONDS, CardBusy, NotThisSeat, answer_appeal, open_appeals,
+    take_over_appeal)
 from packages.spine.api.session import (WitnessedOperator, require_operator,
                                         storable_text)
 from packages.spine.assign.store import (
@@ -362,28 +369,9 @@ def _dsn() -> str:
 
 @contextmanager
 def _conn():
-    conn = psycopg.connect(_dsn(), autocommit=True)
+    conn = open_app_connection(_dsn(), os.environ["SPINE_TENANT_ID"])
     try:
-        # THE SESSION TENANT IS SET HERE, ONCE, FOR EVERY CONSOLE READ.
-        # ~~"spine.events and the send tables are FORCE-RLS: with
-        # app.tenant_id unset, RLS returns EMPTY and a reader reports a
-        # card's whole sealed chain as 'nothing sealed'"~~ — RETIRED
-        # 2026-08-21 (the re-door's quarantine F-2, whose class this is):
-        # this connection is `postgres`, rolsuper/rolbypassrls — measured
-        # true on the live database — so RLS does not bind on ANY read this
-        # `_conn` opens. Three sibling reads retired that same sentence in
-        # the same diff; THIS file was edited in that diff and kept the
-        # claim, so the cure that called itself a class stopped short of the
-        # file it was standing in.
-        # WHAT THE GUC IS REALLY FOR: each read's `assert_session_tenant`
-        # proves the SESSION may see the tenant it was handed, and the
-        # explicit `WHERE tenant_id = %s` in every statement is the belt.
-        # Set here, once, so that guard has a tenant to see — the export
-        # route already set it inline; the ledger and posture reads relied
-        # on it never being unset.
-        with conn.cursor() as cur:
-            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                        (os.environ["SPINE_TENANT_ID"],))
+        # Admission already set and checked the tenant for this exact socket.
         yield conn
     except psycopg.errors.CheckViolation as exc:
         # Includes a performer's final outer COMMIT, after nested savepoints
@@ -629,7 +617,8 @@ def console_health(
             # under the identical key symbol: `health_provider(conn)`, the
             # ROUTED provider (D-094).
             breaker = DbProviderHealth(
-                lambda: psycopg.connect(_dsn(), autocommit=True),
+                lambda: open_app_connection(
+                    _dsn(), os.environ["SPINE_TENANT_ID"]),
                 provider=health_provider(conn)).is_open
     except psycopg.Error:
         return ConsoleHealth(db_reachable=False, mind=mind)
@@ -2941,7 +2930,27 @@ class AppealAnswerIn(BaseModel):
                      "record_expired"]
     reason: str = Field(min_length=1, max_length=2000)
     policy: str | None = Field(default=None, min_length=1, max_length=200)
+    #: (2026-11-22, issue #651) a question with no object's answer names
+    #: each card it was checked against, or none (`[]`: the campus has none
+    #: for that place and time); a contest of a report names none.
+    checked_cards: list[uuid.UUID] | None = Field(default=None,
+                                                  max_length=100)
     _plain = field_validator("reason")(_a_reason_is_one_plain_line)
+
+
+def _card_busy(busy: CardBusy) -> HTTPException:
+    """Round three of #651 (D1): the acts on her card had not settled
+    within the seat's bound. 503, its own sentence, and when to try again:
+    nothing was written, so the retry is safe."""
+    return HTTPException(status_code=503, detail=busy.detail(),
+                         headers={"Retry-After": str(SETTLE_SECONDS)})
+
+
+def _not_this_seat(refused: NotThisSeat) -> HTTPException:
+    """Issue #651: a seat this appeal is not for is told so, 403, with the
+    refusal's own sentence, who holds it and whether this seat may take it
+    over — never "no session", the flat miss or "answered already"."""
+    return HTTPException(status_code=403, detail=refused.detail())
 
 
 @router.get("/appeals")
@@ -2950,10 +2959,14 @@ def console_appeals(
 ) -> dict:
     """The appeals this campus has not answered, with what each contests
     and the seat that holds it — never who asked (`appeal.open_appeals`).
-    Gated, as every console read is since ruling 213."""
+    Gated, as every console read is since ruling 213. (2026-11-22, issue
+    #651: each carries `this_seat`, what the signed-in seat may do with it —
+    answer, take it over, or neither and why — so the answering screen,
+    #652, never offers an act that can only fail.)"""
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
-        return {"appeals": open_appeals(conn, tenant_id=tenant_id)}
+        return {"appeals": open_appeals(conn, tenant_id=tenant_id,
+                                        seat=operator.handle)}
 
 
 @router.post("/appeals/{appeal_id}/answer")
@@ -2973,6 +2986,15 @@ def console_answer_appeal(
     see → 404 FLAT (`_FLAT_MISS_APPEAL`); an appeal answered already, a
     policy on any other answer, record-expired without a policy, or a
     policy this campus does not run → 409 carrying the store's sentence.
+
+    (2026-11-22, issue #651; decision #626: ~~"A WITNESSED SEAT ANSWERS AN
+    APPEAL"~~: THE SEAT THAT HOLDS IT answers it, checked in the store under
+    the appeal's row lock. A seat she contests, any seat while nobody holds
+    it, and a seat that is not the holder → 403 with the refusal's code, its
+    sentence, `held_by` and `may_take_over`, nothing written. A question
+    with no object is answered with `checked_cards` (but for record-expired,
+    which names none); a contest of a report names none; a named card not of
+    this campus → 409; a holder with its own act on a named card → 403.)
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     if not has_visible_character(body.reason):
@@ -2983,10 +3005,73 @@ def console_answer_appeal(
             return answer_appeal(conn, tenant_id=tenant_id,
                                  appeal_id=str(appeal_id),
                                  by=operator.handle, outcome=body.outcome,
-                                 reason=body.reason, policy=body.policy)
+                                 reason=body.reason, policy=body.policy,
+                                 checked_cards=body.checked_cards)
         except LookupError:
             raise HTTPException(status_code=404,
                                 detail=_FLAT_MISS_APPEAL) from None
+        except CardBusy as busy:
+            raise _card_busy(busy) from None
+        except NotThisSeat as refused:
+            raise _not_this_seat(refused) from None
+        except ValueError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from None
+
+
+class AppealTakeOverIn(BaseModel):
+    """The take-over body — a REASON, and only a reason (issue #651).
+    **BOTH NAMES COME FROM THE SESSION AND THE RECORD** (`extra="forbid"` →
+    422), as the on-behalf close's do (`OnBehalfIn`): the taker is the
+    session's witnessed operator and the former holder is the appeal's own
+    row. The reason is the record's answer to why the appeal changed
+    hands."""
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=2000)
+    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
+
+
+@router.post("/appeals/{appeal_id}/take-over")
+def console_take_over_appeal(
+    appeal_id: uuid.UUID, body: AppealTakeOverIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**A SEAT TAKES AN APPEAL OVER, AS ITS OWN RECORDED ACT** (issue #651;
+    decision #626). `appeal.take_over_appeal` makes the appeal the session
+    seat's and seals `appeal.routed{to, from, reason}` on its card in the
+    taker's own name, the former holder named from the row. The former
+    holder's answer is refused from then on. Her clock (#634) runs on: only
+    an answer ends it. Her page gains no sentence: a contest that was held
+    reads as it did, and one that nobody held now reads as held, in the
+    sentence her page already has for a held contest.
+
+    The refusals, each writing nothing: no session → 401; a body carrying
+    anything beyond the reason → 422; an invisible reason → 422 with words;
+    an appeal this seat cannot see → 404 FLAT (`_FLAT_MISS_APPEAL`); an
+    appeal answered already → 409 with the store's sentence; the seat that
+    holds it already → 409, and a seat she contests → 403, each with the
+    refusal's code, sentence, `held_by` and `may_take_over`."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    if not has_visible_character(body.reason):
+        raise HTTPException(
+            status_code=422,
+            detail=("taking an appeal over carries its reason: the person "
+                    "who held it, and the stranger who reads the record, are "
+                    "owed why it changed hands"))
+    with _conn() as conn:
+        try:
+            return take_over_appeal(conn, tenant_id=tenant_id,
+                                    appeal_id=str(appeal_id),
+                                    by=operator.handle, reason=body.reason)
+        except LookupError:
+            raise HTTPException(status_code=404,
+                                detail=_FLAT_MISS_APPEAL) from None
+        except CardBusy as busy:
+            raise _card_busy(busy) from None
+        except NotThisSeat as refused:
+            if refused.code == "already_yours":
+                raise HTTPException(status_code=409,
+                                    detail=refused.detail()) from None
+            raise _not_this_seat(refused) from None
         except ValueError as e:
             raise HTTPException(status_code=409, detail=str(e)) from None
 

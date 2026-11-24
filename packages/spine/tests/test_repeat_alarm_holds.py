@@ -50,6 +50,8 @@ from packages.spine.intake.damper import content_key  # noqa: E402
 from packages.spine.intake.tripwire import (  # noqa: E402
     TRIPWIRE_VERSION, tripwire_hit)
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.app_role_fixture import (  # noqa: E402
+    APP_DSN, install_app_login)
 
 SEAT = "dean-rivera"   # 0092's fictional seeded seat
 ONCALL = "ops-lead"    # 0092's fictional seeded seat, the campus's on-call
@@ -156,6 +158,8 @@ class RepeatAlarmHolds(unittest.TestCase):
         cls.addClassCleanup(env.stop)
         cls.addClassCleanup(db_util.stop_db)
         db_util.start_db()
+        # The Fold (#482): the API's sockets are the fictional app login.
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         cls.client = _client()
         cls.addClassCleanup(cls.client.close)
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
@@ -237,15 +241,15 @@ class RepeatAlarmHolds(unittest.TestCase):
             db_util.TENANT, f"appeal:{report_id}", content_key(words))
         self.assertEqual(len(held), 1, "fixture: no content key to hold")
 
-    def _sign_in(self, client=None):
+    def _sign_in(self, client=None, handle=SEAT):
         signed_in = (client or self.client).post(
             "/api/console/session/login",
-            json={"handle": SEAT, "password": "meridian-sandbox"})
+            json={"handle": handle, "password": "meridian-sandbox"})
         self.assertEqual(signed_in.status_code, 200, signed_in.text)
 
-    def _seat(self, path, body, client=None):
+    def _seat(self, path, body, client=None, handle=SEAT):
         client = client or self.client
-        self._sign_in(client)
+        self._sign_in(client, handle)
         try:
             return client.post(path, json=body)
         finally:
@@ -442,7 +446,8 @@ class RepeatAlarmHolds(unittest.TestCase):
     def test_C1_two_identical_repeats_at_once_engage_once(self):
         """C-1. Two identical repeats on a reopened card. The first is
         paused inside its transaction after its writes (an injected wait in
-        `_named_human`); the second is observed waiting on the campus's
+        ~~`_named_human`~~ `_route`, its successor since issue #651, at the
+        same place in `open_appeal`); the second is observed waiting on the campus's
         appeal lock; then the first is released. Exactly one opens its own
         appeal and engages; the other folds into that act (the newest true
         act, the one that engaged): one engagement, one new act.
@@ -456,11 +461,11 @@ class RepeatAlarmHolds(unittest.TestCase):
         reopened = self._reopen(report["card_id"])
         self.assertEqual(reopened.status_code, 200, reopened.text)
         self._burst_live(report["report_id"], alarm)
-        pause = _Pause(appeal._named_human)
+        pause = _Pause(appeal._route)   # ~~appeal._named_human~~ (#651)
         one, two = _client(), _client()
         self.addCleanup(one.close)
         self.addCleanup(two.close)
-        with mock.patch.object(appeal, "_named_human", pause):
+        with mock.patch.object(appeal, "_route", pause):
             t1, b1 = _run(lambda: self._contest(report["receipt"], alarm, one))
             pause.entered.wait(15)
             t2, b2 = _run(lambda: self._contest(report["receipt"], alarm, two))
@@ -572,15 +577,18 @@ class RepeatAlarmHolds(unittest.TestCase):
         report, alarm, first = self._first_alarm_on_a_closed_card(
             "closed_not_campus")
         self._burst_live(report["report_id"], alarm)
-        seat = psycopg.connect(db_util.DSN, autocommit=True)
+        # (#482: the seat's answer runs on the application's own login, as
+        # the console's does; the answer's wait refuses any other)
+        seat = psycopg.connect(APP_DSN, autocommit=True)
         self.addCleanup(seat.close)
         seat.execute("SELECT set_config('app.tenant_id', %s, false)",
                      (db_util.TENANT,))
         her = _client()
         self.addCleanup(her.close)
         with seat.transaction():
+            # (issue #651: ~~by=SEAT~~, who closed her card; the holder)
             appeal.answer_appeal(seat, tenant_id=db_util.TENANT,
-                                 appeal_id=first, by=SEAT, outcome="covered",
+                                 appeal_id=first, by=ONCALL, outcome="covered",
                                  reason="The fictional notice was reviewed.")
             thread, box = _run(
                 lambda: self._contest(report["receipt"], alarm, her))
@@ -630,10 +638,13 @@ class RepeatAlarmHolds(unittest.TestCase):
             tr, br = _run(lambda: self._contest(report["receipt"], alarm, her))
             self.assertTrue(pause.entered.wait(BOUND),
                             "fixture: the repeat never reached its fold")
+            # (2026-11-22, issue #651: the seat that holds her first alarm
+            # answers it, ~~SEAT~~ ONCALL: SEAT closed her card)
             ts, bs = _run(lambda: self._seat(
                 f"/api/console/appeals/{first}/answer",
                 {"outcome": "covered",
-                 "reason": "The fictional notice was reviewed."}, seat))
+                 "reason": "The fictional notice was reviewed."}, seat,
+                ONCALL))
             waited = _waiting_or_done(self.conn, ts)
             held_back = (ts.is_alive(), self._state(first))
             pause.go.set()
@@ -814,6 +825,8 @@ class HerRepeatIsHeldSweptPagedAndVerified(unittest.TestCase):
         cls.addClassCleanup(env.stop)
         cls.addClassCleanup(db_util.stop_db)
         db_util.start_db()
+        # The Fold (#482): the API's sockets are the fictional app login.
+        os.environ["SPINE_DATABASE_URL"] = install_app_login(cls)
         cls.client = _client()
         cls.addClassCleanup(cls.client.close)
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
@@ -838,7 +851,8 @@ class HerRepeatIsHeldSweptPagedAndVerified(unittest.TestCase):
 
     def _beat(self, wire, sign):
         from packages.spine import worker
-        out = worker.beat(self.conn, tenant_id=db_util.TENANT, adapter=wire,
+        out = worker.beat(self.conn, fold_conn=self.conn,
+                          tenant_id=db_util.TENANT, adapter=wire,
                           sign=sign, claimant="fictional-repeat-alarm")
         self.assertEqual(out["errors"], {}, out)
         return out

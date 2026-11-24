@@ -79,6 +79,7 @@ import os
 import time
 
 import psycopg
+from packages.spine.runtime_identity import open_app_connection
 
 from packages.spine.intake import damper
 
@@ -193,22 +194,7 @@ def drain_tick(conn, *, tenant_id: str) -> dict:
 
 
 def _connect(dsn: str, tenant_id: str):
-    conn = psycopg.connect(dsn, autocommit=True)
-    try:
-        with conn.cursor() as cur:
-            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                        (tenant_id,))
-    except Exception:
-        # A connection that never got its tenant context is worse than
-        # none. ~~"it would come back RLS-blind and report an empty
-        # queue"~~ — RETIRED 2026-08-27 (Movement 3): true only where RLS
-        # binds; on the shipped superuser role it would read EVERY
-        # campus's queue, full and valid — worse than empty. The GUC is
-        # what the tenant predicates and the guard scope by on any role,
-        # and it becomes RLS's key on 0116's spine_app.
-        conn.close()
-        raise
-    return conn
+    return open_app_connection(dsn, tenant_id)
 
 
 def run_forever(dsn: str, *, tenant_id: str,

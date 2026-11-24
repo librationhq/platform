@@ -96,6 +96,7 @@ from pydantic import BaseModel, ConfigDict
 from packages.spine.notify.correction import RETURN_HOLDS, correction_holds
 from packages.spine.notify.lifecycle import REST_HOLDS, rest_holds
 from packages.spine.ride_back import holds_rows
+from packages.spine.route.apply import waiting_alarm_holds
 from packages.spine.statespec.model import NOTICE_IN_FLIGHT, OVERLAY_LIVE
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.triage.release import (
@@ -299,6 +300,14 @@ class CardHolds(BaseModel):
     #: J6 round 2 (door 4992's A5): PS-108's value, so the row's "after N
     #: minutes" is read, never typed into the page.
     unrendered_minutes: int = UNRENDERED_MINUTES
+    #: #690 slice one, round two (#826 round one, R4): a member's alarm for a
+    #: report on this card waits in the web door's queue, and the card can
+    #: hold, so every act a live hold would refuse is refused for it
+    #: (`route/apply.py`). The act's own definition
+    #: (`route.apply.waiting_alarm_holds`), read with no lock: committed
+    #: rows only. A boolean, never the alarm or its words. Its sentence is
+    #: not seated, so the panel says nothing over it, never the calm.
+    alarm_waiting: bool = False
 
 
 def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
@@ -364,6 +373,8 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
             "AND d.payload->>'surface' = 'member_web' "
             "AND d.staging_seq > a.staging_seq)", (tenant_id, wanted))
         rendered_late = cur.fetchone()[0]
+        alarm_waiting = waiting_alarm_holds(cur, tenant_id, wanted,
+                                            card[0], card[1])
     corrections = ([CorrectionHold(**h) for h in correction_holds(
         conn, tenant_id=tenant_id, card_id=wanted)[1]]
         if card[1] == "reopened_for_correction" else [])
@@ -375,4 +386,5 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
                      ride_back=asks, sms_only=texted,
                      attempt_open=texted or bare or bool(web and web[1]),
                      rendered_after_attempt=rendered_late,
-                     unrendered_web=web is not None)
+                     unrendered_web=web is not None,
+                     alarm_waiting=alarm_waiting)

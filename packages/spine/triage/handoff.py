@@ -29,6 +29,8 @@ from packages.spine.api.session import WitnessedOperator
 # byte-identical (E-5); paging never imports this module (PR-125 R2).
 from packages.spine.paging import _ack_minutes, _page
 from packages.spine.reasons import has_visible_character
+from packages.spine.runtime_identity import (HandoffLockRefused,
+                                             attest_handoff_lock)
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.triage.release import UNRENDERED_MINUTES
 
@@ -59,6 +61,24 @@ class HandoffRefused(ValueError):
 
 def _fail(code, message, status=409):
     raise HandoffRefused(code, message, status)
+
+
+def _attest_lock(cur):
+    """The table-lock helper and its owner, checked where the helper is
+    used (#482 C2, 2026-11-23): a drift refuses this act, `store_refused`
+    with the drifted columns named, and nothing outside the handoff."""
+    try:
+        attest_handoff_lock(cur)
+    except HandoffLockRefused as exc:
+        _fail("store_refused", str(exc))
+
+
+def _lock_tenants(cur, tenant_id):
+    """The contract's lock (6), `spine.tenants` SHARE, through the audited
+    helper, after attesting it inside this same transaction."""
+    _attest_lock(cur)
+    cur.execute("SELECT spine_guard.lock_handoff_tenants(%s::uuid)",
+                (tenant_id,))
 
 
 def _pairs(pairs):
@@ -214,8 +234,9 @@ def _start(cur, tenant_id, operator=None):
     cur.execute("SET LOCAL statement_timeout = '2000ms'")
     # All writers take table locks in the contract's order, before row locks.
     for table in ("emergency_handoff_settings", "send_policy", "tenant_send_freeze",
-                  "releases", "graph_releases", "operators", "tenants"):
+                  "releases", "graph_releases", "operators"):
         cur.execute("LOCK TABLE spine." + table + " IN SHARE MODE")
+    _lock_tenants(cur, tenant_id)
     _fictional(cur, tenant_id)
     if operator is not None:
         if not isinstance(operator, WitnessedOperator) or str(operator.tenant_id) != tenant_id:
@@ -750,7 +771,7 @@ def claim_handoff(conn, *, tenant_id, operator, episode_id, body):
         cur.execute("SET LOCAL lock_timeout='250ms'")
         cur.execute("SET LOCAL statement_timeout='2000ms'")
         cur.execute("LOCK TABLE spine.operators IN SHARE MODE")
-        cur.execute("LOCK TABLE spine.tenants IN SHARE MODE")
+        _lock_tenants(cur, tenant_id)
         if not isinstance(operator, WitnessedOperator) or operator.tenant_id != tenant_id:
             _fail("store_refused", "A witnessed tenant operator must claim the task.")
         cur.execute("SELECT 1 FROM spine.operators o JOIN spine.tenants t ON t.tenant_id=o.tenant_id "
@@ -1597,6 +1618,10 @@ def sweep(conn, *, tenant_id, fake, claimant, out=None) -> dict:
     with conn.cursor() as cur:  # R1: the enclosure, before any nomination or write
         assert_session_tenant(cur, t)
         _fictional(cur, t)
+        # #482 C2: the lock helper's posture, at the organ's entry on every
+        # beat, so a drift refuses this organ by name before any row moves
+        # (each transaction re-checks it before it takes the lock).
+        _attest_lock(cur)
     out = {} if out is None else out
     out.update({"discovered": 0, "bound": 0, "claimed": 0, "entered": 0, "accepted": 0, "refused": 0,
                 "unknown": 0, "recovered": 0, "restored": 0, "advanced": 0, "deadline_missed": 0,

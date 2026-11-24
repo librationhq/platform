@@ -261,6 +261,7 @@ import hashlib
 import json
 import logging
 import os
+import secrets
 import signal
 import subprocess
 import tempfile
@@ -272,6 +273,10 @@ from functools import partial
 import psycopg
 
 from packages.spine import ride_back
+from packages.spine.runtime_identity import (AppConnectionRefused,
+                                             attest_narrowed_rights,
+                                             open_app_connection,
+                                             refused_login)
 from packages.spine.intake.damper import WORLD
 from packages.spine.escalation import (AppealClockPartial,
                                        sweep_appeal_clocks, sweep_stale)
@@ -301,7 +306,9 @@ from packages.spine.store.anchor import (checkpoint_card, checkpoint_digest,
                                          verify_reply, verify_token)
 from packages.spine.store.fold import fold_staging
 from packages.spine.store.merkle import leaf_hash, merkle_root
-from packages.spine.tenancy import assert_session_tenant
+from packages.spine.tenancy import (SESSION_TENANT_COLUMNS,
+                                   assert_session_tenant,
+                                   matches_session_tenant, session_tenant)
 from packages.spine.triage.handoff import sweep
 from packages.spine.triage.handoff_fake import GovernedHandoffFake
 from packages.spine.triage.ratify import RATIFICATION_LITERALS
@@ -390,32 +397,271 @@ def _sleep_unless_stopped(seconds: float) -> bool:
 
 
 def _connect(dsn: str, tenant_id: str):
-    """`intake/worker.py::_connect`, verbatim in intent: autocommit, with
-    the tenant GUC applied AT CONNECT.
+    """Open an autocommit, tenant-bound, directly authenticated app socket.
 
-    ~~"A connection that came back without its context would be RLS-blind
-    and would report an empty campus"~~ — RETIRED 2026-08-27 (Movement 3,
-    the Thirteenth Council): that sentence is true only WHERE RLS BINDS,
-    and on the role this tree actually ships (superuser via
-    SPINE_DATABASE_URL — `console_api.py::_conn`'s measured family) RLS is
-    INERT: a context-less connection reads EVERY campus, full and valid,
-    which is worse. The codebase held both beliefs at once and exactly one
-    was true of the shipped role; this docstring was in the wrong family.
-    THE ONE TRUE SENTENCE: the GUC is what `spine.current_tenant()`-keyed
-    predicates and `assert_session_tenant` scope by, on ANY role — and it
-    becomes RLS's own key the day the deployment connects as 0116's
-    `spine_app` (NOSUPERUSER NOBYPASSRLS, the Q8 ruling: "the first thing
-    that ever ships is the clean thing"), which the apply harness proves
-    binds."""
-    conn = psycopg.connect(dsn, autocommit=True)
+    A login the server refuses (a rotated password, a missing role or
+    database) is configuration: `AppConnectionRefused`, naming the server's
+    sentence, which no loop retries; the world's failures stay
+    `OperationalError`, retried by `run_forever` (#482 C3)."""
+    try:
+        return open_app_connection(dsn, tenant_id)
+    except psycopg.OperationalError as exc:
+        cause = refused_login(exc)
+        if cause is None:
+            raise
+        raise AppConnectionRefused(
+            f"app connection refused: the server refused the application's "
+            f"login ({cause})") from None
+
+
+class FoldConnectionRefused(RuntimeError):
+    """The chain has no authenticated, tenant-bound fold authority."""
+
+
+#: The sealing login's whole search_path (#482 G1, 2026-11-24). The system
+#: catalog, named FIRST, and the session's own temporary schema named LAST
+#: (searched for relations and types only, and only ever this session's
+#: own; PostgreSQL never searches it for functions or operators). Every
+#: name the fold sends and every name its keepers call unqualified is a
+#: built-in; every product object is schema-qualified. The law's attack of
+#: round one (A1): under the server's default `"$user", public`, a schema the
+#: application could create outranked `pg_catalog.to_jsonb(anyelement)` with
+#: an exact-type `to_jsonb(spine.event_staging)`, and the fold ran it.
+_FOLD_SEARCH_PATH = "pg_catalog, pg_temp"
+
+
+def _connect_fold(dsn: str | None, tenant_id: str):
+    """Open the fold credential and attest the database identity it obtained.
+
+    The migration leaves spine_fold NOLOGIN. A real LOGIN and its secret are
+    separate founder acts; an isolated fictional test may enable that LOGIN.
+    Never borrow the app connection or use SET ROLE to manufacture this role.
+    """
+    if not dsn:
+        raise FoldConnectionRefused("SPINE_FOLD_DATABASE_URL is required")
+    try:
+        conn = psycopg.connect(dsn, autocommit=True)
+    except psycopg.OperationalError as exc:
+        # A login the server refuses (password, role, database) is
+        # configuration, not a socket to retry for ever: the worker ends at
+        # once, naming the server's sentence. ~~`exc.sqlstate` startswith
+        # "28" / "3D000"~~: measured, psycopg leaves sqlstate None on every
+        # failed connect, so that branch never ran and a rotated fold secret
+        # was retried as weather for ever (#482 C3; `refused_login` holds
+        # the measured rule). The world's failures (refused TCP, timeout,
+        # an unresolvable host, and since #482 E3 a server out of
+        # connection slots) still follow the loop's WORLD backoff.
+        cause = refused_login(exc)
+        if cause is not None:
+            raise FoldConnectionRefused(
+                f"fold connection refused: the server refused the fold's "
+                f"login ({cause})") from None
+        raise
     try:
         with conn.cursor() as cur:
-            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                        (tenant_id,))
+            cur.execute("SELECT pg_catalog.set_config('app.tenant_id', %s, "
+                        "false), pg_catalog.set_config('search_path', %s, "
+                        "false)", (tenant_id, _FOLD_SEARCH_PATH))
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT session_user, current_user,
+                       """ + SESSION_TENANT_COLUMNS + """,
+                       r.rolcanlogin, r.rolsuper, r.rolbypassrls,
+                       r.rolcreaterole, r.rolcreatedb, r.rolreplication,
+                       EXISTS (
+                           SELECT 1 FROM pg_catalog.pg_roles p
+                           WHERE (p.rolsuper OR p.rolbypassrls OR
+                                  p.rolcreaterole OR p.rolcreatedb OR
+                                  p.rolreplication OR
+                                  pg_catalog.left(p.rolname, 3) = 'pg_')
+                             AND pg_catalog.pg_has_role(
+                                 r.oid, p.oid, 'MEMBER')),
+                       EXISTS (
+                           SELECT 1 FROM pg_catalog.pg_auth_members m
+                           WHERE m.member = r.oid),
+                       EXISTS (
+                           SELECT 1 FROM pg_catalog.pg_class c
+                           JOIN pg_catalog.pg_namespace n
+                             ON n.oid = c.relnamespace
+                           WHERE n.nspname = 'spine'
+                             AND pg_catalog.pg_has_role(
+                                 r.oid, c.relowner, 'MEMBER')),
+                       EXISTS (
+                           SELECT 1 FROM pg_catalog.pg_namespace n
+                           WHERE n.nspname = 'spine'
+                             AND pg_catalog.pg_has_role(
+                                 r.oid, n.nspowner, 'MEMBER')),
+                       EXISTS (
+                           SELECT 1 FROM pg_catalog.pg_proc p
+                           JOIN pg_catalog.pg_namespace n
+                             ON n.oid = p.pronamespace
+                           WHERE n.nspname = 'spine'
+                             AND pg_catalog.pg_has_role(
+                                 r.oid, p.proowner, 'MEMBER')),
+                       EXISTS (
+                           SELECT 1 FROM pg_catalog.pg_event_trigger e
+                           WHERE pg_catalog.pg_has_role(
+                               r.oid, e.evtowner, 'MEMBER')),
+                       (SELECT pg_catalog.pg_has_role(
+                                   r.oid, p.oid, 'MEMBER')
+                        FROM pg_catalog.pg_roles p
+                        WHERE p.rolname = 'spine_protected_owner'),
+                       -- #482 G1: the path this session resolves names by
+                       -- is exactly the pin: the setting, and the schemas
+                       -- it yields (the catalog, then at most this
+                       -- session's own temporary schema)
+                       pg_catalog.current_setting('search_path')
+                           = 'pg_catalog, pg_temp'
+                       AND (pg_catalog.current_schemas(true))[1]
+                           = 'pg_catalog'
+                       AND NOT EXISTS (
+                           SELECT 1 FROM pg_catalog.unnest(
+                               pg_catalog.current_schemas(true))
+                               WITH ORDINALITY AS s(nsp, i)
+                           WHERE s.i > 1
+                             AND pg_catalog.to_regnamespace(s.nsp)::oid
+                                 IS DISTINCT FROM
+                                 pg_catalog.pg_my_temp_schema()),
+                       -- #482 G1: nobody the application can be, nor
+                       -- PUBLIC, can define a name where this session
+                       -- resolves names: CREATE on, or a routine
+                       -- (aggregates included), operator or type owned in,
+                       -- pg_catalog, or spine and spine_guard (a qualified
+                       -- call still chooses its overload in the schema)
+                       EXISTS (
+                           WITH RECURSIVE closure(oid) AS (
+                               SELECT a.oid FROM pg_catalog.pg_roles a
+                                WHERE a.rolname = 'spine_app'
+                               UNION
+                               SELECT m.roleid
+                                 FROM pg_catalog.pg_auth_members m
+                                 JOIN closure ON m.member = closure.oid)
+                           SELECT 1 FROM pg_catalog.pg_namespace n
+                            WHERE n.nspname IN ('pg_catalog', 'spine',
+                                                'spine_guard')
+                              AND (EXISTS (
+                                     SELECT 1 FROM pg_catalog.aclexplode(
+                                         n.nspacl) a
+                                     WHERE a.grantee = 0
+                                       AND a.privilege_type = 'CREATE')
+                                   OR EXISTS (
+                                     SELECT 1 FROM closure c
+                                     WHERE pg_catalog.has_schema_privilege(
+                                               c.oid, n.oid, 'CREATE')
+                                        OR EXISTS (
+                                           SELECT 1 FROM pg_catalog.pg_proc p
+                                           WHERE p.pronamespace = n.oid
+                                             AND p.proowner = c.oid)
+                                        OR EXISTS (
+                                           SELECT 1
+                                             FROM pg_catalog.pg_operator o
+                                           WHERE o.oprnamespace = n.oid
+                                             AND o.oprowner = c.oid)
+                                        OR EXISTS (
+                                           SELECT 1 FROM pg_catalog.pg_type t
+                                           WHERE t.typnamespace = n.oid
+                                             AND t.typowner = c.oid))))
+                FROM pg_catalog.pg_roles r WHERE r.rolname = current_user
+            """)
+            identity = cur.fetchone()
+        if (identity is None or identity[:2] != ('spine_fold', 'spine_fold')
+                or not matches_session_tenant(identity[2:4], tenant_id)
+                or identity[4] is not True
+                or any(value is not False for value in identity[5:17])):
+            raise FoldConnectionRefused(
+                "fold connection refused: identity, tenant context or "
+                "privilege posture differs from spine_fold")
+        if identity[17] is not True:
+            raise FoldConnectionRefused(
+                "fold connection refused: its search_path is not exactly "
+                "'pg_catalog, pg_temp', so it could resolve a name the "
+                "application defines (#482 G1)")
+        if identity[18] is not False:
+            raise FoldConnectionRefused(
+                "fold connection refused: the application's login, a role "
+                "it can become, or PUBLIC can define names the fold "
+                "resolves (CREATE on, or a routine, operator or type owned "
+                "in, pg_catalog, spine or spine_guard) (#482 G1)")
+        attest_narrowed_rights(conn, "spine_fold", FoldConnectionRefused)
+    except psycopg.errors.InvalidTextRepresentation:
+        conn.close()
+        raise FoldConnectionRefused(
+            "fold connection refused: unreadable tenant context") from None
     except Exception:
         conn.close()
         raise
     return conn
+
+
+def _verify_connection_pair(app_conn, fold_conn) -> None:
+    """Prove both live roles share one PostgreSQL database/lock manager.
+
+    A DSN string, database name or seeded tenant row can agree across two
+    clusters. PostgreSQL advisory locks are scoped to one database. Hold two
+    independently random session locks on the app connection and require the
+    fold connection to fail to acquire each. Both sides release every lock
+    they acquired before a beat starts, including on refusal. Accidental
+    false agreement requires both keys to collide with separately held
+    locks in the wrong database; each key has 63 random bits.
+    """
+    with app_conn.cursor() as cur:
+        cur.execute("SELECT pg_catalog.current_database()")
+        app_database = cur.fetchone()[0]
+    with fold_conn.cursor() as cur:
+        cur.execute("SELECT pg_catalog.current_database()")
+        fold_database = cur.fetchone()[0]
+    app_keys: list[int] = []
+    fold_keys: list[int] = []
+    try:
+        for _ in range(2):
+            for _attempt in range(8):
+                key = secrets.randbits(63)
+                if key in app_keys:
+                    continue
+                with app_conn.cursor() as cur:
+                    cur.execute("SELECT pg_catalog.pg_try_advisory_lock(%s)",
+                                (key,))
+                    acquired = cur.fetchone()[0]
+                if acquired:
+                    app_keys.append(key)
+                    break
+            else:
+                raise FoldConnectionRefused(
+                    "fold connection refused: database challenge busy")
+        for key in app_keys:
+            with fold_conn.cursor() as cur:
+                cur.execute("SELECT pg_catalog.pg_try_advisory_lock(%s)",
+                            (key,))
+                if cur.fetchone()[0]:
+                    fold_keys.append(key)
+        if fold_keys:
+            raise FoldConnectionRefused(
+                "fold connection refused: app and fold reach different "
+                "database lock managers")
+    finally:
+        cleanup_failed = False
+        for conn, keys in ((fold_conn, fold_keys), (app_conn, app_keys)):
+            for key in keys:
+                if conn.closed:
+                    break  # PostgreSQL released the session locks on death.
+                try:
+                    with conn.cursor() as cur:
+                        cur.execute("SELECT pg_catalog.pg_advisory_unlock(%s)",
+                                    (key,))
+                        if cur.fetchone()[0] is not True:
+                            cleanup_failed = True
+                            conn.close()
+                            break
+                except psycopg.Error:
+                    cleanup_failed = True
+                    conn.close()  # A dead session releases every held lock.
+                    break
+        if cleanup_failed:
+            raise FoldConnectionRefused(
+                "fold connection refused: database challenge cleanup failed")
+    if app_database != fold_database:
+        raise FoldConnectionRefused(
+            "fold connection refused: app and fold databases differ")
 
 
 # ── organ 1: understanding ───────────────────────────────────────────────
@@ -1357,6 +1603,14 @@ class _Partial(Exception):
         self.report = report
 
 
+class _WorldFailure(psycopg.OperationalError):
+    """A dead socket ends this beat; committed organ counts still travel."""
+
+    def __init__(self, sentence: str, report: dict):
+        super().__init__(sentence)
+        self.report = report
+
+
 def _appeal_clock(conn, *, tenant_id: str) -> dict:
     """The appeal-clock organ (issue #634): `sweep_appeal_clocks`, with its
     partial report kept beside its refusal, as every organ's is."""
@@ -1366,8 +1620,9 @@ def _appeal_clock(conn, *, tenant_id: str) -> dict:
         raise _Partial(exc.report, str(exc)) from exc
 
 
-def _seal(conn, *, tenant_id: str, sign) -> dict:
-    """Fold, then anchor. Folding always runs; anchoring runs only when a
+def _seal(conn, *, fold_conn, tenant_id: str, sign) -> dict:
+    """Fold and anchor through the distinct fold connection. Folding always
+    runs; anchoring runs only when a
     TSA signer is configured (`anchor.py`: which authority is trusted is a
     founder/config choice).
 
@@ -1408,10 +1663,10 @@ def _seal(conn, *, tenant_id: str, sign) -> dict:
     `_seal` twice, the chain organ's and the terminal's trailing one after
     its seals, and the second finds the head moved by the seal it just
     folded, so that beat may sign TWO tenant rows (measured: W22 in
-    `test_proof_tenant_checkpoint.py`). The report gains `tenant_anchored:
-    1` only from the chain organ's call that signed one: the terminal's
-    `_seal` report is discarded, as its card re-anchors already were, so
-    the beat reports one of the two. A row whose token later fails to
+    `test_proof_tenant_checkpoint.py`). The chain organ reports its own
+    `tenant_anchored: 1` when that call signed one; the terminal's trailing
+    `_seal` has a separate nested `terminal.sealing` report, so neither
+    call silently borrows the other's counts. A row whose token later fails to
     verify still counts as written; the next beat that moves the head
     signs again. It
     runs under the same refusal discipline: a refusal there keeps the fold
@@ -1425,7 +1680,7 @@ def _seal(conn, *, tenant_id: str, sign) -> dict:
     """
     # local, so this unit's worker hunk stays inside `_seal`
     from packages.spine.store.anchor import checkpoint_tenant
-    report = {**fold_staging(conn, tenant_id=tenant_id), "anchored": 0,
+    report = {**fold_staging(fold_conn, tenant_id=tenant_id), "anchored": 0,
               "anchoring": "on" if sign is not None else "unconfigured"}
     if sign is None:
         return report
@@ -1434,11 +1689,11 @@ def _seal(conn, *, tenant_id: str, sign) -> dict:
     # the rest stay unanchored and `_unanchored_cards` retries them. A
     # skip-and-continue lands with the first card-shaped refusal.
     try:
-        for card_id in _unanchored_cards(conn, tenant_id=tenant_id):
-            checkpoint_card(conn, tenant_id=tenant_id, card_id=card_id,
+        for card_id in _unanchored_cards(fold_conn, tenant_id=tenant_id):
+            checkpoint_card(fold_conn, tenant_id=tenant_id, card_id=card_id,
                             sign=sign)
             report["anchored"] += 1
-        if checkpoint_tenant(conn, tenant_id=tenant_id, sign=sign):
+        if checkpoint_tenant(fold_conn, tenant_id=tenant_id, sign=sign):
             report["tenant_anchored"] = 1
     except Exception as exc:  # noqa: BLE001 — what moved is still reported
         raise _Partial(report, f"ValueError: {exc}" if type(exc) is ValueError
@@ -1580,7 +1835,8 @@ def _verdict_errors(conn, *, tenant_id: str) -> list[str]:
         return [c for (c,) in cur.fetchall()]
 
 
-def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
+def _terminal(conn, *, fold_conn, tenant_id: str, sign,
+              trusted_ca_pem: bytes) -> dict:
     """§5.9's ending: `(active, verified_resolved, protect_complete)` →
     `resolved_pending_proof` → the export VERIFIED against the pinned
     authority → `card.proof_finalized` → `resolved`. Anything less HOLDS at
@@ -1834,11 +2090,16 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     # the seals just staged, folded and anchored
     if resolved or returned or closed:
         try:
-            _seal(conn, tenant_id=tenant_id, sign=sign)
+            out["sealing"] = _seal(conn, fold_conn=fold_conn,
+                                   tenant_id=tenant_id, sign=sign)
+        except _Partial as exc:
+            # Folding and earlier checkpoints can commit before a signer
+            # refuses. Keep that report beside the terminal's own counts.
+            out["sealing"] = exc.report
+            raise _Partial(out, str(exc)) from exc
         except Exception as exc:  # noqa: BLE001 — the seals stand, and so
             # does their count; the chain organ retries what was refused
-            raise _Partial(out, str(exc) if isinstance(exc, _Partial)
-                           else type(exc).__name__) from exc
+            raise _Partial(out, type(exc).__name__) from exc
     return out
 
 
@@ -1887,7 +2148,7 @@ def _handoff(conn, *, tenant_id: str, fake, claimant: str) -> dict:
 
 
 # ── the beat ─────────────────────────────────────────────────────────────
-def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
+def beat(conn, *, fold_conn, tenant_id: str, adapter=None, email_adapter=None,
          understanding: Understanding | None = None, sign=None,
          window_at=None,
          now: datetime | None = None, claimant: str | None = None,
@@ -1906,8 +2167,9 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     worse machine than one that says so and keeps going. An organ that
     moved some rows and was then refused (`_Partial`) keeps its report
     beside its error, because both are true (door 4465 A1). The one
-    exception is the world: a connection closed under an organ raises out
-    of the beat, as `OperationalError`, for `run_forever` to reconnect.
+    exception is the world: either connection closed under an organ raises
+    out of the beat, as `OperationalError` with committed counts attached,
+    for `run_forever` to reconnect the pair.
 
     **`send_clock` IS NOT `now`.** It is the one instant the dispatch
     organ's five send paths compare and stamp with. Left out (as
@@ -1958,9 +2220,12 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
         # ponytail: sees only a death psycopg has noticed; a half-open socket
         # (no RST, no FIN) hangs the organ instead — TCP keepalives in the
         # DSN if a partition ever does that.
-        if conn.closed:
-            raise psycopg.OperationalError(
-                f"the connection closed during the {name} organ")
+        if conn.closed or fold_conn.closed:
+            out["errors"]["world"] = (
+                f"OperationalError: a connection closed during the "
+                f"{name} organ")
+            raise _WorldFailure(
+                f"a connection closed during the {name} organ", out)
 
     # ── the governed emergency handoff (PR-117 Cut C) ── FIRST, before
     # understanding, and with NO seam gate: it discovers, ages, manualizes
@@ -1998,14 +2263,16 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
           sms_adapter, "adapter (the SMS seam — no provider exists at T0)")
     organ("last_inch",
           lambda: _sweep(conn, tenant_id=tenant_id, now=now))
-    organ("chain", lambda: _seal(conn, tenant_id=tenant_id, sign=sign))
+    organ("chain", lambda: _seal(conn, fold_conn=fold_conn,
+                                 tenant_id=tenant_id, sign=sign))
     # ── organ 10: the terminal (D-7) ── RIGHT AFTER THE CHAIN, so the
     # tenant it exports is the one this beat just folded and anchored. Its
     # seam is BOTH halves of the proof: a signer to anchor with and the
     # pinned authority to verify against — an unanchored export cannot
     # verify, so either missing moves nothing.
     organ("terminal",
-          lambda: _terminal(conn, tenant_id=tenant_id, sign=sign,
+          lambda: _terminal(conn, fold_conn=fold_conn,
+                            tenant_id=tenant_id, sign=sign,
                             trusted_ca_pem=trusted_ca_pem),
           trusted_ca_pem if sign is not None else None,
           "sign + trusted_ca_pem (the anchor, and the authority the "
@@ -2158,7 +2425,9 @@ def durable_health(dsn: str, conn):
     is the one assertion an in-memory breaker cannot pass.
     `test_pipeline.py::walk_known` still enumerates rather than type-checks,
     and that honest limit is why that witness exists."""
-    return DbProviderHealth(lambda: psycopg.connect(dsn, autocommit=True),
+    with conn.cursor() as cur:
+        tenant_id = session_tenant(cur)
+    return DbProviderHealth(lambda: open_app_connection(dsn, tenant_id),
                             provider=health_provider(conn))
 
 
@@ -2549,11 +2818,17 @@ def _log_beat(out: dict) -> None:
                            else {})}, default=str))
 
 
-def run_forever(dsn: str, *, tenant_id: str, interval: int = BEAT_SECONDS,
+def run_forever(dsn: str, *, fold_dsn: str | None, tenant_id: str,
+                interval: int = BEAT_SECONDS,
                 once: bool = False, **seams) -> dict:  # pragma: no cover
     """The standing loop, or ONE beat under `--once`.
 
-    RECONNECTS on a world failure for `intake/worker.py`'s measured reason:
+    Owns an app/fold connection pair. Missing or misidentified fold authority
+    ends startup before a beat, and so does a login the server refuses, for
+    either role, at the start or at any reconnect (#482 C3: `_connect`,
+    `_connect_fold`); an established pair's socket death reconnects
+    both while a partial beat report remains visible. RECONNECTS on a world
+    failure for `intake/worker.py`'s measured reason:
     a door restarted PostgreSQL under that worker and watched every later
     tick raise against the corpse while the process stayed up and its log
     said "backing off". A worker that wedges quietly is worse than one that
@@ -2565,13 +2840,20 @@ def run_forever(dsn: str, *, tenant_id: str, interval: int = BEAT_SECONDS,
     true. Anything outside it is row-shaped, is not caught here, and ends
     the process — a supervisor restarting a dead worker is recoverable.
     """
+    if not fold_dsn:
+        raise FoldConnectionRefused("SPINE_FOLD_DATABASE_URL is required")
     conn = None
+    fold_conn = None
     try:
         while True:
             try:
                 if conn is None:
                     conn = _connect(dsn, tenant_id)
-                out = beat(conn, tenant_id=tenant_id, **seams)
+                if fold_conn is None:
+                    fold_conn = _connect_fold(fold_dsn, tenant_id)
+                    _verify_connection_pair(conn, fold_conn)
+                out = beat(conn, fold_conn=fold_conn,
+                           tenant_id=tenant_id, **seams)
                 _log_beat(out)
                 if once or _stop_requested():
                     return out
@@ -2581,6 +2863,8 @@ def run_forever(dsn: str, *, tenant_id: str, interval: int = BEAT_SECONDS,
                     log.info("beat: stop requested between beats — exiting")
                     return out
             except WORLD as exc:
+                if isinstance(exc, _WorldFailure):
+                    _log_beat(exc.report)
                 log.warning("beat: the world failed (%s) — reconnecting "
                             "in %ss", type(exc).__name__, BACKOFF_SECONDS)
                 try:
@@ -2588,7 +2872,13 @@ def run_forever(dsn: str, *, tenant_id: str, interval: int = BEAT_SECONDS,
                         conn.close()
                 except Exception:  # noqa: BLE001
                     pass
+                try:
+                    if fold_conn is not None:
+                        fold_conn.close()
+                except Exception:  # noqa: BLE001
+                    pass
                 conn = None
+                fold_conn = None
                 if once:
                     raise
                 # A STOP IN THE BACKOFF IS HONOURED (door 4564 A1): the
@@ -2600,8 +2890,12 @@ def run_forever(dsn: str, *, tenant_id: str, interval: int = BEAT_SECONDS,
                              "backoff — exiting")
                     return {}  # no beat ran
     finally:
-        if conn is not None:
-            conn.close()
+        try:
+            if conn is not None:
+                conn.close()
+        finally:
+            if fold_conn is not None:
+                fold_conn.close()
 
 
 def _install_signal_handlers() -> None:  # pragma: no cover
@@ -2617,17 +2911,18 @@ def main(argv=None) -> int:  # pragma: no cover
     """`python3 -m packages.spine.worker [--once] [--interval N]`.
 
     **IT ASSEMBLES WHAT IT MAY, AND NOTHING IT MAY NOT.** The env carries the
-    two variables the API already reads (a worker that invented its own names
-    meant copying the API's environment got a KeyError at boot) and, when the
-    founder's funded key lands beside them, THE ROUTED PROVIDER'S key env
-    (`FIREWORKS_API_KEY` under THE HANDOFF's ratified route — the gap list
-    names the exact variable). The mind is assembled ONCE, at boot: a call, a
+    API's app database and tenant names plus the heartbeat-only fold database
+    name. The fold credential is mandatory and separately authenticated; a
+    missing or misidentified one stops before the first beat. When the
+    founder's funded key lands, the routed provider's key env is
+    `FIREWORKS_API_KEY` under THE HANDOFF's ratified route. The mind is
+    assembled ONCE, at boot: a call, a
     breaker, a route and a release are boot facts, and re-deriving them every
     beat would ask `spine.releases` — and now `spine.ai_model_routing` — a
     question whose answer is a ratification act. (The corollary is named: a
     route the founder ratifies AFTER boot reaches the mind and the breaker
-    key at the next boot, exactly as a new taxonomy release does.) Whatever is missing is named in one
-    log line and the beat reports `unconfigured` — which is still what an
+    key at the next boot, exactly as a new taxonomy release does.) Optional
+    seams are named in a log line and the beat reports `unconfigured` — what an
     honest first run of this process looks like: it folds the chain, sweeps
     the last inch, and says which seams it does not have.
 
@@ -2650,6 +2945,7 @@ def main(argv=None) -> int:  # pragma: no cover
     _install_signal_handlers()
     dsn = os.environ["SPINE_DATABASE_URL"]
     tenant_id = os.environ["SPINE_TENANT_ID"]
+    fold_dsn = os.environ.get("SPINE_FOLD_DATABASE_URL")
     # THE ANCHOR, SAID ALOUD LIKE THE CALENDAR (D-8), and FIRST: a local
     # test authority when one is named, the reason when not — and a named
     # one that is absent or cannot sign ends the boot inside
@@ -2692,6 +2988,8 @@ def main(argv=None) -> int:  # pragma: no cover
     # like the mind and unconfigured-honest like the mind (no timezone /
     # no row / a malformed-by-ratification row → None with the reason,
     # printed aloud — never a guessed clock, Q-31's own refusal).
+    if not fold_dsn:
+        raise FoldConnectionRefused("SPINE_FOLD_DATABASE_URL is required")
     conn = _connect(dsn, tenant_id)
     try:
         window_at, window_reason = assemble_window(conn,
@@ -2712,7 +3010,8 @@ def main(argv=None) -> int:  # pragma: no cover
         understanding = assemble_understanding(conn, window_at=window_at)
     finally:
         conn.close()
-    run_forever(dsn, tenant_id=tenant_id, interval=args.interval,
+    run_forever(dsn, fold_dsn=fold_dsn,
+                tenant_id=tenant_id, interval=args.interval,
                 once=args.once, understanding=understanding,
                 window_at=window_at, sign=sign, trusted_ca_pem=trusted_ca_pem)
     return 0

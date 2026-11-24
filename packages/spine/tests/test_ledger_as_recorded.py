@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from packages.spine.console import ledger
 from packages.spine.tests import db_util
+from packages.spine.tests.app_role_fixture import install_app_login
 
 T1 = '00000000-0000-4000-8000-000000005201'
 T2 = '00000000-0000-4000-8000-000000005202'
@@ -23,7 +24,8 @@ class AsRecordedLedger(unittest.TestCase):
     def setUpClass(cls):
         cls.addClassCleanup(db_util.stop_db)
         db_util.start_db()
-        env = patch.dict(os.environ, SPINE_DATABASE_URL=db_util.DSN,
+        cls.app_dsn = install_app_login(cls)
+        env = patch.dict(os.environ, SPINE_DATABASE_URL=cls.app_dsn,
                          SPINE_TENANT_ID=T1, SPINE_SESSION_SECRET='test-session-secret')
         env.start()
         cls.addClassCleanup(env.stop)

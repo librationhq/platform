@@ -1,0 +1,227 @@
+"""THE ATTACK ON #806 (issue #651 composed with the completion walk, #640),
+round four, by a reviewer who built none of it.
+
+Round four judges one delta: the walk's step 4b.1 now asserts that nobody
+holds her contest of card B, because every seat in the routing order acted on
+B before she contested it, and a fifth seat with no role, outside the routing
+order, takes the contest over (4b) and answers it (4b.2). This module puts
+the same shape on the change's own fictional campus (`_Campus` of
+`test_appeal_holder_answers`), through the same public entries, and asks
+what the walk does not reach: what she sees and what the clock does while
+nobody holds her contest (the brief's point 3), and whether any active seat
+of the campus, with no role, may take over and answer a contest that is
+already held (point 2).
+
+Every witness drives the public entries: her report and her contest
+(`POST /api/reports`, the contest with her receipt), the console's routes in
+a signed-in fictional seat's session, the worker's beat, and her page
+(`GET /r/{receipt}`, holding only her receipt). Every identity, campus, seat
+and endpoint here is fictional (the fictional campus registry's seats;
+`example.edu`; `555-01xx`).
+"""
+import pathlib
+import sys
+import unittest
+import uuid
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+from packages.spine.tests import test_appeal_holder_answers as base  # noqa: E402
+
+T1, PW = base.T1, base.PW
+DEAN, OPS, OKAFOR = base.DEAN, base.OPS, base.OKAFOR
+HELD, UNHELD = base.HELD, base.UNHELD
+#: the walk's fifth seat, on this campus: an active seat with no role and no
+#: on-call contact, so no routing order reaches it (`appeal._route`)
+SECOND = "r4-second-look"
+
+
+class _WithAFifthSeat(base._Campus):
+    """The change's fictional campus, and one more active seat that holds no
+    role (FIXTURE: the seat's row, as the walk's `_seed` and the change's
+    own F1 seat one)."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.conn.execute(
+            "INSERT INTO spine.operators (tenant_id, handle, display_name, "
+            "password_hash) VALUES (%s, %s, 'R4 Second Look', "
+            "crypt(%s, gen_salt('bf')))", (T1, SECOND, PW))
+
+    def _every_seat_in_the_order_contested(self, tag):
+        """The walk's 4b.1 shape: the on-call contact (OPS), the registry's
+        campus-wide on-call (OKAFOR) and its campus-wide approver (DEAN)
+        each acted on her card before she contested it. OPS closes her
+        report through its route; OKAFOR's and DEAN's approvals are staged
+        as `notify/compose.py::record_approval` stages them (the change's
+        own F2 fixture)."""
+        self._on_call(OPS)
+        mine = self._report(tag)
+        self._not_campus(OPS, mine["card_id"])
+        for seat in (OKAFOR, DEAN):
+            self._stage_act(mine["card_id"], "notice.approved",
+                            {"notice_id": str(uuid.uuid4())},
+                            {"type": "human", "ref": seat})
+        contest = self._contest(mine)
+        return mine, contest
+
+    def _clock_runs_out_after_hours(self, aid):
+        """Her clock runs out (its start moved earlier: the one direction
+        0142's guard allows, as the change's F2 and H1 move it) and one beat
+        of the worker runs after hours with the fictional pager."""
+        self._q("UPDATE spine.appeal_clocks SET started_at = started_at - "
+                "interval '300 minutes' WHERE tenant_id = %s AND "
+                "appeal_id = %s", T1, aid)
+        wire = base.FakeWire()
+        # (#482) on the application's admitted socket and the fold's own
+        # login, as `base._Campus._beat` runs every beat (~~the owner's~~)
+        out = self._beat(adapter=wire, window_at=lambda now: "after_hours")
+        for organ in ("appeal_clock", "page", "page_delivery"):
+            self.assertNotIn(organ, out["errors"], out["errors"])
+        return wire
+
+    def _pages_for(self, aid, seat=DEAN):
+        """The pages for her contest, as a seat's own lane reads them
+        (`GET /api/console/dispatch`)."""
+        r = self._as(seat, "GET", "/api/console/dispatch")
+        self.assertEqual(r.status_code, 200, r.text)
+        return [p for p in r.json()["pages"]
+                if p["subject_kind"] == "appeal_unanswered"
+                and p["subject_id"] == aid]
+
+    def _stale_for(self, aid, seat=OKAFOR):
+        r = self._as(seat, "GET", "/api/console/stale")
+        self.assertEqual(r.status_code, 200, r.text)
+        return [t for t in r.json()["tasks"] if t.get("appeal_id") == aid]
+
+
+class Unheld(_WithAFifthSeat):
+    """The brief's point 3: her contest while nobody holds it."""
+
+    def test_R4_1_nobody_holds_it_her_page_is_true_the_clock_pages_a_named_human_and_the_fifth_seat_answers(self):  # noqa: E501
+        mine, contest = self._every_seat_in_the_order_contested("r4-unheld")
+        aid = contest["appeal_id"]
+        # the door's own reply to her contest, and the record
+        self.assertEqual(contest["words"], UNHELD, contest)
+        self.assertEqual(self._row(aid)[:2], ("opened", None))
+        self.assertEqual(self._staged(aid, "appeal.routed"), [])
+        # her page: only that she contested; no handle of any seat, no answer
+        page = self._her_page(mine["receipt"])
+        self.assertIn(UNHELD, page)
+        self.assertNotIn(HELD, page)
+        self.assertNotIn("Answered:", page)
+        for seat in (OPS, OKAFOR, DEAN, SECOND):
+            self.assertNotIn(seat, page, f"her page names the seat {seat}")
+        # each seat's own read
+        seen = {seat: (lambda a: (a["held_by"], a["this_seat"]["code"],
+                                  a["this_seat"]["may_take_over"]))(
+                    self._listed(seat, aid))
+                for seat in (OPS, OKAFOR, DEAN, SECOND)}
+        self.assertEqual(seen, {OPS: (None, "contested", False),
+                                OKAFOR: (None, "contested", False),
+                                DEAN: (None, "contested", False),
+                                SECOND: (None, "not_held", True)})
+        # what she can do meanwhile: say it again through her receipt. The
+        # door's reply never tells her a named human holds it (whether it
+        # folds into this contest or opens its own is #809's, not pinned)
+        again = self._contest(mine, "Still wrong, and nobody has looked.")
+        self.assertEqual(again["words"], UNHELD, again)
+        page = self._her_page(mine["receipt"])
+        self.assertNotIn(HELD, page)
+        self.assertNotIn("Answered:", page)
+        # her clock runs out: it escalates, held by nobody, and a named
+        # human is paged at the fictional pager
+        wire = self._clock_runs_out_after_hours(aid)
+        self.assertEqual([t["held_by"] for t in self._stale_for(aid)], [None])
+        [paged] = self._pages_for(aid)
+        self.assertTrue(paged["contact_ref"], paged)
+        self.assertTrue([m for m in wire.sent if paged["page_id"] in m[1]],
+                        f"the pager holds no page for her contest: {wire.sent}")
+        print(f"\n--- R4-1: her unheld contest was paged to "
+              f"{paged['contact_ref']}; that seat's own read: "
+              f"{self._listed(paged['contact_ref'], aid)['this_seat']}",
+              file=sys.stderr)
+        # her page did not move with the clock
+        self.assertEqual(self._her_page(mine["receipt"]), page)
+        # the fifth seat takes it over with its reason and answers it; her
+        # page then shows it held, then the answer, and her clock ends
+        r = self._take(SECOND, aid)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json(), {"appeal_id": aid, "held_by": SECOND,
+                                    "taken_from": None})
+        self.assertIn(HELD, self._her_page(mine["receipt"]))
+        self.assertEqual([t["held_by"] for t in self._stale_for(aid)],
+                         [SECOND])
+        r = self._answer(SECOND, aid, "should_have_been")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIn("Answered: you should have been covered",
+                      self._her_page(mine["receipt"]))
+        self.assertEqual(self._stale_for(aid), [],
+                         "the holder's answer did not end her escalation")
+
+    @unittest.expectedFailure
+    def test_R4_2_the_human_paged_for_her_unheld_contest_may_act_on_it(self):
+        """OPEN, filed already as #730 (round one of #806): with the
+        appeal clock, the page for an unanswered appeal goes to the on-call
+        contact whoever holds the appeal, including when the on-call is the
+        seat she contests and can do nothing with it. The walk's own case
+        is exactly this: walk-oncall is the on-call contact and acted on
+        card B, so the page for her unheld contest of B would reach the one
+        seat the product tells "another seat must". The paged human is told
+        why and what to do (the refusal's sentence), and the contest stays
+        listed for every seat, so it is OPEN, not blocking.
+        EXPECTED_FAILURE: #730, the page for her unanswered contest reaches a seat that may take it over or answer it, never only a seat she contests
+        EXPECTED_FAILURE_PATH: packages/spine/paging.py
+        """
+        mine, contest = self._every_seat_in_the_order_contested("r4-paged")
+        aid = contest["appeal_id"]
+        self.assertEqual(self._row(aid)[:2], ("opened", None))
+        self._clock_runs_out_after_hours(aid)
+        [paged] = self._pages_for(aid)
+        told = self._listed(paged["contact_ref"], aid)["this_seat"]
+        self.assertTrue(told["may_take_over"] or told["may_answer"],
+                        f"her unheld contest was paged to "
+                        f"{paged['contact_ref']}, a seat she contests: "
+                        f"{told}")
+
+
+class AnySeatTakesOver(_WithAFifthSeat):
+    """The brief's point 2: the fifth seat holds no role and no right of its
+    own. Any active seat of the campus she does not contest takes over and
+    answers any contest, held or not: #651's "the first seat that is not
+    contested takes it", with "Whether taking an appeal over needs a right
+    of its own, as approval does (#636), is not decided here" (its Scope).
+    This witnesses the ruled behaviour; it is not a finding."""
+
+    def test_R4_3_a_seat_with_no_role_takes_a_held_contest_from_its_holder_and_answers_it(self):  # noqa: E501
+        self._on_call(OPS)
+        mine = self._report("r4-any-seat")
+        contest = self._contest(mine)
+        aid = contest["appeal_id"]
+        self.assertEqual((contest["words"], self._row(aid)[:2]),
+                         (HELD, ("routed", OPS)))
+        self.assertEqual(self._q(
+            "SELECT count(*) FROM spine.operator_roles WHERE tenant_id = %s "
+            "AND handle = %s", T1, SECOND), [(0,)], "fixture: a role")
+        page = self._her_page(mine["receipt"])
+        r = self._take(SECOND, aid)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json(), {"appeal_id": aid, "held_by": SECOND,
+                                    "taken_from": OPS})
+        self.assertEqual(self._staged(aid, "appeal.routed")[-1][0], {
+            "appeal_id": aid, "to": SECOND, "from": OPS,
+            "reason": base.TAKE, "_actor": {"type": "human", "ref": SECOND}})
+        self.assertEqual(self._her_page(mine["receipt"]), page,
+                         "a take-over of a held contest changed her page")
+        self._refused(self._answer(OPS, aid), 403, "not_yours", SECOND, True)
+        r = self._answer(SECOND, aid)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._row(aid), ("answered", SECOND, "covered",
+                                          SECOND))
+        self.assertIn("Answered: you were covered",
+                      self._her_page(mine["receipt"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
