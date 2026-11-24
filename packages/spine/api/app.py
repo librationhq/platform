@@ -48,6 +48,7 @@ from packages.spine.notify.send import (BrokenSeal, ForeignSeal, LegacySeal,
                                         verified_signed_words)
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
+from packages.spine.unread import ORDINARY_DOOR
 from packages.spine.understand.health_store import (
     DbProviderHealth, health_provider)
 
@@ -822,7 +823,9 @@ def create_report(body: ReportIn) -> ReportOut:
             verification_tier=_witnessed_tier(),
             content_text=body.content_text,
             occurred_at=body.occurred_at,
-            provenance=_server_provenance())
+            # #892: this route is an ORDINARY member door; the unread-report
+            # clock keys on this value, never on the channel alone.
+            provenance={**_server_provenance(), "door": ORDINARY_DOOR})
         # §5.1a(iii): does the surface elevate the 911 line? Read once — the
         # breaker may have opened while the form was up. Fail-toward-open.
         elevated = _safety_line_elevated()
@@ -1123,6 +1126,8 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
                         # channel where sender identity is unverified would
                         # be a false provenance.
                         "chain": "relay",
+                        # #892: an ORDINARY member door (the unread clock)
+                        "door": ORDINARY_DOOR,
                         "endpoint_matched": bool(matched),
                         **reply_thread.provenance(threads, channel="sms"),
                         **({"sms_keyword": "HELP"}

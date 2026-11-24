@@ -1971,6 +1971,18 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     organ("emergency_handoff",
           lambda: _handoff(conn, tenant_id=tenant_id, fake=handoff_fake,
                            claimant=claimant))
+    # ── the unread-report clock (issue #892, slice one) ── RIGHT AFTER the
+    # emergency handoff, with NO seam gate and no window: a member-door
+    # report no signed-in seat has opened pages the on-call at any hour,
+    # within M plus this one beat. Its page is delivered RIGHT HERE when it
+    # wrote one, not left to the beat's last organ: a slow beat (ten cards'
+    # understanding, the chain, the terminal) must not hold the text back.
+    from packages.spine import page_delivery, unread  # ponytail: local; the import block is a hot file
+    organ("unread", lambda: unread.sweep(conn, tenant_id=tenant_id))
+    if (out.get("unread") or {}).get("paged"):
+        organ("unread_delivery",
+              lambda: page_delivery.beat(conn, tenant_id=tenant_id,
+                                         wire=sms_adapter, now=now))
     organ("understanding",
           lambda: _understand(conn, tenant_id=tenant_id,
                               understanding=understanding, now=now),
@@ -2065,7 +2077,6 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # ── organ 11: page delivery (PG-1) ── AFTER the page lane, so a page
     # organ 8 wrote on this beat is delivered on this beat. No seam gate at
     # the organ: `page_delivery.beat` reports the missing SMS seam itself.
-    from packages.spine import page_delivery  # ponytail: local; the import block is a hot file
     organ("page_delivery",
           lambda: page_delivery.beat(conn, tenant_id=tenant_id,
                                      wire=sms_adapter, now=now))
