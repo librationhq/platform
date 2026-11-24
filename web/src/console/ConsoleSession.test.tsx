@@ -267,3 +267,71 @@ describe('an act refused for want of a session', () => {
     expect(view.container.textContent).not.toContain('a burst main in Cadwell Commons')
   }, 20000)
 })
+
+describe('two tabs, two seats', () => {
+  /** Dean's console stands; then the cookie the browser carries is
+   *  replaced (another tab signed in as `then`, or the session ended). */
+  function cookie(then: Response | (() => Promise<Response>)) {
+    const state = { swapped: false }
+    const calls: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = String(input)
+      calls.push(url)
+      if (url.endsWith('/session/whoami')) {
+        if (!state.swapped) return Promise.resolve(json(DEAN))
+        return typeof then === 'function' ? then() : Promise.resolve(then.clone())
+      }
+      return Promise.resolve(seated(url))
+    })
+    return { state, calls }
+  }
+
+  it('when another tab signs in as a different seat, coming back to this tab '
+     + 'shows the seat the cookie carries, as a session change', async () => {
+    const c = cookie(json(LEAD))
+    const view = await at('/console')
+    await waitFor(() => expect(view.container.textContent).toContain(WORDS))
+    await waitFor(() => expect(view.container.querySelector('.freezebox .freezecover')).toBeTruthy())
+    // Dean had begun typing a reason on this tab
+    fireEvent.click(view.container.querySelector('.freezebox .freezecover')!)
+    fireEvent.change(view.container.querySelector('.freezebox .reasonin')!,
+      { target: { value: 'a burst main in Cadwell Commons' } })
+    const queueReads = c.calls.filter((u) => u.endsWith('/queue')).length
+    c.state.swapped = true
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    await waitFor(() => expect(masthead(view.container)).toBe(LEAD.seat))
+    // the room was read again under the seat now at it
+    await waitFor(() => expect(c.calls.filter((u) => u.endsWith('/queue')).length)
+      .toBeGreaterThan(queueReads))
+    // and Dean's words are not on Ops Lead's screen
+    expect(view.container.textContent).not.toContain('a burst main in Cadwell Commons')
+    expect(view.container.querySelector('.freezebox .reasonin')).toBeNull()
+  })
+
+  it('coming back to the tab after the session ended takes her to the sign-in',
+     async () => {
+    const c = cookie(json({ detail: SEAM }, 401))
+    const view = await at('/console')
+    await waitFor(() => expect(view.container.textContent).toContain(WORDS))
+    c.state.swapped = true
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    const alert = await screen.findByRole('alert')
+    await waitFor(() => expect(document.activeElement).toBe(alert))
+    expect(masthead(view.container)).toBe('no operator signed in')
+  })
+
+  it('a look that cannot reach the seam (no refusal behind it) changes '
+     + 'nothing', async () => {
+    const c = cookie(() => Promise.reject(new TypeError('network unreachable')))
+    const view = await at('/console')
+    await waitFor(() => expect(view.container.textContent).toContain(WORDS))
+    c.state.swapped = true
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    await waitFor(() => expect(c.calls.filter((u) => u.endsWith('/session/whoami')).length)
+      .toBe(2))
+    await act(async () => {})
+    expect(masthead(view.container)).toBe(DEAN.seat)
+    expect(view.container.textContent).toContain(WORDS)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
