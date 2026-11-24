@@ -59,6 +59,10 @@ class EveryStepItsBreakFirstRun(Breaks, unittest.TestCase):
         # R3a's break: the typed line never reached the words, so R3 has
         # nothing of R3a's to approve
         "R3": "R3a's break: R3a left no changed words",
+        # 4b's break: a seat she contests answered her contest of B, so no
+        # seat took it over and there is nothing left to answer
+        "4b.2": "4b's break: her contest of B was answered by a seat she "
+                "contests before any seat took it over",
     }
 
     @classmethod

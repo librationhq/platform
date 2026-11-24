@@ -29,6 +29,10 @@ from packages.spine.tests import db_util  # noqa: E402
 TENANT = db_util.TENANT
 EXPORT_TENANT = "00000000-0000-4000-8000-000000009003"
 SEAT = "dean-rivera"  # 0092's fictional seeded seat
+#: (2026-11-22, issue #651) the seeded on-call this module seats: her
+#: contests are routed to it, and only the seat that holds a contest answers
+#: it, so the answers below are its (~~SEAT's~~)
+HOLDER = "ops-lead"
 
 
 class AnchoredAppealHitRecord(unittest.TestCase):
@@ -194,7 +198,7 @@ class AnchoredAppealHitRecord(unittest.TestCase):
         open and unanswered, with its opened record unchanged."""
         signed_in = self.client.post(
             "/api/console/session/login",
-            json={"handle": SEAT, "password": "meridian-sandbox"})
+            json={"handle": HOLDER, "password": "meridian-sandbox"})
         self.assertEqual(signed_in.status_code, 200, signed_in.text)
         opened = {aid: (self._stage(aid), self._chain(aid))
                   for aid in (first_id, second_id)}
@@ -204,13 +208,13 @@ class AnchoredAppealHitRecord(unittest.TestCase):
 
         self._answer(answered_now)
         self.assertEqual(self._appeal_states(report["report_id"]),
-                         {answered_now: ("answered", "covered", SEAT),
+                         {answered_now: ("answered", "covered", HOLDER),
                           still_open: ("routed", None, None)},
                          "one human answer erased or answered the other "
                          "appeal")
         [(answer_stage, answer_payload)] = self._answers(answered_now)
         self.assertEqual(answer_payload["_actor"],
-                         {"type": "human", "ref": SEAT})
+                         {"type": "human", "ref": HOLDER})
         self.assertEqual(self._answers(still_open), [],
                          "the other appeal gained an answer it was not given")
         for aid, record in opened.items():
@@ -219,14 +223,14 @@ class AnchoredAppealHitRecord(unittest.TestCase):
 
         self._answer(still_open)
         self.assertEqual(self._appeal_states(report["report_id"]),
-                         {answered_now: ("answered", "covered", SEAT),
-                          still_open: ("answered", "covered", SEAT)})
+                         {answered_now: ("answered", "covered", HOLDER),
+                          still_open: ("answered", "covered", HOLDER)})
         self.assertEqual([row[0] for row in self._answers(answered_now)],
                          [answer_stage],
                          "the second answer touched the first answer")
         [(_, second_payload)] = self._answers(still_open)
         self.assertEqual(second_payload["_actor"],
-                         {"type": "human", "ref": SEAT},
+                         {"type": "human", "ref": HOLDER},
                          "the second appeal's answer is not the seat's act")
         for aid, record in opened.items():
             self.assertEqual((self._stage(aid), self._chain(aid)), record,
