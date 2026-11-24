@@ -9,11 +9,11 @@ share, and the whole attack's description, is in `walk_attack_case.py`.
 import unittest
 from unittest import mock
 
-from packages.spine import worker
+from packages.spine import appeal, worker
 from packages.spine.api import console_api
 from packages.spine.api import session
 from packages.spine.tests.walk_attack_case import (
-    walk_under, during, Breaks, _ack_page, _open_dispatch,
+    walk_under, during, Breaks, _swap_words, _ack_page, _open_dispatch,
     _lane_names_another_assignee, _beat, _resolve_operator,
     _a_seat_of_another_campus_taken, _ack_not_written,
     _beat_hiding_a_dead_connection)
@@ -29,6 +29,12 @@ class EveryStepAnotherBreakThirdRun(Breaks, unittest.TestCase):
         "1.4": "!= 'r-okafor'",
         "2.4": "the lane still waits on an answered page",
         "8": "OperationalError not raised",
+        # (#640 with #651: the step that answers her contest of B. Its one
+        # break sits here because every other run breaks a step 4b.2
+        # follows, which spreads into it: run one's 4b, run two's 2.1 and 6,
+        # run three's 4b.1; part four's run one's 4b, run two's 2.3 and 6)
+        "4b.2": "her page does not show the answer the seat that holds her "
+                "contest gave",
     }
     SPREAD = {
         # R2's break: a seat of another campus approved card A's notice
@@ -60,7 +66,13 @@ class EveryStepAnotherBreakThirdRun(Breaks, unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.run_ = walk_under([
+        cls.run_ = walk_under(_swap_words({
+            # 4b.2: her page shows another answer than the one the seat
+            # gave ("covered" told as "should have been covered")
+            "4b.2": [(appeal, "OUTCOME_WORDS", "covered",
+                      "you should have been covered, and a correction "
+                      "follows")],
+        }) + [
             mock.patch.object(session, "_resolve_operator", during(
                 "R2", _a_seat_of_another_campus_taken, _resolve_operator)),
             mock.patch.object(console_api, "open_dispatch", during(
@@ -82,6 +94,9 @@ class EveryStepAnotherBreakThirdRun(Breaks, unittest.TestCase):
 
     def test_8_a_beat_hiding_a_dead_connection(self):
         self.assertBroke("8")
+
+    def test_4b_2_her_page_shows_another_answer_than_the_one_given(self):
+        self.assertBroke("4b.2")
 
 
 if __name__ == "__main__":

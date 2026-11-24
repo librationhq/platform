@@ -43,6 +43,18 @@ class EveryStepItsBreakSecondRun(Breaks, unittest.TestCase):
         "3": "1.4's break, through 1.6: no closed words to read again",
         "0z": "0z.1's break: no report was queued",
         "0 (end)": "0z.1's break, through 0z: the intake worker never ran",
+        # (#640 with #651) 2.1's and 6's breaks change card B's history:
+        # B is never held, so the approver's handoff on B is refused (2.3);
+        # step 6 stops before the on-call answers B's escalation page and
+        # before the approver is handed B's work. The on-call then has no
+        # act on B, so the product routes her contest of B to it, truly,
+        # and the walk's "nobody holds it" fails.
+        "4b.1": "2.1's and 6's breaks: the on-call never acted on card B, "
+                "so her contest of B is routed to it",
+        "4b": "2.1's and 6's breaks, through 4b.1: her contest of B is "
+              "held by the on-call",
+        "4b.2": "2.1's and 6's breaks, through 4b: no seat took her contest "
+                "of B over",
     }
 
     @classmethod
