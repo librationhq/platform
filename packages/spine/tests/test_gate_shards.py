@@ -53,6 +53,7 @@
 # container" must not be able to destroy a live container. The two
 # witnesses that send real signals spawn a child that self-caps and wait
 # on it with a timeout, so a cancel witness cannot itself hang.
+import json
 import os
 import pathlib
 import shutil
@@ -566,6 +567,96 @@ class SweepGuardTest(unittest.TestCase):
             "VOLUMES — the decoy sees nothing, so the empty log above proves "
             "nothing either, and N leaked containers (and N leaked data "
             "directories) per run is back")
+
+
+class ReceiptWitnessTest(unittest.TestCase):
+    def setUp(self):
+        self.root = _scratch()
+        self.addCleanup(shutil.rmtree, self.root)
+        self.receipts = self.root / "receipts"
+        self.module = self.root / "packages" / "spine" / "tests" / "test_scratch.py"
+        # The larger module goes to shard 1. This run must use shard 2's actual ID.
+        self.module.with_name("test_other.py").write_text(PASSING_MODULE + "#" * 4096)
+
+    def receipt_env(self, **extra):
+        return dict(SPINE_TEST_RECEIPT_DIR=str(self.receipts), SPINE_SHARDS="2", SPINE_SHARD_INDEX="2", **extra)
+
+    def read_receipt(self):
+        self.assertEqual(sorted(p.name for p in self.receipts.iterdir()), ["worker-2.jsonl"])
+        data = (self.receipts / "worker-2.jsonl").read_text()
+        self.assertNotRegex(data, r"FICTIONAL_|Traceback|test_inner|test_other")
+        return [json.loads(line) for line in data.splitlines(keepends=True) if line.endswith("\n")]
+
+    def test_actual_oracle_slice_reports_only_outer_failure_and_keeps_the_log(self):
+        self.module.write_text("""import sys
+import unittest
+
+class Example(unittest.TestCase):
+    def test_expected_nested_failure(self):
+        class Inner(unittest.TestCase):
+            def test_inner(self):
+                self.fail("FICTIONAL_NESTED")
+        inner = unittest.TextTestRunner(stream=sys.stdout).run(unittest.TestSuite([Inner("test_inner")]))
+        self.assertFalse(inner.wasSuccessful())
+
+    def test_real_failure(self):
+        self.assertEqual(
+            False, True, "FICTIONAL_OUTER"
+        )
+""")
+        ran = _run(self.root, **self.receipt_env())
+        self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)
+        self.assertIn("RED", ran.stdout)
+        self.assertIn("SHARD 2/2 ONLY", ran.stdout)
+        self.assertIn("FICTIONAL_OUTER", ran.stdout)
+        events = self.read_receipt()
+        module = "packages.spine.tests.test_scratch"
+        self.assertEqual(events[0], {"event": "start", "worker": 2, "modules": [module]})
+        self.assertEqual([event for event in events if event["event"] == "failure"], [{
+            "event": "failure", "kind": "assertion", "test": module + ".Example.test_real_failure",
+            "assertion": {"path": "packages/spine/tests/test_scratch.py", "line": 13},
+        }])
+        self.assertIn({"event": "result", "tests": 2, "success": False}, events)
+        self.assertEqual(events[-1], {"event": "exit", "code": 1})
+
+    def test_actual_oracle_slice_reports_an_active_fixture_before_signal_cleanup(self):
+        ready, release = self.root / "ready", self.root / "release"
+        self.module.write_text("""import os
+from pathlib import Path
+import time
+import unittest
+
+def setUpModule():
+    Path(os.environ["READY"]).write_text("ready")
+    deadline = time.monotonic() + 5
+    while not Path(os.environ["RELEASE"]).exists() and time.monotonic() < deadline:
+        time.sleep(0.02)
+
+class Example(unittest.TestCase):
+    def test_fixture_has_to_finish_first(self):
+        self.fail("FICTIONAL_AFTER_FIXTURE")
+""")
+        env = _child_env(self.root, **self.receipt_env(READY=str(ready), RELEASE=str(release)))
+        proc = subprocess.Popen([sys.executable, str(RUNNER)], cwd=self.root, env=env,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        module = "packages.spine.tests.test_scratch"
+        pending = {"event": "module", "module": module, "phase": "module_setup"}
+        try:
+            _wait_for(ready, 3)
+            active = self.read_receipt()
+            self.assertEqual(active[-1], pending)
+            self.assertFalse(any(event["event"] in ("result", "exit", "failure") for event in active))
+            proc.send_signal(signal.SIGTERM)
+            out, err = proc.communicate(timeout=10)
+        finally:
+            release.touch()
+            if proc.poll() is None:
+                proc.communicate(timeout=10)
+        self.assertEqual(proc.returncode, 1, out + err)
+        self.assertIn("signal", out + err)
+        events = self.read_receipt()
+        self.assertEqual(events[-2:], [pending, {"event": "exit", "code": -9}])
+        self.assertFalse(any(event["event"] in ("result", "failure") for event in events))
 
 
 class GuardWitnessTest(unittest.TestCase):

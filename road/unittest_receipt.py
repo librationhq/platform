@@ -3,7 +3,11 @@
 Only identities, repository-relative assertion coordinates, and result metadata
 belong here. Output from tests, including other unittest runners, is separate.
 An exit without a preceding result is an incomplete run, including exit zero.
+Readers can consume complete lines during a run. Module activity is a stack:
+a module start may enclose teardown of the preceding module. A module_end
+closes its matching start. A result or exit closes all activity.
 """
+from contextlib import contextmanager
 import json
 from pathlib import Path
 import re
@@ -87,23 +91,66 @@ def run(path, args):
         def record(event, **fields):
             _write(stream, event, **fields)
 
+        @contextmanager
+        def activity(module, phase):
+            name = _name(module)
+            record("module", module=name, phase=phase)
+            try:
+                yield
+            finally:
+                record("module_end", module=name, phase=phase)
+
+        class Suite(unittest.TestSuite):
+            # Use unittest's fixture boundaries so the receipt is live even
+            # if a setup never reaches startTest. Leave fixture calls and
+            # ordering to the standard runner.
+            def _handleModuleFixture(self, test, result):
+                module = type(test).__module__
+                if module == self._get_previous_module(result):
+                    return super()._handleModuleFixture(test, result)
+                with activity(module, "module_setup"):
+                    return super()._handleModuleFixture(test, result)
+
+            def _handleModuleTearDown(self, result):
+                module = self._get_previous_module(result)
+                if module is None:
+                    return super()._handleModuleTearDown(result)
+                with activity(module, "module_teardown"):
+                    return super()._handleModuleTearDown(result)
+
+            def _handleClassSetUp(self, test, result):
+                cls = type(test)
+                if cls == getattr(result, "_previousTestClass", None):
+                    return super()._handleClassSetUp(test, result)
+                with activity(cls.__module__, "class_setup"):
+                    return super()._handleClassSetUp(test, result)
+
+            def _tearDownPreviousClass(self, test, result):
+                cls = getattr(result, "_previousTestClass", None)
+                if cls is None or cls == type(test):
+                    return super()._tearDownPreviousClass(test, result)
+                with activity(cls.__module__, "class_teardown"):
+                    return super()._tearDownPreviousClass(test, result)
+
         class Loader(unittest.TestLoader):
+            suiteClass = Suite
+
             def loadTestsFromName(self, name, module=None):
-                record("module", module=_name(name), phase="load")
-                return super().loadTestsFromName(name, module)
+                with activity(name, "load"):
+                    return super().loadTestsFromName(name, module)
 
         class Result(unittest.TextTestResult):
             def __init__(self, *args, **kwargs):
                 super().__init__(*args, **kwargs)
                 self.failures_seen = {}
-                self.module = None
 
             def startTest(self, test):
-                module = _name(type(test).__module__)
-                if module != self.module:
-                    self.module = module
-                    record("module", module=module, phase="test")
+                record("module", module=_name(type(test).__module__), phase="test")
                 super().startTest(test)
+
+            def stopTest(self, test):
+                super().stopTest(test)
+                record("module_end", module=_name(type(test).__module__), phase="test")
 
             def observe_failure(self, test, kind, assertion=None):
                 name = _test_name(test)
