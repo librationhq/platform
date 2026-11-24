@@ -167,11 +167,13 @@ class Breaks(ReadsTheResult):
     BREAKS: dict = {}
     SPREAD: dict = {}
     #: What a sound walk prints for each step (round four's sound run).
+    #: (#640 with #651: ~~"4b": "NOT BUILT #651"~~: with #651 built, 4b
+    #: walks, and 4b.2 after it.)
     SOUND = {
         "1.3": "NOT BUILT #464", "R4": "NOT BUILT #486",
         "R5": "NOT BUILT #619", "R3": "NOT BUILT #493",
         "1.5b": "NOT BUILT #636", "4c": "NOT BUILT #635",
-        "4b": "NOT BUILT #651", "5.2": "NOT BUILT #483",
+        "5.2": "NOT BUILT #483",
         "F": "NOT BUILT #461",
         "R1": "REFUSED AS EXPECTED", "R2": "REFUSED AS EXPECTED",
         "R5a": "REFUSED AS EXPECTED"}
@@ -472,13 +474,23 @@ def _unknown_in_a_second_process():
 _answer = console_api.answer_appeal
 
 
-def _answer_written_then_refused(conn, **kwargs):
+def _answer_written_then_refused(conn, *, tenant_id, appeal_id, by, outcome,
+                                 **kwargs):
     """4b: a seat that does not hold her contest answers it; the answer is
-    written, and the route answers a refusal."""
-    out = _answer(conn, **kwargs)
+    written, and the route answers a refusal.
+
+    (#640 with #651: ~~`_answer(conn, **kwargs)` then the refusal~~: since
+    #651 the store refuses a seat she contests before it writes anything, so
+    a break that asks the store writes nothing and breaks nothing. The break
+    writes the answer itself, as the store's own statement writes it, past
+    the store's check of who may answer, then answers the refusal.)"""
+    with conn.transaction(), conn.cursor() as cur:
+        cur.execute(
+            "UPDATE spine.appeals SET state = 'answered', answer_class = %s, "
+            "answered_by = %s WHERE tenant_id = %s AND appeal_id = %s",
+            (outcome, by, tenant_id, appeal_id))
     raise HTTPException(status_code=403, detail="this seat does not hold "
                         "this appeal")
-    return out  # noqa: unreachable — the break's shape
 
 
 _pending = worker._pending_cards
@@ -905,6 +917,7 @@ def _approval_not_written(conn, **kwargs):
 def _answer_not_written(conn, **kwargs):
     """4b: the non-holder's answer is answered and never written."""
     return {"answered": True}
+
 
 
 def _in_flight_read_as_done(conn, **kwargs):
