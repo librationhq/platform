@@ -25,6 +25,8 @@ HEAD_CHUNKED = b"HTTP/1.1 201 Created\r\nTransfer-Encoding: chunked\r\n\r\n"
 
 #: A scripted read that has nothing to give: blocking, it times out; non-blocking, it would block.
 NOTHING = object()
+#: A scripted read the far end answers with a reset.
+RESET = object()
 
 
 class Clock:
@@ -55,6 +57,8 @@ class Script:
             if self.timeout == 0.0:
                 raise BlockingIOError
             raise TimeoutError
+        if data is RESET:
+            raise ConnectionResetError
         self.clock.now += advance
         return data
 
@@ -79,6 +83,19 @@ class WhenTheTimeIsSpent(unittest.TestCase):
         head = (b"HTTP/1.1 201 Created\r\nContent-Length: " + str(len(BODY)).encode() + b"\r\n\r\n")
         reply = parse([(head, 0.0), (BODY[:10], 2.0), (BODY[10:], 0.0), (NOTHING, 0.0)])
         self.assertEqual((reply.status, reply.body), (201, BODY))
+
+    def test_a_CLOSE_that_arrives_ALONE_after_the_deadline_completes_a_close_delimited_answer(self):
+        # The stated rule: a close-delimited body is complete at the far end's close. Here every byte of the body
+        # arrived before the deadline and the close alone after it; the one drain finds the close, and the answer
+        # is final (round two's reviewer, C24).
+        reply = parse([(HEAD_CLOSE_DELIMITED, 0.0), (BODY, 2.0), (b"", 0.0)])
+        self.assertEqual((reply.status, reply.body), (201, BODY))
+
+    def test_a_RESET_met_by_the_drain_after_the_deadline_is_never_a_close(self):
+        # A close-delimited body cut by a reset is not complete, past the deadline as before it (C11).
+        with self.assertRaises(wt.Unknown) as caught:
+            parse([(HEAD_CLOSE_DELIMITED, 0.0), (BODY, 2.0), (RESET, 0.0)])
+        self.assertEqual(caught.exception.reason, wt.ENDED)
 
     def test_NOTHING_more_having_arrived_is_no_complete_answer(self):
         self.assertDeadline([(HEAD_CLOSE_DELIMITED, 0.0), (BODY[:10], 2.0), (NOTHING, 0.0)])
@@ -158,6 +175,20 @@ class TheHeadIsHeldToItsCaps(unittest.TestCase):
         self.assertParses(self.head(*[b"X-N: 1"] * (wt.HEAD_FIELDS - 1)))
         self.assertMalformed(self.head(*[b"X-N: 1"] * wt.HEAD_FIELDS))
 
+    def test_a_STATUS_CODE_is_three_digits_and_then_a_space(self):
+        # `2010` is not 201 and `4000` is not 400 (C16).
+        self.assertParses(self.head())
+        for line in (b"HTTP/1.1 2010 Created", b"HTTP/1.1 4000 Bad", b"HTTP/1.1 201x", b"HTTP/1.1 201\tCreated"):
+            with self.subTest(line=line):
+                self.assertMalformed(line + self.head()[len(b"HTTP/1.1 201 Created"):])
+
+    def test_a_FIELD_NAME_is_a_token(self):
+        # A name with a space, a leading blank (an obsolete fold) or a blank before its colon is not a token, and
+        # is malformed rather than read under another name: it could otherwise hide or change the framing (C14).
+        for field in (b"Content Type: x", b" X-A: 1", b"\tX-A: 1", b"X-A : 1", b"Transfer-Encoding : chunked"):
+            with self.subTest(field=field):
+                self.assertMalformed(self.head(field))
+
     def test_a_bare_CR_or_LF_inside_a_head_line_is_malformed(self):
         # Another reader could take a bare LF for a line's end and see a different head: never read it as one.
         self.assertParses(self.head(b"X-A: 1", b"X-B: 2"))
@@ -175,14 +206,83 @@ class TheHeadIsHeldToItsCaps(unittest.TestCase):
         self.assertMalformed(chunked(b";" + b"e" * room))
 
 
+class CountingBuffer(bytearray):
+    """The reader's buffer, counting what each search for a line's end must examine: from where the search starts
+    to the end of the match, or to the end of the buffer when there is none. A count, not a time: it cannot flake."""
+
+    def __init__(self):
+        super().__init__()
+        self.examined = 0
+        self.searches = 0
+
+    def find(self, sub, start=0, *args):
+        at = super().find(sub, start, *args)
+        self.searches += 1
+        self.examined += (at + len(sub) - start) if at >= 0 else max(0, len(self) - start)
+        return at
+
+
+def one_byte_at_a_time(data: bytes):
+    return [(data[i:i + 1], 0.0) for i in range(len(data))] + [(b"", 0.0)]
+
+
+class TheSearchIsCountedNotTimed(unittest.TestCase):
+    """THE PROPERTY, AS A COUNT. Each reply arrives one byte per read, the shape that makes a search from the start
+    cost the square of the head. The bytes the searches examine must stay within four times the reply's length
+    (each search after a read examines the new byte and the three before it; measured exactly here: at most 4x),
+    and the buffer must be the same object at the end: extended in place, never rebuilt by copying."""
+
+    LIMIT = 4
+
+    def assertScannedOnce(self, data: bytes):
+        clock = Clock()
+        reader = wt._Reader(Script(clock, one_byte_at_a_time(data)), 1e9, clock=clock)
+        buffer = reader.buf = CountingBuffer()
+        try:
+            wt._reply(reader)
+        except wt.Unknown:
+            pass
+        self.assertIs(reader.buf, buffer, "the reply's buffer was rebuilt, not extended in place")
+        self.assertGreater(buffer.searches, 0)  # not vacuous: the searches were counted
+        self.assertLessEqual(buffer.examined, self.LIMIT * len(data),
+                             f"{len(data)} bytes made the searches examine {buffer.examined}")
+
+    def test_a_HEAD_that_never_ends(self):
+        self.assertScannedOnce(b"HTTP/1.1 201 Created\r\nX-Pad: " + b"a" * 4000)
+
+    def test_MANY_INTERIM_answers(self):
+        self.assertScannedOnce(b"HTTP/1.1 100 Continue\r\n\r\n" * 300
+                               + b"HTTP/1.1 201 Created\r\nContent-Length: 2\r\n\r\n{}")
+
+    def test_MANY_CHUNKS_with_NESTED_extensions(self):
+        chunk = b'1;a="b;c=d";e;f="g\\"h"\r\nx\r\n'
+        self.assertScannedOnce(HEAD_CHUNKED + chunk * 300 + b"0\r\n\r\n")
+
+    def test_a_WIDE_header_value(self):
+        self.assertScannedOnce(b"HTTP/1.1 201 Created\r\nX-Pad: a" + b" " * 7000
+                               + b"b\r\nContent-Length: 2\r\n\r\n{}")
+
+
 class TheWorkIsLinear(unittest.TestCase):
-    """Each family of adversarial replies is parsed at a size and at sixteen times that size, on the same machine,
-    in the same test. Linear work grows about 16-fold; quadratic, about 256-fold. The test allows 64-fold: four
-    times linear, a quarter of quadratic. Each size takes the best of several timed rounds of many parses, so a
-    busy machine slows both sizes alike and the ratio stays put."""
+    """THE WORK INSIDE ONE LINE, AS A TIME, where no count reaches: splitting, partitioning, stripping and checking
+    a field are native calls, and a pattern that backtracks (round one's) spends its time inside one of them. Each
+    family is parsed at a size and at sixteen times that size, in the same test; linear work grows about 16-fold,
+    round one's pattern grew about 250-fold.
+
+    **ON THE THREAD'S CPU CLOCK (`time.thread_time`), NEVER THE WALL CLOCK.** Round two's reviewer measured the
+    wall clock failing this test on a loaded machine with no fault in the parser (A3): while the larger size ran,
+    other processes took the CPU, and the wall clock counted their time as the parser's. The thread's CPU clock
+    counts only the time this thread ran, so another process's load does not enter the ratio. Each allowance below
+    is set from measurement, idle and under load (the pull request's table), with headroom over the largest ratio
+    seen."""
 
     GROWTH = 16
-    ALLOWED = 64
+    #: Each family's allowance, from measurement on the thread's CPU clock: 30 runs idle and 30 under load (ten
+    #: copies of the measurement at once beside twelve CPU burners, on ten cores). Largest ratio seen, idle /
+    #: loaded: spaces 2.21 / 3.52, tabs 2.15 / 3.97, blanks 4.93 / 8.22, token 3.69 / 5.52, trickled 16.19 /
+    #: 23.24. Each allowance is about three to four times the largest seen under load, and far below round one's
+    #: pattern (about 250-fold on spaces and tabs).
+    ALLOWED = {"spaces": 16, "tabs": 16, "blanks": 32, "token": 16, "trickled": 64}
 
     @staticmethod
     def _once(steps):
@@ -194,60 +294,59 @@ class TheWorkIsLinear(unittest.TestCase):
 
     def _cost(self, steps):
         reps = 1
-        while True:  # enough repetitions that one round takes at least 20 ms
-            started = time.perf_counter()
+        while True:  # enough repetitions that one round takes at least 20 ms of this thread's CPU
+            started = time.thread_time()
             for _ in range(reps):
                 self._once(steps)
-            if time.perf_counter() - started >= 0.02 or reps >= 4096:
+            if time.thread_time() - started >= 0.02 or reps >= 4096:
                 break
             reps *= 2
         best = float("inf")
         for _ in range(5):
-            started = time.perf_counter()
+            started = time.thread_time()
             for _ in range(reps):
                 self._once(steps)
-            best = min(best, (time.perf_counter() - started) / reps)
+            best = min(best, (time.thread_time() - started) / reps)
         return best
 
-    def assertLinear(self, build, size, allowed=ALLOWED):
+    def ratio(self, build, size):
+        return self._cost(build(size * self.GROWTH)) / self._cost(build(size))
+
+    def assertLinear(self, family, build, size):
         small, big = self._cost(build(size)), self._cost(build(size * self.GROWTH))
-        self.assertLess(big / small, allowed,
-                        f"{self.GROWTH}x the bytes cost {big / small:.0f}x the time "
+        self.assertLess(big / small, self.ALLOWED[family],
+                        f"{self.GROWTH}x the bytes cost {big / small:.0f}x the CPU time "
                         f"({small * 1e3:.3f} ms -> {big * 1e3:.3f} ms)")
 
     @staticmethod
     def _reply_with_field(field: bytes):
         return [(b"HTTP/1.1 201 Created\r\n" + field + b"\r\nContent-Length: 2\r\n\r\n{}", 0.0)]
 
+    FAMILIES = {
+        "spaces": (lambda n: TheWorkIsLinear._reply_with_field(b"X-Pad: a" + b" " * n + b"b"), 500),
+        "tabs": (lambda n: TheWorkIsLinear._reply_with_field(b"X-Pad: a" + b"\t" * n + b"b"), 500),
+        "blanks": (lambda n: TheWorkIsLinear._reply_with_field(b"X-Pad: a" + b" \t" * (n // 2)), 500),
+        "token": (lambda n: TheWorkIsLinear._reply_with_field(b"X" * n + b": v"), 500),
+        "trickled": (lambda n: one_byte_at_a_time(b"HTTP/1.1 201 Created\r\nX-Pad: " + b"a" * n), 3800),
+    }
+
     def test_a_WIDE_value_of_spaces(self):
-        self.assertLinear(lambda n: self._reply_with_field(b"X-Pad: a" + b" " * n + b"b"), 500)
+        self.assertLinear("spaces", *self.FAMILIES["spaces"])
 
     def test_a_WIDE_value_of_tabs(self):
-        self.assertLinear(lambda n: self._reply_with_field(b"X-Pad: a" + b"\t" * n + b"b"), 500)
+        self.assertLinear("tabs", *self.FAMILIES["tabs"])
 
     def test_a_WIDE_value_of_blanks_that_never_ends_in_a_visible_byte(self):
-        self.assertLinear(lambda n: self._reply_with_field(b"X-Pad: a" + b" \t" * (n // 2)), 500)
+        self.assertLinear("blanks", *self.FAMILIES["blanks"])
 
     def test_a_very_LONG_TOKEN_as_a_field_name(self):
-        self.assertLinear(lambda n: self._reply_with_field(b"X" * n + b": v"), 500)
-
-    def test_MANY_SHORT_LINES_as_interim_answers(self):
-        self.assertLinear(lambda n: [(b"HTTP/1.1 100 Continue\r\n\r\n" * n
-                                      + b"HTTP/1.1 201 Created\r\nContent-Length: 2\r\n\r\n{}", 0.0)], 100)
-
-    def test_MANY_CHUNKS_with_NESTED_extensions(self):
-        chunk = b'1;a="b;c=d";e;f="g\\"h"\r\nx\r\n'
-        self.assertLinear(lambda n: [(HEAD_CHUNKED + chunk * n + b"0\r\n\r\n", 0.0)], 100)
+        self.assertLinear("token", *self.FAMILIES["token"])
 
     def test_a_HEAD_that_arrives_ONE_BYTE_AT_A_TIME_is_scanned_once(self):
-        # Each search for the head's end resumes where the last stopped; searching from the start on every read
-        # would scan a head of n bytes n times. That rescan is fast per byte (the search is native code), so its
-        # square shows less steeply than a regular expression's: measured here, 82-fold at this size where the
-        # linear search measured 16-fold. This family therefore allows 32-fold, twice linear.
-        def trickled(n):
-            data = b"HTTP/1.1 201 Created\r\nX-Pad: " + b"a" * n
-            return [(data[i:i + 1], 0.0) for i in range(len(data))] + [(b"", 0.0)]
-        self.assertLinear(trickled, 3800, allowed=32)
+        # The property is witnessed by count (`TheSearchIsCountedNotTimed`). This timing test stays because round
+        # two's reviewer drives it by name through `_cost` and this module's `time` (their A3 test); on the CPU
+        # clock it passes theirs unchanged.
+        self.assertLinear("trickled", *self.FAMILIES["trickled"])
 
 
 if __name__ == "__main__":
