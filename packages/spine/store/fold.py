@@ -221,6 +221,14 @@ HUMAN_ACT_LITERALS = frozenset({
     # machine's act and stays in the default lane.
     "appeal.opened",
     "appeal.answered",
+    # appeal.py (2026-11-22, issue #651; decision #626) — ~~"`appeal.routed`
+    # is the machine's act and stays in the default lane"~~: it is two-handed
+    # now, seated here on `redirect.contact_attempted`'s ground. A seat that
+    # TAKES an appeal over seals it in its own name with who held it before
+    # and its reason (`take_over_appeal`); the machine's own route declares
+    # `system_job/appeal.route` and still folds as declared (P-5). A take-over
+    # staged with no name is refused here, never folded as the machine's.
+    "appeal.routed",
 })
 
 

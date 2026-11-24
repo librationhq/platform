@@ -347,7 +347,18 @@ HUMAN_ACTOR_SITES = {
     # literals stay the two producers' and only the count moves (the count
     # and the literals are pinned separately; see `triage/ratify.py`).
     # Measured by this sweep at AP1's build: 3.
-    "appeal.py": (3, ("appeal.opened", "appeal.answered")),
+    # ~~"appeal.py": (3, ("appeal.opened", "appeal.answered")),~~ — FOUR
+    # since issue #651 (2026-11-22; decision #626): the second tooth fired on
+    # `take_over_appeal`, and this is its answer. A seat that takes an appeal
+    # over seals `appeal.routed{to, from, reason}` in its own name, so ~~"The
+    # route between them, `appeal.routed`, is the machine's and is not
+    # counted"~~ (above): the word is two-handed now and sits in the fold's
+    # refusing set; the machine's own route declares `system_job` and still
+    # folds (P-5). The answer's and the opening's mentions are unchanged, and
+    # the routing's and the contested reader's SQL spell `'human'` inside
+    # longer strings, which this AST count does not see (its ceiling, above).
+    # Measured by this sweep at #651's build: 4.
+    "appeal.py": (4, ("appeal.opened", "appeal.answered", "appeal.routed")),
     # ── NOT staging writers: the ENFORCER and a READ ──
     # (and, since PR-120, a SECOND read — `triage/handoff.py`, last below)
     # `store/fold.py` is the refusal itself — the one site that ASKS the
@@ -525,6 +536,13 @@ _HUMAN_ACT_PAYLOADS = {
         "appeal_id": "00000000-0000-4000-8000-0000000000a6",
         "outcome": "covered",
         "reason": "The outage notice reached this address."},
+    # 2026-11-22 (issue #651): a seat's take-over, shaped as
+    # `appeal.py::take_over_appeal` seals it — the seat it is now, the seat
+    # that held it before, and the taker's reason.
+    "appeal.routed": {
+        "appeal_id": "00000000-0000-4000-8000-0000000000a6",
+        "to": "r-okafor", "from": "ops-lead",
+        "reason": "Fictional: the holder is away this week."},
     # PR-120 (0127): the two card-free artifact facts. **Not staged payloads
     # — REQUEST BODIES**, because nobody can type theirs: 0127 derives it
     # (ids, sha256, clock) from the artifact and revocation rows, and its
