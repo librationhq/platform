@@ -17,6 +17,7 @@ cleanup() {
     status=$?
     trap - EXIT
     as_job /usr/bin/systemctl --user stop libration-docker.service || :
+    /usr/bin/systemctl stop "$user_manager" || :
     exit "$status"
 }
 
@@ -29,9 +30,13 @@ done
 set -- /sys/class/net/*
 test "$*" = /sys/class/net/lo
 /usr/sbin/ip link set lo up
+job_uid=$(/usr/bin/id -u libration-job)
+test "$job_uid" = 1000
+user_manager="user@${job_uid}.service"
 
 trap cleanup EXIT
 trap 'exit 70' HUP INT TERM
+/usr/bin/systemctl start "$user_manager"
 as_job /usr/bin/systemctl --user start libration-docker.service
 test -S /run/user/1000/docker.sock
 test "$(docker container ls -aq)" = ''

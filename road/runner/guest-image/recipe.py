@@ -217,7 +217,7 @@ def stage_boot(root):
         install_bytes(root, target, (HERE / name).read_bytes(), 0o755 if name.endswith(".sh") else 0o644)
     install_bytes(root, "etc/udev/rules.d/99-libration-block.rules",
                   b'SUBSYSTEM=="block", KERNEL=="vd[abc]", OWNER:="root", GROUP:="root", MODE:="0600"\n')
-    install_bytes(root, "etc/systemd/system/user@1000.service.d/delegate.conf",
+    install_bytes(root, "etc/systemd/system/user@.service.d/delegate.conf",
                   b"[Service]\nDelegate=cpu cpuset io memory pids\n")
 
 

@@ -1,7 +1,7 @@
 [Unit]
 Description=Run one approved Libration guest workload
-Wants=user@1000.service
-After=user@1000.service systemd-udev-trigger.service
+Wants=systemd-logind.service
+After=systemd-logind.service systemd-udev-trigger.service
 OnSuccess=poweroff.target
 OnFailure=poweroff.target
 
