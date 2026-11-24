@@ -50,6 +50,9 @@ class EveryStepItsBreakThirdRun(Breaks, unittest.TestCase):
         "1.5b": "8x's break: it stops before card B's draft is recorded",
         # 4b.1's break
         "4b": "4b.1's break: her contest was never listed",
+        # (#640 with #651: the step after 4b, which answers her contest)
+        "4b.2": "4b.1's break, through 4b: her contest was never listed, "
+                "so no seat took it over",
     }
 
     @classmethod
