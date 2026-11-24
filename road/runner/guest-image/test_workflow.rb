@@ -3,8 +3,8 @@ require 'yaml'
 workflow_path = ARGV.fetch(0)
 workflow = YAML.safe_load(File.read(workflow_path))
 trigger = workflow.fetch('on')
-expected_paths = ['.github/workflows/runner-guest-image.yml', 'road/runner/guest-image/selection.json']
-raise 'expected only the two protected push paths' unless trigger == {'push' => {'branches' => ['main'], 'paths' => expected_paths}}
+expected_paths = ['road/runner/guest-image/selection.json']
+raise 'expected only the protected selection push path' unless trigger == {'push' => {'branches' => ['main'], 'paths' => expected_paths}}
 raise 'expected explicit job permissions only' unless workflow.fetch('permissions').empty?
 job = workflow.fetch('jobs').fetch('protected-arm64-image')
 raise 'wrong builder or budget' unless job.fetch('runs-on') == 'ubuntu-26.04-arm' && job.fetch('timeout-minutes') == 45
