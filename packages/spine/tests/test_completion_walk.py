@@ -1563,7 +1563,7 @@ class CompletionWalk(unittest.TestCase):
         self.assertEqual(mail, dict.fromkeys(case.PHONE, 0), mail)
         # each fate, as the approver's own session reads the notice
         [read] = [n for n in self.notices(card) if n["notice_id"] == notice]
-        self.assertEqual(self.ladder(read), {"gateway_accepted": 2,
+        self.assertEqual(self.ladder(read), {"dispatched": 2,
                                              "failed": 1,
                                              "endpoint_suppressed": 1}, read)
         self.assertEqual(self.ladder(read, "email"), {"queued": 4}, read)
@@ -1573,9 +1573,9 @@ class CompletionWalk(unittest.TestCase):
             "SELECT recipient_ref, state, detail FROM "
             "spine.delivery_projections WHERE tenant_id = %s AND "
             "notice_id = %s AND channel = 'sms'", T1, notice)}
-        self.assertEqual(fates.get(case.HARMED), ("gateway_accepted", None),
+        self.assertEqual(fates.get(case.HARMED), ("dispatched", None),
                          fates)
-        self.assertEqual(fates.get(case.LOST), ("gateway_accepted", None),
+        self.assertEqual(fates.get(case.LOST), ("dispatched", None),
                          fates)
         self.assertEqual(fates.get(case.REFUSED),
                          ("failed", "the carrier refused this number"), fates)
@@ -2017,7 +2017,7 @@ class CompletionWalk(unittest.TestCase):
             "spine.delivery_projections WHERE tenant_id = %s AND "
             "notice_id = %s AND channel = 'sms'", T1, notice)}
         self.assertEqual((after[taken], after[lost]),
-                         (("gateway_accepted", 1), ("outcome_ambiguous", 1)),
+                         (("dispatched", 1), ("outcome_ambiguous", 1)),
                          "found and not found did not part: the send the list "
                          "holds is accepted, the one it does not waits")
         self.assertEqual((first.get("swept"),
@@ -2050,10 +2050,10 @@ class CompletionWalk(unittest.TestCase):
             "spine.delivery_projections WHERE tenant_id = %s AND "
             "notice_id = %s AND channel = 'sms'", T1, notice)}
         self.assertEqual((last[taken], last[lost]),
-                         (("gateway_accepted", 1), ("gateway_accepted", 2)),
+                         (("dispatched", 1), ("dispatched", 2)),
                          last)
         self.assertEqual(read["state"], "notice_active", read)
-        self.assertEqual(self.ladder(read), {"gateway_accepted": 2,
+        self.assertEqual(self.ladder(read), {"dispatched": 2,
                                              "failed": 1,
                                              "endpoint_suppressed": 1}, read)
         self.approved_by(card, notice, case.APPROVER)
