@@ -1,0 +1,16 @@
+[Unit]
+Description=Run one approved Libration guest workload
+Wants=user@1000.service
+After=user@1000.service systemd-udev-trigger.service
+OnSuccess=poweroff.target
+OnFailure=poweroff.target
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/usr/local/libexec/libration-boot-job
+TimeoutStartSec=1700
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target
