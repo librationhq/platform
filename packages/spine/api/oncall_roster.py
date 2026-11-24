@@ -76,9 +76,11 @@ pages_router = APIRouter(prefix="/api/console/pages", tags=["console"])
 # DRAFT (A6): operator words, unseated.
 ROSTER_FICTIONAL_ONLY = ("Pager contacts can be set only on a fictional "
                          "campus in this phase.")
-# Routine (#502 slice two): what to write, never the number that was sent.
-DIALABLE_HOWTO = ("write it as +1, an admitted area code, 555, then a "
-                  "line from 0100 to 0199, for example +12015550161")
+# Routine (#502 slice two): what to write, never the number that was sent
+# and never a whole number of any kind (no response carries a full endpoint).
+DIALABLE_HOWTO = ("write it as +1, then an admitted area code such as "
+                  "201, then 555, then a line from 0100 to 0199, with no "
+                  "spaces or other marks")
 ROSTER_ENDPOINT_NOT_DIALABLE = ("A pager number must be in the dialable "
                                 "fictional form: " + DIALABLE_HOWTO + ".")
 

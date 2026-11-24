@@ -112,7 +112,8 @@ class TheRosterDoorOnTheFictionalCampus(unittest.TestCase):
             with self.subTest(name):
                 r = self.put(spelling)
                 self.assertEqual(r.status_code, 422, r.text)
-                self.assertIn("+12015550161", r.text)  # the message says what to write
+                self.assertIn("a line from 0100 to 0199", r.text)  # the message says what to write
+                self.assertEqual(pii.PHONE.findall(r.text.encode()), [])  # and carries no whole number
                 r = self.put(DIALABLE, backup=spelling)
                 self.assertEqual(r.status_code, 422, r.text)
                 self.assertEqual(self.roster(), before)
