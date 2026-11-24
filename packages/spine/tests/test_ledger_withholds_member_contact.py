@@ -859,6 +859,10 @@ SQL_HUMAN_ACTOR_SITES = {
     # `delivery.resent_on_ambiguity`, staged by a trigger with a
     # `system_job` actor: no human.
     "0130_an_ambiguous_send_reconciles_or_resends.sql": (0, 1, frozenset()),
+    # (issue #651, 2026-11-25) the keeper of an appeal act's moment reads
+    # the actor's type (`'human'`) to tell a seat's take-over from the
+    # machine's route; it stages and seals nothing, so no literal here.
+    "0143_an_appeal_act_follows_its_appeal.sql": (1, 0, frozenset()),
 }
 SQL_HUMAN_LITERALS = frozenset().union(
     *(lits for _h, _s, lits in SQL_HUMAN_ACTOR_SITES.values()))

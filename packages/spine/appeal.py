@@ -384,17 +384,30 @@ def _stage_under_the_lock(cur, tenant_id, card_id, literal, payload,
     `staging_rows_are_kept` guards UPDATE, DELETE and TRUNCATE, never the
     INSERT's columns (it names a backdated INSERT as a ceiling it does not
     close), and 0127's `eh_staging_guard` reads only its own literals. No
-    other act's moment changes: every other writer keeps `now()`. Read by
-    0140's index on `(tenant_id, payload->>'appeal_id')`."""
+    other act's moment changes: every other writer keeps `now()`.
+    ~~Read by 0140's index on `(tenant_id, payload->>'appeal_id')`~~: that
+    index is partial (`appeal.opened` only), so the read scans the campus's
+    staging (issue #843).
+
+    (2026-11-25, #651's keeper: ~~this INSERT names `created_at`~~. The rule
+    above is now the schema's, `spine.an_appeal_act_follows_its_appeal`
+    (0143), so it holds for every writer, and this act names four columns
+    and never a moment.) THE ACT CHECKS ITS OWN WORK: it reads the clock
+    here, under the lock, and the moment the database kept must be no
+    earlier than it. A keeper dropped, disabled, set to fire on replica
+    only, or emptied leaves the transaction's start, which is earlier: the
+    act, the answer and the take-over alike, is refused (`CardBusy`,
+    `record_unkept`, 503) and its transaction rolls back, so nothing is
+    written; her appeal stays listed and its clock (#634) runs on."""
+    cur.execute("SELECT clock_timestamp()")
+    floor = cur.fetchone()[0]
     cur.execute(
         "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
-        "payload, created_at) SELECT %(t)s, %(c)s, %(l)s, %(p)s, "
-        "GREATEST(clock_timestamp(), (SELECT max(s.created_at) "
-        "  FROM spine.event_staging s WHERE s.tenant_id = %(t)s "
-        "  AND s.payload->>'appeal_id' = %(a)s))",
-        {"t": tenant_id, "c": card_id, "l": literal,
-         "a": str(payload["appeal_id"]),
-         "p": json.dumps({**payload, "_actor": actor})})
+        "payload) VALUES (%s, %s, %s, %s) RETURNING created_at",
+        (tenant_id, card_id, literal,
+         json.dumps({**payload, "_actor": actor})))
+    if cur.fetchone()[0] < floor:
+        raise CardBusy("record_unkept", RECORD_UNKEPT)
 
 
 #: The member's own acts on a card (issue #651): their named human is the
@@ -1101,6 +1114,20 @@ RECORD_UNSETTLED = ("Who may answer this appeal cannot be read yet: a "
                     "database transaction that began before this appeal was "
                     "opened has not finished. Nothing was written; try again "
                     "in a moment.")
+#: The wait cannot see the activity it waits on: the database is not
+#: tracking it (`track_activities` off for the login, the database or the
+#: server), so every transaction's start is hidden (#858: ~~the wait's own
+#: sentence~~, true of nothing in flight). No retry helps; an operator must.
+RECORD_UNTRACKED = ("The database is not tracking its activity, so who may "
+                    "answer this appeal cannot be read. Nothing was written; "
+                    "an operator must turn tracking back on.")
+#: The database did not date an appeal's act in its appeal's order
+#: (`_stage_under_the_lock`): its keeper is gone, disabled or emptied.
+RECORD_UNKEPT = ("The record could not date this act in its appeal's order. "
+                 "Nothing was written.")
+#: The refusals a retry can clear (the console sends `Retry-After` with
+#: these only).
+RETRY_CLEARS = frozenset({"record_unsettled", "card_busy"})
 #: Her card's row held by another transaction past the bound
 #: (`_hold_cards`):
 CARD_HELD = ("Another transaction holds the card this appeal concerns, so "
@@ -1113,7 +1140,11 @@ class CardBusy(RuntimeError):
     D1): nothing was read as settled and nothing was written, so a retry is
     safe. The console answers it 503 with `Retry-After`. Its code and
     sentence name its own cause (round four's E5): `record_unsettled` for
-    the wait, `card_busy` for her card's row."""
+    the wait, `card_busy` for her card's row. (2026-11-25, #651's keeper and
+    #858: two causes no retry clears, answered 503 with no `Retry-After`:
+    `activity_untracked`, the wait cannot see the activity it waits on;
+    `record_unkept`, the database did not date the act in its appeal's
+    order.)"""
 
     def __init__(self, code: str, message: str):
         super().__init__(message)
@@ -1160,8 +1191,21 @@ def _settle(conn, tenant_id, appeal_id):
     ponytail: a session of ANOTHER database role shows no `xact_start` to
     this one (pg_stat_activity hides it without pg_read_all_stats), so its
     transactions are not waited for; the product's writers all connect as
-    the application's role, and the others are 0131's ceilings."""
+    the application's role, and the others are 0131's ceilings.
+
+    (2026-11-25, #651's keeper and #858: THE WAIT REFUSES RATHER THAN SETTLE
+    BLIND. With `track_activities` off for the login, the database or the
+    server, every session's `xact_start` is hidden and the wait would settle
+    at once over an act still in flight (stage seven's design attack: a
+    contested seat answered in four of forty orders). So it refuses first,
+    `activity_untracked`, in words of its own cause, writing nothing. The
+    guard's other clause, that the wait reads as the application's own login
+    with no role set, belongs to the Fold (#482), where the application is a
+    role of its own; here it connects as the owner.)"""
     with conn.cursor() as cur:
+        cur.execute("SELECT current_setting('track_activities')::boolean")
+        if not cur.fetchone()[0]:
+            raise CardBusy("activity_untracked", RECORD_UNTRACKED)
         assert_session_tenant(cur, tenant_id)
         cur.execute(
             "SELECT card_id, concerns ? 'report_id', created_at, state "
