@@ -62,11 +62,71 @@ class ServiceTests(unittest.TestCase):
         path.chmod(mode)
         return path
 
-    def check(self):
+    def check(self, command="verify-fixture"):
         return subprocess.run(
-            ["/usr/bin/env", "-i", "/usr/bin/perl", HERE / "runner-service.pl", "verify-fixture", self.install],
+            ["/usr/bin/env", "-i", "/usr/bin/perl", HERE / "runner-service.pl", command, self.install],
             capture_output=True, text=True,
         )
+
+    @staticmethod
+    def upstream_settings():
+        return {
+            "agentId": 123, "agentName": "platform-mac-01", "poolId": 45, "poolName": "platform-isolated",
+            "disableUpdate": True, "serverUrl": "https://fictional.example.edu/",
+            "gitHubUrl": "https://github.com/librationhq", "workFolder": "_work", "isHostedServer": True,
+            "useRunnerAdminFlow": True,
+        }
+
+    def check_registered(self, settings_bytes):
+        self.write(self.app / ".runner", settings_bytes, 0o600)
+        # Empty placeholders exercise only metadata. The guard never opens these records.
+        for name in (".credentials", ".credentials_rsaparams"):
+            self.write(self.app / name, b"", 0o600)
+        result = self.check("verify-fixture-registered")
+        self.assertEqual((self.app / ".runner").read_bytes(), settings_bytes)
+        self.assertFalse(self.lock.read_bytes())
+        return result
+
+    def test_registered_guard_reads_pinned_runner_format(self):
+        settings = json.dumps(self.upstream_settings(), indent=2).encode()
+        for preamble in (b"\xef\xbb\xbf", b""):
+            with self.subTest(preamble=bool(preamble)):
+                result = self.check_registered(preamble + settings)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, "runner-service: fixture layout verified\n")
+
+    def test_registered_guard_refuses_wrong_routes_and_options(self):
+        for key, value in (("gitHubUrl", "https://github.com/librationhq/platform"), ("poolName", "Default"),
+                           ("agentName", "fictional-runner"), ("workFolder", "/fictional-work"),
+                           ("disableUpdate", 1), ("ephemeral", "false"), ("ephemeral", True),
+                           ("monitorSocketAddress", "0"), ("monitorSocketAddress", None), ("isHostedServer", False)):
+            with self.subTest(key=key, value=value):
+                settings = {**self.upstream_settings(), key: value}
+                result = self.check_registered(json.dumps(settings).encode())
+                self.assertEqual(result.returncode, 78, result.stdout)
+                self.assertIn("registered settings differ from the approved slot", result.stderr)
+
+    def test_registered_guard_refuses_ambiguous_routing_keys(self):
+        settings = json.dumps(self.upstream_settings()).encode()
+        for additional in (b'"poolName":"Default",', b'"PoolName":"Default",',
+                           b'"pool\\u004eame":"Default",'):
+            with self.subTest(key=additional):
+                result = self.check_registered(b"{" + additional + settings[1:])
+                self.assertEqual(result.returncode, 78, result.stdout)
+                self.assertIn("ambiguous registered field", result.stderr)
+
+    def test_registered_guard_requires_upstream_field_names_and_one_preamble(self):
+        settings = json.dumps(self.upstream_settings()).encode()
+        cases = (
+            (settings.replace(b'"poolName"', b'"PoolName"'), "unexpected registered field"),
+            (b'{"label":"platform-guest",' + settings[1:], "unexpected registered field"),
+            (b"\xef\xbb\xbf\xef\xbb\xbf" + settings, "invalid installed JSON"),
+        )
+        for contents, message in cases:
+            with self.subTest(message=message):
+                result = self.check_registered(contents)
+                self.assertEqual(result.returncode, 78, result.stdout)
+                self.assertIn(message, result.stderr)
 
     def test_launcher_plists_are_native_inactive_outputs_for_two_distinct_domains(self):
         output = self.folder / "plists"

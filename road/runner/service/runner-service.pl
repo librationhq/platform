@@ -52,14 +52,53 @@ sub file_sha {
     return Digest::SHA->new(256)->addfile($file)->hexdigest;
 }
 
-sub read_json {
+sub json_bytes {
     my ($path) = @_;
     (-s $path) && (-s $path) <= 2 * 1024 * 1024 or refuse('invalid installed JSON size');
     open(my $file, '<:raw', $path) or refuse('cannot read installed JSON');
     local $/;
-    my $data = eval { decode_json(<$file>) };
+    return scalar <$file>;
+}
+
+sub json_object {
+    my ($bytes) = @_;
+    my $data = eval { decode_json($bytes) };
     ref($data) eq 'HASH' or refuse('invalid installed JSON');
     return $data;
+}
+
+sub check_runner_settings {
+    my ($path) = @_;
+    my $bytes = json_bytes($path);
+    $bytes =~ s/\A\xEF\xBB\xBF//;
+    my $settings = json_object($bytes);
+    !grep { ref($_) && !JSON::PP::is_bool($_) } values %$settings or refuse('expected flat registered settings');
+
+    # The decoded object discards duplicates. In valid flat JSON only a member name has a following colon.
+    my $key_json = JSON::PP->new->utf8->allow_nonref;
+    my %seen;
+    while ($bytes =~ /("(?:[^"\\]++|\\.)*")([ \t\r\n]*:)?/g) {
+        next unless defined $2;
+        my $name = $key_json->decode($1);
+        !$seen{lc($name)}++ or refuse('ambiguous registered field');
+    }
+    my %allowed = map { $_ => 1 } qw(agentId agentName skipSessionRecover poolId poolName disableUpdate ephemeral
+                                     serverUrl gitHubUrl workFolder monitorSocketAddress useV2Flow useRunnerAdminFlow
+                                     serverUrlV2 isHostedServer);
+    !grep { !$allowed{$_} } keys %$settings or refuse('unexpected registered field');
+
+    my $persistent_runner = !exists($settings->{ephemeral}) ||
+        (JSON::PP::is_bool($settings->{ephemeral}) && !$settings->{ephemeral});
+    my $hosted_server = !exists($settings->{isHostedServer}) ||
+        (JSON::PP::is_bool($settings->{isHostedServer}) && $settings->{isHostedServer});
+    my $monitor = $settings->{monitorSocketAddress};
+    my $monitor_disabled = !exists($settings->{monitorSocketAddress}) ||
+        (defined($monitor) && !ref($monitor) && $monitor eq '');
+    ($settings->{gitHubUrl} // '') eq 'https://github.com/librationhq' &&
+        ($settings->{poolName} // '') eq 'platform-isolated' && ($settings->{agentName} // '') eq 'platform-mac-01' &&
+        ($settings->{workFolder} // '') eq '_work' && JSON::PP::is_bool($settings->{disableUpdate}) &&
+        $settings->{disableUpdate} && $persistent_runner && $hosted_server && $monitor_disabled
+        or refuse('registered settings differ from the approved slot');
 }
 
 sub installed_ancestors {
@@ -125,7 +164,7 @@ sub check_layout {
     metadata($_, $owner, 'directory', undef, 'unsafe installed directory') for ($root, $app);
     metadata($_, $owner, 'file', undef, 'unsafe trusted file') for @trusted;
     no_extra_acl(0, $root, $app, @trusted);
-    my $expected = read_json($trusted[0]);
+    my $expected = json_object(json_bytes($trusted[0]));
     ($expected->{archive_sha256} // '') eq $archive_sha && ref($expected->{app}) eq 'HASH'
         or refuse('invalid trusted inventory');
     file_sha($trusted[1]) eq ($expected->{guard_sha256} // '') or refuse('installed guard digest differs');
@@ -146,12 +185,7 @@ sub check_layout {
         my @records = map { "$app/$_" } @registration;
         metadata($_, $>, 'file', 0600, 'unsafe registration state') for @records;
         no_extra_acl(0, @records);
-        my $settings = read_json("$app/.runner");
-        ($settings->{GitHubUrl} // '') eq 'https://github.com/librationhq' &&
-            ($settings->{PoolName} // '') eq 'platform-isolated' && ($settings->{AgentName} // '') eq 'platform-mac-01' &&
-            ($settings->{WorkFolder} // '') eq '_work' && JSON::PP::is_bool($settings->{DisableUpdate}) &&
-            $settings->{DisableUpdate} && !$settings->{Ephemeral} && !$settings->{MonitorSocketAddress}
-            or refuse('registered settings differ from the approved slot');
+        check_runner_settings("$app/.runner");
     }
     return $app;
 }
@@ -159,10 +193,10 @@ sub check_layout {
 umask 077;
 %ENV = (PATH => '/usr/bin:/bin:/usr/sbin:/sbin', LC_ALL => 'C');
 my $command = shift(@ARGV) // '';
-if ($command eq 'verify-fixture' && @ARGV == 1 && $ARGV[0] =~ m{^/}) {
+if (($command eq 'verify-fixture' || $command eq 'verify-fixture-registered') && @ARGV == 1 && $ARGV[0] =~ m{^/}) {
     my $target = $ARGV[0];
     (abs_path($target) // '') eq $target or refuse('expected the absolute fixture layout without symlinks');
-    check_layout($target, $>, 0);
+    check_layout($target, $>, $command eq 'verify-fixture-registered');
     print "runner-service: fixture layout verified\n";
     exit 0;
 }
