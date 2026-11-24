@@ -9,29 +9,29 @@ product stays `unconfigured`, as `worker.main()` says.
 connect to, and no URL is ever parsed: a configured string such as `http://127.0.0.1:8080@<elsewhere>/` cannot
 smuggle a host in, because there is nothing to put it in (the attacker's P7). Raw sockets, never `urllib`, so no
 proxy variable is honoured (P1: `urllib` sent a loopback request to `HTTP_PROXY`). No library here retries or
-follows a redirect: there is no library here. A real provider's host, TLS context and bounded name resolution are
-an act of activation (#550), not a change to make here quietly.
+follows a redirect: there is no library here, and no name is resolved (the host is a numeric literal). A real
+provider's host, TLS context and bounded name resolution are an act of activation (#550), not a change to make
+here quietly.
 
 **THE LINE THAT DECIDES EVERYTHING: THE FIRST BYTE WRITTEN.** The caller builds the whole request as bytes before
 this module is called, so a request that cannot be built never reaches a socket. Then `connect()`, which writes no
 application byte; then one `sendall`. A failure before that `sendall` begins is `NotSent`: the request provably
-never left. From the `sendall` on, any failure is `Unknown`, because the provider may have read it all. (A connect
-that succeeds proves nothing about the far process; that is why a refused connect, not a quiet one, is the only
-"not reached" this module believes.)
+never left. From the `sendall` on, any failure is `Unknown`, because the provider may have read some or all of it.
+(A connect that succeeds proves nothing about the far process; that is why a refused connect, not a quiet one, is
+the only "not reached" this module believes.)
 
-**TWO DEADLINES.** `connect_seconds` bounds the connect; `total_seconds` bounds the whole call, measured from its
-start, and a watchdog thread shuts the socket down when it passes. Each read also waits no longer than the time
-left (plus a small margin, so the watchdog is the one that fires), and no read starts once the deadline has
-passed: a provider that dribbles one byte at a time cannot outlive the deadline (a per-read timeout alone is
-defeated by that: `understand/client.py`'s measurement).
+**ONE DEADLINE MECHANISM, AND ONLY ONE.** Every blocking call here (the connect, the write, each read) is given the
+time left on a monotonic clock as its socket timeout, and no call starts once that time is spent; the connect is
+also held to `connect_seconds`. There is no watchdog thread: a second mechanism no test can tell from the first is
+not kept, and a watchdog's shutdown is what made a cut close-delimited body read back as complete (the attacker's
+P4). Here an end of file is only ever the far end's own close.
 
-**AN ANSWER IS FINAL WHEN IT IS COMPLETE BY ITS OWN FRAMING, WHATEVER THE WATCHDOG DOES AFTER.** Content-Length and
-chunked answers are complete the moment their last byte is read, and reading stops there: a provider that holds
-the socket open after a complete answer costs nothing (P6), and a second answer on the same connection is never
-read (one request per connection, `Connection: close`). A close-delimited answer is complete only if the far end
-closed BEFORE the watchdog fired, decided under one lock, because after the watchdog's shutdown a read returns an
-end-of-file that looks exactly like the provider's (P4). Interim 1xx answers are skipped, never taken as final
-(P3: `http.client` returned a 103 as the answer and left the 201 unread). 101 is not skipped.
+**AN ANSWER IS FINAL WHEN IT IS COMPLETE BY ITS OWN FRAMING.** Content-Length and chunked answers are complete the
+moment their last byte is read, and reading stops there: a provider that holds the socket open after a complete
+answer costs nothing (P6), and a second answer on the same connection is never read (one request per connection,
+`Connection: close`). A close-delimited answer is complete only at the far end's close; a deadline reached first
+leaves it incomplete. Interim 1xx answers are skipped, never taken as final (P3: `http.client` returned a 103 as
+the answer and left the 201 unread). 101 is not skipped.
 
 **NOTHING THIS MODULE RAISES CARRIES WHAT IT WAS GIVEN.** `NotSent` and `Unknown` carry one of the fixed reasons
 below and nothing else; the operating system's own exception is discarded. The adapter turns them into the seam's
@@ -41,18 +41,11 @@ from __future__ import annotations
 
 import re
 import socket
-import threading
 import time
 from dataclasses import dataclass
 
 #: The only address this transport connects to.
 LOOPBACK = "127.0.0.1"
-
-#: How long past the total deadline a single read may still wait. The watchdog enforces the deadline; this margin
-#: keeps each read's own timeout a belt behind it, so the watchdog is the one that fires and its "fired" flag is
-#: what decides a close-delimited answer (below). Should the watchdog thread be starved, no read outlives the
-#: deadline by more than this.
-READ_MARGIN = 0.25
 
 #: The most a provider's answer may hold, head and body together. A larger one is ambiguous: something answered
 #: that is not the provider's small JSON.
@@ -102,64 +95,28 @@ class Reply:
     body: bytes
 
 
-class _Watchdog:
-    """Shuts the socket down when the total deadline passes, unless the answer was marked complete first."""
-
-    def __init__(self, sock: socket.socket, seconds: float):
-        self._sock = sock
-        self._lock = threading.Lock()
-        self._done = False
-        self.fired = False
-        self._timer = threading.Timer(max(0.0, seconds), self._fire)
-        self._timer.daemon = True
-
-    def start(self) -> None:
-        self._timer.start()
-
-    def _fire(self) -> None:
-        with self._lock:
-            if self._done:
-                return
-            self.fired = True
-        try:
-            self._sock.shutdown(socket.SHUT_RDWR)
-        except OSError:
-            pass
-
-    def finish(self) -> bool:
-        """Mark the answer complete. False if the watchdog fired first."""
-        with self._lock:
-            if self.fired:
-                return False
-            self._done = True
-            return True
-
-    def cancel(self) -> None:
-        self.finish()
-        self._timer.cancel()
+def _remaining(deadline: float) -> float:
+    """Seconds left before `deadline` on the monotonic clock: the one bound every blocking call is given."""
+    return deadline - time.monotonic()
 
 
 class _Reader:
-    def __init__(self, sock: socket.socket, dog: _Watchdog, deadline: float):
-        self.sock, self.dog, self.deadline = sock, dog, deadline
+    def __init__(self, sock: socket.socket, deadline: float):
+        self.sock, self.deadline = sock, deadline
         self.buf = bytearray()
 
-    def cut(self) -> str:
-        """Why the answer is incomplete: the deadline, if the watchdog fired; otherwise the far end."""
-        return DEADLINE if self.dog.fired else ENDED
-
     def more(self) -> bool:
-        """Read once more within the time left. False at end of file."""
-        left = self.deadline - time.monotonic()
+        """Read once more within the time left. False at the far end's close."""
+        left = _remaining(self.deadline)
         if left <= 0:
             raise Unknown(DEADLINE)
         try:
-            self.sock.settimeout(left + READ_MARGIN)
+            self.sock.settimeout(left)
             chunk = self.sock.recv(65536)
         except TimeoutError:
             raise Unknown(DEADLINE) from None
         except OSError:
-            raise Unknown(self.cut()) from None
+            raise Unknown(ENDED) from None
         if not chunk:
             return False
         if len(self.buf) + len(chunk) > REPLY_LIMIT:
@@ -174,13 +131,13 @@ class _Reader:
             if i >= 0:
                 return i
             if not self.more():
-                raise Unknown(self.cut())
+                raise Unknown(ENDED)
 
     def need(self, end: int) -> None:
         """Read until the buffer holds `end` bytes."""
         while len(self.buf) < end:
             if not self.more():
-                raise Unknown(self.cut())
+                raise Unknown(ENDED)
 
 
 _STATUS = re.compile(rb"\AHTTP/1\.[01] ([1-9]\d\d)(?: [^\r\n]*)?\Z")
@@ -218,11 +175,9 @@ def _body(r: _Reader, status: int, fields: dict, pos: int) -> bytes:
         end = pos + int(lengths[0])
         r.need(end)
         return bytes(r.buf[pos:end])  # complete by its framing: final
-    # Close-delimited: complete only if the far end closed before the watchdog fired.
+    # Close-delimited: complete only at the far end's close; a deadline reached first raises from `more`.
     while r.more():
         pass
-    if not r.dog.finish():
-        raise Unknown(DEADLINE)
     return bytes(r.buf[pos:])
 
 
@@ -267,23 +222,21 @@ def exchange(port: int, request: bytes, *, connect_seconds: float, total_seconds
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
         try:
-            sock.settimeout(min(connect_seconds, total_seconds))
+            sock.settimeout(min(connect_seconds, _remaining(deadline)))
             sock.connect((LOOPBACK, port))
         except OSError:
             raise NotSent(NOT_REACHED) from None
-        left = deadline - time.monotonic()
+        left = _remaining(deadline)
         if left <= 0:
             raise NotSent(NOT_REACHED)  # connected too late to write: still nothing written
-        dog = _Watchdog(sock, left)
-        dog.start()
         try:
-            try:
-                sock.settimeout(left)
-                sock.sendall(request)
-            except OSError:
-                raise Unknown(DEADLINE if dog.fired else WRITE_FAILED) from None
-            return _reply(_Reader(sock, dog, deadline))
-        finally:
-            dog.cancel()
+            # Since Python 3.5 a socket timeout bounds the WHOLE `sendall`, not each piece of it.
+            sock.settimeout(left)
+            sock.sendall(request)
+        except TimeoutError:
+            raise Unknown(DEADLINE) from None
+        except OSError:
+            raise Unknown(WRITE_FAILED) from None
+        return _reply(_Reader(sock, deadline))
     finally:
         sock.close()

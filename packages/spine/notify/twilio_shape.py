@@ -66,7 +66,8 @@ from packages.spine.notify.wire_transport import SendNotAttempted
 #: PROVISIONAL (ruling 72): the connect deadline, in seconds. One of PS-9's planned adapter numbers; not ratified;
 #: registered when the adapter is wired (slice 2).
 SMS_CONNECT_SECONDS = 5.0
-#: PROVISIONAL (ruling 72): the whole call's deadline, in seconds, enforced by the transport's watchdog. Slice 2
+#: PROVISIONAL (ruling 72): the whole call's deadline, in seconds; every blocking call the transport makes is
+#: given the time left of it. Slice 2
 #: must keep a different quantity under `send.SEND_UNKNOWN_SECONDS` (60 s): the dispatch organ's time elapsed
 #: before a row's `queued -> sending` move PLUS this call. The move is stamped with the send clock read when the
 #: organ began, so a long fan-out ages every later row before its call starts (the attacker's P-STEAL: a second

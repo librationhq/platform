@@ -26,7 +26,11 @@ The fate of an accepted-for-processing request is scripted per `To`:
 `interim` (a 1xx, then the answer), `redirect` (302, 303, 307, 308), `stall`,
 `slow_accept` (the answer one byte at a time), `close_mid_body`,
 `cut_close_delimited`, `close_delimited`, `chunked`, `hold_open`, `twice`,
-`wrong_shape`, `garbage`, `die`, `accept_then_die`.
+`wrong_shape`, `garbage`, `trickle` (an answer whose body never ends, one byte
+at a time, faster than any read times out), `die`, `accept_then_die`. One fate cannot be keyed
+by `To`, because the fake never reads far enough to learn it: `never_read`
+(configured for the whole fake) accepts every connection and never reads a
+byte, so a large request fills the socket buffers and the writer blocks.
 
 Run: `python -m packages.spine.tests.sms_provider_fake --fd N --ledger PATH
 --config PATH`. The listener is the test's, handed over by file descriptor; the
@@ -219,6 +223,15 @@ def _hold(conn, seconds=60.0):
                 return
 
 
+def _unread(conn, seconds=60.0):
+    """Keep an accepted connection open without reading from it."""
+    time.sleep(seconds)
+    try:
+        conn.close()
+    except OSError:
+        pass
+
+
 class Fake:
     def __init__(self, listener, ledger, config):
         self.listener = listener
@@ -228,6 +241,7 @@ class Fake:
         self.sender = config["sender"]
         self.fates = config.get("fates", {})
         self.default = config.get("default", {"fate": "accept"})
+        self.never_read = bool(config.get("never_read", False))
         self.path = f"/2010-04-01/Accounts/{self.account}/Messages.json"
         token = base64.b64encode(
             f"{self.account}:{self.secret}".encode("ascii")).decode("ascii")
@@ -237,6 +251,10 @@ class Fake:
         while True:
             conn, _ = self.listener.accept()
             self.ledger.connection()
+            if self.never_read:
+                # Hold the connection, read nothing, answer nothing.
+                threading.Thread(target=_unread, args=(conn,), daemon=True).start()
+                continue
             threading.Thread(target=self._one, args=(conn,), daemon=True).start()
 
     def _one(self, conn):
@@ -375,7 +393,7 @@ class Fake:
         elif name == "cut_close_delimited":
             # A close-delimited answer whose body LOOKS complete, but whose
             # close never comes: only the far end's close proves it is all
-            # there, and a watchdog's shutdown must never stand in for it
+            # there, and a deadline reached first must never stand in for it
             # (the attacker's P4).
             sid = accept()
             body = json.dumps(_accepted_body(sid, to, sender, text)).encode()
@@ -421,6 +439,18 @@ class Fake:
         elif name == "garbage":
             accept()
             answer(b"HTTP/9 what\r\n\r\nnonsense")
+        elif name == "trickle":
+            # Accepted, then a close-delimited body that never ends: one byte
+            # every `gap` seconds, until the client goes away. No read ever
+            # times out; only the deadline can end the call.
+            accept()
+            conn.sendall(_head(201, [("Content-Type", "application/json"),
+                                     ("Connection", "close")]))
+            gap = float(fate.get("gap", 0.0001))
+            end = time.monotonic() + float(fate.get("seconds", 60))
+            while time.monotonic() < end:
+                conn.sendall(b" ")
+                time.sleep(gap)
         elif name == "die":
             # Received and recorded, never decided, never answered.
             os._exit(3)
@@ -450,7 +480,8 @@ class FakeProvider:
     """Start the fake as its own process on a loopback listener this harness
     reserves; read its ledger; kill it. Use as a context manager."""
 
-    def __init__(self, *, account, secret, sender, fates=None, default=None):
+    def __init__(self, *, account, secret, sender, fates=None, default=None,
+                 never_read=False):
         self._dir = tempfile.TemporaryDirectory(prefix="sms-provider-fake-")
         here = Path(self._dir.name)
         self.ledger_path = here / "ledger.sqlite"
@@ -459,7 +490,8 @@ class FakeProvider:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump({"account": account, "secret": secret, "sender": sender,
                        "fates": fates or {},
-                       "default": default or {"fate": "accept"}}, f)
+                       "default": default or {"fate": "accept"},
+                       "never_read": never_read}, f)
         listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         listener.bind(("127.0.0.1", 0))
         listener.listen(64)

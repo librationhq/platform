@@ -21,6 +21,7 @@ import io
 import logging
 import os
 import socket
+import threading
 import time
 import traceback
 import unittest
@@ -67,6 +68,9 @@ NO_ID = "an accepting answer without a message id"
 
 
 class _Case(unittest.TestCase):
+    def setUp(self):
+        self._waits = {}
+
     def fake(self, fates=None, **kw):
         fake = FakeProvider(account=ACCOUNT, secret=SECRET, sender=SENDER,
                             fates=fates, **kw)
@@ -76,17 +80,33 @@ class _Case(unittest.TestCase):
     def adapter(self, port, **kw):
         args = {"account": ACCOUNT, "secret": SECRET, "sender": SENDER, **FAST}
         args.update(kw)
-        return TwilioShapedSms(port=port, **args)
+        adapter = TwilioShapedSms(port=port, **args)
+        self._waits[id(adapter)] = args["total_seconds"] + SLACK
+        return adapter
 
     def send(self, adapter, endpoint=TO, body=WORDS):
-        """`(returned id or None, raised exception or None, seconds taken)`."""
-        started = time.monotonic()
-        try:
-            ref = adapter.send(endpoint=endpoint, body=body,
-                               client_ref="00000000-0000-4000-8000-000000000142")
-        except Exception as exc:  # noqa: BLE001 — the witness inspects whatever was raised
-            return None, exc, time.monotonic() - started
-        return ref, None, time.monotonic() - started
+        """`(returned id or None, raised exception or None, seconds taken)`.
+
+        The send runs in its own thread and is waited for no longer than the adapter's total deadline plus
+        `SLACK`: a blocking call the deadline does not reach is a FAILURE here, never a hung suite. (A thread left
+        blocked ends when the test's cleanup kills the fake and its connection with it.)"""
+        box = {}
+
+        def run():
+            started = time.monotonic()
+            try:
+                box["ref"] = adapter.send(endpoint=endpoint, body=body,
+                                          client_ref="00000000-0000-4000-8000-000000000142")
+            except Exception as exc:  # noqa: BLE001 — the witness inspects whatever was raised
+                box["exc"] = exc
+            box["took"] = time.monotonic() - started
+
+        worker = threading.Thread(target=run, daemon=True)
+        worker.start()
+        worker.join(self._waits[id(adapter)])
+        if worker.is_alive():
+            self.fail("the send did not end within its total deadline: a blocking call is unbounded")
+        return box.get("ref"), box.get("exc"), box["took"]
 
     def assertRaisedExactly(self, exc, kind, text):
         self.assertIsNotNone(exc, "the adapter returned where it had to raise")
@@ -251,14 +271,25 @@ class AnswersThatMeanNobodyKnows(_Case):
         self.assertLess(took, FAST["total_seconds"] + SLACK)
         self.assertEqual(fake.rows()[0]["decision"], "accepted")
 
+    def test_a_provider_that_TRICKLES_bytes_without_end_is_cut_at_the_deadline(self):
+        # Every read returns within a fraction of a millisecond, so no read's own timeout ever fires: only the
+        # rule that no read starts once the time is spent can end the call (a read floored at any positive
+        # timeout would go on for as long as the provider keeps trickling).
+        fake = self.fated("trickle")
+        ref, exc, took = self.send(self.adapter(fake.port))
+        self.assertRaisedExactly(exc, SendAmbiguous, DEADLINE)
+        self.assertLess(took, FAST["total_seconds"] + SLACK)
+        self.assertEqual(fake.rows()[0]["decision"], "accepted")
+
     def test_a_body_CUT_short_of_its_content_length_is_ambiguous(self):
         fake = self.fated("close_mid_body")
         ref, exc, _ = self.send(self.adapter(fake.port))
         self.assertRaisedExactly(exc, SendAmbiguous, ENDED)
         self.assertEqual(fake.rows()[0]["decision"], "accepted")
 
-    def test_a_CLOSE_DELIMITED_body_cut_by_the_watchdog_is_never_taken_as_complete(self):
-        # The attacker's P4: after the watchdog's shutdown, http.client returned the partial body as complete.
+    def test_a_CLOSE_DELIMITED_body_that_never_closes_is_never_taken_as_complete(self):
+        # The attacker's P4: a close-delimited body is complete only at the far end's close. This one looks
+        # complete (a whole JSON accept with its sid) and never closes: the deadline must leave it ambiguous.
         fake = self.fated("cut_close_delimited")
         ref, exc, took = self.send(self.adapter(fake.port))
         self.assertRaisedExactly(exc, SendAmbiguous, DEADLINE)
@@ -300,6 +331,33 @@ class NothingLeft(_Case):
         ref, exc, _ = self.send(adapter)
         self.assertRaisedExactly(exc, SendNotAttempted, NOT_REACHED)
         self.assertEqual(len(fake.rows()), 1)
+
+    def test_a_provider_that_NEVER_READS_a_large_request_ends_at_the_deadline_as_ambiguous(self):
+        # The write side's bound. Measured here: a peer that never reads stops the writer after about 343 KB
+        # of loopback buffer; 8 MiB of signed words cannot fit, so `sendall` blocks until its bound ends it.
+        # Bytes may have left, so ambiguous, never "not attempted".
+        fake = self.fake(never_read=True)
+        ref, exc, took = self.send(self.adapter(fake.port), body="x" * (8 << 20))
+        self.assertRaisedExactly(exc, SendAmbiguous, DEADLINE)
+        self.assertLess(took, FAST["total_seconds"] + SLACK)
+        self.assertGreater(took, FAST["total_seconds"] - 0.1)
+        self.assertEqual((fake.rows(), fake.connections()), ([], 1))
+
+    def test_a_CONNECT_that_never_completes_is_not_attempted_at_the_connect_deadline(self):
+        """A black-holed connect cannot be produced on this machine's loopback (measured: a full accept queue
+        with backlog 0 resets the 129th connect at once; another address in 127/8 is refused by the sandbox).
+        So the kernel's own contract for a black-holed SYN is emulated on the socket: `connect` waits for the
+        socket's timeout, then raises `TimeoutError`; with no timeout set it waits 30 s. Only the adapter's own
+        bound can end it in time."""
+        def black_hole(sock, address):
+            limit = sock.gettimeout()
+            time.sleep(30.0 if limit is None else limit)
+            raise TimeoutError("timed out")
+
+        with mock.patch.object(socket.socket, "connect", black_hole):
+            ref, exc, took = self.send(self.adapter(9))
+        self.assertRaisedExactly(exc, SendNotAttempted, NOT_REACHED)
+        self.assertLess(took, FAST["connect_seconds"] + SLACK)
 
     def test_NOTHING_LISTENING_is_not_attempted(self):
         probe = socket.socket()
