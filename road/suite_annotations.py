@@ -154,18 +154,19 @@ def observed_module(value, allowed):
     return None
 
 
-def test_module(name, allowed):
-    if qualified_name(name):
-        parts = name.split(".")
-        for count in range(len(parts) - 2, 1, -1):
-            if module := observed_module(".".join(parts[:count]), allowed):
-                return module
+def test_module(name, active):
+    # The worker records the class's actual module when the test starts.
+    # A tracked package prefix is not evidence that a descendant was tracked.
+    if active and active["phase"] == "test" and qualified_name(name):
+        module = active["module"]
+        if module and name.startswith(module + ".") and "." in name[len(module) + 1:]:
+            return module
     return None
 
 
 def observe_failure(event, active, allowed):
     raw = event["test"]
-    module = test_module(raw, allowed)
+    module = test_module(raw, active)
     test = raw if module else None
     if raw is None and active and active["module"] and active["phase"] not in {"load", "test"}:
         scope, module = "fixture", active["module"]

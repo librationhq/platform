@@ -134,11 +134,7 @@ class ImportCrashStaysNamed(unittest.TestCase):
     def test_the_oracle_log_names_the_module_whose_import_ended_the_run(self):
         self.check_named(self.run_oracle)
 
-    @unittest.expectedFailure
     def test_checks_withholds_a_test_name_from_an_untracked_module(self):
-        """EXPECTED_FAILURE: A test collected from a file the run itself created (untracked) is supported.
-        EXPECTED_FAILURE_PATH: road/suite_annotations.py
-        """
         tree, commit = self.tree("untracked", test_generates=GENERATES)
         receipts = self.root / "receipts"
         self.assertEqual(self.run_suite(tree, receipts).returncode, 1)
