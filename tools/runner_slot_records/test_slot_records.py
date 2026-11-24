@@ -21,6 +21,9 @@ FIXTURE = "a" * 40
 BRANCH_SHA = "b" * 40
 RUNNER = {"id": 57, "name": "fictional-slot", "group_id": 23, "group_name": "fictional-group", "label": "fictional-guest"}
 BASE = datetime(2026, 1, 1, tzinfo=timezone.utc)
+STAGE, CHECKOUT, SUITE, TEARDOWN = ("Stage the approved source", "Record checked-out commit",
+                                   "One job of the suite", "Tear down the guest")
+CHECKOUT_STEP, SUITE_STEP = 2, 3
 
 
 def at(seconds):
@@ -39,7 +42,7 @@ def job(run_id, job_id, role, start, end, *, attempt=1, scoped=True, conclusion=
     hosted = {"runner_id": 900 + job_id, "runner_name": f"GitHub Actions {900 + job_id}", "runner_group_id": 0,
               "runner_group_name": "GitHub Actions", "labels": ["ubuntu-latest"]}
     steps = [{"name": name, "number": number, "status": "completed", "conclusion": conclusion}
-             for number, name in enumerate(("Record checked-out commit", "One job of the suite"), 1)] if scoped else []
+             for number, name in enumerate((STAGE, CHECKOUT, SUITE, TEARDOWN), 1)] if scoped else []
     return dict(slot if scoped else hosted, id=job_id, run_id=run_id, run_attempt=attempt, name=f"shadow / {role}",
                 status="completed", conclusion=conclusion, created_at=at(start - 1), started_at=at(start),
                 completed_at=at(end), steps=steps)
@@ -91,11 +94,13 @@ def write(path, lines):
     path.write_text("".join(f"{at(100)} {line}\n" for line in lines), encoding="utf-8")
 
 
-def suite(shard, module):
-    return [f"suite: job {shard} of 8, process 1 of 2: 1 modules: {module}",
-            f"suite: job {shard} of 8, process 2 of 2: 1 modules: test_fictional_other",
+def suite(shard, module, *, worker=1):
+    modules = [module, "test_fictional_other"]
+    if worker == 2:
+        modules.reverse()
+    return [*(f"suite: job {shard} of 8, process {w} of 2: 1 modules: {name}" for w, name in enumerate(modules, 1)),
             *(f"[{worker}] {line}" for worker in (1, 2) for line in ("-" * 70, "Ran 1 test in 0.001s", "OK")),
-            f"ROAD-SECONDS\t{module}\t0.0\t1", "ROAD-SECONDS\ttest_fictional_other\t0.0\t1",
+            *(f"ROAD-SECONDS\t{name}\t0.0\t1" for name in modules),
             f"ROAD-SUITE job={shard}/8 processes=2 modules=2 tests=2 seconds=0 exits=0,0 ok"]
 
 
@@ -110,8 +115,8 @@ class SlotRecords(unittest.TestCase):
                 (tmp / f"{name}.json").write_text(json.dumps(value), encoding="utf-8")
             for target in policy["targets"]:
                 ident = target["job_id"]
-                write(tmp / f"{ident}-1.txt", [FIXTURE])
-                write(tmp / f"{ident}-2.txt", suite(1 if ident == 101 else 2, "test_slot_marker"))
+                write(tmp / f"{ident}-{CHECKOUT_STEP}.txt", [FIXTURE])
+                write(tmp / f"{ident}-{SUITE_STEP}.txt", suite(1 if ident == 101 else 2, "test_slot_marker"))
             mutate_logs(tmp)
             return subprocess.run([sys.executable, "-I", str(ENTRY), "--reader", str(READER), str(tmp / "policy.json"),
                                   str(tmp / "early.json"), str(tmp / "late.json"), str(tmp)],
@@ -124,6 +129,7 @@ class SlotRecords(unittest.TestCase):
         self.assertEqual([item["job_id"] for item in value["pair"]], [101, 201])
         self.assertEqual(value["runner_jobs_in_window"], 18)
         self.assertEqual(value["pair"][0]["checkout"], FIXTURE)
+        self.assertEqual([item["worker"] for item in value["pair"]], [1, 1])
         self.assertEqual(value["scope"], "recorded adjacency under independently verified trial scope")
 
     def refused(self, reason, policy, sweep, **kwargs):
@@ -191,9 +197,9 @@ class SlotRecords(unittest.TestCase):
     def test_checkout_wrong_or_unverified_fixture_module_refuses(self):
         policy, sweep = fixture()
         self.refused("checkout SHA differs", policy, sweep,
-                     mutate_logs=lambda folder: write(folder / "101-1.txt", [BRANCH_SHA]))
+                     mutate_logs=lambda folder: write(folder / f"101-{CHECKOUT_STEP}.txt", [BRANCH_SHA]))
         self.refused("fixture module", policy, sweep,
-                     mutate_logs=lambda folder: write(folder / "101-2.txt", suite(1, "test_other_fixture")))
+                     mutate_logs=lambda folder: write(folder / f"101-{SUITE_STEP}.txt", suite(1, "test_other_fixture")))
         policy["fixture"]["tests"] = 2
         self.refused("fixture module", policy, sweep)
         policy["fixture"]["tests"] = 1
@@ -219,6 +225,32 @@ class SlotRecords(unittest.TestCase):
         policy, sweep = fixture()
         sweep["attempts"][0]["jobs"]["jobs"][0]["conclusion"] = "failure"
         self.refused("hosted admission", policy, sweep)
+
+    def test_target_requires_successful_ordered_staging_and_teardown(self):
+        for name, conclusion in ((STAGE, None), (TEARDOWN, None), (TEARDOWN, "skipped"), (TEARDOWN, "failure")):
+            with self.subTest(step=name, conclusion=conclusion):
+                policy, sweep = fixture()
+                steps = sweep["attempts"][2]["jobs"]["jobs"][1]["steps"]
+                step = next(step for step in steps if step["name"] == name)
+                if conclusion is None:
+                    steps.remove(step)
+                else:
+                    step["conclusion"] = conclusion
+                self.refused(name, policy, sweep)
+        policy, sweep = fixture()
+        steps = sweep["attempts"][0]["jobs"]["jobs"][1]["steps"]
+        steps[0]["number"], steps[-1]["number"] = steps[-1]["number"], steps[0]["number"]
+        self.refused("target steps are out of order", policy, sweep)
+        policy, sweep = fixture()
+        steps = sweep["attempts"][0]["jobs"]["jobs"][1]["steps"]
+        steps.append(dict(steps[-1], number=5))
+        self.refused(TEARDOWN, policy, sweep)
+
+    def test_marker_on_worker_two_is_not_the_trial_witness(self):
+        policy, sweep = fixture()
+        self.refused("worker 1", policy, sweep, mutate_logs=lambda folder: write(
+            folder / f"201-{SUITE_STEP}.txt", suite(2, "test_slot_marker", worker=2),
+        ))
 
     def test_empty_historical_attempt_and_later_exact_rerun_are_recorded(self):
         policy, sweep = fixture()
@@ -329,6 +361,7 @@ print(json.loads((here / 'responses').read_text())[sys.argv[7]])
             value = json.loads(positive_sample.stdout)
             self.assertEqual(value["evidence"], "fictional job records and timestamps")
             self.assertEqual([row["shard"] for row in value["replay"]["pair"]], [1, 2])
+            self.assertEqual([row["worker"] for row in value["replay"]["pair"]], [1, 1])
             self.assertEqual(writer.read_bytes(), original_writer)
             self.assertEqual(reader.read_bytes(), original_reader)
             refuse("not consecutive", "--intervening-job")
@@ -379,8 +412,8 @@ def replay_projected(argv):
                 (101, args.writer_checkout, args.writer_suite, 11),
                 (201, args.reader_checkout, args.reader_suite, 41),
             ):
-                (directory / f"{target}-1.txt").write_bytes(timestamped(checkout, seconds))
-                (directory / f"{target}-2.txt").write_bytes(timestamped(suite_file, seconds + 1))
+                (directory / f"{target}-{CHECKOUT_STEP}.txt").write_bytes(timestamped(checkout, seconds))
+                (directory / f"{target}-{SUITE_STEP}.txt").write_bytes(timestamped(suite_file, seconds + 1))
             command = [sys.executable, "-I", str(ENTRY), "--reader", str(args.reader), str(directory / "policy.json"),
                        str(directory / "first.json"), str(directory / "second.json"), str(directory)]
             result = subprocess.run(command, env={}, capture_output=True, text=True, timeout=10)

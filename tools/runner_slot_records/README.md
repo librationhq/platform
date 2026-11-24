@@ -14,8 +14,9 @@ group, the private repository-only and full-SHA callee-only restrictions, the im
 `runner-shadow.yml` caller, and the physically verified registration window. The window should
 cover all assignments under the fresh registration. This evidence depends on that scope holding
 throughout the window. A registration or name re-created during the window needs new evidence.
-Use the known marker fixture's exact checkout, module and count. Its dynamic module must be in the
-actual two-worker suite plan for both jobs. A PR's API `head_sha` may be different from the checkout.
+Use the known marker fixture's exact checkout, module and count. Its dynamic module must be on
+worker 1 of the actual two-worker suite plan for both jobs. A PR's API `head_sha` may be different
+from the checkout.
 [Group scope](https://docs.github.com/en/enterprise-cloud@latest/actions/how-tos/manage-runners/self-hosted-runners/manage-access#changing-which-workflows-can-access-an-organization-runner-group) [Runner routing](https://docs.github.com/en/actions/reference/runners/self-hosted-runners#routing-precedence-for-self-hosted-runners)
 
 Keep a screened baseline of the caller inventory when starting the controlled window, and retain
@@ -68,12 +69,19 @@ PR synthetic merge checkout independently. Check both approved trial source blob
 before using it for the two targets. The inactive fixture branch tip and the PR API's `head_sha`
 are separate identities. The caller path, reusable job prefix and job names are pinned to this trial.
 
+For each target require exactly one successful `Stage the approved source`,
+`Record checked-out commit`, `One job of the suite` and `Tear down the guest`, in that order.
+Successful teardown metadata records the workflow step's verdict. Independent VM disposal and
+marker custody still need their own evidence.
+
 For only the two target job IDs, independently export the named successful
 `Record checked-out commit` and `One job of the suite` passages by the exact attempt and step
 numbers. Use the #880 step export instructions from an authorized environment. Keep raw downloads
 private, since log redirects can include temporary URLs. Share only the original timestamped
 commit line and screened suite plan, worker trailers, module counts and job summary, named
-`<job-id>-<step-number>.txt`. Preserve the order of the original lines within the step. An
+`<job-id>-<step-number>.txt`. Use the actual attempt's step numbers and preserve the original
+line order. In the local rehearsal envelope the step files moved from `-1.txt` and `-2.txt` to
+`-2.txt` for checkout and `-3.txt` for suite, with staging at step 1 and teardown at step 4. An
 ambiguous source or inaccessible log leaves the witness unverified. [Pinned #880 log format](https://github.com/librationhq/platform/blob/44ec8a6a3463375988d16f9edcccdc1ef9923c04/tools/runner_shadow.md)
 
 ```sh

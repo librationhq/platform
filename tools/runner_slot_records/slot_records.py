@@ -162,19 +162,30 @@ def target_evidence(target, role, job, fixture, jobs, log_dir, reader):
     require(reader.timestamp(admission[0]["completed_at"]) < reader.timestamp(job["started_at"]),
             "hosted admission does not precede the target")
     observed = reader.Job(log_dir, job, role)
-    steps = [observed.step(reader.RECORD_SHA), observed.step(reader.SUITE)]
-    for step in steps:
-        require(positive(step["number"]), "invalid target step number")
+    numbers = [step["number"] for step in job["steps"]]
+    require(all(map(positive, numbers)) and len(numbers) == len(set(numbers)), "invalid or duplicate target step number")
+    steps = []
+    for name in ("Stage the approved source", reader.RECORD_SHA, reader.SUITE, "Tear down the guest"):
+        diagnostic = f"target step did not complete successfully: {name}"
+        try:
+            step = observed.step(name)
+        except reader.EvidenceError:
+            raise Refusal(diagnostic) from None
+        require(step["conclusion"] == "success", diagnostic)
+        steps.append(step)
+    stage, checkout_step, suite_step, teardown = steps
+    require(stage["number"] < checkout_step["number"] < suite_step["number"] < teardown["number"],
+            "target steps are out of order")
+    for step in (checkout_step, suite_step):
         path = log_dir / f"{job['id']}-{step['number']}.txt"
         require(path.is_file() and not path.is_symlink() and path.stat().st_size <= 524_288,
                 "target step export is missing or outside the screened format")
     checkout = observed.checkout(fixture["checkout"])  # No actions/checkout fallback for this witness.
     _, workers, failures = reader.suite_result(observed, shard, checkout)
     module = fixture["module"]
-    actual = [report["modules"][module] for report in workers if module in report["modules"]]
-    require(not failures and actual == [{"tests": fixture["tests"], "verdict": "success"}],
-            "fixture module does not have the expected exact successful test count")
-    return dict(target, checkout=fixture["checkout"], module=module, tests=fixture["tests"],
+    require(not failures and workers[0]["modules"].get(module) == {"tests": fixture["tests"], "verdict": "success"},
+            "fixture module on worker 1 does not have the expected exact successful test count")
+    return dict(target, checkout=fixture["checkout"], module=module, worker=1, tests=fixture["tests"],
                 started_at=job["started_at"], completed_at=job["completed_at"])
 
 
