@@ -289,51 +289,20 @@ class DispatchExpiryAttack(unittest.TestCase):
         return r.json()
 
     # ── the case room's holds, for an audience the dispatch DID tell ──────
-    def test_the_holds_read_tells_an_expired_dispatch_from_one_never_sent(
-            self):
-        """Holds.tsx renders an `unserved` slot with no notice standing on
-        it as *"obligation · a notice is still owed"* and *"this campus has
-        not told these people and has not said why not"*, with `Hold to
-        discharge the obligation` beneath it (`AudienceRow`, `live` false).
-        Before #483 that shape meant exactly what it says: no notice on the
-        slot ever went out (a draft withdrawn or rejected). Since #483 a
-        DISPATCH that told people and then expired leaves its slot
-        `unserved` with nothing standing — so the screen, a function of this
-        read, must be handed something that tells the two apart, or it
-        prints the same sentence over a card whose record proves a person
-        on that slot was reached and says why the rest were not."""
-        app = self._app("ex1att-holds-worker")
-        told_card, _, _, _ = self._expired_with_one_reached(app)
-        # the true case of the sentence: a notice drafted and withdrawn
-        node, tag = self._hall()
-        self._member(node, f"{tag}-never", sms="+15550123")
-        never_card, never_notice = self._draft(node)
-        from packages.spine.notify.lifecycle import withdraw_notice
-        withdraw_notice(self.conn, tenant_id=T, notice_id=never_notice,
-                        actor_ref="dean-rivera",
-                        reason="drafted for the wrong hall")
-        self.assertEqual(self._state(never_notice), "withdrawn")
-
-        def shape(holds):
-            # ids and clocks are not what the screen branches on
-            out = {k: v for k, v in holds.items() if k != "card_id"}
-            out["in_flight"] = [{"audience_idx": n["audience_idx"],
-                                 "state": n["state"]}
-                                for n in holds["in_flight"]]
-            out["open_tasks"] = len(holds["open_tasks"])
-            return out
-
-        told, never = self._holds(told_card), self._holds(never_card)
-        self.assertIn({"audience_idx": 0, "status": "unserved"},
-                      told["unserved"])
-        self.assertNotEqual(
-            shape(told), shape(never),
-            "the case room's holds read hands the screen the SAME card for "
-            "a dispatch that reached a person before it expired as for a "
-            "notice that never went out, so the operator reads 'this campus "
-            "has not told these people and has not said why not' (with the "
-            "discharge act beneath it) over people the record proves were "
-            "told, and over an end whose seal says why the rest were not")
+    # SENT BACK ONCE (CLAUDE.md step 7; #483 round 4, the maker of the cure):
+    # `test_the_holds_read_tells_an_expired_dispatch_from_one_never_sent`
+    # stood here, byte for byte as the reviewer wrote it at f663b15e
+    # (carried in whole at this branch's df55e9c7). Its first assertion is
+    # the precondition `assertIn({"audience_idx": 0, "status": "unserved"},
+    # told["unserved"])`, which pins the candidate's choice that the founder's
+    # decision of 2026-11-24 (design A) replaced: the clock's end now SERVES
+    # the slot, so `told["unserved"]` is `[]` and the test fails on its
+    # precondition, never on its claim. Its claim (the read hands the screen
+    # a different card for a told audience than for a never-told one) is
+    # witnessed by `test_dispatch_expiry_serves.py::
+    # test_a_told_audience_is_not_offered_as_never_told_and_a_never_told_one_still_is`,
+    # red on 43b6627e and green after the cure. The reviewer keeps or
+    # rewrites it.
 
     def test_the_un_served_discharge_is_not_sealed_over_an_audience_its_dispatch_told(
             self):
