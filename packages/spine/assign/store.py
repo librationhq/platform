@@ -307,19 +307,52 @@ def assign_card(conn, *, tenant_id: str, card_id: str, assignee_ref: str,
             return str(row[0])
 
 
+#: The console's own answer for a press on a row that is no longer the
+#: card's live one (`api/console_api.py`'s live-row guard, word for word —
+#: `test_proxy_ack_opens_resolution` holds the two answers EQUAL). The store
+#: gives it when the guard read the row as live outside the lock and the
+#: row was reassigned before the store's lock was won (#487 round two; #849).
+_NOT_THE_LIVE_ONE = (
+    "this assignment is not the card's live one — it was reassigned or "
+    "already closed; act on the row the lane shows")
+
+
+#: The one write both acks make: THE ASSIGNMENT THE PRESS NAMED, and only
+#: while it is the card's live `assigned` row, checked under the card lock
+#: the caller already holds FOR UPDATE (#487 round two; #849). It was keyed
+#: on the CARD (`card_id = %s AND state = 'assigned'`), and a door drove
+#: what that does: a reassignment landing between the route's guard (which
+#: reads the named row outside this lock) and this write made the press
+#: acknowledge the NEW seat's row — the on-behalf close in the dispatcher's
+#: name for a seat she never answered for, the assignee's own ack as a
+#: statement the new seat never made. `{closer}` is the only difference
+#: between the two acks: the row's own assignee, or the dispatcher.
+_ACK_THE_NAMED_ROW = (
+    "UPDATE spine.assignment_states "
+    "SET state = 'assignee_acknowledged', acknowledged_at = %s, "
+    "    acknowledged_by = {closer}, updated_at = %s "
+    "WHERE tenant_id = %s AND card_id = %s AND assignment_id = %s "
+    "  AND state = 'assigned' "
+    "RETURNING assignee_ref")
+
+
 def _refuse_the_missing_ack(cur, tenant_id: str, card_id: str,
-                            act: str) -> None:
-    """The ack CAS matched nothing — say which nothing, honestly. Reads
-    the card's LIVE row first (0122 made 'reassigned' history rows
-    lawful company, so a bare fetchone over the card would answer from
-    whichever row happened to come back)."""
+                            assignment_id: str, act: str) -> None:
+    """The ack CAS matched nothing — say which nothing, honestly, of the
+    row the press NAMED (round two: the write is keyed on it, so the
+    refusal reads it too). A `reassigned` row is the route family's own
+    not-the-live-one answer, never "already acknowledged" (nobody did)
+    and never "nobody holds it" (the new seat does). A row of another
+    card or another campus reads as absent: through the routes that is
+    unreachable (they derive the card from the row, in their tenant)."""
     cur.execute(
         "SELECT state FROM spine.assignment_states "
-        "WHERE tenant_id = %s AND card_id = %s "
-        "ORDER BY (state = 'reassigned'), updated_at DESC LIMIT 1",
-        (tenant_id, card_id))
+        "WHERE tenant_id = %s AND card_id = %s AND assignment_id = %s",
+        (tenant_id, card_id, assignment_id))
     found = cur.fetchone()
     state = found[0] if found else None
+    if state == "reassigned":
+        raise ValueError(_NOT_THE_LIVE_ONE)
     why = ("this card was already acknowledged and the work "
            "clock has already started"
            if state == "assignee_acknowledged" else
@@ -329,7 +362,8 @@ def _refuse_the_missing_ack(cur, tenant_id: str, card_id: str,
         f"{act} expected an assigned card and found {state!r}: {why}")
 
 
-def acknowledge(conn, *, tenant_id: str, card_id: str, now) -> None:
+def acknowledge(conn, *, tenant_id: str, card_id: str, assignment_id: str,
+                now) -> None:
     """The assignee acknowledges, and **the work clock starts** (§5.4).
 
     ~~No `acknowledged_by`: the assignee is already on the row, and a
@@ -342,6 +376,14 @@ def acknowledge(conn, *, tenant_id: str, card_id: str, now) -> None:
     The schema refuses the state without the time, the time without the
     state, and (0122) either without the closer, so this cannot
     half-land.
+
+    **IT WRITES THE ASSIGNMENT THE PRESS NAMED, AND NO OTHER** (#487
+    round two; #849): `assignment_id` is required, and the write is
+    `_ACK_THE_NAMED_ROW`, checked under the card lock below. A named row
+    that a reassignment closed after the route's guard read it is
+    refused with the route's own not-the-live-one sentence, and nothing
+    is written; keyed on the card, the same press sealed the NEW seat's
+    acknowledgment in the new seat's name.
 
     **AND THE CARD'S OWN RESOLVE AXIS MOVES WITH IT (G-18 ③, built
     2026-09-01; Q-18's unbuilt edge, built).** §5.9's resolve track
@@ -423,16 +465,12 @@ def acknowledge(conn, *, tenant_id: str, card_id: str, now) -> None:
             base_now, resolve_now = _refuse_a_terminal_card(
                 cur, tenant_id, card_id, "acknowledgment", lock="FOR UPDATE")
             cur.execute(
-                "UPDATE spine.assignment_states "
-                "SET state = 'assignee_acknowledged', acknowledged_at = %s, "
-                "    acknowledged_by = assignee_ref, updated_at = %s "
-                "WHERE tenant_id = %s AND card_id = %s AND state = 'assigned' "
-                "RETURNING assignee_ref",
-                (now, now, tenant_id, card_id))
+                _ACK_THE_NAMED_ROW.format(closer="assignee_ref"),
+                (now, now, tenant_id, card_id, str(assignment_id)))
             acked = cur.fetchone()
             if acked is None:
                 _refuse_the_missing_ack(cur, tenant_id, card_id,
-                                        "acknowledgment")
+                                        str(assignment_id), "acknowledgment")
             # the ack's seal (R-2): the assignee's own statement, in
             # the same transaction as the state it makes true.
             _stage(cur, tenant_id, card_id, "assign.acknowledged", {
@@ -618,8 +656,9 @@ def reassign(conn, *, tenant_id: str, card_id: str, new_assignee_ref: str,
             return str(new_row[0])
 
 
-def acknowledge_on_behalf(conn, *, tenant_id: str, card_id: str, by: str,
-                          reason: str, now) -> str:
+def acknowledge_on_behalf(conn, *, tenant_id: str, card_id: str,
+                          assignment_id: str, by: str, reason: str,
+                          now) -> str:
     """THE ON-BEHALF CLOSE — the 4AM council's third fork (founder,
     2026-08-29): a dispatcher closes an ABSENT assignee's ack as THEIR
     OWN act, never dressed as the assignee's statement.
@@ -638,7 +677,10 @@ def acknowledge_on_behalf(conn, *, tenant_id: str, card_id: str, by: str,
     `owner_assigned`, then the status-first walk — so a card acknowledged
     on behalf no longer sits at `owner_assigned` with no clock and no way
     forward. The edges seal nothing; the dispatcher's own seal above is
-    the record, and nobody else's name enters it. **The card lock is
+    the record, and nobody else's name enters it. **And, like the plain
+    ack, it writes only the assignment the press NAMED** (round two,
+    `_ACK_THE_NAMED_ROW`): keyed on the card, a press on a row a
+    reassignment was closing acknowledged the new seat's row instead. **The card lock is
     therefore taken FOR UPDATE, once, first** — `acknowledge`'s law: the
     FOR SHARE read this act used to open with would be upgraded by the
     engine's own lock, and a sibling press holding the same share lock
@@ -661,15 +703,12 @@ def acknowledge_on_behalf(conn, *, tenant_id: str, card_id: str, by: str,
                 cur, tenant_id, card_id, "the on-behalf acknowledgment",
                 lock="FOR UPDATE")
             cur.execute(
-                "UPDATE spine.assignment_states "
-                "SET state = 'assignee_acknowledged', acknowledged_at = %s, "
-                "    acknowledged_by = %s, updated_at = %s "
-                "WHERE tenant_id = %s AND card_id = %s AND state = 'assigned' "
-                "RETURNING assignee_ref",
-                (now, by, now, tenant_id, card_id))
+                _ACK_THE_NAMED_ROW.format(closer="%s"),
+                (now, by, now, tenant_id, card_id, str(assignment_id)))
             acked = cur.fetchone()
             if acked is None:
                 _refuse_the_missing_ack(cur, tenant_id, card_id,
+                                        str(assignment_id),
                                         "the on-behalf acknowledgment")
             _stage(cur, tenant_id, card_id,
                    "assign.acknowledged_on_behalf", {
