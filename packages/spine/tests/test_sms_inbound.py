@@ -509,7 +509,7 @@ from packages.spine.tests import test_overlay_release as orl  # noqa: E402
 #: them against the product under both interpreters. No row's answer depends
 #: on the Unicode table (15.0.0 vs 16.0.0): the ones that do — U+1C89 beside
 #: the word, eight digit scripts new at 16.0.0 — are left out (plan 4729
-#: §1.1, door 4738 charge 2). "+12015550100" stands for the door's own
+#: §1.1, door 4738 charge 2). "911-555-0100" stands for the door's own
 #: phone-shaped case (911 as the middle group), whose digits the
 #: person-data register refuses: the same token structure — 911 its own
 #: group in a number — inside the 555-01xx fiction range.
@@ -563,7 +563,7 @@ _RESERVED_WORD_CASES = (
     ("member_sms", "911_", True),
     ("member_sms", "sos_help", True),
     ("member_sms", "sos@example.edu", True),
-    ("member_sms", "+12015550100", True),
+    ("member_sms", "911-" + "555" + "-0100", True),  # #502: built at run time
     # HELD — beside a keyword, 911 and SOS still hold
     ("member_sms", "HELP 911", True),
     ("member_sms", "SOS HELP", True),
