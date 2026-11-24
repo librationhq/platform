@@ -140,7 +140,6 @@ class SlowRunnerOnACorrectProduct(unittest.TestCase):
             f"record step ({seen}): W5 reported it as the product's failure, "
             f"which a reader cannot tell from a real one:\n{text}")
 
-    @unittest.expectedFailure
     def test_b_W4_catches_an_INEFFECTIVE_ONCE_GUARD_however_slow_the_record(
             self):
         """OPEN: on main before #886 as well, and the change does not reach
@@ -152,8 +151,6 @@ class SlowRunnerOnACorrectProduct(unittest.TestCase):
         new digest, as when the guard is removed) and the first recorder
         holds its record step until the other worker's pass has ended: W4
         must still FAIL at "two workers recorded one delta twice".
-        EXPECTED_FAILURE: #TBD-w4-record-race-by-speed, W4 holds its record race by construction, so a second worker reaches the once-only guard whatever the first one's record step costs
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_living_audience.py
         """
         ended, moved, holder = set(), threading.Condition(), []
         real_open = living_audience.open_task
@@ -189,7 +186,6 @@ class SlowRunnerOnACorrectProduct(unittest.TestCase):
                         f"because the first record step outlasted the "
                         f"second worker's 250 ms yield: {kind} {text}")
 
-    @unittest.expectedFailure
     def test_c_a_STATEMENT_past_the_HANG_GUARD_is_never_a_PRODUCT_FAIL(self):
         """OPEN: on main before #886 as well, and the change leaves the guard
         as it was (it names it). W4's and W5's connections carry a
@@ -200,8 +196,6 @@ class SlowRunnerOnACorrectProduct(unittest.TestCase):
         never observed together"). Here one statement, half a second slower
         than whatever that guard is, runs on the pass's own connection
         before its observation: neither witness may FAIL.
-        EXPECTED_FAILURE: #TBD-hang-guard-reads-as-product, a statement cancelled by the witnesses' hang guard ends W4 and W5 as RunnerTooSlow, never at a product assertion
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_living_audience.py
         """
         verdicts = {}
         for name in (W5, W4):
