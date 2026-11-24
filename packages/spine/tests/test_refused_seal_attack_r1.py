@@ -213,12 +213,8 @@ class TheConsoleReadRaisesADatabaseError(_Campus):
 
 
 class TheAlarmOnceItsEpochIsStale(_Campus):
-    @unittest.expectedFailure
     def test_a_refused_notice_PAST_ITS_OWN_EXPIRY_is_still_named_in_the_alarm(  # noqa: E501
             self):
-        """EXPECTED_FAILURE: #TBD-refused-alarm-silent-once-its-epoch-is-stale: a notice the wire refuses stays named in the beat's alarm while it is owed, also once its own expiry has passed or while a freeze, revocation or cap change makes its epoch stale.
-        EXPECTED_FAILURE_PATH: packages/spine/worker.py
-        """
         card, notice = self._drafted("alarm-expired")
         self._hand_mint(card, notice, rs._legacy)
         s0 = rs._campus_at(12, 0, days=1)
@@ -236,12 +232,8 @@ class TheAlarmOnceItsEpochIsStale(_Campus):
 
 
 class ThePageLogsAMalformedSeal(_Campus):
-    @unittest.expectedFailure
     def test_the_notice_page_logs_a_MALFORMED_seal_by_its_kind_not_as_a_read(
             self):
-        """EXPECTED_FAILURE: #TBD-page-logs-a-malformed-seal-as-a-failed-read: the notice page names a malformed seal by its refusal's kind in its ERROR line, never as a failed read of the database.
-        EXPECTED_FAILURE_PATH: packages/spine/api/app.py
-        """
         card, notice = self._drafted("page-malformed")
         self._hand_mint(card, notice, rs._malformed)
         self._beat_at(rs._campus_at(12, 0, days=1), j3.Phones())
