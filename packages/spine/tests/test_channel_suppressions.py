@@ -192,6 +192,37 @@ class SuppressionMint(unittest.TestCase):
         self.assertEqual(self._state(notice)[0], "gateway_accepted")
 
 
+class SuppressionClockHeld(unittest.TestCase):
+    """#884: no verdict in this module may depend on the time of day it
+    runs. A `run_send` with no `send_clock` reads the process wall clock,
+    and the routine plan compares THAT instant with the fixture's quiet
+    window in the campus's timezone, so the fixture's "does NOT cover NOW"
+    is false one minute a day (03:00 Los Angeles: the control is held and
+    fails, and the routine test's `sent == []` can pass on the hold). Every
+    send here must ride the fixture's stated clock. Read from this file's
+    own source with `ast`; nothing is imported or run for it."""
+
+    def test_every_send_in_this_module_holds_the_fixture_clock(self):
+        import ast
+        tree = ast.parse(pathlib.Path(__file__).read_text(encoding="utf-8"))
+        calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and (
+            getattr(n.func, "id", None) == "run_send"
+            or getattr(n.func, "attr", None) == "run_send")]
+        self.assertTrue(calls, "no run_send call found: the witness reads "
+                               "nothing and would pass on any module")
+        unheld = [n.lineno for n in calls
+                  if not any(k.arg == "send_clock"
+                             and isinstance(k.value, ast.Name)
+                             and k.value.id == "SEND_CLOCK"
+                             for k in n.keywords)]
+        self.assertEqual(unheld, [],
+                         "run_send called without send_clock=SEND_CLOCK at "
+                         f"lines {unheld}: the plan then reads the process "
+                         "wall clock, and the fixture's quiet window covers "
+                         "it one minute a day, so the verdict depends on "
+                         "the time of day the test runs")
+
+
 class SuppressionConsent(unittest.TestCase):
     """`_sms_consent` records the endpoint's opt-out even with NO member."""
 
