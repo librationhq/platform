@@ -68,6 +68,7 @@ class SmsAcceptIsDispatched(unittest.TestCase):
     _beat, _db_now, _rows = _wf["_beat"], _wf["_db_now"], _wf["_rows"]
     _tasks, _escalations = _wf["_tasks"], _wf["_escalations"]
     _active_with_rows = _wf["_active_with_rows"]
+    _quiet_over, _notice_state = _wf["_quiet_over"], _wf["_notice_state"]
 
     # ── helpers of this unit ─────────────────────────────────────────
     def _texted(self, people, *, urgency="urgent", minutes_ago=0,
@@ -449,6 +450,38 @@ class SmsAcceptIsDispatched(unittest.TestCase):
                          sorted(m for m, h in people.items() if h["high_need"]))
         self.assertEqual(self._pages_for(notice),
                          sorted(m for m, h in people.items() if h["high_need"]))
+
+    # ── the cancelled sibling is read by its own mark, never free text ────
+    def test_w15_a_TYPED_REASON_that_says_delivered_first_tasks_NOBODY(self):
+        """#871's review: the cancelled sibling counts as a closed leg, and
+        a notice's end writes a seat's TYPED reason onto every held row it
+        withdraws. A reason that says "sms delivered first" (the reviewer's
+        own probe string, and one ending in the cancel's whole mark) must
+        not make a withdrawn, never-attempted leg read as closed. A routine
+        notice under a quiet window holds every leg; seats resolve it with
+        those reasons; nobody is tasked."""
+        self._quiet_over(self._db_now())
+        for reason in ("sms delivered first, 100% _done_",
+                       "the outage ended — cancelled: sms delivered first"):
+            nan = f"wf-nan-{wf._letters()}"
+            notice, _ = self._drafted("routine", {nan: {}})
+            self._approve(notice)
+            wire = wf.Phones()
+            self._beat(wire)
+            self.assertEqual(wire.sent, [], "the quiet window did not hold")
+            self._sign_in()
+            r = self.client.post(f"/api/console/notices/{notice}/resolve",
+                                 json={"reason": reason})
+            self.assertEqual(r.status_code, 200, r.text)
+            self._beat()
+            self.assertEqual(
+                {(c, self._row(notice, nan, c)[0]) for c in ("sms", "email")},
+                {("sms", "endpoint_suppressed"),
+                 ("email", "endpoint_suppressed")}, reason)
+            self.assertEqual(self._tasks(notice), {},
+                             f"a typed reason ({reason!r}) read as the "
+                             "sibling cancel's mark tasked a person for "
+                             "whom nothing was ever attempted")
 
 
 if __name__ == "__main__":
