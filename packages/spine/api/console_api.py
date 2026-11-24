@@ -2961,7 +2961,8 @@ def _card_busy(busy: CardBusy) -> HTTPException:
     nothing was written, so the retry is safe. (2026-11-25, #651's keeper
     and #858: `Retry-After` only for a refusal a retry can clear
     (`appeal.RETRY_CLEARS`); an untracked database or an unkept record
-    needs an operator, and its sentence says so.)"""
+    needs an operator, and each sentence names an operator as the one who
+    must act.)"""
     headers = ({"Retry-After": str(SETTLE_SECONDS)}
                if busy.code in RETRY_CLEARS else None)
     return HTTPException(status_code=503, detail=busy.detail(),

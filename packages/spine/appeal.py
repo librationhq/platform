@@ -1114,17 +1114,26 @@ RECORD_UNSETTLED = ("Who may answer this appeal cannot be read yet: a "
                     "database transaction that began before this appeal was "
                     "opened has not finished. Nothing was written; try again "
                     "in a moment.")
-#: The wait cannot see the activity it waits on: the database is not
-#: tracking it (`track_activities` off for the login, the database or the
-#: server), so every transaction's start is hidden (#858: ~~the wait's own
-#: sentence~~, true of nothing in flight). No retry helps; an operator must.
-RECORD_UNTRACKED = ("The database is not tracking its activity, so who may "
-                    "answer this appeal cannot be read. Nothing was written; "
-                    "an operator must turn tracking back on.")
+#: The wait cannot see the activity it waits on (#858: ~~the wait's own
+#: sentence~~, true of nothing in flight): the wait's own session does not
+#: track it (`track_activities` off for the login, the database or the
+#: server), or another session of this database is in a transaction it does
+#: not track (one started while tracking was off stays so after it is turned
+#: back on, #865 round one's W1). Both are one cause, true of these words. No
+#: retry helps; an operator must. (Round one: ~~"The database is not tracking
+#: its activity, ... an operator must turn tracking back on."~~, untrue once
+#: tracking is back on and an untracked session lives on.)
+RECORD_UNTRACKED = ("The database is not tracking every session's activity, "
+                    "so who may answer this appeal cannot be read. Nothing "
+                    "was written; an operator must restore tracking for "
+                    "every session.")
 #: The database did not date an appeal's act in its appeal's order
-#: (`_stage_under_the_lock`): its keeper is gone, disabled or emptied.
+#: (`_stage_under_the_lock`): its keeper is gone, disabled or emptied. No
+#: retry clears it; an operator must. (Round one: ~~"... Nothing was
+#: written."~~, which named no one to act.)
 RECORD_UNKEPT = ("The record could not date this act in its appeal's order. "
-                 "Nothing was written.")
+                 "Nothing was written; an operator must repair how the "
+                 "record dates acts.")
 #: The refusals a retry can clear (the console sends `Retry-After` with
 #: these only).
 RETRY_CLEARS = frozenset({"record_unsettled", "card_busy"})
@@ -1163,6 +1172,19 @@ _OLDER_IN_FLIGHT = (
     "AND pid <> pg_backend_pid() AND xact_start < %s)")
 
 
+#: Whether the wait cannot see activity it must wait on (`_settle`): its own
+#: session does not track it, or another client session of this database
+#: that does not track it holds a transaction (its own virtual
+#: transaction's lock).
+_UNSEEN = (
+    "SELECT NOT current_setting('track_activities')::boolean OR EXISTS ("
+    "SELECT 1 FROM pg_stat_activity a JOIN pg_locks l ON l.pid = a.pid "
+    "WHERE a.datname = current_database() "
+    "AND a.backend_type = 'client backend' AND a.pid <> pg_backend_pid() "
+    "AND a.state = 'disabled' AND l.locktype = 'virtualxid' "
+    "AND l.virtualxid = l.virtualtransaction AND l.granted)")
+
+
 def _settle(conn, tenant_id, appeal_id):
     """WAIT, BOUNDED, UNTIL NO ACT DATED BEFORE HER APPEAL CAN STILL ARRIVE
     (issue #651, round three's D1; the reviewer's K1 and its class). Called
@@ -1194,18 +1216,37 @@ def _settle(conn, tenant_id, appeal_id):
     the application's role, and the others are 0131's ceilings.
 
     (2026-11-25, #651's keeper and #858: THE WAIT REFUSES RATHER THAN SETTLE
-    BLIND. With `track_activities` off for the login, the database or the
-    server, every session's `xact_start` is hidden and the wait would settle
-    at once over an act still in flight (stage seven's design attack: a
-    contested seat answered in four of forty orders). So it refuses first,
-    `activity_untracked`, in words of its own cause, writing nothing. The
-    guard's other clause, that the wait reads as the application's own login
-    with no role set, belongs to the Fold (#482), where the application is a
-    role of its own; here it connects as the owner.)"""
+    BLIND. A session that does not track its activity shows no `xact_start`,
+    so the wait would settle over an act it still has in flight (stage
+    seven's design attack: a contested seat answered in four of forty
+    orders). `_UNSEEN` asks, at EVERY poll, so a switch made while the wait
+    polls is seen at its next poll (round one's note: a server-level switch
+    reaches a session at its next statement):
+      * whether the wait's own session tracks activity (off for the login,
+        the database or the server); and
+      * whether another CLIENT session of THIS database that does not track
+        its activity holds a transaction (round one's W1: a session started
+        while tracking was off stays untracked after it is turned back on;
+        W1b: a session may turn its own off). Client sessions only, of this
+        database only: only a client session of this database stages an act
+        on her card (an act's moment is its transaction's start, `now()`);
+        a session of another database cannot write this one's staging; the
+        server's own processes (autovacuum, the checkpointer, a WAL sender)
+        stage nothing; a parallel worker acts for a leader whose own row is
+        read; a logical replication apply worker writes rows with the moment
+        its publisher supplied, which the keeper keeps, never its own
+        transaction's start. A session that holds NO transaction is not
+        refused: any transaction it begins from now on is dated after her
+        appeal opened, so it cannot hold an act dated before it. Whether it
+        holds one is read from `pg_locks` (every transaction holds the lock
+        of its own virtual transaction, whatever the session tracks); when
+        it began is not readable, so any such transaction refuses.
+    Either refuses, `activity_untracked`, in words true of both, writing
+    nothing. The guard's other clause, that the wait reads as the
+    application's own login with no role set, belongs to the Fold (#482),
+    where the application is a role of its own; here it connects as the
+    owner, a superuser, which sees every session.)"""
     with conn.cursor() as cur:
-        cur.execute("SELECT current_setting('track_activities')::boolean")
-        if not cur.fetchone()[0]:
-            raise CardBusy("activity_untracked", RECORD_UNTRACKED)
         assert_session_tenant(cur, tenant_id)
         cur.execute(
             "SELECT card_id, concerns ? 'report_id', created_at, state "
@@ -1220,6 +1261,9 @@ def _settle(conn, tenant_id, appeal_id):
         deadline = time.monotonic() + SETTLE_SECONDS
         while True:
             cur.execute("SELECT pg_stat_clear_snapshot()")
+            cur.execute(_UNSEEN)
+            if cur.fetchone()[0]:
+                raise CardBusy("activity_untracked", RECORD_UNTRACKED)
             cur.execute(_OLDER_IN_FLIGHT, (since,))
             if not cur.fetchone()[0]:
                 return card_id, anchored
