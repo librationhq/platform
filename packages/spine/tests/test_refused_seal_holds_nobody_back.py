@@ -1,0 +1,317 @@
+"""#873: a notice the wire refuses never holds back another notice.
+
+**WHO THIS IS FOR.** A resident whose routine notice was held overnight by
+quiet hours. Before this cure, while one other notice on her campus carried
+an approval whose seal does not hold, she was never sent hers: the morning
+release (`notify/send.py::release_deferred`) met the refused notice first
+(its rows carry no clock, and the release orders no clock first) and its
+plain error left the loop, on every beat. The stranded-notice resume
+(`worker.py::_resume_stranded`) stopped on it the same way.
+
+**WHAT A SEAL THAT DOES NOT HOLD IS.** Waiting never cures one. The approvals
+store is INSERT-only, so a seal over other bytes, another notice's content
+under a valid hash, or an approval from before signed words stays exactly
+that. The wire refuses each by name (`send.verified_signed_words`: `seal`,
+`belt`, `legacy`). The cure isolates those refusals, by their type, from
+every other notice. It writes the refusal onto the refused notice's own rows
+once, and seals it once under the word the stale-epoch refusal already uses
+(`delivery.release_refused`, ruled Q-34). A database error is not a refusal
+and is never swallowed as one.
+
+**HAND-MINTED, because no route can produce them:** the approve route always
+computes the hash over the bytes it seals. Each refused seal here is the
+INSERT-only store's only shape for a tamper or a legacy row
+(`test_send_worker.py:737-827`, `test_notice_page_content.py::_hand_mint`).
+
+**WHAT THIS MODULE DOES NOT YET WITNESS:** where the people a refused notice
+was approved for are handed to a human. That needs a word the founder rules
+(#873's design, its one framed decision), and no test here encodes a word
+nobody ruled.
+
+Fictional data only: the living loop's campus, its residents and numbers.
+"""
+import unittest
+import uuid
+from datetime import datetime, timedelta, timezone
+from unittest import mock
+
+import psycopg
+
+from packages.spine.notify import send
+from packages.spine.notify.compose import artifact_hash
+from packages.spine.tests import db_util
+from packages.spine.tests import test_journey_3_recipient_guided as j3
+from packages.spine.tests import test_living_loop as loop
+from packages.spine.tests import test_notice_page_content as npc
+
+T1, EP = loop.T1, loop.EP
+WREN, OKAFOR = loop.WREN, loop.OKAFOR
+RELEASE_REFUSED = "delivery.release_refused"
+#: the artifact keys a seal from before signed words carries (D-086 piece 1)
+LEGACY_KEYS = ("snapshot_id", "recipient_count", "criteria_version",
+               "criteria_trace", "sample", "sample_suppressed", "k_threshold")
+
+
+def _campus_at(hour, minute=0, days=1):
+    """An instant on the living campus's own clock, `days` ahead, in UTC:
+    23:30 is inside its quiet hours and noon is outside them (the campus
+    clock the living loop seats, `test_living_loop.CAMPUS_TZ`)."""
+    from zoneinfo import ZoneInfo
+    tz = ZoneInfo(loop.CAMPUS_TZ)
+    at = datetime.now(tz).replace(hour=hour, minute=minute, second=0,
+                                  microsecond=0) + timedelta(days=days)
+    return at.astimezone(timezone.utc)
+
+
+def _other_bytes(art):
+    return art, artifact_hash({**art, "rendered_body": "other words"})
+
+
+def _re_pointed(art):
+    art["instruction"] = "A line this notice never carried."
+    return art, None
+
+
+def _legacy(art):
+    return {k: art[k] for k in LEGACY_KEYS}, b"\x00" * 32
+
+
+#: the three refusals waiting never cures, each by its hand-minted shape
+REFUSALS = (("seal", _other_bytes), ("belt", _re_pointed),
+            ("legacy", _legacy))
+
+
+class _Refused(npc._Witness):
+    """The change's acts and reads (`test_notice_page_content._Witness`),
+    plus a draft at a chosen urgency, a beat on a chosen send clock, and the
+    reads of a refusal's record."""
+
+    def _drafted_at(self, what, urgency):
+        card = self._report(f"{what}: the east stair of Loop Hall is dark "
+                            f"and its exit sign is out "
+                            f"({uuid.uuid4().hex[:6]}).")
+        out = self._beat(sign=self.sign, urgency=urgency)
+        self.assertEqual(out["errors"], {}, out)
+        notice, state = self._notice_of(card)
+        self.assertEqual(state, "draft")
+        return card, notice
+
+    def _beat_at(self, send_clock, wire=None):
+        return loop.worker.beat(self.conn, tenant_id=T1, adapter=wire,
+                                sign=self.sign, now=loop.NOW,
+                                send_clock=send_clock)
+
+    def _record(self, notice):
+        """What the refused notice's rows and the record say: the distinct
+        `detail` of its queued rows, and how many `release_refused` seals
+        name it (staged: the fold keeps every staged row, 0131)."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT DISTINCT detail FROM "
+                        "spine.delivery_projections WHERE tenant_id = %s "
+                        "AND notice_id = %s AND state = 'queued'",
+                        (T1, notice))
+            details = sorted(d for (d,) in cur.fetchall())
+            cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
+                        "tenant_id = %s AND literal = %s "
+                        "AND payload->>'notice_id' = %s",
+                        (T1, RELEASE_REFUSED, notice))
+            return details, cur.fetchone()[0]
+
+    def _wire_says(self, notice):
+        """The sentence the wire itself raises for this notice, through its
+        own public door (`resume_send`, which refuses before it writes)."""
+        with self.assertRaises(ValueError) as refused:
+            send.resume_send(self.conn, tenant_id=T1, notice_id=notice,
+                             adapter=j3.Phones())
+        return str(refused.exception)
+
+
+class HeldBesideEachRefusal(_Refused, unittest.TestCase):
+    """Its own campus database: the held notice and one refused notice of
+    each kind, four reports, under the intake damper's window."""
+    tearDownClass = loop.LivingLoop.__dict__["tearDownClass"]
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        loop.prepare_living_campus(cls)
+
+    def setUp(self):
+        self.sign, _, _ = self._authority()
+
+    def test_a_held_notice_beside_EACH_refused_seal_is_released_and_each_refusal_is_recorded_ONCE(  # noqa: E501
+            self):
+        """Done-when 1 and 2, and the record a human reads.
+        - A routine notice is approved and dispatched at night: held.
+        - Beside it, one notice of each refused kind (`seal`, `belt`,
+          `legacy`) reaches the wire and is refused.
+        - At the campus's noon the held notice reaches her phone, and the
+          beat reports no error.
+        - Each refused notice's queued rows say, in `detail`, exactly what
+          the wire says of it, and one `delivery.release_refused` seal names
+          it.
+        - A second noon beat changes nothing more: no second seal, the same
+          detail, no error.
+        - The card's ledger, the console's own read, carries that one seal,
+          and the notices read shows the refused notice still in flight
+          with queued rows."""
+        held_card, held = self._drafted_at("held", "routine")
+        refused = [(cls, mutate, *self._drafted(f"refused-{cls}"))
+                   for cls, mutate in REFUSALS]
+        self._approve(held)
+        phones = j3.Phones(refuse={EP[WREN]})
+        night, noon = _campus_at(23, 30), _campus_at(12, 0, days=2)
+        self.assertEqual(self._beat_at(night, phones)["errors"], {})
+        self.assertEqual(self._tokens(held)[OKAFOR][2], "queued",
+                         "precondition: quiet hours held the routine notice")
+        self.assertNotIn(EP[OKAFOR], phones.got)
+        for cls, mutate, card, notice in refused:
+            self._hand_mint(card, notice, mutate)
+        self._beat_at(night, phones)
+        for cls, _, _, notice in refused:
+            self.assertEqual(self._tokens(notice)[OKAFOR][2], "queued",
+                             f"precondition: the {cls} notice was minted "
+                             "and refused at the wire")
+        out = self._beat_at(noon, phones)
+        self.assertEqual(out["errors"], {},
+                         "a refused notice raised out of the beat")
+        self.assertIn(EP[OKAFOR], phones.got,
+                      "the held notice was never released beside a "
+                      "refused one")
+        self.assertEqual(self._said_to(phones, OKAFOR)[0],
+                         self._signed(held)[0])
+        said = {notice: self._wire_says(notice)
+                for _, _, _, notice in refused}
+        for cls, _, _, notice in refused:
+            with self.subTest(refused=cls):
+                self.assertEqual(self._record(notice),
+                                 ([f"release refused: {said[notice]}"], 1),
+                                 "the refusal is not on its rows once and "
+                                 "sealed once")
+        released = {r["notice_id"]: r for r in out["dispatch"]["released"]}
+        for cls, _, _, notice in refused:
+            self.assertEqual(released.get(notice, {}).get("words_refused"),
+                             cls, f"the release does not report the {cls} "
+                             "refusal by its kind")
+            self.assertNotIn("epoch_refused", released.get(notice, {}))
+        # a second noon: nothing more is written or sealed.
+        again = self._beat_at(noon + timedelta(minutes=1), j3.Phones())
+        self.assertEqual(again["errors"], {})
+        for cls, _, _, notice in refused:
+            with self.subTest(again=cls):
+                self.assertEqual(self._record(notice),
+                                 ([f"release refused: {said[notice]}"], 1),
+                                 "a second beat wrote or sealed again")
+        # what a human reads: the card's ledger and its notices.
+        self._sign_in()
+        for cls, _, card, notice in refused:
+            with self.subTest(read=cls):
+                ledger = self.client.get(
+                    f"/api/console/cards/{card}/ledger")
+                self.assertEqual(ledger.status_code, 200, ledger.text)
+                seals = [e for e in ledger.json()["entries"]
+                         if e["literal"] == RELEASE_REFUSED]
+                self.assertEqual(len(seals), 1, "the operator's ledger "
+                                 "does not carry the refusal once")
+                read = self.client.get(f"/api/console/cards/{card}/notices")
+                self.assertEqual(read.status_code, 200, read.text)
+                [mine] = [n for n in read.json()["notices"]
+                          if n["notice_id"] == notice]
+                self.assertEqual(mine["state"], "dispatching")
+                self.assertIn("queued", {r["state"]
+                                         for r in mine["deliveries"]})
+
+
+class StrandedResumeBesideARefusal(_Refused, unittest.TestCase):
+    """Its own campus database. The stranded-notice resume
+    (`worker.py::_resume_stranded`) meets a refused notice once nothing has
+    moved its rows for `SEND_UNKNOWN_SECONDS`, and the refused notice never
+    moves, so the resume meets it on every beat."""
+    tearDownClass = loop.LivingLoop.__dict__["tearDownClass"]
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        loop.prepare_living_campus(cls)
+
+    def setUp(self):
+        self.sign, _, _ = self._authority()
+
+    def test_the_RESUME_counts_a_refused_notice_REFUSED_and_reports_no_error(
+            self):
+        """The sibling of the release's fault: the resume raised the wire's
+        plain error out of its own loop, so every stranded notice after the
+        refused one (by id) was never resumed, and the beat's report carried
+        the error on every beat. Cured: the refused notice is counted
+        `refused`, as an epoch refusal is, and recorded once, whichever of
+        the resume and the release meets it first."""
+        card, notice = self._drafted("stranded-refused")
+        self._hand_mint(card, notice, _legacy)
+        s0 = datetime.now(timezone.utc).replace(microsecond=0)
+        self._beat_at(s0, j3.Phones())
+        self.assertEqual(self._tokens(notice)[OKAFOR][2], "queued",
+                         "precondition: the notice was minted and refused")
+        later = s0 + timedelta(seconds=send.SEND_UNKNOWN_SECONDS + 1)
+        out = self._beat_at(later, j3.Phones())
+        self.assertEqual(out["errors"], {}, "the refusal raised out of the "
+                         "beat")
+        self.assertEqual(out["dispatch"].get("resumed"),
+                         {"resumed": 0, "refused": 1},
+                         "the resume reported the refused notice as an "
+                         "error, not a refusal")
+        details, seals = self._record(notice)
+        self.assertEqual((len(details), seals), (1, 1),
+                         "recorded more than once across the two organs")
+        self.assertTrue(details[0].startswith("release refused: "),
+                        details)
+
+
+class ADatabaseErrorIsNotARefusal(_Refused, unittest.TestCase):
+    """Its own campus database. A GUARD, green before the cure and kept
+    green by it: the cure isolates refusals by their TYPE, never by a bare
+    `except Exception`. Under the measured `except Exception` cure this
+    goes red."""
+    tearDownClass = loop.LivingLoop.__dict__["tearDownClass"]
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        loop.prepare_living_campus(cls)
+
+    def setUp(self):
+        self.sign, _, _ = self._authority()
+
+    def test_a_DATABASE_ERROR_in_the_release_is_raised_never_recorded_as_refused(  # noqa: E501
+            self):
+        """A held notice is due. INJECTED: the drive's read of its queued
+        rows fails as a database fails (`OperationalError`). The release
+        raises it to its caller. It writes no refusal on the rows and seals
+        none, because nothing refused this notice: the database failed."""
+        card, notice = self._drafted_at("db-error", "routine")
+        self._approve(notice)
+        night, noon = _campus_at(23, 30), _campus_at(12, 0, days=2)
+        self.assertEqual(self._beat_at(night, j3.Phones())["errors"], {})
+        self.assertEqual(self._tokens(notice)[OKAFOR][2], "queued",
+                         "precondition: quiet hours held the notice")
+        real = psycopg.Cursor.execute
+
+        def failing(cur, query, *a, **k):
+            if ("FROM spine.delivery_projections WHERE tenant_id = %s AND "
+                    "notice_id = %s AND state = 'queued'") in str(query):
+                raise psycopg.errors.OperationalError(
+                    "the server closed the connection")
+            return real(cur, query, *a, **k)
+        with mock.patch.object(psycopg.Cursor, "execute", failing), \
+                self.assertRaises(psycopg.errors.OperationalError):
+            send.release_deferred(self.conn, tenant_id=T1,
+                                  adapter=j3.Phones(), send_clock=noon)
+        details, seals = self._record(notice)
+        self.assertEqual(seals, 0, "a database error was sealed as a "
+                         "refusal")
+        self.assertFalse(any((d or "").startswith("release refused")
+                             for d in details),
+                         "a database error was written as a refusal")
+
+
+if __name__ == "__main__":
+    unittest.main()
