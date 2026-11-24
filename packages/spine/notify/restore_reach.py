@@ -725,20 +725,38 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
         # A dispatch may expire before any row reaches a wire, including
         # before rows are minted. Read the signed people, not merely rows.
         from packages.spine.notify.send import _signed_audience
+        # ONE INSTANT FOR A CLOCK-ENDED NOTICE (#921, #909 round six's
+        # finding 2). The rows above and this read are two statements on an
+        # autocommit connection, so they can see two moments: a carrier's
+        # report and a second worker's end landing between them left a
+        # person the end's seal proves reached out of `accepted` (read
+        # before the end) and in the terminal set (read after it). So the
+        # people each clock-ended notice's end proved reached are read HERE,
+        # in the same statement as which notices the clock ended, by the
+        # same `_REACH_PROVEN`; and the row loop below leaves every person
+        # of such a notice to this one decision. No transaction is opened
+        # and no lock is taken.
         cur.execute(
-            "SELECT n.notice_id, a.artifact->>'snapshot_id' "
+            "SELECT n.notice_id, a.artifact->>'snapshot_id', "
+            "  ARRAY(SELECT DISTINCT d.recipient_ref "
+            "    FROM spine.delivery_projections d "
+            "    JOIN spine.notices cn ON cn.tenant_id = d.tenant_id "
+            "      AND cn.notice_id = d.notice_id "
+            "    WHERE d.tenant_id = n.tenant_id "
+            "      AND d.notice_id = n.notice_id "
+            f"     AND {_REACH_PROVEN}) "
             "FROM spine.notices n LEFT JOIN spine.approvals a "
             "ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
-            "WHERE n.tenant_id = %s AND n.state = 'dispatch_expired' "
-            "AND (%s::uuid IS NULL OR n.notice_id = %s::uuid) "
-            "ORDER BY n.notice_id", (tenant_id, notice_id, notice_id))
+            "WHERE n.tenant_id = %(t)s AND n.state = 'dispatch_expired' "
+            "AND (%(n)s::uuid IS NULL OR n.notice_id = %(n)s::uuid) "
+            "ORDER BY n.notice_id",
+            {"t": tenant_id, "n": notice_id, "reached": list(_REACHED)})
         ended = cur.fetchall()
-        accepted = {(str(nid), ref) for nid, ref, reached, *_ in rows
-                    if reached}
+        ended_notices = {str(nid) for nid, _, _ in ended}
         terminal_people = []
         terminal_withdrawn = set()
         terminal_unreadable = set()
-        for nid, snapshot_ref in ended:
+        for nid, snapshot_ref, proven in ended:
             try:
                 if not snapshot_ref:
                     raise ValueError("expired dispatch has no signed snapshot id")
@@ -772,9 +790,10 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
             # A member's own declaration revocation removes the last-inch
             # obligation, just as declaration_revoked suppressions do.
             terminal_withdrawn.update((str(nid), ref) for ref in withdrawn)
+            reached_at_end = set(proven or ())
             terminal_people.extend((str(nid), ref) for ref in signed
                                    if ref not in withdrawn
-                                   if (str(nid), ref) not in accepted)
+                                   if ref not in reached_at_end)
         terminal_set = set(terminal_people)
         # THE TERMINAL SET'S SUPPRESSIONS, read only to refuse an unknown
         # word (#483). SMS-1's tenth column `live` (#512, round one's F1)
@@ -792,6 +811,11 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
                     (str(nid), member_ref) in terminal_withdrawn:
                 continue
             if (str(nid), member_ref) in terminal_set:
+                continue
+            if str(nid) in ended_notices:
+                # a clock-ended notice's people are decided above, on one
+                # instant (#921): the end proved her reached, or she is in
+                # the terminal set; this row read is from another moment
                 continue
             if reached:
                 continue
