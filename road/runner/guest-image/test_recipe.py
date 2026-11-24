@@ -73,6 +73,31 @@ class ImageRecipeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "wheel hashes"):
             recipe.verify_ci_lock(direct, pins.rsplit(b" --hash", 1)[0])
 
+    def test_candidate_lock_must_keep_the_same_wheel_hashes_and_options(self):
+        lock = (b"--require-hashes\n--only-binary=:all:\nfictional==1.0.0 --hash=sha256:" + b"a" * 64 + b"\n")
+        recipe.verify_ci_lock(lock, lock)
+        for changed in (lock.replace(b"a" * 64, b"b" * 64), lock.replace(b"--require-hashes\n", b""),
+                        lock.replace(b"--only-binary=:all:", b"--extra-index-url=https://example.edu/simple")):
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                recipe.verify_ci_lock(changed, lock)
+
+    def test_signed_package_archive_must_match_each_expected_payload(self):
+        package = "fictional"
+        name = package + ".deb"
+        record = {package: {"version": "1.0.0", "filename": "pool/f/fictional.deb",
+                            "sha256": hashlib.sha256(b"fictional bytes").hexdigest()}}
+        recipe.write_json(self.folder / "apt-packages.json", record)
+        for contents, succeeds in ((b"fictional bytes", True), (b"different bytes", False)):
+            with tarfile.open(self.folder / "apt-debs.tar.gz", "w:gz") as archive:
+                member = tarfile.TarInfo(name)
+                member.size = len(contents)
+                archive.addfile(member, io.BytesIO(contents))
+            if succeeds:
+                recipe.verify_apt_debs(self.folder, {package: "1.0.0"})
+            else:
+                with self.assertRaisesRegex(ValueError, "package payload"):
+                    recipe.verify_apt_debs(self.folder, {package: "1.0.0"})
+
     def test_boot_wires_root_supervisor_and_rootless_daemon_separately(self):
         target = self.folder / "boot"
         recipe.stage_boot(target)
@@ -86,6 +111,9 @@ class ImageRecipeTests(unittest.TestCase):
         self.assertLess(preflight.index('test "$job_uid" = 1000'), preflight.index('systemctl start "$user_manager"'))
         self.assertIn("/run/user/1000/docker.sock", engine)
         self.assertIn("Delegate=yes", engine)
+        self.assertIn("--feature=containerd-snapshotter=true", engine)
+        self.assertLess(preflight.index(".RepoDigests"), preflight.index("docker create --pull=never"))
+        self.assertLess(preflight.index('docker container rm "$smoke"'), preflight.index("supervisor.py run"))
         self.assertIn('KERNEL=="vd[abc]"', permissions)
         self.assertIn('MODE:="0600"', permissions)
         for name in ("build-root.sh", "boot-job.sh"):

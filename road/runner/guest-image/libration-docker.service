@@ -5,7 +5,7 @@ Description=Libration private rootless Docker engine
 Type=notify
 NotifyAccess=all
 Environment=DOCKERD_ROOTLESS_ROOTLESSKIT_NET=slirp4netns
-ExecStart=/usr/bin/dockerd-rootless.sh --host=unix:///run/user/1000/docker.sock --group=libration-job --data-root=/var/lib/libration-job/docker --exec-opt=native.cgroupdriver=systemd
+ExecStart=/usr/bin/dockerd-rootless.sh --host=unix:///run/user/1000/docker.sock --group=libration-job --data-root=/var/lib/libration-job/docker --feature=containerd-snapshotter=true --exec-opt=native.cgroupdriver=systemd
 Delegate=yes
 KillMode=mixed
 TimeoutStartSec=90

@@ -13,6 +13,23 @@ in_root() {
     chroot "$root" /usr/bin/env -i HOME=/root PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C "$@"
 }
 
+# Install the exact package files already checked against the signed indexes.
+debdir=/var/tmp/libration-debs
+mkdir -m 0755 "$root$debdir"
+if test "$kind" = workload; then
+    tar -xzf "$inputs/apt-debs.tar.gz" --directory "$root$debdir" --no-same-owner docker-ce-cli.deb
+    set -- "$debdir/docker-ce-cli.deb"
+else
+    test "$kind" = guest
+    tar -xzf "$inputs/apt-debs.tar.gz" --directory "$root$debdir" --no-same-owner
+    set -- "$debdir/containerd.io.deb" "$debdir/docker-ce.deb" "$debdir/docker-ce-cli.deb" \
+        "$debdir/docker-ce-rootless-extras.deb" "$debdir/linux-image-$release.deb"
+fi
+in_root /usr/bin/env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get \
+    -o Acquire::AllowInsecureRepositories=false -o APT::Get::AllowUnauthenticated=false \
+    --yes --no-install-recommends install "$@"
+rm -rf "$root$debdir"
+
 tar -xzf "$inputs/python-prefix.tar.gz" --directory "$root" --no-same-owner --no-overwrite-dir
 cp -a "$stage/$kind/." "$root/"
 in_root /sbin/ldconfig
@@ -48,6 +65,7 @@ else
     install -d -m 0755 "$root/etc/libration/docker-client" "$root/srv/libration-workload"
     install -d -m 0700 "$root/opt/libration/seed"
     install -m 0644 "$stage/seed/workload.json" "$root/etc/libration/workload.json"
+    install -m 0644 "$inputs/postgres.arm64.json" "$root/etc/libration/database-manifest.json"
     gzip -3 -c "$stage/seed/workload.tar" > "$root/opt/libration/seed/workload.tar.gz"
     gzip -3 -c "$inputs/postgres.tar" > "$root/opt/libration/seed/postgres.tar.gz"
     printf '/dev/vda / ext4 defaults 0 1\n' > "$root/etc/fstab"

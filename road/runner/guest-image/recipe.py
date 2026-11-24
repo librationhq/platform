@@ -23,7 +23,7 @@ WORKLOAD = "libration-workload:offline"
 GIB = 1024**3
 ROOT_SIZE = 8 * GIB
 ASSETS = {"apt.sources", "python-prefix.tar.gz", "node-prefix.tar.gz", "wheelhouse.tar.gz", "npm-cache.tar.gz",
-          "postgres.tar", *(f"{name}.{kind}.json" for name in ("python", "node", "postgres")
+          "postgres.tar", "apt-debs.tar.gz", "apt-packages.json", *(f"{name}.{kind}.json" for name in ("python", "node", "postgres")
                            for kind in ("index", "arm64"))}
 DEPENDENCIES = {"requirements_sha256": "road/requirements.txt", "package_sha256": "web/package.json",
                 "package_lock_sha256": "web/package-lock.json"}
@@ -34,7 +34,7 @@ ENGINE = {"containerd.io", "docker-ce", "docker-ce-cli", "docker-ce-rootless-ext
 SHA = r"[0-9a-f]{64}"
 DIGEST = rf"sha256:{SHA}"
 COMMIT = r"[0-9a-f]{40}"
-TOOLS = ("mmdebstrap", "mke2fs", "e2fsck", "debugfs", "skopeo", "zstd", "git", "unshare")
+TOOLS = ("mmdebstrap", "mke2fs", "e2fsck", "debugfs", "zstd", "git", "unshare")
 BUILD_ENV = {"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"}
 COMMON = ("ca-certificates,libbz2-1.0,libexpat1,libffi8,libgdbm6t64,libgdbm-compat4t64,liblzma5,libreadline8t64,"
           "libsqlite3-0,libssl3t64,libuuid1,libzstd1,zlib1g")
@@ -102,8 +102,8 @@ def read_pins(file, expected):
             "approved manifest digest differs")
     pins = json.loads(file.read_bytes())
     keys = {"version", "recipe_revision", "workload_revision", "dependency_revision", "wheel_lock_revision",
-            "apt_snapshot", "kernel_release", "apt_packages", "images", "assets"}
-    checked(set_keys(pins, keys) and pins["version"] == 1, "invalid image build manifest")
+            "apt_snapshot", "kernel_release", "apt_packages", "images", "assets", "database_reference"}
+    checked(set_keys(pins, keys) and pins["version"] == 2, "invalid image build manifest")
     checked(all(re.fullmatch(COMMIT, pins[key]) for key in keys if key.endswith("_revision")), "invalid source revision")
     checked(re.fullmatch(r"[0-9]{8}T[0-9]{6}Z", pins["apt_snapshot"]), "expected dated Debian snapshot")
     release = pins["kernel_release"]
@@ -117,6 +117,8 @@ def read_pins(file, expected):
     checked(set_keys(pins["images"], {"python", "node", "postgres"}) and all(
         set_keys(image, {"index", "arm64", "id"}) and all(re.fullmatch(DIGEST, x) for x in image.values())
         for image in pins["images"].values()), "expected approved image descriptors")
+    checked(pins["database_reference"] in {DATABASE, DATABASE + "@" + pins["images"]["postgres"]["index"]},
+            "database reference differs from the local tag or approved registry index")
     checked(set_keys(pins["assets"], ASSETS) and all(re.fullmatch(SHA, x) for x in pins["assets"].values()),
             "expected approved input file hashes")
     return pins
@@ -140,8 +142,71 @@ def verify_assets(folder, pins):
             "https://download.docker.com/linux/debian" in source and "Signed-By:" in source and
             not re.search(r"(?im)^\s*(?:Trusted|Allow-Insecure|Allow-Weak|Allow-Downgrade-To-Insecure):\s*yes", source),
             "expected authenticated Debian snapshot and Docker package sources")
-    checked(archive_id(folder / "postgres.tar", DATABASE) == pins["images"]["postgres"]["id"],
-            "offline PostgreSQL image ID differs from the approved ARM64 image")
+    verify_apt_debs(folder, pins["apt_packages"])
+    verify_database_seed(folder / "postgres.tar", (folder / "postgres.index.json").read_bytes(),
+                         (folder / "postgres.arm64.json").read_bytes(), pins["images"]["postgres"])
+
+
+def write_layout(layout, descriptor, tag):
+    annotation = {"org.opencontainers.image.ref.name": tag, "io.containerd.image.name": tag}
+    write_json(layout / "oci-layout", {"imageLayoutVersion": "1.0.0"})
+    write_json(layout / "index.json", {"schemaVersion": 2, "manifests": [{**descriptor, "annotations": annotation}]})
+
+
+def tar_layout(layout, target):
+    with tarfile.open(target, "w") as archive:
+        for name in ("oci-layout", "index.json", "blobs"):
+            archive.add(layout / name, arcname=name)
+
+
+def verify_database_seed(path, index, child, pins):
+    verify_oci(index, child, pins)
+    manifest = json.loads(child)
+    config = manifest["config"]
+    checked(0 < config["size"] <= 1024**2 and 0 < len(manifest["layers"]) <= 32, "unsupported database image shape")
+    expected = {"blobs/sha256/" + pins["index"][7:]: len(index), "blobs/sha256/" + pins["arm64"][7:]: len(child)}
+    for item in (config, *manifest["layers"]):
+        checked(re.fullmatch(DIGEST, item["digest"]) and type(item["size"]) is int and 0 < item["size"] <= GIB,
+                "invalid database image descriptor")
+        expected["blobs/sha256/" + item["digest"][7:]] = item["size"]
+    with tarfile.open(path, "r:") as archive:
+        members = archive.getmembers()
+        files = {member.name for member in members if member.isfile()}
+        checked(files == {*expected, "oci-layout", "index.json"} and len(members) == len(files) + 2 and
+                all(member.isfile() or member.isdir() and member.name in {"blobs", "blobs/sha256"} for member in members),
+                "unexpected database OCI archive layout")
+        layout = json.loads(tar_member(archive, "oci-layout", 1024))
+        outer = json.loads(tar_member(archive, "index.json", 8192))
+        tag = "docker.io/" + DATABASE
+        checked(layout == {"imageLayoutVersion": "1.0.0"} and outer == {"schemaVersion": 2, "manifests": [{
+            "digest": pins["index"], "size": len(index), "mediaType": json.loads(index)["mediaType"],
+            "annotations": {"org.opencontainers.image.ref.name": tag, "io.containerd.image.name": tag}}]},
+            "database seed does not name the original tagged index")
+        for name, size in expected.items():
+            member = archive.getmember(name)
+            with archive.extractfile(member) as reader:
+                checked(member.size == size and hashlib.file_digest(reader, "sha256").hexdigest() == name.rsplit("/", 1)[1],
+                        "database seed blob differs from the approved descriptor")
+        metadata = json.loads(tar_member(archive, "blobs/sha256/" + pins["id"][7:], 1024**2))
+        checked((metadata["os"], metadata["architecture"]) == ("linux", "arm64"), "database config is not Linux ARM64")
+
+
+def verify_apt_debs(folder, packages):
+    records = json.loads((folder / "apt-packages.json").read_bytes())
+    checked(set_keys(records, packages), "expected the signed package records")
+    remaining = {name + ".deb": name for name in packages}
+    with tarfile.open(folder / "apt-debs.tar.gz", "r|gz") as archive:
+        for member in archive:
+            checked(member.name in remaining and member.isfile() and 0 < member.size <= GIB,
+                    "unexpected signed package archive member")
+            name = remaining.pop(member.name)
+            record = records[name]
+            checked(set_keys(record, {"version", "filename", "sha256"}) and
+                    record["version"] == packages[name], "signed package version differs")
+            with archive.extractfile(member) as file:
+                checked(hashlib.file_digest(file, "sha256").hexdigest() == record["sha256"],
+                        "signed package payload digest differs")
+    checked(not remaining, "signed package archive is incomplete")
 
 
 def verify_payload(file, kind):
@@ -186,20 +251,36 @@ def verify_ci_lock(direct, lock):
         checked(match, "expected exact CI dependency versions")
         return canonical_package(match[1]), match[2], match[3].strip()
 
-    selected = {}
-    for line in requirements(lock):
-        if line in {"--require-hashes", "--only-binary=:all:"}:
-            continue
-        name, version, hashes = pinned(line)
-        checked(name not in selected and re.fullmatch(rf"--hash=sha256:{SHA}(?:\s+--hash=sha256:{SHA})*", hashes),
-                "expected one version and wheel hashes for every locked CI dependency")
-        selected[name] = version
-    checked(all(selected.get(name) == version for name, version, _ in map(pinned, requirements(direct))),
-            "CI lock changes the candidate versions")
+    allowed_options = {"--require-hashes", "--only-binary=:all:"}
+
+    def read(contents):
+        entries, options = {}, set()
+        for line in requirements(contents):
+            if line.startswith("--"):
+                checked(line in allowed_options and line not in options, "unexpected CI lock option")
+                options.add(line)
+                continue
+            name, version, raw = pinned(line)
+            checked(name not in entries, "duplicate CI dependency")
+            checked(not raw or re.fullmatch(rf"--hash=sha256:{SHA}(?:\s+--hash=sha256:{SHA})*", raw),
+                    "expected one version and wheel hashes for every locked CI dependency")
+            entries[name] = (version, frozenset(raw.split()))
+        checked(entries, "CI dependency input is empty")
+        return entries, options
+
+    selected, lock_options = read(lock)
+    candidate, candidate_options = read(direct)
+    checked(all(hashes for _, hashes in selected.values()), "expected wheel hashes for every locked CI dependency")
+    if candidate_options or any(hashes for _, hashes in candidate.values()):
+        checked(candidate == selected and candidate_options == lock_options, "CI lock changes candidate hashes or options")
+    else:
+        checked(all(name in selected and selected[name][0] == version for name, (version, _) in candidate.items()),
+                "CI lock changes the candidate versions")
 
 
 def git_bytes(repo, ref, path):
-    return subprocess.check_output(["git", "-C", repo, "show", f"{ref}:{path}"])
+    return subprocess.check_output(["git", "-C", repo, "show", f"{ref}:{path}"],
+                                   env={**BUILD_ENV, "GIT_NO_LAZY_FETCH": "1", "GIT_TERMINAL_PROMPT": "0"})
 
 
 def install_bytes(root, name, data, mode=0o644):
@@ -245,7 +326,7 @@ def run(*args, **kwargs):
     return subprocess.run(args, check=True, env=BUILD_ENV, **kwargs)
 
 
-def filesystem_preflight(stage):
+def filesystem_preflight(stage, execute=run):
     """Prove the builder's libarchive-enabled mke2fs preserves guest UIDs without mounts."""
     archive_path = stage / "preflight.tar"
     contents = b"fictional guest filesystem fixture\n"
@@ -258,23 +339,21 @@ def filesystem_preflight(stage):
     disk = stage / "preflight.raw"
     with disk.open("xb") as file:
         file.truncate(16 * 1024**2)
-    run("mke2fs", "-t", "ext4", "-F", "-q", "-d", archive_path, disk)
-    info = run("debugfs", "-R", "stat /ordinary-file", disk, text=True, capture_output=True).stdout
+    execute("mke2fs", "-t", "ext4", "-F", "-q", "-d", archive_path, disk)
+    info = execute("debugfs", "-R", "stat /ordinary-file", disk, text=True, capture_output=True).stdout
     checked(re.search(r"\bUser:\s+1000\s+Group:\s+1000\b", info) and re.search(r"\bMode:\s+0600\b", info),
             "builder ext4 tool did not preserve the guest file identity")
-    run("e2fsck", "-fn", disk)
+    execute("e2fsck", "-fn", disk)
     archive_path.unlink()
     disk.unlink()
 
 
-def build_root(kind, stage, inputs, output, pins):
-    packages = pins["apt_packages"]
-    selected = {"docker-ce-cli"} if kind == "workload" else set(packages)
+def build_root(kind, stage, inputs, output, pins, execute):
     extra = ("bash,git,openssl,perl,findutils,procps,tar,gzip,util-linux" if kind == "workload" else
              "systemd-sysv,udev,dbus-user-session,uidmap,initramfs-tools,busybox,kmod,iproute2,slirp4netns,iptables,e2fsprogs")
-    include = ",".join((COMMON, extra, *(name + "=" + packages[name] for name in sorted(selected))))
+    include = ",".join((COMMON, extra))
     hook = shlex.join(["/bin/sh", str(HERE / "build-root.sh"), kind, str(stage), str(inputs), pins["kernel_release"]]) + ' "$1"'
-    run("mmdebstrap", "--mode=unshare", "--architectures=arm64", "--variant=minbase", "--format=tar",
+    execute("mmdebstrap", "--mode=unshare", "--architectures=arm64", "--variant=minbase", "--format=tar",
         '--aptopt=Acquire::AllowInsecureRepositories "false"', '--aptopt=APT::Get::AllowUnauthenticated "false"',
         f"--include={include}", f"--customize-hook={hook}", "trixie", output, inputs / "apt.sources")
 
@@ -303,13 +382,9 @@ def workload_archive(layer, stage, output):
     manifest = blob({"schemaVersion": 2, "mediaType": media, "config": config,
                      "layers": [{"mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
                                  "digest": "sha256:" + compressed_hash, "size": (blobs / compressed_hash).stat().st_size}]}, media)
-    manifest["annotations"] = {"org.opencontainers.image.ref.name": "offline"}
-    write_json(layout / "oci-layout", {"imageLayoutVersion": "1.0.0"})
-    write_json(layout / "index.json", {"schemaVersion": 2, "manifests": [manifest]})
-    run("skopeo", "copy", f"oci:{layout}:offline", f"docker-archive:{output}:{WORKLOAD}")
-    actual = archive_id(output, WORKLOAD)
-    checked(actual == config["digest"], "Docker archive changed the workload configuration digest")
-    return actual
+    write_layout(layout, manifest, "docker.io/library/" + WORKLOAD)
+    tar_layout(layout, output)
+    return manifest["digest"], config["digest"]
 
 
 def kernel_image(contents):
@@ -320,12 +395,12 @@ def kernel_image(contents):
     return contents
 
 
-def artifact(stage, inputs, output, pins, dependencies, lock):
+def artifact(stage, inputs, output, pins, dependencies, lock, execute):
     workload = stage / "workload.tar"
     guest = stage / "guest.tar"
-    build_root("workload", stage, inputs, workload, pins)
+    build_root("workload", stage, inputs, workload, pins, execute)
     (stage / "seed").mkdir()
-    image_id = workload_archive(workload, stage, stage / "seed/workload.tar")
+    image_id, workload_config = workload_archive(workload, stage, stage / "seed/workload.tar")
     with tarfile.open(workload) as archive:
         workload_versions = json.loads(tar_member(archive, "opt/libration/build-evidence.json", 1024 * 1024))
         checked(any(member.name.removeprefix("./") == "run/docker.sock" and member.isfile() for member in archive),
@@ -333,8 +408,10 @@ def artifact(stage, inputs, output, pins, dependencies, lock):
     workload.unlink()
     shutil.rmtree(stage / "workload-oci")
     write_json(stage / "seed/workload.json", {**dependencies, "workload_image": image_id,
+                                             "database_reference": pins["database_reference"],
+                                             "database_manifest": pins["images"]["postgres"]["arm64"],
                                              "database_image": pins["images"]["postgres"]["id"]})
-    build_root("guest", stage, inputs, guest, pins)
+    build_root("guest", stage, inputs, guest, pins, execute)
     release = pins["kernel_release"]
     with tarfile.open(guest) as archive:
         kernel = kernel_image(tar_member(archive, "boot/vmlinuz-" + release, 256 * 1024**2))
@@ -350,33 +427,34 @@ def artifact(stage, inputs, output, pins, dependencies, lock):
     root = stage / "root.raw"
     with root.open("xb") as file:
         file.truncate(ROOT_SIZE)
-    run("mke2fs", "-t", "ext4", "-F", "-q", "-L", "LIBRATION", "-m", "1", "-d", guest, root)
-    run("e2fsck", "-fn", root)
+    execute("mke2fs", "-t", "ext4", "-F", "-q", "-L", "LIBRATION", "-m", "1", "-d", guest, root)
+    execute("e2fsck", "-fn", root)
     for binary in ("newuidmap", "newgidmap"):
-        details = run("debugfs", "-R", f"stat /usr/bin/{binary}", root, text=True, capture_output=True).stdout
+        details = execute("debugfs", "-R", f"stat /usr/bin/{binary}", root, text=True, capture_output=True).stdout
         checked(re.search(r"\bUser:\s+0\s+Group:\s+0\b", details) and re.search(r"\bMode:\s+4[0-7]{3}\b", details),
                 "rootless UID/GID helper ownership or setuid bit is absent")
     assets = {name: sha(output / name) for name in ("kernel.img", "initrd.img")}
     assets["root.raw"] = sha(root)
     packed = output / "root.raw.zst"
-    run("zstd", "-T2", "-8", root, "-o", packed)
+    execute("zstd", "-T2", "-8", root, "-o", packed)
     checks = {name: sha(output / name) for name in ("kernel.img", "initrd.img", "root.raw.zst")}
     checked(sum((output / name).stat().st_size for name in checks) <= 3 * GIB, "compressed image exceeds its transfer budget")
-    tools = {name: run(name, flag, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout.strip()
-             for name, flag in (("mmdebstrap", "--version"), ("mke2fs", "-V"), ("skopeo", "--version"),
-                                ("zstd", "--version"))}
+    tools = {name: execute(name, flag, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout.strip()
+             for name, flag in (("mmdebstrap", "--version"), ("mke2fs", "-V"), ("zstd", "--version"))}
     write_json(output / "build.json", {"pins": pins, "source_lock_sha256": lock, "dependencies": dependencies,
-                                       "workload_image_id": image_id, "assets": assets, "transfer": checks,
-                                       "workload_versions": workload_versions, "guest_versions": guest_versions,
-                                       "uncompressed_root_bytes": ROOT_SIZE, "builder_tools": tools})
+                                       "workload_image_id": image_id, "workload_config_id": workload_config,
+                                       "assets": assets, "transfer": checks, "workload_versions": workload_versions,
+                                       "guest_versions": guest_versions, "uncompressed_root_bytes": ROOT_SIZE,
+                                       "builder_tools": tools})
     for file in output.iterdir():
         file.chmod(0o444)
 
 
-def build(repo, inputs, approved_digest, output):
+def build(repo, inputs, approved_digest, output, execute=run):
     checked(platform.system() == "Linux" and platform.machine() == "aarch64" and os.geteuid() != 0,
             "build requires unprivileged native ARM64 Linux")
-    checked(all(shutil.which(tool, path=BUILD_ENV["PATH"]) for tool in TOOLS), "native builder tools are unavailable")
+    if execute is run:
+        checked(all(shutil.which(tool, path=BUILD_ENV["PATH"]) for tool in TOOLS), "native builder tools are unavailable")
     checked(not output.exists() and not output.is_symlink() and shutil.disk_usage(output.parent).free >= 8 * GIB,
             "build needs a fresh output path and 8 GiB of free builder disk")
     pins = read_pins(inputs / "pins.json", approved_digest)
@@ -384,10 +462,10 @@ def build(repo, inputs, approved_digest, output):
     with tempfile.TemporaryDirectory(prefix="guest-image-", dir=output.parent) as scratch:
         stage = Path(scratch)
         dependencies, lock = prepare(repo, stage, pins)
-        run("unshare", "--user", "--map-root-user", "/usr/bin/true")
-        filesystem_preflight(stage)
+        execute("unshare", "--user", "--map-root-user", "/usr/bin/true")
+        filesystem_preflight(stage, execute)
         pending = stage / "deliverable"
-        artifact(stage, inputs, pending, pins, dependencies, lock)
+        artifact(stage, inputs, pending, pins, dependencies, lock, execute)
         pending.rename(output)
 
 

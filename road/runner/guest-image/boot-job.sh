@@ -43,14 +43,28 @@ test "$(docker container ls -aq)" = ''
 docker image load < /opt/libration/seed/workload.tar.gz
 docker image load < /opt/libration/seed/postgres.tar.gz
 
-image_id() {
+value() {
     /usr/local/bin/python3.14 -I -c 'import json, sys; print(json.load(open("/etc/libration/workload.json"))[sys.argv[1]])' "$1"
 }
 
-for pair in 'workload_image libration-workload:offline' 'database_image pgvector/pgvector:pg18'; do
-    set -- $pair
-    expected=$(image_id "$1")
-    test "$(docker image inspect --format '{{.Id}}/{{.Os}}/{{.Architecture}}' "$2")" = "$expected/linux/arm64"
-done
+workload=$(value workload_image)
+reference=$(value database_reference)
+manifest=$(value database_manifest)
+test "$(docker image inspect --platform linux/arm64 --format '{{.Id}}/{{.Os}}/{{.Architecture}}' libration-workload:offline)" = "$workload/linux/arm64"
+test "$(docker image inspect --platform linux/arm64 --format '{{.Id}}/{{.Os}}/{{.Architecture}}' "$reference")" = "$manifest/linux/arm64"
+case "$reference" in
+    pgvector/pgvector:pg18) ;;
+    pgvector/pgvector:pg18@sha256:*)
+        index=${reference#*@}
+        test "$(docker image inspect --format '{{.Id}}' "$reference")" = "$index"
+        docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$reference" |
+            /usr/bin/grep -Fx "pgvector/pgvector@$index" >/dev/null
+        ;;
+    *) exit 70 ;;
+esac
 
+# Prove this exact reference is usable locally. The container is never started.
+smoke=$(docker create --pull=never --platform linux/arm64 "$reference")
+docker container rm "$smoke" >/dev/null
+test "$(docker container ls -aq)" = ''
 /usr/local/bin/python3.14 -I /opt/libration/road/runner/guest-workload/supervisor.py run
