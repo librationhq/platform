@@ -208,6 +208,14 @@ class FoldSealsWhatIsDue(unittest.TestCase):
                          "her confirmed callback was classed by the fold's "
                          "window, not by what she did: " + seen)
         self.assertNotEqual(episode["phase"], "manual_required", seen)
+        # PROPERTY: a callback that only waited one fold (the defect this
+        # slice cures) is never handed to a human as a clock the database
+        # doubts: no beat's handoff organ writes a manual reason for it or
+        # records a refusal of its episode
+        organs = [gh.cutc_organ(b) for b in beats]
+        self.assertEqual([(o.get("manual"), o.get("failures")) for o in organs],
+                         [({}, []), ({}, [])],
+                         "the handoff organ moved or refused her episode: " + seen)
         self.assertEqual(pages, [], "a manual page was raised for her "
                          "automatic handoff: " + seen)
         # PROPERTY: a fold seals only rows dated at or before its own start
@@ -338,6 +346,280 @@ class FoldSealsWhatIsDue(unittest.TestCase):
         # PROPERTY: a row committed before the beat's fold began is due
         self.assertIn(sid, self._sealed([sid]),
                       f"her report was not sealed by the beat: {out.get('chain')}")
+
+
+    # ── round three: a callback dated ahead is handed to a human ─────────
+    def _render_ahead(self, report, card, seconds):
+        """FIXTURE (a clock that ran ahead at her render, then stepped
+        back): her render's own writes in the route's order
+        (`api/app.py::_seal_deflection`: the card locked, the deflection
+        staged, the card moved to `contact_attempted`, her contact attempt
+        staged), by the owner, with the moment that transaction's clock gave
+        named `seconds` past the database's clock now. Returns the moment."""
+        payload = json.dumps({"surface": "member_web", "report_ref": report,
+                              "_actor": {"type": "system_job",
+                                         "ref": "member_web_surface"}})
+        with psycopg.connect(db_util.DSN) as w:
+            w.execute("SELECT set_config('app.tenant_id', %s, false)",
+                      (db_util.TENANT,))
+            [(at,)] = w.execute("SELECT clock_timestamp() + make_interval("
+                                "secs => %s)", (seconds,)).fetchall()
+            w.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+                      "AND card_id = %s FOR UPDATE", (db_util.TENANT, card))
+            for literal in ("redirect.deflection_sealed",):
+                w.execute("INSERT INTO spine.event_staging (tenant_id, "
+                          "card_id, literal, payload, created_at) VALUES "
+                          "(%s, %s, %s, %s, %s)",
+                          (db_util.TENANT, card, literal, payload, at))
+            moved = w.execute("UPDATE spine.cards SET overlay = "
+                              "'contact_attempted' WHERE tenant_id = %s AND "
+                              "card_id = %s AND overlay = 'engaged'",
+                              (db_util.TENANT, card)).rowcount
+            w.execute("INSERT INTO spine.event_staging (tenant_id, card_id, "
+                      "literal, payload, created_at) VALUES (%s, %s, "
+                      "'redirect.contact_attempted', %s, %s)",
+                      (db_util.TENANT, card, payload, at))
+            w.commit()
+        self.assertEqual(moved, 1, "fixture: her card was not engaged")
+        return at
+
+    def _campus_with_her_callback_ahead(self, seconds, oncall=True):
+        """The campus's authority ratified and sealed through its route; the
+        governed handoff's own fake seam; her emergency report through her
+        door; her render dated `seconds` ahead (`_render_ahead`)."""
+        gh.cutc_ratify(self)
+        _path, fake = gh.cutc_fake(self)
+        if oncall:
+            self._q("INSERT INTO spine.oncall_contacts (tenant_id, "
+                    "contact_ref) VALUES (%s, %s)", db_util.TENANT, ONCALL)
+        mine = self._emergency_report()
+        at = self._render_ahead(mine["report_id"], mine["card_id"], seconds)
+        return fake, mine["card_id"], at
+
+    def _state(self, card, beat):
+        """What reached her or a human after `beat`, from the record and
+        from the console as the signed-in seat reads it."""
+        episode = gh.cutc_episode(self, card)
+        pages = gh.cutc_pages(self)
+        sent = self._q("SELECT count(*) FROM spine.event_staging WHERE "
+                       "tenant_id = %s AND card_id = %s AND literal = "
+                       "'page.sent'", db_util.TENANT, card)[0][0]
+        attempts = gh.cutc_attempts(self, card)
+        [(folded,)] = self._q(
+            "SELECT bool_and(folded) FROM spine.event_staging WHERE "
+            "tenant_id = %s AND card_id = %s AND literal IN "
+            "('redirect.deflection_sealed', 'redirect.contact_attempted')",
+            db_util.TENANT, card)
+        console = self.client.get(f"/api/console/cards/{card}/emergency-handoff")
+        self.assertEqual(console.status_code, 200, console.text)
+        read = console.json()
+        organ = gh.cutc_organ(beat)
+        return {"phase": episode and episode["phase"],
+                "reason": episode and episode["manual_reason"],
+                "page_status": episode and episode["page_status"],
+                "pages": len(pages), "page_sent": sent,
+                "attempts": len(attempts), "callback_folded": folded,
+                "console_phase": (read.get("episode") or {}).get("phase"),
+                "console_reason": (read.get("episode") or {}).get("manual_reason"),
+                "console_eligibility": read.get("eligibility"),
+                "organ_manual": organ.get("manual"),
+                "organ_failures": organ.get("failures")}
+
+    def test_D5_her_callback_ten_minutes_ahead_is_handed_to_the_on_call_after_one_beat(self):  # noqa: E501
+        """Her render dated ten minutes ahead of the database's clock (a
+        clock that ran ahead and stepped back). Beat 1 discovers her
+        episode waiting on its callback; nothing yet. Beat 2, one beat
+        later, the callback still ahead: the episode is `manual_required /
+        clock_uncertain`, exactly one page is on the wire to the on-call,
+        her callback is not sealed early, and the console reads exactly
+        that. Beat 3 writes no second page and makes no automatic contact."""
+        fake, card, at = self._campus_with_her_callback_ahead(600)
+        states = []
+        for n in range(3):
+            beat = gh.cutc_beat(self, fake, f"fictional-due-d5-{n}")
+            states.append(self._state(card, beat))
+        print(f"D5: render dated {at}; " + "; ".join(
+            f"beat {i + 1}: {s}" for i, s in enumerate(states)), flush=True)
+        first, second, third = states
+        # PROPERTY: within one beat of discovery nothing is decided yet
+        self.assertEqual((first["phase"], first["pages"], first["callback_folded"]),
+                         ("waiting_proof", 0, False),
+                         f"beat 1 moved before a beat had passed: {first}")
+        # PROPERTY: after one beat with her callback still ahead, a human is
+        # told through the existing page lane, once, and nothing is sealed
+        expected = {"phase": "manual_required", "reason": "clock_uncertain",
+                    "page_status": "recorded_seam", "pages": 1,
+                    "page_sent": 1, "attempts": 0, "callback_folded": False,
+                    "console_phase": "manual_required",
+                    "console_reason": "clock_uncertain",
+                    "console_eligibility": "awaiting_fold",
+                    "organ_manual": {"clock_uncertain": 1},
+                    "organ_failures": []}
+        self.assertEqual(second, expected, "beat 2 did not hand her callback "
+                         "dated ahead to the on-call")
+        self.assertEqual({k: third[k] for k in ("phase", "reason", "pages",
+                                                "page_sent", "attempts",
+                                                "callback_folded")},
+                         {"phase": "manual_required", "reason": "clock_uncertain",
+                          "pages": 1, "page_sent": 1, "attempts": 0,
+                          "callback_folded": False},
+                         f"beat 3 paged again, contacted or sealed: {third}")
+
+    def test_D6_a_callback_ahead_by_less_than_one_beat_is_never_manual(self):
+        """Her render dated eight seconds ahead; beat 1 discovers her episode
+        while the moment is still ahead (checked); the next beat comes after
+        the moment (the worker's cadence, waited for as the named instant):
+        her callback is sealed by its fold, and the episode binds and is
+        contacted automatically. It is never moved to manual and no page is
+        written."""
+        fake, card, at = self._campus_with_her_callback_ahead(8)
+        b1 = gh.cutc_beat(self, fake, "fictional-due-d6-1")
+        s1 = self._state(card, b1)
+        self.assertEqual(s1["phase"], "waiting_proof", f"fixture: {s1}")
+        [(ahead_at_discovery,)] = self._q(
+            "SELECT %s::timestamptz > (h.last_observed_at)::timestamptz FROM "
+            "spine.emergency_handoffs h WHERE h.tenant_id = %s AND "
+            "h.card_id = %s", at, db_util.TENANT, card)
+        self.assertTrue(ahead_at_discovery, "fixture: the clock passed her "
+                        "callback's moment before beat 1 discovered it")
+        self.conn.execute("SELECT pg_sleep_until(%s)", (at,))
+        later = []
+        for n in range(3):
+            beat = gh.cutc_beat(self, fake, f"fictional-due-d6-{n + 2}")
+            later.append(self._state(card, beat))
+        print(f"D6: render dated {at}; beat 1: {s1}; then " + "; ".join(
+            str(s) for s in later), flush=True)
+        # PROPERTY: a lead shorter than a beat never reaches a human as a
+        # doubted clock: never manual, never paged, contacted automatically
+        self.assertEqual([s["phase"] == "manual_required" for s in later],
+                         [False, False, False], f"moved to manual: {later}")
+        self.assertEqual(max(s["pages"] for s in later), 0,
+                         f"a page was written: {later}")
+        self.assertTrue(later[-1]["callback_folded"], f"never sealed: {later}")
+        self.assertGreater(later[-1]["attempts"], 0,
+                           f"no automatic contact was made: {later}")
+
+    def test_D7_once_the_clock_passes_her_callback_seals_and_the_human_keeps_it(self):  # noqa: E501
+        """Her render dated twenty seconds ahead. Beats 1 and 2: handed to
+        the on-call (`manual_required / clock_uncertain`, one page). Then the
+        clock passes the moment (the named instant) and beat 3 folds: her
+        callback is sealed with a `recorded_at` at or after its moment, its
+        predecessor reads `eligible`, and the episode stays with the human
+        who was told: `clock_uncertain`, the one page, no automatic contact
+        (0127: only the two seam outages return to the automatic path)."""
+        fake, card, at = self._campus_with_her_callback_ahead(20)
+        for n in (1, 2):
+            beat = gh.cutc_beat(self, fake, f"fictional-due-d7-{n}")
+        s2 = self._state(card, beat)
+        self.assertEqual((s2["phase"], s2["reason"], s2["pages"]),
+                         ("manual_required", "clock_uncertain", 1),
+                         f"fixture: beat 2 did not hand it over while ahead: {s2}")
+        self.conn.execute("SELECT pg_sleep_until(%s)", (at,))
+        beat = gh.cutc_beat(self, fake, "fictional-due-d7-3")
+        s3 = self._state(card, beat)
+        sealed = self._q(
+            "SELECT e.literal, e.recorded_at >= s.created_at FROM "
+            "spine.events e JOIN spine.event_staging s ON s.tenant_id = "
+            "e.tenant_id AND s.card_id = e.card_id AND s.literal = e.literal "
+            "WHERE e.tenant_id = %s AND e.card_id = %s AND e.literal IN "
+            "('redirect.deflection_sealed', 'redirect.contact_attempted') "
+            "ORDER BY e.seq", db_util.TENANT, card)
+        [(status,)] = self._q("SELECT spine.eh_predecessor(%s, %s)->>'status'",
+                              db_util.TENANT, card)
+        print(f"D7: render dated {at}; beat 2: {s2}; beat 3: {s3}; sealed "
+              f"{sealed}; predecessor {status}", flush=True)
+        # PROPERTY: what the record shows once the clock passes: her callback
+        # sealed honestly (recorded at or after its moment), the human told
+        # still owns the episode, no second page, no automatic contact
+        self.assertEqual(sealed, [("redirect.deflection_sealed", True),
+                                  ("redirect.contact_attempted", True)],
+                         f"her callback was not sealed honestly: {sealed}")
+        self.assertEqual(status, "eligible")
+        self.assertEqual((s3["phase"], s3["reason"], s3["pages"],
+                          s3["page_sent"], s3["attempts"],
+                          s3["console_eligibility"]),
+                         ("manual_required", "clock_uncertain", 1, 1, 0,
+                          "eligible"),
+                         f"after the clock passed: {s3}")
+
+    def test_D8_with_no_on_call_contact_the_episode_says_so_and_no_page_is_made(self):  # noqa: E501
+        """0127's existing rule for a manual episode on a campus with no
+        on-call contact: `unconfigured_contact`, and no page is
+        fabricated."""
+        fake, card, at = self._campus_with_her_callback_ahead(600, oncall=False)
+        for n in (1, 2):
+            beat = gh.cutc_beat(self, fake, f"fictional-due-d8-{n}")
+        s = self._state(card, beat)
+        print(f"D8: {s}", flush=True)
+        self.assertEqual((s["phase"], s["reason"], s["page_status"], s["pages"],
+                          s["callback_folded"]),
+                         ("manual_required", "clock_uncertain",
+                          "unconfigured_contact", 0, False), str(s))
+
+    def test_G1_the_guard_still_refuses_clock_uncertain_where_0127_refuses_it(self):  # noqa: E501
+        """The store's own write, as the owner: `manual_required /
+        clock_uncertain` on (a) a live episode whose callback is sealed and
+        whose origin is past, with the clock not gone back, and (b) an
+        episode already manual for another reason, is refused
+        `eh_episode_transition` (0127:905, 911-912)."""
+        gh.cutc_ratify(self)
+        _path, fake = gh.cutc_fake(self)
+        _report, live = gh.handoff_web(self)
+        for n in (1, 2):
+            gh.cutc_beat(self, fake, f"fictional-due-g1-{n}")
+        live_ep = gh.cutc_episode(self, live)
+        self.assertIn(live_ep["phase"], ("queued", "awaiting_human"),
+                      f"fixture: {live_ep['phase']}")
+        refused = {}
+        for name, ep in (("live", live_ep["episode_id"]),):
+            try:
+                with self.conn.transaction():
+                    self.conn.execute(
+                        "UPDATE spine.emergency_handoffs SET phase = "
+                        "'manual_required', manual_reason = 'clock_uncertain' "
+                        "WHERE tenant_id = %s AND episode_id = %s",
+                        (db_util.TENANT, ep))
+                refused[name] = None
+            except psycopg.Error as exc:
+                refused[name] = (exc.sqlstate, exc.diag.constraint_name
+                                 or str(exc).splitlines()[0])
+        manual = self._q(
+            "SELECT episode_id FROM spine.emergency_handoffs WHERE "
+            "tenant_id = %s AND phase = 'manual_required' AND manual_reason "
+            "<> 'clock_uncertain' LIMIT 1", db_util.TENANT)
+        if not manual:   # FIXTURE: an episode manual for another reason
+            label = uuid4().hex.translate(str.maketrans("0123456789",
+                                                        "ghijklmnop"))
+            r = self.client.post("/api/reports", json={
+                "content_text": "There is a fire near the fictional gym " + label})
+            self.assertEqual(r.status_code, 200, r.text)
+            card = r.json()["card_id"]
+            self._q("INSERT INTO spine.emergency_handoffs (tenant_id, card_id) "
+                    "VALUES (%s, %s)", db_util.TENANT, card)
+            manual = self._q(
+                "SELECT episode_id FROM spine.emergency_handoffs WHERE "
+                "tenant_id = %s AND card_id = %s", db_util.TENANT, card)
+        [(other,)] = manual
+        [(other_reason,)] = self._q(
+            "SELECT manual_reason FROM spine.emergency_handoffs WHERE "
+            "tenant_id = %s AND episode_id = %s", db_util.TENANT, other)
+        try:
+            with self.conn.transaction():
+                self.conn.execute(
+                    "UPDATE spine.emergency_handoffs SET manual_reason = "
+                    "'clock_uncertain' WHERE tenant_id = %s AND episode_id = %s",
+                    (db_util.TENANT, other))
+            refused["manual_" + str(other_reason)] = None
+        except psycopg.Error as exc:
+            refused["manual_" + str(other_reason)] = (
+                exc.sqlstate, exc.diag.constraint_name or str(exc).splitlines()[0])
+        print(f"G1: {refused}", flush=True)
+        # PROPERTY: 0127's refusals of `clock_uncertain` stand beside the
+        # one new admission
+        self.assertTrue(all(v is not None and "eh_episode_transition" in str(v)
+                            for v in refused.values()),
+                        f"the guard admitted clock_uncertain: {refused}")
+        self.assertEqual(len(refused), 2, f"fixture: {refused}")
 
 
 if __name__ == "__main__":
