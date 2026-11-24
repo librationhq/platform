@@ -235,7 +235,6 @@ class DueAttack(unittest.TestCase):
         self.assertEqual(moved, 1, "fixture: her card was not engaged")
         return at
 
-    @unittest.expectedFailure
     def test_A2_her_callback_dated_ahead_of_the_clock_reaches_her_contact_or_a_human(self):  # noqa: E501
         """OPEN (under a condition nobody has said we support: a database
         clock that ran ahead and stepped back, #877's ground). The campus's
@@ -255,9 +254,6 @@ class DueAttack(unittest.TestCase):
         page owed now for a callback whose moment the clock has not reached
         (0127 already names `clock_uncertain`), or the fold's own count of
         the rows it left waiting where a human sees it.
-        EXPECTED_FAILURE: #TBD-ahead-callback-silent (beside #877), a callback whose staged moment is ahead of the database's clock is paged to a human or contacted while it waits for its fold
-        EXPECTED_FAILURE_PATH: packages/spine/triage/handoff.py
-        EXPECTED_FAILURE_PATH: packages/spine/store/fold.py
         """
         gh.cutc_ratify(self)            # the real route, then the real fold
         _path, fake = gh.cutc_fake(self)
