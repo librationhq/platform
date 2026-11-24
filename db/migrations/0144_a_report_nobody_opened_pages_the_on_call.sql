@@ -19,9 +19,10 @@
 -- row's guard sat inside her transaction).
 --
 --   * spine.unread_batches — one row per page the organ writes: the cards
---     it covers (appended to while its page is younger than the re-page
---     window), the queued count, the clock that ran. Kept: no delete, a
---     page named once, a card list that only grows.
+--     it covers (appended to only while its page has not yet been tried
+--     on the wire: one page per beat, the founder's ruling), the queued
+--     count, the clock that ran. Kept: no delete, a page named once, a
+--     card list that only grows.
 --   * spine.open_clocks — one row per member-door card the organ or a seat
 --     has met: the seat's explicit open (once recorded, it stands) and the
 --     newest batch that covered the card. Kept: no delete, no rewind.

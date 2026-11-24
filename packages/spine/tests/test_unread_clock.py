@@ -490,7 +490,12 @@ class ARefusedText(_Campus):
 
 
 # ── F30 · a held page takes reports in; after the lift one text, then R ───
-class AHeldPage(_Campus):
+class _HeldPage(_Campus):
+    """A send freeze holds the unread page (no test of its own: each
+    subclass is its own campus, with or without a window seam)."""
+
+    window = None
+
     def _freeze(self, frozen):
         with self.conn.cursor() as cur:
             _platform, campus = send_frozen(cur, T1)
@@ -498,35 +503,67 @@ class AHeldPage(_Campus):
             set_freeze(self.conn, actor_ref=SEAT, reason="unread witness",
                        frozen=frozen, tenant_id=T1)
 
-    def test_F30_a_held_page_takes_in_reports_and_after_the_lift_one_text_names_all_and_waits_R(self):
-        """PROPERTY: while a send freeze holds a page, reports falling due
-        join it; at the lift one text names them all; and the re-page waits
-        R from that text, not from the page row, however long the hold."""
+    def held_then_lifted(self):
+        """A freeze stands; one report falls due, the hold outlasts R, a
+        second falls due; then the freeze lifts. Returns the two cards."""
         self.addCleanup(self._freeze, False)
         self._freeze(True)
         first = self.web(who="first@example.edu")
         self.age(first, M + 1)
-        self.beat(BUSINESS)
+        self.beat(self.window)
         self.assertEqual(len(self.unread_pages()), 1)
         self.age_unread_pages(R + 5)  # the hold outlasts R
         second = self.web(who="second@example.edu")
         self.age(second, M + 1)
-        self.beat(BUSINESS)
+        self.beat(self.window)
         pages = self.unread_pages()
         self.assertEqual([self.batch_of(p) for p in pages], [{first, second}],
                          "a held page stopped taking in reports")
         self.assertEqual(self.unread_texts(), [])
         self._freeze(False)
-        self.beat(BUSINESS)
+        self.beat(self.window)
         texts = self.unread_texts()
-        self.assertEqual(len(texts), 1)
+        self.assertEqual(len(texts), 1, "not one text at the lift")
         self.assertIn("2 member report(s)", texts[0])
-        self.beat(BUSINESS)
+        return first, second
+
+
+class AHeldPage(_HeldPage):
+    window = None
+
+    def test_F30_a_held_page_takes_in_reports_and_after_the_lift_one_text_names_all_and_waits_R(self):
+        """PROPERTY (no window seam, so the page lane never marks the held
+        page stale): while a send freeze holds a page, reports falling due
+        join it; at the lift that page's one text names them all; and the
+        re-page waits R from that text, not from the page row, however
+        long the hold."""
+        first, second = self.held_then_lifted()
+        self.assertEqual(len(self.unread_pages()), 1,
+                         "the held page itself was not the one texted")
+        self.beat(self.window)
         self.assertEqual(len(self.unread_texts()), 1,
                          "re-paged a beat after the text: R ran from the page row")
         self.age_unread_pages(R + 1)
-        self.beat(BUSINESS)
+        self.beat(self.window)
         self.assertEqual(len(self.unread_texts()), 2)
+        self.assertEqual(self.batch_of(self.unread_pages()[-1]), {first, second})
+
+
+class AHeldPageGoneStale(_HeldPage):
+    window = BUSINESS
+
+    def test_F30b_a_held_page_gone_stale_takes_in_nothing_and_a_fresh_page_names_all(self):
+        """PROPERTY (a window seam, so the page lane marks the held page stale
+        at its ack clock and moves it to the backup or the manual path,
+        where the delivery never tries the primary): that page takes in
+        nothing more, and at the lift a fresh page's ONE text names every
+        report it held; the next beat sends nothing."""
+        first, second = self.held_then_lifted()
+        pages = self.unread_pages()
+        self.assertEqual(len(pages), 2)
+        self.assertEqual(self.batch_of(pages[-1]), {first, second})
+        self.beat(self.window)
+        self.assertEqual(len(self.unread_texts()), 1)
 
 
 # ── F11 · forty reports, one text ─────────────────────────────────────────

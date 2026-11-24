@@ -2046,11 +2046,13 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # emergency handoff, with NO seam gate and no window: a member-door
     # report no signed-in seat has opened pages the on-call at any hour,
     # within M plus this one beat. Its page is delivered RIGHT HERE when it
-    # wrote one, not left to the beat's last organ: a slow beat (ten cards'
+    # wrote one, or took a card into a written page no delivery has tried,
+    # not left to the beat's last organ: a slow beat (ten cards'
     # understanding, the chain, the terminal) must not hold the text back.
     from packages.spine import page_delivery  # ponytail: local; the import block is a hot file
     organ("unread", lambda: _unread_clock(conn, tenant_id=tenant_id))
-    if (out.get("unread") or {}).get("paged"):
+    if ((out.get("unread") or {}).get("paged")
+            or (out.get("unread") or {}).get("awaiting_text")):
         organ("unread_delivery",
               lambda: page_delivery.beat(conn, tenant_id=tenant_id,
                                          wire=sms_adapter, now=now))

@@ -35,16 +35,56 @@ never an open. A read is never an open: the dispatch list, the words read,
 the queue, a reload or a re-read open nothing. A model's read or routing is
 never an open (its acts are `ai_run`/`system_job`, the ledger's machine).
 
-**DUE, AND HOW OFTEN THE ON-CALL IS TEXTED.** A card is due when it is
+**DUE, AND HOW OFTEN THE ON-CALL IS TEXTED: ONE PAGE PER BEAT** (the
+founder's ruling of 24 November, #563: one page per beat that names the
+count; at night every unopened report pages once). A card is due when it is
 unopened, not terminal, older than M (`send_policy` `unread_report_page`,
-the founder's "15 min, any hour", provisional under ruling 209) and EITHER in
-no batch OR the newest page covering it was SENT at least R ago, acknowledged
-or not (R = the page lane's own ack clock, `oncall_page_ack`, 30). Due cards
-join the newest batch while its page is younger than R (no new text);
-otherwise a new batch and one new page carry them. So the on-call gets at
-most one text per R, and never zero while a card stays unopened. Nothing here
-reads the campus window or the page lane's stale arm (which a campus with no
-window seam never runs): any hour, by construction.
+the founder's "15 min, any hour", provisional under ruling 209), and no
+batch STANDING names it. A batch stands while it still takes reports in
+(below), or until R after the newest of its page row and the texts tried
+for it, acknowledged or not (R = the page lane's own ack clock,
+`oncall_page_ack`, 30). So:
+  * a report no sent text has named is texted at the beat it falls due,
+    whatever text stands: one text per beat names every report newly due
+    at that beat (forty in one beat are one text);
+  * a report a text has named is texted again only if it is still unopened
+    R after the newest text that named it, never every beat; and a beat
+    where both happen sends one text whose count is every report it names.
+Which batches name a card is read from the batches' own card lists, under
+the campus lock, never from the card's clock row (written after the batch
+commits, and not at all when its seal fails).
+
+**A PAGE THAT HAS NOT REACHED THE WIRE STILL TAKES REPORTS IN.** The newest
+batch takes in each newly due card while its page is unwritten (no on-call
+contact) or written but tried by no delivery (no roster, no SMS seam, a
+standing send freeze, a beat that died before delivering) and still waiting
+for that first try (not answered, not marked stale by the page lane, not
+moved on to the backup or the manual path, where the primary is never
+tried): then, when a text can go, one text names them all. A page past that
+point takes in nothing more, and its cards are paged again R after its row.
+"Tried" is a row in `spine.page_delivery_attempts`, in any state: the delivery writes that row
+under the page row's lock before calling the wire and reads the text's
+counts after it commits, and this organ takes the same lock before taking a
+card in, so a card is either in the text or in a batch of its own. A refusal
+is a try (nothing re-sends one): its batch takes in nothing more, and its
+cards are paged again at R. Only the newest batch can lack a text: a new one
+is formed only once the newest's page has been tried or answered.
+
+**QUEUED REPORTS** (still in the door's overflow: no card, so no batch names
+them by id) are counted on the text, `{queued}`. A queued report causes a
+new text when it fell due after the newest batch's page was written, or when
+R has passed since the newest text; never at every beat. While a batch's
+page has not been tried, its count is the queue as the organ last read it.
+
+**THE COST, SAID PLAINLY.** While reports keep falling due the on-call is
+texted once per beat: a night of forty steady reports is up to forty texts,
+and a flood is a text a minute until someone opens the list. The bound on
+that belongs to the storm hold (#525) and ruling 128's coalescing, both
+owed.
+
+Nothing here reads the campus window, and nothing here waits on the page
+lane's stale arm (which a campus with no window seam never runs; its mark is
+read only to know a page has moved on): any hour, by construction.
 
 **THE EMERGENCY'S OWN PAGE.** The clock pauses for a card only while its
 emergency episode is claimed, or that episode's own page is unacknowledged
@@ -55,7 +95,8 @@ the card is due like any other.
 batch and its page commit FIRST, in their own transaction, under a campus
 lock (two workers write one page); each card's seal follows in bounded
 chunks, a failing chunk retried card by card, a failing card named in the
-organ's report and found due again next beat.
+organ's report. Its batch names it all the same, so it is not texted again
+for its seal; the seal is written again when the card is next due.
 
 **DOORS.** Only the two ordinary member routes (`create_report`,
 `sms_inbound`) set `provenance["door"] = ORDINARY_DOOR`, and the overflow
@@ -141,6 +182,24 @@ _PAUSED = """EXISTS (
                         AND ep.stale_sealed_at IS NULL
                         AND ep.ack_deadline > now())))"""
 
+#: The batches that STAND, by the card ids they name: the newest batch while
+#: it takes cards in (`%(held)s`, NULL when it does not), and every batch
+#: whose page was written, or tried on the wire, less than R ago.
+_STANDING = """
+SELECT DISTINCT c.card_id
+FROM spine.unread_batches b, unnest(b.card_ids) AS c(card_id)
+WHERE b.tenant_id = %(t)s
+  AND (b.batch_id = %(held)s::uuid
+       OR b.page_id IN (
+           SELECT p.page_id FROM spine.pages p
+           WHERE p.tenant_id = %(t)s AND p.subject_kind = %(kind)s
+             AND GREATEST(p.sent_at, (
+                   SELECT max(a.created_at)
+                   FROM spine.page_delivery_attempts a
+                   WHERE a.tenant_id = p.tenant_id
+                     AND a.page_id = p.page_id))
+                 > now() - make_interval(mins => %(r)s)))"""
+
 _DUE = f"""
 WITH arrivals AS (
     SELECT r.card_id, min({_ARRIVAL.format(r='r')}) AS arrived_at
@@ -152,48 +211,70 @@ WITH arrivals AS (
       AND r.provenance->>'door' = %(door)s
       AND c.base <> ALL(%(terminals)s)
       AND o.opened_at IS NULL
-    GROUP BY r.card_id)
+    GROUP BY r.card_id),
+standing AS ({_STANDING})
 SELECT a.card_id, a.arrived_at
 FROM arrivals a
-LEFT JOIN spine.open_clocks o ON o.tenant_id = %(t)s AND o.card_id = a.card_id
-LEFT JOIN spine.unread_batches b ON b.tenant_id = %(t)s
-                                AND b.batch_id = o.batch_id
-LEFT JOIN spine.pages p ON p.tenant_id = %(t)s AND p.page_id = b.page_id
 WHERE a.arrived_at <= now() - make_interval(mins => %(m)s)
-  AND (o.batch_id IS NULL
-       OR p.sent_at <= now() - make_interval(mins => %(r)s))
+  AND NOT EXISTS (SELECT 1 FROM standing s WHERE s.card_id = a.card_id)
   AND NOT {_SEAT_ACT.format(card='a.card_id')}
   AND NOT {_PAUSED.format(card='a.card_id')}
 ORDER BY a.arrived_at, a.card_id
 """
 
-_QUEUED = f"""
-SELECT count(*) FROM spine.intake_overflow o
-WHERE o.tenant_id = %(t)s AND o.drained_at IS NULL
-  AND o.payload->'provenance'->>'door' = %(door)s
-  AND LEAST(o.enqueued_at, CASE WHEN pg_input_is_valid(
-        o.payload->'provenance'->>'time', 'timestamptz')
-        THEN (o.payload->'provenance'->>'time')::timestamptz END)
-      <= now() - make_interval(mins => %(m)s)
+#: The queue past M, and how much of it fell due after `%(since)s` (the
+#: newest batch's page row; NULL counts none).
+_QUEUED = """
+SELECT count(*),
+       count(*) FILTER (WHERE q.arrived_at
+                        > %(since)s::timestamptz - make_interval(mins => %(m)s))
+FROM (SELECT LEAST(o.enqueued_at, CASE WHEN pg_input_is_valid(
+                 o.payload->'provenance'->>'time', 'timestamptz')
+                 THEN (o.payload->'provenance'->>'time')::timestamptz END)
+             AS arrived_at
+      FROM spine.intake_overflow o
+      WHERE o.tenant_id = %(t)s AND o.drained_at IS NULL
+        AND o.payload->'provenance'->>'door' = %(door)s) q
+WHERE q.arrived_at <= now() - make_interval(mins => %(m)s)
 """
 
-#: The newest batch, and whether it still absorbs: its page unsent (no
-#: contact yet) or sent less than R ago.
+#: The newest batch.
 _NEWEST = """
-SELECT b.batch_id, b.card_ids, b.page_id,
-       (b.page_id IS NULL
-        OR p.sent_at > now() - make_interval(mins => %(r)s)) AS absorbs
+SELECT b.batch_id, b.page_id, b.queued_count
 FROM spine.unread_batches b
-LEFT JOIN spine.pages p ON p.tenant_id = b.tenant_id AND p.page_id = b.page_id
 WHERE b.tenant_id = %(t)s
 ORDER BY b.formed_at DESC, b.batch_id DESC
 LIMIT 1
+"""
+
+#: Its page, under the page row's lock (the delivery's intent takes the same
+#: one before it writes a try): written when, and whether it is past the
+#: primary's first try for good: answered, gone stale, or moved on to the
+#: backup or the manual path (the delivery then never tries the primary).
+_ITS_PAGE = """
+SELECT p.sent_at,
+       (p.acked_at IS NOT NULL OR p.stale_sealed_at IS NOT NULL
+        OR EXISTS (SELECT 1 FROM spine.page_deliveries d
+                   WHERE d.tenant_id = p.tenant_id
+                     AND d.page_id = p.page_id)) AS settled
+FROM spine.pages p
+WHERE p.tenant_id = %(t)s AND p.page_id = %(page)s FOR SHARE OF p
+"""
+#: When it was last tried on the wire, and whether R has passed since the
+#: newest of its row and its tries.
+_ITS_TEXTS = """
+SELECT max(a.created_at),
+       GREATEST(%(sent)s::timestamptz, max(a.created_at))
+           <= now() - make_interval(mins => %(r)s)
+FROM spine.page_delivery_attempts a
+WHERE a.tenant_id = %(t)s AND a.page_id = %(page)s
 """
 
 
 def _params(tenant_id: str, **more) -> dict:
     (split_literal, keys), = SPLIT_ACT_LITERALS.items()
     return {"t": tenant_id, "door": ORDINARY_DOOR, "terminals": TERMINALS,
+            "kind": SUBJECT_KIND,
             "seat_literals": sorted(SEAT_OPEN_LITERALS),
             "split_literals": [split_literal],
             "split_seat_key": keys["seat_key"],
@@ -233,26 +314,44 @@ def sweep(conn, *, tenant_id: str) -> dict:
         with conn.cursor() as cur:
             cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
                         (f"{tenant_id}:unread",))
-            cur.execute(_DUE, params)
-            due = [(str(c), at) for c, at in cur.fetchall()]
-            cur.execute(_QUEUED, params)
-            queued = int(cur.fetchone()[0])
             cur.execute(_NEWEST, params)
             newest = cur.fetchone()
+            # does the newest batch still take cards in? Its page unwritten,
+            # or written and still waiting for its first try on the wire
+            # (tried by no delivery, and not answered, stale or moved on).
+            # And if not, is the queue's re-page due (R since its newest
+            # text)?
+            takes_in, page_at, queue_repage = newest is not None, None, False
+            if newest is not None and newest[1] is not None:
+                cur.execute(_ITS_PAGE, {**params, "page": newest[1]})
+                page_at, settled = cur.fetchone()
+                cur.execute(_ITS_TEXTS, {**params, "page": newest[1],
+                                         "sent": page_at})
+                tried_at, queue_repage = cur.fetchone()
+                takes_in = not settled and tried_at is None
+            held = str(newest[0]) if takes_in else None
+            cur.execute(_DUE, {**params, "held": held})
+            due = [(str(c), at) for c, at in cur.fetchall()]
+            cur.execute(_QUEUED, {**params, "since": page_at})
+            queued, queued_new = (int(n) for n in cur.fetchone())
             out["due"], out["queued"] = len(due), queued
             due_ids = [c for c, _at in due]
             batch_id = None
-            if newest is not None and newest[3]:
-                batch_id, held = str(newest[0]), {str(c) for c in newest[1]}
-                fresh = [c for c in due_ids if c not in held]
-                if fresh or queued:
+            if takes_in:
+                batch_id = held
+                if due_ids or queued != newest[2]:
                     cur.execute(
                         "UPDATE spine.unread_batches SET card_ids = card_ids "
-                        "|| %s::uuid[], queued_count = GREATEST(queued_count, "
-                        "%s) WHERE tenant_id = %s AND batch_id = %s",
-                        (fresh, queued, tenant_id, batch_id))
-                out["absorbed"] = len(fresh)
-            elif due_ids or queued:
+                        "|| %s::uuid[], queued_count = %s WHERE tenant_id = %s "
+                        "AND batch_id = %s",
+                        (due_ids, queued, tenant_id, batch_id))
+                out["absorbed"] = len(due_ids)
+                if due_ids and newest[1] is not None:
+                    # a written page no delivery has tried yet now names
+                    # more: deliver it in this beat
+                    out["awaiting_text"] = 1
+            elif (due_ids or queued_new
+                  or (queued and (newest is None or queue_repage))):
                 cur.execute(
                     "INSERT INTO spine.unread_batches (tenant_id, card_ids, "
                     "queued_count, clock_minutes, clock_version) VALUES "
@@ -262,10 +361,10 @@ def sweep(conn, *, tenant_id: str) -> dict:
                 out["batched"] = len(due_ids)
             # THE PAGE: the newest batch that has none, as soon as a contact
             # exists (only the newest can lack one: a new batch is formed
-            # only once the newest's page is at least R old).
+            # only once the newest's page has been tried or answered).
             cur.execute(_NEWEST, params)
             newest = cur.fetchone()
-            if newest is not None and newest[2] is None:
+            if newest is not None and newest[1] is None:
                 cur.execute("SELECT contact_ref, channel FROM "
                             "spine.oncall_contacts WHERE tenant_id = %s",
                             (tenant_id,))
