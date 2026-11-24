@@ -504,9 +504,16 @@ class AssignmentSchema(unittest.TestCase):
     def test_AN_ACK_WITH_NOBODY_TO_MAKE_IT_IS_REFUSED(self):
         """An ack is a statement by the person the work was given to."""
         card = self._blank()
+        # the blank card's OWN `unassigned` row, named: an ack aimed at the
+        # row that exists must still refuse (a random id would miss it and
+        # prove nothing about the state clause).
+        with self.conn.cursor() as cur:
+            cur.execute(f"SELECT assignment_id FROM {TABLE} WHERE "
+                        "tenant_id = %s AND card_id = %s", (T1, card))
+            blank_row = str(cur.fetchone()[0])
         with self.assertRaises(ValueError):
             acknowledge(self.conn, tenant_id=T1, card_id=card,
-                        assignment_id=str(uuid.uuid4()), now=NOW)
+                        assignment_id=blank_row, now=NOW)
         with self.assertRaises(ValueError):
             acknowledge(self.conn, tenant_id=T1, card_id=self._card(),
                         assignment_id=str(uuid.uuid4()), now=NOW)
